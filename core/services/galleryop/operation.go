@@ -55,6 +55,9 @@ type ManagementOp[T any, E any] struct {
 	// SpaceReserver makes room on the disk before an install downloads. The
 	// service fills it in when the caller leaves it empty.
 	SpaceReserver gallery.SpaceReserver
+	// SpaceReserverGate tells whether SpaceReserver wants to run. The service
+	// fills it in together with SpaceReserver.
+	SpaceReserverGate gallery.SpaceReserverGate
 
 	// ModelLock is the cluster-wide lock of the model, taken around the commit
 	// of an install; set by the gallery service when it dispatches a model op.

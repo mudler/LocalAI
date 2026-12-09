@@ -25,6 +25,7 @@ var _ = Describe("InstallModel space reserver", func() {
 		srv        *httptest.Server
 		cfg        gallery.ModelConfig
 		gets       int
+		heads      int
 	)
 
 	BeforeEach(func() {
@@ -32,10 +33,13 @@ var _ = Describe("InstallModel space reserver", func() {
 		var err error
 		state, err = system.GetSystemState(system.WithModelPath(modelsPath))
 		Expect(err).ToNot(HaveOccurred())
-		gets = 0
+		gets, heads = 0, 0
 		srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodGet {
 				gets++
+			}
+			if r.Method == http.MethodHead {
+				heads++
 			}
 			http.ServeContent(w, r, "w.bin", timeZero, byteReader(make([]byte, 4096)))
 		}))
@@ -64,6 +68,26 @@ var _ = Describe("InstallModel space reserver", func() {
 		Expect(gets).To(BeZero())
 		Expect(filepath.Join(modelsPath, "m", "w.bin")).NotTo(BeAnExistingFile())
 		Expect(filepath.Join(modelsPath, "m.yaml")).NotTo(BeAnExistingFile())
+	})
+
+	It("does not size the files while the gate is closed", func() {
+		called := false
+		_, err := gallery.InstallModel(context.Background(), state, "m", &cfg, nil, nil, false,
+			gallery.WithSpaceReserver(func(context.Context, int64) error { called = true; return nil }),
+			gallery.WithSpaceReserverGate(func() bool { return false }))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(called).To(BeFalse())
+		Expect(heads).To(BeZero())
+		Expect(filepath.Join(modelsPath, "m", "w.bin")).To(BeARegularFile())
+	})
+
+	It("sizes the files while the gate is open", func() {
+		var asked int64
+		_, err := gallery.InstallModel(context.Background(), state, "m", &cfg, nil, nil, false,
+			gallery.WithSpaceReserver(func(_ context.Context, n int64) error { asked = n; return nil }),
+			gallery.WithSpaceReserverGate(func() bool { return true }))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(asked).To(Equal(int64(4096)))
 	})
 
 	It("does not count a file that is already on disk", func() {

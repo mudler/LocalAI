@@ -40,6 +40,8 @@ type GalleryService struct {
 	modelLock gallery.ModelLock
 	// spaceReserver makes room before an install downloads; nil makes none.
 	spaceReserver gallery.SpaceReserver
+	// spaceReserverGate tells whether spaceReserver is on. Nil means always.
+	spaceReserverGate gallery.SpaceReserverGate
 
 	// backendScheduler runs backend operations; set by Start.
 	backendScheduler *opScheduler
@@ -1066,6 +1068,20 @@ func (g *GalleryService) SetSpaceReserver(r gallery.SpaceReserver) {
 	g.Lock()
 	defer g.Unlock()
 	g.spaceReserver = r
+}
+
+// SetSpaceReserverGate sets the check that tells whether the space reserver
+// is on. While it returns false, an install does not size its files.
+func (g *GalleryService) SetSpaceReserverGate(on gallery.SpaceReserverGate) {
+	g.Lock()
+	defer g.Unlock()
+	g.spaceReserverGate = on
+}
+
+func (g *GalleryService) getSpaceReserverGate() gallery.SpaceReserverGate {
+	g.Lock()
+	defer g.Unlock()
+	return g.spaceReserverGate
 }
 
 func (g *GalleryService) getSpaceReserver() gallery.SpaceReserver {

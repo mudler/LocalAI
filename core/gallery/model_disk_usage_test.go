@@ -61,3 +61,53 @@ var _ = Describe("ModelDiskUsage", func() {
 		Expect(n).To(BeZero())
 	})
 })
+
+var _ = Describe("ModelDiskIndex", func() {
+	var (
+		modelsPath string
+		state      *system.SystemState
+	)
+
+	write := func(rel, content string) {
+		p := filepath.Join(modelsPath, rel)
+		Expect(os.MkdirAll(filepath.Dir(p), 0o755)).To(Succeed())
+		Expect(os.WriteFile(p, []byte(content), 0o644)).To(Succeed())
+	}
+
+	BeforeEach(func() {
+		modelsPath = GinkgoT().TempDir()
+		var err error
+		state, err = system.GetSystemState(system.WithModelPath(modelsPath))
+		Expect(err).ToNot(HaveOccurred())
+	})
+
+	It("sizes every model in one call and reports shared files once per owner", func() {
+		write("a.yaml", "name: a\nparameters:\n  model: shared.gguf\n")
+		write("b.yaml", "name: b\nparameters:\n  model: shared.gguf\n")
+		write("c.yaml", "name: c\nparameters:\n  model: c.gguf\n")
+		write("shared.gguf", string(make([]byte, 500)))
+		write("c.gguf", string(make([]byte, 70)))
+
+		idx, err := gallery.ModelDiskIndex(state)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(idx).To(HaveLen(3))
+		Expect(idx["a"].Freed).To(BeZero())
+		Expect(idx["a"].Shared).To(ConsistOf(gallery.SharedFile{Path: filepath.Join(modelsPath, "shared.gguf"), Size: 500}))
+		Expect(idx["b"].Freed).To(BeZero())
+		Expect(idx["c"].Freed).To(Equal(int64(70)))
+		Expect(idx["c"].Shared).To(BeEmpty())
+
+		for _, n := range []string{"a", "b", "c"} {
+			one, err := gallery.ModelDiskUsage(state, n)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(one).To(Equal(idx[n].Freed))
+		}
+	})
+
+	It("reports a configuration that cannot be read", func() {
+		write("bad.yaml", "name: [unclosed\n")
+		idx, err := gallery.ModelDiskIndex(state)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(idx["bad"].Err).To(HaveOccurred())
+	})
+})

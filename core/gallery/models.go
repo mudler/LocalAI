@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -883,7 +882,7 @@ func InstallModel(ctx context.Context, systemState *system.SystemState, nameOver
 			AfterDownload: checkOCIModelFile(file),
 		})
 	}
-	if err := reserveSpace(ctx, installOptions.spaceReserver, tasks); err != nil {
+	if err := reserveSpace(ctx, installOptions.spaceReserver, installOptions.spaceReserveOn, tasks); err != nil {
 		return nil, err
 	}
 	if err := downloader.DownloadFilesWithContext(ctx, tasks, downloadStatus); err != nil {
@@ -941,9 +940,10 @@ func InstallModel(ctx context.Context, systemState *system.SystemState, nameOver
 // to download. A file that is already on disk is not counted, and a file whose
 // size no source reports adds nothing: the result is a lower bound, and when
 // it is zero reserve is not called, so the timer of the reclaim catches what
-// the check could not size.
-func reserveSpace(ctx context.Context, reserve SpaceReserver, tasks []downloader.FileTask) error {
-	if reserve == nil {
+// the check could not size. When on is set and returns false, nothing is
+// sized and reserve is not called.
+func reserveSpace(ctx context.Context, reserve SpaceReserver, on SpaceReserverGate, tasks []downloader.FileTask) error {
+	if reserve == nil || (on != nil && !on()) {
 		return nil
 	}
 	var missing []downloader.FileTask
@@ -1116,46 +1116,6 @@ func otherModelsFiles(systemState *system.SystemState, name string) (files, pack
 		packDirs = append(packDirs, strataPackDirs(systemState, other)...)
 	}
 	return files, packDirs, nil
-}
-
-// ModelDiskUsage returns the bytes that deleting the named model would free:
-// the size of the files and the pack directories that DeleteModelFromSystem
-// would remove. A file that another installed model also declares is not
-// counted, because the delete keeps it. A file that is already missing counts
-// as zero.
-func ModelDiskUsage(systemState *system.SystemState, name string) (int64, error) {
-	files, err := listModelFiles(systemState, name)
-	if err != nil {
-		return 0, err
-	}
-	otherFiles, otherPackDirs, err := otherModelsFiles(systemState, name)
-	if err != nil {
-		return 0, err
-	}
-	var total int64
-	for _, d := range strataPackDirs(systemState, name) {
-		if slices.Contains(otherPackDirs, d) {
-			continue
-		}
-		_ = filepath.WalkDir(d, func(_ string, e fs.DirEntry, err error) error {
-			if err != nil || e.IsDir() {
-				return nil
-			}
-			if info, ierr := e.Info(); ierr == nil {
-				total += info.Size()
-			}
-			return nil
-		})
-	}
-	for _, f := range files {
-		if slices.Contains(otherFiles, f) {
-			continue
-		}
-		if info, err := os.Stat(f); err == nil && info.Mode().IsRegular() {
-			total += info.Size()
-		}
-	}
-	return total, nil
 }
 
 // DeleteModelFromSystem removes an installed model: its configuration, its

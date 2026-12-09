@@ -114,7 +114,9 @@ The worker does not delete anything until `--reclaim-staging-enabled` is set. Th
 
 ## When a model is installed
 
-The check runs before the files of an install download. LocalAI asks the sources for the size of the files that are not on disk yet and makes room for them in the `models` category, so a download does not fill the disk first and fail later.
+The check runs before the files of an install download, and only when the `models` category is switched on. When it is off, an install does not ask the sources for sizes and does not read the disk, so a failing disk query cannot fail an install.
+
+When the check runs, LocalAI asks the sources for the size of the files that are not on disk yet and makes room for them in the `models` category, so a download does not fill the disk first and fail later.
 
 If the limits cannot be met, the install stops before it downloads anything and reports a storage limit error that gives the limit and the missing bytes. If no source reports a size, the check is skipped, and the next background check frees the space.
 

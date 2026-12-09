@@ -44,6 +44,7 @@ type fakeCollector struct {
 	deleted []string
 	failOn  string
 	onDel   func()
+	listed  int
 }
 
 func (f *fakeCollector) Category() reclaim.Category { return f.cat }
@@ -51,6 +52,7 @@ func (f *fakeCollector) DiskPath() string           { return "/disk" }
 func (f *fakeCollector) Items(context.Context) ([]reclaim.Item, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.listed++
 	return append([]reclaim.Item(nil), f.items...), nil
 }
 
@@ -107,6 +109,31 @@ var _ = Describe("Enforcer", func() {
 			reclaim.WithClock(func() time.Time { return base }),
 			reclaim.WithDiskStat(func(string) (int64, int64, error) { return free, 10000, nil }))
 		enf.Register(col)
+	})
+
+	Describe("a category that is switched off", func() {
+		It("does not list items or read the disk", func() {
+			src.set(reclaim.CategoryModels, reclaim.Settings{Enabled: false, MaxSize: "100"})
+			statCalls := 0
+			enf = reclaim.NewEnforcer(src, reclaim.WithClock(func() time.Time { return base }),
+				reclaim.WithDiskStat(func(string) (int64, int64, error) { statCalls++; return 0, 0, errors.New("statfs failed") }))
+			enf.Register(col)
+
+			res, err := enf.Reclaim(ctx, reclaim.CategoryModels, 500)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.Enabled).To(BeFalse())
+			Expect(res.Deleted).To(BeEmpty())
+			Expect(col.listed).To(BeZero())
+			Expect(statCalls).To(BeZero())
+			Expect(enf.Enabled(reclaim.CategoryModels)).To(BeFalse())
+		})
+
+		It("does not fail on a bad setting", func() {
+			src.set(reclaim.CategoryModels, reclaim.Settings{Enabled: false, MaxSize: "lots"})
+			_, err := enf.Reclaim(ctx, reclaim.CategoryModels, 10)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(col.listed).To(BeZero())
+		})
 	})
 
 	It("plans what the planner plans and deletes nothing", func() {

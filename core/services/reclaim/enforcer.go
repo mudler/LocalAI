@@ -262,13 +262,23 @@ func (e *Enforcer) Reclaim(ctx context.Context, cat Category, incoming int64) (R
 	return e.reclaimLocked(ctx, c, incoming)
 }
 
+// Enabled reports whether a category is switched on now.
+func (e *Enforcer) Enabled(cat Category) bool {
+	return e.src.Settings(cat).Enabled
+}
+
 func (e *Enforcer) reclaimLocked(ctx context.Context, c Collector, incoming int64) (Result, error) {
+	// A switched-off category costs nothing: no listing, no disk read. A
+	// store that cannot be read must not fail a write that no limit covers.
+	if !e.Enabled(c.Category()) {
+		return Result{Report: Report{Category: c.Category(), Incoming: incoming}}, nil
+	}
 	rep, err := e.plan(ctx, c, incoming)
 	if err != nil {
 		return Result{}, err
 	}
 	res := Result{Report: rep}
-	if !rep.Enabled {
+	if !rep.Enabled { // switched off while the plan was made
 		return res, nil
 	}
 	if !rep.Plan.Sufficient {

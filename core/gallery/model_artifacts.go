@@ -31,6 +31,8 @@ type installOptions struct {
 	skipArtifactBinding bool
 	// spaceReserver, when set, is asked to make room before files download.
 	spaceReserver SpaceReserver
+	// spaceReserveOn, when set, is asked before the install sizes its files.
+	spaceReserveOn SpaceReserverGate
 }
 
 type InstallOption func(*installOptions)
@@ -103,6 +105,20 @@ func WithSpaceReserver(reserve SpaceReserver) InstallOption {
 		if reserve != nil {
 			options.spaceReserver = reserve
 		}
+	}
+}
+
+// SpaceReserverGate tells whether the space reserver wants to run. When it
+// returns false, the install does not size its files, because sizing sends a
+// request for every file, and does not call the reserver.
+type SpaceReserverGate func() bool
+
+// WithSpaceReserverGate lets the install skip the size check, with its
+// requests to the file hosts, while the reserver has nothing to do. Without a
+// gate the reserver is always asked.
+func WithSpaceReserverGate(gate SpaceReserverGate) InstallOption {
+	return func(options *installOptions) {
+		options.spaceReserveOn = gate
 	}
 }
 

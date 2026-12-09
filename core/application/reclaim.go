@@ -45,6 +45,7 @@ func (a *Application) startStorageReclaim() {
 			_, err := enf.Reclaim(ctx, reclaim.CategoryModels, bytes)
 			return err
 		})
+		gs.SetSpaceReserverGate(func() bool { return enf.Enabled(reclaim.CategoryModels) })
 	} else if a.distributed != nil && a.applicationConfig.ReclaimSnapshot().Models.Enabled {
 		xlog.Warn("Storage reclaim of models is enabled but is not available in distributed mode, because deleting a model there also removes it from the workers. The setting is ignored and no model is deleted")
 	}

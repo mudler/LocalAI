@@ -76,19 +76,29 @@ func (c *Collector) Items(_ context.Context) ([]reclaim.Item, error) {
 	}
 	pinned := c.o.Configs.GetPinnedModelNames()
 
-	var items []reclaim.Item
-	for _, cfg := range c.o.Configs.GetAllModelsConfigs() {
-		name := cfg.Name
-		if name == "" {
-			continue
+	configs := c.o.Configs.GetAllModelsConfigs()
+	names := make([]string, 0, len(configs))
+	for _, cfg := range configs {
+		if cfg.Name != "" {
+			names = append(names, cfg.Name)
 		}
-		size, err := gallery.ModelDiskUsage(c.o.SystemState, name)
-		if err != nil {
+	}
+	// One pass over the models directory sizes every model.
+	disk, err := gallery.ModelDiskIndex(c.o.SystemState, names...)
+	if err != nil {
+		return nil, fmt.Errorf("size the installed models: %w", err)
+	}
+
+	var items []reclaim.Item
+	for _, name := range names {
+		st := disk[name]
+		if st.Err != nil {
 			// A model whose files cannot be listed has an unknown size.
 			// Keep it out of the plan rather than guess.
-			xlog.Warn("Storage reclaim cannot size a model, it is skipped", "model", name, "error", err)
+			xlog.Warn("Storage reclaim cannot size a model, it is skipped", "model", name, "error", st.Err)
 			continue
 		}
+		size := st.Freed
 		var last time.Time
 		if c.o.Usage != nil {
 			last = c.o.Usage.LastUsed(name)

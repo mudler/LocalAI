@@ -62,6 +62,7 @@ func (m *LocalModelManager) InstallModel(ctx context.Context, op *ManagementOp[g
 			gallery.WithArtifactMaterializer(m.artifactMaterializer),
 			gallery.WithBackendAvailability(op.BackendAvailability),
 			gallery.WithSpaceReserver(op.SpaceReserver),
+			gallery.WithSpaceReserverGate(op.SpaceReserverGate),
 			gallery.WithInstance(m.instance),
 			gallery.WithModelLock(op.ModelLock))
 		if err != nil {
@@ -78,6 +79,7 @@ func (m *LocalModelManager) InstallModel(ctx context.Context, op *ManagementOp[g
 			gallery.WithArtifactMaterializer(m.artifactMaterializer),
 			gallery.WithBackendAvailability(op.BackendAvailability),
 			gallery.WithSpaceReserver(op.SpaceReserver),
+			gallery.WithSpaceReserverGate(op.SpaceReserverGate),
 			gallery.WithInstance(m.instance),
 			gallery.WithModelLock(op.ModelLock),
 		}
@@ -94,6 +96,7 @@ func (m *LocalModelManager) InstallModel(ctx context.Context, op *ManagementOp[g
 			gallery.WithArtifactMaterializer(m.artifactMaterializer),
 			gallery.WithBackendAvailability(op.BackendAvailability),
 			gallery.WithSpaceReserver(op.SpaceReserver),
+			gallery.WithSpaceReserverGate(op.SpaceReserverGate),
 			gallery.WithModelLock(op.ModelLock))
 	}
 }
