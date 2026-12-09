@@ -44,6 +44,19 @@ var _ = Describe("outputs collector", func() {
 		Expect(c.DiskPath()).To(Equal(root))
 	})
 
+	It("names a file by its path below the directory, not by the absolute path", func() {
+		Expect(os.MkdirAll(filepath.Join(root, "audio"), 0o755)).To(Succeed())
+		f := filepath.Join(root, "audio", "a.wav")
+		Expect(os.WriteFile(f, []byte("x"), 0o644)).To(Succeed())
+		old := time.Now().Add(-time.Hour)
+		Expect(os.Chtimes(f, old, old)).To(Succeed())
+		items, err := collectors.NewOutputs([]string{root}).Items(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(items).To(HaveLen(1))
+		Expect(items[0].ID).To(Equal(f))
+		Expect(items[0].Name).To(Equal("audio/a.wav"))
+	})
+
 	It("falls back to the nearest existing parent for a directory that is not created yet", func() {
 		c := collectors.NewOutputs([]string{filepath.Join(root, "not", "yet", "created")})
 		Expect(c.DiskPath()).To(Equal(root))

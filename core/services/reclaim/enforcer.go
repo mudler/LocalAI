@@ -100,6 +100,8 @@ type Enforcer struct {
 	stat func(path string) (free, total int64, err error)
 	now  func() time.Time
 	warn func(msg string, args ...any)
+	// pollEvery is how often the loop looks for a changed interval.
+	pollEvery time.Duration
 
 	warnedNoTotal sync.Map // Category -> struct{}: the warning was given
 
@@ -128,6 +130,12 @@ func WithClock(now func() time.Time) Option {
 	return func(e *Enforcer) { e.now = now }
 }
 
+// WithIntervalPoll replaces how often the background loop checks whether the
+// interval of the settings changed. The default is one second.
+func WithIntervalPoll(d time.Duration) Option {
+	return func(e *Enforcer) { e.pollEvery = d }
+}
+
 // WithWarn replaces the logger of warnings that the enforcer gives once.
 func WithWarn(f func(msg string, args ...any)) Option {
 	return func(e *Enforcer) { e.warn = f }
@@ -140,6 +148,7 @@ func NewEnforcer(src SettingsSource, opts ...Option) *Enforcer {
 		stat:       statDisk,
 		now:        time.Now,
 		warn:       xlog.Warn,
+		pollEvery:  time.Second,
 		collectors: map[Category]Collector{},
 		locks:      map[Category]chan struct{}{},
 	}
@@ -367,7 +376,7 @@ func (e *Enforcer) reclaimLocked(ctx context.Context, c Collector, incoming int6
 				continue
 			}
 			xlog.Error("Storage reclaim could not delete an item", "category", rep.Category, "item", ev.Item.ID, "error", err)
-			res.Failed = append(res.Failed, fmt.Errorf("delete %s %q: %w", rep.Category, ev.Item.ID, err))
+			res.Failed = append(res.Failed, fmt.Errorf("delete %s %q: %w", rep.Category, itemName(ev.Item), err))
 			continue
 		}
 		res.Deleted = append(res.Deleted, ev)
@@ -401,9 +410,9 @@ func (e *Enforcer) Recent() []Event {
 
 // Start runs the background loop. Each round it reclaims every enabled
 // category with no incoming write, which also applies the time to live. A
-// round skips a category whose pre-write reclaim is still running. The next
-// round waits for the interval of the settings as they are then, so a change
-// applies without a restart. Start does nothing when the loop already runs.
+// round skips a category whose pre-write reclaim is still running. The wait
+// follows the interval of the settings: a change restarts the wait with the
+// new interval, so it applies at once and without a restart. Start does nothing when the loop already runs.
 func (e *Enforcer) Start(ctx context.Context) {
 	e.loopMu.Lock()
 	defer e.loopMu.Unlock()
@@ -415,20 +424,50 @@ func (e *Enforcer) Start(ctx context.Context) {
 	go func(done chan struct{}) {
 		defer close(done)
 		for {
-			iv := e.src.Interval()
-			if iv <= 0 {
-				iv = DefaultInterval
-			}
-			t := time.NewTimer(iv)
-			select {
-			case <-ctx.Done():
-				t.Stop()
+			if !e.wait(ctx) {
 				return
-			case <-t.C:
 			}
 			e.RunOnce(ctx)
 		}
 	}(e.done)
+}
+
+func (e *Enforcer) interval() time.Duration {
+	if iv := e.src.Interval(); iv > 0 {
+		return iv
+	}
+	return DefaultInterval
+}
+
+// wait blocks for one interval and returns true, or returns false when ctx is
+// done. It looks at the interval of the settings while it waits: when the
+// interval changes, the wait starts again with the new one, so a change
+// applies at once and not after the old interval.
+func (e *Enforcer) wait(ctx context.Context) bool {
+	iv := e.interval()
+	timer := time.NewTimer(iv)
+	defer timer.Stop()
+	poll := time.NewTicker(e.pollEvery)
+	defer poll.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-timer.C:
+			return true
+		case <-poll.C:
+			if now := e.interval(); now != iv {
+				iv = now
+				if !timer.Stop() {
+					select {
+					case <-timer.C:
+					default:
+					}
+				}
+				timer.Reset(iv)
+			}
+		}
+	}
 }
 
 // Stop ends the background loop and waits for a running round to return.

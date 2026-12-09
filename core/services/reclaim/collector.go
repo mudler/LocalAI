@@ -41,6 +41,8 @@ type Event struct {
 	Item     Item
 	Reason   Reason
 	// DryRun is true when the plan was only computed, nothing was deleted.
+	// The enforcer records an event only for an item it deleted, so it
+	// leaves this false.
 	DryRun bool
 	// Time is when the enforcer recorded the event. The enforcer sets it.
 	Time time.Time

@@ -54,10 +54,24 @@ type CategoryView struct {
 	Error string `json:"error,omitempty"`
 }
 
+// MaxListedItems is how many items of each list a PlanView carries. The
+// totals say how many there are.
+const MaxListedItems = 200
+
+// itemName is the identifier that leaves the server for an item.
+func itemName(it Item) string {
+	if it.Name != "" {
+		return it.Name
+	}
+	return it.ID
+}
+
 // EventView is one deletion made by the storage reclaim.
 type EventView struct {
-	Time      time.Time `json:"time"`
-	Category  string    `json:"category"`
+	Time     time.Time `json:"time"`
+	Category string    `json:"category"`
+	// ID is the model name, or the path of the file below the directory of
+	// its category.
 	ID        string    `json:"id"`
 	SizeBytes int64     `json:"size_bytes"`
 	LastUsed  time.Time `json:"last_used"`
@@ -75,6 +89,8 @@ type StatusView struct {
 
 // ItemView is one item of a plan.
 type ItemView struct {
+	// ID is the model name, or the path of the file below the directory of
+	// its category.
 	ID        string    `json:"id"`
 	SizeBytes int64     `json:"size_bytes"`
 	LastUsed  time.Time `json:"last_used"`
@@ -94,12 +110,20 @@ type PlanView struct {
 	// ShortfallBytes is how much is still missing when the plan is not
 	// sufficient.
 	ShortfallBytes int64 `json:"shortfall_bytes"`
-	// Evict lists the items to delete, in order.
+	// Evict lists the items to delete, in order. It stops at MaxListedItems.
 	Evict []ItemView `json:"evict"`
-	// Protected lists the items that are in use and were skipped.
+	// EvictTotal is how many items the plan deletes, listed or not.
+	EvictTotal int `json:"evict_total"`
+	// Protected lists the items that are in use and were skipped. It stops
+	// at MaxListedItems.
 	Protected []ItemView `json:"protected"`
-	// Deleted lists the items that a real run deleted.
+	// ProtectedTotal is how many items are in use, listed or not.
+	ProtectedTotal int `json:"protected_total"`
+	// Deleted lists the items that a real run deleted. It stops at
+	// MaxListedItems.
 	Deleted []ItemView `json:"deleted"`
+	// DeletedTotal is how many items a real run deleted, listed or not.
+	DeletedTotal int `json:"deleted_total"`
 	// Skipped lists the items of the plan that came into use before the
 	// delete and were left alone. They are not counted as freed.
 	Skipped []ItemView `json:"skipped"`
@@ -115,7 +139,7 @@ func limitsView(l Limits) LimitsView {
 }
 
 func itemView(it Item, reason Reason) ItemView {
-	return ItemView{ID: it.ID, SizeBytes: it.Size, LastUsed: it.LastUsed, Reason: string(reason)}
+	return ItemView{ID: itemName(it), SizeBytes: it.Size, LastUsed: it.LastUsed, Reason: string(reason)}
 }
 
 // BuildStatus reads the state of every category and the recent events.
@@ -144,7 +168,7 @@ func BuildStatus(ctx context.Context, r Reclaimer) StatusView {
 	}
 	for _, ev := range r.Recent() {
 		out.RecentEvents = append(out.RecentEvents, EventView{
-			Time: ev.Time, Category: string(ev.Category), ID: ev.Item.ID, SizeBytes: ev.Item.Size,
+			Time: ev.Time, Category: string(ev.Category), ID: itemName(ev.Item), SizeBytes: ev.Item.Size,
 			LastUsed: ev.Item.LastUsed, Reason: string(ev.Reason),
 		})
 	}
@@ -169,7 +193,8 @@ func Run(ctx context.Context, r Reclaimer, cat Category, dryRun bool) (PlanView,
 		var res Result
 		res, err = r.Reclaim(ctx, cat, 0)
 		rep = res.Report
-		for _, d := range res.Deleted {
+		view.DeletedTotal = len(res.Deleted)
+		for _, d := range res.Deleted[:min(len(res.Deleted), MaxListedItems)] {
 			view.Deleted = append(view.Deleted, itemView(d.Item, d.Reason))
 		}
 		for _, sk := range res.Skipped {
@@ -190,10 +215,12 @@ func Run(ctx context.Context, r Reclaimer, cat Category, dryRun bool) (PlanView,
 	view.Enabled = rep.Enabled
 	view.Sufficient = rep.Plan.Sufficient
 	view.ShortfallBytes = rep.Plan.Shortfall
-	for _, e := range rep.Plan.Evict {
+	view.EvictTotal = len(rep.Plan.Evict)
+	for _, e := range rep.Plan.Evict[:min(len(rep.Plan.Evict), MaxListedItems)] {
 		view.Evict = append(view.Evict, itemView(e.Item, e.Reason))
 	}
-	for _, p := range rep.Protected {
+	view.ProtectedTotal = len(rep.Protected)
+	for _, p := range rep.Protected[:min(len(rep.Protected), MaxListedItems)] {
 		view.Protected = append(view.Protected, itemView(p, ""))
 	}
 	return view, nil

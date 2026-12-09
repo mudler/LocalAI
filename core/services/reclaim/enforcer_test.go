@@ -456,6 +456,23 @@ var _ = Describe("Enforcer", func() {
 		Eventually(col.deletedIDs, 2*time.Second, 10*time.Millisecond).Should(HaveLen(3))
 	})
 
+	It("applies a changed interval at once, not after the old one", func() {
+		src.interval = time.Hour
+		src.set(reclaim.CategoryModels, reclaim.Settings{Enabled: true, MaxSize: "10", MinFree: "0"})
+		enf = reclaim.NewEnforcer(src, reclaim.WithClock(func() time.Time { return base }),
+			reclaim.WithDiskStat(func(string) (int64, int64, error) { return free, 10000, nil }),
+			reclaim.WithIntervalPoll(5*time.Millisecond))
+		enf.Register(col)
+		enf.Start(ctx)
+		defer enf.Stop()
+		Consistently(col.deletedIDs, 100*time.Millisecond, 10*time.Millisecond).Should(BeEmpty())
+
+		src.mu.Lock()
+		src.interval = 20 * time.Millisecond
+		src.mu.Unlock()
+		Eventually(col.deletedIDs, 2*time.Second, 10*time.Millisecond).Should(HaveLen(3))
+	})
+
 	It("stops the loop", func() {
 		src.interval = 10 * time.Millisecond
 		enf.Start(ctx)

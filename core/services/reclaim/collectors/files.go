@@ -77,6 +77,7 @@ func (l *fileLister) Items(ctx context.Context) ([]reclaim.Item, error) {
 			}
 			items = append(items, reclaim.Item{
 				ID:        path,
+				Name:      relativeName(dir, path),
 				Size:      info.Size(),
 				LastUsed:  info.ModTime(),
 				Protected: protected,
@@ -86,6 +87,24 @@ func (l *fileLister) Items(ctx context.Context) ([]reclaim.Item, error) {
 		}
 	}
 	return items, nil
+}
+
+// nameOf is the path of a file below the configured directory that holds it.
+func (l *fileLister) nameOf(path string) string {
+	for _, dir := range l.dirs {
+		if below(path, filepath.Clean(dir)) {
+			return relativeName(dir, path)
+		}
+	}
+	return filepath.Base(path)
+}
+
+// relativeName is the path of a file below the directory it was found in.
+func relativeName(dir, path string) string {
+	if rel, err := filepath.Rel(filepath.Clean(dir), path); err == nil && rel != "." {
+		return filepath.ToSlash(rel)
+	}
+	return filepath.Base(path)
 }
 
 // walk calls visit for each regular file below dir. A missing directory is
@@ -164,7 +183,13 @@ func (l *fileLister) Delete(ctx context.Context, item reclaim.Item) error {
 		return fmt.Errorf("refusing to delete %q: not a regular file", item.ID)
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("deleting %q: %w", item.ID, err)
+		// The error text of the system names the full path. The message
+		// reaches the API, so give the name below the directory instead.
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return fmt.Errorf("deleting %q: %w", l.nameOf(path), err)
 	}
 	return nil
 }

@@ -84,6 +84,10 @@ type Item struct {
 	// ID identifies the item for the caller. It must be unique in a call.
 	// It is also the tie-break when two items have the same LastUsed.
 	ID string
+	// Name is what the API and the events show for the item, when that is
+	// not the ID: a file collector uses the path below its directory, so that
+	// no absolute path of the server leaves it. Empty means the ID.
+	Name string
 	// Size is the bytes the item frees when deleted.
 	Size int64
 	// LastUsed is when the item was last used. It must not be zero: a caller

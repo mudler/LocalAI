@@ -74,7 +74,7 @@ For a write (a model install) and for a manual run, this is all or nothing: a pl
 
 ## Settings
 
-Every setting can be given as a flag, as an environment variable, or in `runtime_settings.json` through Settings. A change in Settings applies at the next check, without a restart. As for other runtime settings, a flag or an environment variable wins over the file at start.
+Every setting can be given as a flag, as an environment variable, or in `runtime_settings.json` through Settings. A change in Settings applies without a restart: the limits at the next check, and `reclaim_interval` at once. As for other runtime settings, a flag or an environment variable wins over the file at start.
 
 | Runtime setting | Flag | Environment variable | Default |
 |---|---|---|---|
@@ -163,6 +163,10 @@ curl -H "Authorization: Bearer $KEY" http://localhost:8080/api/storage
 ```
 
 `POST /api/storage/reclaim` takes a category and returns the plan: the items to delete in order, each with its size, last use and the reason (`ttl`, `size_cap` or `free_space`), the protected items that were skipped, the bytes the plan frees, and whether the plan meets every limit.
+
+An item is named by its model name, or for a file by its path below the directory of its category, such as `audio/2f9a.wav`. The answer never carries an absolute path of the server. Each list (`evict`, `protected`, `deleted`) shows the first 200 items, and `evict_total`, `protected_total` and `deleted_total` give the full counts. `bytes_freed` always covers the whole plan. A real run lists the items that were skipped because they came into use in `skipped`.
+
+A change of `reclaim_interval` applies at once: the wait for the next check starts again with the new interval, within a second.
 
 ```bash
 # What would be deleted? Nothing is deleted.
