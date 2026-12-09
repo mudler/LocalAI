@@ -280,6 +280,8 @@ type Application struct {
 	studioService         *studio.Service
 	studioWorkerSub       messaging.Subscription // the chat start subscription of a chat worker; nil otherwise
 	addonHostOpSub        messaging.Subscription // takes the host operations that the add-on owner forwards; nil otherwise
+	addonStarts           startMemo              // the agent runs that forwarded starts made, by request
+	addonStartLocks       sync.Map               // delegation ID -> *sync.Mutex, for the count of runs at once
 	studioWorkerNode      *chatWorkerNode        // the chat worker's row in the node list; nil otherwise
 	studioTempDir         string                 // removed at shutdown; set only in memory-only mode
 	studioHostExec        *hostexec.Runner       // the chats' built-in bash on this machine

@@ -272,16 +272,16 @@ func (r addonAgentRunner) Going(ctx context.Context, owner, delegation string) (
 	return svc.AddonRunsGoing(ctx, owner, delegation)
 }
 
-func (r addonAgentRunner) AgentName(ctx context.Context, owner, agentID string) (string, bool) {
+func (r addonAgentRunner) AgentName(ctx context.Context, owner, agentID string) (string, bool, error) {
 	svc, err := r.svc()
 	if err != nil {
-		return "", false
+		return "", false, nil
 	}
 	ag, err := svc.Agent(ctx, owner, agentID)
 	if err != nil {
-		return "", false
+		return "", false, nil
 	}
-	return ag.Name, true
+	return ag.Name, true, nil
 }
 
 // RegisterAddonDelegated registers the delegated host operations: the

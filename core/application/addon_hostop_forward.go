@@ -8,8 +8,11 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/privacy"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/carrier"
 	"github.com/mudler/LocalAI/core/services/messaging"
@@ -17,6 +20,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
+	"golang.org/x/sync/singleflight"
 )
 
 // A dedicated add-on owner (--addons-role=owner) runs no chats and no models.
@@ -61,9 +65,12 @@ const (
 )
 
 type hostOpRequest struct {
-	Op    string          `json:"op"`
-	Owner string          `json:"owner"`
-	Body  json.RawMessage `json:"body,omitempty"`
+	Op    string `json:"op"`
+	Owner string `json:"owner"`
+	// Privacy is the level of the call that the owner serves. The frontend
+	// holds it for the whole operation, as a combined process does.
+	Privacy privacy.Level   `json:"privacy,omitempty"`
+	Body    json.RawMessage `json:"body,omitempty"`
 }
 
 type hostOpReply struct {
@@ -107,6 +114,15 @@ type hostOpQueued struct {
 // errNoFrontend is what an add-on hears when no frontend takes the call.
 const errNoFrontend = "this add-on owner has no chat engine and no frontend answered; agent runs, conversations and model calls need a frontend that is running and has joined the same cluster"
 
+// errOutcomeUnknown is what an add-on hears when a call that changes something
+// was sent to a frontend and no answer came: it may have run.
+const errOutcomeUnknown = "a frontend took the call but did not answer in time, so it may have run; check agent.result or the person's conversation before you try again"
+
+// errForwardRefused is the answer of a frontend to a call that names a
+// delegation that is not the person's, or an agent that it does not name. The
+// owner never sends one; a request that does is not served.
+const errForwardRefused = "this frontend does not know a delegation of the person for this add-on and agent"
+
 // addonRemoteOps is the owner's end of the forward: the agent runner, the
 // conversations, the model call and the tool call of a process that runs
 // none of them.
@@ -122,12 +138,16 @@ var (
 // call sends one operation to a frontend and decodes the answer into out. The
 // deadline of ctx bounds the wait; without one the budget of the operation
 // does.
-func (r addonRemoteOps) call(ctx context.Context, op, owner string, budget time.Duration, in, out any) error {
+//
+// A call that changes something (mutating) is never sent twice: once the
+// request was written, a failure of the wait leaves the outcome unknown and
+// says so. A call that only reads fails with the error of the wait.
+func (r addonRemoteOps) call(ctx context.Context, op, owner string, budget time.Duration, mutating bool, in, out any) error {
 	body, err := json.Marshal(in)
 	if err != nil {
 		return err
 	}
-	data, err := json.Marshal(hostOpRequest{Op: op, Owner: owner, Body: body})
+	data, err := json.Marshal(hostOpRequest{Op: op, Owner: owner, Privacy: privacy.FromContext(ctx), Body: body})
 	if err != nil {
 		return err
 	}
@@ -146,6 +166,10 @@ func (r addonRemoteOps) call(ctx context.Context, op, owner string, budget time.
 			xlog.Warn("Add-on owner: no frontend took a forwarded host operation", "op", op, "error", err)
 			return hostops.Refusal(errNoFrontend)
 		}
+		xlog.Warn("Add-on owner: a forwarded host operation got no answer", "op", op, "error", err)
+		if mutating {
+			return hostops.Refusal(errOutcomeUnknown)
+		}
 		return fmt.Errorf("forwarding %s to a frontend: %w", op, err)
 	}
 	var reply hostOpReply
@@ -163,60 +187,60 @@ func (r addonRemoteOps) call(ctx context.Context, op, owner string, budget time.
 
 func (r addonRemoteOps) Start(ctx context.Context, owner string, in hostops.AgentRunStart) (string, error) {
 	var id string
-	err := r.call(ctx, hostOpAgentStart, owner, hostOpShortTimeout, in, &id)
+	err := r.call(ctx, hostOpAgentStart, owner, hostOpShortTimeout, true, in, &id)
 	return id, err
 }
 
 func (r addonRemoteOps) State(ctx context.Context, owner, delegation, run string) (hostops.AgentRunState, error) {
 	var st hostops.AgentRunState
-	err := r.call(ctx, hostOpAgentState, owner, hostOpShortTimeout, hostOpIDs{Delegation: delegation, RunID: run}, &st)
+	err := r.call(ctx, hostOpAgentState, owner, hostOpShortTimeout, false, hostOpIDs{Delegation: delegation, RunID: run}, &st)
 	return st, err
 }
 
 func (r addonRemoteOps) Tools(ctx context.Context, owner, delegation, agentID string) ([]contract.DelegationTool, error) {
 	var out []contract.DelegationTool
-	err := r.call(ctx, hostOpAgentTools, owner, hostOpShortTimeout, hostOpIDs{Delegation: delegation, AgentID: agentID}, &out)
+	err := r.call(ctx, hostOpAgentTools, owner, hostOpShortTimeout, false, hostOpIDs{Delegation: delegation, AgentID: agentID}, &out)
 	return out, err
 }
 
-func (r addonRemoteOps) AgentName(ctx context.Context, owner, agentID string) (string, bool) {
+func (r addonRemoteOps) AgentName(ctx context.Context, owner, agentID string) (string, bool, error) {
 	var n hostOpName
-	if err := r.call(ctx, hostOpAgentName, owner, hostOpShortTimeout, hostOpIDs{AgentID: agentID}, &n); err != nil {
-		return "", false
+	if err := r.call(ctx, hostOpAgentName, owner, hostOpShortTimeout, false, hostOpIDs{AgentID: agentID}, &n); err != nil {
+		return "", false, err
 	}
-	return n.Name, n.Found
+	return n.Name, n.Found, nil
 }
 
 func (r addonRemoteOps) Going(ctx context.Context, owner, delegation string) (int, error) {
 	var c hostOpCount
-	err := r.call(ctx, hostOpAgentGoing, owner, hostOpShortTimeout, hostOpIDs{Delegation: delegation}, &c)
+	err := r.call(ctx, hostOpAgentGoing, owner, hostOpShortTimeout, false, hostOpIDs{Delegation: delegation}, &c)
 	return c.N, err
 }
 
 func (r addonRemoteOps) Place(ctx context.Context, owner, chatID string) (hostops.ConversationPlace, error) {
 	var p hostops.ConversationPlace
-	err := r.call(ctx, hostOpConvPlace, owner, hostOpShortTimeout, hostOpIDs{ChatID: chatID}, &p)
+	err := r.call(ctx, hostOpConvPlace, owner, hostOpShortTimeout, false, hostOpIDs{ChatID: chatID}, &p)
 	return p, err
 }
 
 func (r addonRemoteOps) Post(ctx context.Context, owner string, in hostops.ConversationMessage) (bool, error) {
 	var q hostOpQueued
-	err := r.call(ctx, hostOpConvPost, owner, hostOpShortTimeout, hostOpPost{In: in}, &q)
+	err := r.call(ctx, hostOpConvPost, owner, hostOpShortTimeout, true, hostOpPost{In: in}, &q)
 	return q.Queued, err
 }
 
 // CallTool is DelegatedHost.CallTool.
 func (r addonRemoteOps) CallTool(ctx context.Context, owner string, in hostops.ToolCall) (hostops.ToolOutcome, error) {
 	var out hostops.ToolOutcome
-	err := r.call(ctx, hostOpToolCall, owner, hostOpToolTimeout, in, &out)
+	err := r.call(ctx, hostOpToolCall, owner, hostOpToolTimeout, false, in, &out)
 	return out, err
 }
 
 // Chat is DelegatedHost.Chat. The body is the request of the chat route, and
 // the answer its response.
 func (r addonRemoteOps) Chat(ctx context.Context, owner string, body []byte) ([]byte, error) {
-	var out []byte
-	err := r.call(ctx, hostOpModelChat, owner, hostOpChatTimeout, json.RawMessage(body), &out)
+	var out json.RawMessage
+	err := r.call(ctx, hostOpModelChat, owner, hostOpChatTimeout, false, json.RawMessage(body), &out)
 	return out, err
 }
 
@@ -273,9 +297,123 @@ func encodeHostOpError(op string, err error) *hostOpError {
 	return &hostOpError{Kind: hostOpKindInternal}
 }
 
-// serveAddonHostOps answers the host operations that the add-on owner
-// forwards. Only a process that runs chats serves them: a chat worker and a
-// dedicated owner do not.
+// startMemo remembers the runs that a forwarded start made, for a while, so
+// that the same request of an add-on (its ID and operation ID) starts one run
+// when it arrives twice at this frontend, also while the first is running. It
+// is per frontend: a repeat that another frontend takes is not caught, and the
+// owner says "outcome unknown" so that the add-on reads before it retries.
+type startMemo struct {
+	mu   sync.Mutex
+	done map[string]memoRun
+	once singleflight.Group
+}
+
+type memoRun struct {
+	run string
+	at  time.Time
+}
+
+const (
+	startMemoTTL = 10 * time.Minute
+	startMemoMax = 1024
+)
+
+func (m *startMemo) do(key string, now time.Time, start func() (string, error)) (string, error) {
+	if key == "" {
+		return start()
+	}
+	m.mu.Lock()
+	for k, e := range m.done {
+		if now.Sub(e.at) > startMemoTTL {
+			delete(m.done, k)
+		}
+	}
+	if e, ok := m.done[key]; ok {
+		m.mu.Unlock()
+		return e.run, nil
+	}
+	m.mu.Unlock()
+	v, err, _ := m.once.Do(key, func() (any, error) {
+		run, err := start()
+		if err != nil {
+			return "", err
+		}
+		m.mu.Lock()
+		if m.done == nil {
+			m.done = map[string]memoRun{}
+		}
+		if len(m.done) < startMemoMax {
+			m.done[key] = memoRun{run: run, at: now}
+		}
+		m.mu.Unlock()
+		return run, nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return v.(string), nil
+}
+
+// forwardedDelegation reads the delegation that a forwarded call names again,
+// from the shared record, and checks that it is the person's and the add-on's.
+// The owner checked it already; this frontend does not take that on trust.
+func (a *Application) forwardedDelegation(ctx context.Context, owner, id, addonID string) (delegations.Delegation, error) {
+	store, err := a.AddonDelegationsStore()
+	if err != nil {
+		return delegations.Delegation{}, err
+	}
+	d, ok, err := store.ByID(ctx, id)
+	if err != nil {
+		return delegations.Delegation{}, err
+	}
+	if !ok || id == "" || d.UserID != owner || (addonID != "" && d.AddonID != addonID) {
+		return delegations.Delegation{}, hostops.Refusal(errForwardRefused)
+	}
+	return d, nil
+}
+
+// startRunHere starts a forwarded run: the delegation and the agent are
+// checked again, the runs at once of the delegation are counted from the
+// shared record under a lock of this frontend, and the same request starts one
+// run. The runs an hour are counted on the owner, as for a combined process.
+func (a *Application) startRunHere(ctx context.Context, owner string, in hostops.AgentRunStart) (string, error) {
+	d, err := a.forwardedDelegation(ctx, owner, in.Delegation, in.AddonID)
+	if err != nil {
+		return "", err
+	}
+	if _, ok := d.AgentByID(in.AgentID); !ok {
+		return "", hostops.Refusal(errForwardRefused)
+	}
+	key := ""
+	if in.Key != "" {
+		key = owner + "|" + in.Delegation + "|" + in.Key
+	}
+	return a.addonStarts.do(key, time.Now(), func() (string, error) {
+		mu, _ := a.addonStartLocks.LoadOrStore(in.Delegation, &sync.Mutex{})
+		lock := mu.(*sync.Mutex)
+		lock.Lock()
+		defer lock.Unlock()
+		runner := addonAgentRunner{a: a}
+		going, err := runner.Going(ctx, owner, in.Delegation)
+		if err != nil {
+			return "", hostops.Refusal("the runs of this add-on cannot be counted now; try again later")
+		}
+		if _, atOnce := a.addonRunLimits(); atOnce > 0 && going >= atOnce {
+			return "", hostops.Refusal(fmt.Sprintf("at most %d agent runs at once; wait for one to end", atOnce))
+		}
+		return runner.Start(ctx, owner, in)
+	})
+}
+
+// forwardedContext is the context a forwarded operation runs in: the level of
+// the privacy of the call that the owner serves holds for all of it.
+func forwardedContext(ctx context.Context, req hostOpRequest) context.Context {
+	return privacy.WithLevel(ctx, req.Privacy)
+}
+
+// serveAddonHostOp answers one host operation that the add-on owner forwards.
+// The person is the owner field, which the owner read from the delegation; the
+// frontend reads the delegation again for every operation that names one.
 func (a *Application) serveAddonHostOp(ctx context.Context, data []byte) hostOpReply {
 	var req hostOpRequest
 	if err := json.Unmarshal(data, &req); err != nil {
@@ -284,6 +422,7 @@ func (a *Application) serveAddonHostOp(ctx context.Context, data []byte) hostOpR
 	if req.Owner == "" {
 		return hostOpReply{Err: &hostOpError{Kind: hostOpKindBad, Message: "the request names no owner"}}
 	}
+	ctx = forwardedContext(ctx, req)
 	var (
 		out any
 		err error
@@ -294,26 +433,32 @@ func (a *Application) serveAddonHostOp(ctx context.Context, data []byte) hostOpR
 	case hostOpAgentStart:
 		var in hostops.AgentRunStart
 		if err = json.Unmarshal(req.Body, &in); err == nil {
-			out, err = runner.Start(ctx, req.Owner, in)
+			out, err = a.startRunHere(ctx, req.Owner, in)
 		}
 	case hostOpAgentState:
 		if err = json.Unmarshal(req.Body, &ids); err == nil {
-			out, err = runner.State(ctx, req.Owner, ids.Delegation, ids.RunID)
+			if _, err = a.forwardedDelegation(ctx, req.Owner, ids.Delegation, ""); err == nil {
+				out, err = runner.State(ctx, req.Owner, ids.Delegation, ids.RunID)
+			}
 		}
 	case hostOpAgentTools:
 		if err = json.Unmarshal(req.Body, &ids); err == nil {
-			out, err = runner.Tools(ctx, req.Owner, ids.Delegation, ids.AgentID)
+			if _, err = a.forwardedDelegation(ctx, req.Owner, ids.Delegation, ""); err == nil {
+				out, err = runner.Tools(ctx, req.Owner, ids.Delegation, ids.AgentID)
+			}
 		}
 	case hostOpAgentName:
 		if err = json.Unmarshal(req.Body, &ids); err == nil {
-			name, found := runner.AgentName(ctx, req.Owner, ids.AgentID)
-			out = hostOpName{Name: name, Found: found}
+			name, found, nerr := runner.AgentName(ctx, req.Owner, ids.AgentID)
+			out, err = hostOpName{Name: name, Found: found}, nerr
 		}
 	case hostOpAgentGoing:
 		if err = json.Unmarshal(req.Body, &ids); err == nil {
-			var n int
-			n, err = runner.Going(ctx, req.Owner, ids.Delegation)
-			out = hostOpCount{N: n}
+			if _, err = a.forwardedDelegation(ctx, req.Owner, ids.Delegation, ""); err == nil {
+				var n int
+				n, err = runner.Going(ctx, req.Owner, ids.Delegation)
+				out = hostOpCount{N: n}
+			}
 		}
 	case hostOpConvPlace:
 		if err = json.Unmarshal(req.Body, &ids); err == nil {
@@ -322,6 +467,9 @@ func (a *Application) serveAddonHostOp(ctx context.Context, data []byte) hostOpR
 	case hostOpConvPost:
 		var in hostOpPost
 		if err = json.Unmarshal(req.Body, &in); err == nil {
+			err = a.forwardedConversationsAllowed(ctx, req.Owner, in.In.AddonID)
+		}
+		if err == nil {
 			var queued bool
 			queued, err = convs.Post(ctx, req.Owner, in.In)
 			out = hostOpQueued{Queued: queued}
@@ -329,15 +477,28 @@ func (a *Application) serveAddonHostOp(ctx context.Context, data []byte) hostOpR
 	case hostOpToolCall:
 		var in hostops.ToolCall
 		if err = json.Unmarshal(req.Body, &in); err == nil {
+			var d delegations.Delegation
+			d, err = a.forwardedDelegation(ctx, req.Owner, in.Delegation, in.AddonID)
+			if err == nil {
+				if _, ok := d.AgentByID(in.AgentID); !ok || !d.ToolCallsAllowed() {
+					err = hostops.Refusal(errForwardRefused)
+				}
+			}
+		}
+		if err == nil {
 			out, err = a.callAddonTool(ctx, req.Owner, in)
 		}
 	case hostOpModelChat:
+		// The body names no delegation: the chat route checks the person's
+		// account, feature, model list and quota, as for a combined process.
 		svc := a.studioService
 		if svc == nil {
 			err = hostops.Refusal("the chats are off on this server")
 			break
 		}
-		out, err = svc.AddonChat(ctx, req.Owner, req.Body)
+		var raw []byte
+		raw, err = svc.AddonChat(ctx, req.Owner, req.Body)
+		out = json.RawMessage(raw)
 	default:
 		return hostOpReply{Err: &hostOpError{Kind: hostOpKindBad, Message: "this frontend does not know the operation"}}
 	}
@@ -353,7 +514,27 @@ func (a *Application) serveAddonHostOp(ctx context.Context, data []byte) hostOpR
 	if err != nil {
 		return hostOpReply{Err: encodeHostOpError(req.Op, err)}
 	}
+	if len(body) > messaging.MaxBroadcastBytes-4096 {
+		return hostOpReply{Err: &hostOpError{Kind: hostOpKindRefusal, Message: "the answer is too large to hand over from a frontend"}}
+	}
 	return hostOpReply{Body: body}
+}
+
+// forwardedConversationsAllowed checks that the person's delegation to the
+// add-on lets it post into conversations.
+func (a *Application) forwardedConversationsAllowed(ctx context.Context, owner, addonID string) error {
+	store, err := a.AddonDelegationsStore()
+	if err != nil {
+		return err
+	}
+	d, ok, err := store.Get(ctx, owner, addonID)
+	if err != nil {
+		return err
+	}
+	if !ok || !d.ConversationsAllowed() {
+		return hostops.Refusal(errForwardRefused)
+	}
+	return nil
 }
 
 // ServeAddonHostOps takes the host operations that the dedicated add-on owner

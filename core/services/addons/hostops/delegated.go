@@ -303,7 +303,10 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 	}
 	if h.Agents != nil {
 		for _, a := range d.Agents() {
-			name, ok := h.Agents.AgentName(ctx, d.UserID, a.Agent)
+			name, ok, err := h.Agents.AgentName(ctx, d.UserID, a.Agent)
+			if err != nil {
+				return nil, err
+			}
 			if !ok {
 				continue
 			}

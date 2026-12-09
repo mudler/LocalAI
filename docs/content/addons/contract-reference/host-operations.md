@@ -754,9 +754,16 @@ its own checks (the account, the feature, the agent, the tools the person
 ticked). The owner needs the distributed settings (see
 [The owner in distributed mode]({{% relref "/addons/contract-reference/owner#the-owner-in-distributed-mode" %}})).
 When no frontend answers, the call is a `conflict` that says that no frontend
-answered, and nothing ran. A call that timed out after it was sent may have run:
-read `agent.result` before you start the run again. Without distributed
-settings, the owner refuses these operations with a `conflict` that says so.
+answered, and nothing ran. A call that changes something (`agent.run`,
+`conversation.post`) is sent once: if a frontend took it and no answer came in
+time, it is a `conflict` that says the call may have run. Read `agent.result`
+or the conversation before you try again. The owner tries at most three
+frontends, and only while none has taken the call. The frontend reads the
+delegation again and refuses a person, add-on or agent that the delegation does
+not name; it counts the runs at once of the delegation from the shared record,
+and starts one run for a repeated request of the same operation ID. The privacy
+level of a call holds on the frontend. Without distributed settings, the owner
+refuses these operations with a `conflict` that says so.
 
 **Routes for the person.**
 

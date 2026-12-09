@@ -151,11 +151,11 @@ func (r *runner) Tools(context.Context, string, string, string) ([]contract.Dele
 	return []contract.DelegationTool{{Name: "web_search", Source: "host", ReadOnly: true}}, nil
 }
 
-func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool) {
+func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool, error) {
 	if r.gone.Load() || agentID != "ag1" {
-		return "", false
+		return "", false, nil
 	}
-	return "Researcher", true
+	return "Researcher", true, nil
 }
 
 // chatsFake stands for the host's chats: one web conversation of alice, in

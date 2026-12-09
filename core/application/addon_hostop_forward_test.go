@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -15,10 +17,14 @@ import (
 	"gorm.io/gorm/logger"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/privacy"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/carrier"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/tunnel"
 )
 
 // fakeQueue is the owner's bus: one request goes to a frontend, or fails.
@@ -73,15 +79,14 @@ var _ = Describe("the host operations that a dedicated add-on owner hands to a f
 		r := addonRemoteOps{bus: frontend(a)}
 		_, err := r.Start(context.Background(), "ann", hostops.AgentRunStart{})
 		Expect(errors.Is(err, hostops.ErrConflict)).To(BeTrue(), "got %v", err)
-		Expect(err.Error()).To(Equal("the chats are off on this server"))
+		Expect(err.Error()).To(Equal(errForwardRefused), "a start that names no delegation is not served")
 		_, err = r.Place(context.Background(), "ann", "c1")
-		Expect(err).To(MatchError("the chats are off on this server"))
-		_, err = r.Post(context.Background(), "ann", hostops.ConversationMessage{})
 		Expect(err).To(MatchError("the chats are off on this server"))
 		_, err = r.Chat(context.Background(), "ann", []byte(`{}`))
 		Expect(err).To(MatchError("the chats are off on this server"))
-		_, found := r.AgentName(context.Background(), "ann", "ag")
+		_, found, err := r.AgentName(context.Background(), "ann", "ag")
 		Expect(found).To(BeFalse())
+		Expect(err).NotTo(HaveOccurred(), "the frontend answered: it knows no such agent")
 	})
 
 	It("maps the errors of the operations to the errors of a combined process", func() {
@@ -155,8 +160,214 @@ var _ = Describe("the host operations that a dedicated add-on owner hands to a f
 		Expect(single.addonHostOpSub).To(BeNil())
 	})
 
+	It("does not hide an outage as a deleted agent", func() {
+		r := addonRemoteOps{bus: &fakeQueue{err: messaging.ErrNoResponders}}
+		name, found, err := r.AgentName(context.Background(), "ann", "ag")
+		Expect(name).To(BeEmpty())
+		Expect(found).To(BeFalse())
+		Expect(err).To(MatchError(ContainSubstring("no frontend answered")))
+	})
+
+	It("carries the privacy level of the call to the frontend", func() {
+		var got hostOpRequest
+		q := &fakeQueue{serve: func(data []byte) []byte {
+			Expect(json.Unmarshal(data, &got)).To(Succeed())
+			out, _ := json.Marshal(hostOpReply{Body: json.RawMessage(`{"ok":true,"output":"x"}`)})
+			return out
+		}}
+		ctx := privacy.WithLevel(context.Background(), privacy.ZeroRetention)
+		_, err := addonRemoteOps{bus: q}.CallTool(ctx, "ann", hostops.ToolCall{Delegation: "d1", AddonID: "notes", AgentID: "ag", Tool: "t"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Privacy).To(Equal(privacy.ZeroRetention))
+		// The frontend runs the operation at that level, and never lower.
+		Expect(privacy.FromContext(forwardedContext(context.Background(), got))).To(Equal(privacy.ZeroRetention))
+		Expect(privacy.FromContext(forwardedContext(privacy.WithLevel(context.Background(), privacy.MemoryOff), hostOpRequest{}))).To(Equal(privacy.MemoryOff))
+		// A call at the normal level adds nothing.
+		got = hostOpRequest{}
+		_, err = addonRemoteOps{bus: q}.CallTool(context.Background(), "ann", hostops.ToolCall{})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Privacy).To(Equal(privacy.Normal))
+	})
+
+	Describe("a call that changes something", func() {
+		It("is never sent twice, and says the outcome is unknown", func() {
+			q := &countingQueue{err: errors.New("stream closed after the request was written")}
+			r := addonRemoteOps{bus: q}
+			_, err := r.Start(context.Background(), "ann", hostops.AgentRunStart{})
+			Expect(errors.Is(err, hostops.ErrConflict)).To(BeTrue())
+			Expect(err.Error()).To(ContainSubstring("may have run"))
+			_, err = r.Post(context.Background(), "ann", hostops.ConversationMessage{})
+			Expect(err.Error()).To(ContainSubstring("may have run"))
+			Expect(q.calls.Load()).To(Equal(int32(2)), "one request for each call")
+		})
+
+		It("reads as an ordinary failure for a call that only reads", func() {
+			q := &countingQueue{err: errors.New("stream closed")}
+			_, err := addonRemoteOps{bus: q}.Going(context.Background(), "ann", "d1")
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).NotTo(ContainSubstring("may have run"))
+		})
+	})
+
+	Describe("through the queue of the peer link", func() {
+		newBus := func(members []string, peers carrier.PeerRequester) messaging.ProcessReplies {
+			bus, err := carrier.NewPeerReplies(carrier.PeerRepliesOptions{
+				Self: "owner", Peers: peers, Local: tunnel.NewReplies("owner", messaging.MaxBroadcastBytes),
+				Queues: map[string]carrier.QueueMembers{messaging.SubjectAddonHostOp: func(context.Context) ([]string, error) { return members, nil }},
+			})
+			Expect(err).NotTo(HaveOccurred())
+			return bus
+		}
+
+		It("refuses at once, with what to do, when no frontend is live", func() {
+			peers := &fakePeers{}
+			start := time.Now()
+			_, err := addonRemoteOps{bus: newBus(nil, peers)}.Start(context.Background(), "ann", hostops.AgentRunStart{})
+			Expect(time.Since(start)).To(BeNumerically("<", time.Second))
+			Expect(errors.Is(err, hostops.ErrConflict)).To(BeTrue(), "got %v", err)
+			Expect(err.Error()).To(And(ContainSubstring("no frontend answered"), ContainSubstring("same cluster")))
+			Expect(peers.calls.Load()).To(BeZero())
+		})
+
+		It("moves past a frontend that serves nothing, to one that answers", func() {
+			peers := &fakePeers{reply: func(target string) ([]byte, error) {
+				if target == "fe-1" {
+					return nil, tunnel.ErrNoResponder
+				}
+				out, _ := json.Marshal(hostOpReply{Body: json.RawMessage(`"run-9"`)})
+				return out, nil
+			}}
+			id, err := addonRemoteOps{bus: newBus([]string{"fe-1", "fe-2"}, peers)}.Start(context.Background(), "ann", hostops.AgentRunStart{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(id).To(Equal("run-9"))
+		})
+
+		It("does not try a second frontend once the request was written and no answer came", func() {
+			peers := &fakePeers{reply: func(string) ([]byte, error) { return nil, errors.New("the stream broke after the request was written") }}
+			_, err := addonRemoteOps{bus: newBus([]string{"fe-1", "fe-2", "fe-3"}, peers)}.Start(context.Background(), "ann", hostops.AgentRunStart{})
+			Expect(err).To(MatchError(ContainSubstring("may have run")))
+			Expect(peers.calls.Load()).To(Equal(int32(1)), "a second run would start twice")
+		})
+	})
+
+	Describe("the frontend, which reads the delegation again", func() {
+		var a *Application
+		var id string
+		BeforeEach(func() {
+			a = &Application{applicationConfig: &config.ApplicationConfig{DataPath: GinkgoT().TempDir()}}
+			store, err := a.AddonDelegationsStore()
+			Expect(err).NotTo(HaveOccurred())
+			d, err := store.SetAgents(context.Background(), "ann", "notes", []delegations.DelegatedAgent{{Agent: "ag1"}}, time.Now(), delegations.AllowToolCalls())
+			Expect(err).NotTo(HaveOccurred())
+			id = d.ID
+			_, err = store.SetAgents(context.Background(), "ann", "plain", []delegations.DelegatedAgent{{Agent: "ag1"}}, time.Now())
+			Expect(err).NotTo(HaveOccurred())
+		})
+		serve := func(op, owner string, body any) *hostOpError {
+			raw, _ := json.Marshal(body)
+			data, _ := json.Marshal(hostOpRequest{Op: op, Owner: owner, Body: raw})
+			return a.serveAddonHostOp(context.Background(), data).Err
+		}
+		refused := func(e *hostOpError) {
+			GinkgoHelper()
+			Expect(e).NotTo(BeNil())
+			Expect(e.Kind).To(Equal(hostOpKindRefusal))
+			Expect(e.Message).To(Equal(errForwardRefused))
+		}
+		// passed: the check let it through, and the chats being off is what stops it.
+		passed := func(e *hostOpError) {
+			GinkgoHelper()
+			Expect(e).NotTo(BeNil())
+			Expect(e.Message).To(Or(Equal("the chats are off on this server"), Equal("the runs of this add-on cannot be counted now; try again later")))
+		}
+
+		It("starts a run of the person's own delegation, for an agent it names", func() {
+			passed(serve("agent.start", "ann", hostops.AgentRunStart{Delegation: id, AddonID: "notes", AgentID: "ag1"}))
+		})
+		It("refuses a delegation of another person", func() {
+			refused(serve("agent.start", "bob", hostops.AgentRunStart{Delegation: id, AddonID: "notes", AgentID: "ag1"}))
+			refused(serve("agent.state", "bob", hostOpIDs{Delegation: id, RunID: "r"}))
+			refused(serve("agent.going", "bob", hostOpIDs{Delegation: id}))
+			refused(serve("agent.tools", "bob", hostOpIDs{Delegation: id, AgentID: "ag1"}))
+		})
+		It("refuses another add-on, an unknown delegation and an agent the delegation does not name", func() {
+			refused(serve("agent.start", "ann", hostops.AgentRunStart{Delegation: id, AddonID: "other", AgentID: "ag1"}))
+			refused(serve("agent.start", "ann", hostops.AgentRunStart{Delegation: "nope", AddonID: "notes", AgentID: "ag1"}))
+			refused(serve("agent.start", "ann", hostops.AgentRunStart{Delegation: "", AddonID: "notes", AgentID: "ag1"}))
+			refused(serve("agent.start", "ann", hostops.AgentRunStart{Delegation: id, AddonID: "notes", AgentID: "ag2"}))
+		})
+		It("holds tool.call to the same rules, and to the person's consent to tool calls", func() {
+			call := hostops.ToolCall{Delegation: id, AddonID: "notes", AgentID: "ag1", Tool: "t"}
+			passed(serve("tool.call", "ann", call))
+			refused(serve("tool.call", "bob", call))
+			refused(serve("tool.call", "ann", hostops.ToolCall{Delegation: id, AddonID: "notes", AgentID: "ag2", Tool: "t"}))
+			store, _ := a.AddonDelegationsStore()
+			plain, _, _ := store.Get(context.Background(), "ann", "plain")
+			refused(serve("tool.call", "ann", hostops.ToolCall{Delegation: plain.ID, AddonID: "plain", AgentID: "ag1", Tool: "t"}))
+		})
+		It("lets only a delegation that allows conversations post into them", func() {
+			refused(serve("conversation.post", "ann", hostOpPost{In: hostops.ConversationMessage{AddonID: "notes"}}))
+			refused(serve("conversation.post", "bob", hostOpPost{In: hostops.ConversationMessage{AddonID: "notes"}}))
+			store, _ := a.AddonDelegationsStore()
+			_, err := store.SetAgents(context.Background(), "ann", "talk", nil, time.Now(), delegations.AllowConversations())
+			Expect(err).NotTo(HaveOccurred())
+			passed(serve("conversation.post", "ann", hostOpPost{In: hostops.ConversationMessage{AddonID: "talk"}}))
+		})
+	})
+
+	Describe("a start that arrives twice", func() {
+		It("starts one run for the same request, also when both are in flight", func() {
+			var m startMemo
+			var started atomic.Int32
+			release := make(chan struct{})
+			start := func() (string, error) {
+				started.Add(1)
+				<-release
+				return "run-1", nil
+			}
+			var wg sync.WaitGroup
+			got := make([]string, 2)
+			for i := range got {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					got[i], _ = m.do("ann|d1|notes/op1", time.Now(), start)
+				}()
+			}
+			Eventually(started.Load).Should(Equal(int32(1)))
+			close(release)
+			wg.Wait()
+			Expect(got).To(Equal([]string{"run-1", "run-1"}))
+			again, err := m.do("ann|d1|notes/op1", time.Now(), start)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(again).To(Equal("run-1"))
+			Expect(started.Load()).To(Equal(int32(1)))
+		})
+		It("starts another for another request, and again after a failure", func() {
+			var m startMemo
+			n := 0
+			next := func() (string, error) { n++; return "run-" + string(rune('0'+n)), nil }
+			a, _ := m.do("k1", time.Now(), next)
+			b, _ := m.do("k2", time.Now(), next)
+			Expect(a).NotTo(Equal(b))
+			_, err := m.do("k3", time.Now(), func() (string, error) { return "", errors.New("no") })
+			Expect(err).To(HaveOccurred())
+			c, err := m.do("k3", time.Now(), next)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(c).NotTo(BeEmpty())
+			// No key means no memory.
+			x, _ := m.do("", time.Now(), next)
+			y, _ := m.do("", time.Now(), next)
+			Expect(x).NotTo(Equal(y))
+			// An old entry is forgotten.
+			old, _ := m.do("k4", time.Now().Add(-time.Hour), next)
+			fresh, _ := m.do("k4", time.Now(), next)
+			Expect(fresh).NotTo(Equal(old))
+		})
+	})
+
 	Describe("the replicas it may go to", func() {
-		It("leaves out the caller and the chat workers", func() {
+		It("leaves out the caller and the chat workers", Label("needs-cgo-sqlite"), func() {
 			db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "nodes.db")), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 			Expect(err).NotTo(HaveOccurred())
 			reg, err := nodes.NewNodeRegistry(db)
@@ -170,7 +381,7 @@ var _ = Describe("the host operations that a dedicated add-on owner hands to a f
 			Expect(got).To(ConsistOf("fe-1", "fe-2"))
 		})
 
-		It("is empty when no frontend is live", func() {
+		It("is empty when no frontend is live", Label("needs-cgo-sqlite"), func() {
 			db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "nodes.db")), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 			Expect(err).NotTo(HaveOccurred())
 			reg, err := nodes.NewNodeRegistry(db)
@@ -181,3 +392,25 @@ var _ = Describe("the host operations that a dedicated add-on owner hands to a f
 		})
 	})
 })
+
+// countingQueue counts the requests it gets and answers each with err.
+type countingQueue struct {
+	err   error
+	calls atomic.Int32
+}
+
+func (q *countingQueue) RequestQueue(string, []byte, time.Duration, func([]byte) bool) ([]byte, error) {
+	q.calls.Add(1)
+	return nil, q.err
+}
+
+// fakePeers is the peer link under the queue of the owner.
+type fakePeers struct {
+	reply func(target string) ([]byte, error)
+	calls atomic.Int32
+}
+
+func (f *fakePeers) Request(_ context.Context, target, _ string, _ []byte, _ int, _ time.Duration) ([]byte, error) {
+	f.calls.Add(1)
+	return f.reply(target)
+}

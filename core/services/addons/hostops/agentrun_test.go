@@ -26,6 +26,7 @@ type fakeRunner struct {
 	states   map[string]fakeState
 	startErr error
 	goingErr error
+	nameErr  error
 	// hold, when set, keeps the next count waiting after it counted: the
 	// count is sent on entered and returned when release closes.
 	hold *countHold
@@ -94,14 +95,20 @@ func (r *fakeRunner) Going(_ context.Context, _, delegation string) (int, error)
 	return n, nil
 }
 
-func (r *fakeRunner) AgentName(_ context.Context, owner, agentID string) (string, bool) {
+func (r *fakeRunner) AgentName(_ context.Context, owner, agentID string) (string, bool, error) {
+	r.mu.Lock()
+	err := r.nameErr
+	r.mu.Unlock()
+	if err != nil {
+		return "", false, err
+	}
 	switch agentID {
 	case "ag1":
-		return "Researcher", true
+		return "Researcher", true, nil
 	case "ag2":
-		return "Writer", true
+		return "Writer", true, nil
 	}
-	return "", false
+	return "", false, nil
 }
 
 func (r *fakeRunner) Tools(_ context.Context, _, _, agentID string) ([]contract.DelegationTool, error) {
@@ -579,6 +586,21 @@ var _ = Describe("agent.run and agent.result", func() {
 			defer f.mu.Unlock()
 			return len(f.posts)
 		}, 1500*time.Millisecond, 100*time.Millisecond).Should(BeZero())
+	})
+
+	It("tells an outage of the runner from a deleted agent, in agent.run and delegation.get", func() {
+		fr.mu.Lock()
+		fr.nameErr = Refuse("no frontend answered")
+		fr.mu.Unlock()
+		defer func() { fr.mu.Lock(); fr.nameErr = nil; fr.mu.Unlock() }()
+		id := withAgent("ann", "notes", "", "ag1")
+		code, out := f.call("notes", "bg1", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		Expect(out.Error.Message).To(Equal("no frontend answered"), "not the words for a deleted agent")
+		f.live("notes", "live-2", "ann")
+		code, out = f.call("notes", "live-2", contract.DelegationGetOp, map[string]any{})
+		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		Expect(out.Error.Message).To(Equal("no frontend answered"), "the agents are not hidden as if none existed")
 	})
 
 	It("refuses clearly where no agent runs, and names the agent in delegation.get", func() {
