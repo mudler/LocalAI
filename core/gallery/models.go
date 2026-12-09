@@ -17,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/pkg/downloader"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/modelartifacts"
+	"github.com/mudler/LocalAI/pkg/modelscan"
 	"github.com/mudler/LocalAI/pkg/oci"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/LocalAI/pkg/utils"
@@ -879,7 +880,7 @@ func InstallModel(ctx context.Context, systemState *system.SystemState, nameOver
 			SHA256:        file.SHA256,
 			FileIndex:     i,
 			TotalFiles:    len(config.Files),
-			AfterDownload: checkOCIModelFile(file),
+			AfterDownload: afterDownloadChecks(file),
 		})
 	}
 	if err := reserveSpace(ctx, installOptions.spaceReserver, installOptions.spaceReserveOn, tasks); err != nil {
@@ -1368,6 +1369,22 @@ func ClusterResolveEnv(ctx context.Context, systemState *system.SystemState, ava
 	}
 
 	return env
+}
+
+// afterDownloadChecks returns the post-download hook for a file: the OCI GGUF
+// check, then the native GGUF malware scan. The scan only warns; it never
+// removes the file or fails the install.
+func afterDownloadChecks(file File) func(string) error {
+	ociCheck := checkOCIModelFile(file)
+	return func(path string) error {
+		if ociCheck != nil {
+			if err := ociCheck(path); err != nil {
+				return err
+			}
+		}
+		modelscan.CheckDownloaded(path, xlog.Warn)
+		return nil
+	}
 }
 
 // checkOCIModelFile returns the post-download check for a file that comes from

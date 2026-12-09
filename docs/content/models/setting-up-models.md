@@ -632,3 +632,13 @@ Check the [Compatibility Table]({{% relref "/models/compatibility-table" %}}) to
 3. **Organize models**: Keep your models directory organized
 4. **Backup configurations**: Save your YAML configurations
 5. **Monitor resources**: Watch RAM and disk usage
+
+## Scanning GGUF files for malware
+
+Downloaded GGUF files are scanned automatically with a built-in, pure-Go static scanner. The scan **only warns** (a `GGUF scan flagged...` log line); it never removes a file or fails an install. You can also scan files by hand:
+
+```bash
+local-ai models scan ./models/my-model.gguf [--json]
+```
+
+Exit codes: `0` clean, `2` suspicious or malicious, `1` the file could not be scanned. The scanner checks for data appended after the last tensor (executable and archive signatures, syscall stubs), non-zero alignment padding, tensors that point outside the file, known malware strings and poisoned chat templates. It never executes the file or the template. See [gguf-radar](https://github.com/Root0ne/gguf-radar) (MIT code, rules CC BY 4.0, by Root0ne), which the checks are ported from, and [LocalAI#13727](https://github.com/mudler/LocalAI/issues/13727).
