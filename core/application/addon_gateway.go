@@ -347,7 +347,8 @@ func addonSystemAdminCheck(db *gorm.DB, mode string) func(actor contract.Actor) 
 	}
 }
 
-// addonSystemRefusal is why this deployment runs no System operation, or "".
+// addonSystemRefusal is why this deployment runs no node-bound System
+// operation, or "".
 // They change the one node they run on, as the preinstall file does.
 func addonSystemRefusal(c *config.ApplicationConfig) string {
 	if c.Distributed.Enabled || c.Addons.IsFrontend() || c.Addons.DedicatedOwner {

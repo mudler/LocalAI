@@ -137,6 +137,11 @@ type Spec struct {
 	// of a person, since the background call reaches it with nobody asking,
 	// and it must write its audit entry with a zero actor too.
 	System bool
+	// NodeBound marks a System operation that reads or changes the one node
+	// it runs on, such as the models and backends installed there. Where the
+	// host has no single node (see DisableSystem), only these are refused.
+	// Every System operation must decide this explicitly.
+	NodeBound bool
 	// Timeout replaces the default for the scope when it is set.
 	Timeout time.Duration
 	// ChatFiles lets an act operation run under one more request: the apply
@@ -208,10 +213,21 @@ func (b *Broker) SetAdminCheck(admin func(actor contract.Actor) bool) { b.admin 
 // refused. It is set once, before the broker serves.
 func (b *Broker) SetSystemAdminCheck(admin func(actor contract.Actor) bool) { b.systemAdmin = admin }
 
-// DisableSystem refuses every System operation with this message, for a
-// deployment that cannot run them. An empty message leaves them on. It is set
-// once, before the broker serves.
+// DisableSystem refuses every node-bound System operation with this message,
+// for a deployment that cannot run them. An empty message leaves them on. It
+// is set once, before the broker serves.
 func (b *Broker) DisableSystem(message string) { b.systemOff = message }
+
+// OperationRefusal is why the host refuses the operation, or "" when it can
+// run. It answers with the same message as the call itself.
+func (b *Broker) OperationRefusal(op string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if spec, ok := b.specs[op]; ok && spec.System && spec.NodeBound {
+		return b.systemOff
+	}
+	return ""
+}
 
 // SetCandidate tells the broker which generations are not committed yet. It
 // is set once, before the broker serves.
@@ -408,7 +424,7 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 			b.serveDelegated(w, r, spec, addonID, req)
 			return
 		}
-		if spec.System && b.systemOff != "" {
+		if spec.System && spec.NodeBound && b.systemOff != "" {
 			refuse(w, http.StatusConflict, contract.HostConflict, b.systemOff)
 			return
 		}
