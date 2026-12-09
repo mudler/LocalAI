@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { chatNotificationsApi, chatsApi } from '../utils/api'
 import { menuChats } from '../utils/chatThread'
 import { needsYouIds } from '../utils/originChats'
 import { pendingChatDeletes } from './useChatDelete'
+import { usePolling } from './usePolling'
+
+// How often the sidebar asks again while a chat it lists is still running. A
+// turn that ends while another chat is open (or the page is elsewhere) sends no
+// event to the sidebar, so only a new read clears the busy mark.
+export const RUNNING_POLL_MS = 4000
 
 const EVENT = 'localai:chats-list'
 
@@ -36,6 +42,16 @@ export function useRecentChats(enabled, limit, key) {
     return () => { live = false }
   }, [enabled, limit, key])
 
+  // While a listed chat runs, read the list again until none does: its turn
+  // can end with no other event reaching the sidebar.
+  const anyRunning = chats.some(c => c.running)
+  usePolling(async () => {
+    try {
+      const r = await chatsApi.list(limit, 'chat', 'person')
+      setChats(newestChats(menuChats((r?.conversations || []).filter(c => c.kind !== 'subagent' && !pendingChatDeletes.has(c.id))).filter(c => !c.origin), limit))
+    } catch { /* keeps what is shown; the next tick asks again */ }
+  }, RUNNING_POLL_MS, { enabled: enabled && anyRunning, immediate: false })
+
   useEffect(() => {
     if (!enabled) return undefined
     const onList = (e) => setChats(newestChats((e.detail || []).filter(c => !c.origin), limit))
@@ -55,11 +71,16 @@ export function useRecentChats(enabled, limit, key) {
 export function useAutomatedChats(enabled, key) {
   const [state, setState] = useState({ chats: [], needsYou: new Set() })
 
+  const reloadRef = useRef(null)
+  // While an automated chat runs, read again until none does (see useRecentChats).
+  const anyRunning = state.chats.some(c => c.running)
+  usePolling(() => reloadRef.current?.(), RUNNING_POLL_MS, { enabled: enabled && anyRunning, immediate: false })
+
   useEffect(() => {
     if (!enabled) return undefined
     let live = true
     const load = () => {
-      Promise.all([
+      return Promise.all([
         chatsApi.list(200, 'chat', 'automated'),
         chatNotificationsApi.list(true, 200).catch(() => null),
       ]).then(([r, inbox]) => {
@@ -70,10 +91,11 @@ export function useAutomatedChats(enabled, key) {
         })
       }).catch(() => {})
     }
+    reloadRef.current = load
     load()
     const onVisible = () => { if (document.visibilityState === 'visible') load() }
     document.addEventListener('visibilitychange', onVisible)
-    return () => { live = false; document.removeEventListener('visibilitychange', onVisible) }
+    return () => { live = false; reloadRef.current = null; document.removeEventListener('visibilitychange', onVisible) }
   }, [enabled, key])
 
   return state
