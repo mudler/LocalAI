@@ -1,0 +1,109 @@
+/* ==========================================================================
+   Host access: the tab, the add-on cards, the rules, the blanket switch and
+   the approval. Content sits on the canvas and is separated by hairlines; a
+   filled surface is only for dialogs. Spacing is 4, 8, 12, 16, 24 and 32.
+   State is a dot and a word; colour marks only what needs a decision.
+   Tokens only.
+   ========================================================================== */
+
+.ha-page { display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0; }
+.ha-intro { margin: 0; max-width: 70ch; color: var(--dk-muted); line-height: var(--lh-body); }
+.ha-skeleton { max-width: 720px; }
+
+/* A section: a heading, one line of what it is for, then its content. */
+.ha-section { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.ha-section__head { display: flex; flex-direction: column; gap: var(--sp-1); }
+.ha-section__title { margin: 0; display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-lead); font-weight: var(--font-weight-semibold); line-height: var(--lh-small); color: var(--dk-text); }
+.ha-section__hint { margin: 0; max-width: 70ch; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--dk-muted); }
+.ha-count { min-width: 20px; padding: 0 var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-meta); font-weight: var(--font-weight-semibold); text-align: center; font-variant-numeric: tabular-nums; color: var(--dk-muted); border: 1px solid var(--dk-edge); }
+.ha-count[data-tone="warn"] { color: var(--dk-warn-text, var(--dk-warn)); border-color: var(--dk-warn); }
+.ha-empty { margin: 0; font-size: var(--fs-small); color: var(--dk-muted); }
+
+/* The waiting upgrade: the names of what it adds, under the sentence. */
+.ha-adds { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin-top: var(--sp-2); }
+.ha-adds__label { font-weight: var(--font-weight-semibold); }
+.ha-adds__op { font-family: var(--font-mono); font-size: var(--fs-meta); overflow-wrap: anywhere; }
+
+/* ---- The add-ons: one block each, hairline between ---------------------- */
+.ha-addons { display: flex; flex-direction: column; }
+.ha-addon { display: flex; flex-direction: column; gap: var(--sp-3); padding-block: var(--sp-4); border-top: 1px solid var(--dk-edge); min-width: 0; }
+.ha-addons > .ha-addon:first-child { padding-top: 0; border-top: 0; }
+.ha-addon__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); }
+.ha-addon__head:not(:has(.ao-icon)) { grid-template-columns: minmax(0, 1fr) auto; }
+.ha-addon__who { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.ha-addon__title { margin: 0; font-size: var(--fs-body); font-weight: var(--font-weight-semibold); line-height: var(--lh-small); color: var(--dk-text); overflow-wrap: anywhere; }
+.ha-addon__meta { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--dk-muted); }
+.ha-addon__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+.ha-status { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--dk-text); }
+.ha-status__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dk-ok-text, var(--dk-muted)); }
+.ha-status[data-state="stopped"] .ha-status__dot { background: var(--dk-muted); }
+.ha-status[data-state="failed"] { color: var(--dk-error-text); }
+.ha-status[data-state="failed"] .ha-status__dot { background: var(--dk-error-text); }
+
+/* ---- One operation: the same row everywhere ------------------------------ */
+.ha-list { display: flex; flex-direction: column; gap: var(--sp-3); }
+.ha-group { display: flex; flex-direction: column; gap: var(--sp-1); }
+.ha-group__title { margin: 0; font-size: var(--fs-meta); font-weight: var(--font-weight-semibold); letter-spacing: 0.04em; text-transform: uppercase; color: var(--dk-muted); }
+.ha-group__rows { display: flex; flex-direction: column; }
+.ha-op { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--sp-4); padding-block: var(--sp-3); border-top: 1px solid var(--dk-edge); }
+.ha-group__rows > .ha-op:first-child { border-top: 0; }
+.ha-op__main { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.ha-op__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.ha-op__name { font-size: var(--fs-body); font-weight: var(--font-weight-medium, 500); line-height: var(--lh-small); color: var(--dk-text); cursor: pointer; overflow-wrap: anywhere; }
+.ha-op[data-disabled="true"] .ha-op__name { cursor: default; }
+.ha-op__blurb, .ha-op__state, .ha-op__by { margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--dk-muted); overflow-wrap: anywhere; }
+.ha-op__why { margin-right: var(--sp-1); vertical-align: -0.125em; }
+.ha-op__by[data-kind="blanket"] { color: var(--dk-warn-text, var(--dk-warn)); }
+.ha-op .dk-switch { margin-top: var(--sp-1); }
+
+/* ---- Never allow --------------------------------------------------------- */
+.ha-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ha-rule { display: flex; align-items: center; gap: var(--sp-3); padding-block: var(--sp-2); border-top: 1px solid var(--dk-edge); min-width: 0; }
+.ha-rules > .ha-rule:first-child { border-top: 0; }
+.ha-rule__icon { flex: none; color: var(--dk-muted); }
+.ha-rule__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); }
+.ha-rule__entry { font-family: var(--font-mono); font-size: var(--fs-small); font-weight: var(--font-weight-semibold); color: var(--dk-text); }
+.ha-rule__target { font-size: var(--fs-small); color: var(--dk-muted); }
+.ha-rule__origin { flex: none; font-size: var(--fs-meta); color: var(--dk-muted); text-align: right; }
+.ha-form { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--dk-edge); }
+.ha-form__title { margin: 0; font-size: var(--fs-body); font-weight: var(--font-weight-semibold); color: var(--dk-text); }
+.ha-form__fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--sp-3); align-items: end; }
+.ha-form__hint { margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--dk-muted); }
+.ha-affects { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.ha-warn { color: var(--dk-warn-text, var(--dk-warn)); font-weight: var(--font-weight-semibold); }
+
+/* ---- Blanket approval ---------------------------------------------------- */
+.ha-blanket { display: flex; flex-direction: column; gap: var(--sp-2); padding-block: var(--sp-3); border-block: 1px solid var(--dk-edge); }
+.ha-blanket[data-on="true"] { border-color: var(--dk-warn); }
+.ha-blanket__chip { margin-left: var(--sp-2); vertical-align: middle; }
+.ha-blanket__more { display: flex; }
+.ha-toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+.ha-toggle__text { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.ha-toggle__label { color: var(--dk-text); font-weight: var(--font-weight-medium, 500); }
+.ha-toggle__hint { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--dk-muted); }
+.ha-toggle--main .ha-toggle__label { font-size: var(--fs-body); }
+.ha-holders { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); }
+.ha-holders .ha-rules { align-self: stretch; }
+.ha-holders__title { margin: 0; font-size: var(--fs-small); color: var(--dk-muted); }
+.ha-confirm-field { margin-top: var(--sp-2); }
+
+/* ---- Dialogs ------------------------------------------------------------- */
+.ha-who { display: flex; align-items: center; gap: var(--sp-3); }
+.ha-who__text { margin: 0; min-width: 0; }
+.ha-hosts { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+.ha-host { font-size: var(--fs-small); overflow-wrap: anywhere; word-break: break-all; }
+.ha-who + .ha-list, .ao-confirm .ha-list { margin-top: var(--sp-1); }
+.ha-who ~ .ha-list { margin-top: var(--sp-2); }
+
+/* ---- Phone --------------------------------------------------------------- */
+@media (max-width: 639px) {
+  .ha-page { gap: var(--sp-6); }
+  .ha-addon__head { grid-template-columns: auto minmax(0, 1fr); }
+  .ha-addon__head:not(:has(.ao-icon)) { grid-template-columns: minmax(0, 1fr); }
+  .ha-addon__acts { grid-column: 1 / -1; justify-content: flex-start; }
+  .ha-form__fields { grid-template-columns: minmax(0, 1fr); }
+  .ha-form__fields > .dk-btn { justify-self: start; }
+  .ha-rule { flex-wrap: wrap; }
+  .ha-rule__origin { flex: 1 0 100%; text-align: left; }
+  .ha-toggle { align-items: flex-start; }
+}

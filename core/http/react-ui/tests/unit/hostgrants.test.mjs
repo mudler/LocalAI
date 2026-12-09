@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   normalizePreview, initialTicks, approvedOps, approvalBody, groupOps, installBlock, tickable,
   normalizeOverview, editedOps, opEditable, blanketHolders, pendingApprovals, approvalStage, awaitingApproval, blanketBody, confirmMatches,
-  BLANKET_CONFIRM, withDenyRule, validateDenyDraft, denyRows, hostErrorKey, sourceOf, needsStep,
+  BLANKET_CONFIRM, familyName, withDenyRule, validateDenyDraft, denyRows, hostErrorKey, sourceOf, needsStep,
 } from '../../src/components/addons/hostGrantsState.js'
 import { createHostGrantsApi, classifyHostGrants } from '../../src/utils/hostGrantsApi.js'
 import { createAddonsApi, AddonsError } from '../../src/utils/addonsApi.js'
@@ -290,4 +290,10 @@ test('fixed library sources need explicit approval and an unlocked preview', () 
   assert.equal(approvalBody(preview, [], {}).approve.approveLibrarySources, undefined)
   assert.equal(approvalBody(preview, [], { approveLibrarySources: true }).approve.approveLibrarySources, true)
   assert.equal(approvalBody({ ...preview, locked: true }, [], { approveLibrarySources: true }).approve.approveLibrarySources, undefined)
+})
+
+test('familyName gives an untranslated group a capital and leaves an empty key alone', () => {
+  assert.equal(familyName('files'), 'Files')
+  assert.equal(familyName('registry'), 'Registry')
+  assert.equal(familyName(''), '')
 })

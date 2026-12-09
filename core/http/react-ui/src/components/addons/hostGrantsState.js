@@ -366,3 +366,6 @@ export function opTitle(ops, name) {
   const op = ops.find(o => o.name === name)
   return op && op.title ? op.title : name
 }
+
+// A family key with a capital, for the groups no translation names.
+export const familyName = (key) => (key ? key.charAt(0).toUpperCase() + key.slice(1) : key)
