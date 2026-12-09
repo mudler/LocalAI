@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nextSort, ariaSort, stateRank, compareVersions, sortRows, bulkSummary, VIEWS, VIEW_KEY } from '../../src/components/addons/addonTable.js'
+import { nextSort, ariaSort, stateRank, compareVersions, sortRows, bulkSummary, VIEWS, VIEW_KEY } from '../../src/components/addons/addonTableModel.js'
 
 const tile = (id, app) => ({ id, app, title: id })
 const facts = {}

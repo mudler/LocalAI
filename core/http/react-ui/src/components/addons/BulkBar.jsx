@@ -1,7 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui'
-import { bulkSummary } from './addonTable'
+import { bulkSummary } from './addonTableModel'
 
 // The bar over the table while rows are selected. It offers only what fits
 // the selection: Update for the add-ons that have an update, Turn on for the

@@ -7,7 +7,7 @@ import { AppIcon, BuiltinIcon, VersionText } from './AddonBits'
 import AddonMenu from './AddonMenu'
 import { RowAction, RowState } from './AddonRow'
 import { addedByAddon } from './addonState'
-import { ariaSort } from './addonTable'
+import { ariaSort } from './addonTableModel'
 
 // The installed add-ons as a table: one row each, with a column for what it
 // is, its state, what it adds, its version and its source. Name, State and
