@@ -27,7 +27,8 @@ func InitDB(databaseURL string) (*gorm.DB, error) {
 	var db *gorm.DB
 	var err error
 	cfg := &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)}
-	if strings.HasPrefix(databaseURL, "postgres://") || strings.HasPrefix(databaseURL, "postgresql://") {
+	isPostgres := strings.HasPrefix(databaseURL, "postgres://") || strings.HasPrefix(databaseURL, "postgresql://")
+	if isPostgres {
 		db, err = gorm.Open(postgres.Open(databaseURL), cfg)
 	} else {
 		db, err = sqlitedb.Open(databaseURL, cfg)
@@ -36,12 +37,38 @@ func InitDB(databaseURL string) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to open auth database: %w", err)
 	}
 
-	if err := db.AutoMigrate(&User{}, &Session{}, &UserAPIKey{}, &UsageRecord{}, &UserPermission{}, &InviteCode{}, &PasswordResetToken{}, &ClientPairingCode{}, &QuotaRule{}, &DataMigration{}, &FeatureDefaultOverride{}); err != nil {
-		return nil, fmt.Errorf("failed to migrate auth tables: %w", err)
+	migrate := func(conn *gorm.DB) error {
+		if err := conn.AutoMigrate(&User{}, &Session{}, &UserAPIKey{}, &UsageRecord{}, &UserPermission{}, &InviteCode{}, &PasswordResetToken{}, &ClientPairingCode{}, &QuotaRule{}, &DataMigration{}, &FeatureDefaultOverride{}); err != nil {
+			return fmt.Errorf("failed to migrate auth tables: %w", err)
+		}
+		// The peer-to-peer invites and devices live in the same database.
+		if err := conn.AutoMigrate(p2ppair.Models()...); err != nil {
+			return fmt.Errorf("failed to migrate peer-to-peer pairing tables: %w", err)
+		}
+		return nil
 	}
-	// The peer-to-peer invites and devices live in the same database.
-	if err := db.AutoMigrate(p2ppair.Models()...); err != nil {
-		return nil, fmt.Errorf("failed to migrate peer-to-peer pairing tables: %w", err)
+
+	if isPostgres {
+		// A stale backend (for example after an unclean node/pod loss) can hold
+		// relation locks that block DDL. Bound lock acquisition so startup fails
+		// fast and retries instead of hanging silently until the liveness/startup
+		// probe kills the process minutes later.
+		err = db.Connection(func(conn *gorm.DB) error {
+			if e := conn.Exec("SET lock_timeout = '15s'").Error; e != nil {
+				return fmt.Errorf("failed to set lock_timeout: %w", e)
+			}
+			mErr := migrate(conn)
+			// Reset on the pinned connection before it returns to the pool.
+			if e := conn.Exec("SET lock_timeout = DEFAULT").Error; e != nil && mErr == nil {
+				mErr = fmt.Errorf("failed to reset lock_timeout: %w", e)
+			}
+			return mErr
+		})
+	} else {
+		err = migrate(db)
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	// Backfill: users created before the provider column existed have an empty
