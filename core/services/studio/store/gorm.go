@@ -93,6 +93,12 @@ type chatRow struct {
 	// AutoMigrate adds it and older rows read as an unknown owner. It names
 	// the process that ran the last turn (SetTurnOwner).
 	OwnerInstance string `gorm:"size:128"`
+	// WaitAgent and WaitSince came after the table existed: nullable columns,
+	// so AutoMigrate adds them and older rows read as not waiting. They hold
+	// the place of the chat in the line of an agent whose runs are at their
+	// limit (JoinWaitLine).
+	WaitAgent string `gorm:"index;size:128"`
+	WaitSince time.Time
 }
 
 func (chatRow) TableName() string { return "studio_chats" }
@@ -1379,7 +1385,8 @@ func (s *gormStore) ClaimTurn(ctx context.Context, principal, id, runID string) 
 	res := db.Model(&chatRow{}).Where("id = ? AND principal = ? AND (run_id = ? OR run_id IS NULL)", id, principal, "").
 		Updates(map[string]any{"run_id": runID, "run_since": now, "run_beat": now,
 			// A new turn starts the count of resumes again.
-			"resume_attempts": 0, "resume_not_before": time.Time{}, "interrupted_at": time.Time{}})
+			"resume_attempts": 0, "resume_not_before": time.Time{}, "interrupted_at": time.Time{},
+			"wait_agent": "", "wait_since": time.Time{}})
 	if res.Error != nil {
 		return res.Error
 	}
@@ -1390,6 +1397,145 @@ func (s *gormStore) ClaimTurn(ctx context.Context, principal, id, runID string) 
 		return err
 	}
 	return ErrTurnRunning
+}
+
+// runCounts counts the claimed turns of agent and of all saved agents, on tx.
+func runCounts(tx *gorm.DB, agent string) (RunCount, error) {
+	var c RunCount
+	var n int64
+	base := func() *gorm.DB {
+		return tx.Model(&chatRow{}).Where("run_id <> ? AND agent_id <> ? AND kind <> ?", "", "", session.KindSubAgent)
+	}
+	if err := base().Count(&n).Error; err != nil {
+		return c, err
+	}
+	c.Server = int(n)
+	if agent != "" {
+		if err := base().Where("agent_id = ?", agent).Count(&n).Error; err != nil {
+			return c, err
+		}
+		c.Agent = int(n)
+	}
+	return c, nil
+}
+
+func (s *gormStore) RunsOf(ctx context.Context, agent string) (RunCount, error) {
+	return runCounts(s.db.WithContext(ctx), agent)
+}
+
+// ClaimTurnFor counts and claims in one transaction. On PostgreSQL the
+// transaction first takes one advisory lock that every limited claim takes, so
+// frontends count one at a time; SQLite lets one writer at a time in.
+func (s *gormStore) ClaimTurnFor(ctx context.Context, principal, id, runID string, l RunLimits) error {
+	if l.Agent == "" || (l.AgentAtOnce <= 0 && l.ServerAtOnce <= 0) {
+		return s.ClaimTurn(ctx, principal, id, runID)
+	}
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if tx.Dialector.Name() == "postgres" {
+			if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?))", "studio-agent-run-claims").Error; err != nil {
+				return err
+			}
+		}
+		var row chatRow
+		if err := tx.Select("kind", "run_id").Where("id = ? AND principal = ?", id, principal).Take(&row).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return session.ErrNotFound
+			}
+			return err
+		}
+		if row.RunID != "" {
+			return ErrTurnRunning
+		}
+		if row.Kind != session.KindSubAgent {
+			c, err := runCounts(tx, l.Agent)
+			if err != nil {
+				return err
+			}
+			if (l.AgentAtOnce > 0 && c.Agent >= l.AgentAtOnce) || (l.ServerAtOnce > 0 && c.Server >= l.ServerAtOnce) {
+				return ErrAgentBusy
+			}
+		}
+		now, err := s.now(ctx)
+		if err != nil {
+			return err
+		}
+		res := tx.Model(&chatRow{}).Where("id = ? AND principal = ? AND (run_id = ? OR run_id IS NULL)", id, principal, "").
+			Updates(map[string]any{"run_id": runID, "run_since": now, "run_beat": now,
+				"resume_attempts": 0, "resume_not_before": time.Time{}, "interrupted_at": time.Time{},
+				"wait_agent": "", "wait_since": time.Time{}})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return ErrTurnRunning
+		}
+		return nil
+	})
+}
+
+func (s *gormStore) JoinWaitLine(ctx context.Context, principal, id, agent string, max int, timeout time.Duration) (Waiter, error) {
+	var out Waiter
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if tx.Dialector.Name() == "postgres" {
+			if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?))", "studio-agent-wait-line").Error; err != nil {
+				return err
+			}
+		}
+		var row chatRow
+		if err := tx.Select("id", "principal", "wait_agent", "wait_since").Where("id = ? AND principal = ?", id, principal).Take(&row).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return session.ErrNotFound
+			}
+			return err
+		}
+		now, err := s.now(ctx)
+		if err != nil {
+			return err
+		}
+		lapsed := time.Time{}
+		if timeout > 0 {
+			lapsed = now.Add(-timeout)
+		}
+		if row.WaitAgent == agent && row.WaitSince.After(lapsed) {
+			out = Waiter{Principal: principal, ChatID: id, Agent: agent, Since: row.WaitSince}
+			return nil
+		}
+		var n int64
+		if err := tx.Model(&chatRow{}).Where("wait_agent = ? AND id <> ? AND wait_since > ?", agent, id, lapsed).Count(&n).Error; err != nil {
+			return err
+		}
+		if max > 0 && int(n) >= max {
+			return ErrWaitLineFull
+		}
+		if err := tx.Model(&chatRow{}).Where("id = ? AND principal = ?", id, principal).
+			Updates(map[string]any{"wait_agent": agent, "wait_since": now}).Error; err != nil {
+			return err
+		}
+		out = Waiter{Principal: principal, ChatID: id, Agent: agent, Since: now}
+		return nil
+	})
+	return out, err
+}
+
+func (s *gormStore) LeaveWaitLine(ctx context.Context, principal, id string) error {
+	return s.db.WithContext(ctx).Model(&chatRow{}).Where("id = ? AND principal = ? AND wait_agent <> ?", id, principal, "").
+		Updates(map[string]any{"wait_agent": "", "wait_since": time.Time{}}).Error
+}
+
+func (s *gormStore) WaitLine(ctx context.Context, agent string) ([]Waiter, error) {
+	var rows []chatRow
+	q := s.db.WithContext(ctx).Select("id", "principal", "wait_agent", "wait_since").Where("wait_agent <> ?", "")
+	if agent != "" {
+		q = q.Where("wait_agent = ?", agent)
+	}
+	if err := q.Order("wait_since ASC, id ASC").Limit(1000).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]Waiter, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Waiter{Principal: r.Principal, ChatID: r.ID, Agent: r.WaitAgent, Since: r.WaitSince})
+	}
+	return out, nil
 }
 
 func (s *gormStore) ClaimResume(ctx context.Context, principal, id, runID string) error {

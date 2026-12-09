@@ -50,6 +50,7 @@ func (s *Service) SendBackground(ctx context.Context, user, conv, text string, u
 	if w, ok := turnWhoFrom(ctx); ok {
 		req.Sender = senderWire(w.Sender)
 	}
+	req.NoWait = noWait(ctx)
 	reply, err := s.d.Workers.StartChat(ctx, req)
 	switch {
 	case notStarted(err):
@@ -59,10 +60,12 @@ func (s *Service) SendBackground(ctx context.Context, user, conv, text string, u
 		// The worker may have started the turn: running it here as well could
 		// deliver the message twice.
 		return SendResult{}, fmt.Errorf("studio: start the turn on a chat worker: %w", err)
+	case reply.Busy:
+		return SendResult{}, &AgentBusyError{Text: reply.Error}
 	case reply.Error != "":
 		return SendResult{}, fmt.Errorf("%w: %s", ErrWorkerRefused, reply.Error)
 	}
-	return SendResult{Started: reply.Started, PendingID: reply.PendingID}, nil
+	return SendResult{Started: reply.Started, PendingID: reply.PendingID, Waiting: reply.Waiting}, nil
 }
 
 // notStarted reports whether a start failed in a way that proves no worker
@@ -94,6 +97,9 @@ func (s *Service) ServeStart(ctx context.Context, req workerctl.ChatStartRequest
 	if req.Sender != nil {
 		ctx = withTurnWho(ctx, turnWho{Sender: senderOf(req.Sender)})
 	}
+	if req.NoWait {
+		ctx = withNoWait(ctx)
+	}
 	var res SendResult
 	var err error
 	if req.Resume {
@@ -101,13 +107,16 @@ func (s *Service) ServeStart(ctx context.Context, req workerctl.ChatStartRequest
 	} else {
 		res, err = s.SendWithFiles(ctx, req.Principal, req.ChatID, req.Text, nil)
 	}
+	if busy := (*AgentBusyError)(nil); errors.As(err, &busy) {
+		return workerctl.ChatStartReply{Error: busy.Text, Busy: true}
+	}
 	if err != nil {
 		return workerctl.ChatStartReply{Error: err.Error()}
 	}
 	if res.Started {
 		s.limitWorkerRun(ctx, req.Principal, req.ChatID)
 	}
-	return workerctl.ChatStartReply{Started: res.Started, PendingID: res.PendingID}
+	return workerctl.ChatStartReply{Started: res.Started, PendingID: res.PendingID, Waiting: res.Waiting}
 }
 
 // checkWorkerRoom returns ErrWorkerFull when this chat worker runs

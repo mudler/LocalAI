@@ -331,7 +331,12 @@ func (a *Application) startStudioReaper(svc *studio.Service) {
 	// The same tick resumes the interrupted turns that are due (see
 	// studio.Service.SweepResumes). The store's claim keeps two sweeps from
 	// starting one turn twice, and the lock keeps the work on one frontend.
+	// It also starts the runs that wait for a free place of an agent (runs at
+	// once), in case the end of a run on another frontend did not.
 	sweep := func() {
+		if _, err := svc.SweepWaitLine(ctx); err != nil {
+			xlog.Warn("Chats: could not start the runs that wait for an agent", "error", err)
+		}
 		n, err := svc.SweepResumes(ctx)
 		if err != nil {
 			xlog.Warn("Chats: could not resume interrupted turns", "error", err)
@@ -342,9 +347,7 @@ func (a *Application) startStudioReaper(svc *studio.Service) {
 	if a.authDB == nil {
 		// The JSON store settles its own claims when it loads, so nothing is
 		// left to reap; the turns it interrupted may still resume.
-		if a.applicationConfig.ChatsAutoResume {
-			a.everyStudioTick(ctx, sweep)
-		}
+		a.everyStudioTick(ctx, sweep)
 		return
 	}
 	step := func() { reap(); sweep() }

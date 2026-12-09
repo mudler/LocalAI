@@ -176,6 +176,10 @@ type AddonRunInput struct {
 	// Input is text, Data a JSON object; both are data from the add-on.
 	Input string
 	Data  json.RawMessage
+	// Wait says that the add-on takes a run that waits for a free place of its
+	// agent (it declares contract.AgentRunWaitFeatureLevel). Without it a start
+	// that finds no place fails with *AgentBusyError and nothing is kept.
+	Wait bool
 }
 
 // AddonRunState is the state of a run.
@@ -187,6 +191,10 @@ type AddonRunState struct {
 	Status string
 	Reply  string
 	Reason string
+	// Waiting is true while the run waits for a free place of its agent, and
+	// Place is its place in line (1 is the next to start).
+	Waiting bool
+	Place   int
 }
 
 // addonRuns holds what this process knows of the runs it watches: why a run
@@ -268,19 +276,35 @@ func (s *Service) StartAddonRun(ctx context.Context, owner string, in AddonRunIn
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.SendBackground(ctx, owner, rec.ID, addonRunMessage(in), nil); err != nil {
+	sendCtx := ctx
+	if !in.Wait {
+		sendCtx = withNoWait(ctx)
+	}
+	res, err := s.SendBackground(sendCtx, owner, rec.ID, addonRunMessage(in), nil)
+	if err != nil {
 		cancel()
 		return "", err
 	}
 	started = true
-	s.log.Info("studio: an add-on started an agent run", "addon", in.AddonID, "agent", ag.ID, "chat", rec.ID)
-	go s.superviseAddonRun(owner, rec.ID, events, cancel)
+	s.log.Info("studio: an add-on started an agent run", "addon", in.AddonID, "agent", ag.ID, "chat", rec.ID, "waiting", res.Waiting)
+	go s.superviseAddonRun(owner, rec.ID, events, cancel, res.Waiting)
 	return rec.ID, nil
 }
 
-// superviseAddonRun bounds the run with the run limit of unattended runs.
-func (s *Service) superviseAddonRun(owner, chatID string, events <-chan session.Event, cancel func()) {
+// superviseAddonRun bounds the run with the run limit of unattended runs. A run
+// that waits for a free place is followed first; the wait does not count against
+// the limit.
+func (s *Service) superviseAddonRun(owner, chatID string, events <-chan session.Event, cancel func(), waiting bool) {
 	defer cancel()
+	if waiting {
+		switch s.awaitLine(owner, chatID, s.closed) {
+		case lineAbandoned, lineStopped:
+			return
+		case lineLapsed:
+			s.dropWaiting(owner, chatID)
+			return
+		}
+	}
 	limit := s.addonRunLimit()
 	end := s.awaitTurn(owner, chatID, events, limit, s.closed)
 	if end.How != TurnTimedOut {
@@ -312,6 +336,12 @@ func (s *Service) AddonRun(ctx context.Context, owner, delegation, runID string)
 
 // addonRunState reads how far the run of the chat runID is.
 func (s *Service) addonRunState(ctx context.Context, owner, runID string) (AddonRunState, error) {
+	if w, werr := s.AgentWait(ctx, owner, runID); werr == nil && w != nil {
+		if w.TimedOut {
+			return AddonRunState{Status: "failed", Reason: waitedOutText()}, nil
+		}
+		return AddonRunState{Running: true, Waiting: true, Place: w.Place}, nil
+	}
 	turn, reply, later, err := s.addonRunTurn(ctx, runID)
 	if err != nil {
 		return AddonRunState{}, err
@@ -411,6 +441,17 @@ func (s *Service) AddonRunsGoing(ctx context.Context, owner, delegation string) 
 	now := s.now()
 	grace := addonRunStartGrace.get()
 	oldest := now.Add(-(max(addonRunScanWindow, 2*s.addonRunLimit()) + grace))
+	// A run that waits for a free place of its agent holds a place of the
+	// add-on too, so that waiting does not get round the limit.
+	inLine := map[string]bool{}
+	if line, lerr := s.d.Store.WaitLine(ctx, ""); lerr == nil {
+		timeout := agentWaitTimeout.get()
+		for _, w := range line {
+			if w.Principal == p && (timeout <= 0 || now.Sub(w.Since) < timeout) {
+				inLine[w.ChatID] = true
+			}
+		}
+	}
 	var (
 		n      int
 		cursor session.ChatCursor
@@ -433,7 +474,7 @@ func (s *Service) AddonRunsGoing(ctx context.Context, owner, delegation string) 
 				continue // deleted meanwhile
 			}
 			switch {
-			case info.Running || info.WillResume:
+			case info.Running || info.WillResume || inLine[rec.ID]:
 				n++
 			case info.Last == "" && now.Sub(rec.Created) < grace:
 				n++ // started; its first message is on its way

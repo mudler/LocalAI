@@ -897,6 +897,112 @@ func Run(newStore New) {
 		Expect(busy).To(BeEquivalentTo(7))
 	})
 
+	Describe("the limits of runs at once of an agent", func() {
+		agentChat := func(s store.Store, id, principal, agent, kind string) {
+			Expect(s.CreateChat(ctx(), session.ChatRecord{ID: id, Principal: principal, Title: "New chat", AgentID: agent, Kind: kind, Created: t0, Updated: t0})).To(Succeed())
+		}
+
+		It("refuses a claim past the limit of the agent, across people, and counts the claims", func() {
+			s := newStore()
+			agentChat(s, "c1", "alice", "ag1", "")
+			agentChat(s, "c2", "bob", "ag1", "")
+			agentChat(s, "c3", "alice", "ag2", "")
+			l := store.RunLimits{Agent: "ag1", AgentAtOnce: 1}
+			Expect(s.ClaimTurnFor(ctx(), "alice", "c1", "r1", l)).To(Succeed())
+			Expect(s.ClaimTurnFor(ctx(), "bob", "c2", "r2", l)).To(MatchError(store.ErrAgentBusy))
+			Expect(s.ClaimTurnFor(ctx(), "alice", "c1", "r9", l)).To(MatchError(store.ErrTurnRunning), "a claimed chat is not busy for the agent")
+			Expect(s.ClaimTurnFor(ctx(), "alice", "c3", "r3", store.RunLimits{Agent: "ag2", AgentAtOnce: 1})).To(Succeed(), "another agent has its own place")
+			n, err := s.RunsOf(ctx(), "ag1")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(n).To(Equal(store.RunCount{Agent: 1, Server: 2}))
+			Expect(s.ReleaseTurn(ctx(), "alice", "c1", "r1", store.TurnDone)).To(Succeed())
+			Expect(s.ClaimTurnFor(ctx(), "bob", "c2", "r2", l)).To(Succeed(), "the place is free again")
+		})
+
+		It("refuses a claim past the limit of the server and never counts or refuses a sub-agent", func() {
+			s := newStore()
+			agentChat(s, "c1", "alice", "ag1", "")
+			agentChat(s, "c2", "alice", "ag2", "")
+			agentChat(s, "sub", "alice", "ag2", session.KindSubAgent)
+			Expect(s.ClaimTurnFor(ctx(), "alice", "c1", "r1", store.RunLimits{Agent: "ag1", ServerAtOnce: 1})).To(Succeed())
+			Expect(s.ClaimTurnFor(ctx(), "alice", "c2", "r2", store.RunLimits{Agent: "ag2", ServerAtOnce: 1})).To(MatchError(store.ErrAgentBusy))
+			Expect(s.ClaimTurnFor(ctx(), "alice", "sub", "r3", store.RunLimits{Agent: "ag2", AgentAtOnce: 1, ServerAtOnce: 1})).To(Succeed())
+			n, _ := s.RunsOf(ctx(), "ag2")
+			Expect(n).To(Equal(store.RunCount{Agent: 0, Server: 1}))
+		})
+
+		It("lets exactly the free places go when claims race", func() {
+			s := newStore()
+			for i := range 6 {
+				agentChat(s, fmt.Sprintf("c%d", i), "alice", "ag1", "")
+			}
+			var wins int32
+			var wg sync.WaitGroup
+			for i := range 6 {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					defer GinkgoRecover()
+					err := s.ClaimTurnFor(ctx(), "alice", fmt.Sprintf("c%d", i), fmt.Sprintf("r%d", i), store.RunLimits{Agent: "ag1", AgentAtOnce: 2})
+					if err == nil {
+						atomic.AddInt32(&wins, 1)
+					} else {
+						Expect(err).To(MatchError(store.ErrAgentBusy))
+					}
+				}()
+			}
+			wg.Wait()
+			Expect(wins).To(BeEquivalentTo(2))
+		})
+
+		It("lapses a place that is older than the timeout", func() {
+			s := newStore()
+			agentChat(s, "c1", "alice", "ag1", "")
+			agentChat(s, "c2", "alice", "ag1", "")
+			first, err := s.JoinWaitLine(ctx(), "alice", "c1", "ag1", 1, 50*time.Millisecond)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = s.JoinWaitLine(ctx(), "alice", "c2", "ag1", 1, 50*time.Millisecond)
+			Expect(err).To(MatchError(store.ErrWaitLineFull))
+			time.Sleep(120 * time.Millisecond)
+			_, err = s.JoinWaitLine(ctx(), "alice", "c2", "ag1", 1, 50*time.Millisecond)
+			Expect(err).NotTo(HaveOccurred(), "a lapsed place does not count against the cap")
+			again, err := s.JoinWaitLine(ctx(), "alice", "c1", "ag1", 5, 50*time.Millisecond)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(again.Since.After(first.Since)).To(BeTrue(), "a lapsed place starts again at the end")
+		})
+
+		It("keeps a line: oldest first, a place kept, a cap, and a claim leaves it", func() {
+			s := newStore()
+			for _, id := range []string{"c1", "c2", "c3"} {
+				agentChat(s, id, "alice", "ag1", "")
+			}
+			w1, err := s.JoinWaitLine(ctx(), "alice", "c1", "ag1", 2, 0)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = s.JoinWaitLine(ctx(), "alice", "c2", "ag1", 2, 0)
+			Expect(err).NotTo(HaveOccurred())
+			again, err := s.JoinWaitLine(ctx(), "alice", "c1", "ag1", 2, 0)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(again.Since.Equal(w1.Since)).To(BeTrue(), "joining twice keeps the place")
+			_, err = s.JoinWaitLine(ctx(), "alice", "c3", "ag1", 2, 0)
+			Expect(err).To(MatchError(store.ErrWaitLineFull))
+			line, err := s.WaitLine(ctx(), "ag1")
+			Expect(err).NotTo(HaveOccurred())
+			Expect([]string{line[0].ChatID, line[1].ChatID}).To(Equal([]string{"c1", "c2"}))
+			Expect(line).To(HaveLen(2))
+			all, _ := s.WaitLine(ctx(), "")
+			Expect(all).To(HaveLen(2))
+			Expect(s.ClaimTurnFor(ctx(), "alice", "c1", "r1", store.RunLimits{Agent: "ag1", AgentAtOnce: 2})).To(Succeed())
+			line, _ = s.WaitLine(ctx(), "ag1")
+			Expect(line).To(HaveLen(1), "a claim takes the chat out of the line")
+			Expect(s.LeaveWaitLine(ctx(), "alice", "c2")).To(Succeed())
+			Expect(s.LeaveWaitLine(ctx(), "alice", "c2")).To(Succeed(), "leaving twice is fine")
+			line, _ = s.WaitLine(ctx(), "ag1")
+			Expect(line).To(BeEmpty())
+			_, err = s.JoinWaitLine(ctx(), "bob", "c3", "ag1", 2, 0)
+			Expect(err).To(MatchError(session.ErrNotFound))
+		})
+	})
+
 	It("release frees the chat and records the outcome", func() {
 		s := newStore()
 		chat(s, "c1", "alice")

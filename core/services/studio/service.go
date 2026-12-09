@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mudler/LocalAI/core/http/auth"
@@ -451,10 +452,16 @@ type SendResult struct {
 	// running, and the message is pending under PendingID.
 	Started   bool
 	PendingID string
+	// Waiting is true when the message waits for a free place of the chat's
+	// agent (see agentruns.go): it is pending under PendingID and the chat is
+	// in the line of the agent.
+	Waiting bool
 }
 
 // Service runs conversations.
 type Service struct {
+	// waitersBusy is set while a pass over the lines of the agents runs here.
+	waitersBusy atomic.Bool
 	// scopeChecks, when set, is called each time chatProjectScopeOpen runs. Specs
 	// use it to count the checks; it is nil in production.
 	scopeChecks func()
@@ -1379,18 +1386,28 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 	unlock := s.lock(key(p, conv))
 	defer unlock()
 	runID := newID()
-	switch err := s.d.Store.ClaimTurn(ctx, p, conv, runID); {
+	switch err := s.claimTurn(ctx, p, conv, runID); {
 	case err == nil:
 		s.nameAfter(ctx, p, conv, msg.Text)
 		if err := s.startClaimed(ctx, p, conv, runID, msg); err != nil {
 			return SendResult{}, err
 		}
 		return SendResult{Started: true}, nil
-	case errors.Is(err, store.ErrTurnRunning):
+	case errors.Is(err, store.ErrTurnRunning), errors.Is(err, store.ErrAgentBusy):
+		lined := errors.Is(err, store.ErrAgentBusy)
+		if lined && noWait(ctx) {
+			return SendResult{}, s.busyError(ctx, p, conv)
+		}
 		if msg.Directive != "" {
 			// A waiting message is plain text: the directive would reach the
 			// transcript as words the person did not write.
 			return SendResult{}, ErrCommandBusy
+		}
+		if lined {
+			// The agent has no free place: the message waits in the line.
+			if err := s.joinLine(ctx, p, conv); err != nil {
+				return SendResult{}, err
+			}
 		}
 		atts := msg.Attachments
 		if len(msg.Files) > 0 {
@@ -1419,12 +1436,14 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 		// The turn may have ended on another frontend between the claim and the
 		// queue. Nothing would start for this message then, so look again; the
 		// claim decides who starts it.
-		if info, terr := s.d.Store.Turn(ctx, p, conv); terr == nil && !info.Running && info.Last.Finished() {
-			if _, err := s.startFromPending(ctx, p, conv); err != nil {
+		if info, terr := s.d.Store.Turn(ctx, p, conv); terr == nil && !info.Running && (info.Last.Finished() || lined) {
+			started, err := s.startFromPending(ctx, p, conv)
+			if err != nil {
 				s.log.Warn("studio: could not start a turn for a message that arrived late", "chat", conv, "error", err)
 			}
+			lined = lined && !started
 		}
-		return SendResult{PendingID: pend.ID}, nil
+		return SendResult{PendingID: pend.ID, Waiting: lined}, nil
 	default:
 		return SendResult{}, err
 	}
@@ -1462,8 +1481,8 @@ func (s *Service) startIdle(ctx context.Context, p, conv string, msg session.Mes
 	unlock := s.lock(key(p, conv))
 	defer unlock()
 	runID := newID()
-	switch err := s.d.Store.ClaimTurn(ctx, p, conv, runID); {
-	case errors.Is(err, store.ErrTurnRunning):
+	switch err := s.claimTurn(ctx, p, conv, runID); {
+	case errors.Is(err, store.ErrTurnRunning), errors.Is(err, store.ErrAgentBusy):
 		return false, nil
 	case err != nil:
 		return false, err
@@ -1587,6 +1606,14 @@ func (s *Service) stopLocal(ctx context.Context, p, conv string) error {
 // startFromPending starts a turn whose message is the waiting messages joined
 // in order. It reports whether it started one. The caller holds the lock.
 func (s *Service) startFromPending(ctx context.Context, p, conv string) (bool, error) {
+	started, _, err := s.startFromPendingBusy(ctx, p, conv)
+	return started, err
+}
+
+// startFromPendingBusy is startFromPending that also says when no place of the
+// chat's agent was free: the chat then waits in the line of the agent, with its
+// messages, and starts when a run ends.
+func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (started, busy bool, err error) {
 	runID := newID()
 	// A claim that finds nothing to run gives the chat back as it was: a
 	// paused turn must still read as paused.
@@ -1599,14 +1626,24 @@ func (s *Service) startFromPending(ctx context.Context, p, conv string) (bool, e
 		// restart the count of resumes and move the time of the next one, so
 		// with no message waiting the chat is left as it is.
 		if waiting, perr := s.d.Store.Pending(ctx, p, conv); perr == nil && len(waiting) == 0 {
-			return false, nil
+			return false, false, nil
 		}
 	}
-	if err := s.d.Store.ClaimTurn(ctx, p, conv, runID); err != nil {
-		if errors.Is(err, store.ErrTurnRunning) {
-			return false, nil // a turn is running; it takes them at its next request
+	if err := s.claimTurn(ctx, p, conv, runID); err != nil {
+		switch {
+		case errors.Is(err, store.ErrTurnRunning):
+			return false, false, nil // a turn is running; it takes them at its next request
+		case errors.Is(err, store.ErrAgentBusy):
+			// No free place for the agent: the chat waits in its line, with
+			// the messages it has, and a run that ends starts it.
+			if left, perr := s.d.Store.Pending(ctx, p, conv); perr == nil && len(left) > 0 {
+				if jerr := s.joinLine(ctx, p, conv); jerr != nil {
+					s.log.Info("studio: a chat could not join the line of its agent", "chat", conv, "reason", jerr.Error())
+				}
+			}
+			return false, true, nil
 		}
-		return false, err
+		return false, false, err
 	}
 	taken, err := s.d.Store.TakePending(ctx, p, conv)
 	if err != nil || len(taken) == 0 {
@@ -1616,10 +1653,10 @@ func (s *Service) startFromPending(ctx context.Context, p, conv string) (bool, e
 			// was held: it saw a running turn and did not start one. Look again
 			// now that the claim is free.
 			if left, perr := s.d.Store.Pending(ctx, p, conv); perr == nil && len(left) > 0 {
-				return s.startFromPending(ctx, p, conv)
+				return s.startFromPendingBusy(ctx, p, conv)
 			}
 		}
-		return false, err
+		return false, false, err
 	}
 	ids := make([]string, len(taken))
 	for i, t := range taken {
@@ -1627,11 +1664,11 @@ func (s *Service) startFromPending(ctx context.Context, p, conv string) (bool, e
 	}
 	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, session.Message{})); err != nil {
 		_ = s.d.Store.RestorePending(ctx, p, conv, ids)
-		return false, err
+		return false, false, err
 	}
 	s.confirm(p, conv, ids)
 	s.bus.Publish(key(p, conv), session.Event{Kind: session.KindPendingDelivered, IDs: ids})
-	return true, nil
+	return true, false, nil
 }
 
 // startTurn runs msg as a turn the claim runID already covers.
@@ -1875,7 +1912,10 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 	case r.paused:
 		status = store.TurnPaused
 	}
-	if err := s.releaseTurn(ctx, p, conv, r.id, status); err != nil {
+	err := s.releaseTurn(ctx, p, conv, r.id, status)
+	// A free place: the runs that wait for an agent may start.
+	s.kickWaiters()
+	if err != nil {
 		s.log.Warn("studio: could not release the turn", "chat", conv, "error", err)
 		// The turn is over all the same, and a parent may wait for it. If the
 		// claim was reaped, whoever holds the chat now decides what runs next;

@@ -24,6 +24,12 @@ var (
 	ErrDelivered = errors.New("studio store: the message was already delivered")
 	// ErrTurnRunning means another turn holds the chat.
 	ErrTurnRunning = errors.New("studio store: a turn is already running")
+	// ErrAgentBusy means a claim passed a limit of runs at once: the agent's
+	// own or the server's. Nothing was claimed.
+	ErrAgentBusy = errors.New("studio store: the agent runs as many turns as it may")
+	// ErrWaitLineFull means the line of runs that wait for the agent has as
+	// many as it may have.
+	ErrWaitLineFull = errors.New("studio store: too many runs wait for the agent")
 	// ErrNotClaimed means the run ID does not hold the chat.
 	ErrNotClaimed = errors.New("studio store: the run does not hold the chat")
 	// ErrNotResumable means the chat is not at an interrupted turn that may
@@ -94,6 +100,32 @@ const (
 // step limit. What follows a finished turn (the waiting messages, a parent
 // that waits for a sub-agent) goes on as after a done one.
 func (t TurnStatus) Finished() bool { return t == TurnDone || t == TurnPaused }
+
+// RunLimits are the limits a claim of a turn of an agent is checked against.
+// A limit of zero or less is none. Turns of sub-agents never count and are
+// never refused: a parent waits for its children, so a limit on them could
+// leave both waiting for each other.
+type RunLimits struct {
+	// Agent is the agent of the chat.
+	Agent string
+	// AgentAtOnce is the most claimed turns of that agent at once.
+	AgentAtOnce int
+	// ServerAtOnce is the most claimed turns of all saved agents at once.
+	ServerAtOnce int
+}
+
+// Waiter is a chat in the line of an agent: its message waits for a free run.
+type Waiter struct {
+	Principal, ChatID, Agent string
+	// Since is when it joined the line, on the clock of the store.
+	Since time.Time
+}
+
+// RunCount is how many turns of an agent, and of all saved agents, hold a
+// claim now.
+type RunCount struct {
+	Agent, Server int
+}
 
 // ReapedTurn is a turn that ReapTurns ended.
 type ReapedTurn struct {
@@ -274,6 +306,28 @@ type Store interface {
 
 	// ClaimTurn gives runID the right to run a turn on the chat.
 	ClaimTurn(ctx context.Context, principal, chatID, runID string) error
+	// ClaimTurnFor is ClaimTurn with the limits of runs at once of an agent. The
+	// count of the claims that hold and the new claim are one step, also
+	// between frontends, so two chats that race for the last place do not both
+	// get it. It returns ErrAgentBusy when a limit is passed and ErrTurnRunning
+	// when the chat is claimed. A claim that succeeds leaves the line of the
+	// agent, if the chat was in it.
+	ClaimTurnFor(ctx context.Context, principal, chatID, runID string, l RunLimits) error
+	// RunsOf counts the turns that hold a claim: of the agent, and of every
+	// saved agent. Turns of sub-agents are not counted.
+	RunsOf(ctx context.Context, agent string) (RunCount, error)
+	// JoinWaitLine puts the chat in the line of the agent, at the end; a chat
+	// that is in it keeps its place. A place older than timeout (when it is
+	// positive) is lapsed: it does not count against max, and a chat that
+	// joins again with one starts a new place. It returns ErrWaitLineFull, and
+	// puts nothing, when max others already wait for the agent.
+	JoinWaitLine(ctx context.Context, principal, chatID, agent string, max int, timeout time.Duration) (Waiter, error)
+	// LeaveWaitLine takes the chat out of the line. It does nothing for a chat
+	// that is not in it.
+	LeaveWaitLine(ctx context.Context, principal, chatID string) error
+	// WaitLine lists the chats that wait for the agent, the oldest first; an
+	// empty agent lists the lines of all agents, the oldest first.
+	WaitLine(ctx context.Context, agent string) ([]Waiter, error)
 	// ReleaseTurn ends the claim and records how the turn ended. An interrupted
 	// turn is recorded as MarkInterrupted does with the default wait; any other
 	// outcome cancels a resume that was scheduled.

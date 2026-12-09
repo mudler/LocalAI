@@ -148,6 +148,7 @@ var chatRules = []errRule{
 	fixed(http.StatusNotFound, typeNotFound, "agent template not found", studiosvc.ErrNoTemplate),
 	fixed(http.StatusConflict, typeConflict, "a turn is running; stop it first", studiosvc.ErrChatBusy),
 	fixed(http.StatusTooManyRequests, "rate_limit_error", "too many open event streams on this chat; close one first", studiosvc.ErrTooManyStreams),
+	sentinelText(http.StatusTooManyRequests, "agent_queue_full", studiosvc.ErrAgentQueueFull),
 	fixed(http.StatusConflict, "agent_folder_limit", "This agent cannot start because its file access exceeds the folder limit. Ask an administrator to reduce the shared folders available to you, then try again.", studiosvc.ErrAgentFolderLimit),
 	fixed(http.StatusConflict, "agent_folder_missing", "The folder of this agent is missing. Choose a folder in the agent's settings.", studiosvc.ErrAgentFolderMissing),
 	fixed(http.StatusConflict, "project_folders_changed", studiosvc.ProjectFoldersChangedText, studiosvc.ErrProjectFoldersChanged),
@@ -411,6 +412,9 @@ func (h *Handlers) Get(c echo.Context) error {
 	// Opening a chat is how a run's notifications are read.
 	h.svc.MarkChatNotificationsRead(c.Request().Context(), user, id)
 	out := schema.ChatsConversationDetail{ChatsConversation: conv, Pending: make([]schema.ChatsPending, 0, len(pend))}
+	if w, werr := h.svc.AgentWait(c.Request().Context(), user, id); werr == nil {
+		out.Waiting = waitOut(w)
+	}
 	for _, p := range pend {
 		out.Pending = append(out.Pending, pendingOf(p))
 	}
@@ -632,7 +636,7 @@ func (h *Handlers) Send(c echo.Context) error {
 	if err != nil {
 		return failFor(c, err)
 	}
-	return c.JSON(http.StatusOK, schema.ChatsSendResponse{Started: res.Started, PendingID: res.PendingID})
+	return c.JSON(http.StatusOK, schema.ChatsSendResponse{Started: res.Started, PendingID: res.PendingID, Waiting: res.Waiting})
 }
 
 // EditPending changes a waiting message.
@@ -669,6 +673,30 @@ func (h *Handlers) CancelPending(c echo.Context) error {
 		return failFor(c, err)
 	}
 	return c.JSON(http.StatusOK, map[string]bool{"cancelled": true})
+}
+
+// waitOut writes the place of a chat in the line of its agent for the API.
+func waitOut(w *studiosvc.WaitView) *schema.ChatsAgentWait {
+	if w == nil {
+		return nil
+	}
+	return &schema.ChatsAgentWait{AgentID: w.Agent, AgentName: w.AgentName, Place: w.Place, Since: w.Since.UTC(), Going: w.Going, Limit: w.Limit,
+		Scope: w.Scope, TimedOut: w.TimedOut, TimeoutSeconds: int(w.Timeout / time.Second)}
+}
+
+// StopWaiting takes a chat out of the line of its agent.
+// @Summary Stop waiting for a free run of the agent.
+// @Description When the chat's agent runs as many runs at once as it may, a message waits in line (waiting in GET /api/chats/{id}). This takes the chat out of the line. Its messages stay as waiting messages, as after a stop; POST /api/chats/{id}/send-now puts them in line again. Nothing happens for a chat that is not in line.
+// @Tags chats
+// @Param id path string true "conversation id"
+// @Success 200 {object} map[string]bool "stopped"
+// @Failure 404 {object} schema.ErrorResponse "No such conversation, or it is another user's"
+// @Router /api/chats/{id}/stop-waiting [post]
+func (h *Handlers) StopWaiting(c echo.Context) error {
+	if err := h.svc.StopWaiting(c.Request().Context(), userID(c), c.Param("id")); err != nil {
+		return failFor(c, err)
+	}
+	return c.JSON(http.StatusOK, map[string]bool{"stopped": true})
 }
 
 // SendNow starts a turn from the waiting messages.

@@ -565,6 +565,9 @@ type ChatsConversationDetail struct {
 	// HostConsent is the card of a command of the built-in bash that waits for
 	// a yes while a turn runs; answer it with POST /api/chats/{id}/host-exec/consent.
 	HostConsent *ChatsHostConsent `json:"host_consent,omitempty"`
+	// Waiting is set while the chat waits for a free run of its agent (see
+	// ChatsAgentWait); POST /api/chats/{id}/stop-waiting takes it out of the line.
+	Waiting *ChatsAgentWait `json:"waiting,omitempty"`
 	// Loops are the loops of the chat, oldest first (GET /api/chats/{id}/loops).
 	Loops []ChatsLoop `json:"loops"`
 	// Jobs are the background jobs of the chat and of its sub-agents, running
@@ -765,6 +768,31 @@ type ChatsContextResult struct {
 type ChatsSendResponse struct {
 	Started   bool   `json:"started"`
 	PendingID string `json:"pending_id,omitempty"`
+	// Waiting is true when the chat's agent runs as many runs at once as it
+	// may: the message is kept under PendingID and the chat waits in line for
+	// a free place (see ChatsConversationDetail.Waiting). It starts by itself.
+	Waiting bool `json:"waiting,omitempty"`
+}
+
+// ChatsAgentWait is where a chat stands in the line of its agent, which runs as
+// many runs at once as it may (the agent's Runs at once, or the server's limit
+// chats_agent_runs_at_once). The chat's message is kept and starts by itself
+// when a place is free.
+type ChatsAgentWait struct {
+	AgentID   string `json:"agent_id"`
+	AgentName string `json:"agent_name,omitempty"`
+	// Place is 1 for the next run to start. Zero when TimedOut.
+	Place int       `json:"place"`
+	Since time.Time `json:"since"`
+	// Going of Limit runs hold a place now. Scope is "agent" when the limit is
+	// the agent's own and "server" when it is the server's.
+	Going int    `json:"going"`
+	Limit int    `json:"limit"`
+	Scope string `json:"scope" enums:"agent,server"`
+	// TimedOut says the run waited longer than TimeoutSeconds and was given
+	// up: it holds no place and does not start. Its message is kept.
+	TimedOut       bool `json:"timed_out,omitempty"`
+	TimeoutSeconds int  `json:"timeout_seconds"`
 }
 
 // ChatsPending is a message that waits for the model's next request. Text is
@@ -2158,6 +2186,10 @@ type ChatsTriggerRun struct {
 	Ended   *time.Time `json:"ended,omitempty"`
 	// Tokens is what the run's model requests used, when it is known.
 	Tokens int `json:"tokens,omitempty"`
+	// Waiting is set while the run waits for a free run of the trigger's agent
+	// (see ChatsAgentWait). A run that waited too long ends as failed with the
+	// reason.
+	Waiting *ChatsAgentWait `json:"waiting,omitempty"`
 }
 
 // ChatsTriggerRunList is the response of the runs endpoint.
