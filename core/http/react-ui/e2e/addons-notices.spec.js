@@ -50,7 +50,7 @@ test.describe('Add-ons: notices', () => {
     await expect(note('tables')).toHaveCount(0)
     await expect(page.getByTestId('browse-unchecked')).toHaveCount(1)
     await expect(page.getByTestId('browse-unchecked')).toContainText('Updates have not been checked yet.')
-    await expect(page.getByTestId('browse-check-all')).toHaveText('Check for updates')
+    await expect(page.getByTestId('browse-check-all')).toHaveText('Check now')
     await expect(page.getByText('The update status is not known.')).toHaveCount(0)
     await page.getByTestId('browse-check-all').click()
     await expect.poll(() => host.log.check.map(c => c.id)).toEqual(['tables'])
