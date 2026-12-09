@@ -292,8 +292,11 @@ test('fixed library sources need explicit approval and an unlocked preview', () 
   assert.equal(approvalBody({ ...preview, locked: true }, [], { approveLibrarySources: true }).approve.approveLibrarySources, undefined)
 })
 
-test('familyName gives an untranslated group a capital and leaves an empty key alone', () => {
+test('familyName gives an untranslated group a readable sentence-case name', () => {
   assert.equal(familyName('files'), 'Files')
   assert.equal(familyName('registry'), 'Registry')
+  assert.equal(familyName('fine_tuning'), 'Fine tuning')
+  assert.equal(familyName('my-new.group'), 'My new group')
+  assert.equal(familyName('  '), '')
   assert.equal(familyName(''), '')
 })

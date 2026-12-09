@@ -43,7 +43,7 @@
 /* ---- One operation: the same row everywhere ------------------------------ */
 .ha-list { display: flex; flex-direction: column; gap: var(--sp-3); }
 .ha-group { display: flex; flex-direction: column; gap: var(--sp-1); }
-.ha-group__title { margin: 0; font-size: var(--fs-meta); font-weight: var(--font-weight-semibold); letter-spacing: 0.04em; text-transform: uppercase; color: var(--dk-muted); }
+.ha-group__title { margin: 0; font-size: var(--fs-small); font-weight: var(--font-weight-semibold); color: var(--dk-muted); }
 .ha-group__rows { display: flex; flex-direction: column; }
 .ha-op { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--sp-4); padding-block: var(--sp-3); border-top: 1px solid var(--dk-edge); }
 .ha-group__rows > .ha-op:first-child { border-top: 0; }

@@ -367,5 +367,9 @@ export function opTitle(ops, name) {
   return op && op.title ? op.title : name
 }
 
-// A family key with a capital, for the groups no translation names.
-export const familyName = (key) => (key ? key.charAt(0).toUpperCase() + key.slice(1) : key)
+// A readable name for a group no translation names: separators become
+// spaces and the first letter is a capital ("fine_tuning" -> "Fine tuning").
+export function familyName(key) {
+  const words = String(key || '').replace(/[_\-.\s]+/g, ' ').trim()
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : ''
+}
