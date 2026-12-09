@@ -66,6 +66,7 @@ description. `patch` ignores all of it.
 | `0090-localai-patch-report.patch` | ggml-cuda's backend registry hands out `ggml_backend_localai_patch_report`: per CUDA or HIP device its name, architecture, whether it is integrated, and for each switch of 0014, 0015, 0016, 0040 and 0041 whether the patch runs there, answered by the patch's own switch reader and GPU test. `grpc-server.cpp` returns it as `engine_defaults` with the load result (`patch_report.h`). Changes no decision, no switch. Rules below. |
 | `0091-moe-cache-preload.patch` | MoE cache, fill at load: at the end of the warmup of `common_init_from_params`, with a MoE cache on, one batch of 512 tokens runs with usage counting on. The copy callback counts the experts each layer selects and, once a layer's experts are on the device for the batch, copies the most used ones (the slots of the group divided by its layers) into the cache, device to device. The fill reads nothing more from the model file. Same output. On by default when a MoE cache is on; no effect without one. `LLAMA_LOCALAI_MOE_CACHE_PRELOAD=0`, or the model option `localai_moe_cache_preload:false`, leaves the cache empty at load as before. Rules below. |
 | `0092-cuda-mmq-fused-gate-up-iq.patch` | CUDA, MoE with IQ2 or IQ3 experts: the gate and up matmuls and the GLU of a layer run as one fused MMQ kernel for IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS and IQ3_S, as upstream does for Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS and NVFP4. The five tile loaders take their rows through `ggml_cuda_mmq_x_row`, and `ggml_cuda_mmq_fusion_supported` lists the types. One expert sort and one activation quantization instead of two, and no GLU kernel. On GB10, Qwen3.8 Flash-Next IQ3_XXS read 3.9K and 5.8K token prompts 2.5% to 2.8% faster at ubatch 2048 and 4.0% to 4.8% at 4096; decode and streamed prompts did not change. The sum of each output is made in one block, so the last digits can differ from the unfused path. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_MMQ_FUSED_IQ=0`, or the model option `localai_mmq_fused_iq:false`, runs the upstream path. Drop it when the pin fuses these types. Rules below. |
+| `0094-cuda-fa-q4-0-sparse-rows.patch` | Backport of ggml-org/llama.cpp#34075 (open): `ggml_get_to_fp16_rows_cuda` gets a q4_0 row converter, the contract of the q8_0 one of #33682 (in the pin). The sparse flash attention decode of the qwen4exp layers (the `n_kv_max` hint) then converts only the listed rows of a q4_0 K/V cache to f16 and takes the sparse MMA kernel, where it took the dense vec kernel that reads every cell. Test cases of the pull request left out. On GB10, Qwen3.8 Flash-Next IQ3_XXS with q4_0 K/V decoded 10% faster at a 32K context and 21% faster at 64K; short contexts did not change. The kernel is not bit-identical to the dense one: a long greedy answer can diverge after a few dozen tokens. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_FA_Q4_0_ROWS=0`, or the model option `localai_fa_q4_0_rows:false`, runs the upstream path. Drop it when the pin contains #34075. Rules below. |
 
 ## Runtime switches
 
@@ -2831,6 +2832,85 @@ prompt processing in the server. Pass 2 sends new prompts to the same server.
   against 0.68 s with 512 in the same job (n=3). So 512 is the default.
 - A slow preload of 1024 tokens in batches of 32 (an earlier experiment)
   reached 0.54 s for the first short prompt but cost 12.8 s of load time.
+
+## Rules for 0094 (sparse flash attention decode for a q4_0 K/V cache)
+
+Backport of ggml-org/llama.cpp#34075 (open), by nvmmonkey. #33682 (in the
+pin) gave the sparse flash attention decode of the qwen4exp layers a q8_0 row
+converter: the layer sets `n_kv_max`, the kernel converts only the listed
+rows of the K/V cache to f16 and runs the MMA kernel. A q4_0 cache had no
+converter and fell back to the dense vec kernel, which reads every cell, so
+q4_0 decode at a long context was far slower than q8_0. 0094 adds the q4_0
+converter (a generic rows variant of `dequantize_block`, with the full
+conversion when the list covers about as much as the cache).
+
+### What it does
+
+- `convert.cu`: the converter and one line in `ggml_get_to_fp16_rows_cuda`.
+  `localai-fa-q4-0-rows.cuh` holds the switch. `localai-patch-report.cu`
+  (0090) has a row for it: on or off for an NVIDIA device, not used elsewhere.
+- Only a q4_0 K/V cache that goes through the sparse path is affected: the
+  prompt path and every other cache type are unchanged.
+
+### Variables
+
+`LLAMA_LOCALAI_FA_Q4_0_ROWS` (`0` turns it off) is the switch, set by the
+model option `localai_fa_q4_0_rows`. On by default.
+
+### Measurements (GB10, our runs)
+
+Qwen3.8 Flash-Next IQ3_XXS, `llama-server` at the pin with the series,
+`-ctk q4_0 -ctv q4_0 -fa on -c 73728`, greedy (temperature 0, seed 1), one
+stream, three alternating runs per setting (a new server each), median.
+Decode is tokens per second after the first token; the generated text has
+192 tokens (256 for the 6K prompt). Time to first token did not change in any
+cell (31.6 s at 32K and 63.2 s to 63.5 s at 64K, both settings).
+
+| Prompt | off (tok/s) | on (tok/s) | on/off | runs, off | runs, on |
+|---|---|---|---|---|---|
+| 36 tokens | 28.0 | 28.1 | 1.00 | | |
+| 5.8K tokens | 27.15 | 27.61 | 1.02 | 27.0 to 27.4 | 27.6 to 27.7 |
+| 32K tokens | 24.46 | 26.91 | 1.10 | 24.3 to 24.5 | 26.9 to 27.0 |
+| 62K tokens | 21.82 | 26.35 | 1.21 | 21.7 to 21.9 | 26.3 to 26.6 |
+
+The decode rate with the switch on falls much less with the context (28.1 to
+26.4 tok/s from a short to a 62K prompt, against 28.0 to 21.8 off).
+
+### Exactness
+
+- `test-backend-ops -o FLASH_ATTN_EXT`, GB10 (CUDA0), with the patch on: the
+  `n_kv_max` cases 54 of 54 and the q4_0 K/V cases 10 of 10 pass against the
+  CPU result.
+- Greedy text, switch off against on, same prompt, same server settings: the
+  36-token prompt is byte-identical in 3 of 3 runs, the 5.8K prompt in 1 of 3
+  (the others diverge after 90 and 157 characters), the 32K and 62K prompts
+  diverge in 6 of 6 runs, after 105 to 340 characters (about 20 to 70 tokens).
+  The two kernels sum in a different order and read K differently (the
+  dense one on the quantized cache, the sparse one on the f16 copy), so near
+  ties flip. Quality against an f16 K/V cache (same
+  model, `-fa on`): teacher-forced on the 64 tokens the dense q4_0 kernel
+  generated, top-20 logprobs of each next token at 5.8K, 31K and 59K prompt
+  tokens. Mean absolute difference of the logprob of the forced token to the
+  f16 run, dense q4_0 (switch off) against sparse q4_0 (switch on): 0.044
+  against 0.042 at 5.8K, 0.031 against 0.031 at 31K, 0.025 against 0.032 at
+  59K; over the 192 tokens 0.0332 against 0.0352, a difference of +0.0019
+  with a standard error of 0.0020. The largest difference is 0.94 against
+  0.90 (the same token). The top candidate of the f16 run is also the top
+  candidate in 188 of 192 positions for the dense and 188 of 192 for the
+  sparse kernel. The sparse kernel is not farther from f16 than the dense
+  one beyond noise (59K alone: +0.0075 with a standard error of 0.0038); the
+  divergence of the greedy text is a different summation order of a q4_0
+  cache, not a loss of quality. The pull request reports the same perplexity
+  and KL divergence as master for the prompt path.
+- Set the switch to `false` when the same words as the dense kernel matter
+  more than the decode speed at a long context.
+
+### Not measured
+
+Thor and other GPUs, HIP, a q4_0 cache with a model that has no sparse layer
+(it does not reach the converter), and the pull request's own RTX 3090 table.
+
+Drop it when the pin contains #34075.
 
 ## Rules for 0002
 
