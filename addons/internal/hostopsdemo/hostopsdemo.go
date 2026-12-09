@@ -28,6 +28,13 @@
 // Steps 4, 5 and 6 are optional: the add-on first looks at what delegation.get
 // says, so it still works on a host that has none of them.
 //
+// Its manifest also declares capabilities.delegation (feature level 27): text
+// and an act grant it suggests for an agent that works for it, two agent roles
+// ("worker" and "checker") and two purposes of its messages ("questions" and
+// "results"). On a host that routes by them (DelegationView.SupportsPurposes)
+// its question goes out as a "questions" message, to every connection the
+// person chose for questions, and "run" may name a role in place of an agent.
+//
 // It also declares two tools for models, a read tool "orders" and an action
 // "mark". An agent that the person gave this add-on, with those tools ticked,
 // calls them in its unattended runs; "mark" also needs the act.addons grant of
@@ -67,7 +74,10 @@ type Status struct {
 	Agent        *contract.DelegationAgent   `json:"agent,omitempty"`
 	// Agents are the delegated agents, nil on a host that does not list them.
 	Agents []contract.DelegationAgentRef `json:"agents,omitempty"`
-	Run    *contract.AgentRunResult      `json:"run,omitempty"`
+	// Purposes says that the host routes messages by purpose and runs an
+	// agent by role.
+	Purposes bool                     `json:"purposes,omitempty"`
+	Run      *contract.AgentRunResult `json:"run,omitempty"`
 	// Refusals are the host errors of the background cycle, as "op: code".
 	Refusals []string `json:"refusals,omitempty"`
 	Done     bool     `json:"done"`
@@ -120,6 +130,7 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 		Input      string `json:"input"`
 		Post       bool   `json:"post"`
 		AgentID    string `json:"agentId"`
+		AgentRole  string `json:"agentRole"`
 		Order      string `json:"order"`
 		// Name and Arguments are the tool that "peek" calls.
 		Name      string          `json:"name"`
@@ -138,7 +149,7 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 			return contract.Result{}, err
 		}
 		r.mu.Lock()
-		r.st = Status{Delegation: v.Delegation, Binding: v.Binding, Model: v.Model, Agent: v.Agent, Agents: v.Agents}
+		r.st = Status{Delegation: v.Delegation, Binding: v.Binding, Model: v.Model, Agent: v.Agent, Agents: v.Agents, Purposes: v.SupportsPurposes()}
 		r.mu.Unlock()
 		return result(v)
 	case "start":
@@ -151,7 +162,7 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 		if !r.running {
 			r.running = true
 			r.st.Done, r.st.Refusals, r.st.Answer, r.st.Chat, r.st.Notification = false, nil, nil, nil, ""
-			go r.cycle(r.st.Delegation)
+			go r.cycle(r.st.Delegation, r.st.Purposes)
 		}
 		r.mu.Unlock()
 		return result(map[string]bool{"started": true})
@@ -162,11 +173,14 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 			r.st.Done, r.st.Refusals, r.st.Run = false, nil, nil
 			// With several agents the host needs to be told which; a host
 			// that lists none is told nothing.
-			agentID := args.AgentID
-			if agentID == "" && len(r.st.Agents) > 1 {
+			agentID, role := args.AgentID, ""
+			if args.AgentRole != "" && r.st.Purposes {
+				// The host picks the agent the person gave the role.
+				agentID, role = "", args.AgentRole
+			} else if agentID == "" && len(r.st.Agents) > 1 {
 				agentID = r.st.Agents[0].ID
 			}
-			go r.agentRun(r.st.Delegation, agentID, args.Input, args.Post)
+			go r.agentRun(r.st.Delegation, agentID, role, args.Input, args.Post)
 		}
 		r.mu.Unlock()
 		return result(map[string]bool{"started": true})
@@ -231,17 +245,22 @@ func (r *Runtime) finish() {
 }
 
 // cycle runs with no request of the person in progress.
-func (r *Runtime) cycle(delegation string) {
+func (r *Runtime) cycle(delegation string, purposes bool) {
 	defer r.finish()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
-	var sent contract.NotifyResult
-	err := r.host.Do(ctx, backgroundID(), contract.ConnectorNotifyOp, contract.NotifyRequest{
+	req := contract.NotifyRequest{
 		Delegation: delegation,
 		Text:       "The nightly report is ready. Publish it?",
 		Actions:    []contract.MessageAction{{ID: "publish", Label: "Publish"}, {ID: "hold", Label: "Hold"}},
-	}, &sent)
+	}
+	if purposes {
+		// A question for the person: the host sends it to the connections
+		// they chose for questions, or to their inbox.
+		req.Purpose = "questions"
+	}
+	sent, err := hostclient.Notify(ctx, r.host, backgroundID(), req)
 	if err != nil {
 		r.refused(contract.ConnectorNotifyOp, err)
 		return
@@ -301,7 +320,7 @@ func (r *Runtime) cycle(delegation string) {
 // agentRun runs one of the person's agents with no request of the person in progress
 // and follows the run to its end. The input is data for the agent; the host
 // tells the agent so.
-func (r *Runtime) agentRun(delegation, agentID, input string, post bool) {
+func (r *Runtime) agentRun(delegation, agentID, role, input string, post bool) {
 	defer r.finish()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer cancel()
@@ -311,6 +330,7 @@ func (r *Runtime) agentRun(delegation, agentID, input string, post bool) {
 	run, err := hostclient.RunAgent(ctx, r.host, backgroundID(), contract.AgentRunRequest{
 		Delegation:  delegation,
 		AgentID:     agentID,
+		AgentRole:   role,
 		Input:       input,
 		Data:        json.RawMessage(`{"source":"reference add-on"}`),
 		Post:        post,

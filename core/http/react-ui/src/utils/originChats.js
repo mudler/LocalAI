@@ -36,7 +36,7 @@ function originHref(kind, id) {
   if (kind === 'page') return id ? `/app/pages/${encodeURIComponent(id)}` : '/app/pages'
   // An add-on's agent run: the add-on's details, where the person chose the
   // agent and can take it back. id is the add-on here, not the delegation.
-  if (kind === 'addon') return id ? `/app/addons?detail=${encodeURIComponent(id)}` : '/app/addons'
+  if (kind === 'addon') return id ? `/app/addons/${encodeURIComponent(id)}` : '/app/addons'
   return ''
 }
 

@@ -158,10 +158,10 @@ test.describe('Chats that no person started', () => {
     const kind = page.getByTestId('automated-kind-addon')
     await expect(kind.getByTestId('automated-group-title')).toHaveText('Team notes')
     await expect(kind.getByTestId('automated-origin-badge')).toHaveText('Add-on')
-    await expect(kind.getByTestId('automated-origin-link')).toHaveAttribute('href', '/app/addons?detail=notes')
+    await expect(kind.getByTestId('automated-origin-link')).toHaveAttribute('href', '/app/addons/notes')
     await page.goto('/app/chats/a1')
     await expect(page.getByTestId('chat-origin-banner')).toContainText('Team notes')
-    await expect(page.getByTestId('chat-origin-link')).toHaveAttribute('href', '/app/addons?detail=notes')
+    await expect(page.getByTestId('chat-origin-link')).toHaveAttribute('href', '/app/addons/notes')
   })
 
   test.describe('on a phone', () => {

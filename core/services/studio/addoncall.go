@@ -26,10 +26,13 @@ var (
 )
 
 // addonCallable says whether tool.call may run t. A tool that nobody
-// classified is not ReadOnly, so MCP, connector and file tools are refused.
+// classified is not ReadOnly, so MCP and connector tools are refused. A
+// Private tool only reads, but what it reads is the person's own files,
+// documents or collections: it would hand them to the add-on with no model
+// between, so it is refused too.
 // The page tools only read, but act on the window of a chat, and there is none.
 func addonCallable(t session.Tool) bool {
-	return t.ReadOnly && !t.ActRefused && !addonRunNever[t.Name] && t.Name != openPageName && t.Name != pageErrorsName
+	return t.ReadOnly && !t.Private && !t.ActRefused && !addonRunNever[t.Name] && t.Name != openPageName && t.Name != pageErrorsName
 }
 
 // CallAddonTool runs one reading tool of the owner's agent for the

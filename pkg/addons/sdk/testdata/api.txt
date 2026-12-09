@@ -54,6 +54,7 @@ hostclient: imethod Doer.Do(ctx context.Context, operationID string, op string, 
 hostclient: var ErrBadAnswer error
 hostclient: var ErrNoHostOps error
 hostclient: func New(startup protocol.Startup) *hostclient.Client
+hostclient: func Notify(ctx context.Context, h hostclient.Doer, operationID string, req contract.NotifyRequest) (contract.NotifyResult, error)
 hostclient: func PostToConversation(ctx context.Context, h hostclient.Doer, operationID string, req contract.ConversationPostRequest) (contract.ConversationPostResult, error)
 hostclient: func PostToInbox(ctx context.Context, h hostclient.Doer, operationID string, req contract.InboxPostRequest) (contract.InboxPostResult, error)
 hostclient: func RunAgent(ctx context.Context, h hostclient.Doer, operationID string, req contract.AgentRunRequest) (contract.AgentRunResult, error)
@@ -116,6 +117,7 @@ contract: method (AgentResultRequest) Validate() error
 contract: type AgentRunRequest struct
 contract: field AgentRunRequest.Delegation string "json:\"delegation,omitempty\""
 contract: field AgentRunRequest.AgentID string "json:\"agentId,omitempty\""
+contract: field AgentRunRequest.AgentRole string "json:\"agentRole,omitempty\""
 contract: field AgentRunRequest.Input string "json:\"input,omitempty\""
 contract: field AgentRunRequest.Data json.RawMessage "json:\"data,omitempty\" swaggertype:\"object\""
 contract: field AgentRunRequest.Post bool "json:\"post,omitempty\""
@@ -152,6 +154,7 @@ contract: field Capabilities.Client *contract.ClientCapability "json:\"client,om
 contract: field Capabilities.Events []contract.EventDeclaration "json:\"events,omitempty\""
 contract: field Capabilities.CredentialHosts []string "json:\"credentialHosts,omitempty\""
 contract: field Capabilities.Subscribes []contract.EventSubscription "json:\"subscribes,omitempty\""
+contract: field Capabilities.Delegation *contract.DelegationCapability "json:\"delegation,omitempty\""
 contract: method (Capabilities) FindEvent(typ string) (contract.EventDeclaration, bool)
 contract: method (Capabilities) ProvidedSlots() []string
 contract: method (Capabilities) ProvidesSlot(slot string) bool
@@ -182,9 +185,11 @@ contract: field DelegationView.Agents []contract.DelegationAgentRef "json:\"agen
 contract: field DelegationView.ToolCalls *bool "json:\"toolCalls\""
 contract: field DelegationView.Conversations *bool "json:\"conversations\""
 contract: field DelegationView.Inbox *bool "json:\"inbox\""
+contract: field DelegationView.Connections []contract.DelegationConnection "json:\"connections\""
 contract: method (DelegationView) ListsAgents() bool
 contract: method (DelegationView) SupportsConversations() bool
 contract: method (DelegationView) SupportsInbox() bool
+contract: method (DelegationView) SupportsPurposes() bool
 contract: method (DelegationView) SupportsToolCalls() bool
 contract: type DeliveredEvent struct
 contract: field DeliveredEvent.ID string "json:\"id\""
@@ -279,6 +284,20 @@ contract: field Limits.ArtifactQuotaBytes int64 "json:\"artifactQuotaBytes\""
 contract: field Limits.ArtifactCount int64 "json:\"artifactCount\""
 contract: field Limits.Concurrency int64 "json:\"concurrency\""
 contract: method (Limits) Validate() error
+contract: type NotifyRequest struct
+contract: field NotifyRequest.Delegation string "json:\"delegation,omitempty\""
+contract: field NotifyRequest.Purpose string "json:\"purpose,omitempty\""
+contract: field NotifyRequest.Text string "json:\"text\""
+contract: field NotifyRequest.Actions []contract.MessageAction "json:\"actions,omitempty\""
+contract: field NotifyRequest.ExpiresInSeconds int "json:\"expiresInSeconds,omitempty\""
+contract: method (*NotifyRequest) Validate() error
+contract: type NotifyResult struct
+contract: field NotifyResult.Delegation string "json:\"delegation\""
+contract: field NotifyResult.Notification string "json:\"notification\""
+contract: field NotifyResult.Queued bool "json:\"queued\""
+contract: field NotifyResult.Buttons bool "json:\"buttons\""
+contract: field NotifyResult.Connections int "json:\"connections,omitempty\""
+contract: field NotifyResult.Inbox bool "json:\"inbox,omitempty\""
 contract: type PreparationHint struct
 contract: field PreparationHint.Kind string "json:\"kind\""
 contract: field PreparationHint.Default string "json:\"default,omitempty\""
@@ -356,12 +375,24 @@ contract: type DelegationAgentRef struct
 contract: field DelegationAgentRef.ID string "json:\"id\""
 contract: field DelegationAgentRef.Name string "json:\"name\""
 contract: field DelegationAgentRef.Tools []contract.DelegationTool "json:\"tools\""
+contract: field DelegationAgentRef.Roles []string "json:\"roles,omitempty\""
 contract: method (DelegationAgentRef) ToolsKnown() bool
 contract: type DelegationBinding struct
 contract: field DelegationBinding.ID string "json:\"id,omitempty\""
 contract: field DelegationBinding.Kind string "json:\"kind\""
 contract: field DelegationBinding.Name string "json:\"name\""
 contract: field DelegationBinding.Buttons bool "json:\"buttons,omitempty\""
+contract: type DelegationCapability struct
+contract: field DelegationCapability.AgentSetup *contract.AgentSetup "json:\"agentSetup,omitempty\""
+contract: field DelegationCapability.AgentRoles []contract.AgentRole "json:\"agentRoles,omitempty\""
+contract: field DelegationCapability.NotifyPurposes []contract.NotifyPurpose "json:\"notifyPurposes,omitempty\""
+contract: method (*DelegationCapability) PurposeIDs() []string
+contract: method (*DelegationCapability) RoleIDs() []string
+contract: type DelegationConnection struct
+contract: field DelegationConnection.Kind string "json:\"kind\""
+contract: field DelegationConnection.Name string "json:\"name\""
+contract: field DelegationConnection.Buttons bool "json:\"buttons,omitempty\""
+contract: field DelegationConnection.Purposes []string "json:\"purposes\""
 contract: type EventAnchor struct
 contract: field EventAnchor.Time string "json:\"time\""
 contract: field EventAnchor.Zone string "json:\"zone,omitempty\""
@@ -545,6 +576,15 @@ contract: type Actor struct
 contract: field Actor.UserID string "json:\"userId\""
 contract: field Actor.CredentialID string "json:\"credentialId\""
 contract: field Actor.Mode string "json:\"mode\""
+contract: type AgentRole struct
+contract: field AgentRole.ID string "json:\"id\""
+contract: field AgentRole.Title *contract.Localized "json:\"title\""
+contract: field AgentRole.Description *contract.Localized "json:\"description,omitempty\""
+contract: field AgentRole.Required bool "json:\"required,omitempty\""
+contract: type AgentSetup struct
+contract: field AgentSetup.Skills []string "json:\"skills,omitempty\""
+contract: field AgentSetup.Instructions *contract.Localized "json:\"instructions,omitempty\""
+contract: field AgentSetup.Acts []contract.SetupAct "json:\"acts,omitempty\""
 contract: type ChangeScope string
 contract: type ChatAction struct
 contract: field ChatAction.ID string
@@ -637,6 +677,10 @@ contract: field ModelSearchSource.P2P bool "json:\"p2p,omitempty\""
 contract: type NetworkPreset struct
 contract: field NetworkPreset.ID string "json:\"id\""
 contract: field NetworkPreset.Title string "json:\"title\""
+contract: type NotifyPurpose struct
+contract: field NotifyPurpose.ID string "json:\"id\""
+contract: field NotifyPurpose.Title *contract.Localized "json:\"title\""
+contract: field NotifyPurpose.Description *contract.Localized "json:\"description,omitempty\""
 contract: type OAuthDescriptor struct
 contract: field OAuthDescriptor.AuthorizeURL string "json:\"authorizeUrl\""
 contract: field OAuthDescriptor.TokenURL string "json:\"tokenUrl\""
@@ -736,6 +780,9 @@ contract: field OAuthScopes.Optional []string "json:\"optional,omitempty\""
 contract: type ResourceText struct
 contract: field ResourceText.Noun string "json:\"noun,omitempty\""
 contract: field ResourceText.NounPlural string "json:\"nounPlural,omitempty\""
+contract: type SetupAct struct
+contract: field SetupAct.Grant string "json:\"grant\""
+contract: field SetupAct.Reason *contract.Localized "json:\"reason\""
 contract: type TokenGuard struct
 contract: field TokenGuard.Prefix string "json:\"prefix\""
 contract: field TokenGuard.Option string "json:\"option\""

@@ -163,7 +163,7 @@ const scope = {
   Icon: () => null,
   Button: ({ children, to, busy, disabled, onClick, ...rest }) => h(to ? 'a' : 'button', { href: to, 'data-testid': rest['data-testid'], 'data-busy': busy ? 'true' : undefined, disabled: disabled || undefined }, children),
   Callout: ({ title, children, actions, testId, tone }) => h('div', { 'data-testid': testId, 'data-tone': tone }, title, children, actions),
-  addonSettingsAddress: (id) => `/app/addons?detail=${id}&view=settings`,
+  addonSettingsAddress: (id) => `/app/addons/${id}?tab=settings`,
   formatWhen, oauthRowState, scopeChoices,
 }
 const OAuthConnection = new Function(...Object.keys(scope), `${compiled}; return OAuthConnection`)(...Object.values(scope))
@@ -199,7 +199,7 @@ test('oauth: the row draws one state with its action', () => {
 
   const admin = draw({ binding: binding({ state: 'needs_approval', reason: 'needs_approval' }), login, isAdmin: true })
   assert.match(admin, /connectorsPage\.oauth\.approvalAdminChanged/)
-  assert.match(admin, /href="\/app\/addons\?detail=providera&amp;view=settings"/)
+  assert.match(admin, /href="\/app\/addons\/providera\?tab=settings"/)
 })
 
 test('oauth: the body that adds a connection that logs in, and when it can be sent', () => {

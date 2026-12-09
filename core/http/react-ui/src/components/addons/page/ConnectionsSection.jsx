@@ -1,0 +1,155 @@
+/* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import Dialog from '../../Dialog'
+import Icon from '../../Icon'
+import { Button, EmptyState, StatusChip, Switch, Tag } from '../../ui'
+import { MAX_CONNECTIONS, bindingNote } from '../../../addons/delegationCalls'
+import { bindingName, keyWords } from '../../../addons/delegationModel'
+import { bindingOf, titleOf } from './words'
+
+export const NEW_CONNECTION = '/app/chats/connectors'
+
+// Where the add-on may reach the person: their own connections, each with what
+// it is for when the add-on says what its messages are for. An add-on that
+// does not has one connection. What no connection takes goes to LocalAI
+// notifications, when the person agrees.
+export default function ConnectionsSection({ setup, inbox }) {
+  const { t, i18n } = useTranslation('addons')
+  // The connection being edited, '' for a new one, null while closed.
+  const [editing, setEditing] = useState(null)
+  const { view, draft, busy } = setup
+  const bindings = view.bindings || []
+  const purposes = view.purposes || []
+  const several = purposes.length > 0
+  const chosen = draft.connections
+  const free = bindings.filter(b => !chosen.some(c => c.binding === b.id))
+  const canAdd = several ? free.length > 0 && chosen.length < MAX_CONNECTIONS : bindings.length > 0
+  const set = (connections) => setup.edit({ connections })
+  const apply = (previous, next) => {
+    if (!several) set([next])
+    else if (previous) set(chosen.map(c => (c.binding === previous ? next : c)))
+    else set([...chosen, next])
+    setEditing(null)
+  }
+
+  return (
+    <section className="ao-box" aria-labelledby="ao-setup-connections" id="ao-section-connections">
+      <header className="ao-box__head">
+        <div>
+          <h3 id="ao-setup-connections" className="ao-box__title">{t('setup.connection.title')}</h3>
+          <p className="ao-note">{t(several ? 'connections.note' : 'connections.noteOne')}</p>
+        </div>
+        {canAdd && (
+          <Button size="sm" icon={!several && chosen.length ? 'swap' : 'plus'} disabled={busy} onClick={() => setEditing('')} data-testid="delegation-binding">
+            {t(!several && chosen.length ? 'setup.connection.change' : 'connections.add')}
+          </Button>
+        )}
+      </header>
+      {bindings.length === 0 && chosen.length === 0 && (
+        <EmptyState
+          variant="unavailable"
+          title={t('setup.connection.noneTitle')}
+          body={t('setup.connection.noneBody')}
+          actions={<Button size="sm" icon="plus" to={NEW_CONNECTION}>{t('setup.connection.new')}</Button>}
+        />
+      )}
+      {bindings.length > 0 && chosen.length === 0 && <p className="ao-note">{t('setup.connection.notChosen')}</p>}
+      <ul className="ao-rows">
+        {chosen.map(c => {
+          const b = bindingOf(view, c.binding)
+          const note = bindingNote(b)
+          const name = bindingName(b) || t('setup.connection.gone')
+          return (
+            <li key={c.binding} className="ao-row ao-row--connection" data-testid="delegation-connection" data-binding={c.binding}>
+              <span className="ao-avatar ao-avatar--square" aria-hidden="true"><Icon name="send" /></span>
+              <span className="ao-row__text">
+                <span className="ao-row__name">
+                  {name}
+                  {b && <StatusChip tone={b.enabled ? 'ok' : 'warn'} label={t(b.enabled ? 'setup.on' : 'setup.off')} />}
+                </span>
+                {several && (
+                  <span className="ao-agent__chips" data-testid="delegation-connection-purposes">
+                    {c.purposes.length
+                      ? c.purposes.map(id => <Tag key={id}>{titleOf(purposes, id, i18n.language)}</Tag>)
+                      : c.every
+                        ? <Tag>{t('connections.everything')}</Tag>
+                        : <Tag tone="warn">{t('connections.nothing')}</Tag>}
+                  </span>
+                )}
+                {b && <span className="ao-note">{b.buttons ? t('connections.buttons', { kind: b.kind }) : b.kind}</span>}
+                {note && <span className="ao-warn-text ao-note" data-testid="delegation-binding-note">{t(`delegation.note.${note}`)}</span>}
+              </span>
+              {several && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(c.binding)} aria-label={t('connections.editNamed', { name })} data-testid="delegation-edit-connection">{t('connections.edit')}</Button>}
+              <Button size="sm" variant="ghost" icon="close" disabled={busy} onClick={() => set(chosen.filter(x => x.binding !== c.binding))} aria-label={t('setup.connection.remove', { name })} data-testid="delegation-remove-connection" />
+            </li>
+          )
+        })}
+      </ul>
+      {inbox}
+      {editing !== null && (
+        <ConnectionDialog
+          view={view}
+          current={editing ? chosen.find(c => c.binding === editing) : several ? null : chosen[0] || null}
+          taken={several ? chosen.map(c => c.binding).filter(id => id !== editing) : []}
+          onClose={() => setEditing(null)}
+          onApply={(next) => apply(editing, next)}
+        />
+      )}
+    </section>
+  )
+}
+
+// Which connection, and what it is for. For a new one nothing is ticked: the
+// person says what goes there.
+function ConnectionDialog({ view, current, taken, onApply, onClose }) {
+  const { t, i18n } = useTranslation('addons')
+  const purposes = view.purposes || []
+  const [binding, setBinding] = useState(current?.binding || '')
+  const [chosen, setChosen] = useState(() => (current ? (current.every ? purposes.map(p => p.id) : current.purposes) : []))
+  const options = (view.bindings || []).filter(b => !taken.includes(b.id))
+  const ready = binding && (!purposes.length || chosen.length > 0)
+  return (
+    <Dialog
+      title={t(current && purposes.length ? 'connections.editTitle' : 'connections.add')}
+      onClose={onClose}
+      closeLabel={t('catalog.close')}
+      testId="connection-picker"
+      foot={(
+        <>
+          <Button variant="ghost" onClick={onClose}>{t('catalog.cancel')}</Button>
+          <Button variant="primary" disabled={!ready} onClick={() => onApply({ binding, purposes: purposes.map(p => p.id).filter(id => chosen.includes(id)) })} data-testid="connection-picker-add">{t(current ? 'connections.use' : 'connections.addIt')}</Button>
+        </>
+      )}
+    >
+      <fieldset className="ao-choices">
+        <legend>{t('setup.connection.which')}</legend>
+        {options.map(b => (
+          <label key={b.id} className="dk-choice ao-choice">
+            <input type="radio" className="dk-radio" name="connection" value={b.id} checked={binding === b.id} onChange={() => setBinding(b.id)} />
+            <span className="ao-row__text">
+              <span className="ao-row__name">{bindingName(b)}</span>
+              <span className="ao-note">{[b.kind, bindingNote(b) ? t(`delegation.note.${bindingNote(b)}`) : ''].filter(Boolean).join(' · ')}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <Button size="sm" variant="ghost" icon="plus" to={NEW_CONNECTION}>{t('setup.connection.new')}</Button>
+      {purposes.length > 0 && (
+        <fieldset className="ao-choices" data-testid="connection-purposes">
+          <legend>{t('connections.whatFor')}</legend>
+          {purposes.map(p => (
+            <label key={p.id} className="dk-choice ao-choice">
+              <input type="checkbox" className="dk-check" checked={chosen.includes(p.id)} onChange={(e) => setChosen(list => (e.target.checked ? [...list, p.id] : list.filter(x => x !== p.id)))} data-testid={`connection-purpose-${p.id}`} />
+              <span className="ao-row__text">
+                <span className="ao-row__name">{keyWords(p, 'title', i18n.language)}</span>
+                {p.description && <span className="ao-note">{keyWords(p, 'description', i18n.language)}</span>}
+              </span>
+            </label>
+          ))}
+          <p className="ao-note">{t('connections.fromAddon')}</p>
+        </fieldset>
+      )}
+    </Dialog>
+  )
+}

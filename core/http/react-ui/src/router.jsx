@@ -143,6 +143,9 @@ const Account = page('account', () => import('./pages/Account'))
 const Addons = page('addons', () => import('./pages/Addons'))
 // Only referenced from JSX below, which eslint cannot see.
 // eslint-disable-next-line no-unused-vars
+const AddonPage = page('addons', () => import('./pages/AddonPage'))
+// Only referenced from JSX below, which eslint cannot see.
+// eslint-disable-next-line no-unused-vars
 const AddonRoute = page(null, () => import('./addons/AddonRoute'))
 // Only referenced from JSX below, which eslint cannot see.
 // eslint-disable-next-line no-unused-vars
@@ -311,6 +314,7 @@ const appChildren = [
     element: <AddonsShell />,
     children: [
       { path: 'addons', element: <DrawerGate><Addons /></DrawerGate> },
+      { path: 'addons/:addonId', element: <Feature feature="addons"><AddonPage /></Feature> },
       { path: 'addons/:addonId/*', element: <Feature feature="addons"><SetupBar /><AddonRoute /></Feature> },
     ],
   },

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { allowedTools, asksFor, bindingNote, defaultTools, delegationRequest, toolOptions, unchangedTools } from '../../src/addons/delegationCalls.js'
+import { agentSetupRequest, allowedTools, asksFor, bindingNote, defaultTools, delegationRequest, toolOptions, unchangedTools } from '../../src/addons/delegationCalls.js'
 
 test('delegation: a read is a GET of the add-on\'s own route', () => {
   assert.deepEqual(delegationRequest({ op: 'get', addonId: 'notes' }), {
@@ -26,11 +26,11 @@ test('delegation: a malformed call is refused before it is sent', () => {
 })
 
 test('delegation: the choices follow what the manifest asks for', () => {
-  assert.deepEqual(asksFor(['connector.notify']), { connection: true, model: false, agent: false, run: false, toolCalls: false, conversations: false, inbox: false })
-  assert.deepEqual(asksFor(['model.chat', 'delegation.get']), { connection: false, model: true, agent: false, run: false, toolCalls: false, conversations: false, inbox: false })
-  assert.deepEqual(asksFor(['agent.run', 'agent.result']), { connection: false, model: false, agent: true, run: true, toolCalls: false, conversations: false, inbox: false })
-  assert.deepEqual(asksFor(undefined), { connection: false, model: false, agent: false, run: false, toolCalls: false, conversations: false, inbox: false })
-  assert.deepEqual(asksFor(['tool.call']), { connection: false, model: false, agent: true, run: false, toolCalls: true, conversations: false, inbox: false })
+  assert.deepEqual(asksFor(['connector.notify']), { connection: true, model: false, agent: false, run: false, toolCalls: false, conversations: false, inbox: false, notifyInbox: true })
+  assert.deepEqual(asksFor(['model.chat', 'delegation.get']), { connection: false, model: true, agent: false, run: false, toolCalls: false, conversations: false, inbox: false, notifyInbox: false })
+  assert.deepEqual(asksFor(['agent.run', 'agent.result']), { connection: false, model: false, agent: true, run: true, toolCalls: false, conversations: false, inbox: false, notifyInbox: false })
+  assert.deepEqual(asksFor(undefined), { connection: false, model: false, agent: false, run: false, toolCalls: false, conversations: false, inbox: false, notifyInbox: false })
+  assert.deepEqual(asksFor(['tool.call']), { connection: false, model: false, agent: true, run: false, toolCalls: true, conversations: false, inbox: false, notifyInbox: false })
 })
 
 test('delegation: a connection that cannot carry a message says why', () => {
@@ -55,16 +55,25 @@ test('delegation: a tool the agent no longer has is not kept, and a new one is o
 test('delegation: the tools offered are objects that say which may write or act', () => {
   const offered = [{ name: 'web_search', writes: false }, { name: 'mail_send', writes: true }, { name: 'doc_search' }, { name: 'web_search', writes: true }]
   assert.deepEqual(toolOptions(offered), [
-    { name: 'doc_search', writes: true, hash: '' },
-    { name: 'mail_send', writes: true, hash: '' },
-    { name: 'web_search', writes: false, hash: '' },
+    { name: 'doc_search', writes: true, private: false, defaultOn: false, hash: '', title: 'doc_search', description: '', source: '', sourceKind: '' },
+    { name: 'mail_send', writes: true, private: false, defaultOn: false, hash: '', title: 'mail_send', description: '', source: '', sourceKind: '' },
+    { name: 'web_search', writes: false, private: false, defaultOn: false, hash: '', title: 'web_search', description: '', source: '', sourceKind: '' },
   ])
   assert.deepEqual(allowedTools(offered, ['mail_send', 'gone']), ['mail_send'])
 })
 
-test('delegation: a newly picked agent starts with only the tools that read', () => {
-  assert.deepEqual(defaultTools([{ name: 'mail_send', writes: true }, { name: 'web_search', writes: false }, { name: 'unknown' }]), ['web_search'])
+test('delegation: a newly picked agent starts with the tools the server ticks', () => {
+  const offered = [
+    { name: 'mail_send', writes: true },
+    { name: 'web_search', writes: false, defaultOn: true },
+    // Only reads, but the server does not tick it: another add-on's tool.
+    { name: 'addon__mail__read', writes: false, sourceKind: 'addon' },
+    { name: 'unknown', defaultOn: 'yes' },
+  ]
+  assert.deepEqual(defaultTools(offered), ['web_search'])
   assert.deepEqual(defaultTools(undefined), [])
+  // The page does not decide: it ticks nothing that the server did not mark.
+  assert.deepEqual(defaultTools([{ name: 'web_search', writes: false }]), [])
 })
 
 test('delegation: a save carries what the person saw, and a tool they did not see cannot be saved', () => {
@@ -131,4 +140,37 @@ test('delegation: notifying is asked for and agreed on its own', () => {
   const body = (call) => delegationRequest({ op: 'set', addonId: 'notes', ...call }).body
   assert.equal(body({ inbox: true }).inbox, true)
   assert.equal('inbox' in body({ inbox: false }), false)
+})
+
+test('delegation: a tool option carries its title, description and source group as text', () => {
+  const [t] = toolOptions([{ name: 'crm_lookup', hash: 'h', title: 'Crm lookup', description: '<b>Find</b>', source: 'crm', sourceKind: 'mcp' }])
+  assert.deepEqual(t, { name: 'crm_lookup', writes: true, private: false, defaultOn: false, hash: 'h', title: 'Crm lookup', description: '<b>Find</b>', source: 'crm', sourceKind: 'mcp' })
+  assert.equal(toolOptions([{ name: 'x', sourceKind: 'evil' }])[0].sourceKind, '')
+})
+
+test('delegation: a save sends several connections with purposes, the first as the binding, and agents with roles', () => {
+  const r = delegationRequest({ op: 'set', addonId: 'helper', inbox: true,
+    connections: [{ binding: 'b1', purposes: ['questions'] }, { binding: 'b2', purposes: ['questions', 'results', 'results'] }],
+    agents: [{ agent: 'ag1', roles: ['worker'] }] })
+  assert.equal(r.body.binding, 'b1')
+  assert.deepEqual(r.body.connections, [{ binding: 'b1', purposes: ['questions'] }, { binding: 'b2', purposes: ['questions', 'results'] }])
+  assert.deepEqual(r.body.delegatedAgents, [{ agent: 'ag1', agentTools: [], agentToolHashes: {}, agentActs: [], roles: ['worker'] }])
+  assert.equal(r.headers['X-LocalAI-Confirm'], 'helper')
+  assert.throws(() => delegationRequest({ op: 'set', addonId: 'helper', binding: 'b2', connections: [{ binding: 'b1' }] }), TypeError)
+  assert.throws(() => delegationRequest({ op: 'set', addonId: 'helper', connections: [{ binding: 'b1' }, { binding: 'b1' }] }), TypeError)
+  assert.throws(() => delegationRequest({ op: 'set', addonId: 'helper', connections: [{ binding: 'b1', purposes: ['Bad!'] }] }), TypeError)
+  assert.throws(() => delegationRequest({ op: 'set', addonId: 'helper', agents: [{ agent: 'ag1', roles: ['../x'] }] }), TypeError)
+  assert.equal('connections' in delegationRequest({ op: 'set', addonId: 'helper', binding: 'b1' }).body, false, 'an older form stays as it was')
+})
+
+test('agent setup: a read, and an apply that carries the confirmation, the revision and the changes', () => {
+  assert.deepEqual(agentSetupRequest({ op: 'get', addonId: 'helper' }), { method: 'GET', path: '/api/addons/helper/agent-setup', headers: { Accept: 'application/json' } })
+  const r = agentSetupRequest({ op: 'apply', addonId: 'helper', agent: 'ag1', revision: 'r1', changes: [{ op: 'addAddon', value: 'helper' }, { op: 'grant', value: 'act.addons' }] })
+  assert.equal(r.method, 'POST')
+  assert.equal(r.headers['X-LocalAI-Confirm'], 'helper')
+  assert.deepEqual(r.body, { agent: 'ag1', revision: 'r1', changes: [{ op: 'addAddon', value: 'helper' }, { op: 'grant', value: 'act.addons' }] })
+  assert.throws(() => agentSetupRequest({ op: 'apply', addonId: 'helper', agent: 'ag1', changes: [{ op: 'addAddon', value: 'helper' }] }), TypeError)
+  assert.throws(() => agentSetupRequest({ op: 'apply', addonId: 'helper', agent: 'ag1', revision: 'r1', changes: [] }), TypeError)
+  assert.throws(() => agentSetupRequest({ op: 'apply', addonId: 'helper', agent: 'ag1', revision: 'r1', changes: [{ op: 'rename', value: 'x' }] }), TypeError)
+  assert.throws(() => agentSetupRequest({ op: 'apply', addonId: 'Bad', agent: 'ag1', revision: 'r1', changes: [{ op: 'addAddon', value: 'x' }] }), TypeError)
 })

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -221,7 +223,12 @@ func (h *DelegatedHost) agentRun(ctx context.Context, c Call) (json.RawMessage, 
 	if err := h.owner(ctx, d, featureAgents); err != nil {
 		return nil, err
 	}
-	agentID, err := h.pickAgent(ctx, d, req.AgentID)
+	var agentID string
+	if req.AgentRole != "" {
+		agentID, err = h.agentOfRole(ctx, c.AddonID, d, req.AgentRole)
+	} else {
+		agentID, err = h.pickAgent(ctx, d, req.AgentID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -265,6 +272,19 @@ func (h *DelegatedHost) agentResult(ctx context.Context, c Call) (json.RawMessag
 		return nil, err
 	}
 	return h.runResult(ctx, d, "", req.Run, req.WaitSeconds)
+}
+
+// agentOfRole is the delegated agent that the person gave a role the add-on
+// declares now.
+func (h *DelegatedHost) agentOfRole(ctx context.Context, addonID string, d delegations.Delegation, role string) (string, error) {
+	if !slices.Contains(h.declared(ctx, addonID).Roles, role) {
+		return "", fmt.Errorf("%w: agentRole is not one of the add-on's agentRoles", ErrBadRequest)
+	}
+	a, ok := d.AgentWithRole(role)
+	if !ok {
+		return "", &refusal{"the person gave no agent the role " + strconv.Quote(role)}
+	}
+	return a.Agent, nil
 }
 
 // pickAgent is the delegated agent a start is for. wanted must be one of

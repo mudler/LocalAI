@@ -214,6 +214,13 @@ func (s *GormStore) DeleteNotification(ctx context.Context, notification string)
 	return nil
 }
 
+func (s *GormStore) DeleteNotificationOn(ctx context.Context, notification, binding string) error {
+	if err := s.db.WithContext(ctx).Where("notification = ? AND binding = ?", notification, binding).Delete(&Action{}).Error; err != nil {
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return nil
+}
+
 func (s *GormStore) Addons(ctx context.Context) ([]string, error) {
 	var a, b []string
 	db := s.db.WithContext(ctx)

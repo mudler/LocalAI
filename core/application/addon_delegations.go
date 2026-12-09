@@ -316,7 +316,9 @@ func (a *Application) RegisterAddonDelegated() error {
 				if len(p.Actions) == 0 {
 					return
 				}
-				if err := store.DeleteNotification(context.Background(), p.Notification); err != nil {
+				// Only this copy: the same message on another connection
+				// may have arrived, and its answer still stands.
+				if err := store.DeleteNotificationOn(context.Background(), p.Notification, p.Binding.ID); err != nil {
 					xlog.Warn("Could not remove the actions of an add-on message that was not sent", "error", err)
 				}
 			}
@@ -379,7 +381,7 @@ func (a *Application) addonFacts(ctx context.Context, addonID string) (hostops.A
 		if app.ID != addonID || !app.Enabled {
 			continue
 		}
-		facts := hostops.AddonFacts{Name: app.Title}
+		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs()}
 		if app.UI != nil {
 			facts.Pages = app.UI.Pages
 		}

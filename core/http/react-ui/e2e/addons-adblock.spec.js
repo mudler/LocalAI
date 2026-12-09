@@ -39,10 +39,13 @@ test.describe('Add-ons page under an ad blocker', () => {
     await expect(page.getByRole('tabpanel')).toBeVisible()
   })
 
-  test('no element of the page has a class or an id that such a filter hides', async ({ page }) => {
-    await page.goto('/app/addons?detail=notes')
+  test('no element of the list or of a page has a class or an id that such a filter hides', async ({ page }) => {
+    const hidden = () => page.evaluate(() => Array.from(document.querySelectorAll('[class^="ad-"], [class*=" ad-"], [id^="ad-"]')).map(el => el.className || el.id))
+    await page.goto('/app/addons')
     await expect(page.locator('[data-testid="addon-tile"][data-app="notes"]')).toBeVisible()
-    const hidden = await page.evaluate(() => Array.from(document.querySelectorAll('[class^="ad-"], [class*=" ad-"], [id^="ad-"]')).map(el => el.className || el.id))
-    expect(hidden).toEqual([])
+    expect(await hidden()).toEqual([])
+    await page.goto('/app/addons/notes')
+    await expect(page.getByTestId('addon-detail')).toBeVisible()
+    expect(await hidden()).toEqual([])
   })
 })

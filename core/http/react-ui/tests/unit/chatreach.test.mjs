@@ -57,7 +57,7 @@ test('chat reach: tool reasons carry the action that changes them', () => {
   const addon = reasonView({ code: 'addon', level: 'tools', subject: 'ssh', title: 'SSH', count: 1, unknown: true }, t)
   assert.equal(addon.title, 'privacy.reason.addon{"addon":"SSH"}')
   assert.equal(addon.detail, 'privacy.reason.addonConnections{"count":1}')
-  assert.deepEqual(addon.action, { kind: 'link', to: '/app/addons?detail=ssh', label: 'privacy.action.manage' })
+  assert.deepEqual(addon.action, { kind: 'link', to: '/app/addons/ssh', label: 'privacy.action.manage' })
   assert.equal(addon.mark, 'out')
   assert.deepEqual(reasonView({ code: 'mcp_connector', level: 'tools', subject: 'c1', title: 'Docs' }, t).action, { kind: 'mcp', mcpKey: 'connector:c1', label: 'privacy.action.turnOff' })
   assert.deepEqual(reasonView({ code: 'mcp_server', level: 'tools', subject: 'search' }, t).action, { kind: 'mcp', mcpKey: 'search', label: 'privacy.action.turnOff' })

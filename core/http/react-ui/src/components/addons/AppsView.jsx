@@ -1,17 +1,13 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Button, Callout, EmptyState, LoadError, Notice, PaneLayout, SearchField, Segmented, SkeletonRows } from '../ui'
-import { pollDelay } from '../catalog/catalogState'
-import { RegistryContext } from '../../addons/registryContext'
-import { navigationItems } from '../../addons/registryState'
-import { hasAddonSettings } from '../../addons/hostControls'
-import { SETTINGS_VIEW, paneView } from '../../utils/addonSettings'
+import { Button, Callout, EmptyState, LoadError, Notice, SearchField, Segmented, SkeletonRows } from '../ui'
+import { addonHref } from '../../utils/addonSettings'
+import { useAppsList } from './useAppsList'
+import SetupPrompt from './SetupPrompt'
 import { useAuth } from '../../context/AuthContext'
-import { FEATURE_ADDONS } from '../../utils/capabilities'
 import SideSheet from '../SideSheet'
-import AddonPreview from './AddonPreview'
 import AddonSlot from '../../addons/AddonSlot'
 import { useHubAuth } from '../hub/useHubAuth'
 import AddonRow from './AddonRow'
@@ -22,12 +18,11 @@ import { buildTiles, filterTiles, resolvePins } from '../../utils/addonTiles'
 import { useAddonConnections } from '../../hooks/useAddonConnections'
 import { rowState } from '../../utils/chatConnectors'
 import { AppIcon, UnknownNotice } from './AddonBits'
-import { OperatorFacts } from './OperatorFacts'
 import { AddonUpgradeAction, UpgradeConfirm } from './UpgradeControls'
 import { useAddonUpgrade } from './useAddonUpgrade'
 import { updateView, upgradeAvailability } from './updateState'
 import FirstRun from './FirstRun'
-import { attentionOf, fileOperation, filterByState, groupTiles, listState, loadLastKnown, localizedText, localizeRecord, saveLastKnown, sortByAttention, staleKind, STATE_FILTERS, upgradingTitles } from './addonState'
+import { attentionOf, fileOperation, filterByState, groupTiles, listState, localizedText, localizeRecord, sortByAttention, staleKind, STATE_FILTERS, upgradingTitles } from './addonState'
 import { describeError, describeOutcome } from './errors'
 import ApproveUpgradeDialog, { WaitingBanner } from './ApproveUpgradeDialog'
 import AddonOpStatus from './AddonOpStatus'
@@ -36,83 +31,14 @@ import { useAddonActions } from './useAddonActions'
 
 const NO_RECORDS = {}
 
-// The apps every caller with the add-ons feature may use. The owner decides
-// what is listed; this view only draws it. The list is refreshed on a bounded
-// cadence, slower in a hidden tab and backing off while the owner is
-// unreachable. Start and stop are offered to administrators and the server
-// refuses everyone else whatever this view shows.
-// The tab keeps the last list it got for this person. A page loaded while the
-// owner is busy has nothing in memory, and an empty page would read as "no
-// add-ons"; the stored copy stands in for the list, marked stale.
-const browserStore = () => { try { return globalThis.sessionStorage || null } catch { return null } }
-
+// The installed add-ons as a list. The owner decides what is listed; this view
+// only draws it, and a row opens the page of its add-on. Start and stop are
+// offered to administrators and the server refuses everyone else whatever this
+// view shows.
 export default function AppsView({ api, adapter, onSummary, grants, queue, fileOp = null }) {
   const { t, i18n } = useTranslation('addons')
-  const [storedState, setState] = useState({ status: 'loading', apps: [], error: null, stale: false })
-  const [reload, setReload] = useState(0)
-  const reloadRef = useRef(() => {})
-  const { hasFeature, isAdmin, user, sessionEpoch } = useAuth()
-  // Without the feature there is no list to read and the route would answer 403.
-  const canList = hasFeature(FEATURE_ADDONS)
-  // The add-on registry does not read the list again while this tab is open:
-  // every list read here is handed to it.
-  const registry = useContext(RegistryContext)
-  const actor = JSON.stringify([user?.id, sessionEpoch, isAdmin, canList])
-  const scope = useRef(actor)
-  scope.current = actor
-  const state = storedState.actor === actor ? storedState : { status: 'loading', apps: [], error: null, stale: false }
-  const ingest = registry?.ingest
-
-  // Poll with a timer chain: one request at a time, aborted on unmount. A
-  // refresh asked for while one is in flight runs right after it, so there is
-  // never more than one chain.
-  useEffect(() => {
-    if (!canList) { setState({ actor, status: 'ready', apps: [], error: null, stale: false }); return undefined }
-    const current = () => scope.current === actor
-    const ctl = new AbortController()
-    let timer = null
-    let failures = 0
-    let alive = true
-    let inflight = false
-    let queued = false
-    const tick = async () => {
-      if (inflight) { queued = true; return }
-      inflight = true
-      try {
-        const read = await api.apps.read(ctl.signal)
-        const apps = read.apps
-        failures = 0
-        if (alive && current()) {
-          setState({ actor, status: 'ready', apps, blocked: read.blockedShares || [], error: null, stale: false })
-          ingest?.(apps)
-          const store = browserStore()
-          if (store) saveLastKnown(store, actor, apps)
-        }
-      } catch (error) {
-        if (!alive || !current() || (error && error.name === 'AbortError')) return
-        failures += 1
-        // Keep what was on screen and say it may be out of date. A page that
-        // has nothing yet takes the copy this tab stored, so a refresh during
-        // an upgrade does not show an empty page.
-        const store = browserStore()
-        const remembered = store ? loadLastKnown(store, actor) : null
-        setState(s => {
-          const kept = s.actor === actor && s.status === 'ready' ? s.apps : remembered
-          return { actor, status: kept ? 'ready' : 'error', apps: kept || [], blocked: (s.actor === actor && s.blocked) || [], error, stale: true }
-        })
-      } finally {
-        inflight = false
-      }
-      if (!alive || !current()) return
-      const wait = queued ? 0 : pollDelay(failures, typeof document !== 'undefined' && document.hidden)
-      queued = false
-      clearTimeout(timer)
-      timer = setTimeout(tick, wait)
-    }
-    reloadRef.current = () => { if (inflight) { queued = true } else { clearTimeout(timer); tick() } }
-    tick()
-    return () => { alive = false; ctl.abort(); clearTimeout(timer) }
-  }, [api, reload, canList, actor, ingest])
+  const { hasFeature, isAdmin } = useAuth()
+  const { state, actor, scope, canList, reloadRef, retry } = useAppsList(api)
 
   // The installed record of an add-on, for the administrator's Details in the
   // pane. A change reads it again.
@@ -154,8 +80,6 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
   }, [actions, adapter, api])
 
   const upgrade = useAddonUpgrade(api, { onChanged: () => { setInstalledReload(n => n + 1); reloadRef.current() } })
-  const checks = upgrade.checks
-  const upgradedIds = useMemo(() => new Set(upgrade.records.filter(r => r.outcome === 'completed').map(r => r.addonId)), [upgrade.records])
   // An upgrade runs in the upgrade store and may end after this page was left
   // and opened again, or from Activity: the lists are read again whenever one
   // ends.
@@ -168,7 +92,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
     setInstalledReload(n => n + 1)
     // An approved upgrade that ended also settles the approval the page lists.
     grantsRef.current?.reload?.()
-  }, [endedCount])
+  }, [endedCount, reloadRef])
   const installedList = useMemo(() => Object.values(installedInfo), [installedInfo])
 
   const nav = useNavigation()
@@ -176,11 +100,8 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
   const legacy = useHubAuth().features.addon_navigation === false
   const [query, setQuery] = useState('')
   const [stateFilter, setStateFilter] = useState('all')
-  const [params, setParams] = useSearchParams()
   const [limit, setLimit] = useState(false)
-  // The management link of an add-on (?manage=id) opens its Details.
-  const manageId = isAdmin ? (params.get('manage') || '') : ''
-  const detailId = params.get('detail') || manageId
+  const navigate = useNavigate()
   const { t: tn } = useTranslation('nav')
   // The messaging connections, for the groups, the setup strip and the details.
   const conns = useAddonConnections({ enabled: canList && hasFeature('chats') })
@@ -195,7 +116,6 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
     const rank = new Map(pinOrder.map((id, i) => [id, i]))
     return [...found.filter(x => rank.has(x.id)).sort((a, b) => rank.get(a.id) - rank.get(b.id)), ...found.filter(x => !rank.has(x.id))]
   }, [tiles, query, titleOf, pinOrder])
-  const detail = tiles.find(x => x.id === detailId) || null
   // What needs a person goes first (failed, update, starting); the filter
   // narrows the rows but never the attention callouts above them.
   const rows = useMemo(() => filterByState(sortByAttention(shown, installedInfo), stateFilter), [shown, installedInfo, stateFilter])
@@ -210,9 +130,9 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
     const current = () => scope.current === actor && !ctl.signal.aborted
     api.installed(ctl.signal)
       .then(list => { if (current()) setInstalledInfo({ actor, value: Object.fromEntries(list.map(a => [a.id, a])) }) })
-      .catch(() => { /* the pane says the source is not known */ })
+      .catch(() => { /* a row says nothing about its source */ })
     return () => ctl.abort()
-  }, [api, isAdmin, canList, appsKey, installedReload, actor])
+  }, [api, isAdmin, canList, appsKey, installedReload, actor, scope])
 
   const firstRunNow = state.status === 'ready' && !state.stale && listState({ apps: state.apps, shownCount: tiles.length, query: '', isAdmin, canList }) === 'first-run'
   useEffect(() => {
@@ -241,18 +161,11 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
     const result = await nav.pin(id)
     if (result.needsUnpin) setLimit(true)
   }
-  const openDetail = (id) => setParams(prev => { const out = new URLSearchParams(prev); out.set('detail', id); out.delete('manage'); out.delete('view'); return out })
-  const closeDetail = () => setParams(prev => { const out = new URLSearchParams(prev); out.delete('detail'); out.delete('manage'); out.delete('view'); return out }, { replace: true })
-  // The Settings tab of the details, for an administrator, when the add-on
-  // declares a settings section (or has server settings of its own feature).
-  const detailHasSettings = Boolean(isAdmin && detail && detail.app && hasAddonSettings(detail.app))
-  const paneTab = paneView(params, detailHasSettings)
-  const setView = (next) => setParams(prev => {
-    const out = new URLSearchParams(prev)
-    if (next === SETTINGS_VIEW) out.set('view', SETTINGS_VIEW)
-    else out.delete('view')
-    return out
-  }, { replace: true })
+  // A built-in has a page of its own and nothing to manage.
+  const openDetail = (id) => {
+    const tile = tiles.find(x => x.id === id)
+    navigate(tile && !tile.app ? tile.target : addonHref(id))
+  }
 
   if (state.status === 'loading') {
     return <SkeletonRows count={3} label={t('apps.loading')} className="ao-skeleton" />
@@ -267,7 +180,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
         title={t('apps.loadError.title')}
         testId="addons-load-error"
         nothingChanged={false}
-        onRetry={() => { setState({ status: 'loading', apps: [], error: null, stale: false }); setReload(n => n + 1) }}
+        onRetry={retry}
       >
         {[
           describeError(loadError, t),
@@ -297,8 +210,8 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
       {Object.keys(actions.unknown).filter(id => actions.unknown[id].key.startsWith('uninstall:')).map(id => (
         <UnknownNotice key={id} addonId={id} actions={actions} className="ao-card__note" />
       ))}
-      <PaneLayout className="ao-split">
-        <div className="ao-split__list">
+      <SetupPrompt apps={state.apps} />
+      <div className="ao-split__list">
           {showAttention && (
             <section className="ao-attention" aria-label={t('attention.label')} data-testid="addons-attention">
               {needCount > 0 && (
@@ -380,7 +293,6 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
                           key={tile.id}
                           tile={tile}
                           pinned={pinnedIds.has(tile.id)}
-                          selected={tile.id === detailId}
                           attention={tile.app ? attentionOf(tile.app, rec) : ''}
                           needsSetup={setupIds.has(tile.id)}
                           updateVersion={uv && uv.state === 'update-available' ? uv.version : ''}
@@ -411,46 +323,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
               ))}
             </div>
           )}
-        </div>
-        {detail && (
-          <AddonPreview
-            tile={detail}
-            title={titleOf(detail)}
-            language={i18n.language}
-            pinned={pinnedIds.has(detail.id)}
-            onPin={() => onPin(detail.id)}
-            onMove={(delta) => nav.move(detail.id, delta)}
-            onClose={() => { const id = detail.id; closeDetail(); requestAnimationFrame(() => document.querySelector(`[data-testid="addon-tile"][data-app="${CSS.escape(id)}"] .ao-tile__open`)?.focus()) }}
-            actions={actions}
-            onStartStop={startStop}
-            onRemove={isAdmin && detail.app && !detail.app.admin?.required ? () => setRemoving(detail) : undefined}
-            isAdmin={isAdmin}
-            source={installedInfo[detail.id]}
-            links={detail.app ? navigationItems([detail.app], { language: i18n.language }) : []}
-            connections={detail.app ? (conns.byAddon[detail.id] || []) : []}
-            agents={conns.agents}
-            kinds={conns.kinds}
-            upgrade={upgrade}
-            hasSettings={detailHasSettings}
-            view={paneTab}
-            onView={setView}
-          >
-            {isAdmin && installedInfo[detail.id] && (
-                <OperatorFacts
-                  addon={installedInfo[detail.id]}
-                  api={api}
-                  language={i18n.language}
-                  actions={actions}
-                  check={checks[detail.id]}
-                  upgraded={upgradedIds.has(detail.id)}
-                  upgradeOp={upgrade.opOf(detail.id)}
-                  onCheck={() => upgrade.check(installedInfo[detail.id])}
-                  onUpgrade={() => upgrade.ask(installedInfo[detail.id])}
-                />
-            )}
-          </AddonPreview>
-        )}
-      </PaneLayout>
+      </div>
       {!legacy && <div className="ao-nav-slot"><AddonSlot slot="app.nav" context={null} /></div>}
       <ConfirmDialog
         open={Boolean(removing)}
@@ -458,12 +331,9 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
         title={removing ? t('card.removeTitle', { name: titleOf(removing) }) : ''}
         message={removing ? <p>{t('card.removeBody', { name: removing.title })}</p> : null}
         confirmLabel={t('card.remove')}
-        onConfirm={() => { const x = removing; setRemoving(null); closeDetail(); remove(x) }}
+        onConfirm={() => { const x = removing; setRemoving(null); remove(x) }}
         onCancel={() => setRemoving(null)}
       />
-      {manageId && state.status === 'ready' && !detail && (
-        <Callout tone="info" role="status" className="ao-callout">{t('installed.missing', { id: manageId })}</Callout>
-      )}
       <UpgradeConfirm upgrade={upgrade} />
       {approving && (
         <ApproveUpgradeDialog

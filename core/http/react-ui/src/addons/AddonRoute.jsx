@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Navigate, useBlocker, useLocation, useOutletContext, useParams } from 'react-router-dom'
+import { Link, useBlocker, useLocation, useOutletContext, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import PageHeader from '../components/PageHeader'
 import CatalogEmpty from '../components/catalog/CatalogEmpty'
@@ -200,7 +200,7 @@ export default function AddonRoute() {
       acts = (
         <>
           {extra}
-          {isAdmin && <Link className="dk-btn dk-btn--ghost dk-btn--sm" to={`/app/addons?detail=${encodeURIComponent(addonId)}`} data-testid="addon-details">{t('card.details')}</Link>}
+          {isAdmin && <Link className="dk-btn dk-btn--ghost dk-btn--sm" to={`/app/addons/${encodeURIComponent(addonId)}`} data-testid="addon-details">{t('card.details')}</Link>}
         </>
       )
     }
@@ -240,11 +240,6 @@ export default function AddonRoute() {
   }
   if (!isStale && status !== 'ready') return unavailable(status === 'incompatible' ? 'incompatible_sdk' : status, status === 'incompatible' || status === 'disabled' ? null : reloadButton)
 
-  // No page in the address: the main page, or the first declared one.
-  if (!isStale && !subpath) {
-    const first = app.mainPage ? app.mainPage.split('/').pop() : pages[0]
-    if (first) return <Navigate to={`/app/addons/${encodeURIComponent(addonId)}/${encodeURIComponent(first)}`} replace />
-  }
   if (!resolved && !isStale) {
     return (
       <div className="page ao-page ao-page--shell" data-testid="addon-missing-page">
@@ -267,7 +262,7 @@ export default function AddonRoute() {
   return (
     <div className="page ao-page" data-testid={isStale ? 'addon-stale' : 'addon-page'}>
       {/* The add-on draws its own title; the shell adds none. Its settings
-          live on the Settings tab of its details, and the shell links there. */}
+          live on the Settings tab of its page in Add-ons, and the shell links there. */}
       {!isStale && isAdmin && app && hasAddonSettings(app) && (
         <div className="ao-shellbar">
           <Link className="dk-btn dk-btn--ghost dk-btn--sm" to={addonSettingsAddress(addonId)} data-testid="addon-page-settings">

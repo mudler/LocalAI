@@ -1,7 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import WaitingChanges from '../components/addons/WaitingChanges'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { Button, Page, PageHeader, Tabs } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
@@ -21,13 +21,22 @@ import { useHostGrants } from '../components/addons/useHostGrants'
 import { useAddonUpgrades } from '../hooks/useAddonUpgrades'
 import { awaitingApproval } from '../components/addons/hostGrantsState'
 import { resolveManage, resolveTab, visibleTabs } from '../components/addons/addonState'
+import { legacyDetailTarget } from '../utils/addonSettings'
 import '../components/addons/addons.css'
 
 // Add-ons. Everyone sees the add-ons they may use. Administrators also find
-// add-ons and edit sources; what is installed, and how it runs, is in the Details
+// add-ons and edit sources; what is installed, and how it runs, is on the page
 // of each add-on. Hiding a tab is a convenience: the owner checks administration
 // again on every call.
 export default function Addons() {
+  const [query] = useSearchParams()
+  const { isAdmin } = useAuth()
+  // Old links to the details beside the list open the page of the add-on.
+  const moved = legacyDetailTarget(query, isAdmin)
+  return moved ? <Navigate to={moved} replace /> : <AddonsList />
+}
+
+function AddonsList() {
   // The details pane and the install flow show words of the upgrade
   // namespace. Load it with this page: a namespace that loads later suspends
   // the page, which hides it and drops the focus of the person using it.

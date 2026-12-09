@@ -80,16 +80,18 @@ for (const switchUser of [false, true]) test(`installed records reject late admi
   // Full Apps body/effects; JSX is compiled, leaf hooks are external boundaries.
   const names = [...text.matchAll(/^import \{ ([^}]+) \} from/gm)].flatMap(m => m[1].split(',').map(n => n.trim()))
   const defaults = [...text.matchAll(/^import (\w+) from/gm)].map(m => m[1])
+  // The list itself is read by useAppsList; it runs for real here.
+  const list = readFileSync(new URL('../../src/components/addons/useAppsList.js', import.meta.url), 'utf8').replace(/^import .*\n/gm, '').replace(/export function/g, 'function')
   const h = hookHarness('../../src/components/addons/AppsView.jsx', 'AppsView', {
     ...Object.fromEntries([...names, ...defaults].filter(n => !n.startsWith('use')).map(n => [n, () => null])),
     useAuth: () => auth, useContext: () => null, useTranslation: () => ({ t: k => k, i18n: {} }),
     useAddonConnections: () => ({ byAddon: {}, addonIds: new Set(), agents: [], kinds: [] }), useAddonActions: () => ({}), useAddonUpgrade: () => ({ checks: {}, records: [] }), useBulkUpgrade: () => ({}),
     useOutletContext: () => ({}), useNavigation: () => ({ pins: [] }), useHubAuth: () => ({ features: {} }),
-    useSearchParams: () => [new URLSearchParams(), () => {}],
+    useNavigate: () => () => {}, pollDelay: () => 1000,
     buildTiles: () => [], resolvePins: () => [], filterTiles: () => [], filterByState: () => [], sortByAttention: () => [],
     updateView: () => ({ state: '' }),
     FEATURE_ADDONS: 'addons', RegistryContext: {}, setTimeout: () => 1, clearTimeout() {},
-  }, source => ts.transpileModule(source.replace('export default function', 'function').split("  if (state.status === 'loading')")[0] + 'return { installedInfo }\n}', { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 } }).outputText)
+  }, source => list + ts.transpileModule(source.replace('export default function', 'function').split("  if (state.status === 'loading')")[0] + 'return { installedInfo }\n}', { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 } }).outputText)
   h.render({ api }); h.flush()
   await new Promise(r => setImmediate(r))
   h.render({ api }); h.flush()

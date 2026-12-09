@@ -29,6 +29,8 @@ type fakeHost struct {
 	// older leaves out what a host before the conversation and tool call
 	// operations does not send; noHandle is the reason of an empty handle.
 	older    bool
+	purposes bool
+	notify   contract.NotifyRequest
 	noHandle string
 	post     contract.ConversationPostRequest
 	call     contract.ToolCallRequest
@@ -81,8 +83,17 @@ func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
 		if !h.older {
 			on = new(true)
 		}
-		res = contract.DelegationView{ToolCalls: on, Conversations: on, Inbox: on, Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Binding: &contract.DelegationBinding{Kind: "chatapp", Name: "Phone"}, Model: "m1", Agents: h.agents}
+		v := contract.DelegationView{ToolCalls: on, Conversations: on, Inbox: on, Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Binding: &contract.DelegationBinding{Kind: "chatapp", Name: "Phone"}, Model: "m1", Agents: h.agents}
+		if h.purposes {
+			v.Connections = []contract.DelegationConnection{{Kind: "chatapp", Name: "Phone", Purposes: []string{"questions"}}}
+		}
+		res = v
 	case contract.ConnectorNotifyOp:
+		b, _ := json.Marshal(args)
+		_ = json.Unmarshal(b, &h.notify)
+		if err := h.notify.Validate(); err != nil {
+			return &contract.HostError{Code: contract.HostBadRequest, Message: err.Error()}
+		}
 		res = contract.NotifyResult{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Notification: "n1"}
 	case contract.ConnectorActionsOp:
 		var req contract.ActionsRequest
@@ -201,6 +212,33 @@ var _ = Describe("the reference add-on of the delegated host operations", func()
 		Entry("several agents", []contract.DelegationAgentRef{{ID: "a1", Name: "A"}, {ID: "a2", Name: "B"}}, nil, "a1"),
 		Entry("the one asked for", []contract.DelegationAgentRef{{ID: "a1", Name: "A"}, {ID: "a2", Name: "B"}}, map[string]any{"agentId": "a2"}, "a2"),
 	)
+
+	It("asks a question by its purpose and runs an agent by its role on a host that routes them", func() {
+		h := &fakeHost{purposes: true, agents: []contract.DelegationAgentRef{{ID: "a1", Name: "A", Roles: []string{"checker"}}, {ID: "a2", Name: "B", Roles: []string{"worker"}}}}
+		r := hostopsdemo.New(h)
+		Expect(read(r, "link", nil)["connections"]).NotTo(BeNil())
+		Expect(read(r, "status", nil)["purposes"]).To(Equal(true))
+		read(r, "start", nil)
+		done(r)
+		Expect(h.notify.Purpose).To(Equal("questions"))
+		read(r, "run", map[string]any{"agentRole": "worker"})
+		done(r)
+		Expect(h.run.AgentRole).To(Equal("worker"))
+		Expect(h.run.AgentID).To(BeEmpty(), "the host picks the agent of the role")
+	})
+
+	It("sends no purpose and no role to a host that does not route them", func() {
+		h := &fakeHost{agents: []contract.DelegationAgentRef{{ID: "a1", Name: "A"}, {ID: "a2", Name: "B"}}}
+		r := hostopsdemo.New(h)
+		read(r, "link", nil)
+		read(r, "start", nil)
+		done(r)
+		Expect(h.notify.Purpose).To(BeEmpty())
+		read(r, "run", map[string]any{"agentRole": "worker"})
+		done(r)
+		Expect(h.run.AgentRole).To(BeEmpty())
+		Expect(h.run.AgentID).To(Equal("a1"))
+	})
 
 	It("reports a refused agent run", func() {
 		h := &fakeHost{refuse: contract.AgentRunOp}

@@ -1,0 +1,271 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { apiUrl } from '../../../utils/basePath'
+import { modelsApi } from '../../../utils/api'
+import { emitSetupChanged } from '../../../addons/setupEvents'
+import { allowedTools, asksFor, defaultTools, delegationRequest, toolOptions, unchangedTools } from '../../../addons/delegationCalls'
+import { agentName, assignRole, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, undoCall } from '../../../addons/delegationModel'
+
+export async function sendDelegation(call) {
+  const r = delegationRequest(call)
+  const res = await fetch(apiUrl(r.path), {
+    method: r.method, headers: r.headers, credentials: 'same-origin',
+    ...(r.body ? { body: JSON.stringify(r.body) } : {}),
+  })
+  let data = null
+  try { data = await res.json() } catch { data = null }
+  if (!res.ok) {
+    const err = new Error(data?.error?.message || `HTTP ${res.status}`)
+    err.status = res.status
+    err.type = data?.error?.type || ''
+    throw err
+  }
+  // A change of the setup tells the add-on's open pages to read it again.
+  if (r.method !== 'GET') emitSetupChanged(call.addonId)
+  return data
+}
+
+// The tools and the grants of one agent.
+export const toolsOf = (v) => ({ tools: toolOptions(v?.toolChoices), acts: v?.toolActs || [], unavailable: Boolean(v?.toolChoicesUnavailable) })
+
+// The tools of a stored agent that cannot be read: the allowed names, which a
+// save sends back as they are.
+const keptAsStored = (a) => ({ tools: toolOptions(a.agentTools), acts: [], unavailable: true })
+
+let lastKey = 0
+const row = (agent = '', agentTools = [], roles = []) => ({ key: ++lastKey, agent, agentTools, roles })
+// There is always at least one row, empty while no agent is chosen.
+const withRows = (draft) => ({ ...draft, agents: draft.agents.length ? draft.agents.map(a => row(a.agent, a.agentTools, a.roles)) : [row()] })
+
+const EMPTY = { connections: [], model: '', agents: [], toolCalls: false, conversations: false, inbox: false }
+
+// What one person chose for one add-on, and the draft they edit. The server
+// keeps the choice per person and checks it at every call of the add-on. Every
+// write goes through delegationRequest, which carries the own-session
+// confirmation. The page holds this, so the draft stays while they move
+// between its tabs.
+export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
+  const addonId = app?.id || ''
+  const asks = asksFor(app?.delegable)
+  const anyAsk = asks.connection || asks.model || asks.agent || asks.conversations || asks.inbox
+  const [view, setView] = useState(null)
+  const [status, setStatus] = useState('loading')
+  const [loadError, setLoadError] = useState(null)
+  const [reading, setReading] = useState('')
+  const [models, setModels] = useState([])
+  const [draft, setDraft] = useState(() => withRows(EMPTY))
+  const [choices, setChoices] = useState({})
+  // The tools that changed under a save the server refused, by agent. Set
+  // while the person has to look at them again.
+  const [stale, setStale] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [attempt, setAttempt] = useState(0)
+  // The agent picked last in each row: a slow read for an earlier pick is
+  // dropped.
+  const picked = useRef({})
+  // Counts the writes. An Undo belongs to one of them and dies with the next.
+  const writes = useRef(0)
+  const callbacks = useRef({})
+  callbacks.current = { onSaved, onUndone }
+
+  // take shows what the server holds. Nothing changes until the tools of
+  // every chosen agent are read, so a save never drops ticks that had not
+  // arrived yet.
+  const take = useCallback(async (v) => {
+    const known = {}
+    await Promise.all(keptAgents(v).map(async (a) => {
+      // One agent that cannot be read must not take the page, and with it the
+      // other agents and Stop, away.
+      let read = null
+      if (!a.toolsUnavailable) {
+        setReading(agentName(v, a.agent))
+        try {
+          read = toolsOf(a.agent === v.agent ? v : await sendDelegation({ op: 'get', addonId, agent: a.agent }))
+        } catch {
+          read = null
+        }
+      }
+      known[a.agent] = read && !read.unavailable ? read : keptAsStored(a)
+    }))
+    setView(v)
+    setChoices(known)
+    setDraft(withRows(draftOf(v, known)))
+    setStatus('ready')
+    return known
+  }, [addonId])
+
+  useEffect(() => {
+    if (!anyAsk || !addonId) return undefined
+    let live = true
+    setStatus('loading'); setLoadError(null); setError(null); setStale(null); setView(null)
+    sendDelegation({ op: 'get', addonId })
+      .then(v => (live ? take(v) : null))
+      .catch((e) => { if (live) { setLoadError(e); setStatus('error') } })
+    if (asks.model) {
+      modelsApi.listV1()
+        .then(r => { if (live) setModels((r?.data || []).map(m => m.id).filter(Boolean)) })
+        .catch(() => { if (live) setModels([]) })
+    }
+    return () => { live = false }
+    // revision counts the saves made outside this page, by the setup panel.
+  }, [addonId, anyAsk, asks.model, take, attempt, revision])
+
+  const edit = (change) => { setError(null); setDraft(d => ({ ...d, ...change })) }
+  const setRow = (key, change) => setDraft(d => ({ ...d, agents: d.agents.map(r => r.key === key ? { ...r, ...change(r) } : r) }))
+
+  const pickAgent = async (key, agent) => {
+    picked.current[key] = agent
+    // The role stays with the card: it is the part, not the agent, that the
+    // person is filling.
+    setRow(key, () => ({ agent, agentTools: [] }))
+    setStale(null)
+    setError(null)
+    if (!agent) return
+    // An agent that is stored comes back as stored, not with new defaults.
+    const stored = keptAgents(view).find(a => a.agent === agent)
+    if (stored && choices[agent]) {
+      setRow(key, () => ({ agentTools: allowedTools(choices[agent].tools, stored.agentTools) }))
+      return
+    }
+    setChoices(c => { const next = { ...c }; delete next[agent]; return next })
+    try {
+      const read = toolsOf(await sendDelegation({ op: 'get', addonId, agent }))
+      if (picked.current[key] !== agent) return
+      setChoices(c => ({ ...c, [agent]: read }))
+      // The server says which tools start on.
+      setRow(key, r => r.agent === agent ? { agentTools: defaultTools(read.tools) } : {})
+    } catch (e) {
+      setError({ kind: 'load', message: e.message })
+    }
+  }
+  const setTools = (key, agentTools) => { setError(null); setRow(key, () => ({ agentTools })) }
+  const addAgent = () => setDraft(d => ({ ...d, agents: [...d.agents, row()] }))
+  // Gives a role to an agent, adding the agent when it is not chosen yet.
+  const giveRole = (role, agent) => {
+    if (!agent) return
+    setError(null)
+    const present = draft.agents.some(r => r.agent === agent)
+    const made = row(agent)
+    setDraft(d => ({ ...d, agents: assignRole(d.agents.filter(r => r.agent), role, agent, () => made) }))
+    if (!present) pickAgent(made.key, agent)
+  }
+  // Takes a role away. An agent that was there for that role only goes too.
+  const takeRole = (key, role) => setDraft(d => {
+    const agents = d.agents.flatMap(r => {
+      if (r.key !== key) return [r]
+      const roles = r.roles.filter(x => x !== role)
+      return roles.length ? [{ ...r, roles }] : []
+    })
+    return { ...d, agents: agents.length ? agents : [row()] }
+  })
+  const removeAgent = (key) => setDraft(d => {
+    const agents = d.agents.filter(r => r.key !== key)
+    return { ...d, agents: agents.length ? agents : [row()] }
+  })
+  const discard = () => { setError(null); setStale(null); setDraft(withRows(draftOf(view, choices))) }
+
+  const fail = (e) => setError(e.status === 403 ? { kind: 'ownSession' } : { kind: 'save', message: e.message })
+
+  const picks = draft.agents.filter(r => r.agent)
+
+  const save = async () => {
+    const call = draftCall(addonId, view, draft, choices, asks)
+    const changes = draftChanges(view, draft, choices)
+    const names = view
+    setBusy(true); setError(null); setStale(null)
+    const mine = ++writes.current
+    try {
+      // What the person has right now, which another window may have changed:
+      // an Undo goes back to this and to nothing older.
+      let before = null
+      try { before = await sendDelegation({ op: 'get', addonId }) } catch { before = null }
+      // Changed elsewhere since this page read it: this draft is not saved over
+      // it. The page shows what is there now.
+      if (before && chosenSignature(before) !== chosenSignature(names)) {
+        await take(before)
+        setError({ kind: 'elsewhere' })
+        return
+      }
+      const after = await sendDelegation(call)
+      const undo = before ? undoCall(addonId, before, choices, after) : null
+      await take(after)
+      const signature = choiceSignature(after)
+      callbacks.current.onSaved?.({ changes, view: names, undo: undo ? () => runUndo(mine, signature, undo) : null })
+    } catch (e) {
+      if (e.type === 'choice_changed' && call.agents.length) await rereadAgents(call.agents)
+      else fail(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // The server does not say which agent changed: read them all again. A tick
+  // stays only on a tool that is the same as the person saw it; a changed tool
+  // is off until they tick it again. Nothing is saved until they save again.
+  const rereadAgents = async (agents) => {
+    const changed = {}
+    setStale(changed)
+    try {
+      await Promise.all(agents.map(async (a) => {
+        const read = toolsOf(await sendDelegation({ op: 'get', addonId, agent: a.agent }))
+        if (read.unavailable) return
+        const unchanged = unchangedTools(a.toolChoices, read.tools)
+        const lost = a.agentTools.filter(n => !unchanged.has(n))
+        setStale(s => ({ ...s, [a.agent]: lost }))
+        setChoices(c => ({ ...c, [a.agent]: read }))
+        setDraft(d => ({ ...d, agents: d.agents.map(r => r.agent === a.agent
+          ? { ...r, agentTools: allowedTools(read.tools, r.agentTools).filter(n => unchanged.has(n)) }
+          : r) }))
+      }))
+    } catch (e) {
+      setError({ kind: 'load', message: e.message })
+    }
+  }
+
+  const runUndo = async (mine, signature, call) => {
+    if (writes.current !== mine) { setError({ kind: 'undoGone' }); return }
+    setBusy(true); setError(null)
+    try {
+      if (choiceSignature(await sendDelegation({ op: 'get', addonId })) !== signature) { setError({ kind: 'undoGone' }); return }
+      writes.current += 1
+      await take(await sendDelegation(call))
+      callbacks.current.onUndone?.()
+    } catch (e) {
+      if (e.type === 'choice_changed') setError({ kind: 'undoGone' })
+      else fail(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const stop = async () => {
+    setBusy(true); setError(null); setStale(null)
+    writes.current += 1
+    try {
+      await take(await sendDelegation({ op: 'clear', addonId }))
+    } catch (e) {
+      fail(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const kept = keptAgents(view)
+  const stored = (id) => kept.find(a => a.agent === id)
+  // The add-on may have been given several agents by a newer version of it.
+  const severalAllowed = Boolean(view?.severalAgents)
+  const tooMany = Boolean(view) && !severalAllowed && picks.length > 1
+  // Every chosen agent's tools have to be read before a save, and an agent
+  // that cannot be read can only be saved as it was stored.
+  const blocked = picks.some(r => !choices[r.agent] || (choices[r.agent].unavailable && !stored(r.agent))) || tooMany || lacksPurpose(view, draft.connections)
+  const changes = draftChanges(view, draft, choices)
+  const confirm = Boolean(view) && (needsConfirm(view, asks) || stale !== null)
+
+  return {
+    addonId, asks, anyAsk, view, status, loadError, reading, models, draft, choices, stale, busy, error,
+    retry: () => setAttempt(n => n + 1),
+    edit, pickAgent, setTools, addAgent, removeAgent, giveRole, takeRole, discard, save, stop,
+    stored, picks, severalAllowed, tooMany, blocked, changes, confirm,
+    dirty: changes.length > 0,
+  }
+}
