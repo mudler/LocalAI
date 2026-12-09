@@ -27,8 +27,9 @@ import (
 	"github.com/mudler/LocalAI/pkg/xsysinfo"
 )
 
-// addonInstance serves the instance operations of add-ons on a single node.
-// The broker refuses them elsewhere (addonSystemRefusal).
+// addonInstance serves the instance operations of add-ons. The ones that act
+// on one node (the node-bound operations) are refused where there is no single
+// node (addonSystemRefusal); the others run on every add-on owner.
 type addonInstance struct{ a *Application }
 
 // addonRunJob marks the job ID of an upgrade that an upgrade run accepted and

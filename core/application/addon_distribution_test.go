@@ -13,14 +13,17 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/google/go-containerregistry/pkg/registry"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostgrants"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/managedcreds"
@@ -465,7 +468,7 @@ var _ = Describe("registry credentials set by an add-on", func() {
 		Expect(found).To(BeFalse())
 	})
 
-	It("keeps no managed credentials outside a single node", func() {
+	It("keeps no managed credentials on a frontend", func() {
 		b := &Application{applicationConfig: &config.ApplicationConfig{Context: context.Background(), DataPath: data,
 			Addons: config.AddonConfig{Enabled: true, InstanceID: "frontend", OwnerID: "owner"}}}
 		b.openAddonCredentials(&fakeCredentialOwner{}, nil)
@@ -473,15 +476,6 @@ var _ = Describe("registry credentials set by an add-on", func() {
 		Expect(b.addonBranding).To(BeNil())
 		Expect(b.addonSetup).To(BeNil())
 		Expect(b.applicationConfig.BrandingLayer).To(BeNil())
-		for _, config := range []*config.ApplicationConfig{
-			{Addons: config.AddonConfig{Enabled: true, InstanceID: "owner", OwnerID: "owner"}, Distributed: config.DistributedConfig{Enabled: true}},
-		} {
-			config.Context, config.DataPath, config.DynamicConfigsDir = context.Background(), data, data
-			b = &Application{applicationConfig: config}
-			b.openAddonCredentials(&fakeCredentialOwner{}, nil)
-			Expect(b.addonBranding).To(BeNil())
-			Expect(config.BrandingLayer).To(BeNil())
-		}
 	})
 
 	It("starts with a damaged file and leaves it as it is", func() {
@@ -515,3 +509,179 @@ func publishBackendLibrary(repository string) {
 	_, err = oras.Copy(ctx, store, "latest", repo, "latest", oras.DefaultCopyOptions)
 	Expect(err).NotTo(HaveOccurred())
 }
+
+// Every process that owns the add-ons opens the three stores, whatever the
+// topology. A frontend opens none.
+var _ = Describe("where an add-on owner keeps its stores", func() {
+	const id, key = "fixture-distro", "fake-key-7d41c0"
+	var (
+		a     *Application
+		owner *fakeCredentialOwner
+		data  string
+		root  string
+	)
+
+	// build makes an application of the given role over a new data folder.
+	build := func(instance, ownerID string, dedicated, distributed, frontend bool) {
+		data = realTempDir()
+		root = filepath.Join(data, "addons")
+		Expect(os.MkdirAll(root, 0700)).To(Succeed())
+		entry := config.AddonPreinstallEntry{ID: id, CredentialHosts: []string{"registry.example"},
+			Library: config.AddonPreinstallLibrary{ID: "fixture", URL: "oci://registry.example/addons:latest", Issuer: "https://issuer.invalid", Identity: "builder@example.invalid"}}
+		c := &config.ApplicationConfig{Context: context.Background(), DataPath: data,
+			AddonPreinstall:   config.AddonPreinstall{SchemaVersion: 1, Addons: []config.AddonPreinstallEntry{entry}},
+			DynamicConfigsDir: filepath.Join(data, "configuration"),
+			Addons: config.AddonConfig{Enabled: true, InstanceID: instance, OwnerID: ownerID, Root: root,
+				DedicatedOwner: dedicated, Frontend: frontend},
+			AddonHostOps:                 map[string][]string{id: {"credentials.", "branding.", "setup."}},
+			AddonHostUIGrantsWithoutAuth: true}
+		c.Distributed.Enabled = distributed
+		a = &Application{applicationConfig: c}
+		a.openAddonHostGrants(root)
+		DeferCleanup(func() {
+			if a.addonGrants != nil && a.addonGrants.store != nil {
+				_ = a.addonGrants.store.Close()
+			}
+		})
+		previous := credentials.Default()
+		DeferCleanup(func() { credentials.SetDefault(previous) })
+		l := entry.Library
+		owner = &fakeCredentialOwner{page: "welcome", pkg: hostops.Package{Library: packages.LibraryIdentity(l.ID, l.URL, l.Channel, l.Issuer, l.Identity), Key: "signer:a", CredentialHosts: "registry.example"}}
+	}
+	installed := func() map[string]managedcreds.Installed {
+		return map[string]managedcreds.Installed{id: {Key: owner.pkg.Key, Enabled: true}}
+	}
+	call := func(op, args string) (int, string) {
+		broker := hostops.New(hostops.NewInFlight(), nil, contract.DefaultLimits())
+		Expect(a.registerAddonCredentialOps(broker)).To(Succeed())
+		Expect(a.registerAddonInstanceOps(broker)).To(Succeed())
+		h := broker.HandlerForRuntime(id, "secret", hostops.ForPackage(a.addonAuthority(), owner.pkg), 1, "inc")
+		body, err := json.Marshal(contract.HostRequest{OperationID: "background", Op: op, Arguments: json.RawMessage(args)})
+		Expect(err).NotTo(HaveOccurred())
+		req := httptest.NewRequest(http.MethodPost, "/host", bytes.NewReader(body))
+		req.Header.Set(contract.HostCredentialHeader, "secret")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code, rec.Body.String()
+	}
+	writeAll := func() {
+		status, body := call("credentials.set", `{"host":"registry.example","username":"box","password":"`+key+`"}`)
+		ExpectWithOffset(1, status).To(Equal(http.StatusOK), "credentials.set %s", body)
+		status, body = call("branding.set", `{"name":"Example Box"}`)
+		ExpectWithOffset(1, status).To(Equal(http.StatusOK), "branding.set %s", body)
+		status, body = call("setup.complete", `{}`)
+		ExpectWithOffset(1, status).To(Equal(http.StatusOK), "setup.complete %s", body)
+	}
+
+	It("opens all three under the instance folder of a dedicated owner", func() {
+		build("owner", "owner", true, false, false)
+		a.openAddonCredentials(owner, nil)
+		Expect(a.addonCredentials).NotTo(BeNil())
+		Expect(a.addonBranding).NotTo(BeNil())
+		Expect(a.addonSetup).NotTo(BeNil())
+		owner.sync(installed())
+		writeAll()
+
+		instance := filepath.Join(root, "instance")
+		info, err := os.Stat(filepath.Join(instance, "addon-credentials.yaml"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(info.Mode().Perm()).To(Equal(os.FileMode(0600)))
+		Expect(filepath.Join(instance, "addon-setup.json")).To(BeARegularFile())
+		Expect(filepath.Join(instance, "branding", "layer.json")).To(BeARegularFile())
+		// Nothing is written where a single node keeps them, and the owner
+		// does not need a configuration folder.
+		Expect(filepath.Join(data, addonCredentialsFile)).NotTo(BeAnExistingFile())
+		Expect(filepath.Join(data, addonSetupFile)).NotTo(BeAnExistingFile())
+		Expect(filepath.Join(data, "configuration")).NotTo(BeADirectory())
+	})
+
+	It("opens them at the old paths in a combined process of a distributed deployment", func() {
+		build("owner", "owner", false, true, false)
+		a.openAddonCredentials(owner, nil)
+		owner.sync(installed())
+		writeAll()
+		Expect(filepath.Join(data, addonCredentialsFile)).To(BeARegularFile())
+		Expect(filepath.Join(data, addonSetupFile)).To(BeARegularFile())
+		Expect(filepath.Join(data, "configuration", "branding", "addon", "layer.json")).To(BeARegularFile())
+		Expect(filepath.Join(root, "instance")).NotTo(BeADirectory())
+	})
+
+	It("opens none on a frontend", func() {
+		build("front-a", "owner", false, true, true)
+		a.openAddonCredentials(owner, nil)
+		Expect(a.addonCredentials).To(BeNil())
+		Expect(a.addonBranding).To(BeNil())
+		Expect(a.addonSetup).To(BeNil())
+		Expect(owner.sync).To(BeNil())
+		Expect(owner.setup).To(BeNil())
+		Expect(a.applicationConfig.BrandingLayer).To(BeNil())
+		entries, err := os.ReadDir(data)
+		Expect(err).NotTo(HaveOccurred())
+		for _, e := range entries {
+			Expect(e.Name()).To(Equal("addons"), "a frontend writes nothing but the grants store of this fixture")
+		}
+		Expect(filepath.Join(root, "instance")).NotTo(BeADirectory())
+	})
+
+	It("keeps the key in the credential file and in no other file", func() {
+		build("owner", "owner", true, false, false)
+		a.openAddonCredentials(owner, nil)
+		owner.sync(installed())
+		writeAll()
+		holds := map[string]bool{}
+		Expect(filepath.Walk(data, func(p string, i os.FileInfo, err error) error {
+			if err != nil || !i.Mode().IsRegular() {
+				return err
+			}
+			b, rerr := os.ReadFile(p)
+			Expect(rerr).NotTo(HaveOccurred())
+			if bytes.Contains(b, []byte(key)) {
+				holds[p] = true
+			}
+			return nil
+		})).To(Succeed())
+		Expect(holds).To(Equal(map[string]bool{filepath.Join(root, "instance", "addon-credentials.yaml"): true}))
+	})
+})
+
+// The setup page is told to administrators only, on a dedicated owner too.
+// The deployment here has no account database, so the local owner is the
+// administrator; the check is the one startAddons wires, which a dedicated
+// owner must have.
+var _ = Describe("the setup page of a dedicated owner", func() {
+	It("goes to an administrator and to nobody else", func() {
+		requireAddonRuntime()
+		keys := filepath.Join(realTempDir(), "keys")
+		Expect(gateway.GenerateCarrierKeys(keys, []string{"127.0.0.1"})).To(Succeed())
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		Expect(err).NotTo(HaveOccurred())
+		port := l.Addr().(*net.TCPAddr).Port
+		Expect(l.Close()).To(Succeed())
+		transport, err := gateway.LoadCarrierConfig(keys, "owner", "https://127.0.0.1:"+strconv.Itoa(port))
+		Expect(err).NotTo(HaveOccurred())
+
+		data := realTempDir()
+		ctx, cancel := context.WithCancel(context.Background())
+		a := &Application{applicationConfig: &config.ApplicationConfig{Context: ctx, DataPath: data}}
+		a.applicationConfig.Addons = config.AddonConfig{Enabled: true, DedicatedOwner: true,
+			InstanceID: transport.InstanceID, OwnerID: gateway.OwnerIdentity, OwnerAddress: "https://127.0.0.1:" + strconv.Itoa(port),
+			StorageID: "local", Root: filepath.Join(data, "addons"), ListenAddress: "127.0.0.1:" + strconv.Itoa(port),
+			Transport: transport, OwnershipMode: auth.AddonModeLocalOwner,
+			Host: contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, OS: "linux", Arch: "amd64"}}
+		Expect(a.startAddons()).To(Succeed())
+		DeferCleanup(func() { cancel(); _ = a.Shutdown() })
+
+		// The stores are open under the instance folder of the owner volume.
+		Expect(a.addonSetup).NotTo(BeNil())
+		Expect(a.addonCredentials).NotTo(BeNil())
+		Expect(a.addonBranding).NotTo(BeNil())
+		// No add-on is installed here, so name a holder of the page.
+		a.addonManager.SetSetupState(func() (setupstate.Status, bool) {
+			return setupstate.Status{AddonID: "fixture-distro", Page: "welcome", Pending: true}, true
+		})
+		admin := contract.Actor{UserID: auth.AddonLocalOwnerID, CredentialID: auth.AddonLocalOwnerID, Mode: auth.AddonModeLocalOwner}
+		other := contract.Actor{UserID: "someone", CredentialID: "key:someone", Mode: auth.AddonModeNamedUser}
+		Expect(a.addonManager.AppSetup(context.Background(), admin, nil)).NotTo(BeNil())
+		Expect(a.addonManager.AppSetup(context.Background(), other, nil)).To(BeNil())
+	})
+})

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"slices"
 	"time"
@@ -38,20 +39,38 @@ type addonCredentialOwner interface {
 	SetSetupState(func() (setupstate.Status, bool))
 }
 
-// openAddonCredentials opens what add-ons store for the instance on a single
-// node, their registry credentials, their branding layer and the state of the
-// setup page, and ties each to the add-on journal and grants. A process of another role, or one of
-// a distributed deployment, loads none: the credential operations are refused
-// there. Call it after the host grants are open and before Reconcile. A
-// damaged file never stops LocalAI.
+// addonInstanceDir is the folder of a dedicated owner, under the add-on root,
+// that holds what add-ons store for the instance. The root is the owner
+// volume, so one backup covers all owner state.
+const addonInstanceDir = "instance"
+
+// openAddonCredentials opens what add-ons store for the instance, their
+// registry credentials, their branding layer and the state of the setup page,
+// and ties each to the add-on journal and grants. Every process that owns the
+// add-ons opens them: the all-in-one process, one that is combined with a
+// distributed deployment, and a dedicated owner. A frontend opens none and so
+// never holds a credential. Call it after the host grants are open and before
+// Reconcile. A damaged file never stops LocalAI.
+//
+// A dedicated owner keeps all three under <root>/instance, and needs no
+// configuration folder. Any other owner keeps them where a single node always
+// did: the credential and setup files in the data folder, the layer in the
+// configuration folder.
 func (a *Application) openAddonCredentials(m addonCredentialOwner, sources *catalog.Sources) {
 	c := a.applicationConfig
-	if c.Addons.InstanceID != c.Addons.OwnerID || addonSystemRefusal(c) != "" {
+	if c.Addons.InstanceID != c.Addons.OwnerID || c.Addons.IsFrontend() {
 		return
 	}
 	dir := c.DataPath
 	if dir == "" {
 		dir = filepath.Dir(c.Addons.Root)
+	}
+	if c.Addons.DedicatedOwner && c.Addons.Root != "" {
+		dir = filepath.Join(c.Addons.Root, addonInstanceDir)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			xlog.Warn("The credentials, branding and setup state of add-ons are not kept: the instance folder of the add-on root cannot be created", "error", err)
+			return
+		}
 	}
 	store, err := managedcreds.Open(filepath.Join(dir, addonCredentialsFile), credentials.Default(),
 		managedcreds.WithAllowed(a.addonCredentialHosts(m)),
@@ -60,7 +79,7 @@ func (a *Application) openAddonCredentials(m addonCredentialOwner, sources *cata
 		xlog.Warn("The registry credentials of add-ons are not used: repair or remove "+addonCredentialsFile+" in the data folder", "error", err)
 	}
 	a.addonCredentials = store
-	a.openAddonBranding(m)
+	a.openAddonBranding(m, dir)
 	a.openAddonSetup(m, dir)
 	m.SetCredentialSync(func(installed map[string]managedcreds.Installed) {
 		store.Sync(installed)
@@ -130,12 +149,16 @@ func (a *Application) addonPreinstallOrder() []string {
 
 // openAddonBranding puts the add-on layer under the branding of this instance.
 // It is read before the first request, so the sign-in page shows it.
-func (a *Application) openAddonBranding(m addonCredentialOwner) {
+func (a *Application) openAddonBranding(m addonCredentialOwner, dir string) {
 	c := a.applicationConfig
-	if c.DynamicConfigsDir == "" {
+	layer := filepath.Join(c.DynamicConfigsDir, "branding", "addon")
+	switch {
+	case c.Addons.DedicatedOwner && c.Addons.Root != "":
+		layer = filepath.Join(dir, "branding")
+	case c.DynamicConfigsDir == "":
 		return
 	}
-	a.addonBranding = brandlayer.Open(filepath.Join(c.DynamicConfigsDir, "branding", "addon"), a.addonBrandingKey(m), a.addonBrandingRevoked, a.addonPreinstallOrder())
+	a.addonBranding = brandlayer.Open(layer, a.addonBrandingKey(m), a.addonBrandingRevoked, a.addonPreinstallOrder())
 	c.BrandingLayer = a.addonBranding
 }
 
