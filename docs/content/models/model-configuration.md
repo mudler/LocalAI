@@ -782,7 +782,7 @@ Before this change both names wrote the on/off switch, so `reasoning_budget:N` w
 
 This is the load-time reasoning configuration. The orthogonal per-request `enable_thinking` chat-template kwarg toggles thinking on/off per call without restarting the model. It can be driven either by the YAML `reasoning.disable` field (model default) or per request via the OpenAI `reasoning_effort` field on `/v1/chat/completions`:
 
-- `reasoning_effort: "none"` disables thinking for that request (`enable_thinking=false`) - useful to run a single reasoning model like Qwen3 for low-latency tasks while still enabling reasoning on other requests.
+- `reasoning_effort: "none"` (or its llama.cpp spelling `"off"`) disables thinking for that request (`enable_thinking=false`) - useful to run a single reasoning model like Qwen3 for low-latency tasks while still enabling reasoning on other requests.
 - `reasoning_effort: "minimal" | "low" | "medium" | "high" | "xhigh" | "max"` enables thinking, unless the model config explicitly set `reasoning.disable: true` (an operator's explicit disable wins and is never re-enabled by a request).
 {{% /callout %}}
 
@@ -809,6 +809,17 @@ Set a per-model default in the config so every request inherits it (a per-reques
 ```yaml
 name: my-model
 reasoning_effort: none   # none | minimal | low | medium | high | xhigh | max
+```
+
+Some chat templates accept only their own set of levels and raise an error on any other (for example a template that knows only `xhigh`, `high`, `low` and `off`, so `none`, `minimal` or `medium` fail the request). `reasoning_effort_map` translates the effective effort - from the request, from the request `metadata`, or the model default - into that vocabulary before it reaches the backend. Keys match case-insensitively and unmapped levels pass through unchanged. Thinking on/off is still decided by the requested level, so `none` mapped to `off` sends `enable_thinking=false` together with `reasoning_effort=off`:
+
+```yaml
+name: my-model
+reasoning_effort: low
+reasoning_effort_map:
+  none: off
+  minimal: low
+  medium: high
 ```
 
 For [realtime pipelines]({{%relref "/api/openai-realtime" %}}), set it on the pipeline so it applies to the pipeline's LLM without editing that model's own config:
