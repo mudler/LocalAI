@@ -933,8 +933,8 @@
         "--rpc"
       ],
       "type": "string",
-      "default": "none",
-      "doc": "Comma-separated llama.cpp RPC workers to spread the model over.",
+      "default": "the workers in LLAMACPP_GRPC_SERVERS, if set",
+      "doc": "Comma-separated llama.cpp RPC workers (host:port) to spread the model over, or none for no worker at all. Unset, the model uses the workers in LLAMACPP_GRPC_SERVERS, which a split server sets.",
       "group": "engine_advanced"
     },
     {

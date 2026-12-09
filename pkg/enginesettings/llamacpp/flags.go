@@ -390,9 +390,9 @@ var flags = []es.Flag{
 	},
 	{
 		Key: "rpc_servers", Target: es.TargetOption, Path: "options", Option: "grpc_servers",
-		CLI: []string{"--rpc"}, Type: es.TypeString, Default: "none", Group: GroupAdvanced,
+		CLI: []string{"--rpc"}, Type: es.TypeString, Default: "the workers in LLAMACPP_GRPC_SERVERS, if set", Group: GroupAdvanced,
 		OptionAliases: []string{"rpc_servers"},
-		Doc:           "Comma-separated llama.cpp RPC workers to spread the model over.",
+		Doc:           "Comma-separated llama.cpp RPC workers (host:port) to spread the model over, or none for no worker at all. Unset, the model uses the workers in LLAMACPP_GRPC_SERVERS, which a split server sets.",
 	},
 	{
 		Key: "check_tensors", Target: es.TargetOption, Path: "options", Option: "check_tensors",
