@@ -137,6 +137,18 @@ var _ = Describe("Settings", func() {
 		}
 	})
 
+	It("holds every time to live to a floor of one hour", func() {
+		for _, ttl := range []string{"1ns", "59m", "30s", "1ms", "0.0000000001d"} {
+			err := reclaim.Settings{TTL: ttl}.Validate(reclaim.CategoryOutputs)
+			Expect(err).To(MatchError(And(ContainSubstring("outputs ttl"), ContainSubstring("at least 1h0m0s"))), ttl)
+			_, _, err = reclaim.Settings{TTL: ttl}.Resolve(reclaim.CategoryOutputs)
+			Expect(err).To(HaveOccurred(), ttl)
+		}
+		for _, ttl := range []string{"1h", "90m", "7d", "0", ""} {
+			Expect(reclaim.Settings{TTL: ttl}.Validate(reclaim.CategoryOutputs)).To(Succeed(), ttl)
+		}
+	})
+
 	It("checks the interval", func() {
 		Expect(reclaim.ValidateInterval(10 * time.Second)).To(Succeed())
 		Expect(reclaim.ValidateInterval(time.Second)).To(MatchError(ContainSubstring("at least")))

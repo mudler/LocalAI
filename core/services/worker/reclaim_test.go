@@ -116,6 +116,16 @@ var _ = Describe("Worker storage reclaim of staged output files", func() {
 			Expect(sevenHours).ToNot(BeAnExistingFile())
 		})
 
+		It("never sweeps a file younger than the grace period", func() {
+			Expect(sweepAge(time.Second)).To(Equal(10 * time.Minute))
+			Expect(sweepAge(time.Hour)).To(Equal(time.Hour))
+			Expect(sweepAge(0)).To(BeZero())
+		})
+
+		It("refuses a time to live below the floor at start", func() {
+			Expect(Config{ReclaimStagingEnabled: true, ReclaimStagingTTL: "1ns"}.validateReclaim()).To(MatchError(ContainSubstring("at least")))
+		})
+
 		It("keeps the default of 6 hours when reclaim is on with the default time to live", func() {
 			Expect(Config{ReclaimStagingEnabled: true}.outputSweepTTL()).To(Equal(6 * time.Hour))
 		})

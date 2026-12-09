@@ -48,7 +48,17 @@ func (c Config) outputSweepTTL() time.Duration {
 	if err != nil {
 		return 0
 	}
-	return limits.TTL
+	return sweepAge(limits.TTL)
+}
+
+// sweepAge keeps the sweep from removing a file younger than the grace period
+// of the reclaim collectors, whatever time to live it is given. A time to live
+// of 0 stays 0, which selects the default of the sweep.
+func sweepAge(ttl time.Duration) time.Duration {
+	if ttl > 0 {
+		return max(ttl, collectors.DefaultGracePeriod)
+	}
+	return ttl
 }
 
 // workerReclaimSource gives the enforcer of a worker its fixed settings. A

@@ -2,6 +2,7 @@ package reclaim
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -10,6 +11,10 @@ const (
 	DefaultInterval = 10 * time.Minute
 	// MinInterval is the shortest interval a setting may have.
 	MinInterval = 10 * time.Second
+	// MinTTL is the shortest time to live a setting may have. A shorter one
+	// would delete a file that a request is still about to serve, and a
+	// generation that runs longer than the time to live can lose its output.
+	MinTTL = time.Hour
 )
 
 // Settings are the settings of one category, as the user wrote them. The
@@ -78,8 +83,14 @@ func (s Settings) Validate(c Category) error {
 	if _, err := ParseMinFree(s.MinFree); err != nil {
 		return fmt.Errorf("%s min_free: %w", c, err)
 	}
-	if _, err := ParseTTL(s.TTL); err != nil {
+	ttl, err := ParseTTL(s.TTL)
+	if err != nil {
 		return fmt.Errorf("%s ttl: %w", c, err)
+	}
+	// "0" switches the time to live off. Any other value must reach the
+	// floor, also one that is so small that it rounds down to 0.
+	if t := strings.TrimSpace(s.TTL); t != "" && t != "0" && ttl < MinTTL {
+		return fmt.Errorf("%s ttl %q is too short: it must be at least %s, or 0 to switch it off", c, t, MinTTL)
 	}
 	if _, err := ParsePolicy(s.Policy); err != nil {
 		return fmt.Errorf("%s policy: %w", c, err)

@@ -52,6 +52,10 @@ Each category has three limits. You can set any of them. A category with no limi
 | `min_free` | The free space to keep on the disk: a percentage (`10%`) or an amount (`50GB`) | `models`: `10%`. Others: none |
 | `ttl` | Delete items not used for this long, such as `7d`, `36h` or `90m` | `outputs`: `7d`. `staging`: `6h`. `models`: none |
 
+The shortest `ttl` is `1h`. A shorter value is refused, because a file that is deleted a few minutes after it is written may be one that a client is about to fetch. Write `0` to switch the `ttl` off.
+
+A generation that takes longer than the grace period (10 minutes) or longer than the `ttl` can lose its output file: the file is written at the end of the generation, and reclaim deletes it when it is older than the limit. Set the `ttl` longer than your longest generation.
+
 An empty value takes the default. Write `0` to switch a limit off, for example `min_free` of `0` for models.
 
 Sizes take the suffixes `KB`, `MB`, `GB` and `TB` (powers of 1000) and `KiB`, `MiB`, `GiB` and `TiB` (powers of 1024). A number without a suffix is bytes.
