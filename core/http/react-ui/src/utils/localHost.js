@@ -1,3 +1,5 @@
+import { readModelTps } from './nodeTelemetry.js'
+
 // Adapters that let a single-node install reuse the Nodes page's fleet
 // widgets. The gauges and summaries there are written against worker heartbeat
 // fields (total_vram, available_ram, cpu_usage_percent...), and GET
@@ -72,6 +74,8 @@ export function localModelRows(systemInfo) {
         memory_percent: finite(proc?.memory_percent),
         cpu_percent: finite(proc?.cpu_percent),
         started_at: proc?.started_at || null,
+        // Optional: null when the server reports no rate for the model.
+        tokens_per_second: readModelTps(model),
       }
     })
 }
