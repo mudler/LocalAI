@@ -254,6 +254,28 @@ var _ = Describe("Enforcer", func() {
 		Expect(enf.Recent()[0].Reason).To(Equal(reclaim.ReasonTTL))
 	})
 
+	Describe("an insufficient plan", func() {
+		BeforeEach(func() {
+			// A protected item keeps the category over its cap, so no plan can
+			// meet it. "stale" is past the time to live and independent of it.
+			src.set(reclaim.CategoryModels, reclaim.Settings{Enabled: true, MaxSize: "50", TTL: "25h", MinFree: "0"})
+			col.items = []reclaim.Item{item("busy", 90, 5, true), item("stale", 5, 30, false), item("fresh", 5, 2, false)}
+		})
+
+		It("still deletes the items past their time to live on the timer", func() {
+			enf.RunOnce(ctx)
+			Expect(col.deletedIDs()).To(Equal([]string{"stale"}))
+			Expect(enf.Recent()[0].Reason).To(Equal(reclaim.ReasonTTL))
+		})
+
+		It("deletes nothing for a write, as before", func() {
+			_, err := enf.Reclaim(ctx, reclaim.CategoryModels, 10)
+			var le *reclaim.StorageLimitError
+			Expect(errors.As(err, &le)).To(BeTrue())
+			Expect(col.deletedIDs()).To(BeEmpty())
+		})
+	})
+
 	It("rejects settings that do not validate", func() {
 		src.set(reclaim.CategoryModels, reclaim.Settings{Enabled: true, MaxSize: "lots"})
 		_, err := enf.Reclaim(ctx, reclaim.CategoryModels, 0)

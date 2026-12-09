@@ -60,6 +60,8 @@ The limits work together:
 
 If protected items make it impossible to meet a limit, LocalAI reports that the limit is not met and does not guess. It never deletes a protected item.
 
+For a write (a model install) and for a manual run, this is all or nothing: a plan that cannot meet every limit deletes nothing. The background check differs in one way. Items past their `ttl` do not depend on the caps, so the background check deletes them even when it cannot meet `max_size` or `min_free`, and logs a warning for the limit it cannot meet.
+
 ## Settings
 
 Every setting can be given as a flag, as an environment variable, or in `runtime_settings.json` through Settings. A change in Settings applies at the next check, without a restart. As for other runtime settings, a flag or an environment variable wins over the file at start.

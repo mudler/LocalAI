@@ -259,7 +259,7 @@ func (e *Enforcer) Reclaim(ctx context.Context, cat Category, incoming int64) (R
 		return Result{}, err
 	}
 	defer func() { <-lock }()
-	return e.reclaimLocked(ctx, c, incoming)
+	return e.reclaimLocked(ctx, c, incoming, false)
 }
 
 // Enabled reports whether a category is switched on now.
@@ -267,7 +267,12 @@ func (e *Enforcer) Enabled(cat Category) bool {
 	return e.src.Settings(cat).Enabled
 }
 
-func (e *Enforcer) reclaimLocked(ctx context.Context, c Collector, incoming int64) (Result, error) {
+// reclaimLocked plans and carries out a reclaim. With timer set, the call is
+// the background check: the items past their time to live go even when the
+// plan as a whole cannot meet a limit, because they do not depend on the
+// caps. A write or a manual run is all or nothing: a plan that cannot meet
+// its limits deletes nothing.
+func (e *Enforcer) reclaimLocked(ctx context.Context, c Collector, incoming int64, timer bool) (Result, error) {
 	// A switched-off category costs nothing: no listing, no disk read. A
 	// store that cannot be read must not fail a write that no limit covers.
 	if !e.Enabled(c.Category()) {
@@ -281,12 +286,25 @@ func (e *Enforcer) reclaimLocked(ctx context.Context, c Collector, incoming int6
 	if !rep.Enabled { // switched off while the plan was made
 		return res, nil
 	}
+	evict := rep.Plan.Evict
+	var limitErr error
 	if !rep.Plan.Sufficient {
-		xlog.Warn("Storage limit cannot be met, nothing deleted", "category", rep.Category,
-			"limit", rep.LimitKind, "missing_bytes", rep.Plan.Shortfall, "incoming_bytes", incoming)
-		return res, e.limitError(rep)
+		limitErr = e.limitError(rep)
+		if !timer {
+			xlog.Warn("Storage limit cannot be met, nothing deleted", "category", rep.Category,
+				"limit", rep.LimitKind, "missing_bytes", rep.Plan.Shortfall, "incoming_bytes", incoming)
+			return res, limitErr
+		}
+		evict = nil
+		for _, ev := range rep.Plan.Evict {
+			if ev.Reason == ReasonTTL {
+				evict = append(evict, ev)
+			}
+		}
+		xlog.Warn("Storage limit cannot be met, only items past their time to live are deleted", "category", rep.Category,
+			"limit", rep.LimitKind, "missing_bytes", rep.Plan.Shortfall, "ttl_items", len(evict))
 	}
-	for _, ev := range rep.Plan.Evict {
+	for _, ev := range evict {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
@@ -301,7 +319,7 @@ func (e *Enforcer) reclaimLocked(ctx context.Context, c Collector, incoming int6
 			"reason", string(ev.Reason), "bytes", ev.Item.Size, "last_used", ev.Item.LastUsed)
 		e.record(Event{Category: rep.Category, Item: ev.Item, Reason: ev.Reason})
 	}
-	return res, errors.Join(res.Failed...)
+	return res, errors.Join(append(res.Failed, limitErr)...)
 }
 
 func (e *Enforcer) record(ev Event) {
@@ -391,7 +409,7 @@ func (e *Enforcer) RunOnce(ctx context.Context) {
 		}
 		func() {
 			defer func() { <-lock }()
-			if _, err := e.reclaimLocked(ctx, c, 0); err != nil {
+			if _, err := e.reclaimLocked(ctx, c, 0, true); err != nil {
 				var le *StorageLimitError
 				if !errors.As(err, &le) { // limit errors are logged already
 					xlog.Warn("Storage reclaim round failed", "category", cat, "error", err)
