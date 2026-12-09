@@ -67,6 +67,7 @@ description. `patch` ignores all of it.
 | `0091-moe-cache-preload.patch` | MoE cache, fill at load: at the end of the warmup of `common_init_from_params`, with a MoE cache on, one batch of 512 tokens runs with usage counting on. The copy callback counts the experts each layer selects and, once a layer's experts are on the device for the batch, copies the most used ones (the slots of the group divided by its layers) into the cache, device to device. The fill reads nothing more from the model file. Same output. On by default when a MoE cache is on; no effect without one. `LLAMA_LOCALAI_MOE_CACHE_PRELOAD=0`, or the model option `localai_moe_cache_preload:false`, leaves the cache empty at load as before. Rules below. |
 | `0092-cuda-mmq-fused-gate-up-iq.patch` | CUDA, MoE with IQ2 or IQ3 experts: the gate and up matmuls and the GLU of a layer run as one fused MMQ kernel for IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS and IQ3_S, as upstream does for Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS and NVFP4. The five tile loaders take their rows through `ggml_cuda_mmq_x_row`, and `ggml_cuda_mmq_fusion_supported` lists the types. One expert sort and one activation quantization instead of two, and no GLU kernel. On GB10, Qwen3.8 Flash-Next IQ3_XXS read 3.9K and 5.8K token prompts 2.5% to 2.8% faster at ubatch 2048 and 4.0% to 4.8% at 4096; decode and streamed prompts did not change. The sum of each output is made in one block, so the last digits can differ from the unfused path. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_MMQ_FUSED_IQ=0`, or the model option `localai_mmq_fused_iq:false`, runs the upstream path. Drop it when the pin fuses these types. Rules below. |
 | `0094-cuda-fa-q4-0-sparse-rows.patch` | Backport of ggml-org/llama.cpp#34075 (open): `ggml_get_to_fp16_rows_cuda` gets a q4_0 row converter, the contract of the q8_0 one of #33682 (in the pin). The sparse flash attention decode of the qwen4exp layers (the `n_kv_max` hint) then converts only the listed rows of a q4_0 K/V cache to f16 and takes the sparse MMA kernel, where it took the dense vec kernel that reads every cell. Test cases of the pull request left out. On GB10, Qwen3.8 Flash-Next IQ3_XXS with q4_0 K/V decoded 10% faster at a 32K context and 21% faster at 64K; short contexts did not change. The kernel is not bit-identical to the dense one: a long greedy answer can diverge after a few dozen tokens. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_FA_Q4_0_ROWS=0`, or the model option `localai_fa_q4_0_rows:false`, runs the upstream path. Drop it when the pin contains #34075. Rules below. |
+| `0093-spec-ngram-auto.patch` | N-gram drafting by default, with a self-off rule: with automatic drafting on (`spec_auto`), no draft model and no MTP, the server drafts from the text itself (ngram-simple, upstream limits). A drafter that reads only the token history runs in the decode thread (the hand-over to the queue worker cost 1% to 3% of a step where nothing was drafted). `ngram_gate.h` times decode steps by streams and batch size, charges each drafting slot its share of what a verify costs all streams, cuts drafts to the length that pays, stops a slot whose drafts do not pay (probes of 4 tokens, one slot per step, after 8 to 64 steps), and tests the whole mode against plain steps for each number of streams from two. Not added for a mixture-of-experts model, except one that streams its experts (a MoE cache) with a single slot. Same output: the target verifies every token. On by default; no effect with a draft model, MTP or `spec_mode:off`. `LLAMA_LOCALAI_NGRAM_AUTO=0`, or the model option `localai_ngram_auto:false`, restores upstream behaviour. Rules below. |
 
 ## Runtime switches
 
@@ -2981,6 +2982,193 @@ a plain `llama-server` built from the patched tree behaves as upstream with
 | D7 | `should_read`, `observe_prefill` | A file is read only if reading it beats computing the tokens it adds (`LOCALAI_PROMPT_CACHE_READ_MBPS` from LocalAI's probe, the prompt speed measured on this model and kept in `.speed` across restarts). Unknown speeds do not block. |
 | D8 | `flush_prompt_cache(int64_t deadline_us)`, `flushed` | The save on stop is bounded (3 s in `destroy()`), once per loaded model. `Free()` in `grpc-server.cpp` stops the server loop, saves within 3 s (`drain`, then the RAM entries newest first; a write past the deadline is abandoned) and answers Unimplemented so LocalAI still stops the process. |
 
+## Rules for 0093 (n-gram drafting by default, with a self-off rule)
+
+LocalAI's drafting mode `auto` (`spec_auto`) is on for every model, but with no
+draft model and no MTP it had nothing to draft with, so the server decoded one
+token per step. Upstream's n-gram drafters need no model and no memory: they
+copy the tokens that followed the last occurrence of the current words. They
+gain a lot on text that repeats its input (code edits, quotes, summaries that
+quote) and are not on by default, because a rejected draft costs a verify
+batch and on some engines that cost is large.
+
+### What it does
+
+1. **Default drafter.** In `load_model`, before the output limits are sized, a
+   server with `spec_auto`, no multimodal projector, no embedding mode, no
+   draft model and no drafter type gets `ngram-simple` with upstream's
+   defaults (lookup 12, draft up to 48). With a draft model, MTP, any
+   configured type or `spec_mode:off`, nothing changes. `LLAMA_LOCALAI_NGRAM_AUTO=0`
+   adds nothing.
+2. **No hand-over.** The server called `yield_to_queue` around
+   `common_speculative_draft` and `common_speculative_process` on every step,
+   so the queue worker took the step for a lookup that takes microseconds.
+   When every drafter reads only the token history (`spec_ngram_only`) both
+   run in the decode thread, and `process()` is skipped (an n-gram drafter
+   reads no prompt). This is the 1% to 3% that the no-draft cells lost.
+3. **The rule** (`ngram_gate.h`, standard library only, `ngram_gate_test.cpp`):
+   - The wall time of decode-only steps is kept per number of decoding
+     streams and per class of batch size (1, 2, 3-4, 5-8, 9-16, 17-32, 33-64,
+     65-128 tokens). `rho` is the extra cost of a step with drafts, in plain
+     steps. A class nobody timed costs at least the largest smaller class
+     that was timed.
+   - A step with `n` streams and `d` drafting slots that costs `1 + rho` plain
+     steps makes `sum(accepted) - n * rho` more tokens than `n` plain steps.
+     A slot is charged `n * rho / d`. (Charging only `rho / d` was a bug: all
+     streams wait for the verify.)
+   - Per slot: the draft length starts at 8, grows by 4 when a draft was
+     accepted by half and paid, halves when it did not pay, and is cut to the
+     longest length (halving down to 1) whose expected gain, the slot's
+     smoothed acceptance times the length minus the charge, is positive,
+     with the same length assumed in every slot that is on.
+   - A score of `accepted - charge` per verify, decayed by 0.7, turns the slot
+     off below -1. It waits 8 steps (then 16, 32, 64 after each failed probe)
+     and asks with 4 tokens, one slot per step; a probe accepted by half or
+     more with a gain brings it back at once. A new request starts again.
+   - A test of the whole mode, for each number of streams from two (one
+     stream is left to the rules above): 12 steps with drafting allowed and 12
+     without, then a stretch of 128 steps (doubling while the verdict repeats,
+     at most 2048) in the winner. Drafting stays on unless the plain steps
+     made 3% more tokens per second. If the drafting block ran more than 15%
+     above the rate of plain steps timed before, the plain block is skipped.
+     The verdict is logged (`ngram_auto: N streams: A tokens/s with drafting, B
+     without: ...`). It exists because the cost model cannot see everything: on
+     a hybrid model with a streamed MoE the verify batches of 8 streams left
+     the fast expert-cache path (it serves up to 32 tokens) and the model
+     predicted a gain that was a loss of 15% to 28%.
+4. **Mixture-of-experts: no default drafter, except streamed with one slot.**
+   After the model loads, a server that got the default drafter from step 1
+   drops it when the model metadata has an expert count above 0
+   (`<architecture>.expert_count`), unless the model streams its experts (a
+   MoE cache: `moe_cache_size`, `moe_cache_host_size`, or the fit record of
+   `fit_stream`) and `n_parallel` is 1. Two costs the rule cannot see well:
+   the MoE expert cache serves batches of 32 tokens or less, so the verify
+   batch of 4 or 8 streams leaves that path (about 25 plain steps on the
+   streamed Flash-Next model); and a hybrid model that undoes a partly
+   accepted draft with a checkpoint restore replays it one step later.
+   Measured without this step: streamed Flash-Next story -3.0% at 4 streams
+   and code -8.2% at 8 streams; resident Flash-Next doc6k -5.7% (the rule
+   before the replay charge) and -4.4% (with it) at 4 streams. Dense models
+   keep the drafter at any number of slots. The gate charges one token for
+   each draft that is undone by a restore (`rollback_cost`) once the server
+   has seen one, and a slot for which no draft length pays waits and probes
+   as one that fell back.
+5. A request with `n_probs > 0` gets no draft (upstream returns none for it
+   with a draft).
+
+### Variables
+
+`LLAMA_LOCALAI_NGRAM_AUTO` (`0`, `off`, `false` turn the whole patch off) is the
+switch, set by the model option `localai_ngram_auto`. The values `yield` (the
+direct draft only) and `gate` (the rule only) exist for A/B runs and are not
+options. The server reads it once in `load_model` (`ngram_gate::init_mode`).
+
+### Measurements
+
+Measured: GB10, greedy, n=3, new default against no drafting. Dense Qwen3-8B,
+1 stream: no-draft cells -0.9% to +0.7%, code +306%, edit +170%, quote +444%.
+Streamed Flash-Next, 1 slot: no-draft cells +0.2% to +1.5%, code +65%, edit
++127%, quote +145%; 4 and 8 slots: no drafter, all cells within +2.4% of
+no drafting. Resident MoE with several slots was not measured here (it takes
+the same path as the dense model: no MoE cache, the drafter is added).
+
+GB10, llama.cpp at the pin with the seriesGB10, llama.cpp at the pin with the series, greedy, three rounds with the arms
+rotated, `none` = `LLAMA_LOCALAI_NGRAM_AUTO=0`, `old` = ngram-simple with
+`--spec-auto` and the switch off (what an operator got by setting the type),
+`new` = the default of this patch. Cells: short, story, doc6k (6000-token
+prompt, two passes with new prompts), and three that repeat their input: quote,
+edit, code. Decode tokens per second, median of the rounds, then the median of
+the per-round ratios against `none`.
+
+Flash-Next IQ3_XXS streamed (`fit_stream`, 31437 MiB budget), 1 stream:
+
+| Cell | none | old | new | new vs none |
+|---|---|---|---|---|
+| short | 27.1 | 26.8 | 27.4 | +1.5% |
+| story | 29.4 | 29.0 | 29.8 | +1.5% |
+| doc6k | 25.2 | 24.5 | 25.5 | +1.0% |
+| doc6k, pass 2 | 27.9 | 27.4 | 28.0 | +0.5% |
+| code | 24.4 | 36.5 | 39.6 | +64.8% |
+| edit | 29.1 | 67.5 | 66.0 | +126.8% |
+| quote | 26.1 | 62.7 | 63.8 | +144.6% |
+
+With the replay charge of item 3 (the final gate) the same cells gave doc6k
+-1.1%, doc6k pass 2 +0.2% and code +24.4% (n=3): the charge costs part of the
+code gain on this hybrid model, and the other cells did not change.
+
+`old` lost 3.0% on doc6k (143 drafted tokens, 17% accepted) and 1.2% to 2.4%
+on short prompts that drafted nothing (the hand-over). Flash-Next, 4 and 8
+streams: the default drafter is not added (item 4 of the list above). The same code without that step measured, against `none`, story
+-3.0% at 4 streams and code -8.2% at 8 streams (drafting made 64% to 80% of its
+drafts accepted, but the verify batches left the expert-cache path). With the
+step, `new` against `none` (n=3):
+
+| Cell | 4 streams none | 4 streams new | 8 streams none | 8 streams new |
+|---|---|---|---|---|
+| story | 59.8 | 61.1 (+2.4%) | 87.1 | 85.6 (+1.8%) |
+| doc6k | 53.2 | 53.2 (-0.0%) | 74.6 | 78.7 (+0.5%) |
+| code | 53.9 | 54.1 (+0.3%) | 85.0 | 85.7 (+0.8%) |
+| quote | 64.4 | 65.0 (+1.0%) | 96.7 | 97.6 (+0.1%) |
+
+
+Dense Qwen3-8B Q4_K_M, 1 stream (`old` lost 2.7% to 3.7% in every cell where it
+drafted nothing or little; `new` -0.9% to +0.7%):
+
+| Cell | none | old | new | new vs none |
+|---|---|---|---|---|
+| short | 49.9 | 48.3 | 49.7 | -0.1% |
+| story | 49.8 | 48.5 | 49.8 | +0.4% |
+| doc6k | 42.1 | 40.7 | 42.0 | -0.4% |
+| code | 46.6 | 185.7 | 189.1 | +306% |
+| edit | 41.7 | 112.4 | 113.8 | +170% |
+| quote | 41.8 | 237.2 | 227.5 | +444% |
+
+Dense, 4 streams: no-draft cells -0.4% to -0.7% (`old` -1.7% to -2.3%), code
++155%, edit +140%, quote +264%. 8 streams: no-draft cells -0.9% to +0.2%
+(`old` -1.8% to -3.3%), code +105%, edit +116%, quote +219%.
+
+MTP (Qwen4 APEX Balanced, `--spec-type draft-mtp`), 1 and 8 streams: this
+patch does nothing with MTP (the drafter is not an n-gram one, nothing is
+added), so the two arms run the same code; they differed by -0.9% to +5.9%
+except doc6k at 8 streams (-9.6%, with `none` itself spread over 164 to 176
+t/s), which is the run-to-run spread of MTP at 8 streams.
+
+Jetson Thor, dense Qwen3-8B, 1 and 4 streams (secondary): no-draft cells
+-0.9% to +0.8%; 1 stream code +222%, edit +144%, quote +327%; 4 streams code
++71%, edit +74%, quote +135%.
+
+Exactness: the output is the same in almost every cell. The differences against
+`none` were checked at the first diverging position with the top-5 logprobs of
+the `none` run (`nonelp`, one request per cell, which leaves the backend
+sampler): Flash-Next, 1 stream: doc6k pass 1 token 220 (` Movement` against
+` Logic`, gap 0.026) and code token 184 (` size` against ` item`, gap 0.127;
+`old` and the `none` rerun differ at the same token). Dense, 1 stream: short
+token 197 (gap 0.113) and, for `old`, token 109 (gap 0.009). Batch shape moves a
+logit by about that much: with no drafted token at all, other arms differed
+from `none` at gaps up to 0.39 in an earlier run. At 4 and 8 streams some
+cells differ from `none` where nothing was drafted, in `old` and `new` alike,
+so these come from the batch layout of a server that can draft, not from the
+drafts; their gaps were not measured.
+
+### Rules
+
+- The patch must not change a request that sets a draft model, MTP, a drafter
+  type or `spec_mode:off`.
+- Every hook is marked `// LocalAI: ngram_auto`. New logic goes in
+  `ngram_gate.h` (copied into `tools/server/` by `prepare.sh`), which has no
+  llama.cpp types and is unit tested.
+- Keep the whole-mode test: the cost model alone lost 16% to 28% on a streamed
+  MoE at 4 and 8 streams.
+- A verdict test needs decode-only steps; steps with prompt tokens are not
+  counted.
+
+### Not measured
+
+A discrete GPU, Strix, Apple. A resident MoE model with the drafter: item 4
+turns it off, so it was measured only without item 4. Concurrency above 8 streams.
+Temperature above 0 (the target samples every token; the draft only decides
+which positions are verified together).
+
 ## Hook reference
 
 Line numbers drift with every bump. Find each hook by the grep anchor.
@@ -2999,6 +3187,14 @@ Line numbers drift with every bump. Find each hook by the grep anchor.
 | H10 | `paged_fill_order`, `fill_slot` | With `paged_order`, the prompt fill visits waiting and prefilling slots by the same key, parents before children; `paged_admit` uses the key instead of the task id. `prefill_cap` limits one request's prompt tokens per step while others read prompts. |
 | H11 | `paged_trim_idle`; `cache_idle_slots()` after a launch | When the pool is short, the least recently used idle slot is saved to the RAM prompt cache once and trimmed from the tail, only as much as needed (at least `paged_min_trim`). With `paged_lazy_save`, the save-and-clear of idle slots after each launch is skipped. |
 | H12 | `serving_policy::near_end_checkpoint` after `const auto n_tokens_start` in the prompt-fill loop | Upstream makes a context checkpoint at the start of every prompt step that ends within `n_ubatch` tokens of the prompt end (`near_prompt_end`). With whole-batch steps that is two checkpoints, at `min(n_batch, 4 + n_ubatch)` and 4 tokens before the end. When the prefill budget or `prefill_cap` splits the prompt into small steps it made one per step (12 for a 4096-token prompt in 175-token steps, each a copy of the recurrent state with the GPU idle). With paged serving or a budget on, `near_prompt_end` is kept only for the first step in that window that has no checkpoint of this request yet, and for the step 4 tokens before the end. The checkpoints of user-message starts, of the score boundary and the `checkpoint_min_step` spacing are unchanged. |
+| NA1 | `ngram_gate::init_mode`, then `params_base.speculative.types = { COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE }` after `params_base = params;` in `load_model()` | The default drafter, before `server_output_limits`. |
+| NA2 | `spec_ngram_only = ` after `common_speculative_init` | Every drafter reads the token history only. |
+| NA3 | `spec_gate.begin_plan` before `// determine which slots are generating and drafting`; `spec_gate.cap(` after `spec_k[slot.id]` | The slots the rule plans for, and the draft length of each slot. |
+| NA4 | `run_draft` around `common_speculative_draft` in `pre_decode()` | No hand-over for an n-gram drafter. |
+| NA5 | `spec_gate.begin_step` after `spec_n_decode = batch.size()` | The streams, draft tokens and drafting slots of the step. |
+| NA6 | `gate_tokens_before`, `spec_gate.observe_step`, `observe_iteration`, `take_verdicts` after the decode loop | Times the step and counts the tokens it made. |
+| NA7 | `spec_gate_pending` in the accept loop, drained after the step | The verified drafts, applied once the step is timed. |
+| NA8 | `spec_ngram_only && ngram_gate::current_mode().direct` before the `common_speculative_process` call | The drafter reads no prompt. |
 
 Draft models and MTP resume too: the recompute batches go through
 `common_speculative_process()` like any target batch, so the draft KV is

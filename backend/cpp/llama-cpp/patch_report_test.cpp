@@ -86,6 +86,7 @@ int main() {
         EXPECT(state_of(r, "localai_moe_cache_preload") == "on");
         EXPECT(state_of(r, "localai_mmq_fused_iq") == "on");
         EXPECT(state_of(r, "localai_fa_q4_0_rows") == "on");
+        EXPECT(state_of(r, "localai_ngram_auto") == "on");
         EXPECT(find_switch(r, "localai_pdl_stage")->value("set_by", std::string()) == "default");
     }
 
@@ -160,6 +161,7 @@ int main() {
         EXPECT(r["devices"].empty());
         EXPECT(state_of(r, "localai_fast_sample") == "on");
         EXPECT(state_of(r, "localai_graph_arenas") == "on");
+        EXPECT(state_of(r, "localai_ngram_auto") == "on");
         EXPECT(state_of(r, "localai_pdl_stage") == "not_used");
         EXPECT(state_of(r, "localai_moe_stream") == "not_used");
         EXPECT(state_of(r, "localai_moe_prefetch") == "not_used");

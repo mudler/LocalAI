@@ -120,6 +120,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_moe_cache_preload",    report_rule::any_gpu        }, // 0091
         { "localai_mmq_fused_iq",         report_rule::cuda           }, // 0092
         { "localai_fa_q4_0_rows",        report_rule::cuda           }, // 0094
+        { "localai_ngram_auto",           report_rule::every_backend  }, // 0093
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;

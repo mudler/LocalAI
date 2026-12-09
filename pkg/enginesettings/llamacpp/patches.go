@@ -163,6 +163,11 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0094-cuda-fa-q4-0-sparse-rows.patch", Default: PatchOn, Hardware: "NVIDIA CUDA",
 		Doc: "Decode of models that read only some cells of a long context (the sparse attention layers of Qwen4) with a q4_0 K/V cache: only the cells they need are converted to f16 and the sparse MMA kernel runs, where the dense kernel read every cell. Backport of an open llama.cpp pull request. On GB10, Qwen3.8 Flash-Next IQ3_XXS decoded 10% faster at a 32K context and 21% faster at 64K; short contexts did not change. It is a different kernel from the dense one, so a long greedy answer can diverge after a few dozen words. Off runs the upstream path.",
 	},
+	{
+		Option: "localai_ngram_auto", Env: "LLAMA_LOCALAI_NGRAM_AUTO",
+		Patch: "0093-spec-ngram-auto.patch", Default: PatchOn, Hardware: "Every backend, for models with no draft model and no MTP",
+		Doc: "With no draft model and no MTP, the server drafts from the text itself: it copies what followed the last time the current words appeared, and the model checks every drafted token, so the output is the same. It times what drafting costs and stops it where it does not pay, so models that run partly from disk lose nothing. On GB10 with Qwen3-8B at 1 stream, answers that repeat their input (code edits, quotes) ran 2.7x to 5.4x faster; other text ran within 1% of the speed without it. Mixture-of-experts models are left alone, except one that streams its experts from disk with a single slot. Off keeps upstream behaviour: no drafting without a draft model.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

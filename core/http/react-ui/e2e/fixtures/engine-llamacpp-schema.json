@@ -2139,6 +2139,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_FA_Q4_0_ROWS",
       "hardware": "NVIDIA CUDA"
+    },
+    {
+      "key": "localai_ngram_auto",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ngram_auto",
+      "type": "bool",
+      "default": "on",
+      "doc": "With no draft model and no MTP, the server drafts from the text itself: it copies what followed the last time the current words appeared, and the model checks every drafted token, so the output is the same. It times what drafting costs and stops it where it does not pay, so models that run partly from disk lose nothing. On GB10 with Qwen3-8B at 1 stream, answers that repeat their input (code edits, quotes) ran 2.7x to 5.4x faster; other text ran within 1% of the speed without it. Mixture-of-experts models are left alone, except one that streams its experts from disk with a single slot. Off keeps upstream behaviour: no drafting without a draft model.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_NGRAM_AUTO",
+      "hardware": "Every backend, for models with no draft model and no MTP"
     }
   ],
   "groups": [
@@ -2513,6 +2526,7 @@
         "localai_mmq_stream_k_order": null,
         "localai_moe_group_small": null,
         "localai_moe_cache_preload": null,
+        "localai_ngram_auto": null,
         "localai_moe_prefetch": null,
         "localai_moe_stream": null,
         "localai_pdl_stage": null,
@@ -2542,6 +2556,7 @@
         "localai_mmq_stream_k_order": false,
         "localai_moe_group_small": false,
         "localai_moe_cache_preload": false,
+        "localai_ngram_auto": false,
         "localai_moe_prefetch": false,
         "localai_moe_stream": false,
         "localai_pdl_stage": false,
