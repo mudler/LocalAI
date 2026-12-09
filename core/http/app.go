@@ -269,6 +269,8 @@ func setModelLoadingRetryAfter(loadErr *nodes.ModelLoadingError, c echo.Context)
 // @tag.description Peer-to-peer networking nodes and tokens
 // @tag.name rerank
 // @tag.description Document reranking
+// @tag.name storage
+// @tag.description Storage reclaim: disk use per category and the plan or run that deletes the least recently used items
 // @tag.name instructions
 // @tag.description API instruction discovery — browse instruction areas and get endpoint guides
 
