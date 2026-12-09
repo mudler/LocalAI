@@ -4,14 +4,17 @@ import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 
 import { useTranslation } from 'react-i18next'
 import { nodesApi } from '../utils/api'
 import { capacityReading, nodeLifecycleAction, vramReading } from '../utils/nodeFleet'
-import { isDown, leavePreview } from '../utils/swarm'
+import { isDown, leavePreview, memoryOf } from '../utils/swarm'
 import { cssVars } from '../utils/modelLedger'
 import { usePolling } from '../hooks/usePolling'
+import { useTelemetryHistory } from '../hooks/useTelemetryHistory'
+import { NO_VALUE, fleetReports, formatRate, hasTelemetry, readModelTps, readNodeList, readTelemetry } from '../utils/nodeTelemetry'
 import { useUpdates } from '../contexts/UpdatesContext'
 import { entryOf } from '../utils/nodeUpdates'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { Tabs } from '../components/ui'
+import TelemetryTiles from '../components/swarm/TelemetryTiles'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ActionMenu from '../components/ActionMenu'
 import CapacityEditor from '../components/nodes/CapacityEditor'
@@ -110,6 +113,13 @@ export default function NodeDetail() {
   useEffect(() => { refresh() }, [refresh])
   usePolling(() => refresh({ quiet: true }), 10_000, { immediate: false, enabled: !!node })
 
+  // The last hour of this worker's readings, while the page is open and the
+  // worker reports any. It stops while the tab is hidden, like the other polls.
+  const telemetry = useMemo(() => readTelemetry(node, { down: node ? isDown(node) : false }), [node])
+  const history = useTelemetryHistory(id, { enabled: hasTelemetry(telemetry) })
+  // Which readings any worker of the cluster reports: a tile is left out only when none does.
+  const fleet = useMemo(() => fleetReports(cluster.nodes || (node ? [node] : []), { isDown }), [cluster.nodes, node])
+
   // What a drain or a loss would change needs the other nodes, every loaded
   // replica and the rules. They are read once the node is known; if any read
   // fails the section says so rather than guessing.
@@ -121,7 +131,7 @@ export default function NodeDetail() {
       const [list, rows, rules] = await Promise.allSettled([nodesApi.list(), nodesApi.allModels(), nodesApi.listScheduling()])
       if (cancelled) return
       setCluster({
-        nodes: list.status === 'fulfilled' && Array.isArray(list.value) ? list.value : null,
+        nodes: list.status === 'fulfilled' ? readNodeList(list.value) : null,
         rows: rows.status === 'fulfilled' && Array.isArray(rows.value) ? rows.value : null,
         rules: rules.status === 'fulfilled' && Array.isArray(rules.value) ? rules.value : [],
       })
@@ -213,6 +223,7 @@ export default function NodeDetail() {
   models.forEach(m => { replicaCounts[m.model_name] = (replicaCounts[m.model_name] || 0) + 1 })
   const logTarget = (m) => `/app/node-backend-logs/${encodeURIComponent(id)}/${encodeURIComponent(`${m.model_name}#${m.replica_index ?? 0}`)}`
   const hasPreview = !isAgent && !pending
+  const showModelRate = fleet.tps || models.some(model => readModelTps(model) !== null)
   const seen = node.last_heartbeat ? timeAgo(node.last_heartbeat) : t('detail.never')
 
   const fmt = reading => (reading ? `${formatVRAM(reading.used) || '0'} / ${formatVRAM(reading.total)}` : t('detail.noData'))
@@ -263,8 +274,17 @@ export default function NodeDetail() {
         </section>
       )}
 
-      <section className="sw-vitals" aria-label={t('detail.resources')}>
-        <Vital label="VRAM" value={fmt(vram)} reading={vram} note={vram?.detected ? t('detail.vramBudgetOf', { detected: formatVRAM(vram.detected) }) : null} />
+      <TelemetryTiles
+        reading={telemetry}
+        memory={memoryOf(node)}
+        history={history}
+        fleet={fleet}
+        vramNote={vram?.detected ? t('detail.vramBudgetOf', { detected: formatVRAM(vram.detected) }) : null}
+      />
+
+      <div className="wk-two">
+      <section className="sw-vitals dk-card" aria-label={t('detail.resources')}>
+        {!vram && <Vital label="VRAM" value={fmt(vram)} reading={vram} />}
         <Vital label="RAM" value={fmt(ram)} reading={ram} />
         {/* Free space on the worker's MODELS filesystem. A node can look
             healthy on VRAM while having nowhere to put the weights, which is
@@ -286,7 +306,7 @@ export default function NodeDetail() {
       </section>
 
       {hasPreview && (
-        <section className="sw-disclose" aria-label={t(down ? 'leave.titleLost' : draining ? 'leave.titleDraining' : 'leave.title')}>
+        <section className="sw-disclose dk-card" aria-label={t(down ? 'leave.titleLost' : draining ? 'leave.titleDraining' : 'leave.title')}>
           <button type="button" className="sw-disclose__head" aria-expanded={openLeave} onClick={() => setOpenLeave(v => !v)}>
             <span>{t(down ? 'leave.titleLost' : draining ? 'leave.titleDraining' : 'leave.title')}</span>
             <span className="sw-badge-preview">{t('preview.label')}</span>
@@ -302,6 +322,7 @@ export default function NodeDetail() {
           )}
         </section>
       )}
+      </div>
 
       <Tabs
         className="sw-tabs"
@@ -330,6 +351,7 @@ export default function NodeDetail() {
                       <th scope="col">{t('detail.model')}</th>
                       <th scope="col">{t('detail.state')}</th>
                       <th scope="col" className="dk-num">{t('detail.inFlight')}</th>
+                      {showModelRate && <th scope="col" className="dk-num">tok/s</th>}
                       <th scope="col" className="dk-table-actions"><span className="dk-sr-only">{t('detail.actions')}</span></th>
                     </tr>
                   </thead>
@@ -346,6 +368,7 @@ export default function NodeDetail() {
                           </td>
                           <td><span className="sw-state" data-level={stateLevel(model.state)}>{t(`modelState.${model.state}`, model.state)}</span></td>
                           <td className="dk-num dk-mono">{model.in_flight ?? 0}</td>
+                          {showModelRate && <td className="dk-num dk-mono" data-testid="model-tps">{readModelTps(model) === null ? NO_VALUE : formatRate(readModelTps(model))}</td>}
                           <td className="dk-table-actions">
                             <ActionMenu compact ariaLabel={`${model.model_name} replica ${n} actions`} triggerLabel={`Actions for ${model.model_name} replica ${n}`} items={[
                               { key: 'logs', icon: 'terminal', label: t('detail.viewLogs'), onClick: () => navigate(logTarget(model)) },
