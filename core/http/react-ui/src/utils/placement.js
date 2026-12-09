@@ -33,10 +33,11 @@ export const ALL_LAYERS = 999
 // shipped model costs only a few more requests in the search.
 export const LAYER_SEARCH_MAX = 256
 
-export const CONTEXT_PRESETS = [2048, 4096, 8192, 16384, 32768, 65536, 131072]
+export const CONTEXT_PRESETS = [2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576]
 
 export function contextLabel(value) {
   if (!Number.isFinite(value) || value <= 0) return ''
+  if (value >= 1048576 && value % 1048576 === 0) return `${value / 1048576}M`
   if (value >= 1024 && value % 1024 === 0) return `${value / 1024}K`
   return String(value)
 }
