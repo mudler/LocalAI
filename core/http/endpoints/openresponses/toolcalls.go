@@ -8,15 +8,16 @@ import (
 	"github.com/mudler/LocalAI/pkg/functions"
 )
 
-// checkToolCalls drops the tool calls that do not fit funcs, whether they
-// came from the C++ autoparser (fromDeltas) or from Go-side text parsing,
-// unless LocalAI sent its own grammar (see functions.ValidatesToolCalls).
-// Calls of tools exec runs (MCP and add-on tools) are left to the executor.
+// checkToolCalls checks the tool calls against funcs, whether they came from
+// the C++ autoparser (fromDeltas) or from Go-side text parsing, unless
+// LocalAI sent its own grammar (see functions.ValidatesToolCalls). A call to
+// a declared tool is returned even when its arguments do not fit, so the
+// client can refuse it; a call to an undeclared tool is dropped. Calls of
+// tools exec runs (MCP and add-on tools) are left to the executor.
 //
 // droppedAll reports that calls were dropped and no real call is left; the
 // response must then answer with answer: content when set, else the model's
-// output, and for autoparser calls, whose source text is in neither, the
-// calls rendered as text after the content.
+// output, else a sentence saying the tool is not available.
 func checkToolCalls(calls []functions.FuncCallResults, fromDeltas bool, content, output string, cfg *config.ModelConfig, funcs functions.Functions, noAction string, exec mcpTools.ToolExecutor) (valid []functions.FuncCallResults, answer string, droppedAll bool) {
 	if len(calls) == 0 || !functions.ValidatesToolCalls(cfg.Grammar, cfg.FunctionsConfig, funcs) {
 		return calls, content, false
@@ -34,15 +35,11 @@ func checkToolCalls(calls []functions.FuncCallResults, fromDeltas bool, content,
 			return valid, content, false
 		}
 	}
-	if fromDeltas {
-		base := content
-		if strings.TrimSpace(base) == "" {
-			base = output
-		}
-		return valid, functions.AnswerText(base, dropped, true), true
-	}
 	if strings.TrimSpace(content) == "" {
 		content = output
+	}
+	if strings.TrimSpace(content) == "" {
+		content = functions.UnavailableToolText(dropped)
 	}
 	return valid, content, true
 }

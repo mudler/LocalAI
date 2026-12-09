@@ -83,32 +83,6 @@ var _ = Describe("ValidateFuncCall", func() {
 	})
 })
 
-var _ = Describe("FilterValidFuncCalls", func() {
-	declared := DeclaredFunctions(nil, Tools{{Type: "function", Function: Function{
-		Name:       "bash",
-		Parameters: map[string]any{"properties": map[string]any{"script": map[string]any{}}, "required": []any{"script"}},
-	}}})
-
-	It("drops only the calls that do not fit", func() {
-		got := FilterValidFuncCalls([]FuncCallResults{
-			{Name: "bash", Arguments: `{"command":"ls"}`},
-			{Name: "bash", Arguments: `{"script":"pwd"}`},
-		}, declared, "answer")
-		Expect(got).To(HaveLen(1))
-		Expect(got[0].Arguments).To(ContainSubstring("pwd"))
-	})
-
-	It("keeps the no-action sentinel", func() {
-		got := FilterValidFuncCalls([]FuncCallResults{{Name: "answer", Arguments: `{"message":"hi"}`}}, declared, "answer")
-		Expect(got).To(HaveLen(1))
-	})
-
-	It("keeps everything when the request declared no functions", func() {
-		calls := []FuncCallResults{{Name: "anything", Arguments: `{"x":1}`}}
-		Expect(FilterValidFuncCalls(calls, nil, "answer")).To(Equal(calls))
-	})
-})
-
 var _ = Describe("ValidatesToolCalls", func() {
 	declared := Functions{{Name: "bash"}}
 
@@ -126,45 +100,58 @@ var _ = Describe("ValidatesToolCalls", func() {
 	})
 })
 
-var _ = Describe("SplitFuncCalls and AnswerText", func() {
+var _ = Describe("SplitFuncCalls", func() {
 	declared := Functions{{
 		Name:       "bash",
 		Parameters: map[string]any{"properties": map[string]any{"script": map[string]any{}}},
 	}}
 
-	It("returns the dropped calls", func() {
-		valid, dropped := SplitFuncCalls([]FuncCallResults{
-			{Name: "bash", Arguments: `{"command":"ls"}`},
+	DescribeTable("a call to a declared tool is returned, whatever its arguments",
+		func(args string) {
+			forward, dropped := SplitFuncCalls([]FuncCallResults{{Name: "bash", Arguments: args}}, declared, "answer", nil)
+			Expect(dropped).To(BeEmpty())
+			Expect(forward).To(Equal([]FuncCallResults{{Name: "bash", Arguments: args}}))
+		},
+		Entry("unknown argument", `{"command":"ls"}`),
+		Entry("valid", `{"script":"pwd"}`),
+		Entry("not JSON", "ls -la"),
+		Entry("a JSON array", `["ls"]`),
+		Entry("a JSON string", `"ls"`),
+		Entry("truncated", `{"script":"p`),
+	)
+
+	It("drops a call to a tool the request did not declare", func() {
+		forward, dropped := SplitFuncCalls([]FuncCallResults{
+			{Name: "rm_rf", Arguments: `{"path":"/"}`},
 			{Name: "bash", Arguments: `{"script":"pwd"}`},
 		}, declared, "answer", nil)
-		Expect(valid).To(HaveLen(1))
+		Expect(forward).To(HaveLen(1))
+		Expect(forward[0].Name).To(Equal("bash"))
 		Expect(dropped).To(HaveLen(1))
-		Expect(dropped[0].Arguments).To(ContainSubstring("command"))
+		Expect(dropped[0].Name).To(Equal("rm_rf"))
 	})
 
-	It("keeps a call to a server-side tool unchecked", func() {
+	It("keeps the no-action sentinel and server-side tools unchecked", func() {
 		serverSide := func(name string) bool { return name == "lookup" }
-		valid, dropped := SplitFuncCalls([]FuncCallResults{
+		forward, dropped := SplitFuncCalls([]FuncCallResults{
 			{Name: "lookup", Arguments: "{not json"},
-			{Name: "bash", Arguments: `{"command":"ls"}`},
+			{Name: "answer", Arguments: `{"message":"hi"}`},
 		}, declared, "answer", serverSide)
-		Expect(valid).To(HaveLen(1))
-		Expect(valid[0].Name).To(Equal("lookup"))
-		Expect(dropped).To(HaveLen(1))
-		Expect(dropped[0].Name).To(Equal("bash"))
+		Expect(forward).To(HaveLen(2))
+		Expect(dropped).To(BeEmpty())
 	})
+})
 
-	It("renders autoparser calls after the content", func() {
-		dropped := []FuncCallResults{{Name: "bash", Arguments: `{"command":"ls"}`}}
-		Expect(AnswerText("", dropped, true)).To(Equal(`{"name":"bash","arguments":{"command":"ls"}}`))
-		Expect(AnswerText("running it\n", dropped, true)).To(Equal("running it\n" + `{"name":"bash","arguments":{"command":"ls"}}`))
+var _ = Describe("UnavailableToolText", func() {
+	It("names the tool in one plain sentence", func() {
+		Expect(UnavailableToolText([]FuncCallResults{{Name: "rm_rf", Arguments: `{"x":1}`}})).
+			To(Equal("I tried to use a tool that is not available (rm_rf). Please try again."))
 	})
-
-	It("leaves text-parsed content as it is: it already holds the calls", func() {
-		Expect(AnswerText("raw text", []FuncCallResults{{Name: "bash"}}, false)).To(Equal("raw text"))
+	It("names each tool once and never carries arguments", func() {
+		got := UnavailableToolText([]FuncCallResults{{Name: "a", Arguments: "SECRET"}, {Name: "b"}, {Name: "a"}})
+		Expect(got).To(Equal("I tried to use tools that are not available (a, b). Please try again."))
 	})
-
-	It("keeps arguments that are not JSON as a string", func() {
-		Expect(DroppedCallsText([]FuncCallResults{{Name: "bash", Arguments: "ls -la"}})).To(Equal(`{"name":"bash","arguments":"ls -la"}`))
+	It("is empty when nothing was dropped", func() {
+		Expect(UnavailableToolText(nil)).To(BeEmpty())
 	})
 })

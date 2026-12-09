@@ -27,11 +27,13 @@ var _ = Describe("LogDroppedFuncCall", func() {
 	declared := Functions{writeFile}
 
 	// drop runs one call through SplitFuncCallsFor and returns the log line.
+	// The tool is declared, so the call is returned to the client and logged.
 	drop := func(args string, dc DropContext) string {
 		var buf bytes.Buffer
 		xlog.SetLogger(xlog.NewLoggerWithHandler(slog.NewTextHandler(&buf, nil), xlog.LogLevel("info")))
-		_, dropped := SplitFuncCallsFor(dc, []FuncCallResults{{Name: "write_file", Arguments: args}}, declared, "", nil)
-		Expect(dropped).To(HaveLen(1))
+		forward, dropped := SplitFuncCallsFor(dc, []FuncCallResults{{Name: "write_file", Arguments: args}}, declared, "", nil)
+		Expect(dropped).To(BeEmpty())
+		Expect(forward).To(HaveLen(1))
 		return buf.String()
 	}
 
@@ -40,7 +42,7 @@ var _ = Describe("LogDroppedFuncCall", func() {
 			line := drop(args, DropContext{Model: "m1", Source: DropSourceAutoparser, Ended: DropEndedMaxTokens})
 			Expect(strings.Count(strings.TrimSpace(line), "\n")).To(Equal(0), "one line")
 			Expect(line).To(ContainSubstring("level=WARN"))
-			Expect(line).To(ContainSubstring("dropping a tool call that does not fit the request's tools"))
+			Expect(line).To(ContainSubstring("returning a tool call whose arguments do not fit the request's tools"))
 			Expect(line).To(ContainSubstring("model=m1"))
 			Expect(line).To(ContainSubstring("source=autoparser"))
 			Expect(line).To(ContainSubstring("ended=max_tokens"))

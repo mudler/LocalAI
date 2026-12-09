@@ -124,95 +124,97 @@ func ValidateFuncCall(call FuncCallResults, declared Functions) error {
 // When a grammar did constrain the output, checking again is harmless.
 // Validation is also skipped when it is turned off or the request declared
 // no tools to check against.
+//
+// A call that fails the check is not rewritten: a call to a declared tool is
+// still returned to the client (see SplitFuncCalls), a call to an
+// undeclared tool is dropped.
 func ValidatesToolCalls(grammar string, cfg FunctionsConfig, declared Functions) bool {
 	return grammar == "" && !cfg.DisableToolCallValidation && len(declared) > 0
 }
 
-// SplitFuncCalls separates the calls that fit the declared functions from
-// the ones that do not, logging why each one was dropped. Calls named
-// noAction (the "just answer" sentinel) always count as valid: they are
-// never sent as tool calls.
+// SplitFuncCalls sorts the calls of a response into the ones to return to
+// the client and the ones to drop, logging why for every call that does not
+// fit the declared functions.
 //
-// Calls for which serverSide (may be nil) reports true are kept unchecked.
-// LocalAI runs those tools itself (MCP and add-on tools): the executor
-// refuses bad arguments and hands the error back to the model, which can
-// then try again, where dropping the call would end the turn.
-func SplitFuncCalls(calls []FuncCallResults, declared Functions, noAction string, serverSide func(name string) bool) (valid, dropped []FuncCallResults) {
+// A call to a declared tool is always returned, even when its arguments do
+// not fit the schema (not a JSON object, an unknown or a missing argument):
+// the client runs the tool, refuses the call and hands the error back to the
+// model, which can then try again. The reason is logged. A call to a tool
+// the request did not declare cannot be run by any client; it is dropped
+// and logged (see UnavailableToolText for the reply that takes its place).
+//
+// Calls named noAction (the "just answer" sentinel) are never checked: they
+// are never sent as tool calls. Calls for which serverSide (may be nil)
+// reports true are never checked either: LocalAI runs those tools itself
+// (MCP and add-on tools), and the executor does the same refusal.
+func SplitFuncCalls(calls []FuncCallResults, declared Functions, noAction string, serverSide func(name string) bool) (forward, dropped []FuncCallResults) {
 	return SplitFuncCallsFor(DropContext{}, calls, declared, noAction, serverSide)
 }
 
 // SplitFuncCallsFor is SplitFuncCalls with the facts about the response that
-// the drop log line carries (see DropContext).
-func SplitFuncCallsFor(dc DropContext, calls []FuncCallResults, declared Functions, noAction string, serverSide func(name string) bool) (valid, dropped []FuncCallResults) {
-	valid = make([]FuncCallResults, 0, len(calls))
+// the log line carries (see DropContext).
+func SplitFuncCallsFor(dc DropContext, calls []FuncCallResults, declared Functions, noAction string, serverSide func(name string) bool) (forward, dropped []FuncCallResults) {
+	forward = make([]FuncCallResults, 0, len(calls))
 	for _, c := range calls {
 		if noAction != "" && c.Name == noAction {
-			valid = append(valid, c)
+			forward = append(forward, c)
 			continue
 		}
 		if serverSide != nil && serverSide(c.Name) {
-			valid = append(valid, c)
+			forward = append(forward, c)
 			continue
 		}
-		if err := ValidateFuncCall(c, declared); err != nil {
+		err := ValidateFuncCall(c, declared)
+		if err == nil {
+			forward = append(forward, c)
+			continue
+		}
+		if !declaredName(c.Name, declared) {
 			LogDroppedFuncCall(c, err, dc)
 			dropped = append(dropped, c)
 			continue
 		}
-		valid = append(valid, c)
+		LogForwardedFuncCall(c, err, dc)
+		forward = append(forward, c)
 	}
-	return valid, dropped
+	return forward, dropped
 }
 
-// FilterValidFuncCalls returns the calls SplitFuncCalls keeps. With no
-// declared functions there is nothing to check against, and calls are
-// returned unchanged.
-func FilterValidFuncCalls(calls []FuncCallResults, declared Functions, noAction string) []FuncCallResults {
-	if len(declared) == 0 || len(calls) == 0 {
-		return calls
+func declaredName(name string, declared Functions) bool {
+	for _, f := range declared {
+		if f.Name == name {
+			return true
+		}
 	}
-	valid, _ := SplitFuncCalls(calls, declared, noAction, nil)
-	return valid
+	return false
 }
 
-// DroppedCallsText renders dropped calls the way a model writes a JSON tool
-// call, one per line, for a response that answers with the model's text
-// instead of the calls. It is needed when the calls came from llama.cpp's
-// autoparser: the text they were parsed from is not in the response.
-func DroppedCallsText(dropped []FuncCallResults) string {
-	lines := make([]string, 0, len(dropped))
+// UnavailableToolText is the reply for a response whose only tool calls were
+// dropped because they named tools the request did not declare, and which
+// holds no other text: one plain sentence naming the tools.
+func UnavailableToolText(dropped []FuncCallResults) string {
+	seen := map[string]bool{}
+	names := make([]string, 0, len(dropped))
 	for _, c := range dropped {
-		args := json.RawMessage(strings.TrimSpace(c.Arguments))
-		if len(args) == 0 || !json.Valid(args) {
-			b, _ := json.Marshal(c.Arguments)
-			args = b
+		n := c.Name
+		if len(n) > maxLoggedNameLen {
+			n = n[:maxLoggedNameLen] + "..."
 		}
-		b, err := json.Marshal(struct {
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"`
-		}{c.Name, args})
-		if err != nil {
-			continue
+		if n == "" {
+			n = "(unnamed)"
 		}
-		lines = append(lines, string(b))
+		if !seen[n] {
+			seen[n] = true
+			names = append(names, n)
+		}
 	}
-	return strings.Join(lines, "\n")
-}
-
-// AnswerText is the text a response carries when every tool call was
-// dropped: content already known to the caller, followed by the dropped
-// calls rendered as text when they came from the autoparser (fromDeltas),
-// whose source text is not in the response. For calls parsed from text,
-// content is returned unchanged: that text already holds them.
-func AnswerText(content string, dropped []FuncCallResults, fromDeltas bool) string {
-	if !fromDeltas || len(dropped) == 0 {
-		return content
+	if len(names) == 0 {
+		return ""
 	}
-	calls := DroppedCallsText(dropped)
-	if strings.TrimSpace(content) == "" {
-		return calls
+	if len(names) == 1 {
+		return fmt.Sprintf("I tried to use a tool that is not available (%s). Please try again.", names[0])
 	}
-	return strings.TrimRight(content, "\n") + "\n" + calls
+	return fmt.Sprintf("I tried to use tools that are not available (%s). Please try again.", strings.Join(names, ", "))
 }
 
 // Where a dropped tool call came from, for DropContext.Source.
@@ -377,6 +379,13 @@ func droppedCallAttrs(call FuncCallResults, err error, dc DropContext) []any {
 // (see droppedCallAttrs) and never carries argument values.
 func LogDroppedFuncCall(call FuncCallResults, err error, dc DropContext) {
 	xlog.Warn("dropping a tool call that does not fit the request's tools", droppedCallAttrs(call, err, dc)...)
+}
+
+// LogForwardedFuncCall logs a tool call to a declared tool whose arguments
+// do not fit the schema and that is returned to the client unchanged. The
+// line carries the same facts as LogDroppedFuncCall.
+func LogForwardedFuncCall(call FuncCallResults, err error, dc DropContext) {
+	xlog.Warn("returning a tool call whose arguments do not fit the request's tools", droppedCallAttrs(call, err, dc)...)
 }
 
 func allowsExtraProperties(v any) bool {

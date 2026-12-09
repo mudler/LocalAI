@@ -1014,7 +1014,7 @@ func DefaultRegistry() map[string]FieldMetaOverride {
 		"function.disable_tool_call_validation": {
 			Section:     "functions",
 			Label:       "Disable Tool Call Validation",
-			Description: "Allow tool calls that do not match the tools declared in the request",
+			Description: "Do not check tool calls against the tools declared in the request",
 			Advanced:    true,
 			Order:       73,
 		},

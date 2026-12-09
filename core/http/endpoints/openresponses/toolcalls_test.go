@@ -18,11 +18,13 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// Tool calls that do not fit the request's tools must not reach the client,
-// whether Go-side parsing found them in the text or llama.cpp's autoparser
-// returned them (it parses the arguments as any JSON when no grammar was
-// built). The case that prompted this: bash called with {"command": ...}
-// where the schema has "script".
+// A call to a declared tool is returned to the client even when its
+// arguments do not fit the schema, so the client refuses it and tells the
+// model; a call to an undeclared tool is dropped. Both hold whether Go-side
+// parsing found the call in the text or llama.cpp's autoparser returned it
+// (it parses the arguments as any JSON when no grammar was built). The case
+// that prompted this: bash called with {"command": ...} where the schema has
+// "script".
 var _ = Describe("Responses tool calls are validated", func() {
 	funcs := functions.Functions{{
 		Name: "bash",
@@ -124,19 +126,63 @@ var _ = Describe("Responses tool calls are validated", func() {
 		return b.String()
 	}
 
+	const unknownCall = `{"name": "python", "arguments": {"script": "ls"}}`
+	const unavailable = "I tried to use a tool that is not available (python). Please try again."
+	toolCall := func(name, args string) []*pb.ChatDelta {
+		return []*pb.ChatDelta{{ToolCalls: []*pb.ToolCallDelta{{Name: name, Arguments: args}}}}
+	}
+	// callArguments returns the arguments of the function_call items.
+	callArguments := func(r *schema.ORResponseResource) []string {
+		var out []string
+		for _, item := range r.Output {
+			if item.Type == "function_call" {
+				out = append(out, item.Arguments)
+			}
+		}
+		return out
+	}
+
 	Context("non-stream", func() {
-		It("answers with the text instead of a parsed call that does not fit", func() {
+		It("returns a parsed call to a declared tool whose arguments do not fit", func() {
 			modelSays(badCall, nil)
 			resp := nonStream(&config.ModelConfig{})
-			Expect(types(resp)).NotTo(ContainElement("function_call"))
-			Expect(messageText(resp)).To(ContainSubstring(`"command"`))
+			Expect(callArguments(resp)).To(ConsistOf(ContainSubstring(`"command"`)))
 		})
 
-		It("answers with the call as text when the autoparser's call does not fit", func() {
+		It("returns the autoparser's call whose arguments do not fit, unchanged", func() {
 			modelSays("", autoparserCall(`{"command":"ls"}`))
 			resp := nonStream(&config.ModelConfig{})
+			Expect(callArguments(resp)).To(Equal([]string{`{"command":"ls"}`}))
+			Expect(messageText(resp)).To(BeEmpty(), "the call is not rendered as text")
+		})
+
+		It("returns arguments that are not JSON as the string they are", func() {
+			modelSays("", autoparserCall("ls -la"))
+			Expect(callArguments(nonStream(&config.ModelConfig{}))).To(Equal([]string{"ls -la"}))
+		})
+
+		It("answers with the model's text for a parsed call to an undeclared tool", func() {
+			modelSays(unknownCall, nil)
+			resp := nonStream(&config.ModelConfig{})
 			Expect(types(resp)).NotTo(ContainElement("function_call"))
-			Expect(messageText(resp)).To(ContainSubstring(`"command"`))
+			Expect(messageText(resp)).To(ContainSubstring(`"python"`))
+		})
+
+		It("says the tool is not available for an autoparser call to an undeclared tool", func() {
+			modelSays("", toolCall("python", `{"script":"ls"}`))
+			resp := nonStream(&config.ModelConfig{})
+			Expect(types(resp)).NotTo(ContainElement("function_call"))
+			Expect(messageText(resp)).To(Equal(unavailable))
+		})
+
+		It("drops only the undeclared call of a mixed set", func() {
+			modelSays("", []*pb.ChatDelta{{ToolCalls: []*pb.ToolCallDelta{
+				{Name: "python", Arguments: `{}`},
+				{Index: 1, Name: "bash", Arguments: `{"command":"ls"}`},
+			}}})
+			resp := nonStream(&config.ModelConfig{})
+			Expect(callArguments(resp)).To(Equal([]string{`{"command":"ls"}`}))
+			Expect(messageText(resp)).To(BeEmpty())
 		})
 
 		It("keeps a call that fits", func() {
@@ -144,8 +190,8 @@ var _ = Describe("Responses tool calls are validated", func() {
 			Expect(types(nonStream(&config.ModelConfig{}))).To(ContainElement("function_call"))
 		})
 
-		It("keeps the old behavior with disable_tool_call_validation", func() {
-			modelSays(badCall, nil)
+		It("returns every call with disable_tool_call_validation", func() {
+			modelSays(unknownCall, nil)
 			cfg := &config.ModelConfig{}
 			cfg.FunctionsConfig.DisableToolCallValidation = true
 			Expect(types(nonStream(cfg))).To(ContainElement("function_call"))
@@ -153,19 +199,33 @@ var _ = Describe("Responses tool calls are validated", func() {
 	})
 
 	Context("stream", func() {
-		It("streams the text instead of a parsed call that does not fit", func() {
+		It("returns a parsed call to a declared tool whose arguments do not fit", func() {
 			modelSays(badCall, nil)
-			resp, text := stream(&config.ModelConfig{})
-			Expect(types(resp)).NotTo(ContainElement("function_call"))
-			Expect(messageText(resp)).To(ContainSubstring(`"command"`))
-			Expect(text).To(ContainSubstring(`"command"`), "the text must arrive as output_text deltas too")
+			resp, _ := stream(&config.ModelConfig{})
+			Expect(callArguments(resp)).To(ConsistOf(ContainSubstring(`"command"`)))
 		})
 
-		It("streams the call as text when the autoparser's call does not fit", func() {
+		It("returns the autoparser's call whose arguments do not fit, once", func() {
 			modelSays("", autoparserCall(`{"command":"ls"}`))
 			resp, text := stream(&config.ModelConfig{})
+			Expect(callArguments(resp)).To(Equal([]string{`{"command":"ls"}`}))
+			Expect(text).To(BeEmpty(), "the call is not rendered as text")
+		})
+
+		It("streams the model's text for a parsed call to an undeclared tool", func() {
+			modelSays(unknownCall, nil)
+			resp, text := stream(&config.ModelConfig{})
 			Expect(types(resp)).NotTo(ContainElement("function_call"))
-			Expect(text).To(ContainSubstring(`"command"`))
+			Expect(messageText(resp)).To(ContainSubstring(`"python"`))
+			Expect(text).To(ContainSubstring(`"python"`), "the text must arrive as output_text deltas too")
+		})
+
+		It("streams a sentence for an autoparser call to an undeclared tool", func() {
+			modelSays("", toolCall("python", `{"script":"ls"}`))
+			resp, text := stream(&config.ModelConfig{})
+			Expect(types(resp)).NotTo(ContainElement("function_call"))
+			Expect(text).To(Equal(unavailable))
+			Expect(messageText(resp)).To(Equal(unavailable))
 		})
 
 		It("emits a call that fits", func() {
@@ -174,8 +234,8 @@ var _ = Describe("Responses tool calls are validated", func() {
 			Expect(types(resp)).To(ContainElement("function_call"))
 		})
 
-		It("keeps the old behavior with disable_tool_call_validation", func() {
-			modelSays(badCall, nil)
+		It("returns every call with disable_tool_call_validation", func() {
+			modelSays(unknownCall, nil)
 			cfg := &config.ModelConfig{}
 			cfg.FunctionsConfig.DisableToolCallValidation = true
 			resp, _ := stream(cfg)
