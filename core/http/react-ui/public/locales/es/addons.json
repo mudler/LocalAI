@@ -881,7 +881,7 @@
       "body": "Este complemento pide definir el usuario y la contraseña de estos registros:",
       "title": "Contraseñas de registros"
     },
-    "addonsTitle": "Complementos",
+    "addonsTitle": "Permitido",
     "approve": {
       "action": "Aprobar y actualizar",
       "body": "La versión {{current}} de {{name}} sigue funcionando. Si apruebas, la nueva versión puede ejecutar estas acciones. Las nuevas están marcadas.",
@@ -925,7 +925,11 @@
       "turnOff": "Desactivar",
       "turnOn": "Activar",
       "typeLabel": "Para confirmar, escribe: {{phrase}}",
-      "withOptional": "Se incluyen las operaciones opcionales."
+      "withOptional": "Se incluyen las operaciones opcionales.",
+      "stateOn": "Activado",
+      "stateOff": "Desactivado",
+      "revokeConfirmTitle": "¿Revocar todas las concesiones generales?",
+      "revokeConfirmBody": "{{names}} pierden el acceso que dio el interruptor general. Las concesiones que hiciste tú y las del despliegue se mantienen. Un complemento que pierde un acceso que necesita se detiene."
     },
     "requiredNotAllowed": "Falta el permiso necesario para estas operaciones: {{ops}}.",
     "existingGrants": "Esta instalación solo usa los permisos existentes. No concede nuevos permisos de acceso al host.",
@@ -960,9 +964,10 @@
       "removed": "Regla quitada.",
       "target": "Se aplica a",
       "title": "Nunca permitir",
-      "willStop": "se detendrá, lo necesita"
+      "willStop": "se detendrá, lo necesita",
+      "addTitle": "Añadir una regla"
     },
-    "emptyBody": "Los complementos que piden acceso al host aparecen aquí tras instalarlos.",
+    "emptyBody": "Esta pestaña muestra lo que puede hacer cada complemento en este servidor. Cuando instalas un complemento que pide acceso al host, aparece aquí con un interruptor para cada acción. Las actualizaciones que piden más esperan aquí tu decisión.",
     "emptyTitle": "No hay ningún complemento instalado",
     "errors": {
       "approval_required": "Este complemento necesita acceso al host. Apruébalo en el cuadro de instalación del navegador.",
@@ -1050,7 +1055,15 @@
       "queuedBody": "Está en cola y se ejecuta en segundo plano.",
       "cancellingTitle": "Cancelando la actualización de {{name}}",
       "failedTitle": "Falló la actualización de {{name}} a {{version}}",
-      "reviewAgain": "Revisar de nuevo"
+      "reviewAgain": "Revisar de nuevo",
+      "adds": "Acceso nuevo que pide:"
+    },
+    "nothingAllowed": "Nada permitido todavía",
+    "allowedCount": "{{allowed}} de {{total}} permitidos",
+    "sections": {
+      "waiting": "Esperan tu decisión",
+      "waitingHint": "Estas actualizaciones piden más acceso que la versión que usas. Nada cambia hasta que apruebes.",
+      "allowedHint": "Lo que puede hacer cada complemento en este servidor. Apaga un interruptor para retirar ese acceso."
     }
   },
   "oauthClient": {

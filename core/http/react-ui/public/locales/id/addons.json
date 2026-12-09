@@ -881,7 +881,7 @@
       "body": "Add-on ini meminta untuk mengatur nama pengguna dan kata sandi untuk registry berikut:",
       "title": "Kata sandi registry"
     },
-    "addonsTitle": "Add-on",
+    "addonsTitle": "Diizinkan",
     "approve": {
       "action": "Setujui dan perbarui",
       "body": "Versi {{current}} dari {{name}} tetap berjalan. Jika Anda setuju, versi baru dapat menjalankan aksi ini. Yang baru ditandai.",
@@ -925,7 +925,11 @@
       "turnOff": "Matikan",
       "turnOn": "Nyalakan",
       "typeLabel": "Untuk mengonfirmasi, ketik: {{phrase}}",
-      "withOptional": "Operasi opsional disertakan."
+      "withOptional": "Operasi opsional disertakan.",
+      "stateOn": "Aktif",
+      "stateOff": "Mati",
+      "revokeConfirmTitle": "Cabut semua izin menyeluruh?",
+      "revokeConfirmBody": "{{names}} kehilangan akses yang diberikan sakelar menyeluruh. Izin yang Anda berikan sendiri dan izin dari deployment tetap ada. Add-on yang kehilangan akses yang diwajibkannya akan berhenti."
     },
     "requiredNotAllowed": "Izin yang diperlukan belum diberikan untuk operasi berikut: {{ops}}.",
     "existingGrants": "Instalasi ini hanya menggunakan izin yang sudah ada. Tidak ada akses host baru yang diberikan.",
@@ -960,9 +964,10 @@
       "removed": "Aturan dihapus.",
       "target": "Berlaku untuk",
       "title": "Jangan pernah izinkan",
-      "willStop": "akan berhenti, membutuhkannya"
+      "willStop": "akan berhenti, membutuhkannya",
+      "addTitle": "Tambah aturan"
     },
-    "emptyBody": "Add-on yang meminta akses host muncul di sini setelah dipasang.",
+    "emptyBody": "Tab ini menampilkan apa yang boleh dilakukan setiap add-on di server ini. Saat Anda memasang add-on yang meminta akses host, add-on itu muncul di sini dengan satu sakelar untuk tiap tindakan. Pembaruan yang meminta lebih banyak menunggu keputusan Anda di sini.",
     "emptyTitle": "Belum ada add-on terpasang",
     "errors": {
       "approval_required": "Add-on ini butuh akses host. Setujui di dialog instalasi di browser.",
@@ -1050,7 +1055,15 @@
       "queuedBody": "Pembaruan ada dalam antrean dan berjalan di latar belakang.",
       "cancellingTitle": "Membatalkan pembaruan {{name}}",
       "failedTitle": "Pembaruan {{name}} ke {{version}} gagal",
-      "reviewAgain": "Tinjau lagi"
+      "reviewAgain": "Tinjau lagi",
+      "adds": "Akses baru yang diminta:"
+    },
+    "nothingAllowed": "Belum ada yang diizinkan",
+    "allowedCount": "{{allowed}} dari {{total}} diizinkan",
+    "sections": {
+      "waiting": "Menunggu keputusan Anda",
+      "waitingHint": "Pembaruan ini meminta akses lebih banyak daripada versi yang Anda jalankan. Tidak ada yang berubah sampai Anda menyetujui.",
+      "allowedHint": "Apa yang boleh dilakukan setiap add-on di server ini. Matikan sakelar untuk mencabut akses itu."
     }
   },
   "oauthClient": {

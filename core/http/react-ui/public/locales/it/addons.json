@@ -881,7 +881,7 @@
       "body": "Questo componente chiede di impostare nome utente e password per questi registri:",
       "title": "Password dei registri"
     },
-    "addonsTitle": "Add-on",
+    "addonsTitle": "Consentito",
     "approve": {
       "action": "Approva e aggiorna",
       "body": "La versione {{current}} di {{name}} continua a funzionare. Se approvi, la nuova versione può eseguire queste azioni. Le nuove sono segnate.",
@@ -925,7 +925,11 @@
       "turnOff": "Spegni",
       "turnOn": "Accendi",
       "typeLabel": "Per confermare, scrivi: {{phrase}}",
-      "withOptional": "Le operazioni facoltative sono incluse."
+      "withOptional": "Le operazioni facoltative sono incluse.",
+      "stateOn": "Attivo",
+      "stateOff": "Spento",
+      "revokeConfirmTitle": "Revocare tutte le concessioni generali?",
+      "revokeConfirmBody": "{{names}} perdono l'accesso dato dall'interruttore generale. Le concessioni date da te e quelle del deployment restano. Un add-on che perde un accesso di cui ha bisogno si ferma."
     },
     "requiredNotAllowed": "Manca il permesso necessario per queste operazioni: {{ops}}.",
     "existingGrants": "Questa installazione usa solo i permessi esistenti. Non concede nuovi accessi all’host.",
@@ -960,9 +964,10 @@
       "removed": "Regola rimossa.",
       "target": "Vale per",
       "title": "Non consentire mai",
-      "willStop": "si fermerà, ne ha bisogno"
+      "willStop": "si fermerà, ne ha bisogno",
+      "addTitle": "Aggiungi una regola"
     },
-    "emptyBody": "Gli add-on che chiedono accesso all'host compaiono qui dopo l'installazione.",
+    "emptyBody": "Questa scheda mostra cosa può fare ogni add-on su questo server. Quando installi un add-on che chiede accesso all'host, compare qui con un interruttore per ogni azione. Gli aggiornamenti che chiedono di più aspettano qui la tua decisione.",
     "emptyTitle": "Nessun add-on installato",
     "errors": {
       "approval_required": "Questo add-on richiede accesso all'host. Approvalo nella finestra di installazione nel browser.",
@@ -1050,7 +1055,15 @@
       "queuedBody": "È in coda e va avanti in background.",
       "cancellingTitle": "Annullamento dell'aggiornamento di {{name}}",
       "failedTitle": "L'aggiornamento di {{name}} alla {{version}} non è riuscito",
-      "reviewAgain": "Controlla di nuovo"
+      "reviewAgain": "Controlla di nuovo",
+      "adds": "Nuovo accesso richiesto:"
+    },
+    "nothingAllowed": "Nulla di consentito per ora",
+    "allowedCount": "{{allowed}} di {{total}} consentiti",
+    "sections": {
+      "waiting": "In attesa di te",
+      "waitingHint": "Questi aggiornamenti chiedono più accesso della versione che usi. Non cambia nulla finché non approvi.",
+      "allowedHint": "Cosa può fare ogni add-on su questo server. Spegni un interruttore per ritirare quell'accesso."
     }
   },
   "oauthClient": {

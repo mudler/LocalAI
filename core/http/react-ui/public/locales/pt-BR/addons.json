@@ -881,7 +881,7 @@
       "body": "Este complemento pede para definir o usuário e a senha destes registros:",
       "title": "Senhas de registros"
     },
-    "addonsTitle": "Add-ons",
+    "addonsTitle": "Permitido",
     "approve": {
       "action": "Aprovar e atualizar",
       "body": "A versão {{current}} de {{name}} continua rodando. Se você aprovar, a nova versão pode executar estas ações. As novas estão marcadas.",
@@ -925,7 +925,11 @@
       "turnOff": "Desligar",
       "turnOn": "Ligar",
       "typeLabel": "Para confirmar, digite: {{phrase}}",
-      "withOptional": "As operações opcionais estão incluídas."
+      "withOptional": "As operações opcionais estão incluídas.",
+      "stateOn": "Ligado",
+      "stateOff": "Desligado",
+      "revokeConfirmTitle": "Revogar todas as concessões gerais?",
+      "revokeConfirmBody": "{{names}} perdem o acesso dado pelo interruptor geral. As concessões que você fez e as do deployment permanecem. Um add-on que perde um acesso de que precisa é parado."
     },
     "requiredNotAllowed": "Falta a permissão necessária para estas operações: {{ops}}.",
     "existingGrants": "Esta instalação usa apenas as permissões existentes. Nenhum novo acesso ao host será concedido.",
@@ -960,9 +964,10 @@
       "removed": "Regra removida.",
       "target": "Vale para",
       "title": "Nunca permitir",
-      "willStop": "vai parar, precisa disto"
+      "willStop": "vai parar, precisa disto",
+      "addTitle": "Adicionar uma regra"
     },
-    "emptyBody": "Os add-ons que pedem acesso ao host aparecem aqui depois de instalados.",
+    "emptyBody": "Esta aba mostra o que cada add-on pode fazer neste servidor. Quando você instala um add-on que pede acesso ao host, ele aparece aqui com um interruptor para cada ação. Atualizações que pedem mais esperam aqui a sua decisão.",
     "emptyTitle": "Nenhum add-on instalado",
     "errors": {
       "approval_required": "Este add-on precisa de acesso ao host. Aprove na janela de instalação do navegador.",
@@ -1050,7 +1055,15 @@
       "queuedBody": "Ela está na fila e roda em segundo plano.",
       "cancellingTitle": "Cancelando a atualização de {{name}}",
       "failedTitle": "A atualização de {{name}} para {{version}} falhou",
-      "reviewAgain": "Revisar de novo"
+      "reviewAgain": "Revisar de novo",
+      "adds": "Novo acesso que ele pede:"
+    },
+    "nothingAllowed": "Nada permitido ainda",
+    "allowedCount": "{{allowed}} de {{total}} permitidos",
+    "sections": {
+      "waiting": "Aguardando você",
+      "waitingHint": "Estas atualizações pedem mais acesso do que a versão que você usa. Nada muda até você aprovar.",
+      "allowedHint": "O que cada add-on pode fazer neste servidor. Desligue um interruptor para retirar esse acesso."
     }
   },
   "oauthClient": {

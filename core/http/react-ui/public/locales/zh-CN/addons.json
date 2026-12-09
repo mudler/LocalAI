@@ -881,7 +881,7 @@
       "body": "此插件请求为以下镜像仓库设置用户名和密码：",
       "title": "镜像仓库密码"
     },
-    "addonsTitle": "插件",
+    "addonsTitle": "已允许",
     "approve": {
       "action": "批准并更新",
       "body": "{{name}} 的 {{current}} 版本继续运行。批准后，新版本可以运行这些操作。新增项已标出。",
@@ -925,7 +925,11 @@
       "turnOff": "关闭",
       "turnOn": "开启",
       "typeLabel": "要确认，请输入：{{phrase}}",
-      "withOptional": "包含可选操作。"
+      "withOptional": "包含可选操作。",
+      "stateOn": "开",
+      "stateOff": "关",
+      "revokeConfirmTitle": "撤销所有全面批准？",
+      "revokeConfirmBody": "{{names}} 将失去全面批准开关授予的访问权限。你自己授予的权限和部署设置的权限会保留。失去必需访问权限的插件会停止。"
     },
     "requiredNotAllowed": "尚未授予以下必需操作的权限：{{ops}}。",
     "existingGrants": "此次安装仅使用现有权限，不会授予新的主机访问权限。",
@@ -960,9 +964,10 @@
       "removed": "已移除规则。",
       "target": "适用于",
       "title": "始终禁止",
-      "willStop": "将停止，它需要此项"
+      "willStop": "将停止，它需要此项",
+      "addTitle": "添加规则"
     },
-    "emptyBody": "请求主机访问的插件在安装后会显示在这里。",
+    "emptyBody": "此标签页显示每个插件在此服务器上可以做什么。安装请求主机访问的插件后，它会出现在这里，每个操作都有一个开关。请求更多权限的更新会在这里等待你的决定。",
     "emptyTitle": "尚未安装插件",
     "errors": {
       "approval_required": "此插件需要主机访问。请在浏览器的安装对话框中批准。",
@@ -1050,7 +1055,15 @@
       "reviewAgain": "重新查看",
       "reviewNamed": "查看并批准 {{name}} 的主机访问",
       "title": "{{name}} {{version}} 等待你的批准",
-      "updatingTitle": "正在将 {{name}} 更新到 {{version}}"
+      "updatingTitle": "正在将 {{name}} 更新到 {{version}}",
+      "adds": "它新请求的访问权限："
+    },
+    "nothingAllowed": "尚未允许任何操作",
+    "allowedCount": "已允许 {{allowed}} / {{total}}",
+    "sections": {
+      "waiting": "等待你处理",
+      "waitingHint": "这些更新请求的访问权限比你正在运行的版本更多。在你批准之前不会有任何变化。",
+      "allowedHint": "每个插件在此服务器上可以做什么。关闭开关即可收回该访问权限。"
     }
   },
   "oauthClient": {

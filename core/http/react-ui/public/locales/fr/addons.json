@@ -885,7 +885,7 @@
       "body": "Ce module demande à définir le nom d’utilisateur et le mot de passe de ces registres :",
       "title": "Mots de passe de registres"
     },
-    "addonsTitle": "Modules",
+    "addonsTitle": "Autorisé",
     "approve": {
       "action": "Approuver et mettre à jour",
       "body": "La version {{current}} de {{name}} continue de tourner. Si vous approuvez, la nouvelle version peut exécuter ces actions. Les nouvelles sont signalées.",
@@ -929,7 +929,11 @@
       "turnOff": "Désactiver",
       "turnOn": "Activer",
       "typeLabel": "Pour confirmer, saisissez : {{phrase}}",
-      "withOptional": "Les opérations facultatives sont incluses."
+      "withOptional": "Les opérations facultatives sont incluses.",
+      "stateOn": "Activé",
+      "stateOff": "Désactivé",
+      "revokeConfirmTitle": "Révoquer toutes les autorisations globales ?",
+      "revokeConfirmBody": "{{names}} perdent l'accès donné par l'interrupteur global. Les autorisations que vous avez données vous-même et celles du déploiement restent. Un module qui perd un accès dont il a besoin s'arrête."
     },
     "requiredNotAllowed": "Les autorisations nécessaires manquent pour ces opérations : {{ops}}.",
     "existingGrants": "Cette installation utilise uniquement les autorisations existantes. Elle n’accorde aucun nouvel accès à l’hôte.",
@@ -964,9 +968,10 @@
       "removed": "Règle retirée.",
       "target": "S'applique à",
       "title": "Ne jamais autoriser",
-      "willStop": "s'arrêtera, il en a besoin"
+      "willStop": "s'arrêtera, il en a besoin",
+      "addTitle": "Ajouter une règle"
     },
-    "emptyBody": "Les modules qui demandent un accès à l'hôte apparaissent ici après leur installation.",
+    "emptyBody": "Cet onglet montre ce que chaque module peut faire sur ce serveur. Quand vous installez un module qui demande un accès à l'hôte, il apparaît ici avec un interrupteur par action. Les mises à jour qui demandent plus attendent ici votre décision.",
     "emptyTitle": "Aucun module installé",
     "errors": {
       "approval_required": "Ce module a besoin d'un accès à l'hôte. Approuvez-le dans la fenêtre d'installation du navigateur.",
@@ -1054,7 +1059,15 @@
       "queuedBody": "Elle est en file d'attente et s'exécute en arrière-plan.",
       "cancellingTitle": "Annulation de la mise à jour de {{name}}",
       "failedTitle": "La mise à jour de {{name}} vers {{version}} a échoué",
-      "reviewAgain": "Examiner à nouveau"
+      "reviewAgain": "Examiner à nouveau",
+      "adds": "Nouvel accès demandé :"
+    },
+    "nothingAllowed": "Rien d'autorisé pour l'instant",
+    "allowedCount": "{{allowed}} sur {{total}} autorisés",
+    "sections": {
+      "waiting": "En attente de votre décision",
+      "waitingHint": "Ces mises à jour demandent plus d'accès que la version que vous utilisez. Rien ne change tant que vous n'approuvez pas.",
+      "allowedHint": "Ce que chaque module peut faire sur ce serveur. Désactivez un interrupteur pour retirer cet accès."
     }
   },
   "oauthClient": {

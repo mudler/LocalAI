@@ -881,7 +881,7 @@
       "body": "Dieses Add-on möchte Benutzername und Passwort für diese Registrys festlegen:",
       "title": "Registry-Passwörter"
     },
-    "addonsTitle": "Add-ons",
+    "addonsTitle": "Erlaubt",
     "approve": {
       "action": "Freigeben und aktualisieren",
       "body": "Version {{current}} von {{name}} läuft weiter. Gibst du frei, darf die neue Version diese Aktionen ausführen. Neue sind markiert.",
@@ -925,7 +925,11 @@
       "turnOff": "Ausschalten",
       "turnOn": "Einschalten",
       "typeLabel": "Zur Bestätigung tippe: {{phrase}}",
-      "withOptional": "Optionale Operationen sind eingeschlossen."
+      "withOptional": "Optionale Operationen sind eingeschlossen.",
+      "stateOn": "An",
+      "stateOff": "Aus",
+      "revokeConfirmTitle": "Alle Pauschalfreigaben widerrufen?",
+      "revokeConfirmBody": "{{names}} verlieren den Zugriff, den der Pauschalschalter gegeben hat. Freigaben, die du selbst erteilt hast, und Freigaben der Bereitstellung bleiben. Ein Add-on, das Zugriff verliert, den es braucht, wird angehalten."
     },
     "requiredNotAllowed": "Für diese erforderlichen Aktionen fehlt die Berechtigung: {{ops}}.",
     "existingGrants": "Diese Installation nutzt nur bestehende Berechtigungen und gewährt keinen neuen Host-Zugriff.",
@@ -960,9 +964,10 @@
       "removed": "Regel entfernt.",
       "target": "Gilt für",
       "title": "Nie erlauben",
-      "willStop": "hält an, es braucht dies"
+      "willStop": "hält an, es braucht dies",
+      "addTitle": "Regel hinzufügen"
     },
-    "emptyBody": "Add-ons, die Host-Zugriff anfordern, erscheinen hier nach der Installation.",
+    "emptyBody": "Dieser Tab zeigt, was jedes Add-on auf diesem Server tun darf. Wenn du ein Add-on installierst, das Host-Zugriff anfordert, erscheint es hier mit einem Schalter für jede Aktion. Updates, die mehr verlangen, warten hier auf deine Entscheidung.",
     "emptyTitle": "Kein Add-on installiert",
     "errors": {
       "approval_required": "Dieses Add-on braucht Host-Zugriff. Gib ihn im Installationsdialog im Browser frei.",
@@ -1050,7 +1055,15 @@
       "queuedBody": "Es steht in der Warteschlange und läuft im Hintergrund.",
       "cancellingTitle": "Die Aktualisierung von {{name}} wird abgebrochen",
       "failedTitle": "Die Aktualisierung von {{name}} auf {{version}} ist fehlgeschlagen",
-      "reviewAgain": "Erneut prüfen"
+      "reviewAgain": "Erneut prüfen",
+      "adds": "Neuer Zugriff, den es verlangt:"
+    },
+    "nothingAllowed": "Noch nichts erlaubt",
+    "allowedCount": "{{allowed}} von {{total}} erlaubt",
+    "sections": {
+      "waiting": "Wartet auf dich",
+      "waitingHint": "Diese Updates verlangen mehr Zugriff als die Version, die du nutzt. Nichts ändert sich, bis du zustimmst.",
+      "allowedHint": "Was jedes Add-on auf diesem Server tun darf. Schalte einen Schalter aus, um den Zugriff zurückzunehmen."
     }
   },
   "oauthClient": {

@@ -881,7 +881,7 @@
       "body": "이 애드온은 다음 레지스트리의 사용자 이름과 비밀번호를 설정하려고 합니다:",
       "title": "레지스트리 비밀번호"
     },
-    "addonsTitle": "애드온",
+    "addonsTitle": "허용됨",
     "approve": {
       "action": "승인 후 업데이트",
       "body": "{{name}} {{current}} 버전은 계속 실행됩니다. 승인하면 새 버전이 이 작업을 실행할 수 있습니다. 새 항목은 표시됩니다.",
@@ -925,7 +925,11 @@
       "turnOff": "끄기",
       "turnOn": "켜기",
       "typeLabel": "확인하려면 다음을 입력하세요: {{phrase}}",
-      "withOptional": "선택 작업도 포함됩니다."
+      "withOptional": "선택 작업도 포함됩니다.",
+      "stateOn": "켜짐",
+      "stateOff": "꺼짐",
+      "revokeConfirmTitle": "모든 일괄 승인 권한을 회수할까요?",
+      "revokeConfirmBody": "{{names}}은(는) 일괄 승인 스위치가 준 접근을 잃습니다. 직접 부여한 권한과 배포 설정의 권한은 유지됩니다. 필수 접근을 잃은 애드온은 중지됩니다."
     },
     "requiredNotAllowed": "필수 호스트 작업에 대한 권한이 없습니다: {{ops}}.",
     "existingGrants": "이 설치에서는 기존 권한만 사용합니다. 새 호스트 접근 권한은 부여되지 않습니다.",
@@ -960,9 +964,10 @@
       "removed": "규칙을 제거했습니다.",
       "target": "적용 대상",
       "title": "허용 안 함",
-      "willStop": "중지됨, 이 작업이 필요함"
+      "willStop": "중지됨, 이 작업이 필요함",
+      "addTitle": "규칙 추가"
     },
-    "emptyBody": "호스트 접근을 요청하는 애드온은 설치 후 여기에 표시됩니다.",
+    "emptyBody": "이 탭은 각 애드온이 이 서버에서 할 수 있는 일을 보여 줍니다. 호스트 접근을 요청하는 애드온을 설치하면 동작마다 스위치가 있는 상태로 여기에 나타납니다. 더 많은 권한을 요청하는 업데이트는 여기서 결정을 기다립니다.",
     "emptyTitle": "설치된 애드온이 없습니다",
     "errors": {
       "approval_required": "이 애드온에는 호스트 접근이 필요합니다. 브라우저의 설치 대화 상자에서 승인하세요.",
@@ -1050,7 +1055,15 @@
       "queuedBody": "대기열에 있으며 백그라운드에서 실행됩니다.",
       "cancellingTitle": "{{name}} 업데이트를 취소하는 중",
       "failedTitle": "{{name}}을(를) {{version}}(으)로 업데이트하지 못했습니다",
-      "reviewAgain": "다시 검토"
+      "reviewAgain": "다시 검토",
+      "adds": "새로 요청하는 접근:"
+    },
+    "nothingAllowed": "아직 허용된 항목 없음",
+    "allowedCount": "{{total}}개 중 {{allowed}}개 허용",
+    "sections": {
+      "waiting": "결정 대기 중",
+      "waitingHint": "이 업데이트는 현재 사용 중인 버전보다 더 많은 접근을 요청합니다. 승인하기 전까지는 아무것도 바뀌지 않습니다.",
+      "allowedHint": "각 애드온이 이 서버에서 할 수 있는 일입니다. 스위치를 끄면 해당 접근을 회수합니다."
     }
   },
   "oauthClient": {

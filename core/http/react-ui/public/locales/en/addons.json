@@ -881,7 +881,7 @@
       "body": "This add-on asks to set the user name and password for these registries:",
       "title": "Registry passwords"
     },
-    "addonsTitle": "Add-ons",
+    "addonsTitle": "Allowed",
     "approve": {
       "action": "Approve and update",
       "body": "Version {{current}} of {{name}} keeps running. If you approve, the new version can run these actions. New ones are marked.",
@@ -925,7 +925,11 @@
       "turnOff": "Turn off",
       "turnOn": "Turn on",
       "typeLabel": "To confirm, type: {{phrase}}",
-      "withOptional": "Optional operations are included."
+      "withOptional": "Optional operations are included.",
+      "stateOn": "On",
+      "stateOff": "Off",
+      "revokeConfirmTitle": "Revoke all blanket grants?",
+      "revokeConfirmBody": "{{names}} lose the access the blanket switch gave them. Grants you made yourself and grants of the deployment stay. An add-on that loses access it requires stops."
     },
     "requiredNotAllowed": "Required host access has not been granted: {{ops}}.",
     "existingGrants": "This install uses existing grants only. It will not grant any new host access.",
@@ -960,9 +964,10 @@
       "removed": "Rule removed.",
       "target": "Applies to",
       "title": "Never allow",
-      "willStop": "will stop, it needs this"
+      "willStop": "will stop, it needs this",
+      "addTitle": "Add a rule"
     },
-    "emptyBody": "Add-ons that ask for host access appear here after you install them.",
+    "emptyBody": "This tab shows what each add-on may do on this server. When you install an add-on that asks for host access, it appears here with a switch for each action. Updates that ask for more wait here for your decision.",
     "emptyTitle": "No add-on is installed",
     "errors": {
       "approval_required": "This add-on needs host access. Approve it in the install dialog in the browser.",
@@ -1050,7 +1055,15 @@
       "reviewAgain": "Review again",
       "reviewNamed": "Review and approve the host access of {{name}}",
       "title": "{{name}} {{version}} waits for your approval",
-      "updatingTitle": "Updating {{name}} to {{version}}"
+      "updatingTitle": "Updating {{name}} to {{version}}",
+      "adds": "New access it asks for:"
+    },
+    "nothingAllowed": "Nothing allowed yet",
+    "allowedCount": "{{allowed}} of {{total}} allowed",
+    "sections": {
+      "waiting": "Waiting for you",
+      "waitingHint": "These updates ask for more access than the version you run. Nothing changes until you approve.",
+      "allowedHint": "What each add-on may do on this server. Turn a switch off to take that access back."
     }
   },
   "oauthClient": {

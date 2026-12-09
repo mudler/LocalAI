@@ -881,7 +881,7 @@
       "body": "Bu eklenti şu kayıt depoları için kullanıcı adı ve parola belirlemek istiyor:",
       "title": "Kayıt deposu parolaları"
     },
-    "addonsTitle": "Eklentiler",
+    "addonsTitle": "İzin verilenler",
     "approve": {
       "action": "Onayla ve güncelle",
       "body": "{{name}} eklentisinin {{current}} sürümü çalışmaya devam eder. Onaylarsan yeni sürüm bu işlemleri çalıştırabilir. Yeni olanlar işaretlidir.",
@@ -925,7 +925,11 @@
       "turnOff": "Kapat",
       "turnOn": "Aç",
       "typeLabel": "Onaylamak için şunu yaz: {{phrase}}",
-      "withOptional": "İsteğe bağlı işlemler dahil."
+      "withOptional": "İsteğe bağlı işlemler dahil.",
+      "stateOn": "Açık",
+      "stateOff": "Kapalı",
+      "revokeConfirmTitle": "Tüm genel onaylar geri alınsın mı?",
+      "revokeConfirmBody": "{{names}}, genel onay anahtarının verdiği erişimi kaybeder. Sizin verdiğiniz onaylar ve dağıtımın onayları kalır. Gerek duyduğu erişimi kaybeden bir eklenti durur."
     },
     "requiredNotAllowed": "Şu işlemler için gerekli izin verilmemiş: {{ops}}.",
     "existingGrants": "Bu kurulum yalnızca mevcut izinleri kullanır. Yeni ana makine erişimi vermez.",
@@ -960,9 +964,10 @@
       "removed": "Kural kaldırıldı.",
       "target": "Uygulandığı yer",
       "title": "Asla izin verme",
-      "willStop": "duracak, buna ihtiyacı var"
+      "willStop": "duracak, buna ihtiyacı var",
+      "addTitle": "Kural ekle"
     },
-    "emptyBody": "Ana makine erişimi isteyen eklentiler, kurduktan sonra burada görünür.",
+    "emptyBody": "Bu sekme, her eklentinin bu sunucuda neler yapabileceğini gösterir. Ana makine erişimi isteyen bir eklenti kurduğunuzda, her eylem için bir anahtarla burada görünür. Daha fazlasını isteyen güncellemeler kararınızı burada bekler.",
     "emptyTitle": "Kurulu eklenti yok",
     "errors": {
       "approval_required": "Bu eklenti ana makine erişimi gerektiriyor. Tarayıcıdaki kurulum penceresinde onayla.",
@@ -1050,7 +1055,15 @@
       "reviewAgain": "Yeniden incele",
       "reviewNamed": "{{name}} için ana makine erişimini incele ve onayla",
       "title": "{{name}} {{version}} onayını bekliyor",
-      "updatingTitle": "{{name}}, {{version}} sürümüne güncelleniyor"
+      "updatingTitle": "{{name}}, {{version}} sürümüne güncelleniyor",
+      "adds": "İstediği yeni erişim:"
+    },
+    "nothingAllowed": "Henüz izin verilen bir şey yok",
+    "allowedCount": "{{allowed}} / {{total}} izinli",
+    "sections": {
+      "waiting": "Kararınızı bekliyor",
+      "waitingHint": "Bu güncellemeler, kullandığınız sürümden daha fazla erişim istiyor. Siz onaylayana kadar hiçbir şey değişmez.",
+      "allowedHint": "Her eklentinin bu sunucuda neler yapabileceği. Erişimi geri almak için bir anahtarı kapatın."
     }
   },
   "oauthClient": {
