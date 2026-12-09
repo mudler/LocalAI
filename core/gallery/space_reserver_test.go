@@ -104,3 +104,27 @@ var _ = Describe("InstallModel space reserver", func() {
 var timeZero time.Time
 
 func byteReader(b []byte) io.ReadSeeker { return bytes.NewReader(b) }
+
+// limitError stands for the typed error of the storage reclaim.
+type limitError struct{ category string }
+
+func (e *limitError) Error() string { return "storage limit of " + e.category + " not met" }
+
+var _ = Describe("InstallModel with a typed reserver error", func() {
+	It("keeps the type and the words of the error", func() {
+		modelsPath := GinkgoT().TempDir()
+		state, err := system.GetSystemState(system.WithModelPath(modelsPath))
+		Expect(err).ToNot(HaveOccurred())
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.ServeContent(w, r, "w.bin", timeZero, byteReader(make([]byte, 4096)))
+		}))
+		defer srv.Close()
+		cfg := gallery.ModelConfig{Name: "m", Files: []gallery.File{{Filename: "m/w.bin", URI: srv.URL + "/w.bin"}}}
+
+		_, err = gallery.InstallModel(context.Background(), state, "m", &cfg, nil, nil, false,
+			gallery.WithSpaceReserver(func(context.Context, int64) error { return &limitError{category: "models"} }))
+		var le *limitError
+		Expect(errors.As(err, &le)).To(BeTrue())
+		Expect(err.Error()).To(ContainSubstring("storage limit of models"))
+	})
+})

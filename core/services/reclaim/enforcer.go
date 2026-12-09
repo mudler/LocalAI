@@ -37,7 +37,8 @@ type StorageLimitError struct {
 	// Needed is the size of the write that triggered the check, in bytes.
 	// It is 0 for a check made by the timer.
 	Needed int64
-	// LimitKind names the limit that cannot be met: "max_size" or "min_free".
+	// LimitKind names the limit that cannot be met: "max_size", "min_free",
+	// or "disk_total" when the write is larger than the whole disk.
 	LimitKind string
 	// Limit is that limit in bytes: the cap, or the free space to keep.
 	Limit int64
@@ -217,6 +218,14 @@ func (e *Enforcer) plan(ctx context.Context, c Collector, incoming int64) (Repor
 	} else if limits.MinFree.IsSet() {
 		return Report{}, fmt.Errorf("read disk space of %s: %w", c.DiskPath(), err)
 	}
+	// A write that is larger than the cap, or than the whole disk, can never
+	// fit, however much is deleted. Say so without planning, so that nothing
+	// is deleted for it.
+	if kind, limit := neverFits(incoming, limits, rep.DiskTotal); kind != "" {
+		rep.Plan = Plan{Sufficient: false, Shortfall: subSat(incoming, limit)}
+		rep.LimitKind, rep.Limit = kind, limit
+		return rep, nil
+	}
 	rep.Plan, err = BuildPlan(Input{
 		Items: items, Policy: policy, Limits: limits, Used: rep.Used,
 		DiskFree: rep.DiskFree, DiskTotal: rep.DiskTotal, Incoming: incoming, Now: e.now(),
@@ -228,6 +237,21 @@ func (e *Enforcer) plan(ctx context.Context, c Collector, incoming int64) (Repor
 		rep.LimitKind, rep.Limit = unmetLimit(rep)
 	}
 	return rep, nil
+}
+
+// neverFits tells which limit a write of incoming bytes exceeds on its own: the
+// cap of the category, or the size of the disk. It returns "" when the write
+// may fit.
+func neverFits(incoming int64, l Limits, diskTotal int64) (string, int64) {
+	switch {
+	case incoming <= 0:
+		return "", 0
+	case l.MaxSize > 0 && incoming > l.MaxSize:
+		return "max_size", l.MaxSize
+	case diskTotal > 0 && incoming > diskTotal:
+		return "disk_total", diskTotal
+	}
+	return "", 0
 }
 
 // unmetLimit tells which limit a plan that is not sufficient fails on.

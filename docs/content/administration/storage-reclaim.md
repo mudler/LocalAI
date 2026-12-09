@@ -128,6 +128,8 @@ The check runs before the files of an install download, and only when the `model
 
 When the check runs, LocalAI asks the sources for the size of the files that are not on disk yet and makes room for them in the `models` category, so a download does not fill the disk first and fail later.
 
+A size that can never fit fails at once. If the files are larger than the `max_size` of the category, or larger than the whole disk, the install stops with a storage limit error (`limit_kind` is `max_size` or `disk_total`) and nothing is deleted, because no deletion could make room. A size that is not a real size (above about 2 exabytes) is refused in the same way.
+
 If the limits cannot be met, the install stops before it downloads anything and reports a storage limit error that gives the limit and the missing bytes. If no source reports a size, the check is skipped, and the next background check frees the space.
 
 Models that are installed through an artifact, such as a Hugging Face repository that the model YAML names, are not checked before the download. The background check covers them.
@@ -188,7 +190,7 @@ The `507` body names what failed:
            "shortfall_bytes": 12000000000}}
 ```
 
-`needed` is the size of the write that triggered the check (0 for a manual run or a background check), `limit` is the cap or the free space to keep, and `shortfall_bytes` is what would still be missing after deleting everything that is not protected.
+`limit_kind` is `max_size`, `min_free` or `disk_total`. `needed` is the size of the write that triggered the check (0 for a manual run or a background check), `limit` is the cap or the free space to keep, and `shortfall_bytes` is what would still be missing after deleting everything that is not protected.
 
 LocalAI deletes nothing when the plan is not sufficient, because a partial delete would remove models and still not free the space that is needed. The background check logs a warning for each round in which a limit cannot be met.
 

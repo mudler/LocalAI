@@ -36,7 +36,7 @@ type StorageLimitDetail struct {
 	Needed int64 `json:"needed"`
 	// Limit is the limit that cannot be met, in bytes.
 	Limit int64 `json:"limit"`
-	// LimitKind is max_size or min_free.
+	// LimitKind is max_size, min_free or disk_total.
 	LimitKind string `json:"limit_kind"`
 	// ShortfallBytes is what would still be missing after deleting
 	// everything that is not protected.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -144,6 +145,39 @@ var _ = Describe("Enforcer", func() {
 		rep, err := enf.Plan(ctx, reclaim.CategoryModels, 0)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(rep.Used).To(Equal(int64(50))) // 10 + 10 + 30, not 10 + 10 + 60
+	})
+
+	Describe("a write that can never fit", func() {
+		It("fails at once when it is larger than the cap, and deletes nothing", func() {
+			res, err := enf.Reclaim(ctx, reclaim.CategoryModels, 101)
+			var le *reclaim.StorageLimitError
+			Expect(errors.As(err, &le)).To(BeTrue())
+			Expect(le.LimitKind).To(Equal("max_size"))
+			Expect(le.Limit).To(Equal(int64(100)))
+			Expect(le.Needed).To(Equal(int64(101)))
+			Expect(le.Shortfall).To(Equal(int64(1)))
+			Expect(le.Error()).To(ContainSubstring("storage limit of models"))
+			Expect(res.Plan.Evict).To(BeEmpty())
+			Expect(col.deletedIDs()).To(BeEmpty())
+		})
+
+		It("fails at once when it is larger than the disk, and deletes nothing", func() {
+			// The cap is above the disk size, so only the disk can refuse.
+			src.set(reclaim.CategoryModels, reclaim.Settings{Enabled: true, MaxSize: "50000", MinFree: "0"})
+			_, err := enf.Reclaim(ctx, reclaim.CategoryModels, 10001) // the disk has 10000
+			var le *reclaim.StorageLimitError
+			Expect(errors.As(err, &le)).To(BeTrue())
+			Expect(le.LimitKind).To(Equal("disk_total"))
+			Expect(le.Limit).To(Equal(int64(10000)))
+			Expect(col.deletedIDs()).To(BeEmpty())
+		})
+
+		It("does not wrap around for a size near the largest number", func() {
+			_, err := enf.Reclaim(ctx, reclaim.CategoryModels, math.MaxInt64)
+			var le *reclaim.StorageLimitError
+			Expect(errors.As(err, &le)).To(BeTrue())
+			Expect(col.deletedIDs()).To(BeEmpty())
+		})
 	})
 
 	It("plans what the planner plans and deletes nothing", func() {

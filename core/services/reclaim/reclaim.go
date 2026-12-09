@@ -3,6 +3,7 @@ package reclaim
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -195,6 +196,39 @@ func (p Plan) IDs() []string {
 	return ids
 }
 
+// MaxIncoming is the largest write BuildPlan accepts. A size above it is
+// not a real size, and a sum with it could wrap around.
+const MaxIncoming = math.MaxInt64 / 4
+
+// addSat adds two non-negative numbers and stops at the largest int64 instead
+// of wrapping around.
+func addSat(a, b int64) int64 {
+	if a > math.MaxInt64-b {
+		return math.MaxInt64
+	}
+	return a + b
+}
+
+// missing returns how much is needed to get from have, which may be negative,
+// to want, which is not.
+func missing(want, have int64) int64 {
+	switch {
+	case have >= want:
+		return 0
+	case have < 0 && want > math.MaxInt64+have:
+		return math.MaxInt64
+	}
+	return want - have
+}
+
+// subSat subtracts b from a and stops at 0.
+func subSat(a, b int64) int64 {
+	if b >= a {
+		return 0
+	}
+	return a - b
+}
+
 // ErrZeroLastUsed is returned for an item with no LastUsed time.
 var ErrZeroLastUsed = errors.New("item has no last-used time")
 
@@ -218,7 +252,10 @@ func BuildPlan(in Input) (Plan, error) {
 			return Plan{}, fmt.Errorf("duplicate item ID %q", it.ID)
 		}
 		seen[it.ID] = struct{}{}
-		sum += it.Size
+		sum = addSat(sum, it.Size)
+	}
+	if in.Incoming > MaxIncoming {
+		return Plan{}, fmt.Errorf("incoming bytes %d are out of range: at most %d", in.Incoming, int64(MaxIncoming))
 	}
 	if in.Incoming < 0 || in.Limits.MaxSize < 0 || in.Limits.TTL < 0 || in.Limits.MinFree.Bytes < 0 ||
 		in.Limits.MinFree.Percent < 0 || in.Limits.MinFree.Percent > 100 {
@@ -255,7 +292,7 @@ func BuildPlan(in Input) (Plan, error) {
 		}
 		if in.Limits.TTL > 0 && now.Sub(it.LastUsed) > in.Limits.TTL {
 			plan.Evict = append(plan.Evict, Eviction{Item: it, Reason: ReasonTTL})
-			plan.BytesFreed += it.Size
+			plan.BytesFreed = addSat(plan.BytesFreed, it.Size)
 			continue
 		}
 		rest = append(rest, it)
@@ -266,13 +303,20 @@ func BuildPlan(in Input) (Plan, error) {
 		if in.Limits.MaxSize <= 0 {
 			return 0
 		}
-		return max(used+in.Incoming-plan.BytesFreed-in.Limits.MaxSize, 0)
+		return subSat(subSat(addSat(used, in.Incoming), plan.BytesFreed), in.Limits.MaxSize)
 	}
 	freeMissing := func() int64 {
 		if requiredFree <= 0 {
 			return 0
 		}
-		return max(requiredFree-(in.DiskFree-in.Incoming+plan.BytesFreed), 0)
+		// The free space left after the write may be below zero.
+		avail := in.DiskFree - in.Incoming
+		if avail > 0 {
+			avail = addSat(avail, plan.BytesFreed)
+		} else {
+			avail += plan.BytesFreed // at most MaxInt64 above a negative number
+		}
+		return missing(requiredFree, avail)
 	}
 
 	for _, it := range rest {
@@ -285,7 +329,7 @@ func BuildPlan(in Input) (Plan, error) {
 			return plan, nil
 		}
 		plan.Evict = append(plan.Evict, Eviction{Item: it, Reason: reason})
-		plan.BytesFreed += it.Size
+		plan.BytesFreed = addSat(plan.BytesFreed, it.Size)
 	}
 	plan.Shortfall = max(capMissing(), freeMissing())
 	plan.Sufficient = plan.Shortfall == 0

@@ -1,6 +1,7 @@
 package reclaim_test
 
 import (
+	"math"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -258,6 +259,23 @@ var _ = Describe("BuildPlan", func() {
 		})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(p.IDs()).To(Equal([]string{"old"}))
+	})
+
+	It("does not wrap around when the sizes are near the largest number", func() {
+		p, err := reclaim.BuildPlan(reclaim.Input{
+			Items:  []reclaim.Item{item("a", math.MaxInt64, 3), item("b", math.MaxInt64, 2)},
+			Limits: reclaim.Limits{MaxSize: 10}, Used: -1, Now: now,
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(p.BytesFreed).To(Equal(int64(math.MaxInt64)))
+		Expect(p.Shortfall).To(BeNumerically(">=", 0))
+		Expect(p.IDs()).To(HaveLen(len(p.Evict)))
+		Expect(p.BytesFreed).To(BeNumerically(">", 0))
+	})
+
+	It("refuses an incoming size that is out of range", func() {
+		_, err := reclaim.BuildPlan(reclaim.Input{Limits: reclaim.Limits{MaxSize: 10}, Incoming: math.MaxInt64, Now: now})
+		Expect(err).To(MatchError(ContainSubstring("out of range")))
 	})
 
 	It("does not depend on the order of the input", func() {
