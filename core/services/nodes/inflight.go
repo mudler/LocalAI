@@ -65,6 +65,10 @@ func (c *InFlightTrackingClient) Unwrap() grpc.Backend {
 	return backend
 }
 
+// IsRemoteNode says that the backend of this client runs on a worker node. See
+// grpc.RemoteNodeBackend.
+func (c *InFlightTrackingClient) IsRemoteNode() bool { return true }
+
 // OnFirstComplete registers a callback that fires once after the first tracked
 // inference call completes. This is used to release the initial in-flight
 // reservation (set during model load) after the triggering request finishes,

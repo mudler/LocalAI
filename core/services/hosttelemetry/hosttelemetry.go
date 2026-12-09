@@ -11,6 +11,7 @@
 package hosttelemetry
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -481,4 +482,57 @@ func ParseWindow(s string) (time.Duration, error) {
 		return 0, fmt.Errorf("window must be longer than zero")
 	}
 	return w, nil
+}
+
+// LocalID is the ID of the machine that runs this process, in the hub of
+// Local.
+const LocalID = "local"
+
+var (
+	localOnce sync.Once
+	localHub  *Hub
+)
+
+// Local returns the hub of the machine that runs this process. A single-mode
+// server measures its own requests into it and the local sampler feeds it the
+// GPU readings. A distributed frontend does not use it for worker nodes: it
+// keeps one hub in its node registry.
+func Local() *Hub {
+	localOnce.Do(func() { localHub = New() })
+	return localHub
+}
+
+// Sources are the readings that RunSampler asks for. A nil function, or a
+// function that returns nil, means the platform has no such reading.
+type Sources struct {
+	GPU             func() GPU
+	VRAMUsedPercent func() *float64
+}
+
+// RunSampler feeds one machine of the hub until ctx ends: every interval it
+// stores the GPU reading and adds a history point when one is due. It is for
+// a machine that nothing else reports on, such as the host of a single-mode
+// server.
+func (h *Hub) RunSampler(ctx context.Context, id string, interval time.Duration, src Sources) {
+	tick := func() {
+		if src.GPU != nil {
+			h.SetGPU(id, src.GPU())
+		}
+		var vram *float64
+		if src.VRAMUsedPercent != nil {
+			vram = src.VRAMUsedPercent()
+		}
+		h.Tick(id, vram)
+	}
+	tick()
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			tick()
+		}
+	}
 }

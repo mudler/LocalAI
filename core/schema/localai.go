@@ -209,6 +209,9 @@ type SysInfoModel struct {
 	// what each switch of LocalAI's llama.cpp patches does there (llama.cpp
 	// only). Absent when the backend sent none.
 	EngineDefaults *EngineDefaults `json:"engine_defaults,omitempty"`
+	// TokensPerSecond is the generation rate of the model on this machine
+	// over the last 10 s. Absent when the model did not generate.
+	TokensPerSecond *float64 `json:"tokens_per_second,omitempty"`
 }
 
 // EngineDefaults is what the llama.cpp backend detected for a load and what

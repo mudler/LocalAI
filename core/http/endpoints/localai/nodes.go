@@ -996,6 +996,26 @@ func NodeHistoryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
 	}
 }
 
+// ResourcesHistoryEndpoint returns the recent history of the machine that runs
+// this server, in the shape of NodeHistoryEndpoint.
+//
+// @Summary Read the telemetry history of this machine
+// @Description Returns the last points of tokens per second, power draw, GPU utilisation and VRAM use of the machine that runs this server, oldest first. A point is kept every 30 seconds, for one hour at most, in memory. A value that was not known at that time is null. Admin only.
+// @Tags Monitoring
+// @Param window query string false "How far back to read, as a duration such as 15m or 1h. A longer window is clamped to 1h." default(1h)
+// @Success 200 {object} hosttelemetry.History
+// @Failure 400 {object} map[string]any "invalid window"
+// @Router /api/resources/history [get]
+func ResourcesHistoryEndpoint() echo.HandlerFunc {
+	return func(c echo.Context) error {
+		window, err := hosttelemetry.ParseWindow(c.QueryParam("window"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		return c.JSON(http.StatusOK, hosttelemetry.Local().History(hosttelemetry.LocalID, window))
+	}
+}
+
 // NodesSummaryEndpoint adds up the telemetry of the healthy nodes. It is a
 // separate route because the node list is a bare array and stays one.
 //

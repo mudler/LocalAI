@@ -1,6 +1,7 @@
 package hosttelemetry
 
 import (
+	"context"
 	"math"
 	"sync"
 	"testing"
@@ -310,5 +311,44 @@ func TestObserverNothingToMeasure(t *testing.T) {
 	o.Reply(&pb.Reply{Message: []byte("x")}, false, start)
 	if _, ok := o.Finish(start.Add(time.Second)); ok {
 		t.Fatal("a reply with no timing must give no sample")
+	}
+}
+
+func TestRunSamplerFeedsTheHubAndStops(t *testing.T) {
+	h := New()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		h.RunSampler(ctx, "local", 5*time.Millisecond, Sources{
+			GPU:             func() GPU { return GPU{PowerWatts: f(77)} },
+			VRAMUsedPercent: func() *float64 { return f(40) },
+		})
+		close(done)
+	}()
+	deadline := time.Now().Add(2 * time.Second)
+	for h.Telemetry("local") == nil && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the sampler did not stop")
+	}
+	near(t, "power", h.Telemetry("local").PowerWatts, 77)
+	pts := h.History("local", time.Hour).Points
+	if len(pts) != 1 {
+		t.Fatalf("points = %d, want 1 (the interval is 30 s)", len(pts))
+	}
+	near(t, "vram", pts[0].VRAMUsedPercent, 40)
+}
+
+func TestRunSamplerWithoutSources(t *testing.T) {
+	h := New()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	h.RunSampler(ctx, "local", 5*time.Millisecond, Sources{})
+	if h.Telemetry("local") != nil {
+		t.Fatal("no source must mean no reading")
 	}
 }
