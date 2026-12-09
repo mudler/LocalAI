@@ -26,6 +26,8 @@ A marketplace is one of:
 
 `ssh://`, `git@`, `file://`, local paths and `http://` are refused.
 
+The server runs the `git` binary for git marketplaces and for plugins with a git source, and so does `local-ai plugins validate --marketplace`. The curated marketplace's list is one file read over HTTP, but its plugins have git sources, so installing them needs `git` too. The Docker images ship it; a server or command run outside them needs `git` on its `PATH`.
+
 On its first start, a server adds the curated LocalAI marketplace with the ID `localai`. A release build reads the list at its own release tag; any other build reads it on `master`. The flag `--plugin-marketplaces` (`LOCALAI_PLUGIN_MARKETPLACES`) replaces that list at the first start: comma-separated sources, each optionally `id=source`, for example `team=acme/plugins,https://example.com/.claude-plugin/marketplace.json`. The flag is read only while the server has no marketplace at all, so it never adds sources to a running server. A default marketplace that an administrator removes stays removed.
 
 The switch **Use official libraries** (`official_libraries`) also suspends the default marketplaces: they stay in the list and are not read until it is on again.
