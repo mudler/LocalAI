@@ -695,7 +695,7 @@ takes `purpose`:
   loses its actions, while the other copies keep theirs.
 - When no connection can take it (none carries the purpose, or each is off or
   has no notification chat), it goes to the person's LocalAI inbox, but only
-  when they ticked **Let this add-on send you notifications** (`inbox`). The
+  when they ticked **Let it send you notifications** (`inbox`). The
   result then has `inbox: true`; the first line is the title, the rest the
   body, and the actions are left out. The same limits as `inbox.post` apply.
   Without that tick the call is `conflict`.
