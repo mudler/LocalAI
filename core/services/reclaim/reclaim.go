@@ -1,0 +1,281 @@
+package reclaim
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Category names a group of stored items that has its own limits.
+type Category string
+
+const (
+	// CategoryModels is whole models: weights, projector files and the
+	// model YAML. They are deleted together.
+	CategoryModels Category = "models"
+	// CategoryOutputs is generated files: audio, images and video. The last
+	// use of an output is its modification time.
+	CategoryOutputs Category = "outputs"
+	// CategoryStaging is the temporary files that a distributed worker
+	// receives. The last use of a staged file is its modification time.
+	CategoryStaging Category = "staging"
+)
+
+// Categories lists every category, in a stable order.
+var Categories = []Category{CategoryModels, CategoryOutputs, CategoryStaging}
+
+// ParseCategory returns the category with this name.
+func ParseCategory(s string) (Category, error) {
+	c := Category(strings.ToLower(strings.TrimSpace(s)))
+	if slices.Contains(Categories, c) {
+		return c, nil
+	}
+	return "", fmt.Errorf("unknown storage category %q: use models, outputs or staging", s)
+}
+
+// Policy decides the order in which items are deleted.
+type Policy string
+
+// PolicyLRU deletes the item with the oldest LastUsed first.
+const PolicyLRU Policy = "lru"
+
+// DefaultPolicy is the policy of a setting that names none.
+const DefaultPolicy = PolicyLRU
+
+// ParsePolicy checks a policy name. An empty name is the default policy.
+func ParsePolicy(s string) (Policy, error) {
+	switch p := Policy(strings.ToLower(strings.TrimSpace(s))); p {
+	case "":
+		return DefaultPolicy, nil
+	case PolicyLRU:
+		return p, nil
+	}
+	return "", fmt.Errorf("unknown reclaim policy %q: only %q is supported", s, PolicyLRU)
+}
+
+// Reason tells why an item is in a plan.
+type Reason string
+
+const (
+	// ReasonTTL: the item was not used for longer than the time to live.
+	ReasonTTL Reason = "ttl"
+	// ReasonSizeCap: the category is over its maximum size.
+	ReasonSizeCap Reason = "size_cap"
+	// ReasonFreeSpace: the disk is under its free-space floor.
+	ReasonFreeSpace Reason = "free_space"
+)
+
+// Item is one thing the reclaimer may delete: a whole model, one generated
+// file or one staged file.
+type Item struct {
+	// ID identifies the item for the caller. It must be unique in a call.
+	// It is also the tie-break when two items have the same LastUsed.
+	ID string
+	// Size is the bytes the item frees when deleted.
+	Size int64
+	// LastUsed is when the item was last used. It must not be zero: a caller
+	// that does not know it passes the install or creation time. BuildPlan
+	// refuses a zero value, because a zero time would look older than any
+	// time to live and delete the item at once.
+	LastUsed time.Time
+	// Protected items are never in a plan: a model that is loaded or
+	// downloading, a file of a request that is still running.
+	Protected bool
+}
+
+// MinFree is the free-space floor of the disk. It is either an amount of
+// bytes or a percentage of the disk size, not both. The zero value is no
+// floor.
+type MinFree struct {
+	// Bytes is the floor as an amount.
+	Bytes int64
+	// Percent is the floor as a share of the disk size, from 0 to 100.
+	Percent float64
+}
+
+// IsSet reports whether the floor is set.
+func (m MinFree) IsSet() bool { return m.Bytes > 0 || m.Percent > 0 }
+
+// Required returns the bytes that must be free on a disk of diskTotal bytes.
+// A percentage needs a known disk size: with diskTotal of 0 it gives 0.
+func (m MinFree) Required(diskTotal int64) int64 {
+	if m.Bytes > 0 {
+		return m.Bytes
+	}
+	if m.Percent > 0 && diskTotal > 0 {
+		return int64(float64(diskTotal) * m.Percent / 100)
+	}
+	return 0
+}
+
+// Limits are the limits of one category. A zero value of a field switches
+// that limit off.
+type Limits struct {
+	// MaxSize is the most bytes the category may use. 0: no cap.
+	MaxSize int64
+	// MinFree is the free space the disk must keep.
+	MinFree MinFree
+	// TTL deletes items not used for longer than this, whatever the other
+	// limits say. 0: no time to live.
+	TTL time.Duration
+}
+
+// IsSet reports whether any limit is set. A category with no limit never
+// deletes anything.
+func (l Limits) IsSet() bool { return l.MaxSize > 0 || l.MinFree.IsSet() || l.TTL > 0 }
+
+// Input is what BuildPlan needs to know about one category.
+type Input struct {
+	// Items are the items of the category.
+	Items []Item
+	// Policy orders the deletions. Empty is the default policy.
+	Policy Policy
+	// Limits are the limits of the category.
+	Limits Limits
+	// Used is the bytes the category uses now. A negative value means the
+	// sum of the item sizes. Pass an explicit value when the category holds
+	// bytes that are not items, such as partial downloads.
+	Used int64
+	// DiskFree and DiskTotal are the free and the total bytes of the disk
+	// the category lives on. They matter only when Limits.MinFree is set.
+	DiskFree  int64
+	DiskTotal int64
+	// Incoming is the bytes of a write that is about to happen. The plan
+	// makes room for it: it counts against the size cap and the free space.
+	Incoming int64
+	// Now is the time the plan is made for. The zero value means time.Now.
+	Now time.Time
+}
+
+// Eviction is one item of a plan with the reason to delete it.
+type Eviction struct {
+	Item   Item
+	Reason Reason
+}
+
+// Plan is an ordered list of deletions.
+type Plan struct {
+	// Evict lists the items to delete, in the order to delete them: first
+	// the items past their time to live, then the others by policy order.
+	Evict []Eviction
+	// BytesFreed is the sum of the sizes of Evict.
+	BytesFreed int64
+	// Sufficient is true when deleting everything in Evict meets the size
+	// cap and the free-space floor. It is false when protected items, or an
+	// Incoming larger than the limit, make that impossible. Evict then still
+	// lists everything that could be deleted, so that the caller can decide
+	// to delete nothing.
+	Sufficient bool
+	// Shortfall is how many bytes are still missing when Sufficient is false.
+	Shortfall int64
+}
+
+// IDs returns the IDs of the items to delete, in order.
+func (p Plan) IDs() []string {
+	ids := make([]string, len(p.Evict))
+	for i, e := range p.Evict {
+		ids[i] = e.Item.ID
+	}
+	return ids
+}
+
+// ErrZeroLastUsed is returned for an item with no LastUsed time.
+var ErrZeroLastUsed = errors.New("item has no last-used time")
+
+// BuildPlan computes which items to delete. It does no I/O.
+func BuildPlan(in Input) (Plan, error) {
+	if _, err := ParsePolicy(string(in.Policy)); err != nil {
+		return Plan{}, err
+	}
+	seen := make(map[string]struct{}, len(in.Items))
+	var sum int64
+	for _, it := range in.Items {
+		switch {
+		case it.ID == "":
+			return Plan{}, errors.New("item has an empty ID")
+		case it.Size < 0:
+			return Plan{}, fmt.Errorf("item %q has a negative size", it.ID)
+		case it.LastUsed.IsZero():
+			return Plan{}, fmt.Errorf("item %q: %w", it.ID, ErrZeroLastUsed)
+		}
+		if _, dup := seen[it.ID]; dup {
+			return Plan{}, fmt.Errorf("duplicate item ID %q", it.ID)
+		}
+		seen[it.ID] = struct{}{}
+		sum += it.Size
+	}
+	if in.Incoming < 0 || in.Limits.MaxSize < 0 || in.Limits.TTL < 0 || in.Limits.MinFree.Bytes < 0 ||
+		in.Limits.MinFree.Percent < 0 || in.Limits.MinFree.Percent > 100 {
+		return Plan{}, errors.New("limits and incoming bytes must not be negative, and a percentage is from 0 to 100")
+	}
+
+	plan := Plan{Sufficient: true}
+	if !in.Limits.IsSet() {
+		return plan, nil
+	}
+	now := in.Now
+	if now.IsZero() {
+		now = time.Now()
+	}
+	used := in.Used
+	if used < 0 {
+		used = sum
+	}
+
+	// Policy order: oldest first, the ID breaks ties.
+	order := slices.Clone(in.Items)
+	slices.SortFunc(order, func(a, b Item) int {
+		if c := a.LastUsed.Compare(b.LastUsed); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+
+	var rest []Item
+	for _, it := range order {
+		if it.Protected {
+			continue
+		}
+		if in.Limits.TTL > 0 && now.Sub(it.LastUsed) > in.Limits.TTL {
+			plan.Evict = append(plan.Evict, Eviction{Item: it, Reason: ReasonTTL})
+			plan.BytesFreed += it.Size
+			continue
+		}
+		rest = append(rest, it)
+	}
+
+	requiredFree := in.Limits.MinFree.Required(in.DiskTotal)
+	capMissing := func() int64 {
+		if in.Limits.MaxSize <= 0 {
+			return 0
+		}
+		return max(used+in.Incoming-plan.BytesFreed-in.Limits.MaxSize, 0)
+	}
+	freeMissing := func() int64 {
+		if requiredFree <= 0 {
+			return 0
+		}
+		return max(requiredFree-(in.DiskFree-in.Incoming+plan.BytesFreed), 0)
+	}
+
+	for _, it := range rest {
+		if it.Size == 0 {
+			continue // deleting it frees nothing
+		}
+		reason := ReasonSizeCap
+		switch {
+		case capMissing() > 0:
+		case freeMissing() > 0:
+			reason = ReasonFreeSpace
+		default:
+			return plan, nil
+		}
+		plan.Evict = append(plan.Evict, Eviction{Item: it, Reason: reason})
+		plan.BytesFreed += it.Size
+	}
+	plan.Shortfall = max(capMissing(), freeMissing())
+	plan.Sufficient = plan.Shortfall == 0
+	return plan, nil
+}
