@@ -166,8 +166,6 @@ curl -H "Authorization: Bearer $KEY" http://localhost:8080/api/storage
 
 An item is named by its model name, or for a file by its path below the directory of its category, such as `audio/2f9a.wav`. The answer never carries an absolute path of the server. Each list (`evict`, `protected`, `deleted`) shows the first 200 items, and `evict_total`, `protected_total` and `deleted_total` give the full counts. `bytes_freed` always covers the whole plan. A real run lists the items that were skipped because they came into use in `skipped`.
 
-A change of `reclaim_interval` applies at once: the wait for the next check starts again with the new interval, within a second.
-
 ```bash
 # What would be deleted? Nothing is deleted.
 curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
@@ -205,3 +203,15 @@ The LocalAI Assistant has the same view and the same run as the `storage_status`
 ## Several frontends and workers
 
 Storage reclaim acts on the disk of the machine it runs on, so each instance keeps its own settings and applies them to its own disk. It keeps no state that other frontends must share: each check reads the disk again. In distributed mode, set the `staging` limits on the workers, whose disks hold the staged files (with the worker flags above), and the `outputs` limits on each frontend. The `models` category is not available in distributed mode, as said above.
+
+## What is not covered
+
+Read this before you switch a category on. These are the limits of storage reclaim today.
+
+- **No quota per user.** The `outputs` category is one pool for all users. When it is over a limit, the oldest file goes first, whoever generated it. One user who generates a lot can push the files of the others out.
+- **Several frontends on one models directory.** Outside distributed mode, two frontends that share one models directory each decide alone. One frontend can delete a model that the other frontend has loaded or pins, because it sees only its own loaded and pinned models. Do not switch on the `models` category in that setup.
+- **A library with no usage history.** LocalAI records the last use of a model when it serves a request. The first time you switch `models` on, a library that has no such record counts each model from its install time (the modification time of its YAML). A model that you use every day but that was installed long ago can then be the first to go. Pin the models you must keep, or let the library build up a history before you set a tight limit.
+- **Upgrades and artifact installs.** Only the install of a gallery model checks the space before it downloads. A model upgrade, and a model that is installed through an artifact such as a Hugging Face repository, are not checked before the download. The background check frees the space afterwards.
+- **Staging on the frontend.** The frontend accepts the `reclaim_staging_*` settings and shows the category, but it has nothing to delete there: only a worker has the files, and only a worker enforces `staging`. Set the staging limits on the workers.
+- **Files that a request is still using.** Only the grace period of 10 minutes and the `ttl` protect a generated or staged file. LocalAI does not know which files a running request will still read or write.
+- **Shared files are matched by path.** A file counts as used by another model when that model's YAML names the same path. A model that names a directory does not protect the files inside it.
