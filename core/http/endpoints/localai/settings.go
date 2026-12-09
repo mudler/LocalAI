@@ -327,6 +327,10 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: msg})
 		}
 
+		if err := config.ValidateReclaimSettings(settings); err != nil {
+			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: "Invalid storage reclaim setting: " + err.Error()})
+		}
+
 		stripEnvAPIKeys(&settings, appConfig.FixedAPIKeys(startupConfig.ApiKeys))
 
 		// In distributed mode the memory settings and the other cluster-wide

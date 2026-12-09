@@ -119,6 +119,15 @@ In distributed mode these are cluster settings, like the memory settings: they a
 
 The block also shows the size of the cache, the free disk, the cap in effect and the state of each node, and a **Clear** button that deletes the cache of every user and model.
 
+### Storage Reclaim Settings
+
+LocalAI can delete the least recently used models, generated files and staged files when a storage limit is passed. It is off by default. See [Storage Reclaim]({{%relref "/administration/storage-reclaim" %}}) for the categories, the limits and how they work together.
+
+- **Interval** (`reclaim_interval`): time between checks (default: `10m`, at least `10s`)
+- Per category (`models`, `outputs`, `staging`): `reclaim_<category>_enabled` (default: off), `reclaim_<category>_max_size` (such as `200GB`), `reclaim_<category>_min_free` (`10%` or `50GB`), `reclaim_<category>_ttl` (such as `7d`) and `reclaim_<category>_policy` (only `lru`)
+
+Each frontend keeps these settings for its own disk, in its own `runtime_settings.json`, and they apply at the next check without a restart.
+
 ### Performance Settings
 
 - **Threads**: Number of threads used for parallel computation (recommended: number of physical cores)

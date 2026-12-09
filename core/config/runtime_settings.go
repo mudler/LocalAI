@@ -88,6 +88,26 @@ type RuntimeSettings struct {
 	PromptCacheDiskLowFreeMiB      *int    `json:"prompt_cache_disk_low_free_mib,omitempty"`      // pause under this free space, 0 = max(15%, 10 GiB) (default: 0)
 	PromptCacheDiskCriticalFreeMiB *int    `json:"prompt_cache_disk_critical_free_mib,omitempty"` // disable under this free space, 0 = 5% (default: 0)
 
+	// Storage reclaim (see ReclaimConfig): per category (models, outputs,
+	// staging) LocalAI deletes the least recently used items when a limit is
+	// passed. Off by default. Read at each check, so a change applies at once.
+	ReclaimInterval       *string `json:"reclaim_interval,omitempty"`        // time between checks (default: 10m, at least 10s)
+	ReclaimModelsEnabled  *bool   `json:"reclaim_models_enabled,omitempty"`  // reclaim installed models (default: false)
+	ReclaimModelsMaxSize  *string `json:"reclaim_models_max_size,omitempty"` // cap of the models, such as 200GB (default: none)
+	ReclaimModelsMinFree  *string `json:"reclaim_models_min_free,omitempty"` // free space to keep: 10% or 50GB, 0 for none (default: 10%)
+	ReclaimModelsTTL      *string `json:"reclaim_models_ttl,omitempty"`      // delete after this time unused, such as 30d (default: none)
+	ReclaimModelsPolicy   *string `json:"reclaim_models_policy,omitempty"`   // order of deletion: lru (default: lru)
+	ReclaimOutputsEnabled *bool   `json:"reclaim_outputs_enabled,omitempty"` // reclaim generated files (default: false)
+	ReclaimOutputsMaxSize *string `json:"reclaim_outputs_max_size,omitempty"`
+	ReclaimOutputsMinFree *string `json:"reclaim_outputs_min_free,omitempty"`
+	ReclaimOutputsTTL     *string `json:"reclaim_outputs_ttl,omitempty"` // (default: 7d)
+	ReclaimOutputsPolicy  *string `json:"reclaim_outputs_policy,omitempty"`
+	ReclaimStagingEnabled *bool   `json:"reclaim_staging_enabled,omitempty"` // reclaim worker staging files (default: false)
+	ReclaimStagingMaxSize *string `json:"reclaim_staging_max_size,omitempty"`
+	ReclaimStagingMinFree *string `json:"reclaim_staging_min_free,omitempty"`
+	ReclaimStagingTTL     *string `json:"reclaim_staging_ttl,omitempty"` // (default: 6h)
+	ReclaimStagingPolicy  *string `json:"reclaim_staging_policy,omitempty"`
+
 	// API keys - No omitempty as we need to save empty arrays to clear keys
 	ApiKeys *[]string `json:"api_keys"`
 

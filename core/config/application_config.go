@@ -299,6 +299,11 @@ type ApplicationConfig struct {
 	AutoUpgradeAddons                           bool
 	PreferDevelopmentBackends                   bool
 
+	// Reclaim is the storage reclaim settings. Guarded by reclaimMu: use
+	// ReclaimSnapshot and SetReclaim.
+	Reclaim   ReclaimConfig
+	reclaimMu sync.RWMutex
+
 	// PromptCache is the disk tier of the llama.cpp prompt cache.
 	PromptCache PromptCacheConfig
 	// PromptCachePath is the root of the disk tier of this node when the

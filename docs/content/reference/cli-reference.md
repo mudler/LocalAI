@@ -138,6 +138,22 @@ For more information on VRAM management, see [VRAM and Memory Management]({{%rel
 | `--prompt-cache-disk-shared` | `false` | One disk prompt cache for all users | `$LOCALAI_PROMPT_CACHE_DISK_SHARED` |
 | `--prompt-cache-disk-low-free-mib` | `0` | Free disk under which the cache pauses and shrinks. `0` is the larger of 15% of the disk and 10 GiB | `$LOCALAI_PROMPT_CACHE_DISK_LOW_FREE_MIB` |
 | `--prompt-cache-disk-critical-free-mib` | `0` | Free disk under which the cache is disabled. `0` is 5% of the disk | `$LOCALAI_PROMPT_CACHE_DISK_CRITICAL_FREE_MIB` |
+| `--reclaim-interval` | `10m` | Time between storage reclaim checks. At least `10s`. See [Storage Reclaim]({{%relref "/administration/storage-reclaim" %}}) | `$LOCALAI_RECLAIM_INTERVAL` |
+| `--reclaim-models-enabled` | `false` | Delete the least recently used models when a limit is passed | `$LOCALAI_RECLAIM_MODELS_ENABLED` |
+| `--reclaim-models-max-size` | *(empty)* | Most space the models may use, such as `200GB`. Empty is no cap | `$LOCALAI_RECLAIM_MODELS_MAX_SIZE` |
+| `--reclaim-models-min-free` | `10%` | Free disk space to keep: a percentage (`10%`) or an amount (`50GB`). `0` is none | `$LOCALAI_RECLAIM_MODELS_MIN_FREE` |
+| `--reclaim-models-ttl` | none | Delete models not used for this long, such as `7d`. `0` is none | `$LOCALAI_RECLAIM_MODELS_TTL` |
+| `--reclaim-models-policy` | `lru` | Order of deletion. Only `lru` is supported | `$LOCALAI_RECLAIM_MODELS_POLICY` |
+| `--reclaim-outputs-enabled` | `false` | Delete the least recently used outputs when a limit is passed | `$LOCALAI_RECLAIM_OUTPUTS_ENABLED` |
+| `--reclaim-outputs-max-size` | *(empty)* | Most space the outputs may use, such as `200GB`. Empty is no cap | `$LOCALAI_RECLAIM_OUTPUTS_MAX_SIZE` |
+| `--reclaim-outputs-min-free` | none | Free disk space to keep: a percentage (`10%`) or an amount (`50GB`). `0` is none | `$LOCALAI_RECLAIM_OUTPUTS_MIN_FREE` |
+| `--reclaim-outputs-ttl` | `7d` | Delete outputs not used for this long, such as `7d`. `0` is none | `$LOCALAI_RECLAIM_OUTPUTS_TTL` |
+| `--reclaim-outputs-policy` | `lru` | Order of deletion. Only `lru` is supported | `$LOCALAI_RECLAIM_OUTPUTS_POLICY` |
+| `--reclaim-staging-enabled` | `false` | Delete the least recently used staging when a limit is passed | `$LOCALAI_RECLAIM_STAGING_ENABLED` |
+| `--reclaim-staging-max-size` | *(empty)* | Most space the staging may use, such as `200GB`. Empty is no cap | `$LOCALAI_RECLAIM_STAGING_MAX_SIZE` |
+| `--reclaim-staging-min-free` | none | Free disk space to keep: a percentage (`10%`) or an amount (`50GB`). `0` is none | `$LOCALAI_RECLAIM_STAGING_MIN_FREE` |
+| `--reclaim-staging-ttl` | `6h` | Delete staging not used for this long, such as `7d`. `0` is none | `$LOCALAI_RECLAIM_STAGING_TTL` |
+| `--reclaim-staging-policy` | `lru` | Order of deletion. Only `lru` is supported | `$LOCALAI_RECLAIM_STAGING_POLICY` |
 | `--preload-models` | | A list of models to apply in JSON at start | `$LOCALAI_PRELOAD_MODELS`, `$PRELOAD_MODELS` |
 | `--models` | | A list of model configuration URLs to load | `$LOCALAI_MODELS`, `$MODELS` |
 | `--preload-models-config` | | A list of models to apply at startup. Path to a YAML config file | `$LOCALAI_PRELOAD_MODELS_CONFIG`, `$PRELOAD_MODELS_CONFIG` |

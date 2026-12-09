@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http"
 	"github.com/mudler/LocalAI/core/http/tlsconf"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/startup/firstinstall"
 	"github.com/mudler/LocalAI/internal"
 	"github.com/mudler/LocalAI/pkg/diagnostics"
@@ -127,6 +128,24 @@ type RunCMD struct {
 	PromptCacheDiskShared          bool          `env:"LOCALAI_PROMPT_CACHE_DISK_SHARED" group:"models" default:"false" help:"Use one disk prompt cache namespace for every user, so users reuse each other's entries. Turn on only when every user may see the prompts of every other user"`
 	PromptCacheDiskLowFreeMiB      int           `env:"LOCALAI_PROMPT_CACHE_DISK_LOW_FREE_MIB" group:"models" default:"0" help:"Free disk space, in MiB, under which the disk prompt cache stops writing and shrinks. 0 is automatic: the larger of 15% of the disk and 10 GiB"`
 	PromptCacheDiskCriticalFreeMiB int           `env:"LOCALAI_PROMPT_CACHE_DISK_CRITICAL_FREE_MIB" group:"models" default:"0" help:"Free disk space, in MiB, under which the disk prompt cache is disabled until the free space is above the low mark again. 0 is automatic: 5% of the disk"`
+
+	// Storage reclaim: delete the least recently used items when a limit is passed.
+	ReclaimInterval       time.Duration `env:"LOCALAI_RECLAIM_INTERVAL" group:"models" default:"10m" help:"How often the storage reclaim checks its limits. At least 10s. Can also be changed at runtime via the reclaim_interval setting"`
+	ReclaimModelsEnabled  bool          `env:"LOCALAI_RECLAIM_MODELS_ENABLED" group:"models" default:"false" help:"Delete the least recently used models when a limit below is passed. Off by default"`
+	ReclaimModelsMaxSize  string        `env:"LOCALAI_RECLAIM_MODELS_MAX_SIZE" group:"models" help:"Most space the models may use, such as 200GB or 500GiB. Empty is no cap"`
+	ReclaimModelsMinFree  string        `env:"LOCALAI_RECLAIM_MODELS_MIN_FREE" group:"models" help:"Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is the default of the models: 10%"`
+	ReclaimModelsTTL      string        `env:"LOCALAI_RECLAIM_MODELS_TTL" group:"models" help:"Delete models not used for this long, such as 7d or 6h. 0 is none. Empty is the default of the models: none"`
+	ReclaimModelsPolicy   string        `env:"LOCALAI_RECLAIM_MODELS_POLICY" group:"models" help:"Order of deletion. Only lru is supported. Empty is lru"`
+	ReclaimOutputsEnabled bool          `env:"LOCALAI_RECLAIM_OUTPUTS_ENABLED" group:"models" default:"false" help:"Delete the least recently used outputs when a limit below is passed. Off by default"`
+	ReclaimOutputsMaxSize string        `env:"LOCALAI_RECLAIM_OUTPUTS_MAX_SIZE" group:"models" help:"Most space the outputs may use, such as 200GB or 500GiB. Empty is no cap"`
+	ReclaimOutputsMinFree string        `env:"LOCALAI_RECLAIM_OUTPUTS_MIN_FREE" group:"models" help:"Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is the default of the outputs: none"`
+	ReclaimOutputsTTL     string        `env:"LOCALAI_RECLAIM_OUTPUTS_TTL" group:"models" help:"Delete outputs not used for this long, such as 7d or 6h. 0 is none. Empty is the default of the outputs: 7d"`
+	ReclaimOutputsPolicy  string        `env:"LOCALAI_RECLAIM_OUTPUTS_POLICY" group:"models" help:"Order of deletion. Only lru is supported. Empty is lru"`
+	ReclaimStagingEnabled bool          `env:"LOCALAI_RECLAIM_STAGING_ENABLED" group:"models" default:"false" help:"Delete the least recently used staging when a limit below is passed. Off by default"`
+	ReclaimStagingMaxSize string        `env:"LOCALAI_RECLAIM_STAGING_MAX_SIZE" group:"models" help:"Most space the staging may use, such as 200GB or 500GiB. Empty is no cap"`
+	ReclaimStagingMinFree string        `env:"LOCALAI_RECLAIM_STAGING_MIN_FREE" group:"models" help:"Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is the default of the staging: none"`
+	ReclaimStagingTTL     string        `env:"LOCALAI_RECLAIM_STAGING_TTL" group:"models" help:"Delete staging not used for this long, such as 7d or 6h. 0 is none. Empty is the default of the staging: 6h"`
+	ReclaimStagingPolicy  string        `env:"LOCALAI_RECLAIM_STAGING_POLICY" group:"models" help:"Order of deletion. Only lru is supported. Empty is lru"`
 
 	Address                            string        `env:"LOCALAI_ADDRESS,ADDRESS" default:":8080" help:"Bind address for the API server" group:"api"`
 	ShutdownTimeout                    time.Duration `name:"shutdown-timeout" env:"LOCALAI_SHUTDOWN_TIMEOUT" default:"20s" help:"On SIGTERM or SIGINT, stop accepting requests and wait this long for in-flight requests to finish, then close the chats and exit. The whole stop takes up to this plus 21s, so keep the sum below the termination grace period of the platform (the default 20s needs a grace period of at least 41s). 0 exits without waiting" group:"api"`
@@ -1065,6 +1084,17 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		}
 		opts = append(opts, config.WithModelLoadFailureCooldown(dur))
 	}
+
+	reclaimCfg := config.ReclaimConfig{
+		Interval: r.ReclaimInterval,
+		Models:   reclaim.Settings{Enabled: r.ReclaimModelsEnabled, MaxSize: r.ReclaimModelsMaxSize, MinFree: r.ReclaimModelsMinFree, TTL: r.ReclaimModelsTTL, Policy: r.ReclaimModelsPolicy},
+		Outputs:  reclaim.Settings{Enabled: r.ReclaimOutputsEnabled, MaxSize: r.ReclaimOutputsMaxSize, MinFree: r.ReclaimOutputsMinFree, TTL: r.ReclaimOutputsTTL, Policy: r.ReclaimOutputsPolicy},
+		Staging:  reclaim.Settings{Enabled: r.ReclaimStagingEnabled, MaxSize: r.ReclaimStagingMaxSize, MinFree: r.ReclaimStagingMinFree, TTL: r.ReclaimStagingTTL, Policy: r.ReclaimStagingPolicy},
+	}
+	if err := reclaimCfg.Validate(); err != nil {
+		return fmt.Errorf("invalid storage reclaim setting: %w", err)
+	}
+	opts = append(opts, config.WithReclaim(reclaimCfg))
 
 	// Handle Open Responses store TTL
 	if r.OpenResponsesStoreTTL != "" && r.OpenResponsesStoreTTL != "0" {

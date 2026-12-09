@@ -2215,6 +2215,170 @@
     "help": "Directory of the disk prompt cache. Give a directory on a local disk. Default: <data-path>/prompt-cache. On a network disk, or when it is not writable, the disk prompt cache is off"
   },
   {
+    "flag": "reclaim-interval",
+    "env": [
+      "LOCALAI_RECLAIM_INTERVAL"
+    ],
+    "type": "duration",
+    "default": "10m",
+    "group": "models",
+    "help": "How often the storage reclaim checks its limits. At least 10s. Can also be changed at runtime via the reclaim_interval setting",
+    "runtimeKey": "reclaim_interval"
+  },
+  {
+    "flag": "reclaim-models-enabled",
+    "env": [
+      "LOCALAI_RECLAIM_MODELS_ENABLED"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "models",
+    "help": "Delete the least recently used models when a limit below is passed. Off by default",
+    "runtimeKey": "reclaim_models_enabled"
+  },
+  {
+    "flag": "reclaim-models-max-size",
+    "env": [
+      "LOCALAI_RECLAIM_MODELS_MAX_SIZE"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Most space the models may use, such as 200GB or 500GiB. Empty is no cap",
+    "runtimeKey": "reclaim_models_max_size"
+  },
+  {
+    "flag": "reclaim-models-min-free",
+    "env": [
+      "LOCALAI_RECLAIM_MODELS_MIN_FREE"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is the default of the models: 10%",
+    "runtimeKey": "reclaim_models_min_free"
+  },
+  {
+    "flag": "reclaim-models-policy",
+    "env": [
+      "LOCALAI_RECLAIM_MODELS_POLICY"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Order of deletion. Only lru is supported. Empty is lru",
+    "runtimeKey": "reclaim_models_policy"
+  },
+  {
+    "flag": "reclaim-models-ttl",
+    "env": [
+      "LOCALAI_RECLAIM_MODELS_TTL"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Delete models not used for this long, such as 7d or 6h. 0 is none. Empty is the default of the models: none",
+    "runtimeKey": "reclaim_models_ttl"
+  },
+  {
+    "flag": "reclaim-outputs-enabled",
+    "env": [
+      "LOCALAI_RECLAIM_OUTPUTS_ENABLED"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "models",
+    "help": "Delete the least recently used outputs when a limit below is passed. Off by default",
+    "runtimeKey": "reclaim_outputs_enabled"
+  },
+  {
+    "flag": "reclaim-outputs-max-size",
+    "env": [
+      "LOCALAI_RECLAIM_OUTPUTS_MAX_SIZE"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Most space the outputs may use, such as 200GB or 500GiB. Empty is no cap",
+    "runtimeKey": "reclaim_outputs_max_size"
+  },
+  {
+    "flag": "reclaim-outputs-min-free",
+    "env": [
+      "LOCALAI_RECLAIM_OUTPUTS_MIN_FREE"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is the default of the outputs: none",
+    "runtimeKey": "reclaim_outputs_min_free"
+  },
+  {
+    "flag": "reclaim-outputs-policy",
+    "env": [
+      "LOCALAI_RECLAIM_OUTPUTS_POLICY"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Order of deletion. Only lru is supported. Empty is lru",
+    "runtimeKey": "reclaim_outputs_policy"
+  },
+  {
+    "flag": "reclaim-outputs-ttl",
+    "env": [
+      "LOCALAI_RECLAIM_OUTPUTS_TTL"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Delete outputs not used for this long, such as 7d or 6h. 0 is none. Empty is the default of the outputs: 7d",
+    "runtimeKey": "reclaim_outputs_ttl"
+  },
+  {
+    "flag": "reclaim-staging-enabled",
+    "env": [
+      "LOCALAI_RECLAIM_STAGING_ENABLED"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "models",
+    "help": "Delete the least recently used staging when a limit below is passed. Off by default",
+    "runtimeKey": "reclaim_staging_enabled"
+  },
+  {
+    "flag": "reclaim-staging-max-size",
+    "env": [
+      "LOCALAI_RECLAIM_STAGING_MAX_SIZE"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Most space the staging may use, such as 200GB or 500GiB. Empty is no cap",
+    "runtimeKey": "reclaim_staging_max_size"
+  },
+  {
+    "flag": "reclaim-staging-min-free",
+    "env": [
+      "LOCALAI_RECLAIM_STAGING_MIN_FREE"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is the default of the staging: none",
+    "runtimeKey": "reclaim_staging_min_free"
+  },
+  {
+    "flag": "reclaim-staging-policy",
+    "env": [
+      "LOCALAI_RECLAIM_STAGING_POLICY"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Order of deletion. Only lru is supported. Empty is lru",
+    "runtimeKey": "reclaim_staging_policy"
+  },
+  {
+    "flag": "reclaim-staging-ttl",
+    "env": [
+      "LOCALAI_RECLAIM_STAGING_TTL"
+    ],
+    "type": "string",
+    "group": "models",
+    "help": "Delete staging not used for this long, such as 7d or 6h. 0 is none. Empty is the default of the staging: 6h",
+    "runtimeKey": "reclaim_staging_ttl"
+  },
+  {
     "flag": "registration-require-auth",
     "env": [
       "LOCALAI_REGISTRATION_REQUIRE_AUTH"
