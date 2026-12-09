@@ -854,11 +854,37 @@ no user behind it. The System operations of this version are the
 - **Sign-in off.** Every request is the local owner, who is the administrator.
   With sign-in on and local-owner mode, the host cannot name the account, so
   calls during a request are refused. Background calls still work.
-- **One node only.** In distributed mode, or with separate add-on owner and
-  frontend roles, a granted call is refused with `conflict` and a message that
-  says so.
+- **Node-bound operations.** Ten operations read or change the one node they run
+  on: `system.info`, `models.recommend`, `models.install`, `models.status`,
+  `backends.list`, `backends.install`, `backends.upgrade`, `backends.status`,
+  `settings.updates.get` and `settings.updates.set`. In distributed mode, or
+  with separate add-on owner and frontend roles, LocalAI does not offer them
+  (see [What an add-on gets](#what-an-add-on-gets-when-an-operation-is-not-available)).
+  The registry credential, branding and setup operations are not node-bound. They
+  run on the add-on owner in every topology.
 - **Background limit.** At most 4 background calls of one add-on that change
   something run at once. A further one is refused with `conflict`.
+
+#### What an add-on gets when an operation is not available
+
+When the deployment cannot run a node-bound operation, the install does not grant
+it. The add-on then sees one of two answers:
+
+- An operation that was never granted answers `unknown_op` (HTTP 403), as for any
+  operation without a grant. This is the usual case in a split deployment, because
+  the install dialog does not offer the operation.
+- An operation that the add-on holds, and that the deployment cannot run, answers
+  `conflict` (HTTP 409) with a message that says it works on a single node only.
+  This happens when an add-on was installed on a single node and the deployment
+  was later changed to distributed mode or to separate roles.
+
+An add-on that declares such an operation as optional must handle `unknown_op`
+and carry on. An add-on that declares one as required cannot be installed on a deployment that
+cannot run it. The same check covers a preinstall entry, an install that skips the
+dialog and an upgrade of an installed add-on to a version that requires one: each
+is refused, and the failure code is `operation_unavailable`. (The preinstall file
+itself works on a single node only, where these operations are available.) See
+[Host policy]({{% relref "/addons/contract-reference/host-policy#the-install-step" %}}).
 
 ### Registry credentials
 
@@ -940,8 +966,16 @@ A host that another add-on holds is refused with `conflict`.
   preinstall entry stops LocalAI from **using** the rule. The rule stays in the
   file until it is deleted.
 
-In distributed mode, or with separate owner and frontend roles, these operations
-are refused and no managed credentials are loaded.
+These operations run on the add-on owner in every topology: a single node,
+distributed mode, and separate owner and frontend roles. Only the add-on owner
+holds the rules, and a frontend loads none. A registry that needs a rule is read
+by the owner. A frontend and a worker do not receive the credential, so they do
+not read it (see
+[Private sources]({{% relref "/administration/distributed-mode#add-ons" %}})).
+
+An owner that runs as its own workload keeps the rules in
+`addon-credentials.yaml` in the `instance` folder of its add-on root. Any other
+owner keeps the file in the data folder, as described above.
 
 ### Instance operations
 
@@ -1094,9 +1128,13 @@ the package no longer matches the preinstall entry.
 LocalAI keeps the layer in `branding/addon/layer.json` under the dynamic
 configuration folder. If the file is damaged, LocalAI starts, logs a warning and
 shows no layer. The next `branding.set` replaces the file. Each change is written
-to the host audit with the names of the fields, never their values. In
-distributed mode, or with separate owner and frontend roles, the operations are
-refused.
+to the host audit with the names of the fields, never their values.
+
+The operations run on the add-on owner in every topology. An owner that runs as
+its own workload keeps the layer in `branding/layer.json` in the `instance`
+folder of its add-on root. A frontend holds no layer file: it asks the owner for
+the layer and keeps the answer in memory (see
+[Owner forwarding]({{% relref "/addons/contract-reference/owner-forwarding#the-branding-route" %}})).
 
 ### Setup page
 
@@ -1146,12 +1184,17 @@ that does not hold the page is refused with `conflict`. `setup.reopen` alone
 does not give the page, because such an add-on could never finish it.
 
 **State.** LocalAI keeps it over restarts in `addon-setup.json` in the data
-folder, bound to the package that called `setup.complete`. It is pending again
+folder (in the `instance` folder of the add-on root, for an owner that runs as
+its own workload), bound to the package that called `setup.complete`. It is pending again
 after an uninstall, after a revoke or a deny rule, and when a package of another
 signer, or another unsigned file, replaces the add-on. Each new version of an
 unsigned file is another package. An upgrade of a signed package keeps it, and
 turning the add-on off and on keeps it. While the grants cannot be read, nothing
 is shown and nothing is deleted.
+
+**Where it runs.** The setup operations run on the add-on owner in every
+topology. A frontend shows the state that the owner reports, so an
+administrator is sent to the same page whichever frontend they use.
 
 **Who can see it.** `GET /api/addons/apps` answers administrators with
 `setup: {addonId, path, pending, available}` when an add-on holds the page. Other

@@ -157,6 +157,27 @@ installs also go through the owner: a frontend follows the owner's sources and
 installs backends on its own node. See
 [Running the owner as its own workload]({{% relref "/addons/contract-reference/owner#running-the-owner-as-its-own-workload" %}}).
 
+**What works with add-ons in this setup.** The owner holds the state that add-ons
+write: the registry credentials, the branding layer and the setup state. They run
+on the owner in every topology, and a frontend shows the result. A frontend reads
+the branding layer from the owner and applies a change within about 15 seconds
+(see [Owner forwarding]({{% relref "/addons/contract-reference/owner-forwarding#the-branding-route" %}})).
+The setup page opens for an administrator on any frontend. These operations work
+on one node only, so they are not available: `system.info`, `models.recommend`,
+`models.install`, `models.status`, `backends.list`, `backends.install`,
+`backends.upgrade`, `backends.status`, `settings.updates.get` and
+`settings.updates.set`. The install dialog lists them as not available. An
+add-on that requires one cannot be installed here. See
+[Host operations]({{% relref "/addons/contract-reference/host-operations#what-an-add-on-gets-when-an-operation-is-not-available" %}}).
+
+**Private sources.** A signed add-on can declare a library source of its own, and
+the owner can hold a credential for it. A frontend does not register the fixed
+sources that signed add-ons declare. The owner does not send credentials to
+frontends or workers, so a source that needs one is read by the owner only. If a
+frontend cannot read a gallery, it skips that gallery with a warning in the log and
+lists the others. The web UI names the skipped galleries on the Models and
+Backends pages. See [the gallery listing]({{% relref "/models#how-to-install-a-model-from-the-repositories" %}}).
+
 The owner must join distributed mode with the same `--nats-url`, registration token
 and PostgreSQL database as the frontends. Then it takes part in the leader locks and
 sends model loads to the workers. An owner without these settings loads models in its

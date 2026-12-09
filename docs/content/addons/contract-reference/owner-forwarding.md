@@ -39,6 +39,41 @@ so upgrade the owner before the frontends. The carrier never forwards browser au
 cookies, or actor headers. It has no proxy discovery, redirects, affinity, fan-out,
 owner election, or failover. An absent owner returns unavailable.
 
+### The branding route
+
+A frontend shows the branding layer that an add-on set on the owner. It asks the
+owner through `GET /addons/branding?known=<version>`. Only a pinned peer can call
+the route. It has no actor, because the branding is public, and its answer holds
+no add-on ID, key or grant. The owner lists `branding` in its capabilities
+(`GET /addons/capabilities`) when it serves the route.
+
+`version` is a hash of the whole resolved view: the name, the tagline, both
+accent colours and every image with its media type. `known` is the version that
+the frontend holds. The answer is one of:
+
+| Answer | Meaning |
+|---|---|
+| `{"unchanged": true}` | `known` equals the current version. The frontend keeps what it has. |
+| `{"version", "present": true, "layer": {...}}` | The layer, with its images. |
+| `{"version", "present": false}` | No add-on sets a layer. The frontend shows no layer. |
+| `503` | The owner has not read the add-on journal yet. An empty view then means "not known", so the frontend keeps what it shows. |
+
+How a frontend uses it:
+
+- It asks every 15 seconds. Until the owner has answered once, it asks every
+  5 seconds. A change on the owner shows on a frontend within about 15 seconds.
+- It holds the layer in memory and writes no file. After a restart it asks again,
+  and it shows no layer until the owner answers.
+- If an answer cannot be used (an error, a timeout, a body that is too large or
+  damaged, an asset that does not match its version), it keeps the last good
+  layer and asks again at the next interval.
+- An owner that does not list `branding` (an older release) answers `404`. The
+  frontend then waits 5 minutes before it asks again. Upgrade the owner before
+  the frontends.
+- The browser URL of a branding asset carries the asset version. A request with a
+  `v` value that is not the version of the asset the server holds gets
+  `Cache-Control: no-store`, so a stale URL is not cached.
+
 Two more optional capability fields describe the UI-only resource management (see
 [UI-only resource management]({{% relref "/addons/contract-reference/proposals-and-resources#ui-only-resource-management" %}})).
 

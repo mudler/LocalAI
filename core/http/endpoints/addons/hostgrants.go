@@ -231,7 +231,7 @@ func InstallWithHostGrants(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo
 // @Failure 401 {object} AddonErrorResponse "Named authentication required"
 // @Failure 403 {object} AddonErrorResponse "not_human_surface, locked_by_deployment, blocked_by_policy or administration denied"
 // @Failure 404 {object} AddonErrorResponse "The add-on is not installed"
-// @Failure 409 {object} AddonErrorResponse "revision_conflict or operation_conflict"
+// @Failure 409 {object} AddonErrorResponse "revision_conflict, operation_conflict or operation_unavailable"
 // @Failure 503 {object} AddonErrorResponse "Unavailable, or outcome_unknown (with operationId)"
 // @Router /api/addons/host-grants/{addonId} [put]
 func EditHostGrants(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {

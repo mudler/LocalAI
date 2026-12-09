@@ -330,7 +330,15 @@ The install dialog shows, before you confirm:
 - the host operations the add-on asks for, in the same step as for a library
   add-on. A local file is never official, so the official-only blanket approval
   grants it nothing;
-- the notice "Local file, unsigned".
+- the notice "Local file, unsigned";
+- the operations that this deployment cannot run, in a separate block ("not
+  available on this deployment"). On a deployment with distributed mode or
+  separate add-on roles, these are the node-bound operations. An optional one is
+  listed and cannot be approved; the install goes on without it. A required one
+  blocks the install. The same block shows in the upgrade approval. **Host
+  access** refuses to add such an operation to an add-on, and still lets you keep
+  or remove one that the add-on holds. See [Host
+  policy]({{% relref "/addons/contract-reference/host-policy#the-install-step" %}}).
 
 ### Unsigned files that ask for control
 

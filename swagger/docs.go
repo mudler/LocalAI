@@ -1448,7 +1448,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "revision_conflict or operation_conflict",
+                        "description": "revision_conflict, operation_conflict or operation_unavailable",
                         "schema": {
                             "$ref": "#/definitions/addons.AddonErrorResponse"
                         }

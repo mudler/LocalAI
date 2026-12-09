@@ -87,6 +87,15 @@ itself, and the other frontends send it each operation over the peer link
 (`.agents/distributed-seams.md`, "P2P owner call"). Its relay passes and attempt
 limiters are per-owner state, documented in `administration/p2p.md`.
 
+A single runner can also be a process that is not elected, but chosen by the
+deployment. The add-on owner is one. It holds the registry credentials, the
+branding layer and the setup state of add-ons, on its own volume, in every
+topology (`<add-on root>/instance/` for a dedicated owner, the data and
+configuration folders for a combined process). A frontend holds none of this
+state. It asks the owner; the branding layer is polled every 15 seconds
+(`brandlayer.Remote`) and kept in memory only, and the last good layer stays
+while the owner does not answer. See `docs/content/addons/contract-reference/owner.md`.
+
 Examples:
 - Tick-shaped, non-sticky: the node health monitor
   (`core/services/nodes/health.go`), via `TryWithLockCtx`.
