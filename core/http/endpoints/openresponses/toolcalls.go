@@ -21,7 +21,11 @@ func checkToolCalls(calls []functions.FuncCallResults, fromDeltas bool, content,
 	if len(calls) == 0 || !functions.ValidatesToolCalls(cfg.Grammar, cfg.FunctionsConfig, funcs) {
 		return calls, content, false
 	}
-	valid, dropped := functions.SplitFuncCalls(calls, funcs, noAction, serverSideTool(exec))
+	source := functions.DropSourceText
+	if fromDeltas {
+		source = functions.DropSourceAutoparser
+	}
+	valid, dropped := functions.SplitFuncCallsFor(functions.DropContext{Model: cfg.Name, Source: source}, calls, funcs, noAction, serverSideTool(exec))
 	if len(dropped) == 0 {
 		return valid, content, false
 	}

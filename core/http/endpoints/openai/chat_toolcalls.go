@@ -28,7 +28,8 @@ type nonStreamToolCalls struct {
 // ones that do not fit are dropped. When none remain, the caller answers
 // with text: raw, which holds calls parsed from it, or for autoparser calls
 // (whose source text is not in raw) the content followed by the calls.
-func resolveNonStreamToolCalls(chatDeltas []*pb.ChatDelta, raw, reasoning string, cfg *config.ModelConfig, declared functions.Functions, noAction string, serverSide func(string) bool) nonStreamToolCalls {
+// ended is how generation ended (functions.DropEnded), for the drop log line.
+func resolveNonStreamToolCalls(chatDeltas []*pb.ChatDelta, raw, reasoning string, cfg *config.ModelConfig, declared functions.Functions, noAction string, serverSide func(string) bool, ended string) nonStreamToolCalls {
 	out := nonStreamToolCalls{raw: raw, reasoning: reasoning}
 	parsedFromText := false
 
@@ -66,7 +67,11 @@ func resolveNonStreamToolCalls(chatDeltas []*pb.ChatDelta, raw, reasoning string
 	}
 
 	if len(out.calls) > 0 && functions.ValidatesToolCalls(cfg.Grammar, cfg.FunctionsConfig, declared) {
-		valid, dropped := functions.SplitFuncCalls(out.calls, declared, noAction, serverSide)
+		source := functions.DropSourceAutoparser
+		if parsedFromText {
+			source = functions.DropSourceText
+		}
+		valid, dropped := functions.SplitFuncCallsFor(functions.DropContext{Model: cfg.Name, Source: source, Ended: ended}, out.calls, declared, noAction, serverSide)
 		out.calls = valid
 		if len(dropped) > 0 && !hasRealCall(valid, noAction) {
 			if parsedFromText {

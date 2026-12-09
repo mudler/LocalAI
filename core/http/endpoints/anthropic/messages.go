@@ -209,7 +209,12 @@ func handleAnthropicNonStream(c echo.Context, id string, input *schema.Anthropic
 		// text is not in result, the content followed by the calls.
 		answerText := result
 		if len(toolCalls) > 0 && functions.ValidatesToolCalls(cfg.Grammar, cfg.FunctionsConfig, funcs) {
-			valid, dropped := functions.SplitFuncCalls(toolCalls, funcs, "", serverSideTool(mcpExecutor))
+			source := functions.DropSourceText
+			if fromDeltas {
+				source = functions.DropSourceAutoparser
+			}
+			dc := functions.DropContext{Model: cfg.Name, Source: source, Ended: functions.DropEnded(tokenUsage.Completion, &input.MaxTokens)}
+			valid, dropped := functions.SplitFuncCallsFor(dc, toolCalls, funcs, "", serverSideTool(mcpExecutor))
 			toolCalls = valid
 			if len(dropped) > 0 && len(valid) == 0 && fromDeltas {
 				content := result
@@ -475,7 +480,7 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 							continue
 						}
 						if err := functions.ValidateFuncCall(tc, funcs); err != nil {
-							functions.LogDroppedFuncCall(err)
+							functions.LogDroppedFuncCall(tc, err, functions.DropContext{Model: cfg.Name, Source: functions.DropSourceText})
 							continue
 						}
 						validTextCalls = append(validTextCalls, tc)
@@ -581,7 +586,8 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 			}
 
 			if len(deltaToolCalls) > 0 && len(collectedToolCalls) == 0 && validateCalls {
-				valid, dropped := functions.SplitFuncCalls(deltaToolCalls, funcs, "", serverSideTool(mcpExecutor))
+				dc := functions.DropContext{Model: cfg.Name, Source: functions.DropSourceAutoparser, Ended: functions.DropEnded(tokenUsage.Completion, &input.MaxTokens)}
+				valid, dropped := functions.SplitFuncCallsFor(dc, deltaToolCalls, funcs, "", serverSideTool(mcpExecutor))
 				deltaToolCalls = valid
 				if len(dropped) > 0 && len(valid) == 0 && !inToolCall {
 					// Every call was dropped: answer with the calls as text,

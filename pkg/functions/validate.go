@@ -2,7 +2,9 @@ package functions
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -136,6 +138,12 @@ func ValidatesToolCalls(grammar string, cfg FunctionsConfig, declared Functions)
 // refuses bad arguments and hands the error back to the model, which can
 // then try again, where dropping the call would end the turn.
 func SplitFuncCalls(calls []FuncCallResults, declared Functions, noAction string, serverSide func(name string) bool) (valid, dropped []FuncCallResults) {
+	return SplitFuncCallsFor(DropContext{}, calls, declared, noAction, serverSide)
+}
+
+// SplitFuncCallsFor is SplitFuncCalls with the facts about the response that
+// the drop log line carries (see DropContext).
+func SplitFuncCallsFor(dc DropContext, calls []FuncCallResults, declared Functions, noAction string, serverSide func(name string) bool) (valid, dropped []FuncCallResults) {
 	valid = make([]FuncCallResults, 0, len(calls))
 	for _, c := range calls {
 		if noAction != "" && c.Name == noAction {
@@ -147,7 +155,7 @@ func SplitFuncCalls(calls []FuncCallResults, declared Functions, noAction string
 			continue
 		}
 		if err := ValidateFuncCall(c, declared); err != nil {
-			LogDroppedFuncCall(err)
+			LogDroppedFuncCall(c, err, dc)
 			dropped = append(dropped, c)
 			continue
 		}
@@ -207,10 +215,168 @@ func AnswerText(content string, dropped []FuncCallResults, fromDeltas bool) stri
 	return strings.TrimRight(content, "\n") + "\n" + calls
 }
 
+// Where a dropped tool call came from, for DropContext.Source.
+const (
+	DropSourceAutoparser = "autoparser" // llama.cpp's parser (ChatDeltas)
+	DropSourceText       = "text"       // Go-side parsing of the model's text
+)
+
+// How generation ended, for DropContext.Ended. A cancel and a natural stop
+// cannot be told apart from the token count, so they share one value.
+const (
+	DropEndedMaxTokens    = "max_tokens"
+	DropEndedStopOrCancel = "stop_or_cancel"
+)
+
+// DropContext holds what the call site knows about the response a dropped
+// tool call came from. Every field is optional and the log line leaves out
+// the empty ones.
+type DropContext struct {
+	Model  string // the model name
+	Source string // DropSourceAutoparser or DropSourceText
+	Ended  string // DropEndedMaxTokens or DropEndedStopOrCancel
+}
+
+// DropEnded tells how generation ended from the completion token count and
+// the max_tokens setting (nil or <= 0 means no limit): DropEndedMaxTokens when
+// the count reached the limit, DropEndedStopOrCancel when it did not, and ""
+// when the count is unknown.
+func DropEnded(completion int, maxTokens *int) string {
+	switch {
+	case completion <= 0:
+		return ""
+	case maxTokens != nil && *maxTokens > 0 && completion >= *maxTokens:
+		return DropEndedMaxTokens
+	default:
+		return DropEndedStopOrCancel
+	}
+}
+
+// maxLoggedNames bounds the argument names a drop log line lists, and
+// maxLoggedNameLen the length of each. The names are what the model wrote.
+const (
+	maxLoggedNames   = 10
+	maxLoggedNameLen = 64
+)
+
+var invalidCharRe = regexp.MustCompile(`^invalid character .+? (looking for .*|after .*|in .*)$`)
+
+// argumentsFacts describes tool call arguments without quoting them: the byte
+// length, the top-level JSON kind ("empty", "object", "string", "array",
+// "number", "bool", "null", or "invalid" when they do not parse), and for
+// invalid ones the parse error with its byte offset and the class of the
+// first byte. The decoder's own message quotes the offending character, so it
+// is rewritten without it.
+func argumentsFacts(arguments string) (length int, kind, parseErr, first string) {
+	length = len(arguments)
+	s := strings.TrimSpace(arguments)
+	if s == "" {
+		return length, "empty", "", ""
+	}
+	var v any
+	err := json.Unmarshal([]byte(s), &v)
+	if err == nil {
+		switch v.(type) {
+		case map[string]any:
+			kind = "object"
+		case []any:
+			kind = "array"
+		case string:
+			kind = "string"
+		case float64:
+			kind = "number"
+		case bool:
+			kind = "bool"
+		default:
+			kind = "null"
+		}
+		return length, kind, "", ""
+	}
+	kind = "invalid"
+	switch c := s[0]; {
+	case c == '{':
+		first = "brace"
+	case c == '[':
+		first = "bracket"
+	case c == '"':
+		first = "quote"
+	case c == '<':
+		first = "angle"
+	case c >= '0' && c <= '9' || c == '-':
+		first = "digit"
+	case c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z':
+		first = "letter"
+	default:
+		first = "other"
+	}
+	var syn *json.SyntaxError
+	if errors.As(err, &syn) {
+		msg := syn.Error()
+		if m := invalidCharRe.FindStringSubmatch(msg); m != nil {
+			msg = "invalid character " + m[1]
+		}
+		return length, kind, fmt.Sprintf("%s (at byte %d of %d)", msg, syn.Offset, len(s)), first
+	}
+	return length, kind, "not a JSON document", first
+}
+
+func boundedNames(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	out := make([]string, 0, maxLoggedNames+1)
+	for i, n := range names {
+		if i == maxLoggedNames {
+			out = append(out, fmt.Sprintf("(+%d more)", len(names)-i))
+			break
+		}
+		if len(n) > maxLoggedNameLen {
+			n = n[:maxLoggedNameLen] + "..."
+		}
+		out = append(out, n)
+	}
+	return strings.Join(out, ",")
+}
+
+// droppedCallAttrs builds the key-value pairs of the drop log line. It holds
+// facts about the call and never an argument value, since arguments can hold
+// the contents of the user's files.
+func droppedCallAttrs(call FuncCallResults, err error, dc DropContext) []any {
+	attrs := []any{"error", err}
+	if dc.Model != "" {
+		attrs = append(attrs, "model", dc.Model)
+	}
+	if dc.Source != "" {
+		attrs = append(attrs, "source", dc.Source)
+	}
+	if dc.Ended != "" {
+		attrs = append(attrs, "ended", dc.Ended)
+	}
+	length, kind, parseErr, first := argumentsFacts(call.Arguments)
+	attrs = append(attrs, "arguments_bytes", length, "arguments_kind", kind)
+	if parseErr != "" {
+		attrs = append(attrs, "arguments_parse_error", parseErr)
+	}
+	if first != "" {
+		attrs = append(attrs, "arguments_first_byte", first)
+	}
+	var m ToolCallMismatch
+	if errors.As(err, &m) {
+		if s := boundedNames(m.Unknown); s != "" {
+			attrs = append(attrs, "unknown_arguments", s)
+		}
+		if s := boundedNames(m.Missing); s != "" {
+			attrs = append(attrs, "missing_arguments", s)
+		}
+	}
+	return attrs
+}
+
 // LogDroppedFuncCall logs a tool call dropped by validation, err being what
-// ValidateFuncCall returned for it.
-func LogDroppedFuncCall(err error) {
-	xlog.Warn("dropping a tool call that does not fit the request's tools", "error", err)
+// ValidateFuncCall returned for it. The line says why the call did not fit
+// (see droppedCallAttrs) and never carries argument values.
+func LogDroppedFuncCall(call FuncCallResults, err error, dc DropContext) {
+	xlog.Warn("dropping a tool call that does not fit the request's tools", droppedCallAttrs(call, err, dc)...)
 }
 
 func allowsExtraProperties(v any) bool {

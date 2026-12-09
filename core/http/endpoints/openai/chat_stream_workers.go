@@ -529,7 +529,12 @@ func processStreamWithTools(
 	// content has been streamed yet.
 	answer := ""
 	if validateCalls && len(functionResults) > 0 {
-		valid, dropped := functions.SplitFuncCalls(functionResults, declared, noAction, serverSide)
+		source := functions.DropSourceText
+		if fromDeltas {
+			source = functions.DropSourceAutoparser
+		}
+		dc := functions.DropContext{Model: cfg.Name, Source: source, Ended: functions.DropEnded(finalUsage.Completion, cfg.Maxtokens)}
+		valid, dropped := functions.SplitFuncCallsFor(dc, functionResults, declared, noAction, serverSide)
 		functionResults = valid
 		if len(dropped) > 0 && !hasRealCall(valid, noAction) {
 			*textContentToReturn = ""
