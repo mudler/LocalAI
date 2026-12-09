@@ -141,7 +141,8 @@
       "chat": "Aplikasi obrolan",
       "tools": "Alat",
       "models": "Model"
-    }
+    },
+    "adds": "Yang ditambahkannya"
   },
   "catalog": {
     "allLibraries": "Semua pustaka",
@@ -427,7 +428,7 @@
     "updateTo": "Pembaruan {{version}}",
     "needsSetup": "Perlu disiapkan"
   },
-  "supporting": "Perangkat lunak yang Anda pasang untuk memberi LocalAI halaman dan alat chat baru. Masing-masing berjalan sendiri dan hanya meminta yang dicantumkannya.",
+  "supporting": "Perangkat lunak yang memberi LocalAI halaman dan alat chat baru.",
   "tabs": {
     "apps": "Terpasang",
     "browse": "Cari add-on",
@@ -731,7 +732,10 @@
     "checkAgain": "Periksa sekarang",
     "open": "Buka Pembaruan",
     "cancelledNote": "Pembaruan {{name}} dibatalkan. Versi {{version}} tetap berjalan.",
-    "cancelling": "Membatalkan…"
+    "cancelling": "Membatalkan…",
+    "openCount_one": "Buka Pembaruan, {{count}} tersedia",
+    "openCount_other": "Buka Pembaruan, {{count}} tersedia",
+    "checkNowShort": "Periksa sekarang"
   },
   "install": {
     "stepsLabel": "Install steps",
@@ -837,7 +841,13 @@
     "title_one": "{{count}} add-on perlu disiapkan",
     "title_other": "{{count}} add-on perlu disiapkan",
     "connectionBody_one": "memiliki {{count}} koneksi yang belum bisa menjawab. {{reason}}",
-    "connectionBody_other": "memiliki {{count}} koneksi yang belum bisa menjawab. {{reason}}"
+    "connectionBody_other": "memiliki {{count}} koneksi yang belum bisa menjawab. {{reason}}",
+    "count_one": "{{count}} perlu perhatian Anda",
+    "count_other": "{{count}} perlu perhatian Anda",
+    "reviewAll": "Tinjau semua",
+    "hide": "Sembunyikan daftar",
+    "sumFailed": "{{name}} gagal dimulai",
+    "sumSetup": "{{name}} perlu disiapkan"
   },
   "meta": {
     "builtin": "Bawaan",
@@ -1212,7 +1222,8 @@
     "reviewBody": "Paket meminta akses host lebih banyak daripada yang Anda setujui. Periksa daftarnya lagi sebelum dipasang.",
     "refused": "{{name}} tidak diantrekan. {{reason}}",
     "noAnswer": "Server tidak memberi jawaban untuk add-on ini.",
-    "notInLibrary": "Add-on ini tidak ada lagi di pustaka Anda."
+    "notInLibrary": "Add-on ini tidak ada lagi di pustaka Anda.",
+    "remove": "Keluarkan dari antrean"
   },
   "plugins": {
     "views": {
@@ -2007,5 +2018,49 @@
     "addonTold": "Add-on diberi tahu bahwa penyiapan Anda berubah. Ia hanya membaca apa yang Anda berikan izinnya.",
     "drawnByDone": "Digambar oleh LocalAI.",
     "addAddonWidens": "{{name}} sudah boleh memakai aksi add-on sendiri. Dengan add-on ini, agen dapat memakai aksinya saat tidak ada yang mengawasi, jadi awalnya tidak dicentang."
+  },
+  "view": {
+    "label": "Tampilan",
+    "list": "Daftar",
+    "table": "Tabel"
+  },
+  "table": {
+    "label": "Add-on terpasang dalam tabel",
+    "selectAll": "Pilih semua add-on",
+    "selectNamed": "Pilih {{name}}",
+    "openNamed": "Buka detail {{name}}",
+    "name": "Nama",
+    "state": "Status",
+    "adds": "Menambahkan",
+    "version": "Versi",
+    "source": "Sumber",
+    "actions": "Tindakan",
+    "page": "Halaman"
+  },
+  "bulk": {
+    "label": "Tindakan untuk add-on yang dipilih",
+    "selected_one": "{{count}} dipilih",
+    "selected_other": "{{count}} dipilih",
+    "update": "Perbarui ({{count}})",
+    "turnOn": "Aktifkan ({{count}})",
+    "turnOff": "Nonaktifkan ({{count}})",
+    "remove": "Hapus ({{count}})",
+    "clear": "Hapus pilihan",
+    "progress": "Berjalan: {{done}} dari {{total}} selesai",
+    "ended_one": "{{count}} add-on selesai",
+    "ended_other": "{{count}} add-on selesai",
+    "endedFailed": "{{done}} selesai, {{failed}} gagal. Yang gagal tetap terpilih, dengan alasannya di barisnya.",
+    "close": "Tutup",
+    "failedRow": "Gagal",
+    "row": {
+      "queued": "Menunggu",
+      "working": "Berjalan",
+      "done": "Selesai"
+    },
+    "removeTitle_one": "Hapus {{count}} add-on?",
+    "removeTitle_other": "Hapus {{count}} add-on?",
+    "removeBody_one": "Add-on dinonaktifkan dan dihapus dari server ini. Datanya tetap disimpan, jadi memasangnya lagi akan memakainya kembali. Tidak ada yang dihapus.",
+    "removeBody_other": "Add-on dinonaktifkan dan dihapus dari server ini. Datanya tetap disimpan, jadi memasangnya lagi akan memakainya kembali. Tidak ada yang dihapus.",
+    "removeConfirm": "Hapus {{count}}"
   }
 }

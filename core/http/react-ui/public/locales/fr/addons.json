@@ -143,7 +143,8 @@
       "chat": "Messagerie",
       "tools": "Outils",
       "models": "Modèles"
-    }
+    },
+    "adds": "Ce qu’il apporte"
   },
   "catalog": {
     "allLibraries": "Toutes les bibliothèques",
@@ -431,7 +432,7 @@
     "updateTo": "Mise à jour {{version}}",
     "needsSetup": "À configurer"
   },
-  "supporting": "Des logiciels que vous installez pour donner à LocalAI de nouvelles pages et des outils de chat. Chacun s’exécute seul et ne demande que ce qu’il déclare.",
+  "supporting": "Des logiciels qui donnent à LocalAI de nouvelles pages et des outils de chat.",
   "tabs": {
     "apps": "Installés",
     "browse": "Trouver des add-ons",
@@ -735,7 +736,10 @@
     "checkAgain": "Vérifier maintenant",
     "open": "Ouvrir les mises à jour",
     "cancelledNote": "La mise à jour de {{name}} a été annulée. La version {{version}} continue de fonctionner.",
-    "cancelling": "Annulation…"
+    "cancelling": "Annulation…",
+    "openCount_one": "Ouvrir les mises à jour, {{count}} disponible",
+    "openCount_other": "Ouvrir les mises à jour, {{count}} disponibles",
+    "checkNowShort": "Vérifier maintenant"
   },
   "install": {
     "stepsLabel": "Install steps",
@@ -841,7 +845,13 @@
     "title_one": "{{count}} module complémentaire à configurer",
     "title_other": "{{count}} modules complémentaires à configurer",
     "connectionBody_one": "a {{count}} connexion qui ne peut pas encore répondre. {{reason}}",
-    "connectionBody_other": "a {{count}} connexions qui ne peuvent pas encore répondre. {{reason}}"
+    "connectionBody_other": "a {{count}} connexions qui ne peuvent pas encore répondre. {{reason}}",
+    "count_one": "{{count}} demande votre attention",
+    "count_other": "{{count}} demandent votre attention",
+    "reviewAll": "Tout examiner",
+    "hide": "Masquer la liste",
+    "sumFailed": "{{name}} n’a pas démarré",
+    "sumSetup": "{{name}} est à configurer"
   },
   "meta": {
     "builtin": "Intégré",
@@ -1216,7 +1226,8 @@
     "reviewBody": "Le paquet demande plus d'accès à l'hôte que vous n'en avez approuvé. Vérifiez à nouveau la liste avant l'installation.",
     "refused": "{{name}} n'a pas été mis en file. {{reason}}",
     "noAnswer": "Le serveur n'a pas répondu pour celui-ci.",
-    "notInLibrary": "Ce module n'est plus dans vos bibliothèques."
+    "notInLibrary": "Ce module n'est plus dans vos bibliothèques.",
+    "remove": "Retirer de la file"
   },
   "plugins": {
     "views": {
@@ -2023,5 +2034,49 @@
     "doneNote_many": "{{count}} modifications appliquées. Vous pouvez changer cela à tout moment sur la page du module.",
     "drawnByDone": "Affiché par LocalAI.",
     "addAddonWidens": "{{name}} peut déjà utiliser seul les actions des modules. Avec le module, il pourra utiliser ses actions sans surveillance : la case n'est donc pas cochée au départ."
+  },
+  "view": {
+    "label": "Affichage",
+    "list": "Liste",
+    "table": "Tableau"
+  },
+  "table": {
+    "label": "Modules complémentaires installés, en tableau",
+    "selectAll": "Sélectionner tous les modules",
+    "selectNamed": "Sélectionner {{name}}",
+    "openNamed": "Ouvrir les détails de {{name}}",
+    "name": "Nom",
+    "state": "État",
+    "adds": "Apporte",
+    "version": "Version",
+    "source": "Source",
+    "actions": "Actions",
+    "page": "Page"
+  },
+  "bulk": {
+    "label": "Actions sur les modules sélectionnés",
+    "selected_one": "{{count}} sélectionné",
+    "selected_other": "{{count}} sélectionnés",
+    "update": "Mettre à jour ({{count}})",
+    "turnOn": "Activer ({{count}})",
+    "turnOff": "Désactiver ({{count}})",
+    "remove": "Supprimer ({{count}})",
+    "clear": "Effacer la sélection",
+    "progress": "En cours : {{done}} sur {{total}} terminés",
+    "ended_one": "{{count}} module terminé",
+    "ended_other": "{{count}} modules terminés",
+    "endedFailed": "{{done}} terminés, {{failed}} en échec. Les échecs restent sélectionnés, avec la raison sur leur ligne.",
+    "close": "Fermer",
+    "failedRow": "Échec",
+    "row": {
+      "queued": "En attente",
+      "working": "En cours",
+      "done": "Terminé"
+    },
+    "removeTitle_one": "Supprimer {{count}} module ?",
+    "removeTitle_other": "Supprimer {{count}} modules ?",
+    "removeBody_one": "Il est désactivé et retiré de ce serveur. Ses données sont conservées : le réinstaller les retrouve. Rien n’est effacé.",
+    "removeBody_other": "Ils sont désactivés et retirés de ce serveur. Leurs données sont conservées : en réinstaller un les retrouve. Rien n’est effacé.",
+    "removeConfirm": "Supprimer {{count}}"
   }
 }

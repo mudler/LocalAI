@@ -1,8 +1,8 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import WaitingChanges from '../components/addons/WaitingChanges'
-import { Link, Navigate, useSearchParams } from 'react-router-dom'
-import { Trans, useTranslation } from 'react-i18next'
+import { Navigate, useSearchParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Button, Page, PageHeader, Tabs } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { addonsApi, addonsCatalog } from '../utils/addonsClient'
@@ -95,17 +95,12 @@ function AddonsList() {
     })
   }, [setParams])
 
-  // Add-ons and Pages are one family: installed software here, pages a person
-  // or an agent made on the Pages screen. Say where the other kind lives.
-  const pagesNote = hasFeature('chats') && hasFeature('pages')
-    ? <span className="ao-family"><Trans t={t} i18nKey="family.pages" components={{ go: <Link to="/app/pages" /> }} /></span>
-    : null
   const showFind = isAdmin && tab === 'apps' && Boolean(summary) && !summary.firstRun
   return (
     <Page className="ao-page" data-testid="addons">
       <PageHeader
         title={t('title')}
-        supporting={<>{t('supporting')}{pagesNote && <> {pagesNote}</>}</>}
+        supporting={t('supporting')}
         actions={isAdmin && tab === 'apps' ? (
           <>
             {showFind && <Button variant="primary" icon="store" to="/app/addons?tab=browse" data-testid="addons-add">{t('drawer.add')}</Button>}

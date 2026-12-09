@@ -141,7 +141,8 @@
       "chat": "채팅 앱",
       "tools": "도구",
       "models": "모델"
-    }
+    },
+    "adds": "추가하는 것"
   },
   "catalog": {
     "allLibraries": "모든 라이브러리",
@@ -427,7 +428,7 @@
     "updateTo": "업데이트 {{version}}",
     "needsSetup": "설정 필요"
   },
-  "supporting": "LocalAI에 새 페이지와 채팅 도구를 더하려고 설치하는 소프트웨어입니다. 각각 따로 실행되며 명시한 것만 요청합니다.",
+  "supporting": "LocalAI에 새 페이지와 채팅 도구를 더하는 소프트웨어입니다.",
   "tabs": {
     "apps": "설치됨",
     "browse": "애드온 찾기",
@@ -731,7 +732,10 @@
     "checkAgain": "지금 확인",
     "open": "업데이트 열기",
     "cancelledNote": "{{name}} 업데이트가 취소되었습니다. 버전 {{version}}은(는) 계속 실행됩니다.",
-    "cancelling": "취소하는 중…"
+    "cancelling": "취소하는 중…",
+    "openCount_one": "업데이트 열기, {{count}}개 있음",
+    "openCount_other": "업데이트 열기, {{count}}개 있음",
+    "checkNowShort": "지금 확인"
   },
   "install": {
     "stepsLabel": "Install steps",
@@ -837,7 +841,13 @@
     "title_one": "추가 기능 {{count}}개 설정 필요",
     "title_other": "추가 기능 {{count}}개 설정 필요",
     "connectionBody_one": "아직 응답할 수 없는 연결이 {{count}}개 있습니다. {{reason}}",
-    "connectionBody_other": "아직 응답할 수 없는 연결이 {{count}}개 있습니다. {{reason}}"
+    "connectionBody_other": "아직 응답할 수 없는 연결이 {{count}}개 있습니다. {{reason}}",
+    "count_one": "{{count}}개에 확인이 필요합니다",
+    "count_other": "{{count}}개에 확인이 필요합니다",
+    "reviewAll": "모두 검토",
+    "hide": "목록 숨기기",
+    "sumFailed": "{{name}} 시작 실패",
+    "sumSetup": "{{name}} 설정 필요"
   },
   "meta": {
     "builtin": "기본 제공",
@@ -1212,7 +1222,8 @@
     "reviewBody": "패키지가 승인한 것보다 많은 호스트 접근을 요구합니다. 설치 전에 목록을 다시 확인하세요.",
     "refused": "{{name}}을(를) 대기열에 추가하지 못했습니다. {{reason}}",
     "noAnswer": "서버가 이 애드온에 응답하지 않았습니다.",
-    "notInLibrary": "이 애드온은 더 이상 라이브러리에 없습니다."
+    "notInLibrary": "이 애드온은 더 이상 라이브러리에 없습니다.",
+    "remove": "대기열에서 빼기"
   },
   "plugins": {
     "views": {
@@ -2007,5 +2018,49 @@
     "addonTold": "애드온에 설정이 바뀌었다고 알립니다. 애드온은 허용한 것만 읽습니다.",
     "drawnByDone": "LocalAI가 표시하는 화면입니다.",
     "addAddonWidens": "{{name}}은(는) 이미 애드온 작업을 스스로 사용할 수 있습니다. 애드온을 추가하면 아무도 지켜보지 않을 때에도 이 애드온의 작업을 사용할 수 있으므로, 처음에는 선택되어 있지 않습니다."
+  },
+  "view": {
+    "label": "보기",
+    "list": "목록",
+    "table": "표"
+  },
+  "table": {
+    "label": "설치된 추가 기능 표",
+    "selectAll": "추가 기능 모두 선택",
+    "selectNamed": "{{name}} 선택",
+    "openNamed": "{{name}} 상세 열기",
+    "name": "이름",
+    "state": "상태",
+    "adds": "추가하는 것",
+    "version": "버전",
+    "source": "출처",
+    "actions": "작업",
+    "page": "페이지"
+  },
+  "bulk": {
+    "label": "선택한 추가 기능에 대한 작업",
+    "selected_one": "{{count}}개 선택됨",
+    "selected_other": "{{count}}개 선택됨",
+    "update": "업데이트 ({{count}})",
+    "turnOn": "켜기 ({{count}})",
+    "turnOff": "끄기 ({{count}})",
+    "remove": "제거 ({{count}})",
+    "clear": "선택 해제",
+    "progress": "진행 중: {{total}}개 중 {{done}}개 완료",
+    "ended_one": "추가 기능 {{count}}개 완료",
+    "ended_other": "추가 기능 {{count}}개 완료",
+    "endedFailed": "{{done}}개 완료, {{failed}}개 실패. 실패한 항목은 선택된 채로 남고 이유는 해당 행에 표시됩니다.",
+    "close": "닫기",
+    "failedRow": "실패",
+    "row": {
+      "queued": "대기 중",
+      "working": "진행 중",
+      "done": "완료"
+    },
+    "removeTitle_one": "추가 기능 {{count}}개를 제거할까요?",
+    "removeTitle_other": "추가 기능 {{count}}개를 제거할까요?",
+    "removeBody_one": "끄고 이 서버에서 제거합니다. 데이터는 보존되므로 다시 설치하면 이어서 쓸 수 있습니다. 삭제되는 것은 없습니다.",
+    "removeBody_other": "끄고 이 서버에서 제거합니다. 데이터는 보존되므로 다시 설치하면 이어서 쓸 수 있습니다. 삭제되는 것은 없습니다.",
+    "removeConfirm": "{{count}}개 제거"
   }
 }

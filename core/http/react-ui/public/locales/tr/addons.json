@@ -141,7 +141,8 @@
       "chat": "Sohbet uygulamaları",
       "tools": "Araçlar",
       "models": "Modeller"
-    }
+    },
+    "adds": "Ne ekler"
   },
   "catalog": {
     "allLibraries": "Tüm kitaplıklar",
@@ -427,7 +428,7 @@
     "updateTo": "Güncelle {{version}}",
     "needsSetup": "Kurulum gerekiyor"
   },
-  "supporting": "LocalAI'ye yeni sayfalar ve sohbet araçları kazandırmak için kurduğun yazılımlar. Her biri kendi başına çalışır ve yalnızca listelediklerini ister.",
+  "supporting": "LocalAI'ye yeni sayfalar ve sohbet araçları kazandıran yazılımlar.",
   "tabs": {
     "apps": "Kurulu",
     "browse": "Eklenti bul",
@@ -731,7 +732,10 @@
     "checkAgain": "Şimdi kontrol et",
     "open": "Güncellemeleri aç",
     "cancelledNote": "{{name}} güncellemesi iptal edildi. {{version}} sürümü çalışmaya devam ediyor.",
-    "cancelling": "İptal ediliyor…"
+    "cancelling": "İptal ediliyor…",
+    "openCount_one": "Güncellemeleri aç, {{count}} var",
+    "openCount_other": "Güncellemeleri aç, {{count}} var",
+    "checkNowShort": "Şimdi denetle"
   },
   "install": {
     "stepsLabel": "Kurulum adımları",
@@ -837,7 +841,13 @@
     "title_one": "{{count}} eklentinin kurulumu gerekiyor",
     "title_other": "{{count}} eklentinin kurulumu gerekiyor",
     "connectionBody_one": "henüz yanıt veremeyen {{count}} bağlantısı var. {{reason}}",
-    "connectionBody_other": "henüz yanıt veremeyen {{count}} bağlantısı var. {{reason}}"
+    "connectionBody_other": "henüz yanıt veremeyen {{count}} bağlantısı var. {{reason}}",
+    "count_one": "{{count}} eklenti dikkatini bekliyor",
+    "count_other": "{{count}} eklenti dikkatini bekliyor",
+    "reviewAll": "Hepsini incele",
+    "hide": "Listeyi gizle",
+    "sumFailed": "{{name}} başlatılamadı",
+    "sumSetup": "{{name}} için kurulum gerekiyor"
   },
   "meta": {
     "builtin": "Yerleşik",
@@ -1212,7 +1222,8 @@
     "reviewBody": "Paket, onayladığından daha fazla ana makine erişimi istiyor. Kurulmadan önce listeyi yeniden kontrol et.",
     "refused": "{{name}} kuyruğa alınmadı. {{reason}}",
     "noAnswer": "Sunucu bunun için yanıt vermedi.",
-    "notInLibrary": "Bu eklenti artık kitaplıklarında yok."
+    "notInLibrary": "Bu eklenti artık kitaplıklarında yok.",
+    "remove": "Kuyruktan çıkar"
   },
   "plugins": {
     "views": {
@@ -2007,5 +2018,49 @@
     "addonTold": "Eklentiye kurulumunuzun değiştiği bildirilir. Yalnızca izin verdiklerinizi okur.",
     "drawnByDone": "LocalAI tarafından çizildi.",
     "addAddonWidens": "{{name}} eklenti eylemlerini zaten kendi başına kullanabiliyor. Eklentiyle birlikte, kimse izlemezken bunun eylemlerini de kullanabilir; bu yüzden işaretsiz başlar."
+  },
+  "view": {
+    "label": "Görünüm",
+    "list": "Liste",
+    "table": "Tablo"
+  },
+  "table": {
+    "label": "Kurulu eklentiler tablosu",
+    "selectAll": "Tüm eklentileri seç",
+    "selectNamed": "{{name}} seç",
+    "openNamed": "{{name}} ayrıntılarını aç",
+    "name": "Ad",
+    "state": "Durum",
+    "adds": "Ekledikleri",
+    "version": "Sürüm",
+    "source": "Kaynak",
+    "actions": "İşlemler",
+    "page": "Sayfa"
+  },
+  "bulk": {
+    "label": "Seçili eklentiler için işlemler",
+    "selected_one": "{{count}} seçili",
+    "selected_other": "{{count}} seçili",
+    "update": "Güncelle ({{count}})",
+    "turnOn": "Aç ({{count}})",
+    "turnOff": "Kapat ({{count}})",
+    "remove": "Kaldır ({{count}})",
+    "clear": "Seçimi temizle",
+    "progress": "Sürüyor: {{total}} işlemden {{done}} bitti",
+    "ended_one": "{{count}} eklenti tamamlandı",
+    "ended_other": "{{count}} eklenti tamamlandı",
+    "endedFailed": "{{done}} tamamlandı, {{failed}} başarısız. Başarısızlar seçili kalır, nedeni satırlarında yazar.",
+    "close": "Kapat",
+    "failedRow": "Başarısız",
+    "row": {
+      "queued": "Bekliyor",
+      "working": "Sürüyor",
+      "done": "Bitti"
+    },
+    "removeTitle_one": "{{count}} eklenti kaldırılsın mı?",
+    "removeTitle_other": "{{count}} eklenti kaldırılsın mı?",
+    "removeBody_one": "Eklenti kapatılır ve bu sunucudan kaldırılır. Verileri korunur, yeniden kurmak onları geri getirir. Hiçbir şey silinmez.",
+    "removeBody_other": "Eklenti kapatılır ve bu sunucudan kaldırılır. Verileri korunur, yeniden kurmak onları geri getirir. Hiçbir şey silinmez.",
+    "removeConfirm": "{{count}} tanesini kaldır"
   }
 }

@@ -141,7 +141,8 @@
       "chat": "Apps de chat",
       "tools": "Ferramentas",
       "models": "Modelos"
-    }
+    },
+    "adds": "O que ele adiciona"
   },
   "catalog": {
     "allLibraries": "Todas as bibliotecas",
@@ -427,7 +428,7 @@
     "updateTo": "Atualização {{version}}",
     "needsSetup": "Precisa de configuração"
   },
-  "supporting": "Software que você instala para dar ao LocalAI novas páginas e ferramentas de chat. Cada um roda separado e só pede o que declara.",
+  "supporting": "Software que dá ao LocalAI novas páginas e ferramentas de chat.",
   "tabs": {
     "apps": "Instalados",
     "browse": "Encontrar complementos",
@@ -731,7 +732,10 @@
     "checkAgain": "Verificar agora",
     "open": "Abrir Atualizações",
     "cancelledNote": "A atualização de {{name}} foi cancelada. A versão {{version}} continua em execução.",
-    "cancelling": "Cancelando…"
+    "cancelling": "Cancelando…",
+    "openCount_one": "Abrir Atualizações, {{count}} disponível",
+    "openCount_other": "Abrir Atualizações, {{count}} disponíveis",
+    "checkNowShort": "Verificar agora"
   },
   "install": {
     "stepsLabel": "Install steps",
@@ -837,7 +841,13 @@
     "title_one": "{{count}} complemento precisa de configuração",
     "title_other": "{{count}} complementos precisam de configuração",
     "connectionBody_one": "tem {{count}} conexão que ainda não consegue responder. {{reason}}",
-    "connectionBody_other": "tem {{count}} conexões que ainda não conseguem responder. {{reason}}"
+    "connectionBody_other": "tem {{count}} conexões que ainda não conseguem responder. {{reason}}",
+    "count_one": "{{count}} precisa da sua atenção",
+    "count_other": "{{count}} precisam da sua atenção",
+    "reviewAll": "Revisar tudo",
+    "hide": "Ocultar lista",
+    "sumFailed": "{{name}} não iniciou",
+    "sumSetup": "{{name}} precisa de configuração"
   },
   "meta": {
     "builtin": "Integrado",
@@ -1212,7 +1222,8 @@
     "reviewBody": "O pacote pede mais acesso ao host do que você aprovou. Confira a lista de novo antes da instalação.",
     "refused": "{{name}} não entrou na fila. {{reason}}",
     "noAnswer": "O servidor não respondeu sobre este complemento.",
-    "notInLibrary": "Este complemento não está mais nas suas bibliotecas."
+    "notInLibrary": "Este complemento não está mais nas suas bibliotecas.",
+    "remove": "Tirar da fila"
   },
   "plugins": {
     "views": {
@@ -2007,5 +2018,49 @@
     "addonTold": "O complemento é avisado de que sua configuração mudou. Ele lê apenas o que você concedeu.",
     "drawnByDone": "Desenhado pelo LocalAI.",
     "addAddonWidens": "{{name}} já pode usar ações de complementos por conta própria. Com o complemento, poderá usar as ações dele sem ninguém olhando, por isso começa desmarcado."
+  },
+  "view": {
+    "label": "Visualização",
+    "list": "Lista",
+    "table": "Tabela"
+  },
+  "table": {
+    "label": "Complementos instalados em tabela",
+    "selectAll": "Selecionar todos os complementos",
+    "selectNamed": "Selecionar {{name}}",
+    "openNamed": "Abrir os detalhes de {{name}}",
+    "name": "Nome",
+    "state": "Estado",
+    "adds": "Adiciona",
+    "version": "Versão",
+    "source": "Origem",
+    "actions": "Ações",
+    "page": "Página"
+  },
+  "bulk": {
+    "label": "Ações para os complementos selecionados",
+    "selected_one": "{{count}} selecionado",
+    "selected_other": "{{count}} selecionados",
+    "update": "Atualizar ({{count}})",
+    "turnOn": "Ativar ({{count}})",
+    "turnOff": "Desativar ({{count}})",
+    "remove": "Remover ({{count}})",
+    "clear": "Limpar seleção",
+    "progress": "Em andamento: {{done}} de {{total}} concluídos",
+    "ended_one": "{{count}} complemento concluído",
+    "ended_other": "{{count}} complementos concluídos",
+    "endedFailed": "{{done}} concluídos, {{failed}} com falha. Os que falharam continuam selecionados, com o motivo na linha.",
+    "close": "Fechar",
+    "failedRow": "Falhou",
+    "row": {
+      "queued": "Aguardando",
+      "working": "Em andamento",
+      "done": "Concluído"
+    },
+    "removeTitle_one": "Remover {{count}} complemento?",
+    "removeTitle_other": "Remover {{count}} complementos?",
+    "removeBody_one": "Ele é desativado e removido deste servidor. Os dados dele são mantidos, então instalá-lo de novo os recupera. Nada é apagado.",
+    "removeBody_other": "Eles são desativados e removidos deste servidor. Os dados deles são mantidos, então instalar um de novo os recupera. Nada é apagado.",
+    "removeConfirm": "Remover {{count}}"
   }
 }

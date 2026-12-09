@@ -141,7 +141,8 @@
       "chat": "聊天应用",
       "tools": "工具",
       "models": "模型"
-    }
+    },
+    "adds": "它会增加什么"
   },
   "catalog": {
     "allLibraries": "所有库",
@@ -427,7 +428,7 @@
     "updateTo": "更新 {{version}}",
     "needsSetup": "需要设置"
   },
-  "supporting": "你安装的软件,为 LocalAI 增加新页面和聊天工具。每个都独立运行,只请求它列出的权限。",
+  "supporting": "为 LocalAI 增加新页面和聊天工具的软件。",
   "tabs": {
     "apps": "已安装",
     "browse": "查找附加组件",
@@ -731,7 +732,10 @@
     "checkAgain": "立即检查",
     "open": "打开更新",
     "cancelledNote": "{{name}} 的更新已取消。版本 {{version}} 继续运行。",
-    "cancelling": "正在取消…"
+    "cancelling": "正在取消…",
+    "openCount_one": "打开更新，{{count}} 个可用",
+    "openCount_other": "打开更新，{{count}} 个可用",
+    "checkNowShort": "立即检查"
   },
   "install": {
     "stepsLabel": "安装步骤",
@@ -837,7 +841,13 @@
     "title_one": "{{count}} 个附加组件需要设置",
     "title_other": "{{count}} 个附加组件需要设置",
     "connectionBody_one": "有 {{count}} 个连接暂时无法回复。{{reason}}",
-    "connectionBody_other": "有 {{count}} 个连接暂时无法回复。{{reason}}"
+    "connectionBody_other": "有 {{count}} 个连接暂时无法回复。{{reason}}",
+    "count_one": "{{count}} 个需要你处理",
+    "count_other": "{{count}} 个需要你处理",
+    "reviewAll": "全部查看",
+    "hide": "收起列表",
+    "sumFailed": "{{name}} 启动失败",
+    "sumSetup": "{{name}} 需要设置"
   },
   "meta": {
     "builtin": "内置",
@@ -1212,7 +1222,8 @@
     "reviewBody": "该包请求的主机访问权限超出你批准的范围。安装前请再检查一遍列表。",
     "refused": "{{name}} 未加入队列。{{reason}}",
     "noAnswer": "服务器没有对它作出回应。",
-    "notInLibrary": "你的库中已没有这个附加组件。"
+    "notInLibrary": "你的库中已没有这个附加组件。",
+    "remove": "移出队列"
   },
   "plugins": {
     "views": {
@@ -2007,5 +2018,49 @@
     "addonTold": "插件会收到你的设置已更改的通知。它只读取你授予的内容。",
     "drawnByDone": "由 LocalAI 绘制。",
     "addAddonWidens": "{{name}} 已经可以自行使用插件操作。添加此插件后，它可以在无人查看时使用该插件的操作，因此默认不勾选。"
+  },
+  "view": {
+    "label": "视图",
+    "list": "列表",
+    "table": "表格"
+  },
+  "table": {
+    "label": "已安装的附加组件（表格）",
+    "selectAll": "选择全部附加组件",
+    "selectNamed": "选择 {{name}}",
+    "openNamed": "打开 {{name}} 的详情",
+    "name": "名称",
+    "state": "状态",
+    "adds": "提供",
+    "version": "版本",
+    "source": "来源",
+    "actions": "操作",
+    "page": "页面"
+  },
+  "bulk": {
+    "label": "所选附加组件的操作",
+    "selected_one": "已选 {{count}} 个",
+    "selected_other": "已选 {{count}} 个",
+    "update": "更新（{{count}}）",
+    "turnOn": "打开（{{count}}）",
+    "turnOff": "关闭（{{count}}）",
+    "remove": "移除（{{count}}）",
+    "clear": "清除选择",
+    "progress": "进行中：已完成 {{done}} / {{total}}",
+    "ended_one": "已完成 {{count}} 个附加组件",
+    "ended_other": "已完成 {{count}} 个附加组件",
+    "endedFailed": "{{done}} 个完成，{{failed}} 个失败。失败的保持选中，原因显示在对应行。",
+    "close": "关闭",
+    "failedRow": "失败",
+    "row": {
+      "queued": "等待中",
+      "working": "进行中",
+      "done": "完成"
+    },
+    "removeTitle_one": "移除 {{count}} 个附加组件？",
+    "removeTitle_other": "移除 {{count}} 个附加组件？",
+    "removeBody_one": "它们会被关闭并从此服务器移除。数据会保留，重新安装即可恢复。不会删除任何内容。",
+    "removeBody_other": "它们会被关闭并从此服务器移除。数据会保留，重新安装即可恢复。不会删除任何内容。",
+    "removeConfirm": "移除 {{count}} 个"
   }
 }

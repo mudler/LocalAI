@@ -141,7 +141,8 @@
       "chat": "Chat-Apps",
       "tools": "Werkzeuge",
       "models": "Modelle"
-    }
+    },
+    "adds": "Das bringt es mit"
   },
   "catalog": {
     "allLibraries": "Alle Bibliotheken",
@@ -427,7 +428,7 @@
     "updateTo": "Update {{version}}",
     "needsSetup": "Einrichtung nötig"
   },
-  "supporting": "Software, die du installierst, um LocalAI neue Seiten und Chat-Werkzeuge zu geben. Jede läuft für sich und verlangt nur, was sie angibt.",
+  "supporting": "Software, die LocalAI neue Seiten und Chat-Werkzeuge gibt.",
   "tabs": {
     "apps": "Installiert",
     "browse": "Add-ons finden",
@@ -731,7 +732,10 @@
     "checkAgain": "Jetzt prüfen",
     "open": "Aktualisierungen öffnen",
     "cancelledNote": "Das Update von {{name}} wurde abgebrochen. Version {{version}} läuft weiter.",
-    "cancelling": "Wird abgebrochen…"
+    "cancelling": "Wird abgebrochen…",
+    "openCount_one": "Aktualisierungen öffnen, {{count}} verfügbar",
+    "openCount_other": "Aktualisierungen öffnen, {{count}} verfügbar",
+    "checkNowShort": "Jetzt prüfen"
   },
   "install": {
     "stepsLabel": "Install steps",
@@ -837,7 +841,13 @@
     "title_one": "{{count}} Add-on braucht Einrichtung",
     "title_other": "{{count}} Add-ons brauchen Einrichtung",
     "connectionBody_one": "hat {{count}} Verbindung, die noch nicht antworten kann. {{reason}}",
-    "connectionBody_other": "hat {{count}} Verbindungen, die noch nicht antworten können. {{reason}}"
+    "connectionBody_other": "hat {{count}} Verbindungen, die noch nicht antworten können. {{reason}}",
+    "count_one": "{{count}} braucht deine Aufmerksamkeit",
+    "count_other": "{{count}} brauchen deine Aufmerksamkeit",
+    "reviewAll": "Alle ansehen",
+    "hide": "Liste ausblenden",
+    "sumFailed": "{{name}} ließ sich nicht starten",
+    "sumSetup": "{{name}} braucht Einrichtung"
   },
   "meta": {
     "builtin": "Integriert",
@@ -1212,7 +1222,8 @@
     "reviewBody": "Das Paket verlangt mehr Host-Zugriff, als du genehmigt hast. Prüfe die Liste noch einmal, bevor es installiert wird.",
     "refused": "{{name}} wurde nicht eingereiht. {{reason}}",
     "noAnswer": "Der Server hat dazu nicht geantwortet.",
-    "notInLibrary": "Dieses Add-on ist in deinen Bibliotheken nicht mehr vorhanden."
+    "notInLibrary": "Dieses Add-on ist in deinen Bibliotheken nicht mehr vorhanden.",
+    "remove": "Aus der Warteschlange nehmen"
   },
   "plugins": {
     "views": {
@@ -2007,5 +2018,49 @@
     "addonTold": "Dem Add-on wird mitgeteilt, dass sich deine Einrichtung geändert hat. Es liest nur, was du gewährt hast.",
     "drawnByDone": "Von LocalAI gezeichnet.",
     "addAddonWidens": "{{name}} darf Add-on-Aktionen bereits selbstständig ausführen. Mit dem Add-on kann der Agent dessen Aktionen unbeaufsichtigt nutzen, deshalb ist es zunächst nicht angehakt."
+  },
+  "view": {
+    "label": "Ansicht",
+    "list": "Liste",
+    "table": "Tabelle"
+  },
+  "table": {
+    "label": "Installierte Add-ons als Tabelle",
+    "selectAll": "Alle Add-ons auswählen",
+    "selectNamed": "{{name}} auswählen",
+    "openNamed": "Details von {{name}} öffnen",
+    "name": "Name",
+    "state": "Status",
+    "adds": "Bringt mit",
+    "version": "Version",
+    "source": "Quelle",
+    "actions": "Aktionen",
+    "page": "Seite"
+  },
+  "bulk": {
+    "label": "Aktionen für die ausgewählten Add-ons",
+    "selected_one": "{{count}} ausgewählt",
+    "selected_other": "{{count}} ausgewählt",
+    "update": "Aktualisieren ({{count}})",
+    "turnOn": "Einschalten ({{count}})",
+    "turnOff": "Ausschalten ({{count}})",
+    "remove": "Entfernen ({{count}})",
+    "clear": "Auswahl aufheben",
+    "progress": "In Arbeit: {{done}} von {{total}} fertig",
+    "ended_one": "{{count}} Add-on fertig",
+    "ended_other": "{{count}} Add-ons fertig",
+    "endedFailed": "{{done}} fertig, {{failed}} fehlgeschlagen. Die fehlgeschlagenen bleiben ausgewählt, der Grund steht in ihrer Zeile.",
+    "close": "Schließen",
+    "failedRow": "Fehlgeschlagen",
+    "row": {
+      "queued": "Wartet",
+      "working": "Läuft",
+      "done": "Fertig"
+    },
+    "removeTitle_one": "{{count}} Add-on entfernen?",
+    "removeTitle_other": "{{count}} Add-ons entfernen?",
+    "removeBody_one": "Es wird ausgeschaltet und von diesem Server entfernt. Seine Daten bleiben erhalten, eine neue Installation übernimmt sie. Nichts wird gelöscht.",
+    "removeBody_other": "Sie werden ausgeschaltet und von diesem Server entfernt. Ihre Daten bleiben erhalten, eine neue Installation übernimmt sie. Nichts wird gelöscht.",
+    "removeConfirm": "{{count}} entfernen"
   }
 }
