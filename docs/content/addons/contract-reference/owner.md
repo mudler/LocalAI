@@ -166,7 +166,7 @@ The three roles split the work of a LocalAI process as follows.
 |---|---|---|---|
 | Add-on processes, the gateway and the host operations | Yes, in this process | Yes | No. It forwards to the owner. |
 | The carrier | Loopback, with keys made at each start | Served on the network | Client only |
-| Chat turns | Yes | No | Yes |
+| Chat turns | Yes | No. Agent runs, conversation posts and model calls of add-ons go to a frontend. | Yes |
 | Model loading | In this process, or on workers in distributed mode | No models. In distributed mode it routes loads to workers. | In this process, or on workers in distributed mode |
 | Connector polling (Telegram, Slack, Discord) | Yes | No | Yes, on the one leader frontend |
 | Triggers, loops and agent jobs | Yes | No | Yes |

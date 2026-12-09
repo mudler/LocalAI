@@ -25,6 +25,7 @@ var _ = Describe("Subject rules", func() {
 		Entry("chat event replay", "chats.replay.abc"),
 		Entry("chat jobs", "chats.jobs.abc"),
 		Entry("chat start", messaging.SubjectChatStart),
+		Entry("add-on host operation", messaging.SubjectAddonHostOp),
 		Entry("p2p owner change", messaging.SubjectP2POwnerChanged),
 	)
 

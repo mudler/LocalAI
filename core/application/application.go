@@ -279,6 +279,7 @@ type Application struct {
 	studioProvider        *provider.Provider
 	studioService         *studio.Service
 	studioWorkerSub       messaging.Subscription // the chat start subscription of a chat worker; nil otherwise
+	addonHostOpSub        messaging.Subscription // takes the host operations that the add-on owner forwards; nil otherwise
 	studioWorkerNode      *chatWorkerNode        // the chat worker's row in the node list; nil otherwise
 	studioTempDir         string                 // removed at shutdown; set only in memory-only mode
 	studioHostExec        *hostexec.Runner       // the chats' built-in bash on this machine
@@ -880,6 +881,7 @@ func (a *Application) Shutdown() error {
 		// A chat worker stops taking starts first: a start that arrived now
 		// would meet a closing service. Its running turns end as interrupted.
 		a.stopChatWorker()
+		a.stopAddonHostOps()
 		// No event is delivered to an add-on from here on.
 		a.addonDeliveryRuns.stop()
 		if a.studioMCPConns != nil {

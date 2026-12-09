@@ -732,7 +732,7 @@ one file under the data path for the one local owner). A tap is handled by the
 frontend that receives it and is read by the add-on owner through the shared
 record, so no frontend-to-owner route is needed. The message goes through the
 connector manager that the owner keeps. On a dedicated add-on owner, which
-runs no models, `model.chat` is refused with `conflict`. The rate window of
+runs no models, `model.chat` goes to a frontend (see below). The rate window of
 `connector.notify` is kept in memory on the process that runs the add-on: a
 restart starts it again.
 
@@ -743,6 +743,20 @@ is refused with `conflict`. The runs an hour are counted in memory on the
 process that runs the add-on, like the rate window of `connector.notify`; the
 runs at once are counted from the shared record of the runs. Both settings are
 cluster-wide.
+
+**A dedicated owner hands the work to a frontend.** The owner (`--addons-role=owner`)
+runs no chats and no models, but it still answers `agent.run`, `agent.result`,
+`tool.call`, `conversation.get`, `conversation.post` and `model.chat`. It checks
+the delegation, the person's consent and the limits from the shared records,
+then sends the work, over the peer link, to one live frontend that runs the
+chats. The frontend does it as the person whose delegation it is, and applies
+its own checks (the account, the feature, the agent, the tools the person
+ticked). The owner needs the distributed settings (see
+[The owner in distributed mode]({{% relref "/addons/contract-reference/owner#the-owner-in-distributed-mode" %}})).
+When no frontend answers, the call is a `conflict` that says that no frontend
+answered, and nothing ran. A call that timed out after it was sent may have run:
+read `agent.result` before you start the run again. Without distributed
+settings, the owner refuses these operations with a `conflict` that says so.
 
 **Routes for the person.**
 
