@@ -11,12 +11,10 @@
 
 .ao-page { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; }
 .ao-page .page-header { margin-bottom: 0; }
-/* A page an add-on draws sits in this shell page and in its own .page, so its
-   content starts two page paddings in. The shell's own pages (not available,
-   no such page) take the same inset, so the title does not jump when an
-   add-on comes and goes. */
-.ao-page--shell { padding-inline: calc(var(--page-gutter) * 2); }
-@media (max-width: 639px) { .ao-page--shell { padding-inline: var(--page-gutter); } }
+/* A page an add-on draws sits in this shell page. If it is a .page itself, it
+   only picks the width (narrow, medium, wide): the padding is the shell's, so
+   there is one padding and one left edge. */
+.ao-host .page { padding: 0; }
 .ao-panel { min-width: 0; }
 .ao-family a { color: var(--dk-accent-text); text-decoration: underline; text-underline-offset: 2px; }
 .ao-family a:hover { text-decoration-thickness: 2px; }

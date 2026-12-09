@@ -109,7 +109,7 @@ export default function Studio() {
   const ActiveComponent = TAB_COMPONENTS[activeTab]
 
   return (
-    <div className="page studio-shell">
+    <div className="page page--medium studio-shell">
       {/* One page title for every tab, at the size of every other add-on page.
           The card of a generator below it is a section, not a second title. */}
       <div className="studio-head">

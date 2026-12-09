@@ -1,10 +1,7 @@
 /* Talk page. Scoped to .talk-page or named talk-*; roles come from the kit. */
 
 .talk-page {
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 0 24px 40px;
+  min-width: 0;
 }
 .talk-page button:focus-visible,
 .talk-page a:focus-visible,
@@ -214,7 +211,6 @@
   .talk-grid { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  .talk-page { padding: 0 16px 28px; }
   .talk-grid { grid-template-columns: minmax(0, 1fr); }
   .talk-stage { align-items: stretch; gap: 12px; padding: 0 0 8px; }
   .talk-orb { max-width: 170px; }

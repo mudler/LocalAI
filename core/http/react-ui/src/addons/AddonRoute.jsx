@@ -205,7 +205,7 @@ export default function AddonRoute() {
       )
     }
     return (
-      <div className="page ao-page ao-page--shell" data-testid="addon-unavailable" data-reason={reason} data-state={state || undefined}>
+      <div className="page ao-page" data-testid="addon-unavailable" data-reason={reason} data-state={state || undefined}>
         <PageHeader title={title} />
         <CatalogEmpty icon="puzzle" title={heading} text={text} role="status">
           <div className="ao-shell-actions">
@@ -242,7 +242,7 @@ export default function AddonRoute() {
 
   if (!resolved && !isStale) {
     return (
-      <div className="page ao-page ao-page--shell" data-testid="addon-missing-page">
+      <div className="page ao-page" data-testid="addon-missing-page">
         <PageHeader title={title} />
         <CatalogEmpty icon="puzzle" title={t('shell.pageMissing.title')} text={t('shell.pageMissing.body', { title, page: subpath.split('/')[0] || '' })} role="status">
           <div className="ao-shell-actions">{back}</div>

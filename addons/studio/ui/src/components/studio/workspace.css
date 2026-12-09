@@ -12,8 +12,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--dk-space-5);
   align-content: start;
-  max-width: 980px;
-  margin: 0;
 }
 
 .studio-ws-link {
