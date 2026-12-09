@@ -59,10 +59,10 @@ export default function HostAccessCard({ addon, grants, api, run, heading }) {
         </div>
         <div className="ha-addon__acts">
           {blanketOps.length > 0 && !locked && (
-            <Button size="sm" variant="ghost" disabled={grants.busy} onClick={() => keepOwn(blanketOps)} data-testid="host-keep-own" aria-label={t('hostAccess.keepOwnNamed', { name: addon.title })}>{t('hostAccess.keepOwn')}</Button>
+            <Button size="sm" variant="secondary" disabled={grants.busy} onClick={() => keepOwn(blanketOps)} data-testid="host-keep-own" aria-label={t('hostAccess.keepOwnNamed', { name: addon.title })}>{t('hostAccess.keepOwn')}</Button>
           )}
           {holdsUi && !locked && (
-            <Button size="sm" variant="danger-ghost" disabled={grants.busy} onClick={() => setConfirm({ kind: 'revoke', go: revokeAll })} data-testid="host-revoke-all" aria-label={t('hostAccess.revokeAllNamed', { name: addon.title })}>{t('hostAccess.revokeAll')}</Button>
+            <Button size="sm" variant="secondary" disabled={grants.busy} onClick={() => setConfirm({ kind: 'revoke', go: revokeAll })} data-testid="host-revoke-all" aria-label={t('hostAccess.revokeAllNamed', { name: addon.title })}>{t('hostAccess.revokeAll')}</Button>
           )}
         </div>
       </header>

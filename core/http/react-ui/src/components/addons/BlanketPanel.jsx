@@ -75,13 +75,13 @@ export default function BlanketPanel({ overview, api, locked, busy, run, holders
           </div>
           <Switch checked={on} labelledBy={labelId} disabled={readOnly || busy} onChange={(next) => (next ? openOn() : openOff())} testId="blanket-switch" />
         </div>
-        {on && !readOnly && <div className="ha-blanket__more"><Button size="sm" variant="ghost" onClick={openOn} data-testid="blanket-change">{t('hostAccess.blanket.change')}</Button></div>}
+        {on && !readOnly && <div className="ha-blanket__more"><Button size="sm" variant="secondary" onClick={openOn} data-testid="blanket-change">{t('hostAccess.blanket.change')}</Button></div>}
       </div>
       {holders.length > 0 && (
         <div className="ha-holders" data-testid="blanket-held">
           <p className="ha-holders__title">{t('hostAccess.blanket.held', { count: holders.length })}</p>
           <ul className="ha-rules">{holders.map(h => <li key={h.id} className="ha-rule"><span className="ha-rule__text"><strong className="ha-rule__entry">{h.title}</strong> <span className="ha-rule__target">{h.ops.join(', ')}</span></span></li>)}</ul>
-          {!locked && <Button size="sm" variant="danger-ghost" disabled={busy} onClick={() => setConfirmRevoke(true)} data-testid="blanket-revoke-all">{t('hostAccess.blanket.revokeAll')}</Button>}
+          {!locked && <Button size="sm" variant="danger" disabled={busy} onClick={() => setConfirmRevoke(true)} data-testid="blanket-revoke-all">{t('hostAccess.blanket.revokeAll')}</Button>}
         </div>
       )}
 

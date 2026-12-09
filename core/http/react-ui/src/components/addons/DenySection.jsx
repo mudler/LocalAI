@@ -69,7 +69,7 @@ export default function DenySection({ overview, api, locked, busy, run }) {
             <li key={r.key} className="ha-rule" data-testid="deny-rule" data-origin="ui">
               <Icon name="ban" className="ha-rule__icon" aria-hidden="true" />
               <span className="ha-rule__text"><strong className="ha-rule__entry">{entryLabel(r.entry)}</strong> <span className="ha-rule__target">{targetLabel(r.target)}</span></span>
-              {!locked && <Button size="sm" variant="ghost" disabled={busy} onClick={() => submitRule(r, false)} aria-label={t('hostAccess.deny.removeNamed', { entry: entryLabel(r.entry), target: targetLabel(r.target) })}>{t('hostAccess.deny.remove')}</Button>}
+              {!locked && <Button size="sm" variant="secondary" disabled={busy} onClick={() => submitRule(r, false)} aria-label={t('hostAccess.deny.removeNamed', { entry: entryLabel(r.entry), target: targetLabel(r.target) })}>{t('hostAccess.deny.remove')}</Button>}
             </li>
           ))}
         </ul>
