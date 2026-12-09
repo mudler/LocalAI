@@ -2912,6 +2912,18 @@ Thor and other GPUs, HIP, a q4_0 cache with a model that has no sparse layer
 
 Drop it when the pin contains #34075.
 
+## Measured and not carried (small upstream pull requests, December 2026)
+
+GB10, Qwen3.8 Flash-Next IQ3_XXS unless said, greedy, three alternating runs,
+median. Same binary, the pull request's path on and off.
+
+| Pull request | What it does | Result | Why not |
+|---|---|---|---|
+| ggml-org/llama.cpp#34074 | skips the mmap prefetch when the model is larger than host RAM | cold load 81.2 s with and without; decode and first token unchanged | acts only on a model larger than RAM with no lazily read tensor; Flash-Next has a lazy per-layer shard. The author's 200 GB case was not measured |
+| ggml-org/llama.cpp#33976 | qwen4exp: a RAM cache of the hot per-layer embedding rows and an F32 upload | with the shard lazily read (31 GiB budget, cache active): decode 26.7 to 26.9, 29.8 to 29.8, 25.9 to 26.0 tok/s in pass 1, 28.9 to 28.8, 30.1 to 30.4, 26.1 to 26.4 in pass 2; first token within 2%; text identical in 21 of 21 | gain under 2% (about 1% at most); in the default fit the table is in device memory and the path does not run |
+| ggml-org/llama.cpp#34046 | qwen35 and qwen35moe: crop the output rows before `wo` of the last layer | Qwen3.8-27B Q4_K_M, prompt 4096 at ubatch 2048: 1024 to 1027 tok/s (+0.4%); prompt 512: +0.2% | one layer of the model; under the 2% bar. Exactness of the text was not checked |
+| ggml-org/llama.cpp#33856 | ngram-mod stores a check value and returns nothing for a slot of another n-gram | read only, not run | drafts only, the target verifies, so output is unchanged; the author's own table shows about one point fewer useful draft tokens, twice the table memory and slower table calls |
+
 ## Rules for 0002
 
 - Scope: server scheduling policy and small getters. The hooks live in
