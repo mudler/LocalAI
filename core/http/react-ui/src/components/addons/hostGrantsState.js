@@ -73,6 +73,11 @@ export function normalizePreview(payload) {
   const requested = normalizeRequested(p.requested)
   const ops = (Array.isArray(p.ops) ? p.ops : []).map(o => normalizeOp(o, requested))
   const blockedRequired = list(p.blockedRequired)
+  // Declared operations this deployment cannot run. They are not in ops: they
+  // are shown apart and never offered for approval.
+  const unavailable = (Array.isArray(p.unavailable) ? p.unavailable : [])
+    .filter(u => u && typeof u.op === 'string' && u.op)
+    .map(u => ({ op: u.op, reason: typeof u.reason === 'string' ? u.reason : '', required: requested.required.includes(u.op) }))
   return {
     // "unpinned" is the digest of a mutable development entry. It is sent back
     // as it is; the dialog says the package is not pinned.
@@ -92,6 +97,7 @@ export function normalizePreview(payload) {
     added: list(p.added),
     requested,
     ops,
+    unavailable,
     // The registry hosts the add-on asks to set credentials for.
     credentialHosts: list(p.credentialHosts),
     // An unsigned package that asks for control: its approval needs a tick of its own.
@@ -104,7 +110,7 @@ export function normalizePreview(payload) {
 
 // The operations the dialog has nothing to ask about: the add-on declares none.
 export function needsStep(preview) {
-  return Boolean(preview) && preview.ops.length > 0
+  return Boolean(preview) && (preview.ops.length > 0 || preview.unavailable.length > 0)
 }
 
 // An operation the administrator can tick: not held, not blocked, supported.
@@ -164,6 +170,9 @@ export function installBlock(preview) {
   if (!preview) return null
   const blocked = preview.ops.filter(o => o.required && o.status === 'blocked').map(o => o.name)
   const unsupported = preview.ops.filter(o => o.required && o.status === 'unsupported').map(o => o.name)
+  // A required operation this deployment cannot run is final: no approval helps.
+  const unavailable = preview.unavailable.filter(u => u.required).map(u => u.op)
+  if (unavailable.length > 0) return { kind: 'unavailable', ops: unavailable }
   for (const n of preview.blockedRequired) if (!blocked.includes(n)) blocked.push(n)
   if (blocked.length > 0) return { kind: 'blocked', ops: blocked }
   if (unsupported.length > 0) return { kind: 'unsupported', ops: unsupported }
@@ -175,7 +184,7 @@ export function installBlock(preview) {
 }
 
 export function installBlockWords(block, t) {
-  const key = { blocked: 'cannotInstallBlocked', unsupported: 'cannotInstallUnsupported', missing: 'requiredNotAllowed', refused: 'errors.blocked_by_policy' }[block.kind]
+  const key = { blocked: 'cannotInstallBlocked', unsupported: 'cannotInstallUnsupported', unavailable: 'cannotInstallUnavailable', missing: 'requiredNotAllowed', refused: 'errors.blocked_by_policy' }[block.kind]
   return t(`hostAccess.${key}`, { ops: block.ops.join(', ') })
 }
 
@@ -183,7 +192,7 @@ export function installBlockWords(block, t) {
 export function hostErrorKey(error) {
   if (!error) return 'unavailable'
   const type = error.type || ''
-  if (['not_human_surface', 'locked_by_deployment', 'blocked_by_policy', 'revision_conflict', 'approval_stale', 'approval_required', 'unsigned_not_acknowledged'].includes(type)) return type
+  if (['not_human_surface', 'locked_by_deployment', 'blocked_by_policy', 'revision_conflict', 'approval_stale', 'approval_required', 'unsigned_not_acknowledged', 'operation_unavailable'].includes(type)) return type
   if (error.kind === 'unknown_outcome') return 'unknownOutcome'
   if (error.kind === 'denied') return 'denied'
   if (error.kind === 'auth') return 'auth'

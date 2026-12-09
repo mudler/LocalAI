@@ -935,6 +935,12 @@
     "existingGrants": "This install uses existing grants only. It will not grant any new host access.",
     "cannotInstallBlocked": "This add-on needs {{ops}}, which your administrator policy blocks. It cannot be installed.",
     "cannotInstallUnsupported": "This add-on needs {{ops}}, which this LocalAI does not support. It cannot be installed.",
+    "cannotInstallUnavailable": "This add-on needs {{ops}}, which is not available on this deployment. It cannot be installed.",
+    "unavailable": {
+      "intro": "These operations cannot run here. They are not offered for approval and nothing is granted for them.",
+      "required": "Required",
+      "title": "Not available on this deployment"
+    },
     "chip": "Waiting for approval",
     "confirm": {
       "revokeBody": "{{name}} loses everything you or the blanket switch allowed. Grants of the deployment stay. If it loses access it requires, it stops.",
@@ -974,6 +980,7 @@
       "unsigned_not_acknowledged": "Nothing was installed. Review the add-on again and confirm that you trust it.",
       "approval_stale": "The package changed since you looked at it. Review the new list and approve again.",
       "blocked_by_policy": "The administrator policy blocks an operation this add-on needs. Nothing was changed.",
+      "operation_unavailable": "An operation this add-on needs is not available on this deployment. Nothing was changed.",
       "locked_by_deployment": "Host access is locked. You cannot change it here.",
       "install_locked_deployment": "Install not queued. The server administrator disabled host permission changes in the browser.",
       "install_locked_no_auth": "Install not queued. User sign-in is off, so this server does not allow host permission changes in the browser.",

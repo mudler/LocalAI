@@ -939,6 +939,12 @@
     "existingGrants": "Cette installation utilise uniquement les autorisations existantes. Elle n’accorde aucun nouvel accès à l’hôte.",
     "cannotInstallBlocked": "Ce module a besoin de {{ops}}, que la politique de l'administrateur bloque. Il ne peut pas être installé.",
     "cannotInstallUnsupported": "Ce module a besoin de {{ops}}, que ce LocalAI ne prend pas en charge. Il ne peut pas être installé.",
+    "cannotInstallUnavailable": "Ce module a besoin de {{ops}}, qui n'est pas disponible sur ce déploiement. Il ne peut pas être installé.",
+    "unavailable": {
+      "intro": "Ces opérations ne peuvent pas s'exécuter ici. Elles ne sont pas proposées à l'approbation et rien n'est accordé pour elles.",
+      "required": "Obligatoire",
+      "title": "Non disponible sur ce déploiement"
+    },
     "chip": "En attente d'approbation",
     "confirm": {
       "revokeBody": "{{name}} perd tout ce que vous ou l'interrupteur général avez autorisé. Les autorisations du déploiement restent. S'il perd un accès nécessaire, il s'arrête.",
@@ -978,6 +984,7 @@
       "unsigned_not_acknowledged": "Rien n’a été installé. Examinez à nouveau le module et confirmez que vous lui faites confiance.",
       "approval_stale": "Le paquet a changé depuis que vous l'avez consulté. Examinez la nouvelle liste et approuvez de nouveau.",
       "blocked_by_policy": "La politique de l'administrateur bloque une opération dont ce module a besoin. Rien n'a été modifié.",
+      "operation_unavailable": "Une opération dont ce module a besoin n'est pas disponible sur ce déploiement. Rien n'a été modifié.",
       "locked_by_deployment": "L’accès à l’hôte est verrouillé. Vous ne pouvez pas le modifier ici.",
       "install_locked_deployment": "Installation non mise en file. L'administrateur du serveur a désactivé les modifications des autorisations de l'hôte dans le navigateur.",
       "install_locked_no_auth": "Installation non mise en file. La connexion des utilisateurs est désactivée, donc ce serveur n'autorise pas les modifications des autorisations de l'hôte dans le navigateur.",

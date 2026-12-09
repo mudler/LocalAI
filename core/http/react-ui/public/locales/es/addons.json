@@ -935,6 +935,12 @@
     "existingGrants": "Esta instalación solo usa los permisos existentes. No concede nuevos permisos de acceso al host.",
     "cannotInstallBlocked": "Este complemento necesita {{ops}}, que la política del administrador bloquea. No se puede instalar.",
     "cannotInstallUnsupported": "Este complemento necesita {{ops}}, que este LocalAI no admite. No se puede instalar.",
+    "cannotInstallUnavailable": "Este complemento necesita {{ops}}, que no está disponible en este despliegue. No se puede instalar.",
+    "unavailable": {
+      "intro": "Estas operaciones no pueden ejecutarse aquí. No se ofrecen para su aprobación y no se concede nada para ellas.",
+      "required": "Obligatoria",
+      "title": "No disponible en este despliegue"
+    },
     "chip": "Esperando aprobación",
     "confirm": {
       "revokeBody": "{{name}} pierde todo lo que permitiste tú o el interruptor general. Los permisos del despliegue se mantienen. Si pierde un acceso que necesita, se detiene.",
@@ -974,6 +980,7 @@
       "unsigned_not_acknowledged": "No se instaló nada. Revise el complemento de nuevo y confirme que confía en él.",
       "approval_stale": "El paquete cambió desde que lo viste. Revisa la nueva lista y aprueba de nuevo.",
       "blocked_by_policy": "La política del administrador bloquea una operación que este complemento necesita. No se cambió nada.",
+      "operation_unavailable": "Una operación que este complemento necesita no está disponible en este despliegue. No se cambió nada.",
       "locked_by_deployment": "El acceso al host está bloqueado. No puedes cambiarlo aquí.",
       "install_locked_deployment": "Instalación no encolada. El administrador del servidor desactivó los cambios de permisos del host en el navegador.",
       "install_locked_no_auth": "Instalación no encolada. El inicio de sesión de usuarios está desactivado, así que este servidor no permite cambiar los permisos del host en el navegador.",

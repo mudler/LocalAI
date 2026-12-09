@@ -935,6 +935,12 @@
     "existingGrants": "Esta instalação usa apenas as permissões existentes. Nenhum novo acesso ao host será concedido.",
     "cannotInstallBlocked": "Este add-on precisa de {{ops}}, que a política do administrador bloqueia. Ele não pode ser instalado.",
     "cannotInstallUnsupported": "Este add-on precisa de {{ops}}, que este LocalAI não suporta. Ele não pode ser instalado.",
+    "cannotInstallUnavailable": "Este complemento precisa de {{ops}}, que não está disponível nesta implantação. Ele não pode ser instalado.",
+    "unavailable": {
+      "intro": "Estas operações não podem ser executadas aqui. Elas não são oferecidas para aprovação e nada é concedido para elas.",
+      "required": "Obrigatória",
+      "title": "Não disponível nesta implantação"
+    },
     "chip": "Aguardando aprovação",
     "confirm": {
       "revokeBody": "{{name}} perde tudo o que você ou a chave geral permitiu. As permissões da implantação ficam. Se perder um acesso de que precisa, ele para.",
@@ -974,6 +980,7 @@
       "unsigned_not_acknowledged": "Nada foi instalado. Revise o complemento novamente e confirme que confia nele.",
       "approval_stale": "O pacote mudou desde que você o viu. Revise a nova lista e aprove de novo.",
       "blocked_by_policy": "A política do administrador bloqueia uma operação de que este add-on precisa. Nada foi alterado.",
+      "operation_unavailable": "Uma operação de que este complemento precisa não está disponível nesta implantação. Nada foi alterado.",
       "locked_by_deployment": "O acesso ao host está bloqueado. Você não pode alterá-lo aqui.",
       "install_locked_deployment": "Instalação não enfileirada. O administrador do servidor desativou as alterações de permissões do host no navegador.",
       "install_locked_no_auth": "Instalação não enfileirada. O login de usuários está desativado, então este servidor não permite alterar permissões do host no navegador.",

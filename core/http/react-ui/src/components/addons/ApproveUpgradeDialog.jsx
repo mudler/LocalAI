@@ -10,7 +10,7 @@ import { UntrustedNotice } from './AddonBits'
 import { signedBy } from './addonState'
 import AddonOpStatus from './AddonOpStatus'
 import CredentialHosts from './CredentialHosts'
-import HostAccessList from './HostAccessList'
+import HostAccessList, { UnavailableOps } from './HostAccessList'
 import HostDialog from './HostDialog'
 import UnsignedTick from './UnsignedTick'
 import { useHostPreview } from './useHostPreview'
@@ -80,6 +80,7 @@ export default function ApproveUpgradeDialog({ addon, sourceId, upgrade, onClose
       )}
       {ready && host.preview.official !== true && <UntrustedNotice library={entry.sourceId} signer={signedBy(null, host.preview)} testId="approve-untrusted-source" />}
       {ready && <HostAccessList ops={host.preview.ops} ticked={host.ticked} onTick={host.setTick} added={added} testId="approve" locked={host.preview.locked} />}
+      {ready && <UnavailableOps items={host.preview.unavailable} testId="approve" />}
       {ready && <CredentialHosts hosts={host.preview.credentialHosts} testId="approve-credential-hosts" />}
       {needsAck && (
         <Callout tone="warn" testId="approve-unsigned-control">

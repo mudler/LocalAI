@@ -49,3 +49,25 @@ export default function HostAccessList({ ops, ticked, onTick, added = [], testId
     </div>
   )
 }
+
+// The operations the add-on declares that this deployment cannot run. They are
+// not offered for approval; the owner decides which they are and why.
+export function UnavailableOps({ items, testId = 'hostaccess' }) {
+  const { t } = useTranslation('addons')
+  if (!items || items.length === 0) return null
+  return (
+    <div className="ao-unavailable" data-testid={`${testId}-unavailable`}>
+      <h4 className="ao-unavailable__title">{t('hostAccess.unavailable.title')}</h4>
+      <p className="ao-quiet">{t('hostAccess.unavailable.intro')}</p>
+      <ul>
+        {items.map(u => (
+          <li key={u.op} data-testid={`${testId}-unavailable-op`} data-op={u.op} data-required={u.required ? 'true' : 'false'}>
+            <code>{u.op}</code>
+            {u.required ? ` (${t('hostAccess.unavailable.required')})` : ''}
+            {u.reason ? ` - ${u.reason}` : ''}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}

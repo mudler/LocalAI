@@ -935,6 +935,12 @@
     "existingGrants": "此次安装仅使用现有权限，不会授予新的主机访问权限。",
     "cannotInstallBlocked": "此插件需要 {{ops}}，但管理员策略禁止。无法安装。",
     "cannotInstallUnsupported": "此插件需要 {{ops}}，但此 LocalAI 不支持。无法安装。",
+    "cannotInstallUnavailable": "此加载项需要 {{ops}}，但该部署上不可用。无法安装。",
+    "unavailable": {
+      "intro": "这些操作无法在此运行。它们不会提供审批，也不会为其授予任何权限。",
+      "required": "必需",
+      "title": "在此部署上不可用"
+    },
     "chip": "等待批准",
     "confirm": {
       "revokeBody": "{{name}} 会失去你或统一开关允许的全部内容。部署的授权保留。如果它失去必需的访问，就会停止。",
@@ -974,6 +980,7 @@
       "unsigned_not_acknowledged": "未安装任何内容。请重新检查该附加组件，并确认您信任它。",
       "approval_stale": "自你查看以来软件包已变化。请查看新列表并重新批准。",
       "blocked_by_policy": "管理员策略禁止此插件所需的某项操作。未做任何更改。",
+      "operation_unavailable": "此加载项所需的某项操作在此部署上不可用。未做任何更改。",
       "locked_by_deployment": "主机访问权限已锁定，无法在此更改。",
       "install_locked_deployment": "未加入安装队列。服务器管理员已禁用在浏览器中更改主机权限。",
       "install_locked_no_auth": "未加入安装队列。用户登录已关闭，因此此服务器不允许在浏览器中更改主机权限。",

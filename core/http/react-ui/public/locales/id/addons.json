@@ -935,6 +935,12 @@
     "existingGrants": "Instalasi ini hanya menggunakan izin yang sudah ada. Tidak ada akses host baru yang diberikan.",
     "cannotInstallBlocked": "Add-on ini butuh {{ops}}, yang diblokir oleh kebijakan administrator. Add-on tidak dapat dipasang.",
     "cannotInstallUnsupported": "Add-on ini butuh {{ops}}, yang tidak didukung LocalAI ini. Add-on tidak dapat dipasang.",
+    "cannotInstallUnavailable": "Add-on ini membutuhkan {{ops}}, yang tidak tersedia di deployment ini. Add-on tidak dapat diinstal.",
+    "unavailable": {
+      "intro": "Operasi ini tidak dapat berjalan di sini. Operasi ini tidak ditawarkan untuk persetujuan dan tidak ada yang diberikan untuknya.",
+      "required": "Wajib",
+      "title": "Tidak tersedia di deployment ini"
+    },
     "chip": "Menunggu persetujuan",
     "confirm": {
       "revokeBody": "{{name}} kehilangan semua yang Anda atau sakelar umum izinkan. Izin dari deployment tetap. Jika kehilangan akses yang dibutuhkan, add-on berhenti.",
@@ -974,6 +980,7 @@
       "unsigned_not_acknowledged": "Tidak ada yang dipasang. Tinjau add-on lagi dan konfirmasikan bahwa Anda memercayainya.",
       "approval_stale": "Paket berubah sejak Anda melihatnya. Tinjau daftar baru dan setujui lagi.",
       "blocked_by_policy": "Kebijakan administrator memblokir operasi yang dibutuhkan add-on ini. Tidak ada yang diubah.",
+      "operation_unavailable": "Operasi yang dibutuhkan add-on ini tidak tersedia di deployment ini. Tidak ada yang diubah.",
       "locked_by_deployment": "Akses host dikunci. Anda tidak dapat mengubahnya di sini.",
       "install_locked_deployment": "Instalasi tidak masuk antrean. Administrator server menonaktifkan perubahan izin host dari browser.",
       "install_locked_no_auth": "Instalasi tidak masuk antrean. Masuk pengguna nonaktif, jadi server ini tidak mengizinkan perubahan izin host dari browser.",

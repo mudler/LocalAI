@@ -935,6 +935,12 @@
     "existingGrants": "Diese Installation nutzt nur bestehende Berechtigungen und gewährt keinen neuen Host-Zugriff.",
     "cannotInstallBlocked": "Dieses Add-on braucht {{ops}}, was deine Administratorrichtlinie blockiert. Es kann nicht installiert werden.",
     "cannotInstallUnsupported": "Dieses Add-on braucht {{ops}}, was dieses LocalAI nicht unterstützt. Es kann nicht installiert werden.",
+    "cannotInstallUnavailable": "Dieses Add-on braucht {{ops}}, was auf diesem Deployment nicht verfügbar ist. Es kann nicht installiert werden.",
+    "unavailable": {
+      "intro": "Diese Operationen können hier nicht laufen. Sie werden nicht zur Freigabe angeboten, und dafür wird nichts gewährt.",
+      "required": "Erforderlich",
+      "title": "Auf diesem Deployment nicht verfügbar"
+    },
     "chip": "Wartet auf Freigabe",
     "confirm": {
       "revokeBody": "{{name}} verliert alles, was du oder der Pauschalschalter erlaubt hast. Freigaben des Deployments bleiben. Verliert es einen Zugriff, den es braucht, hält es an.",
@@ -974,6 +980,7 @@
       "unsigned_not_acknowledged": "Nichts wurde installiert. Prüfen Sie das Add-on erneut und bestätigen Sie, dass Sie ihm vertrauen.",
       "approval_stale": "Das Paket hat sich geändert, seit du es angesehen hast. Prüfe die neue Liste und gib erneut frei.",
       "blocked_by_policy": "Die Administratorrichtlinie blockiert eine Operation, die dieses Add-on braucht. Nichts wurde geändert.",
+      "operation_unavailable": "Eine Operation, die dieses Add-on braucht, ist auf diesem Deployment nicht verfügbar. Nichts wurde geändert.",
       "locked_by_deployment": "Der Host-Zugriff ist gesperrt. Du kannst ihn hier nicht ändern.",
       "install_locked_deployment": "Installation nicht eingereiht. Der Serveradministrator hat Änderungen der Host-Berechtigungen im Browser deaktiviert.",
       "install_locked_no_auth": "Installation nicht eingereiht. Die Benutzeranmeldung ist aus, daher erlaubt dieser Server keine Änderungen der Host-Berechtigungen im Browser.",

@@ -935,6 +935,12 @@
     "existingGrants": "Bu kurulum yalnızca mevcut izinleri kullanır. Yeni ana makine erişimi vermez.",
     "cannotInstallBlocked": "Bu eklenti, yönetici politikanın engellediği {{ops}} işlemini gerektiriyor. Kurulamaz.",
     "cannotInstallUnsupported": "Bu eklenti, bu LocalAI'nin desteklemediği {{ops}} işlemini gerektiriyor. Kurulamaz.",
+    "cannotInstallUnavailable": "Bu eklenti {{ops}} gerektiriyor, ancak bu dağıtımda kullanılamıyor. Yüklenemez.",
+    "unavailable": {
+      "intro": "Bu işlemler burada çalıştırılamaz. Onaya sunulmaz ve bunlar için hiçbir izin verilmez.",
+      "required": "Zorunlu",
+      "title": "Bu dağıtımda kullanılamıyor"
+    },
     "chip": "Onay bekliyor",
     "confirm": {
       "revokeBody": "{{name}}, senin veya toplu onay anahtarının izin verdiği her şeyi kaybeder. Dağıtımın izinleri kalır. Zorunlu olduğu erişimi kaybederse durur.",
@@ -974,6 +980,7 @@
       "unsigned_not_acknowledged": "Hiçbir şey kurulmadı. Eklentiyi yeniden inceleyin ve güvendiğinizi onaylayın.",
       "approval_stale": "Paket, baktığından bu yana değişti. Yeni listeyi incele ve yeniden onayla.",
       "blocked_by_policy": "Yönetici politikası, bu eklentinin ihtiyaç duyduğu bir işlemi engelliyor. Hiçbir şey değişmedi.",
+      "operation_unavailable": "Bu eklentinin gerektirdiği bir işlem bu dağıtımda kullanılamıyor. Hiçbir şey değiştirilmedi.",
       "locked_by_deployment": "Ana makine erişimi kilitli. Buradan değiştiremezsiniz.",
       "install_locked_deployment": "Kurulum kuyruğa alınmadı. Sunucu yöneticisi tarayıcıdan ana makine izni değişikliklerini devre dışı bıraktı.",
       "install_locked_no_auth": "Kurulum kuyruğa alınmadı. Kullanıcı girişi kapalı olduğundan bu sunucu, tarayıcıdan ana makine izni değişikliklerine izin vermiyor.",

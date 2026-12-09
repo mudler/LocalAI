@@ -25,7 +25,7 @@ export function publisherRefusalWords(code, t) {
   return code === 'publisher_policy_changed' ? t('publisher.stale') : t(`publisher.refusals.${code}`)
 }
 
-const HOST_REFUSALS = new Set(['not_human_surface', 'locked_by_deployment', 'blocked_by_policy', 'revision_conflict', 'approval_stale', 'approval_required', 'unsigned_not_acknowledged'])
+const HOST_REFUSALS = new Set(['not_human_surface', 'locked_by_deployment', 'blocked_by_policy', 'revision_conflict', 'approval_stale', 'approval_required', 'unsigned_not_acknowledged', 'operation_unavailable'])
 
 export function lockWords(reason, t) {
   if (reason === 'no_auth') return t('hostAccess.lockedNoAuth')
@@ -57,6 +57,9 @@ export function describeError(error, t) {
   if (error?.type === 'locked_by_deployment') return lockWords(details.lockedReason, t)
   if (error?.type === 'blocked_by_policy' && typeof details.operation === 'string' && details.operation.trim()) {
     return t('hostAccess.cannotInstallBlocked', { ops: details.operation })
+  }
+  if (error?.type === 'operation_unavailable' && typeof details.operation === 'string' && details.operation.trim()) {
+    return t('hostAccess.cannotInstallUnavailable', { ops: details.operation })
   }
   // The typed refusals of the host access routes have words of their own.
   if (error && error.type && HOST_REFUSALS.has(error.type)) return t(`hostAccess.errors.${error.type}`)

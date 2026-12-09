@@ -554,6 +554,9 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 .dk-veil:has(> .ao-dialog) { z-index: 1050; }
 .ao-hostaccess { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
 .ao-hostaccess__title { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--dk-text); }
+.ao-unavailable { margin-top: var(--sp-2); }
+.ao-unavailable__title { margin: 0 0 var(--sp-1); font-size: inherit; }
+.ao-unavailable ul { margin: 0; padding-inline-start: var(--sp-4); }
 
 .ao-host { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
 
