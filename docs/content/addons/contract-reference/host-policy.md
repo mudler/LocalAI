@@ -167,6 +167,21 @@ To turn it on you type a sentence that matches the scope. The dialog states the 
 
 When you turn the switch off, the grants that it made stay and stay marked **Blanket**, so nothing stops by surprise. The page offers **Revoke all blanket grants**, and the dialog can revoke them as it turns the switch off.
 
+### Why was my change refused?
+
+A change to host access, such as a grant, a deny rule or the blanket switch, must come from your own browser tab. If it does not, the server answers `403` with the type `not_human_surface`. The server accepts a change only when all of these are true:
+
+- The change is a same-origin fetch from a page of this server.
+- The request is signed in with the session cookie of the web UI.
+- The request has no API key header (`Authorization`, `X-Api-Key` or `Xi-Api-Key`).
+- The request has no tool, agent or MCP marker.
+
+These callers are always refused: an API key, an MCP session, a tool call, an add-on page and a page of another site.
+
+With sign-in off, UI grants are locked unless you set `LOCALAI_ADDON_HOST_UI_GRANTS_WITHOUT_AUTH=true`. That setting does nothing when sign-in is on.
+
+If you see this error in a normal browser while you are signed in, an old `token` cookie can be the cause. An earlier API-key sign-in sets it, and so can another server on the same host name with a different port, because cookies do not separate ports. A `token` cookie that is not what signed you in does not cause the refusal. If the error stays, clear the cookies for the host, or open a private window, and try again. To find the rule that refused a request, set the log level to `debug` and look for the line "add-on request refused".
+
 ## Administrator host operation policy
 
 `--addon-host-policy` (environment: `LOCALAI_ADDON_HOST_POLICY`) selects an
