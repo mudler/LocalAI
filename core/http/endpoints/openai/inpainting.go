@@ -111,12 +111,21 @@ func InpaintingEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			return echo.ErrBadRequest
 		}
 
-		// Use the GeneratedContentDir so the generated PNG is placed where the
-		// HTTP static handler serves `/generated-images`.
+		// The input files stay in the GeneratedContentDir and go away with the
+		// request. The result goes to its images subdirectory: that is the
+		// directory the HTTP static handler serves as `/generated-images`.
 		tmpDir := appConfig.GeneratedContentDir
-		// Ensure the directory exists
-		if err := os.MkdirAll(tmpDir, 0750); err != nil {
-			xlog.Error("Inpainting Endpoint - failed to create generated content dir", "error", err, "dir", tmpDir)
+		if tmpDir == "" {
+			// With no content directory the images path would be the relative
+			// "images": the handler would create it in the process working
+			// directory and answer a URL that serves nothing.
+			xlog.Error("Inpainting Endpoint - no generated content dir configured")
+			return echo.NewHTTPError(http.StatusInternalServerError, "failed to prepare storage")
+		}
+		outDir := filepath.Join(tmpDir, "images")
+		// Ensure the directories exist
+		if err := os.MkdirAll(outDir, 0750); err != nil {
+			xlog.Error("Inpainting Endpoint - failed to create generated images dir", "error", err, "dir", outDir)
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to prepare storage")
 		}
 		id := uuid.New().String()
@@ -175,7 +184,7 @@ func InpaintingEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		}
 		maskRef = maskTmp.Name()
 		// prepare dst
-		outTmp, err := os.CreateTemp(tmpDir, "out_")
+		outTmp, err := os.CreateTemp(outDir, "out_")
 		if err != nil {
 			return err
 		}

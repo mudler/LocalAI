@@ -3,6 +3,7 @@ package openai
 import (
 	"bytes"
 	"context"
+	"errors"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -93,8 +94,36 @@ var _ = Describe("Inpainting", func() {
 			end = len(rest)
 		}
 		fname := string(rest[len("generated-images/"):end])
-		_, err = os.Stat(filepath.Join(tmpDir, fname))
+		// /generated-images serves the images subdirectory of the content
+		// directory, so the result must be there for the URL to resolve.
+		_, err = os.Stat(filepath.Join(tmpDir, "images", fname))
 		Expect(err).ToNot(HaveOccurred())
+		_, err = os.Stat(filepath.Join(tmpDir, fname))
+		Expect(os.IsNotExist(err)).To(BeTrue(), "the result is not left outside the served directory")
+	})
+
+	It("fails instead of writing outside a configured content directory", func() {
+		var called bool
+		orig := backend.ImageGenerationFunc
+		backend.ImageGenerationFunc = func(ctx context.Context, height, width, step, seed int, positive_prompt, negative_prompt, src, dst string, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig, refImages []string) (func() error, error) {
+			called = true
+			return func() error { return nil }, nil
+		}
+		DeferCleanup(func() { backend.ImageGenerationFunc = orig })
+
+		reqBuf, _ := makeMultipartRequest(map[string]string{"model": "m", "prompt": "A test"},
+			map[string][]byte{"image": []byte("IMAGEDATA"), "mask": []byte("MASKDATA")})
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(reqBuf, rec)
+		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{Backend: "diffusers"})
+
+		err := InpaintingEndpoint(nil, nil, config.NewApplicationConfig())(c)
+
+		var httpErr *echo.HTTPError
+		Expect(errors.As(err, &httpErr)).To(BeTrue())
+		Expect(httpErr.Code).To(Equal(http.StatusInternalServerError))
+		Expect(httpErr.Message).To(Equal("failed to prepare storage"))
+		Expect(called).To(BeFalse(), "the backend is not called without a storage directory")
 	})
 
 	It("gives the backend the plain image as src and the mask through enable_parameters", func() {
