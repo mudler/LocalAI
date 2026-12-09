@@ -1050,7 +1050,9 @@ var _ = Describe("repeated paths across OCI layers", func() {
 		Expect(filepath.Join(dest, "ui", "b.js")).To(BeARegularFile())
 		st, e := os.Stat(filepath.Join(dest, "ui"))
 		Expect(e).NotTo(HaveOccurred())
-		Expect(st.Mode().Perm()).To(Equal(os.FileMode(0700)))
+		if runtime.GOOS != "windows" { // Windows reports no Unix mode bits for directories
+			Expect(st.Mode().Perm()).To(Equal(os.FileMode(0700)))
+		}
 	})
 	It("still refuses a file that a later layer repeats", func() {
 		_, e := extractLayers(layerTar(dir("ui/"), file("ui/a.js")), layerTar(file("ui/a.js")))
