@@ -40,6 +40,8 @@ const (
 	routeBranding               = "/api/branding"
 	routePromptCache            = "/api/prompt-cache"
 	routePromptCacheClear       = "/api/prompt-cache/clear"
+	routeStorage                = "/api/storage"
+	routeStorageReclaim         = "/api/storage/reclaim"
 	routeSettings               = "/api/settings"
 	routeUsage                  = "/api/usage"
 	routeUsageAll               = "/api/usage/all"

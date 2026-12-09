@@ -1696,3 +1696,22 @@ func (c *Client) ClearPromptCache(ctx context.Context, model string) (*localaito
 	}
 	return &out, nil
 }
+
+// ---- Storage reclaim ----
+
+func (c *Client) StorageStatus(ctx context.Context) (*localaitools.StorageStatus, error) {
+	var out localaitools.StorageStatus
+	if err := c.do(ctx, http.MethodGet, routeStorage, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun bool) (*localaitools.StoragePlan, error) {
+	var out localaitools.StoragePlan
+	body := map[string]any{"category": category, "dry_run": dryRun}
+	if err := c.do(ctx, http.MethodPost, routeStorageReclaim, body, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}

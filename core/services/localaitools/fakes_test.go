@@ -444,6 +444,16 @@ func (f *fakeClient) GetPromptCache(_ context.Context) (*PromptCacheStatus, erro
 	return &PromptCacheStatus{Enabled: true}, nil
 }
 
+func (f *fakeClient) StorageStatus(_ context.Context) (*StorageStatus, error) {
+	f.record("StorageStatus", nil)
+	return &StorageStatus{}, nil
+}
+
+func (f *fakeClient) StorageReclaim(_ context.Context, category string, dryRun bool) (*StoragePlan, error) {
+	f.record("StorageReclaim", []any{category, dryRun})
+	return &StoragePlan{Category: category, DryRun: dryRun}, nil
+}
+
 func (f *fakeClient) ClearPromptCache(_ context.Context, model string) (*PromptCacheClearResult, error) {
 	f.record("ClearPromptCache", model)
 	return &PromptCacheClearResult{}, nil

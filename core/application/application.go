@@ -1202,6 +1202,7 @@ func (a *Application) start() (startErr error) {
 	assistantClient.RouterDecisions = a.routerDecisions
 	// The prompt cache goes through the same seam as the REST routes.
 	assistantClient.PromptCache = a
+	assistantClient.Reclaim = a.reclaimer
 	// Router corpus tools — same factories the RouteModel middleware
 	// uses, so the assistant and the request path agree on store
 	// namespaces and model resolution.

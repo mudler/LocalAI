@@ -173,6 +173,13 @@ type LocalAIClient interface {
 	// every model when model is empty.
 	ClearPromptCache(ctx context.Context, model string) (*PromptCacheClearResult, error)
 
+	// StorageStatus reports the storage reclaim state of every category:
+	// enabled, bytes used, limits, free disk, and the last deletions.
+	StorageStatus(ctx context.Context) (*StorageStatus, error)
+	// StorageReclaim plans, and when dryRun is false runs, a reclaim of one
+	// category (models, outputs or staging).
+	StorageReclaim(ctx context.Context, category string, dryRun bool) (*StoragePlan, error)
+
 	// ---- Shared folders ----
 	// ListSharedFolders returns every shared folder with its members.
 	ListSharedFolders(ctx context.Context) ([]SharedFolder, error)

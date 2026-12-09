@@ -1409,3 +1409,54 @@ var _ = Describe("user add-on access over REST", func() {
 		Expect(out).To(Equal(&localaitools.SetUserAddonsResult{UserID: "u/1", AllowedAddons: auth.AddonAllowlist{Enabled: true}}))
 	})
 })
+
+var _ = Describe("Storage reclaim", func() {
+	It("reads GET /api/storage and posts the category and the dry run flag", func() {
+		var seen []string
+		var body map[string]any
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			seen = append(seen, r.Method+" "+r.URL.Path)
+			w.Header().Set("Content-Type", "application/json")
+			if r.Method == http.MethodGet {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"categories":    []map[string]any{{"category": "models", "available": true, "enabled": true, "used_bytes": 7}},
+					"recent_events": []any{},
+				})
+				return
+			}
+			Expect(json.NewDecoder(r.Body).Decode(&body)).To(Succeed())
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"category": "models", "dry_run": body["dry_run"], "sufficient": true, "bytes_freed": 5,
+				"evict": []map[string]any{{"id": "old", "size_bytes": 5, "reason": "size_cap"}},
+			})
+		}))
+		DeferCleanup(srv.Close)
+
+		c := New(srv.URL, "")
+		st, err := c.StorageStatus(context.Background())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(st.Categories).To(HaveLen(1))
+		Expect(st.Categories[0].UsedBytes).To(Equal(int64(7)))
+
+		plan, err := c.StorageReclaim(context.Background(), "models", true)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(plan.Evict).To(HaveLen(1))
+		Expect(body).To(Equal(map[string]any{"category": "models", "dry_run": true}))
+
+		_, err = c.StorageReclaim(context.Background(), "models", false)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(body["dry_run"]).To(BeFalse())
+		Expect(seen).To(Equal([]string{"GET /api/storage", "POST /api/storage/reclaim", "POST /api/storage/reclaim"}))
+	})
+
+	It("surfaces a 507 as an error", func() {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInsufficientStorage)
+			_, _ = w.Write([]byte(`{"error":{"type":"storage_limit","category":"models","needed":0,"limit":100}}`))
+		}))
+		DeferCleanup(srv.Close)
+		_, err := New(srv.URL, "").StorageReclaim(context.Background(), "models", false)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("storage_limit"))
+	})
+})

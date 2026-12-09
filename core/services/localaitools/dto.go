@@ -7,6 +7,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/voiceprofile"
 	"github.com/mudler/LocalAI/pkg/modelsearch"
 )
@@ -1207,4 +1208,18 @@ type SetUserAddonsResult struct {
 	// Warning says what of taking the removed add-ons away did not finish.
 	// The saved access stands.
 	Warning string `json:"warning,omitempty"`
+}
+
+// StorageStatus is the answer of storage_status: the storage reclaim state of
+// every category and the last deletions. It is the JSON of GET /api/storage.
+type StorageStatus = reclaim.StatusView
+
+// StoragePlan is the answer of storage_status with action plan and of
+// reclaim_storage: the items in deletion order, the protected items and what
+// was freed. It is the JSON of POST /api/storage/reclaim.
+type StoragePlan = reclaim.PlanView
+
+// StorageReclaimRequest is the input of reclaim_storage.
+type StorageReclaimRequest struct {
+	Category string `json:"category" jsonschema:"models, outputs or staging."`
 }

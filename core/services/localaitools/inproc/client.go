@@ -39,6 +39,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/nodes/prefixcache"
 	"github.com/mudler/LocalAI/core/services/plugins"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/remotes"
 	"github.com/mudler/LocalAI/core/services/routing/billing"
 	"github.com/mudler/LocalAI/core/services/routing/corpus"
@@ -135,6 +136,10 @@ type Client struct {
 	// PromptCache backs get_prompt_cache and clear_prompt_cache. nil makes
 	// them report a cache that is off.
 	PromptCache PromptCacheSource
+
+	// Reclaim backs storage_status and reclaim_storage. nil makes them fail
+	// with a clear error.
+	Reclaim reclaim.Reclaimer
 
 	// RouterCorpus + the two factories back the corpus tools
 	// (seed_router_corpus / get_router_corpus_stats /
@@ -2381,4 +2386,29 @@ func (c *Client) ClearPromptCache(ctx context.Context, model string) (*localaito
 		return nil, err
 	}
 	return &localaitools.PromptCacheClearResult{Files: res.Files, Bytes: res.Bytes}, nil
+}
+
+// ---- Storage reclaim ----
+
+func (c *Client) StorageStatus(ctx context.Context) (*localaitools.StorageStatus, error) {
+	if c.Reclaim == nil {
+		return nil, fmt.Errorf("storage reclaim is not available")
+	}
+	st := reclaim.BuildStatus(ctx, c.Reclaim)
+	return &st, nil
+}
+
+func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun bool) (*localaitools.StoragePlan, error) {
+	if c.Reclaim == nil {
+		return nil, fmt.Errorf("storage reclaim is not available")
+	}
+	cat, err := reclaim.ParseCategory(category)
+	if err != nil {
+		return nil, err
+	}
+	view, err := reclaim.Run(ctx, c.Reclaim, cat, dryRun)
+	if err != nil {
+		return nil, err
+	}
+	return &view, nil
 }

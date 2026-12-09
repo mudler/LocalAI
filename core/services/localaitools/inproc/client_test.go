@@ -19,6 +19,7 @@ import (
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
 	"github.com/mudler/LocalAI/core/services/nodes"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/testutil"
 	"github.com/mudler/LocalAI/pkg/system"
 	"gorm.io/driver/sqlite"
@@ -429,5 +430,53 @@ var _ = Describe("inproc.Client load cancel", func() {
 		current, err := registry.GetLoadJob(ctx, "big-model")
 		Expect(err).ToNot(HaveOccurred())
 		Expect(current.CancelRequested).To(BeTrue())
+	})
+})
+
+type stubReclaimer struct {
+	dry []bool
+}
+
+func (*stubReclaimer) Registered() []reclaim.Category {
+	return []reclaim.Category{reclaim.CategoryModels}
+}
+func (s *stubReclaimer) Plan(_ context.Context, cat reclaim.Category, _ int64) (reclaim.Report, error) {
+	s.dry = append(s.dry, true)
+	return reclaim.Report{Category: cat, Enabled: true, Used: 10, Plan: reclaim.Plan{Sufficient: true}}, nil
+}
+
+func (s *stubReclaimer) Reclaim(_ context.Context, cat reclaim.Category, _ int64) (reclaim.Result, error) {
+	s.dry = append(s.dry, false)
+	return reclaim.Result{Report: reclaim.Report{Category: cat, Enabled: true, Plan: reclaim.Plan{Sufficient: true}}}, nil
+}
+func (*stubReclaimer) Recent() []reclaim.Event { return nil }
+
+var _ = Describe("Storage reclaim", func() {
+	It("fails clearly when no enforcer is wired", func() {
+		c := &Client{}
+		_, err := c.StorageStatus(context.Background())
+		Expect(err).To(HaveOccurred())
+		_, err = c.StorageReclaim(context.Background(), "models", true)
+		Expect(err).To(HaveOccurred())
+	})
+
+	It("reads the status and plans or runs through the enforcer", func() {
+		src := &stubReclaimer{}
+		c := &Client{Reclaim: src}
+		st, err := c.StorageStatus(context.Background())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(st.Categories).To(HaveLen(3))
+		Expect(st.Categories[0].UsedBytes).To(Equal(int64(10)))
+
+		plan, err := c.StorageReclaim(context.Background(), "models", true)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(plan.DryRun).To(BeTrue())
+		plan, err = c.StorageReclaim(context.Background(), "models", false)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(plan.DryRun).To(BeFalse())
+		Expect(src.dry).To(Equal([]bool{true, true, false}))
+
+		_, err = c.StorageReclaim(context.Background(), "cache", true)
+		Expect(err).To(HaveOccurred())
 	})
 })

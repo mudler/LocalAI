@@ -88,6 +88,68 @@ LOCALAI_RECLAIM_OUTPUTS_TTL=3d \
 local-ai run
 ```
 
+## When a model is installed
+
+The check runs before the files of an install download. LocalAI asks the sources for the size of the files that are not on disk yet and makes room for them in the `models` category, so a download does not fill the disk first and fail later.
+
+If the limits cannot be met, the install stops before it downloads anything and reports a storage limit error that gives the limit and the missing bytes. If no source reports a size, the check is skipped, and the next background check frees the space.
+
+Models that are installed through an artifact, such as a Hugging Face repository that the model YAML names, are not checked before the download. The background check covers them.
+
+## How a model is deleted
+
+A model is one item. LocalAI deletes it the way an administrator does with **Delete** on the Models page: it unloads the model, removes the weights, the projector files and the YAML, keeps a file that another installed model also uses, updates the model list, and forgets the last-use time. The size of the item is what that delete frees, so a file shared with another model does not count.
+
+A model is protected, and never deleted, when it is loaded, when it is pinned (`pinned: true` in its YAML), or when an install, upgrade or delete of it is running.
+
+In distributed mode the `models` category is not available: deleting a model there also removes it from the workers, and a full disk on one frontend must not do that. The setting is ignored and a warning is logged.
+
+## Reading the state and running a reclaim by hand
+
+Both routes are for administrators.
+
+`GET /api/storage` returns, for each category, whether it is available and enabled, the bytes used, the number of items and of protected items, the limits in effect, the free and total space of the disk, and the last 100 deletions, newest first. A category is not available when this server has no collector for it.
+
+```bash
+curl -H "Authorization: Bearer $KEY" http://localhost:8080/api/storage
+```
+
+`POST /api/storage/reclaim` takes a category and returns the plan: the items to delete in order, each with its size, last use and the reason (`ttl`, `size_cap` or `free_space`), the protected items that were skipped, the bytes the plan frees, and whether the plan meets every limit.
+
+```bash
+# What would be deleted? Nothing is deleted.
+curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"category": "models", "dry_run": true}' http://localhost:8080/api/storage/reclaim
+
+# Delete it.
+curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"category": "models", "dry_run": false}' http://localhost:8080/api/storage/reclaim
+```
+
+A request that leaves out `dry_run` is a dry run. Only `"dry_run": false` deletes.
+
+| Answer | Meaning |
+|---|---|
+| `200` | The plan, and the items that were deleted when `dry_run` is `false` |
+| `400` | The category is not `models`, `outputs` or `staging`, or the body is not JSON |
+| `404` | This server has no collector for the category |
+| `409` | A real run on a category that is not enabled. Nothing was deleted |
+| `507` | Protected items, or a write larger than the limit, make it impossible to meet a limit. Nothing was deleted |
+
+The `507` body names what failed:
+
+```json
+{"error": {"type": "storage_limit", "message": "...", "category": "models",
+           "needed": 0, "limit": 300000000000, "limit_kind": "max_size",
+           "shortfall_bytes": 12000000000}}
+```
+
+`needed` is the size of the write that triggered the check (0 for a manual run or a background check), `limit` is the cap or the free space to keep, and `shortfall_bytes` is what would still be missing after deleting everything that is not protected.
+
+LocalAI deletes nothing when the plan is not sufficient, because a partial delete would remove models and still not free the space that is needed. The background check logs a warning for each round in which a limit cannot be met.
+
+The LocalAI Assistant has the same view and the same run as the `storage_status` and `reclaim_storage` tools. `storage_status` with `action` set to `plan` is the dry run. `reclaim_storage` changes the server, so the assistant asks for confirmation first.
+
 ## Several frontends and workers
 
-Storage reclaim acts on the disk of the machine it runs on, so each instance keeps its own settings and applies them to its own disk. It keeps no state that other frontends must share: each check reads the disk again. In distributed mode, set the `staging` limits on the workers, whose disks hold the staged files, and the `models` and `outputs` limits on each frontend.
+Storage reclaim acts on the disk of the machine it runs on, so each instance keeps its own settings and applies them to its own disk. It keeps no state that other frontends must share: each check reads the disk again. In distributed mode, set the `staging` limits on the workers, whose disks hold the staged files, and the `outputs` limits on each frontend. The `models` category is not available in distributed mode, as said above.
