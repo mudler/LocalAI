@@ -1189,7 +1189,7 @@ func DeleteModelFromSystem(systemState *system.SystemState, name string) error {
 			xlog.Debug("Skipping file because it is part of another model", "file", f)
 			continue
 		}
-		if e := utils.RemoveIfPresent(f); e != nil {
+		if e := removeInsideModels(systemState.Model.ModelsPath, f); e != nil {
 			xlog.Error("failed to remove file", "error", e, "file", f)
 			failures = append(failures, e)
 		}

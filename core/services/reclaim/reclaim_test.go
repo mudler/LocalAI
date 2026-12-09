@@ -250,6 +250,16 @@ var _ = Describe("BuildPlan", func() {
 		}),
 	)
 
+	It("never evicts an item of size 0, not even past its time to live", func() {
+		p, err := reclaim.BuildPlan(reclaim.Input{
+			Items:  []reclaim.Item{item("empty", 0, 30), item("old", gb, 30)},
+			Limits: reclaim.Limits{TTL: 24 * time.Hour},
+			Used:   -1, Now: now,
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(p.IDs()).To(Equal([]string{"old"}))
+	})
+
 	It("does not depend on the order of the input", func() {
 		items := []reclaim.Item{item("a", gb, 5), item("b", gb, 4), item("c", gb, 3), item("d", gb, 2)}
 		in := reclaim.Input{Items: items, Limits: reclaim.Limits{MaxSize: 2 * gb}, Used: -1, Now: now}

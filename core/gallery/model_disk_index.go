@@ -1,12 +1,16 @@
 package gallery
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/mudler/LocalAI/pkg/system"
+	"github.com/mudler/LocalAI/pkg/utils"
 )
 
 // SharedFile is a file that a model declares and that another installed model
@@ -93,12 +97,17 @@ func ModelDiskIndex(systemState *system.SystemState, extra ...string) (map[strin
 		}
 	}
 
+	realBase, _ := filepath.EvalSymlinks(systemState.Model.ModelsPath)
 	sizes := map[string]int64{}
 	sizeOf := func(p string) int64 {
 		if n, ok := sizes[p]; ok {
 			return n
 		}
-		n := diskBytes(p)
+		// A path that the delete would refuse frees nothing.
+		var n int64
+		if resolvesInside(realBase, p) {
+			n = diskBytes(p)
+		}
 		sizes[p] = n
 		return n
 	}
@@ -118,30 +127,56 @@ func ModelDiskIndex(systemState *system.SystemState, extra ...string) (map[strin
 	return out, nil
 }
 
-// diskBytes returns the bytes of a regular file, or of every regular file
-// below a directory. A path that is missing counts as zero.
+// diskBytes returns the bytes that deleting p frees. A regular file counts
+// its size. A symbolic link counts the size of the link, not of its target:
+// removing a link frees only the link. A directory counts the files and the
+// links below it, and never follows a link. A path that is missing counts as
+// zero.
 func diskBytes(p string) int64 {
-	info, err := os.Stat(p)
+	info, err := os.Lstat(p)
 	if err != nil {
 		return 0
 	}
-	if info.Mode().IsRegular() {
-		return info.Size()
-	}
 	if !info.IsDir() {
-		return 0
+		return info.Size()
 	}
 	var total int64
 	_ = filepath.WalkDir(p, func(_ string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return nil
 		}
-		if i, ierr := e.Info(); ierr == nil && i.Mode().IsRegular() {
+		if i, ierr := e.Info(); ierr == nil {
 			total += i.Size()
 		}
 		return nil
 	})
 	return total
+}
+
+// resolvesInside reports whether the parent directory of p, with every
+// symbolic link resolved, is realBase or below it. A parent that does not
+// exist counts as inside: there is nothing to delete.
+func resolvesInside(realBase, p string) bool {
+	parent, err := filepath.EvalSymlinks(filepath.Dir(p))
+	if err != nil {
+		return errors.Is(err, fs.ErrNotExist)
+	}
+	return realBase != "" && utils.VerifyResolvedPath(filepath.Join(parent, filepath.Base(p)), realBase) == nil
+}
+
+// removeInsideModels removes a file of a model. It refuses a path whose
+// parent directory, with its symbolic links resolved, leaves the models
+// directory: a link inside the models directory must not lead a delete to
+// files outside it. A file that is already gone is not an error.
+func removeInsideModels(modelsPath, file string) error {
+	realBase, err := filepath.EvalSymlinks(modelsPath)
+	if err != nil {
+		return fmt.Errorf("resolve the models directory: %w", err)
+	}
+	if !resolvesInside(realBase, file) {
+		return fmt.Errorf("refusing to delete %s: it resolves outside the models directory", file)
+	}
+	return utils.RemoveIfPresent(file)
 }
 
 // ModelDiskUsage returns the bytes that deleting the named model would free:

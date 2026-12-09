@@ -128,6 +128,10 @@ Models that are installed through an artifact, such as a Hugging Face repository
 
 A model is one item. LocalAI deletes it the way an administrator does with **Delete** on the Models page: it unloads the model, removes the weights, the projector files and the YAML, keeps a file that another installed model also uses, updates the model list, and forgets the last-use time. The size of the item is what that delete frees, so a file shared with another model does not count.
 
+A symbolic link in a model counts as the link only: its size is the size of the link, not of the file it points to, and a delete removes the link and keeps the target. LocalAI refuses to delete any file whose path, with its links resolved, leaves the models directory. A model whose YAML cannot be read is protected, because LocalAI cannot tell which files it owns. An item that frees no bytes, such as a model with no files on disk, is never deleted.
+
+If a delete removes the model but cannot remove some of its files, LocalAI reports the delete as failed, does not count the bytes as freed, and logs the names of the files that are left.
+
 A model is protected, and never deleted, when it is loaded or loading, when it is pinned (`pinned: true` in its YAML, even if the model is also disabled), or when an install, upgrade or delete of it is running.
 
 LocalAI checks this again right before it deletes each model, because a plan can be seconds old. A model that came into use since the plan was made is skipped. A skipped model is not an error and its size does not count as freed. A manual run lists it under `skipped`.

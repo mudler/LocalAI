@@ -95,11 +95,12 @@ func (c *Collector) Items(_ context.Context) ([]reclaim.Item, error) {
 	var items []reclaim.Item
 	for _, name := range names {
 		st := disk[name]
-		if st.Err != nil {
-			// A model whose files cannot be listed has an unknown size.
-			// Keep it out of the plan rather than guess.
-			xlog.Warn("Storage reclaim cannot size a model, it is skipped", "model", name, "error", st.Err)
-			continue
+		unreadable := st.Err != nil
+		if unreadable {
+			// A model whose files cannot be listed has an unknown size, and
+			// deleting it could leave or remove files nobody listed. It
+			// stays in the list as protected.
+			xlog.Warn("Storage reclaim cannot read a model configuration, the model is protected", "model", name, "error", st.Err)
 		}
 		size := st.Freed
 		var last time.Time
@@ -113,7 +114,7 @@ func (c *Collector) Items(_ context.Context) ([]reclaim.Item, error) {
 			ID:       name,
 			Size:     size,
 			LastUsed: last,
-			Protected: slices.Contains(loaded, name) || pinned[name] ||
+			Protected: unreadable || slices.Contains(loaded, name) || pinned[name] ||
 				(c.o.Busy != nil && c.o.Busy(name)),
 		})
 	}
@@ -134,7 +135,8 @@ func (c *Collector) inUse(name string, pinned bool) string {
 }
 
 // Delete removes the model and forgets its usage record. A model that is
-// already gone is not an error.
+// already gone is not an error. A delete that leaves files behind returns the
+// *gallery.IncompleteDeleteError: the item is not counted as freed.
 func (c *Collector) Delete(_ context.Context, item reclaim.Item) error {
 	cfg, ok := c.o.Configs.GetModelConfig(item.ID)
 	if !ok {
@@ -150,10 +152,11 @@ func (c *Collector) Delete(_ context.Context, item reclaim.Item) error {
 	err := c.o.Delete(item.ID)
 	var incomplete *gallery.IncompleteDeleteError
 	if errors.As(err, &incomplete) {
-		// The configuration is gone, so the model is gone. Say what is left
-		// and count the model as deleted.
-		xlog.Warn("Storage reclaim deleted a model but could not remove all its files", "model", item.ID, "error", err)
-		err = nil
+		// The configuration is gone, but files are left on disk. That is a
+		// failure of this item: its bytes are not freed. Name the files so
+		// that an administrator can remove them.
+		xlog.Error("Storage reclaim deleted a model but could not remove all its files",
+			"model", item.ID, "left", errors.Join(incomplete.Errs...).Error())
 	}
 	if c.o.Usage != nil {
 		// Also after a partial delete: the configuration goes first, so the

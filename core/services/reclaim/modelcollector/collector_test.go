@@ -2,6 +2,7 @@ package modelcollector_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"time"
@@ -156,6 +157,46 @@ var _ = Describe("models collector", func() {
 			Expect(enf.Recent()).To(BeEmpty())
 			Expect(filepath.Join(dir, "a.yaml")).To(BeAnExistingFile())
 		})
+	})
+
+	It("protects a model whose configuration cannot be read", func() {
+		install("a", 10, 0, "")
+		install("b", 10, 0, "")
+		reload()
+		Expect(os.WriteFile(filepath.Join(dir, "a.yaml"), []byte("name: [unclosed\n"), 0o644)).To(Succeed())
+		items, err := col.Items(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		m := byID(items)
+		Expect(m["a"].Protected).To(BeTrue())
+		Expect(m["b"].Protected).To(BeFalse())
+	})
+
+	It("reports a delete that left files behind as a failure that frees nothing", func() {
+		install("a", 600, 0, "")
+		install("b", 600, 0, "")
+		usage.Touch("a")
+		reload()
+		col = modelcollector.New(modelcollector.Options{
+			SystemState: state, Configs: loader, Usage: usage,
+			Delete: func(n string) error {
+				return &gallery.IncompleteDeleteError{Model: n, Errs: []error{errors.New("remove /models/a/w.gguf: permission denied")}}
+			},
+			Now: func() time.Time { return base },
+		})
+		enf := reclaim.NewEnforcer(
+			staticSource{reclaim.Settings{Enabled: true, MaxSize: "700", MinFree: "0"}},
+			reclaim.WithDiskStat(func(string) (int64, int64, error) { return 1 << 30, 1 << 40, nil }))
+		enf.Register(col)
+
+		res, err := enf.Reclaim(ctx, reclaim.CategoryModels, 0)
+		Expect(err).To(HaveOccurred())
+		var incomplete *gallery.IncompleteDeleteError
+		Expect(errors.As(err, &incomplete)).To(BeTrue())
+		Expect(err.Error()).To(ContainSubstring("w.gguf"))
+		Expect(res.Failed).To(HaveLen(1))
+		Expect(res.Deleted).To(BeEmpty())
+		Expect(res.BytesFreed).To(BeZero())
+		Expect(enf.Recent()).To(BeEmpty())
 	})
 
 	It("takes LastUsed from the tracker and orders by it", func() {

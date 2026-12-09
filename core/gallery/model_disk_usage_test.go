@@ -1,6 +1,7 @@
 package gallery_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -109,5 +110,55 @@ var _ = Describe("ModelDiskIndex", func() {
 		idx, err := gallery.ModelDiskIndex(state)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(idx["bad"].Err).To(HaveOccurred())
+	})
+})
+
+var _ = Describe("a model with symbolic links", func() {
+	var (
+		root, modelsPath, outside string
+		state                     *system.SystemState
+	)
+
+	BeforeEach(func() {
+		root = GinkgoT().TempDir()
+		modelsPath = filepath.Join(root, "models")
+		outside = filepath.Join(root, "outside")
+		Expect(os.MkdirAll(modelsPath, 0o755)).To(Succeed())
+		Expect(os.MkdirAll(outside, 0o755)).To(Succeed())
+		var err error
+		state, err = system.GetSystemState(system.WithModelPath(modelsPath))
+		Expect(err).ToNot(HaveOccurred())
+	})
+
+	It("counts a linked weight file as the link, and a delete keeps the target", func() {
+		target := filepath.Join(outside, "big.gguf")
+		Expect(os.WriteFile(target, make([]byte, 100000), 0o644)).To(Succeed())
+		Expect(os.Symlink(target, filepath.Join(modelsPath, "w.gguf"))).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(modelsPath, "a.yaml"), []byte("name: a\nparameters:\n  model: w.gguf\n"), 0o644)).To(Succeed())
+
+		n, err := gallery.ModelDiskUsage(state, "a")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(n).To(BeNumerically("<", 1000))
+
+		Expect(gallery.DeleteModelFromSystem(state, "a")).To(Succeed())
+		Expect(filepath.Join(modelsPath, "w.gguf")).NotTo(BeAnExistingFile())
+		Expect(target).To(BeARegularFile())
+	})
+
+	It("does not delete a file that a linked directory leads out of the models directory", func() {
+		secret := filepath.Join(outside, "secret.bin")
+		Expect(os.WriteFile(secret, make([]byte, 5000), 0o644)).To(Succeed())
+		Expect(os.Symlink(outside, filepath.Join(modelsPath, "link"))).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(modelsPath, "a.yaml"), []byte("name: a\nparameters:\n  model: link/secret.bin\n"), 0o644)).To(Succeed())
+
+		n, err := gallery.ModelDiskUsage(state, "a")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(n).To(BeZero())
+
+		err = gallery.DeleteModelFromSystem(state, "a")
+		var incomplete *gallery.IncompleteDeleteError
+		Expect(errors.As(err, &incomplete)).To(BeTrue())
+		Expect(err.Error()).To(ContainSubstring("outside the models directory"))
+		Expect(secret).To(BeARegularFile())
 	})
 })

@@ -235,7 +235,8 @@ func BuildPlan(in Input) (Plan, error) {
 
 	var rest []Item
 	for _, it := range order {
-		if it.Protected {
+		// An item of size 0 frees nothing, so deleting it only loses data.
+		if it.Protected || it.Size == 0 {
 			continue
 		}
 		if in.Limits.TTL > 0 && now.Sub(it.LastUsed) > in.Limits.TTL {
@@ -261,9 +262,6 @@ func BuildPlan(in Input) (Plan, error) {
 	}
 
 	for _, it := range rest {
-		if it.Size == 0 {
-			continue // deleting it frees nothing
-		}
 		reason := ReasonSizeCap
 		switch {
 		case capMissing() > 0:
