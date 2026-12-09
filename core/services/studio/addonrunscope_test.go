@@ -12,6 +12,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/builtinskills"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 )
@@ -165,6 +166,35 @@ var _ = Describe("an add-on run of a fenced agent", func() {
 		_, _, err = r.svc.CallAddonTool(ctx, alice, dlg, ag.ID, find, json.RawMessage(`{}`))
 		Expect(err).To(MatchError(studio.ErrAgentFolderMissing))
 		Expect(addons.calls).To(HaveLen(1))
+	})
+
+	It("says who serves an add-on tool and which host tools read the person's own data", func() {
+		list := func(ag agents.Agent) map[string]studio.AddonRunTool {
+			GinkgoHelper()
+			saved, err := r.svc.SaveAgent(ctx, alice, ag)
+			Expect(err).NotTo(HaveOccurred())
+			got, err := r.svc.AddonRunTools(ctx, alice, saved.ID)
+			Expect(err).NotTo(HaveOccurred())
+			out := map[string]studio.AddonRunTool{}
+			for _, t := range got.Tools {
+				out[t.Name] = t
+			}
+			return out
+		}
+		Expect(r.svc.Files().SyncBuiltin(ctx, builtinskills.FS())).To(Succeed())
+		got := list(agents.Agent{Name: "Lister", Model: "m", Addons: []string{"crm"}, Builtins: []string{"saved_agents"}, Skills: []string{"writing-skills"}})
+		Expect(got).To(HaveKey("addon__crm__find"))
+		Expect(got["addon__crm__find"].Addon).To(Equal("crm"))
+		Expect(got).To(HaveKey("list_agents"))
+		Expect(got["list_agents"].Personal).To(BeTrue())
+		Expect(got["list_agents"].Addon).To(BeEmpty())
+		// A built-in skill is no data of the person; one they wrote is.
+		Expect(got).To(HaveKey("load_skill"))
+		Expect(got["load_skill"].Personal).To(BeFalse())
+		writeSkill(r.svc.Files(), alice, "/.skills/diary/SKILL.md", "diary", "my diary rules")
+		got = list(agents.Agent{Name: "Diarist", Model: "m", Skills: []string{"diary"}})
+		Expect(got).To(HaveKey("load_skill"))
+		Expect(got["load_skill"].Personal).To(BeTrue())
 	})
 
 	It("still refuses to list an agent whose folder is gone, never giving it the home", func() {

@@ -34,6 +34,10 @@ const inboxCode = "addon.notice"
 type AddonFacts struct {
 	Name  string
 	Pages []string
+	// Purposes and Roles are the notifyPurposes and agentRoles the manifest
+	// declares (capabilities.delegation).
+	Purposes []string
+	Roles    []string
 }
 
 // Inbox is the notification center as the operation needs it.

@@ -78,7 +78,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 26. Level 23 adds `librarySources` for signed-file installation.
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 27. Level 23 adds `librarySources` for signed-file installation.
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -133,6 +133,12 @@ level**: one integer that counts the additive manifest features it understands.
 - Level 26 adds no manifest field: the host operation `inbox.post` (see
   [Notify the person]({{% relref "/addons/contract-reference/host-operations#notify-the-person-feature-level-26" %}})).
   Declare it only if the add-on cannot work without; otherwise detect it at run time.
+- Level 27 adds `capabilities.delegation`: the changes the add-on suggests for an
+  agent that works for it, the roles of its agents and the purposes of its messages,
+  with `purpose` on `connector.notify` and `agentRole` on `agent.run` (see
+  [Agent setup, roles and purposes]({{% relref "/addons/contract-reference/host-operations#agent-setup-roles-and-purposes-feature-level-27" %}})).
+  An add-on that declares the block declares level 27. One that only sends `purpose` or
+  `agentRole` can detect the host at run time with `delegation.get`.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with
@@ -500,6 +506,8 @@ draw the same thing.
   a core page or a page of another add-on. Only addresses under `/app` pass; any
   other address, scheme or API route is refused. The only `state` a page may pass is
   the way back, `{ from, fromLabel }`, which the Model Editor reads.
+  The bare address of an add-on, `/app/addons/<id>` with no `tab` or `setup`, goes to
+  that add-on's main page.
 - `sdk.portal(children, node)`: draws children into a node outside the add-on's own
   tree, for a full-screen sheet.
 - `sdk.userSettings`: `get()` and `set(key, value)`, the settings that the add-on declared

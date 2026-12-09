@@ -313,6 +313,16 @@ func (s *FileStore) DeleteNotification(_ context.Context, notification string) e
 	})
 }
 
+func (s *FileStore) DeleteNotificationOn(_ context.Context, notification, binding string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.change(func(st *fileState) (bool, error) {
+		n := len(st.Actions)
+		st.Actions = slices.DeleteFunc(st.Actions, func(a Action) bool { return a.Notification == notification && a.Binding == binding })
+		return len(st.Actions) != n, nil
+	})
+}
+
 func (s *FileStore) Addons(_ context.Context) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

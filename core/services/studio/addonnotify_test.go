@@ -181,6 +181,31 @@ var _ = Describe("add-on actions in a messaging app", func() {
 		Expect(x.store.Pending(ctx, "notes", 10)).To(BeEmpty())
 	})
 
+	It("takes the answer on any connection of the delegation, and none once that connection is taken away", func() {
+		x := setup()
+		now := x.r.sh.clock.Now()
+		// The binding of the rig is the second connection, for one purpose.
+		_, err := x.store.Put(ctx, alice, "notes", "first-binding", "", now)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = x.store.SetAgents(ctx, alice, "notes", nil, now, delegations.WithConnections([]delegations.Connection{
+			{Binding: "first-binding", Purposes: []string{"results"}}, {Binding: x.b.ID, Purposes: []string{"questions"}}}))
+		Expect(err).NotTo(HaveOccurred())
+		toks := send(x, "Deploy", "Wait")
+		waitFor("the message", func() bool { return len(x.bot.answers()) == 1 })
+		tap(x.bot, 1, 11, contract.DelegatedActionsPrefix+toks[0])
+		waitFor("the answer", func() bool { return len(x.bot.answers()) == 2 })
+		Expect(x.bot.answers()[1]).To(Equal("Got it: Deploy."))
+
+		// A save that keeps only the first connection.
+		toks = send(x, "Again")
+		waitFor("the second message", func() bool { return len(x.bot.answers()) == 3 })
+		_, err = x.store.SetAgents(ctx, alice, "notes", nil, now, delegations.WithConnections([]delegations.Connection{{Binding: "first-binding", Purposes: []string{"results", "questions"}}}))
+		Expect(err).NotTo(HaveOccurred())
+		tap(x.bot, 2, 11, contract.DelegatedActionsPrefix+toks[0])
+		waitFor("the second answer", func() bool { return len(x.bot.answers()) == 4 })
+		Expect(x.bot.answers()[3]).To(Equal("This action is no longer available."))
+	})
+
 	It("refuses an action that was sent through another binding, that expired, or whose delegation was cleared", func() {
 		x := setup()
 		now := x.r.sh.clock.Now()

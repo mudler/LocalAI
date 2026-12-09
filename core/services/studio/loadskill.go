@@ -85,6 +85,9 @@ func (s *Service) buildLoadSkill(ctx context.Context, c builtins.Chat) (session.
 		return session.Tool{}, false, "the chat has no skills"
 	}
 	return session.Tool{
+		// It reads the person's own data only when it can load a skill that
+		// they or their projects wrote: those are their files.
+		Personal: slices.ContainsFunc(list, writtenSkill),
 		Description: "Load the full instructions of a skill by its name, then follow them. Call it before a task that matches a skill. " +
 			"Skills: " + nameList(skills.Names(list)) + ".",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
@@ -92,6 +95,16 @@ func (s *Service) buildLoadSkill(ctx context.Context, c builtins.Chat) (session.
 			`"required":["name"]}`),
 		Run: s.loadSkillRun(c.Actor, loadOpts{files: true, exec: true}),
 	}, true, ""
+}
+
+// writtenSkill says whether sk is text of the person or of someone they share
+// with, not text that LocalAI, an add-on or a plugin ships.
+func writtenSkill(sk skills.Skill) bool {
+	switch sk.Layer {
+	case skills.LayerBuiltin, skills.LayerAddon, skills.LayerPlugin:
+		return false
+	}
+	return true
 }
 
 // fitLoadSkill sets what load_skill may offer from the chat's final tool

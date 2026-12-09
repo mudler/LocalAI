@@ -57,12 +57,12 @@ test.describe('Host UI slots', () => {
     await expect(page.getByTestId('fx-settings')).toContainText('Settings contributed by the slots fixture.')
     // A section is a block root, so its form keeps its own layout.
     expect(await page.locator('[data-testid="addon-settings-section"] > .ao-slot').first().evaluate(n => getComputedStyle(n).display)).toBe('block')
-    // The failing section is a marker in its own section; the pane stays.
+    // The failing section is a marker in its own section; the page stays.
     await expect(section.nth(1).getByTestId('addon-slot-unavailable')).toBeVisible()
     await expect(page.getByTestId('addon-detail')).toBeVisible()
-    // The Overview tab is the details as before.
+    // The Overview tab keeps the facts about the add-on.
     await page.getByTestId('addon-detail-tab-overview').click()
-    await expect(page).not.toHaveURL(/view=settings/)
+    await expect(page).not.toHaveURL(/tab=settings/)
     await expect(page.getByTestId('preview-facts')).toBeVisible()
     await expect(page.getByTestId('addon-settings-section')).toHaveCount(0)
     // The Settings page draws no add-on section any more.
@@ -86,7 +86,7 @@ test.describe('Host UI slots', () => {
     await expect(row).toBeVisible()
     await expect(row).toContainText('Slots fixture')
     await row.getByTestId('settings-addon-link').click()
-    await expect(page).toHaveURL(/\/app\/addons\?detail=slots&view=settings$/)
+    await expect(page).toHaveURL(/\/app\/addons\/slots\?tab=settings$/)
     await expect(page.getByTestId('addon-settings-section')).toHaveCount(2, { timeout: 25_000 })
     // ?group= opens a group directly.
     await page.goto('/app/settings?group=addons')
@@ -98,7 +98,7 @@ test.describe('Host UI slots', () => {
     const { context, page } = await browserAs(browser, 'admin')
     await mockChat(page)
     await page.goto('/app/settings#ad-section-slots-settings-card')
-    await expect(page).toHaveURL(/\/app\/addons\?detail=slots&view=settings$/, { timeout: 25_000 })
+    await expect(page).toHaveURL(/\/app\/addons\/slots\?tab=settings$/, { timeout: 25_000 })
     await expect(page.getByTestId('addon-settings-section')).toHaveCount(2, { timeout: 25_000 })
     await context.close()
   })
@@ -110,7 +110,7 @@ test.describe('Host UI slots', () => {
     const link = admin.page.getByTestId('addon-page-settings')
     await expect(link).toBeVisible({ timeout: 25_000 })
     await link.click()
-    await expect(admin.page).toHaveURL(/\/app\/addons\?detail=slots&view=settings$/)
+    await expect(admin.page).toHaveURL(/\/app\/addons\/slots\?tab=settings$/)
     await admin.context.close()
     const member = await browserAs(browser, 'member')
     await mockChat(member.page)

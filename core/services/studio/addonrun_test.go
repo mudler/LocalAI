@@ -120,6 +120,36 @@ var _ = Describe("an agent run that an add-on started", func() {
 		}
 	}
 
+	It("lists the tools an agent would have after a setup, as they are after it, and writes nothing", func() {
+		x := newRig(sayOK, 0)
+		ag := agent(x)
+		changes := []studio.AgentSetupChange{{Op: studio.SetupAddAddon, Value: "crm"}, {Op: studio.SetupGrant, Value: "act.addons"}}
+		now, err := x.svc.AddonRunTools(ctx, alice, ag.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(names(now)).NotTo(ContainElement("addon__crm__update"), "the agent does not have the add-on")
+		preview, err := x.svc.AddonRunToolsWith(ctx, alice, ag.ID, changes)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(names(preview)).To(ContainElements("addon__crm__find", "addon__crm__update"))
+		Expect(preview.Acts).To(Equal([]string{"act.addons", "act.spend"}))
+
+		stored, err := x.svc.Agent(ctx, alice, ag.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(stored.Addons).To(BeEmpty())
+		Expect(stored.Builtins).To(Equal([]string{"act.spend"}))
+		Expect(studio.AgentRevision(stored)).To(Equal(studio.AgentRevision(ag)))
+
+		// What the person ticked in the preview is what a save checks after
+		// the apply: the same digest for every tool, and the same grants.
+		_, err = x.svc.ApplyAgentSetup(ctx, alice, ag.ID, studio.AgentRevision(ag), changes)
+		Expect(err).NotTo(HaveOccurred())
+		after, err := x.svc.AddonRunTools(ctx, alice, ag.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(after).To(Equal(preview))
+
+		_, err = x.svc.AddonRunToolsWith(ctx, "bob", ag.ID, changes)
+		Expect(err).To(HaveOccurred(), "another person's agent")
+	})
+
 	It("lists the agent's tools for the person to choose from, and never sub-agents or the tool search", func() {
 		x := newRig(sayOK, 0)
 		ag := agent(x)
@@ -134,10 +164,20 @@ var _ = Describe("an agent run that an add-on started", func() {
 			if t.Name == "doc_search" {
 				Expect(t.Source).To(Equal("connector:c1/doc_search"))
 				Expect(t.Writes).To(BeTrue(), "an MCP tool is not known to only read")
+				Expect(t.Title).To(Equal("Doc search"))
+				Expect(t.SourceTitle).To(Equal("Docs"), "the name the person gave the connector")
+				Expect(t.SourceKind).To(Equal(studio.AddonRunSourceMCP))
 			}
 			if t.Name == "crm_lookup" {
 				Expect(t.Source).To(HavePrefix("mcp:m:crm:"))
+				Expect(t.SourceTitle).To(Equal("crm"))
+				Expect(t.SourceKind).To(Equal(studio.AddonRunSourceMCP))
 			}
+			if t.SourceKind == studio.AddonRunSourceBuiltin {
+				Expect(t.Title).NotTo(BeEmpty())
+				Expect(t.SourceTitle).NotTo(BeEmpty())
+			}
+			Expect(t.SourceKind).To(BeElementOf(studio.AddonRunSourceBuiltin, studio.AddonRunSourceAddon, studio.AddonRunSourceMCP))
 		}
 		_, err = x.svc.AddonRunTools(ctx, alice, "missing")
 		Expect(err).To(HaveOccurred())

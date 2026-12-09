@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
@@ -22,6 +22,8 @@ import { actionArguments, proposalIdOf, rendererFor, resultText } from './slots'
 import { createRegistryRequests } from './registryRequests'
 import { dispatchHomeCommand } from './homeCommands'
 import { dispatchModelAction } from './modelActions'
+import { asksForSomething } from './delegationCalls'
+import SetupPanel from '../components/addons/panel/LazySetupPanel'
 import './shell.css'
 
 // The add-on registry of the shell. It polls the apps list while something
@@ -88,6 +90,22 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
   const presentRef = useRef(null)
   const stateRef = useRef({ apps: [], instances: [] })
 
+  // The setup panel of one add-on, over whatever page shows. One at a time:
+  // an add-on that asks again while it is open changes nothing in it.
+  const [setupPanel, setSetupPanel] = useState(null)
+  // Counts the changes the panel made, so that a host page showing the same
+  // setup reads it again.
+  const [setupRevision, setSetupRevision] = useState(0)
+  const pathRef = useRef(location.pathname)
+  pathRef.current = location.pathname
+  const openSetup = useCallback((app, role = '') => {
+    if (!app || !asksForSomething(app.delegable)) return false
+    setSetupPanel(prev => prev || { app, role, path: pathRef.current })
+    return true
+  }, [])
+  const openSetupRef = useRef(openSetup)
+  openSetupRef.current = openSetup
+
   // One stack of host-owned layers. Every layer is tied to an add-on and a
   // generation and closes with it (see the effect below).
   const pushLayer = useCallback((addonId, generation, kind, spec) => {
@@ -117,6 +135,9 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
           current: () => locationsRef.current.get(app.id),
           openLayer: (kind, spec) => pushLayer(app.id, app.generation, kind, spec),
           presentApproval: (proposalId) => presentRef.current?.(app.id, app.generation, proposalId),
+          // The add-on names only a role. The panel takes everything else from
+          // the server, and the person.
+          openSetup: (spec) => openSetupRef.current(stateRef.current.apps.find(a => a.id === app.id), spec.role),
         },
       }),
     })
@@ -182,6 +203,7 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
   useEffect(() => {
     manager.disposeAll()
     setLayers([])
+    setSetupPanel(null)
     authority.current.list = EMPTY
     setList(EMPTY)
   }, [manager, actor])
@@ -196,6 +218,18 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
       return live.length === prev.length ? prev : live
     })
   }, [instances])
+
+  // The panel closes when the person leaves the page it was opened over, and
+  // when its add-on is removed or replaced by another version.
+  useEffect(() => { setSetupPanel(prev => (prev && prev.path !== location.pathname ? null : prev)) }, [location.pathname])
+  useEffect(() => {
+    if (list.status !== 'ready') return
+    setSetupPanel(prev => {
+      if (!prev) return prev
+      const now = list.apps.find(a => a.id === prev.app.id)
+      return now && now.version === prev.app.version ? prev : null
+    })
+  }, [list])
 
   useEffect(() => () => { requests.setScope(Symbol('unmounted')); manager.disposeAll() }, [manager, requests])
 
@@ -295,6 +329,8 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
     runAction,
     openLayer: pushLayer,
     presentApproval,
+    openSetup,
+    setupRevision,
     hold: (app) => manager.hold(app),
     reload: (app) => manager.reload(app),
     setNotifier: (fn) => { notifierRef.current = fn },
@@ -303,7 +339,7 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
     // them leaves the host with no entries, never with a broken render.
     navigationItems: guarded(() => buildNavigation(list.apps, { language: i18n.language })),
     chatActions: guarded(() => availableChatActions(instances, list.apps, { hasFeature: () => allowed })),
-  }), [actor, serverOn, list, viewed, instances, allowed, refresh, navigateHomeCommand, navigateModelAction, ingest, acquire, manager, i18n.language, runAction, pushLayer, presentApproval])
+  }), [actor, serverOn, list, viewed, instances, allowed, refresh, navigateHomeCommand, navigateModelAction, ingest, acquire, manager, i18n.language, runAction, pushLayer, presentApproval, openSetup, setupRevision])
 
   const boundaryLabels = { title: t('shell.error.title'), text: t('shell.error.text'), retryLabel: t('shell.error.retry') }
   return (
@@ -313,6 +349,11 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
         <AddonLayer key={layer.id} layer={layer} labels={boundaryLabels} closeLabel={t('shell.layer.close')}
           onClose={() => setLayers(prev => prev.filter(l => l.id !== layer.id))} />
       ))}
+      {setupPanel && (
+        <Suspense fallback={null}>
+          <SetupPanel app={setupPanel.app} role={setupPanel.role} onClose={() => setSetupPanel(null)} onApplied={() => setSetupRevision(n => n + 1)} />
+        </Suspense>
+      )}
     </RegistryContext.Provider>
   )
 }

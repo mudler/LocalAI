@@ -199,6 +199,9 @@ func (s *Service) storedChatAgent(ctx context.Context, p, id string) (agents.Age
 	if s.d.Agents == nil {
 		return agents.Agent{}, agents.ErrNotFound
 	}
+	if ag, ok := previewAgent(ctx, p, id); ok {
+		return ag, nil
+	}
 	ag, err := s.d.Agents.Get(ctx, p, id)
 	if !errors.Is(err, agents.ErrNotFound) {
 		return ag, err

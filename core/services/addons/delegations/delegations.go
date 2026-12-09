@@ -71,6 +71,27 @@ type MoreAgents struct {
 	// Inbox says that the person allows the add-on to add notifications to
 	// their inbox.
 	Inbox bool `json:"inbox,omitempty"`
+	// Connections are the connections of the add-on's messages, the first one
+	// first, each with the purposes it carries. The first is also in Binding,
+	// so an older release sends every message there.
+	Connections []Connection `json:"connections,omitempty"`
+	// FirstRoles are the roles of the first agent; the others carry theirs.
+	FirstRoles []string `json:"firstRoles,omitempty"`
+}
+
+// Connection is one connection of the person that the add-on's messages go
+// to, with the purposes (declared by the add-on) it carries. No purpose means
+// every purpose: the single connection of a choice made before purposes
+// existed.
+type Connection struct {
+	Binding  string   `json:"binding"`
+	Purposes []string `json:"purposes,omitempty"`
+}
+
+// Carries says whether the connection takes the messages of a purpose. A
+// message without a purpose is carried by a connection without purposes.
+func (c Connection) Carries(purpose string) bool {
+	return len(c.Purposes) == 0 || slices.Contains(c.Purposes, purpose)
 }
 
 // current is More when it belongs to the record as it is.
@@ -91,7 +112,23 @@ func (d Delegation) ToolNamesShown() bool {
 // SetOption changes how a choice of agents is stored.
 type SetOption func(*setOptions)
 
-type setOptions struct{ toolNames, toolCalls, conversations, inbox bool }
+type setOptions struct {
+	toolNames, toolCalls, conversations, inbox bool
+	// connections replaces the connections when set is true.
+	connections []Connection
+	setConns    bool
+}
+
+func (o setOptions) zero() bool {
+	return !o.toolNames && !o.toolCalls && !o.conversations && !o.inbox && len(o.connections) == 0
+}
+
+// WithConnections records the connections of the messages with their
+// purposes, the first one first. The caller also stores the first binding with
+// Put, so an older release keeps sending there.
+func WithConnections(list []Connection) SetOption {
+	return func(o *setOptions) { o.connections, o.setConns = slices.Clone(list), true }
+}
 
 // ShowToolNames records that the person agreed that the add-on sees the names
 // of the tools they ticked.
@@ -130,9 +167,33 @@ func (d Delegation) ToolCallsAllowed() bool {
 func (d Delegation) options() setOptions {
 	var o setOptions
 	if m := d.current(); m != nil {
-		o = setOptions{toolNames: m.ToolNames, toolCalls: m.ToolCalls, conversations: m.Conversations, inbox: m.Inbox}
+		o = setOptions{toolNames: m.ToolNames, toolCalls: m.ToolCalls, conversations: m.Conversations, inbox: m.Inbox,
+			connections: slices.Clone(m.Connections)}
 	}
 	return o
+}
+
+// Connections lists the connections of the add-on's messages, the first one
+// first. A choice made before several connections existed, or rewritten by an
+// older release, is its one binding with every purpose.
+func (d Delegation) Connections() []Connection {
+	if m := d.current(); m != nil && len(m.Connections) > 0 && m.Connections[0].Binding == d.Binding {
+		return slices.Clone(m.Connections)
+	}
+	if d.Binding == "" {
+		return nil
+	}
+	return []Connection{{Binding: d.Binding}}
+}
+
+// AgentWithRole returns the delegated agent that has the role.
+func (d Delegation) AgentWithRole(role string) (DelegatedAgent, bool) {
+	for _, a := range d.Agents() {
+		if slices.Contains(a.Roles, role) {
+			return a, true
+		}
+	}
+	return DelegatedAgent{}, false
 }
 
 // DelegatedAgent is one agent the person chose, with the tools its runs may
@@ -141,6 +202,8 @@ type DelegatedAgent struct {
 	Agent string      `json:"agent"`
 	Tools []AgentTool `json:"tools"`
 	Acts  []string    `json:"acts"`
+	// Roles are the roles the add-on declares that the person gave the agent.
+	Roles []string `json:"roles,omitempty"`
 }
 
 // Agents lists the delegated agents, the first one first.
@@ -150,6 +213,7 @@ func (d Delegation) Agents() []DelegatedAgent {
 	}
 	out := []DelegatedAgent{{Agent: d.Agent, Tools: d.AgentTools, Acts: d.AgentActs}}
 	if m := d.current(); m != nil {
+		out[0].Roles = slices.Clone(m.FirstRoles)
 		out = append(out, m.Agents...)
 	}
 	return out
@@ -180,32 +244,43 @@ func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time, o setOptions
 		}
 		seen[a.Agent] = true
 		a.Tools, a.Acts = agentChoice(a.Agent, AgentChoice{Tools: a.Tools, Acts: a.Acts})
+		a.Roles = uniq(slices.Clone(a.Roles))
+		if len(a.Roles) == 0 {
+			a.Roles = nil
+		}
 		kept = append(kept, a)
 	}
 	d.Agent, d.More, d.UpdatedAt = "", nil, at
 	d.AgentTools, d.AgentActs = []AgentTool{}, []string{}
 	var rest []DelegatedAgent
+	var firstRoles []string
 	if len(kept) > 0 {
 		d.Agent, d.AgentTools, d.AgentActs = kept[0].Agent, kept[0].Tools, kept[0].Acts
+		firstRoles = kept[0].Roles
 		if len(kept) > 1 {
 			rest = kept[1:]
 		}
 	}
 	// A consent can stand without an agent (conversations), so it is kept also
 	// when the list is empty.
-	if len(rest) > 0 || o != (setOptions{}) {
-		d.More = &MoreAgents{At: at.UnixMicro(), Agents: rest, ToolNames: o.toolNames, ToolCalls: o.toolCalls, Conversations: o.conversations, Inbox: o.inbox}
+	if len(rest) > 0 || len(firstRoles) > 0 || !o.zero() {
+		d.More = &MoreAgents{At: at.UnixMicro(), Agents: rest, ToolNames: o.toolNames, ToolCalls: o.toolCalls, Conversations: o.conversations, Inbox: o.inbox,
+			Connections: o.connections, FirstRoles: firstRoles}
 	}
 }
 
 // touch moves d to the time at and keeps its agents.
 func (d *Delegation) touch(at time.Time) { d.setAgents(d.Agents(), at, d.options()) }
 
-// choose is setAgents with the options of a choice.
+// choose is setAgents with the options of a choice. Without WithConnections
+// the connections are those of the binding alone: a choice is a whole one.
 func (d *Delegation) choose(list []DelegatedAgent, at time.Time, opts []SetOption) {
 	var o setOptions
 	for _, f := range opts {
 		f(&o)
+	}
+	if !o.setConns || len(o.connections) == 0 || o.connections[0].Binding != d.Binding {
+		o.connections = nil
 	}
 	d.setAgents(list, at, o)
 }
@@ -344,6 +419,9 @@ type Store interface {
 	// DeleteNotification removes the actions of one message, such as one the
 	// connection could not take.
 	DeleteNotification(ctx context.Context, notification string) error
+	// DeleteNotificationOn removes the actions of one copy of a message: the
+	// one sent to the binding. The copies on other connections keep theirs.
+	DeleteNotificationOn(ctx context.Context, notification, binding string) error
 	// Addons lists the add-ons that have a delegation or an action.
 	Addons(ctx context.Context) ([]string, error)
 	// DeleteAddon removes the delegations, the conversations and the actions of an add-on, for

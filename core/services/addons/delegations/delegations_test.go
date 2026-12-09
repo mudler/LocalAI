@@ -164,6 +164,52 @@ func registerStoreContract(open func() delegations.Store) {
 		Expect(none.Binding).To(Equal("b1"))
 	})
 
+	It("keeps several connections with their purposes and the roles of each agent, and reads an older choice as one connection", func() {
+		// A choice made before purposes: one binding that carries everything.
+		d, err := s.Put(ctx, "u1", "notes", "b1", "", now)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Connections()).To(Equal([]delegations.Connection{{Binding: "b1"}}))
+		Expect(d.Connections()[0].Carries("questions")).To(BeTrue())
+
+		conns := []delegations.Connection{{Binding: "b2", Purposes: []string{"questions"}}, {Binding: "b3", Purposes: []string{"questions", "results"}}}
+		_, err = s.Put(ctx, "u1", "notes", "b2", "", now.Add(time.Second))
+		Expect(err).NotTo(HaveOccurred())
+		agents := []delegations.DelegatedAgent{{Agent: "agent-1", Roles: []string{"worker", "checker", "worker"}}, {Agent: "agent-2", Roles: []string{"lead"}}}
+		d, err = s.SetAgents(ctx, "u1", "notes", agents, now.Add(2*time.Second), delegations.WithConnections(conns), delegations.AllowInbox())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Connections()).To(Equal(conns))
+		Expect(d.Connections()[0].Carries("results")).To(BeFalse())
+		Expect(d.InboxAllowed()).To(BeTrue())
+		Expect(d.Agents()[0].Roles).To(Equal([]string{"checker", "worker"}))
+		lead, ok := d.AgentWithRole("lead")
+		Expect(ok).To(BeTrue())
+		Expect(lead.Agent).To(Equal("agent-2"))
+		_, ok = d.AgentWithRole("nobody")
+		Expect(ok).To(BeFalse())
+
+		// A change of the model keeps them; a read through ByID sees the same.
+		_, err = s.Put(ctx, "u1", "notes", "b2", "m", now.Add(3*time.Second))
+		Expect(err).NotTo(HaveOccurred())
+		got, _, err := s.ByID(ctx, d.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Connections()).To(Equal(conns))
+		Expect(got.Agents()[1].Roles).To(Equal([]string{"lead"}))
+
+		// Another first binding, written as an older release writes it, reads as
+		// that binding alone: the list no longer belongs to the record.
+		_, err = s.Put(ctx, "u1", "notes", "b9", "m", now.Add(4*time.Second))
+		Expect(err).NotTo(HaveOccurred())
+		got, _, _ = s.ByID(ctx, d.ID)
+		Expect(got.Connections()).To(Equal([]delegations.Connection{{Binding: "b9"}}))
+
+		// A choice without connections clears the list.
+		_, err = s.Put(ctx, "u1", "notes", "b2", "", now.Add(5*time.Second))
+		Expect(err).NotTo(HaveOccurred())
+		got, err = s.SetAgents(ctx, "u1", "notes", nil, now.Add(6*time.Second))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Connections()).To(Equal([]delegations.Connection{{Binding: "b2"}}))
+	})
+
 	It("remembers that the person agreed to show the tool names, until the agents are chosen without it", func() {
 		one := []delegations.DelegatedAgent{{Agent: "agent-1"}}
 		d, err := s.SetAgents(ctx, "u1", "notes", one, now)
@@ -282,6 +328,17 @@ func registerStoreContract(open func() delegations.Store) {
 		_, ok, _ := s.LatestByWord(ctx, "b1", "c1", "no", now)
 		Expect(ok).To(BeFalse())
 		_, ok, _ = s.ActionByToken(ctx, keep[0].Token)
+		Expect(ok).To(BeTrue())
+	})
+
+	It("drops one copy of a message, and the copy on another connection keeps its answer", func() {
+		one := message("n1", "notes", "b1", "c1", "yes")
+		two := message("n1", "notes", "b2", "c2", "yes")
+		Expect(s.AddActions(ctx, append(one, two...))).To(Succeed())
+		Expect(s.DeleteNotificationOn(ctx, "n1", "b1")).To(Succeed())
+		_, ok, _ := s.ActionByToken(ctx, one[0].Token)
+		Expect(ok).To(BeFalse())
+		_, ok, _ = s.ActionByToken(ctx, two[0].Token)
 		Expect(ok).To(BeTrue())
 	})
 
