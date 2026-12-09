@@ -91,6 +91,11 @@ type ChatsAgent struct {
 	// them). Empty: the administrator's default. A profile the Sandbox does
 	// not have, or that you may not use, runs the default or base.
 	SandboxProfile string `json:"sandbox_profile"`
+	// RunsAtOnce is how many runs of this agent may go at the same time,
+	// whatever starts them: a chat, a trigger or an add-on. A further run
+	// waits its turn. Absent: no limit of its own (the server's limit
+	// chats_agent_runs_at_once still holds).
+	RunsAtOnce int `json:"runs_at_once,omitempty" example:"2"`
 	// Memory is the choice of notes for this agent: own (its own notes only),
 	// mine_and_own (reads your notes and its own, saves to its own; the
 	// default of a new agent in the interface), mine (your notes only) or
@@ -325,6 +330,10 @@ type ChatsAgentWrite struct {
 	// A profile ID, or empty for the default; a value that is not a profile ID
 	// is 400.
 	SandboxProfile string `json:"sandbox_profile,omitempty"`
+	// RunsAtOnce is the limit of runs at once (see ChatsAgent). A write
+	// without it keeps the stored limit; 0 removes the limit; a number from 1
+	// to the server limit chats_agent_runs_at_once sets it (400 above it).
+	RunsAtOnce *int `json:"runs_at_once,omitempty" example:"2"`
 	// Memory is the choice of notes (see ChatsAgent). A write without it keeps
 	// the stored choice, so a client that does not know it cannot widen the
 	// agent; the value must be own, mine_and_own, mine or none (400 otherwise).

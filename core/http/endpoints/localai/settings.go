@@ -589,6 +589,7 @@ func validateEgressSettings(s config.RuntimeSettings, body []byte, privateOn boo
 		{"chats_trigger_max_daily_cap", s.ChatsTriggerMaxDailyCap, config.MaxChatsTriggerMaxDailyCap},
 		{"chats_addon_runs_per_hour", s.ChatsAddonRunsPerHour, config.MaxChatsAddonRunsPerHour},
 		{"chats_addon_runs_at_once", s.ChatsAddonRunsAtOnce, config.MaxChatsAddonRunsAtOnce},
+		{"chats_agent_runs_at_once", s.ChatsAgentRunsAtOnce, config.MaxChatsAgentRunsAtOnce},
 		{"chats_addon_tool_calls_per_hour", s.ChatsAddonToolCallsPerHour, config.MaxChatsAddonToolCallsPerHour},
 		{"chats_addon_tool_calls_at_once", s.ChatsAddonToolCallsAtOnce, config.MaxChatsAddonToolCallsAtOnce},
 		{"chats_loop_max_runs", s.ChatsLoopMaxRuns, config.MaxChatsLoopMaxRuns},

@@ -26,7 +26,7 @@ func sample(id, principal, name string) agents.Agent {
 	return agents.Agent{
 		ID: id, Principal: principal, Name: name, Description: "d", Instructions: "Be brief.", Model: "m1",
 		MCPServers: []string{"github"}, Addons: []string{"office", "sandbox"}, Collections: []string{"docs"}, Skills: []string{"review"},
-		Network: "registries", SandboxProfile: "media", Memory: agents.MemoryMineAndOwn, MemorySave: agents.MemorySaveAlways, BuiltinsOff: []string{"triggers", "web"}, BuiltinsOn: []string{"saved_agents"}, Builtins: []string{"memory.write", "skills.write"},
+		Network: "registries", SandboxProfile: "media", RunsAtOnce: 2, Memory: agents.MemoryMineAndOwn, MemorySave: agents.MemorySaveAlways, BuiltinsOff: []string{"triggers", "web"}, BuiltinsOn: []string{"saved_agents"}, Builtins: []string{"memory.write", "skills.write"},
 		Connections: connsets.Sets{"tracker": {"b-work", "b-home"}},
 		Resources:   resourcesets.Sets{"tables": {{ID: "db-one", Mode: "read"}, {ID: "db-two", Mode: "write"}}}, Created: now, Updated: now,
 		Inputs:  []fields.Field{{Path: "mail", Type: fields.Record, Fields: []fields.Field{{Path: "subject", Type: fields.Text}}}},
@@ -52,6 +52,7 @@ func Run(newStore NewStore) {
 		Expect(strings.Join(got.Skills, ",")).To(Equal("review"))
 		Expect(got.Network).To(Equal("registries"))
 		Expect(got.SandboxProfile).To(Equal("media"))
+		Expect(got.RunsAtOnce).To(Equal(2))
 		Expect(got.Inputs).To(Equal(a.Inputs))
 		Expect(got.Outputs).To(Equal(a.Outputs))
 		Expect(got.Memory).To(Equal("mine_and_own"))

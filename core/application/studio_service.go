@@ -130,6 +130,7 @@ func (a *Application) initStudioService() {
 		AddonRunPolicy:   a.addonRunPolicy,
 		AddonDelegations: a.addonDelegationsOrNil(),
 		AddonRunLimit:    a.applicationConfig.EffectiveChatsTriggerRunLimit,
+		AgentRunsAtOnce:  a.applicationConfig.EffectiveChatsAgentRunsAtOnce,
 		// Read at each turn, so the runtime setting applies at once.
 		SuggestionsDefault: func() bool { return !a.applicationConfig.DisableChatSuggestions },
 		StateDir:           stateDir,

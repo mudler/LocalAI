@@ -368,10 +368,13 @@ export const FIELDS = [
   // The agent runs of add-ons (core/config/runtime_settings_registry.go; read
   // at each start, so live).
   { key: 'chats_addon_runs_per_hour', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on agent runs per hour',
-    desc: 'How many runs of your agents one add-on may start in an hour for one person who lets it (1 to 1000). All the agents that the person lets the add-on run share this limit.',
+    desc: 'How many runs of agents one add-on may start in an hour for one person (1 to 1000). All the agents the person lets it run share this number. An agent has no hourly limit of its own. A run that waits counts when it starts.',
     placeholder: '120', default: 120, min: 1, max: 1000, apply: 'live' },
+  { key: 'chats_agent_runs_at_once', group: 'tools', was: 'chats', kind: 'int', label: 'Agent runs at once',
+    desc: 'How many runs of agents may be going at the same time on this server, from chats, triggers and add-ons, for all people (1 to 1000). It is also the most that an agent can be set to in its own Runs at once. A further run waits until one ends.',
+    placeholder: '32', default: 32, min: 1, max: 1000, apply: 'live' },
   { key: 'chats_addon_runs_at_once', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on agent runs at once',
-    desc: 'How many of those runs may be going at the same time (1 to 32). A further start is refused until one ends.',
+    desc: 'How many runs of agents one add-on may have going at the same time for one person (1 to 32). It works inside Agent runs at once and inside the Runs at once of each agent: the lowest number decides. A further run waits until one ends.',
     placeholder: '4', default: 4, min: 1, max: 32, apply: 'live' },
   { key: 'chats_addon_tool_calls_per_hour', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on tool calls per hour',
     desc: 'How many reading tools one add-on may call directly in an hour for one person who lets it (1 to 10000).',

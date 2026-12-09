@@ -591,6 +591,12 @@ type ApplicationConfig struct {
 	ChatsAddonRunsPerHour int
 	ChatsAddonRunsAtOnce  int
 
+	// The most runs of saved agents that may go at the same time on this
+	// server, from chats, triggers and add-ons, for all people. Zero means
+	// the default. Runtime-settable via /api/settings (chats_agent_runs_at_once);
+	// read at each start. An agent's own "runs at once" is capped by it.
+	ChatsAgentRunsAtOnce int
+
 	// The limits of the direct tool calls of one delegation to an add-on
 	// (tool.call). Zero means the default. Runtime-settable via /api/settings
 	// (chats_addon_tool_calls_per_hour, chats_addon_tool_calls_at_once);
@@ -2039,6 +2045,11 @@ const (
 	DefaultChatsAddonRunsAtOnce  = 4
 	MaxChatsAddonRunsAtOnce      = 32
 
+	// The server-wide limit of runs of saved agents at once, whatever starts
+	// them.
+	DefaultChatsAgentRunsAtOnce = 32
+	MaxChatsAgentRunsAtOnce     = 1000
+
 	DefaultChatsAddonToolCallsPerHour = 600
 	MaxChatsAddonToolCallsPerHour     = 10000
 	DefaultChatsAddonToolCallsAtOnce  = 4
@@ -2075,6 +2086,14 @@ func (o *ApplicationConfig) EffectiveChatsAddonRunsAtOnce() int {
 	o.chatsLimitsMu.RLock()
 	defer o.chatsLimitsMu.RUnlock()
 	return inRange(o.ChatsAddonRunsAtOnce, MaxChatsAddonRunsAtOnce, DefaultChatsAddonRunsAtOnce)
+}
+
+// EffectiveChatsAgentRunsAtOnce is chats_agent_runs_at_once as it applies now:
+// the most runs of saved agents that may go at once on this server.
+func (o *ApplicationConfig) EffectiveChatsAgentRunsAtOnce() int {
+	o.chatsLimitsMu.RLock()
+	defer o.chatsLimitsMu.RUnlock()
+	return inRange(o.ChatsAgentRunsAtOnce, MaxChatsAgentRunsAtOnce, DefaultChatsAgentRunsAtOnce)
 }
 
 // Bounds of chats_index_max_text_bytes.

@@ -110,6 +110,10 @@ type Deps struct {
 	// AddonRunLimit bounds an agent run that an add-on started, read at each
 	// run so a runtime change applies. Nil or zero: DefaultRunLimit.
 	AddonRunLimit func() time.Duration
+	// AgentRunsAtOnce is the most runs of saved agents that may go at once on
+	// the server, from every origin (the setting chats_agent_runs_at_once),
+	// read at each start. Nil: no server limit (tests, the standalone store).
+	AgentRunsAtOnce func() int
 	// Connectors holds the MCP servers the users defined. Nil: none.
 	Connectors ConnectorTools
 	// MCPConnectors is the same service with its management calls, for the
