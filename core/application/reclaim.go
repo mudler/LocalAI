@@ -4,17 +4,19 @@ import (
 	"context"
 
 	"github.com/mudler/LocalAI/core/services/reclaim"
+	"github.com/mudler/LocalAI/core/services/reclaim/collectors"
 	"github.com/mudler/LocalAI/core/services/reclaim/modelcollector"
 	"github.com/mudler/xlog"
 )
 
-// startStorageReclaim registers the models collector, makes room before a
-// model install downloads, and starts the background loop. Nothing is deleted
-// until an administrator switches a category on.
+// startStorageReclaim registers the models and outputs collectors, makes room
+// before a model install downloads, and starts the background loop. Nothing is
+// deleted until an administrator switches a category on.
 //
 // In distributed mode the models category is not registered: there the model
 // manager deletes a model on the workers too, and a full disk on one frontend
-// must not remove a model from the cluster.
+// must not remove a model from the cluster. The outputs category stays: the
+// generated files live on the disk of each frontend.
 func (a *Application) startStorageReclaim() {
 	enf := a.reclaimer
 	if enf == nil {
@@ -44,7 +46,12 @@ func (a *Application) startStorageReclaim() {
 			return err
 		})
 	} else if a.distributed != nil && a.applicationConfig.ReclaimSnapshot().Models.Enabled {
-		xlog.Warn("Storage reclaim of models is not available in distributed mode, the setting is ignored")
+		xlog.Warn("Storage reclaim of models is enabled but is not available in distributed mode, because deleting a model there also removes it from the workers. The setting is ignored and no model is deleted")
+	}
+	// Every generator writes below the generated content directory, so one
+	// collector over it covers audio, images, video and 3D files.
+	if dirs := collectors.GeneratedDirs(a.applicationConfig.GeneratedContentDir); len(dirs) > 0 {
+		enf.Register(collectors.NewOutputs(dirs))
 	}
 	enf.Start(a.applicationConfig.Context)
 }
