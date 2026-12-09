@@ -188,6 +188,7 @@ export default function Models() {
   // the list is exactly as it was when the page closes.
   const detailOpen = !!useMatch('/app/models/:id')
   const { t, i18n } = useTranslation('models')
+  const { t: tc } = useTranslation('common')
   const lang = i18n.resolvedLanguage || i18n.language || 'en'
   const { operations, dismissFailedOp } = useOperations()
   const { resources } = useResources()
@@ -209,6 +210,8 @@ export default function Models() {
   const [models, setModels] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
+  // Galleries the server could not read. The rest of the list is still shown.
+  const [sourceWarnings, setSourceWarnings] = useState([])
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [search, setSearch] = useState(() => searchParams.get('q') || '')
@@ -370,6 +373,7 @@ export default function Models() {
       })
       setStatsLoaded(true)
       setAllBackends(data?.allBackends || [])
+      setSourceWarnings(Array.isArray(data?.warnings) ? data.warnings : [])
       setLoadError('')
     } catch (err) {
       // Shown inline, as a banner that stays until a load works, so no toast.
@@ -1557,6 +1561,12 @@ export default function Models() {
           actions={<Button size="sm" icon="refresh" onClick={() => setRemoteReload(n => n + 1)}>{t('ledger.retry')}</Button>}
         >
           {t('remote.failed.stale', { message: remoteSearch.error })}
+        </Callout>
+      )}
+
+      {!remote && sourceWarnings.length > 0 && (
+        <Callout tone="warn" role="status" testId="gallery-warnings" className="ledger-callout">
+          {sourceWarnings.map(w => tc('galleryWarnings.unreadable', { source: w.source })).join(' · ')}
         </Callout>
       )}
 

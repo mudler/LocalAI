@@ -28,7 +28,7 @@ import BackendFilters from '../components/operate/BackendFilters'
 import SideSheet from '../components/SideSheet'
 import { InstallSteps } from '../components/addons/AddonBits'
 import HomeUndoToast from '../components/home/HomeUndoToast'
-import { Button, EmptyState, LoadError, SkeletonRows, Tag } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, SkeletonRows, Tag } from '../components/ui'
 import Icon from '../components/Icon'
 import CatalogSearchBox from '../components/catalog/CatalogSearchBox'
 import CatalogPager from '../components/catalog/CatalogPager'
@@ -68,6 +68,7 @@ export default function Backends() {
   const { addToast } = useOutletContext()
   const { t } = useTranslation('operate')
   const { t: tu } = useTranslation('updates')
+  const { t: tc } = useTranslation('common')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const activeView = searchParams.get('view') === 'installed' ? 'installed' : 'catalog'
@@ -80,6 +81,8 @@ export default function Backends() {
   // Installed list waits for it rather than flashing rows it then hides.
   const [catalogReady, setCatalogReady] = useState(false)
   const [loadError, setLoadError] = useState(null)
+  // Galleries the server could not read. The rest of the catalog is still shown.
+  const [sourceWarnings, setSourceWarnings] = useState([])
   const [search, setSearch] = useState(() => searchParams.get('q') || '')
   const [sortBy, setSortBy] = useState('name')
   const [sortOrder, setSortOrder] = useState('asc')
@@ -213,6 +216,7 @@ export default function Backends() {
       if (started.token !== gate.current.latest) { applies = false; return true }
       const list = Array.isArray(data?.backends) ? data.backends : Array.isArray(data) ? data : []
       setAllBackends(list)
+      setSourceWarnings(Array.isArray(data?.warnings) ? data.warnings : [])
       setLoadError(null)
       // On first load, use the server's preference for development builds.
       if (!preferDevLoaded && data?.preferDevelopmentBackends) {
@@ -1268,6 +1272,12 @@ export default function Backends() {
             <Icon name="download" /> {t('backends.installNamed', { name: recommended.name || recommended.id })}
           </button>
         </div>
+      )}
+
+      {activeView === 'catalog' && sourceWarnings.length > 0 && (
+        <Callout tone="warn" testId="gallery-warnings" role="status">
+          {sourceWarnings.map(w => tc('galleryWarnings.unreadable', { source: w.source })).join(' · ')}
+        </Callout>
       )}
 
       {showCatalogCold || showInstalledCold ? (

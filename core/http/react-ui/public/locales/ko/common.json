@@ -215,5 +215,8 @@
     "clear": "지우기",
     "removeNamed": "{{name}} 제거",
     "notInstalled": "설치되지 않음"
+  },
+  "galleryWarnings": {
+    "unreadable": "읽을 수 없음: {{source}}"
   }
 }

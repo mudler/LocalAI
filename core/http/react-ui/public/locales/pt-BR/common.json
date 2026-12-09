@@ -216,5 +216,8 @@
     "clear": "Limpar",
     "removeNamed": "Remover {{name}}",
     "notInstalled": "Não instalado"
+  },
+  "galleryWarnings": {
+    "unreadable": "Não foi possível ler: {{source}}"
   }
 }

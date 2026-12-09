@@ -216,5 +216,8 @@
     "clear": "清除",
     "removeNamed": "移除 {{name}}",
     "notInstalled": "未安装"
+  },
+  "galleryWarnings": {
+    "unreadable": "无法读取：{{source}}"
   }
 }
