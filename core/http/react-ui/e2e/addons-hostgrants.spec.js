@@ -678,7 +678,44 @@ test.describe('Host access: page', () => {
     await expect(row('workspace.commit')).toContainText("Set in the deployment's policy file or flags.")
     await expect(row('quantize.start').getByRole('switch')).toBeDisabled()
     await expect(row('quantize.start')).toContainText('Blocked by the administrator policy')
+    // Same row anatomy everywhere: a name, a risk tag, a sentence, then where the grant came from.
+    await expect(row('egress.check').locator('.ha-op__name')).toHaveText('Ask about the network')
+    await expect(row('egress.check')).toContainText('Network')
+    await expect(row('egress.check').locator('.ha-op__by')).toHaveAttribute('data-kind', 'blanket')
+    await expect(card.getByRole('heading', { level: 3, name: 'Notes' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Allowed' })).toBeVisible()
     await shoot(page, 'host-access')
+  })
+
+  test('says what the tab is for when no add-on holds anything, and still shows the rules', async ({ page }) => {
+    await open(page, { hostgrants: { overview: overview({ addons: [] }) } })
+    await page.goto('/app/addons?tab=access')
+    await expect(page.getByTestId('host-empty')).toContainText('it appears here with a switch for each action')
+    await expect(page.getByTestId('host-waiting-section')).toHaveCount(0)
+    await expect(page.getByTestId('host-deny')).toBeVisible()
+    await shoot(page, 'host-access-empty')
+  })
+
+  test('puts what waits for a decision first and names the access it adds', async ({ page }) => {
+    const o = overview()
+    o.addons[0].pendingUpgrade = { version: '1.3.0', delta: ['workspace.export'] }
+    await open(page, { hostgrants: { overview: o } })
+    await page.goto('/app/addons?tab=access')
+    const waiting = page.getByTestId('host-waiting-section')
+    await expect(waiting.getByRole('heading', { level: 2, name: /Waiting for you/ })).toBeVisible()
+    await expect(waiting.getByTestId('host-waiting-adds')).toContainText('workspace.export')
+    const order = await page.evaluate(() => [...document.querySelectorAll('[data-testid="host-access"] > section')].map(s => s.getAttribute('aria-labelledby')))
+    expect(order).toEqual(['host-waiting-title', 'host-addons-title', 'host-deny-title', 'host-blanket-title'])
+  })
+
+  test('says so with a retry when the page cannot load', async ({ page }) => {
+    await signIn(page)
+    await mockAddons(page, {})
+    await page.route(/\/api\/addons\/host-grants(\?.*)?$/, route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { type: 'addon_error', message: 'boom' } }) }))
+    await page.goto('/app/addons?tab=access')
+    const err = page.getByTestId('hostaccess-load-error')
+    await expect(err).toBeVisible()
+    await expect(err.getByRole('button', { name: 'Try again' })).toBeVisible()
   })
 
   test('revokes one operation, and asks first when the add-on requires it', async ({ page }) => {
@@ -799,6 +836,11 @@ test.describe('Host access: blanket switch', () => {
     await expect(page.getByTestId('host-addon').locator('[data-op="egress.check"]')).toHaveAttribute('data-source', 'blanket')
     await expect(panel.getByTestId('blanket-revoke-all')).toBeVisible()
     await panel.getByTestId('blanket-revoke-all').click()
+    // Nothing is sent until the confirmation: it names the add-ons that lose access.
+    const confirm = page.getByRole('alertdialog')
+    await expect(confirm).toContainText('Notes lose the access the blanket switch gave them')
+    expect(host.log.filter(l => l.method === 'PUT' && l.path === '/notes')).toHaveLength(0)
+    await confirm.getByRole('button', { name: 'Revoke all blanket grants' }).click()
     await expect.poll(() => host.log.filter(l => l.method === 'PUT' && l.path === '/notes').length).toBe(1)
     expect(host.log.find(l => l.method === 'PUT' && l.path === '/notes').body.ops).toEqual(['workspace.materialize'])
     await expect(page.getByTestId('host-addon').locator('[data-op="egress.check"]')).toHaveAttribute('data-status', 'not_allowed')
