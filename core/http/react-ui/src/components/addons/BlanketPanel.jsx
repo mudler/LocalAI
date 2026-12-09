@@ -1,17 +1,19 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Callout, Segmented, Switch } from '../ui'
+import { Button, Callout, Segmented, StatusChip, Switch } from '../ui'
+import './host-access.css'
 import HostDialog from './HostDialog'
+import ConfirmDialog from '../ConfirmDialog'
 import { BLANKET_CONFIRM, blanketBody, confirmMatches, normalizeOverview } from './hostGrantsState'
 
 function Toggle({ label, hint, checked, onChange, disabled, testId }) {
   const id = useId()
   return (
-    <div className="ao-toggle-row">
-      <div className="ao-toggle-row__text">
-        <span id={id} className="ao-toggle-row__label">{label}</span>
-        {hint && <span className="ao-quiet">{hint}</span>}
+    <div className="ha-toggle">
+      <div className="ha-toggle__text">
+        <span id={id} className="ha-toggle__label">{label}</span>
+        {hint && <span className="ha-toggle__hint">{hint}</span>}
       </div>
       <Switch checked={checked} onChange={onChange} labelledBy={id} disabled={disabled} testId={testId} />
     </div>
@@ -28,6 +30,7 @@ export default function BlanketPanel({ overview, api, locked, busy, run, holders
   const on = b.mode !== 'off'
   const fixed = b.setBy === 'deployment'
   const [dialog, setDialog] = useState(null)
+  const [confirmRevoke, setConfirmRevoke] = useState(false)
   const readOnly = locked || fixed
   const labelId = useId()
 
@@ -55,26 +58,42 @@ export default function BlanketPanel({ overview, api, locked, busy, run, holders
   }, t('hostAccess.blanket.revoked'))
 
   return (
-    <section className="ao-host__section" aria-labelledby="host-blanket-title" data-testid="host-blanket" data-mode={b.mode}>
-      <h2 id="host-blanket-title" className="ao-host__heading">{t('hostAccess.blanket.title')}</h2>
-      <p className="ao-host__intro">{t('hostAccess.blanket.intro')}</p>
+    <section className="ha-section" aria-labelledby="host-blanket-title" data-testid="host-blanket" data-mode={b.mode}>
+      <header className="ha-section__head">
+        <h2 id="host-blanket-title" className="ha-section__title">{t('hostAccess.blanket.title')}</h2>
+        <p className="ha-section__hint">{t('hostAccess.blanket.intro')}</p>
+      </header>
       {fixed && <Callout tone="info" testId="blanket-fixed" className="ao-callout">{t('hostAccess.blanket.fixed')}</Callout>}
-      <div className="ao-toggle-row ao-toggle-row--main">
-        <div className="ao-toggle-row__text">
-          <span id={labelId} className="ao-toggle-row__label">{t('hostAccess.blanket.switch')}</span>
-          <span className="ao-quiet" data-testid="blanket-state">{on ? t(`hostAccess.blanket.scope.${b.mode}`) : t('hostAccess.blanket.offText')}{on && b.includeOptional ? ` ${t('hostAccess.blanket.withOptional')}` : ''}</span>
+      <div className="ha-blanket" data-on={on ? 'true' : 'false'}>
+        <div className="ha-toggle ha-toggle--main">
+          <div className="ha-toggle__text">
+            <span id={labelId} className="ha-toggle__label">
+              {t('hostAccess.blanket.switch')}
+              <StatusChip tone={on ? 'warn' : 'idle'} dot className="ha-blanket__chip">{on ? t('hostAccess.blanket.stateOn') : t('hostAccess.blanket.stateOff')}</StatusChip>
+            </span>
+            <span className="ha-toggle__hint" data-testid="blanket-state">{on ? t(`hostAccess.blanket.scope.${b.mode}`) : t('hostAccess.blanket.offText')}{on && b.includeOptional ? ` ${t('hostAccess.blanket.withOptional')}` : ''}</span>
+          </div>
+          <Switch checked={on} labelledBy={labelId} disabled={readOnly || busy} onChange={(next) => (next ? openOn() : openOff())} testId="blanket-switch" />
         </div>
-        <Switch checked={on} labelledBy={labelId} disabled={readOnly || busy} onChange={(next) => (next ? openOn() : openOff())} testId="blanket-switch" />
+        {on && !readOnly && <div className="ha-blanket__more"><Button size="sm" variant="ghost" onClick={openOn} data-testid="blanket-change">{t('hostAccess.blanket.change')}</Button></div>}
       </div>
-      {on && !readOnly && <div><Button size="sm" variant="ghost" onClick={openOn} data-testid="blanket-change">{t('hostAccess.blanket.change')}</Button></div>}
       {holders.length > 0 && (
-        <div className="ao-blanket-held" data-testid="blanket-held">
-          <p>{t('hostAccess.blanket.held', { count: holders.length })}</p>
-          <ul className="ao-plain-list">{holders.map(h => <li key={h.id}><strong>{h.title}</strong> <span className="ao-quiet">{h.ops.join(', ')}</span></li>)}</ul>
-          {!locked && <Button size="sm" disabled={busy} onClick={revokeBlanket} data-testid="blanket-revoke-all">{t('hostAccess.blanket.revokeAll')}</Button>}
+        <div className="ha-holders" data-testid="blanket-held">
+          <p className="ha-holders__title">{t('hostAccess.blanket.held', { count: holders.length })}</p>
+          <ul className="ha-rules">{holders.map(h => <li key={h.id} className="ha-rule"><span className="ha-rule__text"><strong className="ha-rule__entry">{h.title}</strong> <span className="ha-rule__target">{h.ops.join(', ')}</span></span></li>)}</ul>
+          {!locked && <Button size="sm" variant="danger-ghost" disabled={busy} onClick={() => setConfirmRevoke(true)} data-testid="blanket-revoke-all">{t('hostAccess.blanket.revokeAll')}</Button>}
         </div>
       )}
 
+      <ConfirmDialog
+        open={confirmRevoke}
+        danger
+        title={t('hostAccess.blanket.revokeConfirmTitle')}
+        message={<p>{t('hostAccess.blanket.revokeConfirmBody', { names: holders.map(h => h.title).join(', ') })}</p>}
+        confirmLabel={t('hostAccess.blanket.revokeAll')}
+        onConfirm={() => { setConfirmRevoke(false); revokeBlanket() }}
+        onCancel={() => setConfirmRevoke(false)}
+      />
       {dialog && dialog.kind === 'on' && (
         <HostDialog
           testId="blanket-on-dialog"
@@ -97,7 +116,7 @@ export default function BlanketPanel({ overview, api, locked, busy, run, holders
           <Callout tone="warn" testId="blanket-risk" role="note">{t(`hostAccess.blanket.risk.${dialog.mode}`)}</Callout>
           <Toggle label={t('hostAccess.blanket.includeOptional')} hint={t('hostAccess.blanket.includeOptionalHint')} checked={dialog.includeOptional} onChange={(v) => setDialog(d => ({ ...d, includeOptional: v }))} testId="blanket-optional" />
           <Toggle label={t('hostAccess.blanket.applyInstalled')} hint={t('hostAccess.blanket.applyInstalledHint')} checked={dialog.applyToInstalled} onChange={(v) => setDialog(d => ({ ...d, applyToInstalled: v }))} testId="blanket-installed" />
-          <label className="ao-field">
+          <label className="ao-field ha-confirm-field">
             <span>{t('hostAccess.blanket.typeLabel', { phrase: BLANKET_CONFIRM[dialog.mode] })}</span>
             <input
               className="dk-input"
