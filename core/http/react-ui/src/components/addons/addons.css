@@ -554,19 +554,8 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 .dk-veil:has(> .ao-dialog) { z-index: 1050; }
 .ao-hostaccess { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); }
 .ao-hostaccess__title { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--dk-text); }
-.ao-hostlist { display: flex; flex-direction: column; gap: var(--sp-2); }
-.ao-hostlist .swl-row { padding-inline: var(--sp-2); }
 
 .ao-host { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
-.ao-host__intro { margin: 0; color: var(--dk-muted); max-width: 70ch; }
-.ao-host__section { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
-.ao-host__heading { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--dk-text); }
-.ao-host-card { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--dk-edge); border-radius: var(--r-md); background: var(--dk-surface, transparent); min-width: 0; }
-.ao-host-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; }
-.ao-host-card__title { margin: 0; font-size: var(--fs-body); font-weight: 600; color: var(--dk-text); }
-.ao-host-card__acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
-.ao-host-card .swl-row[data-source="deployment"] .swl-row__src { color: var(--dk-muted); }
-.ao-host-card .swl-row[data-source="blanket"] .swl-row__src { color: var(--dk-warn-text, var(--dk-warn)); }
 
 .ao-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
 .ao-toggle-row__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -584,17 +573,10 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 .ao-field > span, .ao-field > label { color: var(--dk-text); font-size: var(--fs-small); line-height: var(--lh-small); }
 .ao-field .dk-input, .ao-field .dk-select { font-size: var(--fs-small); }
 
-.ao-deny-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
-.ao-deny-row { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--dk-edge); border-radius: var(--r-sm); min-width: 0; }
-.ao-deny-row__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.ao-deny-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; }
 @media (max-width: 639px) {
-  .ao-deny-form { grid-template-columns: minmax(0, 1fr); }
   .ao-toggle-row { align-items: flex-start; }
 }
 /* Operation names are short sentences: let them wrap instead of cutting them. */
-.ao-hostlist .swl-row__name, .ao-host-card .swl-row__name { white-space: normal; overflow: visible; text-overflow: clip; }
-.ao-host-card .swl-row__src, .ao-hostlist .swl-row__src { white-space: normal; text-align: right; max-width: 40%; }
 
 /* The install queue: rows of the background installs above the tabs, and the
    bar of the add-ons ticked for one review. */
