@@ -1391,7 +1391,8 @@
           "translates the title and the description of kubernetes in every main language",
           "gives every translated connector kind of kubernetes the fields of its English kind, and no others",
           "has consistent package files for kubernetes",
-          "rejects a glyph that is not an image of its type"
+          "rejects a glyph that is not an image of its type",
+          "installs git in the requirements stage that every runtime image inherits, for git plugin sources"
         ]
       },
       {
@@ -8377,7 +8378,8 @@
       "keeps a message of another person's connection out of every place",
       "tells the add-on the connections with their declared purposes, and the roles of its agents",
       "runs the agent that the person gave the role",
-      "refuses a role the add-on does not declare, a role nobody fills, and a role with an agent ID"
+      "refuses a role the add-on does not declare, a role nobody fills, and a role with an agent ID",
+      "tells an outage of the runner from a deleted agent, in agent.run and delegation.get"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
