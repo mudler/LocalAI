@@ -1517,7 +1517,7 @@
     "agentToolsOfNumbered": "Agent {{number}}, dessen Werkzeuge es nutzen darf",
     "addAgent": "Weiteren Agenten hinzufügen",
     "removeAgent": "Diesen Agenten entfernen",
-    "agentToolsNote": "Nur die angehakten Werkzeuge laufen. Werkzeuge, die nur lesen, sind vorab angehakt; ein Werkzeug, das schreiben, senden oder Geld ausgeben kann, bleibt aus, bis du es anhakst. Ein Werkzeug, das der Agent später bekommt, bleibt aus, bis du es hier anhakst.",
+    "agentToolsNote": "Nur die angehakten Werkzeuge laufen. Werkzeuge, die nur lesen, sind vorab angehakt, außer denen, die deine eigenen Daten lesen, und denen anderer Add-ons; ein Werkzeug, das schreiben, senden oder Geld ausgeben kann, bleibt aus, bis du es anhakst. Ein Werkzeug, das der Agent später bekommt, bleibt aus, bis du es hier anhakst.",
     "noTools": "Dieser Agent hat keine Werkzeuge.",
     "agentGone": "Der gewählte Agent existiert nicht mehr, daher werden seine Läufe abgelehnt. Wähle einen anderen oder keinen.",
     "agentUnavailable": "Die Werkzeuge dieses Agenten können gerade nicht gelesen werden, zum Beispiel weil sein Ordner gelöscht wurde. Deine Wahl für ihn bleibt erhalten. Repariere den Agenten oder entferne ihn hier.",

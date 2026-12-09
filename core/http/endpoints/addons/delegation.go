@@ -127,6 +127,15 @@ type DelegationToolOption struct {
 	// Private says that the tool reads the caller's own files, documents or
 	// collections. It is not ticked by default, and tool.call never runs it.
 	Private bool `json:"private,omitempty"`
+	// DefaultOn says that the tool starts ticked when the caller first
+	// chooses for the add-on of the request. It is a tool that only reads,
+	// not of the caller's own data and not of another add-on. A stored
+	// choice does not follow it.
+	DefaultOn bool `json:"defaultOn"`
+	// Personal says that the tool reads other data of the caller's own, and
+	// Addon is the add-on that serves it. Only DefaultOn is told of them.
+	Personal bool   `json:"-"`
+	Addon    string `json:"-"`
 	// Hash digests who serves the tool and its definition. The page sends it
 	// back with a save, so the server can tell that the tool is still the
 	// one the person saw. Origin names who serves it and stays on the
@@ -142,6 +151,19 @@ type DelegationToolOption struct {
 	// or "mcp".
 	Source     string `json:"source" example:"Utilities"`
 	SourceKind string `json:"sourceKind" example:"builtin" enums:"builtin,addon,mcp"`
+}
+
+// markDefaultTicks returns the tools with DefaultOn set for the delegation to
+// the add-on addonID. It is the one rule of what a first choice ticks: the
+// tools that only read, except those that read the person's own data and those
+// that another add-on serves, which would show that add-on's data to this one.
+func markDefaultTicks(tools []DelegationToolOption, addonID string) []DelegationToolOption {
+	out := slices.Clone(tools)
+	for i, t := range out {
+		another := t.SourceKind == "addon" && t.Addon != addonID
+		out[i].DefaultOn = !t.Writes && !t.Private && !t.Personal && !another
+	}
+	return out
 }
 
 // AgentToolChoices are the tools a run of an agent can be given and the act
@@ -424,7 +446,7 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 			out.ToolChoicesUnavailable = true
 		default:
 			if tools.Tools != nil {
-				out.ToolChoices = tools.Tools
+				out.ToolChoices = markDefaultTicks(tools.Tools, id)
 			}
 			if tools.Acts != nil {
 				out.ToolActs = tools.Acts

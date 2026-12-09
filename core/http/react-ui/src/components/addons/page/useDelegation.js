@@ -132,7 +132,7 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
       const read = toolsOf(await sendDelegation({ op: 'get', addonId, agent }))
       if (picked.current[key] !== agent) return
       setChoices(c => ({ ...c, [agent]: read }))
-      // The tools that only read start on; the others stay off.
+      // The server says which tools start on.
       setRow(key, r => r.agent === agent ? { agentTools: defaultTools(read.tools) } : {})
     } catch (e) {
       setError({ kind: 'load', message: e.message })

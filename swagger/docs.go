@@ -28144,6 +28144,10 @@ const docTemplate = `{
         "addons.DelegationToolOption": {
             "type": "object",
             "properties": {
+                "defaultOn": {
+                    "description": "DefaultOn says that the tool starts ticked when the caller first\nchooses for the add-on of the request. It is a tool that only reads,\nnot of the caller's own data and not of another add-on. A stored\nchoice does not follow it.",
+                    "type": "boolean"
+                },
                 "description": {
                     "type": "string",
                     "example": "Tell the time of day."

@@ -139,6 +139,32 @@ var _ = Describe("the delegation routes", func() {
 		Expect(out.Bindings[0].Buttons).To(BeTrue())
 	})
 
+	It("says which tools a first choice ticks, for the add-on that is delegated to", func() {
+		ag1 = AgentToolChoices{Tools: []DelegationToolOption{
+			{Name: "web_search", SourceKind: "builtin"},
+			{Name: "addon__runner__list", SourceKind: "addon", Addon: "runner"},
+			{Name: "addon__post__read", SourceKind: "addon", Addon: "post"},
+			{Name: "addon__unknown", SourceKind: "addon"},
+			{Name: "list_agents", SourceKind: "builtin", Personal: true},
+			{Name: "read_file", SourceKind: "builtin", Private: true},
+			{Name: "addon__runner__send", SourceKind: "addon", Addon: "runner", Writes: true},
+			{Name: "crm_lookup", SourceKind: "mcp", Writes: true},
+		}}
+		code, out, body := req(http.MethodGet, "runner", "", func(r *http.Request) { r.URL.RawQuery = "agent=ag1" })
+		Expect(code).To(Equal(200), body)
+		ticked := []string{}
+		for _, t := range out.ToolChoices {
+			if t.DefaultOn {
+				ticked = append(ticked, t.Name)
+			}
+		}
+		Expect(ticked).To(Equal([]string{"web_search", "addon__runner__list"}))
+		// What the rule reads stays on the server.
+		Expect(body).NotTo(ContainSubstring(`"Addon"`))
+		Expect(body).NotTo(ContainSubstring(`"personal"`))
+		Expect(ag1.Tools[0].DefaultOn).To(BeFalse(), "the list of the host is not changed")
+	})
+
 	It("stores a choice, keeps its ID across changes, and clears it", func() {
 		code, out, body := req(http.MethodPut, "notes", `{"binding":"mine","model":"m1"}`)
 		Expect(code).To(Equal(200), body)
@@ -183,7 +209,7 @@ var _ = Describe("the delegation routes", func() {
 		Expect(json.Unmarshal(rec.Body.Bytes(), &out)).To(Succeed())
 		Expect(out.ToolChoices).To(Equal([]DelegationToolOption{
 			{Name: "crm_lookup", Writes: true, Hash: "c1", Title: "Crm lookup", Description: "Find a customer.", Source: "crm", SourceKind: "mcp"},
-			{Name: "web_search", Hash: "s1", Title: "Web search", Source: "Web", SourceKind: "builtin"}}), "the origin stays on the server")
+			{Name: "web_search", DefaultOn: true, Hash: "s1", Title: "Web search", Source: "Web", SourceKind: "builtin"}}), "the origin stays on the server")
 		Expect(rec.Body.String()).To(ContainSubstring(`"sourceKind":"mcp"`))
 		Expect(rec.Body.String()).To(ContainSubstring(`"title":"Crm lookup"`))
 		Expect(out.ToolActs).To(Equal([]string{"act.spend"}))

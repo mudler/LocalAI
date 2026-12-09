@@ -14,7 +14,7 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
   await page.route('**/v1/models', route => route.fulfill({ json: { object: 'list', data: [{ id: 'qwen3-8b' }, { id: 'gemma-4b' }] } }))
   const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], toolsChanged: [], reconfirm: false, more: [], toolNamesShown: false, toolCalls: false, conversations: false, inbox: false, writes: [], ...initial }
   const tools = {
-    ag1: [{ name: 'crm_lookup', writes: true, hash: 'c1' }, { name: 'web_search', writes: false, hash: 's1' }],
+    ag1: [{ name: 'crm_lookup', writes: true, hash: 'c1' }, { name: 'web_search', writes: false, defaultOn: true, hash: 's1' }],
     ag2: [{ name: 'write_file', writes: true, hash: 'w1' }],
   }
   const acts = { ag1: ['act.spend'], ag2: [] }
@@ -208,7 +208,7 @@ test.describe('What a person delegates to an add-on', () => {
         if (edited) return null
         // The agent is edited after the page read it: web_search changed.
         edited = true
-        tools.ag1 = [{ name: 'crm_lookup', writes: true, hash: 'c1' }, { name: 'web_search', writes: false, hash: 's2' }]
+        tools.ag1 = [{ name: 'crm_lookup', writes: true, hash: 'c1' }, { name: 'web_search', writes: false, defaultOn: true, hash: 's2' }]
         return { status: 409, json: { error: { code: 409, type: 'choice_changed', message: 'The agent changed' } } }
       },
     })

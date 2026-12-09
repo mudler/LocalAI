@@ -147,7 +147,7 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 			}
 			out := endpoints.AgentToolChoices{Acts: got.Acts, Tools: make([]endpoints.DelegationToolOption, 0, len(got.Tools))}
 			for _, t := range got.Tools {
-				out.Tools = append(out.Tools, endpoints.DelegationToolOption{Name: t.Name, Writes: t.Writes, Private: t.Private, Origin: t.Source, Hash: t.Hash,
+				out.Tools = append(out.Tools, endpoints.DelegationToolOption{Name: t.Name, Writes: t.Writes, Private: t.Private, Personal: t.Personal, Addon: t.Addon, Origin: t.Source, Hash: t.Hash,
 					Title: t.Title, Description: t.Description, Source: t.SourceTitle, SourceKind: t.SourceKind})
 			}
 			return out, nil

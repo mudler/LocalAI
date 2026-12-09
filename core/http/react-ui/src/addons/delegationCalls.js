@@ -153,7 +153,8 @@ export function asksFor(delegable) {
 // person: title, description, source and sourceKind. writes marks a tool that
 // may write, send or spend; a tool not known to only read counts as one.
 // private marks one that reads the person's own files, documents or
-// collections. hash digests the tool as the person sees it, and goes back
+// collections. defaultOn is the server's word that a first choice ticks the
+// tool. hash digests the tool as the person sees it, and goes back
 // with a save; nothing else of this does.
 export function toolOptions(choices) {
   const out = []
@@ -162,8 +163,8 @@ export function toolOptions(choices) {
     // title, description and source are the words of whoever serves the
     // tool, shown as plain text; sourceKind is builtin, addon or mcp.
     const tool = typeof c === 'string'
-      ? { name: c, writes: true, private: false, hash: '', title: c, description: '', source: '', sourceKind: '' }
-      : { name: name(c?.name), writes: c?.writes !== false, private: c?.private === true, hash: name(c?.hash), title: name(c?.title) || name(c?.name), description: name(c?.description), source: name(c?.source), sourceKind: ['builtin', 'addon', 'mcp'].includes(c?.sourceKind) ? c.sourceKind : '' }
+      ? { name: c, writes: true, private: false, defaultOn: false, hash: '', title: c, description: '', source: '', sourceKind: '' }
+      : { name: name(c?.name), writes: c?.writes !== false, private: c?.private === true, defaultOn: c?.defaultOn === true, hash: name(c?.hash), title: name(c?.title) || name(c?.name), description: name(c?.description), source: name(c?.source), sourceKind: ['builtin', 'addon', 'mcp'].includes(c?.sourceKind) ? c.sourceKind : '' }
     if (!tool.name || seen.has(tool.name)) continue
     seen.add(tool.name)
     out.push(tool)
@@ -185,11 +186,11 @@ export function unchangedTools(before, after) {
   return new Set(toolOptions(after).filter(t => t.hash && was.get(t.name) === t.hash).map(t => t.name))
 }
 
-// defaultTools is what a newly picked agent starts with: the tools that only
-// read. A tool that may write, send or spend, or that reads the person's own
-// files (private), stays off until the person ticks it.
+// defaultTools is what a newly picked agent starts with: the tools the server
+// marks. The server decides (tools that only read, not of the person's own data
+// and not of another add-on), so the page keeps no rule of its own.
 export function defaultTools(choices) {
-  return toolOptions(choices).filter(c => !c.writes && !c.private).map(c => c.name)
+  return toolOptions(choices).filter(c => c.defaultOn).map(c => c.name)
 }
 
 // bindingNote says why a chosen connection cannot carry a message now, or ''.

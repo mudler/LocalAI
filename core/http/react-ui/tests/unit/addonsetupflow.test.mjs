@@ -11,7 +11,8 @@ import { isAddonEntry } from '../../src/addons/sdk.js'
 import { legacyDetailTarget } from '../../src/utils/addonSettings.js'
 
 const asks = { connection: true, model: false, agent: true, run: true, toolCalls: true, conversations: true, inbox: false, notifyInbox: true }
-const READ = { name: 'web_search', writes: false, hash: 'h1' }
+const READ = { name: 'web_search', writes: false, defaultOn: true, hash: 'h1' }
+const OTHER = { name: 'addon__mail__read', writes: false, sourceKind: 'addon', hash: 'h4' }
 const WRITE = { name: 'addon__notes__save', writes: true, hash: 'h2' }
 const OWN = { name: 'search_files', writes: false, private: true, hash: 'h3' }
 const ROLES = [{ id: 'work', title: 'Does the work', required: true }, { id: 'check', title: 'Checks', titles: { it: 'Controlla' } }]
@@ -52,10 +53,13 @@ test('panel: its steps follow what the add-on asks', () => {
   assert.equal(asksForSomething(['agent.run']), true)
 })
 
-test('panel: ticks start with reading tools, never private or writing, and a changed tool goes off', () => {
-  assert.deepEqual(toolTicks({ after: [READ, WRITE, OWN] }), ['web_search'])
+test('panel: ticks start where the server says, and a changed tool goes off', () => {
+  assert.deepEqual(toolTicks({ after: [READ, WRITE, OWN, OTHER] }), ['web_search'])
+  // A tool the person ticked stays ticked, whatever it starts as.
+  assert.deepEqual(toolTicks({ before: [OTHER], ticked: [OTHER.name], after: [OTHER, READ], seen: [OTHER.name] }), [OTHER.name, 'web_search'])
+  assert.deepEqual(toolTicks({ after: [OTHER, READ], stored: { agentTools: [OTHER.name] } }), [OTHER.name])
   assert.deepEqual(toolTicks({ after: [READ, WRITE], stored: { agentTools: ['addon__notes__save'] } }), ['addon__notes__save'])
-  const after = [{ ...READ, hash: 'changed' }, WRITE, { name: 'new_read', writes: false, hash: 'n' }]
+  const after = [{ ...READ, hash: 'changed' }, WRITE, { name: 'new_read', writes: false, defaultOn: true, hash: 'n' }]
   assert.deepEqual(toolTicks({ before: [READ, WRITE], ticked: ['web_search', 'addon__notes__save'], after, seen: ['web_search', 'addon__notes__save'] }), ['addon__notes__save', 'new_read'])
   assert.deepEqual(toolTicks({ before: [READ], ticked: [], after, stored: { agentTools: [] }, seen: ['web_search'] }), [])
 })

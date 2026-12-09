@@ -1517,7 +1517,7 @@
     "agentToolsOfNumbered": "Agen {{number}} yang alatnya boleh digunakan",
     "addAgent": "Tambahkan agen lain",
     "removeAgent": "Hapus agen ini",
-    "agentToolsNote": "Hanya alat yang Anda centang yang berjalan. Alat yang hanya membaca sudah tercentang; alat yang dapat menulis, mengirim, atau membelanjakan tetap mati sampai Anda mencentangnya. Alat yang ditambahkan ke agen nanti tetap mati sampai Anda mencentangnya di sini.",
+    "agentToolsNote": "Hanya alat yang Anda centang yang berjalan. Alat yang hanya membaca sudah tercentang, kecuali yang membaca data Anda sendiri dan yang milik add-on lain; alat yang dapat menulis, mengirim, atau membelanjakan tetap mati sampai Anda mencentangnya. Alat yang ditambahkan ke agen nanti tetap mati sampai Anda mencentangnya di sini.",
     "noTools": "Agen ini tidak punya alat.",
     "agentGone": "Agen yang Anda pilih sudah tidak ada, jadi prosesnya ditolak. Pilih agen lain atau tidak ada.",
     "agentUnavailable": "Alat agen ini tidak dapat dibaca saat ini, misalnya karena foldernya dihapus. Pilihan Anda untuknya tetap disimpan. Perbaiki agen, atau hapus di sini.",

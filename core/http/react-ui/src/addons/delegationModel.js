@@ -4,7 +4,7 @@
 // tests drive it directly.
 //
 // Consent rules held here:
-//   - a newly picked agent starts with its reading tools only (defaultTools);
+//   - a newly picked agent starts with the tools the server marks (defaultTools);
 //   - a bulk tick touches only the tools it is given, and only ticks a tool
 //     that writes when the person ticked it or copied it from their own choice;
 //   - Undo sends back exactly what the person had, or nothing at all;

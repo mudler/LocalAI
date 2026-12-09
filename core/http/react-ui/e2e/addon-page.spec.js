@@ -7,7 +7,7 @@ import { ADMIN, MEMBER, app, installedAddon, sessionFor, mockAddons } from './ad
 
 const DELEGABLE = ['agent.run', 'agent.result', 'connector.notify', 'inbox.post']
 
-const tool = (name, writes, source, sourceKind, title, description) => ({ name, writes, hash: `h-${name}`, source, sourceKind, title, description })
+const tool = (name, writes, source, sourceKind, title, description) => ({ name, writes, defaultOn: !writes, hash: `h-${name}`, source, sourceKind, title, description })
 const OWN = [
   tool('addon__planner__list_beds', false, 'Garden Planner', 'addon', 'List the beds', 'Reads every bed and what grows in it.'),
   tool('addon__planner__add_task', true, 'Garden Planner', 'addon', 'Add a task', 'Writes a task to the plan.'),
@@ -17,7 +17,7 @@ const TOOLS = {
     tool('web_search', false, 'Web', 'builtin', 'Search the web', 'Looks up pages.'),
     tool('send_file', true, 'Files', 'builtin', 'Send a file', 'Sends a file to a chat.'),
     tool('forecast', false, 'weather', 'mcp', 'Weather forecast', 'The forecast for a place.')],
-  ag2: [...OWN, { name: 'web_search', writes: false, hash: 'h-web_search' }],
+  ag2: [...OWN, { name: 'web_search', writes: false, defaultOn: true, hash: 'h-web_search' }],
 }
 const AGENTS = [{ id: 'ag1', name: 'Gardener' }, { id: 'ag2', name: 'Reporter' }]
 const SAVED = { delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', toolNamesShown: true }

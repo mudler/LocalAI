@@ -78,7 +78,7 @@ test('setup: Undo is not offered when it could not be exact', () => {
 
 test('tool picker: the server\'s details are used, and the name stands in without them', () => {
   const [full] = toolOptions([{ name: 'addon__notes__save', writes: true, hash: 'h', title: 'Save a note', description: 'Writes a note.', source: 'Notes', sourceKind: 'addon', other: 'x' }])
-  assert.deepEqual(Object.keys(full).sort(), ['description', 'hash', 'name', 'private', 'source', 'sourceKind', 'title', 'writes'])
+  assert.deepEqual(Object.keys(full).sort(), ['defaultOn', 'description', 'hash', 'name', 'private', 'source', 'sourceKind', 'title', 'writes'])
   const mine = toolFacts(full, { addonId: 'notes', addonTitle: 'Notes' })
   assert.deepEqual([mine.title, mine.short, mine.mine, mine.group], ['Save a note', 'save', true, 'addon:Notes'])
   const bare = toolFacts({ name: 'addon__mail__send' }, { addonId: 'notes' })

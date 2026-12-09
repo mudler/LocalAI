@@ -1521,7 +1521,7 @@
     "agentToolsOfNumbered": "Agent {{number}} dont il peut utiliser les outils",
     "addAgent": "Ajouter un autre agent",
     "removeAgent": "Retirer cet agent",
-    "agentToolsNote": "Seuls les outils cochés s'exécutent. Les outils qui ne font que lire sont cochés d'office ; un outil qui peut écrire, envoyer ou dépenser reste désactivé tant que vous ne le cochez pas. Un outil ajouté plus tard à l'agent reste désactivé tant que vous ne le cochez pas ici.",
+    "agentToolsNote": "Seuls les outils cochés s'exécutent. Les outils qui ne font que lire sont cochés d'office, sauf ceux qui lisent vos propres données et ceux d'autres modules ; un outil qui peut écrire, envoyer ou dépenser reste désactivé tant que vous ne le cochez pas. Un outil ajouté plus tard à l'agent reste désactivé tant que vous ne le cochez pas ici.",
     "noTools": "Cet agent n'a aucun outil.",
     "agentGone": "L'agent choisi n'existe plus, ses exécutions sont donc refusées. Choisissez-en un autre ou aucun.",
     "agentUnavailable": "Les outils de cet agent ne peuvent pas être lus pour le moment, par exemple parce que son dossier a été supprimé. Votre choix pour lui est conservé. Réparez l’agent ou retirez-le ici.",

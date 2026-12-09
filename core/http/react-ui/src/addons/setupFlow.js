@@ -6,7 +6,8 @@
 // Consent rules held here:
 //   - only the person's ticks become changes; nothing comes from the add-on's
 //     page, and the add-on's suggestion never ticks an act grant, a tool that
-//     writes or reads the person's own files, or "run tools by itself";
+//     writes, reads the person's own data or is another add-on's, or "run
+//     tools by itself";
 //   - the text added to the instructions is the text on screen;
 //   - Undo only takes away from the agent, and puts back the earlier
 //     delegation exactly or leaves it alone.
@@ -78,8 +79,7 @@ export const grantsOf = (changes) => changes.filter(c => c.op === 'grant').map(c
 
 // The ticks of the tool step after the list was read again. A tick stays on a
 // tool that is the same as before. A tool seen for the first time starts as
-// for a new choice: reading tools on, tools that write or read the person's
-// files off. For an agent that already works for the add-on, the stored ticks
+// for a new choice (defaultTools). For an agent that already works for the add-on, the stored ticks
 // are the start and nothing new is ticked.
 export function toolTicks({ before, ticked, after, stored, seen }) {
   if (!before) return stored ? allowedTools(after, stored.agentTools) : defaultTools(after)

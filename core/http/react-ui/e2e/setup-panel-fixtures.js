@@ -18,7 +18,11 @@ export const BINDINGS = [
   { id: 'b2', kind: 'slack', name: 'Work', enabled: true, notifyChat: true, buttons: false },
 ]
 
-const tool = (name, title, extra = {}) => ({ name, title, description: `${title}.`, writes: false, private: false, source: 'Garden Planner', sourceKind: 'addon', hash: `h-${name}`, ...extra })
+// defaultOn is the server's word; here every reading tool that is not private.
+const tool = (name, title, extra = {}) => {
+  const t = { name, title, description: `${title}.`, writes: false, private: false, source: 'Garden Planner', sourceKind: 'addon', hash: `h-${name}`, ...extra }
+  return { ...t, defaultOn: !t.writes && !t.private }
+}
 const OWN = [
   tool('addon__planner__list_beds', 'List the beds'),
   tool('addon__planner__add_task', 'Add a task', { writes: true }),

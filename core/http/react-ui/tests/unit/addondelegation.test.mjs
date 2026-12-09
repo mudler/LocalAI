@@ -55,18 +55,25 @@ test('delegation: a tool the agent no longer has is not kept, and a new one is o
 test('delegation: the tools offered are objects that say which may write or act', () => {
   const offered = [{ name: 'web_search', writes: false }, { name: 'mail_send', writes: true }, { name: 'doc_search' }, { name: 'web_search', writes: true }]
   assert.deepEqual(toolOptions(offered), [
-    { name: 'doc_search', writes: true, private: false, hash: '', title: 'doc_search', description: '', source: '', sourceKind: '' },
-    { name: 'mail_send', writes: true, private: false, hash: '', title: 'mail_send', description: '', source: '', sourceKind: '' },
-    { name: 'web_search', writes: false, private: false, hash: '', title: 'web_search', description: '', source: '', sourceKind: '' },
+    { name: 'doc_search', writes: true, private: false, defaultOn: false, hash: '', title: 'doc_search', description: '', source: '', sourceKind: '' },
+    { name: 'mail_send', writes: true, private: false, defaultOn: false, hash: '', title: 'mail_send', description: '', source: '', sourceKind: '' },
+    { name: 'web_search', writes: false, private: false, defaultOn: false, hash: '', title: 'web_search', description: '', source: '', sourceKind: '' },
   ])
   assert.deepEqual(allowedTools(offered, ['mail_send', 'gone']), ['mail_send'])
 })
 
-test('delegation: a newly picked agent starts with only the tools that read', () => {
-  assert.deepEqual(defaultTools([{ name: 'mail_send', writes: true }, { name: 'web_search', writes: false }, { name: 'unknown' }]), ['web_search'])
+test('delegation: a newly picked agent starts with the tools the server ticks', () => {
+  const offered = [
+    { name: 'mail_send', writes: true },
+    { name: 'web_search', writes: false, defaultOn: true },
+    // Only reads, but the server does not tick it: another add-on's tool.
+    { name: 'addon__mail__read', writes: false, sourceKind: 'addon' },
+    { name: 'unknown', defaultOn: 'yes' },
+  ]
+  assert.deepEqual(defaultTools(offered), ['web_search'])
   assert.deepEqual(defaultTools(undefined), [])
-  // A tool that reads the person's own files only reads, but starts unticked.
-  assert.deepEqual(defaultTools([{ name: 'read_file', writes: false, private: true }, { name: 'web_search', writes: false }]), ['web_search'])
+  // The page does not decide: it ticks nothing that the server did not mark.
+  assert.deepEqual(defaultTools([{ name: 'web_search', writes: false }]), [])
 })
 
 test('delegation: a save carries what the person saw, and a tool they did not see cannot be saved', () => {
@@ -137,7 +144,7 @@ test('delegation: notifying is asked for and agreed on its own', () => {
 
 test('delegation: a tool option carries its title, description and source group as text', () => {
   const [t] = toolOptions([{ name: 'crm_lookup', hash: 'h', title: 'Crm lookup', description: '<b>Find</b>', source: 'crm', sourceKind: 'mcp' }])
-  assert.deepEqual(t, { name: 'crm_lookup', writes: true, private: false, hash: 'h', title: 'Crm lookup', description: '<b>Find</b>', source: 'crm', sourceKind: 'mcp' })
+  assert.deepEqual(t, { name: 'crm_lookup', writes: true, private: false, defaultOn: false, hash: 'h', title: 'Crm lookup', description: '<b>Find</b>', source: 'crm', sourceKind: 'mcp' })
   assert.equal(toolOptions([{ name: 'x', sourceKind: 'evil' }])[0].sourceKind, '')
 })
 

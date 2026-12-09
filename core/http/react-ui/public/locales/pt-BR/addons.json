@@ -1517,7 +1517,7 @@
     "agentToolsOfNumbered": "Agente {{number}} cujas ferramentas ele pode usar",
     "addAgent": "Adicionar outro agente",
     "removeAgent": "Remover este agente",
-    "agentToolsNote": "Só as ferramentas que você marcar são executadas. As que apenas leem começam marcadas; uma ferramenta que pode escrever, enviar ou gastar fica desligada até você marcá-la. Uma ferramenta que você adicionar ao agente depois fica desligada até você marcá-la aqui.",
+    "agentToolsNote": "Só as ferramentas que você marcar são executadas. As que apenas leem começam marcadas, exceto as que leem seus próprios dados e as de outros complementos; uma ferramenta que pode escrever, enviar ou gastar fica desligada até você marcá-la. Uma ferramenta que você adicionar ao agente depois fica desligada até você marcá-la aqui.",
     "noTools": "Este agente não tem ferramentas.",
     "agentGone": "O agente escolhido não existe mais, então as execuções são recusadas. Escolha outro ou nenhum.",
     "agentUnavailable": "As ferramentas deste agente não podem ser lidas agora, por exemplo porque a pasta dele foi excluída. Sua escolha para ele é mantida. Corrija o agente ou remova-o aqui.",

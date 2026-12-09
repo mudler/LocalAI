@@ -1517,7 +1517,7 @@
     "agentToolsOfNumbered": "Agente {{number}} di cui può usare gli strumenti",
     "addAgent": "Aggiungi un altro agente",
     "removeAgent": "Rimuovi questo agente",
-    "agentToolsNote": "Vengono eseguiti solo gli strumenti che spunti. Gli strumenti che leggono soltanto partono spuntati; uno strumento che può scrivere, inviare o spendere resta spento finché non lo spunti. Uno strumento aggiunto in seguito all'agente resta spento finché non lo spunti qui.",
+    "agentToolsNote": "Vengono eseguiti solo gli strumenti che spunti. Gli strumenti che leggono soltanto partono spuntati, tranne quelli che leggono i tuoi dati e quelli di altri componenti aggiuntivi; uno strumento che può scrivere, inviare o spendere resta spento finché non lo spunti. Uno strumento aggiunto in seguito all'agente resta spento finché non lo spunti qui.",
     "noTools": "Questo agente non ha strumenti.",
     "agentGone": "L'agente scelto non esiste più, quindi le sue esecuzioni vengono rifiutate. Scegline un altro o nessuno.",
     "agentUnavailable": "Gli strumenti di questo agente non possono essere letti ora, per esempio perché la sua cartella è stata eliminata. La tua scelta per lui è conservata. Sistema l’agente o rimuovilo qui.",

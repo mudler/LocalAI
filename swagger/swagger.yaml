@@ -574,6 +574,13 @@ definitions:
     type: object
   addons.DelegationToolOption:
     properties:
+      defaultOn:
+        description: |-
+          DefaultOn says that the tool starts ticked when the caller first
+          chooses for the add-on of the request. It is a tool that only reads,
+          not of the caller's own data and not of another add-on. A stored
+          choice does not follow it.
+        type: boolean
       description:
         example: Tell the time of day.
         type: string

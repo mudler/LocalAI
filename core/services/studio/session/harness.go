@@ -91,6 +91,11 @@ type Tool struct {
 	// never runs it for an add-on and a delegation does not tick it by
 	// default. The harness does not read it.
 	Private bool
+	// Personal says that the tool reads other data of the person's own (their
+	// saved agents, or the skills they wrote). A delegation to an
+	// add-on does not tick it by default; once ticked it is as any other.
+	// The harness does not read it.
+	Personal bool
 	// Execution is what the add-on that serves a command tool declares about
 	// itself, or nil. The harness does not read it.
 	Execution *contract.ExecutionDescriptor

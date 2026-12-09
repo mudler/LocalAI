@@ -68,6 +68,12 @@ type AddonRunTool struct {
 	// collections: tool.call does not run it, and it is not ticked by
 	// default. It is set on the lists given to the person.
 	Private bool `json:"private,omitempty"`
+	// Personal says that the tool reads other data of the person's own (see
+	// session.Tool.Personal), and Addon is the add-on that serves it, or
+	// empty. They are set on the lists given to the person, to decide what a
+	// first choice ticks.
+	Personal bool   `json:"personal,omitempty"`
+	Addon    string `json:"addon,omitempty"`
 	// Title, Description, SourceTitle and SourceKind are for the person who
 	// chooses: a readable name, what the tool says it does (the words of
 	// whoever serves it), the group it comes from and the kind of that group
@@ -131,7 +137,7 @@ func addonRunToolOf(t session.Tool) AddonRunTool {
 		h.Write(part)
 		h.Write([]byte{0})
 	}
-	return AddonRunTool{Name: t.Name, Source: src, Hash: hex.EncodeToString(h.Sum(nil)[:16]), Writes: !t.ReadOnly, Private: t.Private}
+	return AddonRunTool{Name: t.Name, Source: src, Hash: hex.EncodeToString(h.Sum(nil)[:16]), Writes: !t.ReadOnly, Private: t.Private, Personal: t.Personal}
 }
 
 // Errors of the add-on runs.
@@ -749,7 +755,7 @@ func (s *Service) describeRunTool(t session.Tool, o AddonRunTool, addons map[str
 		if addonID, tool, ok := addontools.ParseToolName(t.Name); ok {
 			id, o.Title = addonID, humanToolName(tool)
 		}
-		o.SourceKind, o.SourceTitle = AddonRunSourceAddon, cmp.Or(addons[id], id)
+		o.SourceKind, o.SourceTitle, o.Addon = AddonRunSourceAddon, cmp.Or(addons[id], id), id
 	default:
 		o.SourceKind, o.SourceTitle = AddonRunSourceBuiltin, "LocalAI"
 		if s.builtins != nil {

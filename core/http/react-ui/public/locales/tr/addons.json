@@ -1517,7 +1517,7 @@
     "agentToolsOfNumbered": "Araçlarını kullanabileceği {{number}}. ajan",
     "addAgent": "Başka bir ajan ekle",
     "removeAgent": "Bu ajanı kaldır",
-    "agentToolsNote": "Yalnızca işaretlediğin araçlar çalışır. Yalnızca okuyan araçlar işaretli başlar; yazabilen, gönderebilen veya harcayabilen bir araç sen işaretleyene kadar kapalı kalır. Ajana sonradan eklenen bir araç, burada işaretleyene kadar kapalı kalır.",
+    "agentToolsNote": "Yalnızca işaretlediğin araçlar çalışır. Yalnızca okuyan araçlar işaretli başlar; kendi verilerinizi okuyanlar ve başka eklentilerin araçları bunun dışındadır; yazabilen, gönderebilen veya harcayabilen bir araç sen işaretleyene kadar kapalı kalır. Ajana sonradan eklenen bir araç, burada işaretleyene kadar kapalı kalır.",
     "noTools": "Bu ajanın aracı yok.",
     "agentGone": "Seçtiğin ajan artık yok, bu yüzden çalıştırmaları reddedilir. Başka birini seç ya da hiçbirini.",
     "agentUnavailable": "Bu ajanın araçları şu anda okunamıyor, örneğin klasörü silindiği için. Onun için yaptığınız seçim korunur. Ajanı düzeltin ya da buradan kaldırın.",
