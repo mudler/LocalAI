@@ -18,7 +18,7 @@ Storage reclaim is **off by default**. Nothing is deleted until you switch on a 
 | `outputs` | Files that LocalAI generates: speech audio, images and video | The modification time of the file |
 | `staging` | Temporary files that a distributed worker receives for a request | The modification time of the file |
 
-An item that is in use is never deleted. A model that is loaded or being downloaded is protected, and so is a file of a request that is still running.
+An item that is in use is never deleted. A model that is loaded, pinned or being downloaded is protected. A generated or staged file is protected only while it is newer than the grace period of 10 minutes, so set the time to live longer than your longest generation.
 
 ### Generated files (`outputs`)
 
@@ -32,7 +32,7 @@ The `ttl` of this category (7 days by default) is counted from the modification 
 
 On a distributed worker, the `staging` category covers the output files that the worker allocates for one inference: the `localai-output-*.tmp` files in its staging directory and the `localai-staging-*.tmp` files in the `staging-tmp` folder of its cache directory. These are the same files that the worker's own sweep of stale output files removes. The frontend normally releases them as soon as it has fetched the result, so the files left over are the ones that nobody released, for example after a frontend restart.
 
-Each file is one item, and its last use is its modification time. A file changed in the last 10 minutes is protected, and so is a file that the worker reports as in use. Staged model files and per-request input files in the same directories are not part of this category.
+Each file is one item, and its last use is its modification time. A file changed in the last 10 minutes is protected. The worker keeps no list of files in use, so the grace period is the only protection. Staged model files and per-request input files in the same directories are not part of this category.
 
 The worker's own sweep keeps running and removes output files older than 6 hours. It deletes the same files by the same name rule, and a file that is already gone is not an error, so the two never conflict. When you switch on `staging` on a worker, the sweep takes the `ttl` of the category, so a `ttl` of `1h` makes both remove files after one hour, and a longer `ttl` is not cut short by the sweep. Set the `ttl` longer than your longest generation: the backend writes its output file at the end, and a file that is older than the `ttl` is removed. When `staging` is off, or when its `ttl` is `0`, the sweep keeps its 6 hour default.
 
