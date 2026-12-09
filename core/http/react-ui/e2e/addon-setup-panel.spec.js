@@ -39,7 +39,7 @@ test.describe('The setup panel', () => {
 
     const grant = page.getByTestId('panel-change-grant-act.addons')
     await expect(grant.getByRole('checkbox')).not.toBeChecked()
-    await expect(grant).toContainText('Gives it more access')
+    await expect(grant).toContainText('Lets it do more without you')
     await expect(grant).toContainText('The add-on says: It adds tasks while you are away.')
     // The suggested text is shown as text, whole.
     await expect(page.getByTestId('panel-instructions-text')).toHaveText(SUGGESTED)

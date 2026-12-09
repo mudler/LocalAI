@@ -1504,29 +1504,29 @@
     "skip": "Skip for now"
   },
   "delegation": {
-    "intro": "This add-on asks to act for you when you are not using it. Choose what it may use. It sees only the names, and you can stop it at any time.",
-    "introAgent": "This add-on asks to act for you when you are not using it. Choose what it may use. It sees the names of what you choose and the names of the tools you tick, with where each comes from, and you can stop it at any time.",
-    "namesHidden": "It does not see the names of your ticked tools yet. Save to let it.",
-    "connection": "Connection it may message you on",
-    "model": "Model it may run for you",
+    "intro": "This add-on asks to use some of your things when you are not using it. Choose what it may use. It sees only the names of what you choose. You can stop it at any time.",
+    "introAgent": "This add-on asks to use some of your things when you are not using it. Choose what it may use. It sees the names of what you choose. It also sees the names of the tools you tick, and where each tool comes from. You can stop it at any time.",
+    "namesHidden": "It cannot see the names of your ticked tools yet. Save to let it see them.",
+    "connection": "Connection it can message you on",
+    "model": "Model it can use for you",
     "none": "None",
-    "modelNote": "Its calls count against your usage and quota.",
-    "agent": "Agent it may run for you",
-    "agentNumbered": "Agent {{number}} it may run for you",
-    "agentToolsOf": "Agent whose tools it may use",
-    "agentToolsOfNumbered": "Agent {{number}} whose tools it may use",
+    "modelNote": "Each call counts against your usage and quota.",
+    "agent": "Agent it can run for you",
+    "agentNumbered": "Agent {{number}} it can run for you",
+    "agentToolsOf": "Agent whose tools it can use",
+    "agentToolsOfNumbered": "Agent {{number}} whose tools it can use",
     "addAgent": "Add another agent",
     "removeAgent": "Remove this agent",
-    "agentToolsNote": "Only the tools you tick run. Tools that only read start ticked, except those that read your own data and those of other add-ons; a tool that may write, send or spend stays off until you tick it. A tool you add to the agent later stays off until you tick it here.",
+    "agentToolsNote": "It runs only the tools you tick. Tools that only read start ticked. Tools that read your own data, or the data of other add-ons, start off. A tool that can write, send or spend starts off until you tick it. A tool you add to the agent later also starts off.",
     "noTools": "This agent has no tools.",
-    "agentGone": "The agent you chose no longer exists, so its runs are refused. Choose another or none.",
-    "agentUnavailable": "The tools of this agent cannot be read now, for example because its folder was deleted. Your choice for it is kept. Fix the agent, or remove it here.",
-    "agentUnreadable": "The tools of this agent cannot be read now, for example because its folder was deleted. Fix the agent before you choose it.",
-    "oneAgentOnly": "This version of the add-on can use only one agent, so its runs are refused. Remove the others and save.",
-    "reconfirm": "Something changed since you chose: the agent's tools or what it is allowed to do. Its runs keep only what you confirmed. Check the tools and save again.",
-    "toolsChanged": "These tools changed and are off now:",
-    "stale": "The agent changed while this page was open: its tools or what it is allowed to do. Nothing was saved. Review the tools and save again.",
-    "agentNote": "It runs as you, with the agent's own model and instructions. Its runs count against your usage and quota and show in the agent's run history, where you can stop them.",
+    "agentGone": "The agent you chose no longer exists, so the add-on cannot run it. Choose another agent or none.",
+    "agentUnavailable": "LocalAI cannot read the tools of this agent now. For example, its folder was deleted. LocalAI keeps your choice. Fix the agent, or remove it here.",
+    "agentUnreadable": "LocalAI cannot read the tools of this agent now. For example, its folder was deleted. Fix the agent before you choose it.",
+    "oneAgentOnly": "This version of the add-on can use only one agent, so its runs fail. Remove the other agents and save.",
+    "reconfirm": "The agent changed since you chose it: its tools, or what it may do on its own. The add-on keeps only what you confirmed. Check the tools, then save.",
+    "toolsChanged": "These tools changed and are now off:",
+    "stale": "The agent changed while this page was open: its tools, or what it may do on its own. Nothing was saved. Check the tools, then save again.",
+    "agentNote": "It runs as you, with the agent's own model and instructions. Each run counts against your usage and quota. Runs show in the agent's run history, where you can stop them.",
     "toolCalls": "Let it look things up by itself",
     "toolCallsNote": "The add-on can use the tools you ticked above to look things up, even when you are not using it and without asking your agent. It sees the results. It only uses tools that read. It never uses one that can change something, send a message or spend money.",
     "conversations": "Let it post in your chats",
@@ -1538,8 +1538,8 @@
     "saveFailed": "Could not save your choices.",
     "ownSession": "Open this page in your own browser session to change your choices.",
     "note": {
-      "off": "This connection is off: messages wait until you turn it on.",
-      "noChat": "This connection has no chat for notifications yet: set one before the add-on can message you."
+      "off": "This connection is off. Messages wait until you turn it on.",
+      "noChat": "This connection has no chat for notifications yet. Set one before the add-on can message you."
     }
   },
   "blocked": {
@@ -1579,7 +1579,7 @@
   },
   "setup": {
     "agents": "Agents",
-    "agentsRead": "It may use the tools you tick on these agents.",
+    "agentsRead": "It can use the tools you tick on these agents.",
     "noAgentsTitle": "You have no agents yet",
     "noAgentsBody": "{{name}} works through an agent of yours. Make one, then come back here.",
     "newAgent": "New agent",
@@ -1591,22 +1591,22 @@
     "loading": "Reading your setup…",
     "loadFailed": "Your setup could not be read",
     "hasAddon": "Has the add-on",
-    "mayAct": "May act on its own",
-    "mayNotAct": "May not act on its own",
+    "mayAct": "Can use add-on actions unwatched",
+    "mayNotAct": "Cannot use add-on actions unwatched",
     "toolCount_one": "{{ticked}} of {{count}} tool",
     "toolCount_other": "{{ticked}} of {{count}} tools",
     "showThem": "Show them",
     "changedTools": "Changed on {{name}}: {{tools}}",
     "chats": "In your chats",
-    "more": "It may also",
-    "widens": "Gives it more access",
+    "more": "It can also",
+    "widens": "Lets it do more without you",
     "toolCalls": "Looks things up by itself",
     "on": "On",
     "off": "Off",
     "start": "Set up",
     "undo": "Undo",
     "undone": "Your earlier setup is back.",
-    "undoGone": "Nothing was undone: your setup or an agent changed since that save. Check it and change it here.",
+    "undoGone": "Nothing was undone. Your setup or an agent changed since that save. Check it and change it here.",
     "state": {
       "ready": "Ready",
       "attention": "Needs you",
@@ -1615,21 +1615,21 @@
     "notify": {
       "open": "Open the connection",
       "loading": "Looking for your chats...",
-      "none": "No chat is known for this connection yet. Message the bot once, or open the connection to set one.",
+      "none": "This connection has no chat yet. Message the bot once, or open the connection to set one.",
       "loadFailed": "Could not read the chats of this connection.",
       "pick": "Chat for notifications",
       "use": "Use this chat",
-      "done": "Saved. Notices go to {{chat}}.",
+      "done": "Saved. Notifications go to {{chat}}.",
       "failed": "Could not set the chat.",
       "source": {
         "paired": "paired",
         "allowed": "allowed",
         "seen": "wrote to the bot",
-        "place": "a place it may post"
+        "place": "a place it can post"
       },
       "using": {
-        "paired": "Using your paired chat {{chat}} for notices. Change it in the connection.",
-        "allowed": "Using the chat {{chat}}, the only person on the allowlist. Pair it or set it in the connection to be sure."
+        "paired": "Notifications go to your paired chat {{chat}}. Change it in the connection.",
+        "allowed": "Notifications go to {{chat}}, the only person on the allowlist. To be sure, pair it or set it in the connection."
       },
       "again": "Check again",
       "choose": "Choose a chat"
@@ -1638,12 +1638,12 @@
       "title": "Connections",
       "add": "Choose a connection",
       "change": "Change connection",
-      "which": "Which of your connections may it write to you on?",
+      "which": "Which connection can it message you on?",
       "use": "Use this connection",
       "new": "New connection",
       "open": "Open connections",
       "noneTitle": "You have no connections yet",
-      "noneBody": "A connection is a messaging account you linked, so the add-on can write to you there.",
+      "noneBody": "A connection is a messaging account you linked. The add-on can message you there.",
       "notChosen": "None chosen: it cannot message you.",
       "gone": "A connection that no longer exists",
       "remove": "Remove {{name}}"
@@ -1667,10 +1667,10 @@
       "noBinding": "no messages on {{name}}",
       "model": "model {{name}}",
       "noModel": "no model",
-      "toolCallsOn": "reading by itself turned on",
-      "toolCallsOff": "reading by itself turned off",
-      "conversationsOn": "writing in chats turned on",
-      "conversationsOff": "writing in chats turned off",
+      "toolCallsOn": "looking things up by itself turned on",
+      "toolCallsOff": "looking things up by itself turned off",
+      "conversationsOn": "posting in chats turned on",
+      "conversationsOff": "posting in chats turned off",
       "inboxOn": "notifications turned on",
       "inboxOff": "notifications turned off",
       "roleGiven": "{{name}} for {{role}}",
@@ -1687,27 +1687,27 @@
       "toolsChanged": {
         "title_one": "A tool of {{name}} changed and is off",
         "title_other": "{{count}} tools of {{name}} changed and are off",
-        "text": "{{tools}}. Its runs keep only what you confirmed."
+        "text": "{{tools}}. The add-on keeps only what you confirmed."
       },
       "reconfirm": {
         "title": "Confirm {{name}} again",
-        "text": "The agent may now do more than when you chose it. Check it and save."
+        "text": "The agent can now do more on its own than when you chose it. Check it, then save."
       },
       "unreadable": {
         "title": "The tools of {{name}} cannot be read",
         "text": "Your choice is kept. Fix the agent, or remove it here."
       },
       "noGrant": {
-        "title": "{{name}} may not use add-on actions on its own",
-        "text": "A run stops at the first ticked tool that changes something. Allow it on the agent, or untick those tools."
+        "title": "{{name}} cannot use add-on actions unwatched",
+        "text": "A run stops at the first ticked tool that changes something. Allow this on the agent, or untick those tools."
       },
       "agentGone": {
         "title": "An agent you chose no longer exists",
-        "text": "Its runs are refused. Choose another or none, then save."
+        "text": "The add-on cannot run it. Choose another agent or none, then save."
       },
       "oneAgent": {
         "title": "It can use only one agent",
-        "text": "Its runs are refused until you remove the others and save."
+        "text": "Its runs fail until you remove the other agents and save."
       },
       "bindingGone": {
         "title": "The connection you chose no longer exists",
@@ -1726,8 +1726,8 @@
         "text": "The add-on says it needs one. Choose an agent for this role."
       },
       "bindingRetired": {
-        "title": "{{name}} takes nothing any more",
-        "text": "The add-on no longer sends what you chose it for. Edit the connection and choose again, or remove it."
+        "title": "{{name}} no longer gets anything from the add-on",
+        "text": "The add-on no longer sends what you chose this connection for. Edit the connection and choose again, or remove it."
       }
     },
     "agentFor": "Agent for {{role}}",
@@ -1744,7 +1744,7 @@
     "changedElsewhere": "Your setup changed elsewhere while this page was open. Nothing was saved. Check it and save again."
   },
   "rail": {
-    "title": "What it may do for you",
+    "title": "What it can do for you",
     "nothing": "Nothing yet. It uses nothing of yours until you save a setup.",
     "runs_one": "Runs your agent",
     "runs_other": "Runs your agents",
@@ -1757,7 +1757,7 @@
     "writes_other": "{{count}} change things: {{names}}",
     "messages": "Messages you",
     "model": "Runs a model for you",
-    "toolCalls": "Without a model, also when you are away",
+    "toolCalls": "Uses your ticked tools that only read, also when you are away",
     "conversations": "Writes in your chats",
     "conversationsNote": "Only where you used one of its tools",
     "inbox": "Sends you notifications",
@@ -1845,11 +1845,11 @@
     "editTitle": "Edit connection",
     "editNamed": "Edit {{name}}",
     "buttons": "{{kind}} · can show Approve and Deny buttons",
-    "whatFor": "What is it for?",
+    "whatFor": "What should this connection be used for?",
     "fromAddon": "The names and descriptions above come from the add-on.",
-    "inbox": "Fall back to LocalAI notifications",
-    "inboxNote": "A message that no connection can take goes to your LocalAI notifications.",
-    "nothing": "Nothing: choose again"
+    "inbox": "Use LocalAI notifications as a backup",
+    "inboxNote": "If no connection can take a message, it goes to your LocalAI notifications.",
+    "nothing": "Takes nothing: choose a purpose"
   },
   "panel": {
     "open": "Set up with an agent",
