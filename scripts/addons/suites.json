@@ -1825,7 +1825,11 @@
           "stages private OCI and detached proofs but cannot publish under stale policy",
           "checks the caller in the certificate against the signed-file preview policy",
           "binds a deployment grant to the complete caller policy",
-          "identity pattern without caller"
+          "identity pattern without caller",
+          "accepts a directory that a later layer carries again",
+          "still refuses a file that a later layer repeats",
+          "still refuses a type change at the same path",
+          "still refuses a directory repeated inside one layer"
         ]
       },
       {
