@@ -1,0 +1,98 @@
+package hosttelemetry
+
+import (
+	"time"
+
+	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+)
+
+// Observer measures one inference request from the replies of the backend.
+// Make one for each request, give it every reply, and call Finish once.
+//
+// The figures come from what the backend already reports: the token counts and
+// the prompt and generation timings of a Reply. The time to first token of a
+// streamed request is the wall time to the first reply with content. For a
+// request that is not streamed it is the prompt processing time that the
+// backend reports. A figure the backend did not report is left out.
+type Observer struct {
+	start    time.Time
+	firstAt  time.Time
+	streamed bool
+
+	completion int
+	prompt     int
+	cached     int
+	genMs      float64
+	promptMs   float64
+}
+
+// NewObserver starts to measure a request that began at start.
+func NewObserver(start time.Time) *Observer {
+	return &Observer{start: start}
+}
+
+// Reply gives the observer one reply of the backend. streamed is true for the
+// replies of a streaming call. now is the time the reply arrived.
+func (o *Observer) Reply(r *pb.Reply, streamed bool, now time.Time) {
+	if r == nil {
+		return
+	}
+	o.streamed = o.streamed || streamed
+	if streamed && o.firstAt.IsZero() && (len(r.GetMessage()) > 0 || len(r.GetChatDeltas()) > 0) {
+		o.firstAt = now
+	}
+	// The counts and timings are totals of the request, so the last non-zero
+	// value is the one to keep.
+	if v := int(r.GetTokens()); v > 0 {
+		o.completion = v
+	}
+	if v := int(r.GetPromptTokens()); v > 0 {
+		o.prompt = v
+	}
+	if v := int(r.GetCachedTokens()); v > 0 {
+		o.cached = v
+	}
+	if v := r.GetTimingTokenGeneration(); v > 0 {
+		o.genMs = v
+	}
+	if v := r.GetTimingPromptProcessing(); v > 0 {
+		o.promptMs = v
+	}
+}
+
+// Finish returns the sample of the finished request, and false when the
+// request gave nothing to measure. Call it only for a request that succeeded.
+func (o *Observer) Finish(end time.Time) (Sample, bool) {
+	s := Sample{At: end}
+	if o.genMs > 0 {
+		s.CompletionTokens = o.completion
+		s.GenDuration = msToDuration(o.genMs)
+	} else if o.streamed && !o.firstAt.IsZero() && o.completion > 1 {
+		// No timing from the backend: the time from the first reply to the
+		// end is what the client waited while tokens were produced.
+		s.CompletionTokens = o.completion - 1
+		s.GenDuration = end.Sub(o.firstAt)
+	}
+	if o.promptMs > 0 {
+		processed := o.prompt
+		if o.cached > 0 && o.cached < o.prompt {
+			processed = o.prompt - o.cached
+		}
+		s.PromptTokens = processed
+		s.PromptDuration = msToDuration(o.promptMs)
+	}
+	switch {
+	case o.streamed && !o.firstAt.IsZero():
+		s.TTFT = o.firstAt.Sub(o.start)
+	case !o.streamed && o.promptMs > 0:
+		s.TTFT = msToDuration(o.promptMs)
+	}
+	if s.GenDuration <= 0 && s.PromptDuration <= 0 && s.TTFT <= 0 {
+		return Sample{}, false
+	}
+	return s, true
+}
+
+func msToDuration(ms float64) time.Duration {
+	return time.Duration(ms * float64(time.Millisecond))
+}
