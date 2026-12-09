@@ -115,6 +115,47 @@ var _ = Describe("Branding endpoints", func() {
 			}
 		})
 
+		Describe("the ?v= of the asset URL", func() {
+			const keep, none = "public, max-age=300", "no-store"
+			cache := func(path string) string {
+				rec := get(path)
+				Expect(rec.Code).To(Equal(http.StatusOK))
+				return rec.Header().Get("Cache-Control")
+			}
+			It("keeps the cache time when it matches the served version", func() {
+				Expect(cache("/branding/asset/logo?v=addon-abc")).To(Equal(keep))
+			})
+			It("does not cache when it names another version", func() {
+				rec := get("/branding/asset/logo?v=addon-old")
+				Expect(rec.Code).To(Equal(http.StatusOK))
+				Expect(rec.Body.String()).To(Equal(script))
+				Expect(rec.Header().Get("Cache-Control")).To(Equal(none))
+			})
+			It("keeps the cache time when there is no ?v=", func() {
+				Expect(cache("/branding/asset/logo")).To(Equal(keep))
+			})
+			It("treats a value without the add-on prefix as no ?v=", func() {
+				Expect(cache("/branding/asset/logo?v=")).To(Equal(keep))
+				Expect(cache("/branding/asset/logo?v=other")).To(Equal(keep))
+				Expect(cache("/branding/asset/logo?v=abc")).To(Equal(keep))
+			})
+			It("answers a malformed value without failing", func() {
+				Expect(cache("/branding/asset/logo?v=addon-")).To(Equal(none))
+				Expect(cache("/branding/asset/logo?v=addon-abc&v=addon-abc")).To(Equal(keep))
+				Expect(cache("/branding/asset/logo?v=addon-old&v=addon-abc")).To(Equal(none))
+				Expect(cache("/branding/asset/logo?v=%zz")).To(Equal(keep))
+			})
+			It("leaves an administrator's asset alone", func() {
+				body, contentType := multipartFile("logo.svg", "image/svg+xml", []byte(script))
+				req := httptest.NewRequest(http.MethodPost, "/api/branding/asset/logo", body)
+				req.Header.Set("Content-Type", contentType)
+				rec := httptest.NewRecorder()
+				e.ServeHTTP(rec, req)
+				Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+				Expect(cache("/branding/asset/logo?v=addon-old")).To(Equal(keep))
+			})
+		})
+
 		It("answers 404 for a slot neither of them filled", func() {
 			Expect(get("/branding/asset/favicon").Code).To(Equal(http.StatusNotFound))
 		})
