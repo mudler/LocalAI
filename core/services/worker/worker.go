@@ -45,6 +45,10 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 		return err
 	}
 
+	if err := cfg.validateReclaim(); err != nil {
+		return err
+	}
+
 	// Fail fast (before prefetch/registration/NATS) when enforcement is on but the
 	// worker has no token to register with: the worker's HTTP file-transfer server
 	// fails open on an empty token (see nodes.checkBearerToken), so refuse to
@@ -217,7 +221,12 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	StartEphemeralRootsCleanup(shutdownCtx, ephemeralRoots, ephemeralCapacity, 0, 0)
 	// Output files of finished requests: the HTTP carrier allocates them in
 	// the staging directory, the object storage carrier in the cache.
-	StartOutputTempCleanup(shutdownCtx, []string{stagingDir, outputTempDir(cacheDir)}, 0, 0)
+	// With storage reclaim of the staging category on, the sweep takes the
+	// time to live of that category, so the two agree.
+	outputDirs := []string{stagingDir, outputTempDir(cacheDir)}
+	StartOutputTempCleanup(shutdownCtx, outputDirs, cfg.outputSweepTTL(), 0)
+	stopReclaim := cfg.startStagingReclaim(shutdownCtx, outputDirs)
+	defer stopReclaim()
 	// The readiness gate is created here but only armed once the routes are held
 	// and the backend supervisor exists, below, because the gate probes both.
 	// Until then /readyz reports ready, which is correct: reaching this line

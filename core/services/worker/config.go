@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/mudler/LocalAI/core/config"
 	pc "github.com/mudler/LocalAI/pkg/promptcache"
@@ -76,6 +77,16 @@ type Config struct {
 	AdvertiseHTTPAddr            string `env:"LOCALAI_ADVERTISE_HTTP_ADDR" help:"HTTP address the frontend uses to reach this node for file transfer" group:"server" hidden:""`
 	EphemeralStagingByteLimit    int64  `env:"LOCALAI_EPHEMERAL_STAGING_BYTE_LIMIT" default:"0" help:"Maximum bytes used by worker request-input staging across HTTP and S3 caches. Zero or negative uses min(10 GiB, 10% of filesystem capacity)." group:"server"`
 	EphemeralStagingMinFreeBytes int64  `env:"LOCALAI_EPHEMERAL_STAGING_MIN_FREE_BYTES" default:"0" help:"Filesystem space kept free while staging request inputs. Zero or negative uses max(1 GiB, 5% of filesystem capacity)." group:"server"`
+
+	// Storage reclaim of the staged output files of this worker. It acts on
+	// the disk of the worker only, so the worker has its own settings. The
+	// names follow the --reclaim-staging-* settings of the frontend.
+	ReclaimInterval       time.Duration `env:"LOCALAI_RECLAIM_INTERVAL" default:"10m" help:"How often the storage reclaim of this worker checks its limits. At least 10s" group:"server"`
+	ReclaimStagingEnabled bool          `env:"LOCALAI_RECLAIM_STAGING_ENABLED" default:"false" help:"Delete the least recently used staged output files of this worker when a limit below is passed. Off by default" group:"server"`
+	ReclaimStagingMaxSize string        `env:"LOCALAI_RECLAIM_STAGING_MAX_SIZE" help:"Most space the staged output files may use, such as 10GB or 500MiB. Empty is no cap" group:"server"`
+	ReclaimStagingMinFree string        `env:"LOCALAI_RECLAIM_STAGING_MIN_FREE" help:"Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is none" group:"server"`
+	ReclaimStagingTTL     string        `env:"LOCALAI_RECLAIM_STAGING_TTL" help:"Delete staged output files not used for this long, such as 1h or 90m. 0 is none. Empty is 6h. The sweep of stale output files uses the same time" group:"server"`
+	ReclaimStagingPolicy  string        `env:"LOCALAI_RECLAIM_STAGING_POLICY" help:"Order of deletion. Only lru is supported. Empty is lru" group:"server"`
 
 	// Registration (required)
 	AdvertiseAddr           string   `env:"LOCALAI_ADVERTISE_ADDR" help:"Address the frontend uses to reach this node (defaults to hostname:port from Addr)" group:"registration" hidden:""`
