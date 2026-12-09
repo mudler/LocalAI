@@ -34969,7 +34969,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "limit_kind": {
-                    "description": "LimitKind is max_size or min_free.",
+                    "description": "LimitKind is max_size, min_free or disk_total.",
                     "type": "string"
                 },
                 "message": {
@@ -38561,6 +38561,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "id": {
+                    "description": "ID is the model name, or the path of the file below the directory of\nits category.",
                     "type": "string"
                 },
                 "last_used": {
@@ -38582,6 +38583,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "id": {
+                    "description": "ID is the model name, or the path of the file below the directory of\nits category.",
                     "type": "string"
                 },
                 "last_used": {
@@ -38628,11 +38630,15 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "deleted": {
-                    "description": "Deleted lists the items that a real run deleted.",
+                    "description": "Deleted lists the items that a real run deleted. It stops at\nMaxListedItems.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/reclaim.ItemView"
                     }
+                },
+                "deleted_total": {
+                    "description": "DeletedTotal is how many items a real run deleted, listed or not.",
+                    "type": "integer"
                 },
                 "dry_run": {
                     "type": "boolean"
@@ -38641,11 +38647,15 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "evict": {
-                    "description": "Evict lists the items to delete, in order.",
+                    "description": "Evict lists the items to delete, in order. It stops at MaxListedItems.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/reclaim.ItemView"
                     }
+                },
+                "evict_total": {
+                    "description": "EvictTotal is how many items the plan deletes, listed or not.",
+                    "type": "integer"
                 },
                 "failed": {
                     "description": "Failed lists the errors of the deletes that failed.",
@@ -38655,15 +38665,26 @@ const docTemplate = `{
                     }
                 },
                 "protected": {
-                    "description": "Protected lists the items that are in use and were skipped.",
+                    "description": "Protected lists the items that are in use and were skipped. It stops\nat MaxListedItems.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/reclaim.ItemView"
                     }
                 },
+                "protected_total": {
+                    "description": "ProtectedTotal is how many items are in use, listed or not.",
+                    "type": "integer"
+                },
                 "shortfall_bytes": {
                     "description": "ShortfallBytes is how much is still missing when the plan is not\nsufficient.",
                     "type": "integer"
+                },
+                "skipped": {
+                    "description": "Skipped lists the items of the plan that came into use before the\ndelete and were left alone. They are not counted as freed.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.ItemView"
+                    }
                 },
                 "sufficient": {
                     "description": "Sufficient is true when deleting the whole plan meets every limit.",
