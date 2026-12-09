@@ -340,3 +340,16 @@ var _ = Describe("Branding versions", func() {
 		Expect(m.Synced()).To(BeTrue())
 	})
 })
+
+var _ = Describe("The whole-view version contract", func() {
+	// The version is compared between processes, so its value is fixed. A
+	// change of this value is a change of the wire contract.
+	It("keeps the value of a fixed view", func() {
+		v := View{InstanceName: "n", InstanceTagline: "t", AccentLight: "#111111", AccentDark: "#222222",
+			Assets: map[string]ViewAsset{
+				"logo":    {ContentType: "image/svg+xml", Data: svg},
+				"favicon": {ContentType: "image/png", Data: []byte("\x89PNG\r\n\x1a\nA")},
+			}}
+		Expect(ViewVersion(v)).To(Equal("4e540a2e7fd4fd74f998c679493b6a6f"))
+	})
+})

@@ -211,6 +211,9 @@ func (g *Gateway) capabilities() Capabilities {
 	if g.Libraries != nil {
 		c.Calls = append(c.Calls, CallLibrarySystem)
 	}
+	if g.Branding != nil {
+		c.Calls = append(c.Calls, callBranding)
+	}
 	if g.ModelsProbe != nil {
 		c.Calls = append(c.Calls, "models-probe")
 	}

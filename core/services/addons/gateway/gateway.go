@@ -92,6 +92,9 @@ type Gateway struct {
 	// clients of add-ons. Only the owner holds it, since only the owner reads
 	// the descriptors; a frontend leaves it nil and forwards.
 	OAuthOwner OAuthService
+	// Branding is the layer manager of the owner. It serves the resolved
+	// branding to pinned frontends. Frontends leave it nil.
+	Branding BrandingSource
 	// ModelsProbe returns the probe the owner wrote into its models path, or
 	// false when it has none. Frontends leave it nil.
 	ModelsProbe func() (modelsprobe.Probe, bool)

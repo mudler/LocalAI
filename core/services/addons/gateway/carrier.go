@@ -262,6 +262,10 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 			_ = json.NewEncoder(w).Encode(p)
 			return
 		}
+		if r.Method == "GET" && r.URL.Path == brandingPath {
+			g.brandingLocal(w, r.URL.Query().Get("known"))
+			return
+		}
 		if r.Method == "GET" && r.URL.Path == "/addons/library/snapshot" {
 			if g.Libraries == nil {
 				typedError(w, ErrUnavailable)
