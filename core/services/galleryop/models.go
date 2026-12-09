@@ -166,6 +166,9 @@ func (g *GalleryService) modelHandlerLocked(op *ManagementOp[gallery.GalleryMode
 		if op.ModelLock == nil {
 			op.ModelLock = g.getModelLock()
 		}
+		if op.SpaceReserver == nil {
+			op.SpaceReserver = g.getSpaceReserver()
+		}
 		err = g.modelManager.InstallModel(operationCtx, op, progressCallback)
 	}
 	if err != nil {

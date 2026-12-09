@@ -29,6 +29,8 @@ type installOptions struct {
 	// skipArtifactBinding makes PlanInstall leave the artifact unbound, so a
 	// check can plan without materializing anything.
 	skipArtifactBinding bool
+	// spaceReserver, when set, is asked to make room before files download.
+	spaceReserver SpaceReserver
 }
 
 type InstallOption func(*installOptions)
@@ -85,6 +87,22 @@ var ErrModelLocked = errors.New("another change of this model is running")
 func WithModelLock(lock ModelLock) InstallOption {
 	return func(options *installOptions) {
 		options.modelLock = lock
+	}
+}
+
+// SpaceReserver makes room on the disk for a download of the given size in
+// bytes. It returns an error when it cannot, and the install then fails
+// before it downloads anything. The storage reclaim is one.
+type SpaceReserver func(ctx context.Context, bytes int64) error
+
+// WithSpaceReserver asks reserve to make room before the files of an install
+// download. The size is what the install still has to fetch, as far as the
+// sources report it. When no source reports a size, reserve is not called.
+func WithSpaceReserver(reserve SpaceReserver) InstallOption {
+	return func(options *installOptions) {
+		if reserve != nil {
+			options.spaceReserver = reserve
+		}
 	}
 }
 

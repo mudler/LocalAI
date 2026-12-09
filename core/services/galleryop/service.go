@@ -38,6 +38,8 @@ type GalleryService struct {
 	// modelLock is the cluster-wide lock of one model, taken around the
 	// commit of an install; nil (standalone) takes none.
 	modelLock gallery.ModelLock
+	// spaceReserver makes room before an install downloads; nil makes none.
+	spaceReserver gallery.SpaceReserver
 
 	// backendScheduler runs backend operations; set by Start.
 	backendScheduler *opScheduler
@@ -1056,6 +1058,20 @@ func (g *GalleryService) SetModelLock(lock gallery.ModelLock) {
 	g.Lock()
 	defer g.Unlock()
 	g.modelLock = lock
+}
+
+// SetSpaceReserver sets what makes room on the disk before a model install
+// downloads its files. The storage reclaim is wired here.
+func (g *GalleryService) SetSpaceReserver(r gallery.SpaceReserver) {
+	g.Lock()
+	defer g.Unlock()
+	g.spaceReserver = r
+}
+
+func (g *GalleryService) getSpaceReserver() gallery.SpaceReserver {
+	g.Lock()
+	defer g.Unlock()
+	return g.spaceReserver
 }
 
 func (g *GalleryService) getModelLock() gallery.ModelLock {

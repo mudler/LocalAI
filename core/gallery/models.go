@@ -883,6 +883,9 @@ func InstallModel(ctx context.Context, systemState *system.SystemState, nameOver
 			AfterDownload: checkOCIModelFile(file),
 		})
 	}
+	if err := reserveSpace(ctx, installOptions.spaceReserver, tasks); err != nil {
+		return nil, err
+	}
 	if err := downloader.DownloadFilesWithContext(ctx, tasks, downloadStatus); err != nil {
 		return nil, err
 	}
@@ -932,6 +935,32 @@ func InstallModel(ctx context.Context, systemState *system.SystemState, nameOver
 		return nil, err
 	}
 	return &modelConfig, nil
+}
+
+// reserveSpace asks reserve to make room for the files that tasks still have
+// to download. A file that is already on disk is not counted, and a file whose
+// size no source reports adds nothing: the result is a lower bound, and when
+// it is zero reserve is not called, so the timer of the reclaim catches what
+// the check could not size.
+func reserveSpace(ctx context.Context, reserve SpaceReserver, tasks []downloader.FileTask) error {
+	if reserve == nil {
+		return nil
+	}
+	var missing []downloader.FileTask
+	for _, t := range tasks {
+		if _, err := os.Stat(t.Destination); err == nil {
+			continue
+		}
+		missing = append(missing, t)
+	}
+	total, _ := downloader.TotalSize(ctx, missing)
+	if total <= 0 {
+		return nil
+	}
+	if err := reserve(ctx, total); err != nil {
+		return fmt.Errorf("not enough storage for the model files (%d bytes): %w", total, err)
+	}
+	return nil
 }
 
 func galleryFileName(name string) string {
