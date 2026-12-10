@@ -1,7 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 // Add or edit a connection in the host's side sheet: one scrolling form with
-// three sections (Connection, Who can talk to it, What it may do), Cancel and
-// "Save and test" pinned at the foot. Every field the inline form had is here:
+// the sections Connection, Who can talk to it, Notifications and What it may
+// do, and Cancel and "Save and test" pinned at the foot. Every field the inline form had is here:
 // the permission matrix sits behind the Custom preset, and the replies, the
 // files and the check of what the form will do sit behind disclosures.
 import { useEffect, useRef, useState } from 'react'
