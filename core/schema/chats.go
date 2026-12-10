@@ -91,6 +91,15 @@ type ChatsAgent struct {
 	// them). Empty: the administrator's default. A profile the Sandbox does
 	// not have, or that you may not use, runs the default or base.
 	SandboxProfile string `json:"sandbox_profile"`
+	// RunsAtOnce is how many runs of this agent may go at the same time,
+	// whatever starts them: a chat, a trigger or an add-on. A further run
+	// waits its turn. Absent: no limit of its own (the server's limit
+	// chats_agent_runs_at_once still holds).
+	RunsAtOnce int `json:"runs_at_once,omitempty" example:"2"`
+	// ServerRunsAtOnce is the most agent runs the server allows at once. Read
+	// only: the editor shows it beside Runs at once. The server sets it when
+	// it writes an agent of its owner; a write ignores it.
+	ServerRunsAtOnce int `json:"server_runs_at_once,omitempty" example:"32"`
 	// Memory is the choice of notes for this agent: own (its own notes only),
 	// mine_and_own (reads your notes and its own, saves to its own; the
 	// default of a new agent in the interface), mine (your notes only) or
@@ -325,6 +334,10 @@ type ChatsAgentWrite struct {
 	// A profile ID, or empty for the default; a value that is not a profile ID
 	// is 400.
 	SandboxProfile string `json:"sandbox_profile,omitempty"`
+	// RunsAtOnce is the limit of runs at once (see ChatsAgent). A write
+	// without it keeps the stored limit; 0 removes the limit; a number from 1
+	// to the server limit chats_agent_runs_at_once sets it (400 above it).
+	RunsAtOnce *int `json:"runs_at_once,omitempty" example:"2"`
 	// Memory is the choice of notes (see ChatsAgent). A write without it keeps
 	// the stored choice, so a client that does not know it cannot widen the
 	// agent; the value must be own, mine_and_own, mine or none (400 otherwise).
@@ -556,6 +569,9 @@ type ChatsConversationDetail struct {
 	// HostConsent is the card of a command of the built-in bash that waits for
 	// a yes while a turn runs; answer it with POST /api/chats/{id}/host-exec/consent.
 	HostConsent *ChatsHostConsent `json:"host_consent,omitempty"`
+	// Waiting is set while the chat waits for a free run of its agent (see
+	// ChatsAgentWait); POST /api/chats/{id}/stop-waiting takes it out of the line.
+	Waiting *ChatsAgentWait `json:"waiting,omitempty"`
 	// Loops are the loops of the chat, oldest first (GET /api/chats/{id}/loops).
 	Loops []ChatsLoop `json:"loops"`
 	// Jobs are the background jobs of the chat and of its sub-agents, running
@@ -756,6 +772,31 @@ type ChatsContextResult struct {
 type ChatsSendResponse struct {
 	Started   bool   `json:"started"`
 	PendingID string `json:"pending_id,omitempty"`
+	// Waiting is true when the chat's agent runs as many runs at once as it
+	// may: the message is kept under PendingID and the chat waits in line for
+	// a free place (see ChatsConversationDetail.Waiting). It starts by itself.
+	Waiting bool `json:"waiting,omitempty"`
+}
+
+// ChatsAgentWait is where a chat stands in the line of its agent, which runs as
+// many runs at once as it may (the agent's Runs at once, or the server's limit
+// chats_agent_runs_at_once). The chat's message is kept and starts by itself
+// when a place is free.
+type ChatsAgentWait struct {
+	AgentID   string `json:"agent_id"`
+	AgentName string `json:"agent_name,omitempty"`
+	// Place is 1 for the next run to start. Zero when TimedOut.
+	Place int       `json:"place"`
+	Since time.Time `json:"since"`
+	// Going of Limit runs hold a place now. Scope is "agent" when the limit is
+	// the agent's own and "server" when it is the server's.
+	Going int    `json:"going"`
+	Limit int    `json:"limit"`
+	Scope string `json:"scope" enums:"agent,server"`
+	// TimedOut says the run waited longer than TimeoutSeconds and was given
+	// up: it holds no place and does not start. Its message is kept.
+	TimedOut       bool `json:"timed_out,omitempty"`
+	TimeoutSeconds int  `json:"timeout_seconds"`
 }
 
 // ChatsPending is a message that waits for the model's next request. Text is
@@ -2149,6 +2190,10 @@ type ChatsTriggerRun struct {
 	Ended   *time.Time `json:"ended,omitempty"`
 	// Tokens is what the run's model requests used, when it is known.
 	Tokens int `json:"tokens,omitempty"`
+	// Waiting is set while the run waits for a free run of the trigger's agent
+	// (see ChatsAgentWait). A run that waited too long ends as failed with the
+	// reason.
+	Waiting *ChatsAgentWait `json:"waiting,omitempty"`
 }
 
 // ChatsTriggerRunList is the response of the runs endpoint.

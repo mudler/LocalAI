@@ -70,6 +70,10 @@ type DelegationResponse struct {
 	// Agents are the caller's own saved agents, when the add-on asks for
 	// agent.run.
 	Agents []DelegationAgentOption `json:"agents"`
+	// ServerRunsAtOnce is the most agent runs the server allows at once, for
+	// the line "The server allows N" beside an agent that has no limit of its
+	// own. Omitted when the host does not tell it.
+	ServerRunsAtOnce int `json:"serverRunsAtOnce,omitempty" example:"32"`
 	// ToolChoices are the tools of the agent, from which the caller picks
 	// the allowed ones: of the agent named by the "agent" query parameter,
 	// else of the delegated agent.
@@ -189,6 +193,10 @@ type AgentToolChoices struct {
 type DelegationAgentOption struct {
 	ID   string `json:"id" example:"a1b2c3"`
 	Name string `json:"name" example:"Researcher"`
+	// RunsAtOnce is the limit of runs of the agent at once that its owner set
+	// on the agent, omitted when it has none. The add-on setup shows it and
+	// links to the agent, where it is changed.
+	RunsAtOnce int `json:"runsAtOnce,omitempty" example:"2"`
 }
 
 // DelegationRequest sets what the caller delegates. Each may be empty. The
@@ -278,6 +286,9 @@ type DelegationDeps struct {
 	// Agents lists the owner's own saved agents; nil when agents are off
 	// for the owner.
 	Agents func(ctx context.Context, owner string) ([]DelegationAgentOption, error)
+	// ServerRunsAtOnce is the server-wide limit of agent runs at once. Nil
+	// when the host does not tell it.
+	ServerRunsAtOnce func() int
 	// AgentTools lists the tools that a run of the owner's agent can be
 	// given. ErrNoAgent means the agent is not the owner's.
 	AgentTools func(ctx context.Context, owner, agent string) (AgentToolChoices, error)
@@ -426,6 +437,9 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 	}
 	if out.Agents == nil {
 		out.Agents = []DelegationAgentOption{}
+	}
+	if deps.ServerRunsAtOnce != nil {
+		out.ServerRunsAtOnce = deps.ServerRunsAtOnce()
 	}
 	for _, ag := range d.Agents() {
 		out.DelegatedAgents = append(out.DelegatedAgents, delegatedAgentState(ctx, deps, owner, ag, out.Agents, roles))

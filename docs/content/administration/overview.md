@@ -106,6 +106,17 @@ per-model readings come from the `process` block of
 [`GET /system`]({{% relref "/reference/system-info" %}}); the host CPU and disk
 readings come from the `cpu` and `disk` fields of `GET /api/resources`.
 
+The same page shows throughput, latency, power and GPU readings of this
+machine. They come from the optional `telemetry` object of
+`GET /api/resources` and from `loaded_models[].tokens_per_second` of
+`GET /system`. `GET /api/resources/history?window=1h` returns the last hour of
+tokens per second, power, GPU utilisation and VRAM use, one point every 30
+seconds, in the same shape as the
+[history of a worker]({{% relref "/administration/distributed-mode#throughput-latency-power-and-gpu-telemetry" %}}).
+A field that has no reading is left out and shown as a dash. The server keeps
+the points in memory, so they are empty after a restart. The fields, the
+windows and what each platform reports are the same as for a worker.
+
 **Add a machine** reveals the command to start LocalAI in distributed mode, and
 a link to the steps for adding a worker. Once distributed mode is on, the same
 route becomes the Workers page and the **This machine** group gives way to the

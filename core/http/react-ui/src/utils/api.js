@@ -1,4 +1,5 @@
 import { API_CONFIG } from './config'
+import { LOCAL_HISTORY_PATH, nodeHistoryPath } from './nodeTelemetry'
 import { apiUrl } from './basePath'
 import { chatsListPath } from './chatsQuery'
 import { addonsApi } from './addonsClient'
@@ -325,6 +326,8 @@ export const chatsApi = {
   editPending: (id, pid, text) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'PATCH', body: JSON.stringify({ text }) }),
   cancelPending: (id, pid) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'DELETE' }),
   sendNow: (id) => postJSON(API_CONFIG.endpoints.chatSendNow(id), {}),
+  // Takes a chat out of the line of its agent, which has no free place.
+  stopWaiting: (id) => postJSON(API_CONFIG.endpoints.chatStopWaiting(id), {}),
   stop: (id) => postJSON(API_CONFIG.endpoints.chatStop(id), {}),
   // The context commands: compact answers the sizes { before, after } in tokens.
   compact: (id) => postJSON(`${API_CONFIG.endpoints.chat(id)}/compact`, {}),
@@ -953,6 +956,8 @@ export const chatPushApi = {
 // Resources API
 export const resourcesApi = {
   get: () => fetchJSON(API_CONFIG.endpoints.resources),
+  // The last hour of this host's readings, in single mode (admin; see nodeTelemetry.js).
+  history: () => fetchJSON(LOCAL_HISTORY_PATH),
 }
 
 // Operations API
@@ -1490,6 +1495,10 @@ export const nodesApi = {
   resume: (id) => postJSON(API_CONFIG.endpoints.nodeResume(id), {}),
   approve: (id) => postJSON(API_CONFIG.endpoints.nodeApprove(id), {}),
   getModels: (id) => fetchJSON(API_CONFIG.endpoints.nodeModels(id)),
+  // The last hour of one worker's readings (optional telemetry, see nodeTelemetry.js).
+  history: (id) => fetchJSON(nodeHistoryPath(id)),
+  // The fleet totals of the readings (admin).
+  summary: () => fetchJSON('/api/nodes/summary'),
   getBackends: (id) => fetchJSON(API_CONFIG.endpoints.nodeBackends(id)),
   // installBackend installs a gallery backend on a single node. opts can
   // override the gallery path and supply a direct URI (OCI image / URL / file

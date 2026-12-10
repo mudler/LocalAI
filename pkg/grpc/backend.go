@@ -89,6 +89,32 @@ type BackendUnwrapper interface {
 	Unwrap() Backend
 }
 
+// RemoteNodeBackend is implemented by a Backend that talks to a backend on a
+// worker node. The frontend measures such requests per node, so code that
+// measures requests of backends on this machine must skip them.
+type RemoteNodeBackend interface {
+	IsRemoteNode() bool
+}
+
+// IsRemoteNode reports whether b, looking through any decorators, runs on a
+// worker node and not on this machine.
+func IsRemoteNode(b Backend) bool {
+	for range maxBackendUnwrapDepth {
+		if b == nil {
+			return false
+		}
+		if remote, ok := b.(RemoteNodeBackend); ok {
+			return remote.IsRemoteNode()
+		}
+		wrapper, ok := b.(BackendUnwrapper)
+		if !ok {
+			return false
+		}
+		b = wrapper.Unwrap()
+	}
+	return false
+}
+
 // maxBackendUnwrapDepth bounds the walk of LastDialErrorOf. It guards against a
 // cycle that a future wrapper could introduce, and nothing real nests this deep.
 const maxBackendUnwrapDepth = 16

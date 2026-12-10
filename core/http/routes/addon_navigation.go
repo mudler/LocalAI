@@ -135,10 +135,11 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 			}
 			out := make([]endpoints.DelegationAgentOption, 0, len(list))
 			for _, ag := range list {
-				out = append(out, endpoints.DelegationAgentOption{ID: ag.ID, Name: ag.Name})
+				out = append(out, endpoints.DelegationAgentOption{ID: ag.ID, Name: ag.Name, RunsAtOnce: ag.RunsAtOnce})
 			}
 			return out, nil
 		}
+		deps.ServerRunsAtOnce = a.ApplicationConfig().EffectiveChatsAgentRunsAtOnce
 		choices := func(got studio.AddonRunChoices, err error) (endpoints.AgentToolChoices, error) {
 			if errors.Is(err, agents.ErrNotFound) || errors.Is(err, studio.ErrAgentNotOwner) {
 				return endpoints.AgentToolChoices{}, endpoints.ErrNoAgent

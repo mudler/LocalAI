@@ -108,6 +108,11 @@ type Agent struct {
 	// A profile the add-on does not have, or the user may not use, falls back
 	// at run time.
 	SandboxProfile string
+	// RunsAtOnce is how many runs of this agent may go at the same time,
+	// whatever starts them (a chat, a trigger, an add-on). Zero is no limit of
+	// its own: the server's limit alone holds. The service checks that it does
+	// not pass the server's limit.
+	RunsAtOnce int
 	// ProjectID is the project the agent belongs to, empty for an agent of
 	// no project. It is set when the agent is created and never changes: a
 	// store keeps what it is given, and the service refuses a write that
@@ -194,6 +199,16 @@ func ValidMemory(v string) bool {
 	}
 	return false
 }
+
+// KeepRunsAtOnce is the value of Agent.RunsAtOnce that a write carries when
+// the client did not send the field: the service keeps the stored limit, so a
+// client that does not know it cannot drop it. A store never keeps it.
+const KeepRunsAtOnce = -1
+
+// MaxRunsAtOnce is the highest value of Agent.RunsAtOnce that a store takes:
+// the highest value the server limit can have. The server's own limit is
+// checked by the service.
+const MaxRunsAtOnce = 1000
 
 // MaxFolders is the most folders one agent may have.
 const MaxFolders = 8
@@ -302,6 +317,9 @@ func Validate(a Agent) error {
 	case "", "off", "registries", "all":
 	default:
 		return bad("the network must be off, registries or all")
+	}
+	if a.RunsAtOnce < 0 || a.RunsAtOnce > MaxRunsAtOnce {
+		return bad("runs at once must be 1 to %d, or empty for no limit of its own", MaxRunsAtOnce)
 	}
 	if a.SandboxProfile != "" && !contract.ValidProfileID(a.SandboxProfile) {
 		return bad("the sandbox profile is not a profile ID")

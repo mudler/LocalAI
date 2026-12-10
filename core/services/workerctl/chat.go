@@ -13,6 +13,9 @@ type ChatStartRequest struct {
 	// whose resume is due, instead of starting a turn from Text. The worker
 	// takes the claim in the store, so a repeated request starts nothing.
 	Resume bool `json:"resume,omitempty"`
+	// NoWait asks that a start for which the chat's agent has no free place
+	// (runs at once) is refused with Busy, not kept to wait in line.
+	NoWait bool `json:"no_wait,omitempty"`
 	// Grant is set for a connector message: what the sender of the turn may
 	// do. The worker keeps it for the turn, so a tool it builds is offered
 	// only for the capabilities in it. A start without a grant for a connector
@@ -75,7 +78,15 @@ type ChatGrant struct {
 type ChatStartReply struct {
 	Started   bool   `json:"started,omitempty"`
 	PendingID string `json:"pending_id,omitempty"`
-	Error     string `json:"error,omitempty"`
+	// Waiting is set when the message was kept to wait for a free place of the
+	// chat's agent (runs at once): nothing started yet and the run starts by
+	// itself when a place frees.
+	Waiting bool `json:"waiting,omitempty"`
+	// Busy is set with Error when the start asked not to wait (NoWait) and no
+	// place of the agent was free: the error is the plain sentence for the
+	// person.
+	Busy  bool   `json:"busy,omitempty"`
+	Error string `json:"error,omitempty"`
 	// Full is set with Error when the worker refused because it runs as many
 	// turns as it may. A frontend that picks the worker sends the start to
 	// another one.

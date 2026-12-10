@@ -162,6 +162,9 @@ export function agentPayload(form, opts) {
   // form has the list (an empty one clears it); a write without it keeps
   // the stored ones.
   for (const k of ['takes', 'gives']) if (Array.isArray(form[k])) body[k] = portsPayload(form[k])
+  // Runs at once: a number of 1 or more is the limit, 0 clears it. A form that
+  // never touched it sends nothing, so the stored one stays.
+  if (Number.isInteger(form.runs_at_once) && form.runs_at_once >= 0) body.runs_at_once = form.runs_at_once
   if (opts && 'initialFolders' in opts) {
     const folders = foldersPayload(opts.initialFolders, form.folders)
     if (folders) body.folders = folders

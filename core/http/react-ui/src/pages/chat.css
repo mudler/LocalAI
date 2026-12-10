@@ -2360,3 +2360,7 @@ html[data-handoff='fade']::view-transition-new(root) {
 }
 .cx-incognito-note .lai-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--dk-accent-text); }
 .cx-incognito-note__title { font-weight: 600; color: var(--dk-accent-text); }
+
+/* The chat waits in the line of its agent. */
+.cx-wait { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.cx-wait__place { color: var(--dk-muted); }

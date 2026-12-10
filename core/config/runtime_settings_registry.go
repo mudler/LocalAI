@@ -1119,6 +1119,14 @@ var runtimeSettingsFields = []fieldSpec{
 			o.ChatsAddonRunsAtOnce = v
 			o.chatsLimitsMu.Unlock()
 		}),
+	loopIntField("chats_agent_runs_at_once", MaxChatsAgentRunsAtOnce,
+		func(s *RuntimeSettings) **int { return &s.ChatsAgentRunsAtOnce },
+		(*ApplicationConfig).EffectiveChatsAgentRunsAtOnce,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsAgentRunsAtOnce = v
+			o.chatsLimitsMu.Unlock()
+		}),
 	loopIntField("chats_addon_tool_calls_per_hour", MaxChatsAddonToolCallsPerHour,
 		func(s *RuntimeSettings) **int { return &s.ChatsAddonToolCallsPerHour },
 		(*ApplicationConfig).EffectiveChatsAddonToolCallsPerHour,

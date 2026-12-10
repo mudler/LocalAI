@@ -185,3 +185,26 @@ var _ = Describe("several delegated agents", func() {
 		}
 	})
 })
+
+var _ = Describe("agent runs that wait", func() {
+	It("is a feature level of this host that no manifest field needs", func() {
+		Expect(HostFeatureLevel).To(BeNumerically(">=", AgentRunWaitFeatureLevel))
+		Expect(AgentRunWaitFeatureLevel).To(BeNumerically(">", DelegatedAgentsFeatureLevel))
+	})
+
+	It("writes the limit of an agent only when it has one", func() {
+		none, err := json.Marshal(DelegationAgentRef{ID: "a1", Name: "A"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(none)).NotTo(ContainSubstring("runsAtOnce"))
+		one, err := json.Marshal(DelegationAgentRef{ID: "a1", Name: "A", RunsAtOnce: 3})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(one)).To(ContainSubstring(`"runsAtOnce":3`))
+	})
+
+	It("writes the place of a waiting run", func() {
+		b, err := json.Marshal(AgentRunResult{Delegation: "d", Run: "r", Status: AgentRunWaiting, Place: 2})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(b)).To(ContainSubstring(`"status":"waiting"`))
+		Expect(string(b)).To(ContainSubstring(`"place":2`))
+	})
+})

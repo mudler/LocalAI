@@ -125,6 +125,19 @@ var _ = Describe("the resources of an agent", func() {
 	)
 })
 
+var _ = Describe("the runs at once of an agent", func() {
+	It("is empty or from 1 up", func() {
+		a := agents.Agent{Name: "A", Model: "m"}
+		Expect(agents.Validate(a)).To(Succeed(), "no limit of its own")
+		a.RunsAtOnce = 2
+		Expect(agents.Validate(a)).To(Succeed())
+		a.RunsAtOnce = -1
+		Expect(agents.Validate(a)).To(MatchError(agents.ErrInvalid))
+		a.RunsAtOnce = agents.MaxRunsAtOnce + 1
+		Expect(agents.Validate(a)).To(MatchError(agents.ErrInvalid))
+	})
+})
+
 var _ = Describe("the sandbox profile of an agent", func() {
 	It("is empty or a profile ID", func() {
 		a := agents.Agent{Name: "A", Model: "m", SandboxProfile: "media"}

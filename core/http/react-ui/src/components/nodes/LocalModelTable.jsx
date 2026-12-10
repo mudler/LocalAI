@@ -5,6 +5,7 @@ import Icon from '../Icon'
 import { formatBytes } from './nodeStatus'
 import { uptime } from '../../utils/localHost'
 import { cssVars } from '../../utils/modelLedger'
+import { NO_VALUE, formatRate } from '../../utils/nodeTelemetry'
 
 // The models this host has in memory, one row each. A row here is one backend
 // process, so the columns say what that process costs: its resident memory (the
@@ -45,7 +46,8 @@ function Usage({ percent, label, title, emptyLabel }) {
   )
 }
 
-export default function LocalModelTable({ models, onViewLogs, onStop, stoppingName, sort, onSortChange, now = Date.now() }) {
+// `showRate` adds the tokens per second of each model, a dash for one that has none.
+export default function LocalModelTable({ models, onViewLogs, onStop, stoppingName, sort, onSortChange, now = Date.now(), showRate = false }) {
   const { t } = useTranslation('operate')
   return (
     <div className="dk-table-wrap op-modeltable">
@@ -55,6 +57,7 @@ export default function LocalModelTable({ models, onViewLogs, onStop, stoppingNa
             <SortHead column="model_name" label={t('machine.columns.model')} sort={sort} onSortChange={onSortChange} t={t} />
             <SortHead column="backend" label={t('machine.columns.backend')} sort={sort} onSortChange={onSortChange} className="dk-hide-phone" t={t} />
             <SortHead column="rss_bytes" label={t('machine.columns.memory')} sort={sort} onSortChange={onSortChange} t={t} />
+            {showRate && <SortHead column="tokens_per_second" label="tok/s" sort={sort} onSortChange={onSortChange} t={t} />}
             <SortHead column="cpu_percent" label={t('machine.columns.cpu')} sort={sort} onSortChange={onSortChange} className="dk-hide-phone" t={t} />
             <SortHead column="started_at" label={t('machine.columns.uptime')} sort={sort} onSortChange={onSortChange} className="dk-hide-phone" t={t} />
             <th scope="col" className="dk-table-actions"><span className="dk-sr-only">{t('machine.columns.actions')}</span></th>
@@ -81,6 +84,7 @@ export default function LocalModelTable({ models, onViewLogs, onStop, stoppingNa
                       : t('machine.memoryNone')}
                   />
                 </td>
+                {showRate && <td className="dk-mono" data-testid="local-model-tps">{model.tokens_per_second === null ? NO_VALUE : formatRate(model.tokens_per_second)}</td>}
                 <td className="dk-hide-phone">
                   {/* CPU is a delta between two server readings, so a process
                       seen for the first time has none yet; that is not "no data". */}

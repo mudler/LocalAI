@@ -1,0 +1,11 @@
+/* A Sparkline: one accent colour, the size comes from the place that uses it. */
+
+.spark { display: block; min-width: 0; }
+.spark__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.spark__line { fill: none; stroke: var(--dk-accent-text); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.spark__area { fill: var(--dk-accent-text); opacity: 0.12; stroke: none; }
+.spark__dot { fill: var(--dk-accent-text); }
+.spark--hero { height: calc(var(--sp-10) + var(--sp-2)); margin-top: var(--sp-2); }
+.spark--strip { height: var(--sp-6); margin-top: var(--sp-2); }
+.spark--row { width: calc(var(--sp-8) * 2); height: var(--sp-5); }
+.spark--panel { height: calc(var(--sp-10) + var(--sp-4)); }

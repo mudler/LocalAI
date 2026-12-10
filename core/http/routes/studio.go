@@ -405,6 +405,7 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.PATCH(base+"/:id/pending/:pid", h.EditPending)
 	e.DELETE(base+"/:id/pending/:pid", h.CancelPending)
 	e.POST(base+"/:id/send-now", h.SendNow)
+	e.POST(base+"/:id/stop-waiting", h.StopWaiting)
 	e.POST(base+"/:id/stop", h.Stop)
 	e.GET(base+"/:id/goal", h.GetGoal)
 	e.PUT(base+"/:id/goal", h.PutGoal)

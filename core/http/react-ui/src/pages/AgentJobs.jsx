@@ -13,7 +13,7 @@ import { ProjectChip } from '../components/projects/ProjectChip'
 import { filterByProject, projectOfTrigger, projectsWithTriggers } from '../utils/triggerProjects'
 import { browserZone } from '../utils/chatTrigger'
 import {
-  failingTasks, groupByDay, jobDurationMs, jobOfRun, jobsOf, statusCounts, weekSummary,
+  failingTasks, groupByDay, jobDurationMs, jobOfRun, jobsOf, statusCounts, waitSentence, weekSummary,
 } from '../utils/agentJobs'
 import { formatDuration } from '../utils/agentRuns'
 import ChatDeleteConfirm from '../components/ChatDeleteConfirm'
@@ -449,7 +449,7 @@ export default function AgentJobs() {
 // started it, and the way into the chat it started.
 function JobDetail({ job, t, task, icons }) {
   const failed = job.status === 'failed'
-  const why = job.reason || job.error
+  const why = job.reason || job.error || waitSentence(t, job.waiting)
   return (
     <div className={`aj-detail${failed ? ' aj-detail--failed' : ''}`} data-testid="job-detail">
       {why ? (

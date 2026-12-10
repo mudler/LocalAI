@@ -319,5 +319,25 @@
       "another": "Añadir otro worker",
       "done": "Listo"
     }
+  },
+  "telemetry": {
+    "label": "Lecturas en vivo",
+    "throughput": "Rendimiento",
+    "powerDraw": "Consumo eléctrico",
+    "power": "Potencia",
+    "generated": "generados",
+    "ownReading": "Lectura propia del worker",
+    "ownReadingHost": "Lectura propia de esta máquina",
+    "prompt": "Prompt {{value}} tok/s",
+    "firstToken": "primer token p50 {{value}} s",
+    "wattsPerTps": "{{value}} W por tok/s",
+    "energy": "{{value}} Wh por 1k tokens, derivado",
+    "reporting": "{{reporting}} de {{total}} informan",
+    "lastHour": "Última hora",
+    "lastHourTps": "Tokens generados por segundo",
+    "graphAlt": "Última hora de tokens generados por segundo, de {{min}} a {{max}}",
+    "hot": "Caliente",
+    "nearlyFull": "Casi llena",
+    "notReported": "Sin dato"
   }
 }

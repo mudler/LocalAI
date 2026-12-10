@@ -204,6 +204,10 @@ type RuntimeSettings struct {
 	// default 4). Read at each start.
 	ChatsAddonRunsPerHour *int `json:"chats_addon_runs_per_hour,omitempty"`
 	ChatsAddonRunsAtOnce  *int `json:"chats_addon_runs_at_once,omitempty"`
+	// The most runs of saved agents that may go at once on the whole server,
+	// from chats, triggers and add-ons (1 to 1000, default 32). An agent's own
+	// limit cannot be higher. Read at each start.
+	ChatsAgentRunsAtOnce *int `json:"chats_agent_runs_at_once,omitempty"`
 	// The tools that one person's delegation to an add-on may call directly
 	// in an hour (1 to 10000, default 600) and at once (1 to 32, default 4).
 	// Read at each call.

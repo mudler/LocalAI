@@ -319,5 +319,25 @@
       "another": "Başka bir worker ekle",
       "done": "Bitti"
     }
+  },
+  "telemetry": {
+    "label": "Canlı ölçümler",
+    "throughput": "Verim",
+    "powerDraw": "Güç tüketimi",
+    "power": "Güç",
+    "generated": "üretilen",
+    "ownReading": "İşçinin kendi ölçümü",
+    "ownReadingHost": "Bu makinenin kendi ölçümü",
+    "prompt": "İstem {{value}} tok/s",
+    "firstToken": "ilk token p50 {{value}} sn",
+    "wattsPerTps": "tok/s başına {{value}} W",
+    "energy": "1k token başına {{value}} Wh, türetilmiş",
+    "reporting": "{{total}} içinden {{reporting}} bildiriyor",
+    "lastHour": "Son bir saat",
+    "lastHourTps": "Saniyede üretilen token",
+    "graphAlt": "Son bir saatte saniyede üretilen token, {{min}} ile {{max}} arası",
+    "hot": "Sıcak",
+    "nearlyFull": "Neredeyse dolu",
+    "notReported": "Bildirilmedi"
   }
 }

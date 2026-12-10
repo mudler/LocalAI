@@ -147,6 +147,8 @@ export async function mockReadModel(page, upgrades = {}, answer = (route, body) 
 //   nodes        the cluster API's list
 //   resources    GET /api/resources (null answers 503)
 //   loaded       GET /system loaded_models
+//   telemetry    the optional telemetry object of GET /api/resources
+//   localHistory GET /api/resources/history, the answer of the local last-hour history (404 when null)
 //   upgrades     the read model of GET /api/backends/updates, built from the map of a backend with a newer build
 //   operations   GET /api/operations
 //   history      GET /api/operations/history
@@ -162,6 +164,8 @@ export async function mockOperate(page, {
   nodes = NODES,
   resources = gpuHost(),
   loaded = LOADED,
+  telemetry = null,
+  localHistory = null,
   upgrades = {},
   operations = [],
   history = [],
@@ -184,9 +188,10 @@ export async function mockOperate(page, {
     ? answer(route, nodes)
     : route.fulfill({ status: 404, json: { message: 'Not Found' } })))
   await page.route('**/api/resources', route => (resources
-    ? answer(route, resources)
+    ? answer(route, telemetry ? { ...resources, telemetry } : resources)
     : answer(route, { error: 'resource monitor disabled' }, 503)))
   await page.route('**/system', route => answer(route, { backends: [], loaded_models: loaded }))
+  await page.route('**/api/resources/history*', route => (localHistory ? answer(route, localHistory) : answer(route, { error: 'no history' }, 404)))
   // The shell's UpdatesProvider reads the read model, not the old map: build
   // it from `upgrades` so a spec keeps saying "this backend has an update".
   await mockReadModel(page, upgrades, answer)

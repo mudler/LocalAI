@@ -5,6 +5,10 @@ import HostOverview from './HostOverview'
 import LocalRunningModels from './LocalRunningModels'
 import { useLocalMachine } from '../../hooks/useLocalMachine'
 import { hostAsNode } from '../../utils/localHost'
+import { fleetReports, hasTelemetry, readTelemetry } from '../../utils/nodeTelemetry'
+import { memoryOf } from '../../utils/swarm'
+import { useTelemetryHistory } from '../../hooks/useTelemetryHistory'
+import TelemetryTiles from '../swarm/TelemetryTiles'
 import { summarizeFleet } from '../../utils/nodeFleet'
 import Icon from '../Icon'
 import '../../pages/operate.css'
@@ -24,6 +28,13 @@ export default function LocalMachineView({ addToast, scaleOut, extra }) {
     return summarizeFleet(node ? [node] : [])
   }, [machine.resources])
 
+  // The same readings as a worker page, from this server: the optional
+  // telemetry of GET /api/resources and the last hour of it. A server that reports none shows no tiles.
+  const reading = useMemo(() => readTelemetry(machine.resources), [machine.resources])
+  const history = useTelemetryHistory('local', { enabled: hasTelemetry(reading) })
+  const fleet = useMemo(() => fleetReports([{ telemetry: machine.resources?.telemetry }]), [machine.resources])
+  const memory = useMemo(() => memoryOf(hostAsNode(machine.resources) || {}), [machine.resources])
+
   return (
     <div className="page op-page op-machine" data-testid="local-machine">
       <header className="op-machine__head">
@@ -41,8 +52,9 @@ export default function LocalMachineView({ addToast, scaleOut, extra }) {
         </button>
       </header>
       {showScaleOut && scaleOut}
+      <TelemetryTiles reading={reading} memory={memory} history={history} fleet={fleet} host />
       <HostOverview summary={summary} models={machine.rows} ramTotal={machine.resources?.ram?.total} resources={machine.resources} />
-      <LocalRunningModels machine={machine} addToast={addToast} />
+      <LocalRunningModels machine={machine} addToast={addToast} showRate={fleet.tps} />
       {extra}
     </div>
   )

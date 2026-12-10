@@ -38,6 +38,8 @@ type jsonStore struct {
 	mu    sync.Mutex
 	dir   string // empty: memory only
 	chats map[string]*chatSlot
+	// claimMu makes the count of the claims and a limited claim one step.
+	claimMu sync.Mutex
 }
 
 // chatSlot is one chat with its lock. gone is set, under the lock, when the
@@ -62,6 +64,9 @@ type chatState struct {
 	RunSince    time.Time          `json:"run_since,omitempty"`
 	RunBeat     time.Time          `json:"run_beat,omitempty"`
 	Last        TurnStatus         `json:"last,omitempty"`
+	// The place of the chat in the line of an agent at its limit (JoinWaitLine).
+	WaitAgent string    `json:"wait_agent,omitempty"`
+	WaitSince time.Time `json:"wait_since,omitempty"`
 	// The resume fields of an interrupted turn (see TurnInfo).
 	ResumeAttempts  int       `json:"resume_attempts,omitempty"`
 	InterruptedAt   time.Time `json:"interrupted_at,omitempty"`
@@ -1125,12 +1130,14 @@ func (s *jsonStore) ClaimTurn(_ context.Context, principal, id, runID string) er
 	next := c.chatState
 	next.Run, next.RunSince = runID, time.Now().UTC()
 	next.RunBeat = next.RunSince
+	next.WaitAgent, next.WaitSince = "", time.Time{}
 	// A new turn starts the count of resumes again.
 	next.ResumeAttempts, next.InterruptedAt, next.ResumeNotBefore = 0, time.Time{}, time.Time{}
 	if err := s.save(&next); err != nil {
 		return err
 	}
 	c.Run, c.RunSince, c.RunBeat = next.Run, next.RunSince, next.RunBeat
+	c.WaitAgent, c.WaitSince = next.WaitAgent, next.WaitSince
 	c.ResumeAttempts, c.InterruptedAt, c.ResumeNotBefore = next.ResumeAttempts, next.InterruptedAt, next.ResumeNotBefore
 	return nil
 }
@@ -1142,6 +1149,119 @@ func (c *chatState) markInterrupted(now time.Time, delay time.Duration) {
 	if delay >= 0 {
 		c.ResumeNotBefore = now.Add(delay)
 	}
+}
+
+// runCounts counts the claimed turns of agent and of all saved agents.
+func (s *jsonStore) runCounts(agent string) RunCount {
+	var c RunCount
+	for _, slot := range s.slots() {
+		slot.mu.Lock()
+		if !slot.gone && slot.Run != "" && slot.Rec.AgentID != "" && slot.Rec.Kind != session.KindSubAgent {
+			c.Server++
+			if slot.Rec.AgentID == agent {
+				c.Agent++
+			}
+		}
+		slot.mu.Unlock()
+	}
+	return c
+}
+
+func (s *jsonStore) RunsOf(_ context.Context, agent string) (RunCount, error) {
+	return s.runCounts(agent), nil
+}
+
+func (s *jsonStore) ClaimTurnFor(ctx context.Context, principal, id, runID string, l RunLimits) error {
+	if l.Agent == "" || (l.AgentAtOnce <= 0 && l.ServerAtOnce <= 0) {
+		return s.ClaimTurn(ctx, principal, id, runID)
+	}
+	// One limited claim at a time, so the count and the claim are one step.
+	s.claimMu.Lock()
+	defer s.claimMu.Unlock()
+	c, unlock, err := s.get(principal, id)
+	if err != nil {
+		return err
+	}
+	sub, claimed := c.Rec.Kind == session.KindSubAgent, c.Run != ""
+	unlock()
+	if claimed {
+		return ErrTurnRunning
+	}
+	if !sub {
+		n := s.runCounts(l.Agent)
+		if (l.AgentAtOnce > 0 && n.Agent >= l.AgentAtOnce) || (l.ServerAtOnce > 0 && n.Server >= l.ServerAtOnce) {
+			return ErrAgentBusy
+		}
+	}
+	if err := s.ClaimTurn(ctx, principal, id, runID); err != nil {
+		return err
+	}
+	return s.LeaveWaitLine(ctx, principal, id)
+}
+
+func (s *jsonStore) JoinWaitLine(_ context.Context, principal, id, agent string, max int, timeout time.Duration) (Waiter, error) {
+	s.claimMu.Lock()
+	defer s.claimMu.Unlock()
+	if c, unlock, err := s.get(principal, id); err != nil {
+		return Waiter{}, err
+	} else {
+		in, since := c.WaitAgent == agent, c.WaitSince
+		unlock()
+		if in && (timeout <= 0 || time.Since(since) < timeout) {
+			return Waiter{Principal: principal, ChatID: id, Agent: agent, Since: since}, nil
+		}
+	}
+	others := 0
+	for _, w := range s.waiters(agent) {
+		if w.ChatID != id && (timeout <= 0 || time.Since(w.Since) < timeout) {
+			others++
+		}
+	}
+	if max > 0 && others >= max {
+		return Waiter{}, ErrWaitLineFull
+	}
+	now := time.Now().UTC()
+	if err := s.set(principal, id, func(next *chatState) { next.WaitAgent, next.WaitSince = agent, now }); err != nil {
+		return Waiter{}, err
+	}
+	return Waiter{Principal: principal, ChatID: id, Agent: agent, Since: now}, nil
+}
+
+func (s *jsonStore) LeaveWaitLine(_ context.Context, principal, id string) error {
+	c, unlock, err := s.get(principal, id)
+	if err != nil {
+		return err
+	}
+	in := c.WaitAgent != ""
+	unlock()
+	if !in {
+		return nil
+	}
+	return s.set(principal, id, func(next *chatState) { next.WaitAgent, next.WaitSince = "", time.Time{} })
+}
+
+// waiters lists the chats in the line of agent, or of every agent when it is
+// empty, the oldest first.
+func (s *jsonStore) waiters(agent string) []Waiter {
+	var out []Waiter
+	for _, slot := range s.slots() {
+		slot.mu.Lock()
+		if !slot.gone && slot.WaitAgent != "" && (agent == "" || slot.WaitAgent == agent) {
+			out = append(out, Waiter{Principal: slot.Rec.Principal, ChatID: slot.Rec.ID, Agent: slot.WaitAgent, Since: slot.WaitSince})
+		}
+		slot.mu.Unlock()
+	}
+	sort.Slice(out, func(i, k int) bool {
+		if !out[i].Since.Equal(out[k].Since) {
+			return out[i].Since.Before(out[k].Since)
+		}
+		return out[i].ChatID < out[k].ChatID
+	})
+	return out
+}
+
+func (s *jsonStore) WaitLine(_ context.Context, agent string) ([]Waiter, error) {
+	return s.waiters(agent), nil
 }
 
 func (s *jsonStore) ClaimResume(_ context.Context, principal, id, runID string) error {

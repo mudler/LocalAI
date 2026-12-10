@@ -418,6 +418,18 @@ var _ = Describe("Settings endpoints", func() {
 		Expect(string(raw)).To(ContainSubstring(`"chats_addon_runs_per_hour": 600`))
 	})
 
+	It("checks and saves the server limit of the agent runs", func() {
+		cfg := app.ApplicationConfig()
+		Expect(cfg.EffectiveChatsAgentRunsAtOnce()).To(Equal(config.DefaultChatsAgentRunsAtOnce))
+		for _, body := range []string{`{"chats_agent_runs_at_once":0}`, `{"chats_agent_runs_at_once":1001}`} {
+			rec := post(body)
+			Expect(rec.Code).To(Equal(http.StatusBadRequest), body)
+			Expect(rec.Body.String()).To(ContainSubstring("Invalid chats_agent_runs_at_once"), body)
+		}
+		Expect(post(`{"chats_agent_runs_at_once":12}`).Code).To(Equal(http.StatusOK))
+		Expect(cfg.EffectiveChatsAgentRunsAtOnce()).To(Equal(12))
+	})
+
 	It("errors when DynamicConfigsDir is unset", func() {
 		app.ApplicationConfig().DynamicConfigsDir = ""
 		rec := post(`{}`)

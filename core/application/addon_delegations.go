@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
@@ -240,7 +241,15 @@ func (r addonAgentRunner) Start(ctx context.Context, owner string, in hostops.Ag
 		return "", err
 	}
 	id, err := svc.StartAddonRun(ctx, owner, studio.AddonRunInput{Delegation: in.Delegation, AddonID: in.AddonID,
-		AgentID: in.AgentID, Input: in.Input, Data: in.Data})
+		AgentID: in.AgentID, Input: in.Input, Data: in.Data, Wait: in.Wait})
+	if busy := (*studio.AgentBusyError)(nil); errors.As(err, &busy) {
+		// An add-on that does not take a run that waits is told at once, in
+		// plain words that name the agent.
+		return "", hostops.Refusal(busy.Text)
+	}
+	if errors.Is(err, studio.ErrAgentQueueFull) {
+		return "", hostops.Refusal(strings.TrimPrefix(err.Error(), studio.ErrAgentQueueFull.Error()+": "))
+	}
 	switch {
 	case errors.Is(err, studio.ErrAddonRunAgentGone):
 		return "", hostops.ErrAgentGone
@@ -261,7 +270,22 @@ func (r addonAgentRunner) State(ctx context.Context, owner, delegation, run stri
 	if errors.Is(err, studio.ErrAddonRunNotFound) {
 		return hostops.AgentRunState{}, hostops.ErrRunNotFound
 	}
-	return hostops.AgentRunState{AgentID: st.AgentID, Running: st.Running, Status: st.Status, Reply: st.Reply, Reason: st.Reason}, err
+	return hostops.AgentRunState{AgentID: st.AgentID, Running: st.Running, Status: st.Status, Reply: st.Reply, Reason: st.Reason,
+		Waiting: st.Waiting, Place: st.Place}, err
+}
+
+// AgentRunsAtOnce is the limit of runs at once that the owner set on the
+// agent, zero when it has none.
+func (r addonAgentRunner) AgentRunsAtOnce(ctx context.Context, owner, agentID string) (int, error) {
+	svc, err := r.svc()
+	if err != nil {
+		return 0, err
+	}
+	ag, err := svc.Agent(ctx, owner, agentID)
+	if err != nil {
+		return 0, nil
+	}
+	return ag.RunsAtOnce, nil
 }
 
 func (r addonAgentRunner) Going(ctx context.Context, owner, delegation string) (int, error) {
@@ -389,7 +413,7 @@ func (a *Application) addonFacts(ctx context.Context, addonID string) (hostops.A
 		if app.ID != addonID || !app.Enabled {
 			continue
 		}
-		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs()}
+		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs(), FeatureLevel: app.FeatureLevel}
 		if app.UI != nil {
 			facts.Pages = app.UI.Pages
 		}

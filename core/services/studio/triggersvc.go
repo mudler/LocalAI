@@ -532,7 +532,8 @@ func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run trigger
 	h.sup[rec.ID] = struct{}{}
 	h.wg.Add(1) // the supervisor, which calls Done when it ends
 	h.mu.Unlock()
-	if _, err := h.svc.SendBackground(ctx, owner, rec.ID, text, nil); err != nil {
+	res, err := h.svc.SendBackground(ctx, owner, rec.ID, text, nil)
+	if err != nil {
 		cancel()
 		h.mu.Lock()
 		delete(h.sup, rec.ID)
@@ -541,7 +542,7 @@ func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run trigger
 		return "", err
 	}
 	started = true
-	go h.supervise(run, t, rec.ID, events, cancel)
+	go h.supervise(run, t, rec.ID, events, cancel, res.Waiting)
 	return rec.ID, nil
 }
 
@@ -943,7 +944,7 @@ func (h *Triggers) pauseOnFailures(ctx context.Context, t triggers.Trigger) {
 // supervise waits for the end of the run's turn and reports it. It also
 // enforces the time limit. It leaves a run alone when the host closes: the next
 // leader finishes it.
-func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string, events <-chan session.Event, cancel func()) {
+func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string, events <-chan session.Event, cancel func(), waiting bool) {
 	defer h.wg.Done()
 	defer cancel()
 	defer func() {
@@ -953,6 +954,21 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 	}()
 	// A run that ended another way leaves no count of its tool calls behind.
 	defer h.svc.toolTally.Delete(chatID)
+	if waiting {
+		// The agent has no free place: the run waits in line. The wait does not
+		// count against the run limit, which starts when the turn does.
+		switch h.svc.awaitLine(t.Owner, chatID, h.done) {
+		case lineAbandoned:
+			return
+		case lineLapsed:
+			h.svc.dropWaiting(t.Owner, chatID)
+			h.finishRun(run, t, chatID, triggers.StatusFailed, waitedOutText(), 0, false)
+			return
+		case lineStopped:
+			h.finishRun(run, t, chatID, triggers.StatusDone, reasonUserStop, 0, false)
+			return
+		}
+	}
 	runLimit := h.RunLimitOf(t) // read as the run starts: a change applies to the next run
 	end := h.svc.awaitTurn(t.Owner, chatID, events, runLimit, h.done)
 	switch end.How {

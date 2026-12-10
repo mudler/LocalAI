@@ -8,6 +8,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/monitoring"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/pkg/model"
@@ -47,6 +48,13 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 				xlog.Warn("Could not list models loaded on workers", "error", err)
 			}
 		}
+		// The rate of a model on the workers is the sum over its replicas.
+		remoteRate := map[string]float64{}
+		for _, nm := range remote {
+			if nm.State == "loaded" && nm.TokensPerSecond != nil {
+				remoteRate[nm.ModelName] += *nm.TokensPerSecond
+			}
+		}
 		remoteFit := map[string][]byte{}
 		remoteDefaults := map[string][]byte{}
 		for _, nm := range remote {
@@ -65,6 +73,7 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		live := map[int32]struct{}{}
 		for _, m := range loadedModels {
 			entry := schema.SysInfoModel{ID: m.ID}
+			entry.TokensPerSecond = hosttelemetry.Local().ModelTokensPerSecond(hosttelemetry.LocalID, m.ID)
 			if raw := m.MemoryFit(); len(raw) > 0 {
 				entry.MemoryFit = parseMemoryFit(raw)
 			} else if raw, ok := remoteFit[m.ID]; ok {
@@ -111,6 +120,9 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 				}
 				seen[nm.ModelName] = struct{}{}
 				entry := schema.SysInfoModel{ID: nm.ModelName}
+				if rate, ok := remoteRate[nm.ModelName]; ok {
+					entry.TokensPerSecond = &rate
+				}
 				if raw, ok := remoteFit[nm.ModelName]; ok {
 					entry.MemoryFit = parseMemoryFit(raw)
 				}

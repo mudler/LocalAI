@@ -319,5 +319,25 @@
       "another": "添加另一个工作节点",
       "done": "完成"
     }
+  },
+  "telemetry": {
+    "label": "实时读数",
+    "throughput": "吞吐量",
+    "powerDraw": "功耗",
+    "power": "功率",
+    "generated": "生成",
+    "ownReading": "工作节点自身读数",
+    "ownReadingHost": "本机自身读数",
+    "prompt": "提示词 {{value}} tok/s",
+    "firstToken": "首个 token p50 {{value}} 秒",
+    "wattsPerTps": "每 tok/s {{value}} W",
+    "energy": "每 1k token {{value}} Wh（推算）",
+    "reporting": "{{total}} 个中有 {{reporting}} 个上报",
+    "lastHour": "最近一小时",
+    "lastHourTps": "每秒生成的 token 数",
+    "graphAlt": "最近一小时每秒生成的 token 数，范围 {{min}} 到 {{max}}",
+    "hot": "过热",
+    "nearlyFull": "接近占满",
+    "notReported": "未上报"
   }
 }

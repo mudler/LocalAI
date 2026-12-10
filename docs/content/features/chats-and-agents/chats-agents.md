@@ -125,6 +125,56 @@ Agents need the `agents` feature, which is off by default for a user (see
 [Chats permissions]({{% relref "/administration/chats-deployment#permissions" %}})). They have no administration
 tools, as they are your own settings.
 
+### Runs at once
+
+An agent can limit how many of its runs go at the same time. In the agent
+editor, open **Runs** and choose **At most** and a number, or leave **No extra
+limit**. The limit counts every run of the agent: chats, trigger runs and runs
+that an add-on starts. It is optional, and you may set it from 1 up to the
+server limit.
+
+The server has a limit of its own, **Agent runs at once** in Settings (default
+32, 1 to 1000), that counts every agent run of every person. A run starts only
+when both the agent and the server have a free place; the lower number decides.
+**Add-on agent runs at once** is a third, separate cap: it counts the runs of
+one add-on for one person, and it stays an immediate refusal.
+
+A run that finds no free place **waits in line**. The chat shows
+*Waiting: 2 of 2 runs of this agent are active. Yours starts when one ends.*,
+its place and since when, and a **Stop waiting** button. The message is kept and
+starts by itself, oldest first. The line has rules:
+
+- At most 10 runs wait for one agent. A new run over that is refused with a
+  plain message that names the agent (`429`, `agent_queue_full`).
+- A run that waits 30 minutes gives up. Its message is kept. A trigger run ends
+  as failed, with the reason.
+- A run that waits counts against the hourly limit of an add-on when it starts,
+  not when it is asked for.
+- Sub-agent chats are never counted or refused, so a parent cannot wait for its
+  own child. Goal continuation, commands, edits and resume of a chat that
+  already ran are not limited.
+
+An add-on that declares feature level 28 sees a waiting run as `waiting` with a
+place (see [host operations]({{% relref "/addons/contract-reference/host-operations" %}})).
+An add-on that does not declare it gets the refusal at once, as before, with a
+text that names the agent. The add-on setup shows the limit of each agent, read
+only, with a link to the agent, where it is changed.
+
+On the API, `runs_at_once` is a field of the agent: `PUT` keeps it when the body
+leaves it out, `0` clears it, and a number above the server limit is `400`. A
+send that has to wait answers `waiting: true`, `GET /api/chats/{id}` has a
+`waiting` object (`place`, `since`, `going`, `limit`, `scope`), and
+`POST /api/chats/{id}/stop-waiting` leaves the line.
+
+**With several frontends**, the count and the line are shared. The count is the
+set of claimed turns in the database, taken by one atomic claim, so two
+frontends cannot both take the last place. The line is two columns on the chat
+row, and its timeout is read from the stored time, so no frontend holds line
+state. Any frontend starts the oldest waiter when a turn ends or on its next
+reaper tick. A waiter promoted this way starts on the frontend that saw the free
+place, not on a chat worker. With JSON storage there is one process and the same
+rules hold inside it.
+
 ### Memory of an agent
 
 The optional field `memory` chooses the notes of an agent: `mine_and_own` (reads your notes
@@ -1298,6 +1348,7 @@ behaves with several frontends:
 | State | Mode | How |
 |---|---|---|
 | Agents, triggers, runs, notifications, push subscriptions | Shared | Rows in the database. Any frontend reads and writes them. |
+| Runs at once of an agent, the server limit and the line of waiting runs | Shared | Claimed turns and two columns of the chat row, counted and claimed in one transaction (an advisory lock on PostgreSQL). No frontend keeps a count. |
 | What a chat of an agent with a folder may reach | Stateless | The folder and its mode are columns of the agent's row. The frontend or chat worker that runs a turn, a trigger run, a connector reply or an add-on call reads them, and the folder, from the stores each time. Nothing is cached, so an edit applies on every frontend from the next turn. |
 | Which frontend runs the triggers | Single runner | The frontend that holds the advisory lock (`KeyChatsTriggers`) runs the Runner. When it stops, another takes the lock. |
 | A due time or a file version | Shared | One unique row for each trigger and due key. Two frontends cannot start the same run. |

@@ -27,6 +27,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/pkg/enginesettings/builtin"
 	"github.com/mudler/LocalAI/pkg/model"
@@ -1975,6 +1976,12 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			response["disk"] = diskInfo
 		}
 
+		// The live throughput, latency, power and GPU reading of this machine.
+		// Left out when no field has a value: a dash on the page, not a zero.
+		if t := hosttelemetry.Local().Telemetry(hosttelemetry.LocalID); t != nil {
+			response["telemetry"] = t
+		}
+
 		// An additional field, never a rewrite of the local aggregate above:
 		// the resource monitor reports this controller's genuine own usage, and
 		// only the model-sizing surfaces read the cluster block.
@@ -1984,6 +1991,10 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 		return c.JSON(200, response)
 	}, adminMiddleware)
+
+	// The history behind the telemetry of /api/resources: the same shape as
+	// GET /api/nodes/:id/history, for the machine that runs this server.
+	app.GET("/api/resources/history", localai.ResourcesHistoryEndpoint(), adminMiddleware)
 
 	if !appConfig.DisableRuntimeSettings {
 		// Settings API

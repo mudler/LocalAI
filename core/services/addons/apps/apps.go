@@ -309,6 +309,10 @@ type App struct {
 	// delegate to the add-on; the list says that it asks, never that it holds
 	// a grant.
 	Delegable []string `json:"delegable,omitempty" example:"connector.notify,model.chat"`
+	// FeatureLevel is the feature level the verified manifest declares (1 when
+	// it sets none). The host reads it to decide what it may tell the add-on,
+	// for example an agent run that waits; it is not part of the apps API.
+	FeatureLevel uint64 `json:"-"`
 	// SeveralAgents says that the add-on asks for agent.run or tool.call and
 	// declares contract.DelegatedAgentsFeatureLevel, so a person may delegate
 	// more than one agent to it.
@@ -518,6 +522,7 @@ func build(s Snapshot, admin bool) App {
 		}
 	}
 	usesAgents := slices.Contains(a.Delegable, contract.AgentRunOp) || slices.Contains(a.Delegable, contract.ToolCallOp)
+	a.FeatureLevel = m.RequiredFeatureLevel()
 	a.SeveralAgents = usesAgents && m.RequiredFeatureLevel() >= contract.DelegatedAgentsFeatureLevel
 	if d := m.Capabilities.Delegation; d != nil {
 		a.Delegation = d.Clone()

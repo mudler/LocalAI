@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/LocalAI/pkg/utils"
 	"github.com/mudler/LocalAI/pkg/vrambudget"
@@ -239,13 +240,16 @@ var (
 // gRPC Address (each replica is a separate worker process on its own port),
 // and its own InFlight counter.
 type NodeModel struct {
-	ID                   string     `gorm:"primaryKey;size:36" json:"id"`
-	NodeID               string     `gorm:"index;size:36" json:"node_id"`
-	ModelName            string     `gorm:"index;size:255" json:"model_name"`
-	ReplicaIndex         int        `gorm:"column:replica_index;default:0;index" json:"replica_index"`
-	Address              string     `gorm:"size:255" json:"address"`           // gRPC address for this replica's backend process
-	State                string     `gorm:"size:32;default:idle" json:"state"` // staging, loading, loaded, unloading, idle
-	InFlight             int        `json:"in_flight"`                         // number of active requests on this replica
+	ID           string `gorm:"primaryKey;size:36" json:"id"`
+	NodeID       string `gorm:"index;size:36" json:"node_id"`
+	ModelName    string `gorm:"index;size:255" json:"model_name"`
+	ReplicaIndex int    `gorm:"column:replica_index;default:0;index" json:"replica_index"`
+	Address      string `gorm:"size:255" json:"address"`           // gRPC address for this replica's backend process
+	State        string `gorm:"size:32;default:idle" json:"state"` // staging, loading, loaded, unloading, idle
+	InFlight     int    `json:"in_flight"`                         // number of active requests on this replica
+	// TokensPerSecond is the generation rate of the model on this node over
+	// the last 10 s. It is not stored. Absent when the model did not generate.
+	TokensPerSecond      *float64   `gorm:"-" json:"tokens_per_second,omitempty"`
 	LastUsed             time.Time  `json:"last_used"`
 	LoadingBy            string     `gorm:"size:36" json:"loading_by,omitempty"`    // frontend ID that triggered loading
 	BackendType          string     `gorm:"size:128" json:"backend_type,omitempty"` // e.g. "llama-cpp"; used by reconciler to replicate loads
@@ -438,6 +442,9 @@ type NodeWithExtras struct {
 	// first: VRAM use on a node with a GPU, CPU use otherwise. It lives in
 	// memory only and is absent for a worker that has not reported yet.
 	LoadHistory []float64 `json:"load_history,omitempty"`
+	// Telemetry is the live throughput, latency and GPU reading of the node.
+	// Absent when nothing is known. It lives in memory of this frontend only.
+	Telemetry *hosttelemetry.Telemetry `json:"telemetry,omitempty"`
 	// RouteState says, for each route of the node (the heartbeat, NATS, the
 	// tunnel), if it is live: what the health monitor judges the node by. The
 	// registry does not fill it; the node endpoints do, in distributed mode.
@@ -642,6 +649,12 @@ type NodeRegistry struct {
 
 	// loadHist feeds NodeWithExtras.LoadHistory.
 	loadHist loadHistory
+
+	// telemetry keeps the throughput, latency and GPU readings of each node
+	// and their short history. It lives in memory of this frontend only. See
+	// Telemetry.
+	telemetryOnce sync.Once
+	telemetryHub  *hosttelemetry.Hub
 
 	// drainTimeout is the default deadline of a drain that names none. Zero
 	// means DefaultDrainTimeout. See drain.go.
@@ -1296,6 +1309,7 @@ func (r *NodeRegistry) Deregister(ctx context.Context, nodeID string) error {
 	// first beat immediately.
 	r.forgetHeartbeatCheckpoint(nodeID)
 	r.loadHist.forget(nodeID)
+	r.Telemetry().Forget(nodeID)
 	return nil
 }
 
@@ -1458,6 +1472,18 @@ type HeartbeatUpdate struct {
 	TunnelTransport string `json:"tunnel_transport,omitempty"`
 	TunnelPath      string `json:"tunnel_path,omitempty"`
 	TunnelLimited   bool   `json:"tunnel_limited,omitempty"`
+
+	// Optional GPU readings of the worker. A worker that has no reading, or an
+	// older worker, sends none of them. They are kept in memory for the nodes
+	// API and are never written to the database.
+	GPUUtilizationPercent *float64 `json:"gpu_utilization_percent,omitempty"`
+	PowerWatts            *float64 `json:"power_watts,omitempty"`
+	GPUTemperatureC       *float64 `json:"gpu_temperature_c,omitempty"`
+}
+
+// HasGPUTelemetry reports whether the beat carries any GPU reading.
+func (u HeartbeatUpdate) HasGPUTelemetry() bool {
+	return u.GPUUtilizationPercent != nil || u.PowerWatts != nil || u.GPUTemperatureC != nil
 }
 
 // RouteReport returns the route report of a heartbeat, and false when the
@@ -1488,12 +1514,19 @@ func clampCPUUsage(usage float64) float64 {
 // Heartbeat updates the heartbeat timestamp and status for a node.
 // Nodes in "pending" or "offline" status stay in their current status —
 // they must be approved or re-register respectively.
-func (r *NodeRegistry) Heartbeat(ctx context.Context, nodeID string, update *HeartbeatUpdate) error {
+func (r *NodeRegistry) Heartbeat(ctx context.Context, nodeID string, update *HeartbeatUpdate) (err error) {
 	db := r.db.WithContext(ctx)
 
 	// Sampled before the checkpoint decision: a beat the database skips still
 	// carries a reading.
-	r.recordLoad(ctx, nodeID, update)
+	vramUsed := r.recordLoad(ctx, nodeID, update)
+	// Telemetry is kept only for a beat of a known node, so that a beat for an
+	// unknown ID cannot grow the in-memory state.
+	defer func() {
+		if err == nil {
+			r.recordTelemetry(nodeID, update, vramUsed)
+		}
+	}()
 
 	// Decided BEFORE the updates map is built, because building that map costs
 	// a SELECT for the node's VRAM budget ceiling, and a beat the database does
@@ -1673,6 +1706,7 @@ func (r *NodeRegistry) GetWithExtras(ctx context.Context, nodeID string) (*NodeW
 		InFlightCount:   inFlight.Total,
 		Labels:          labels,
 		LoadHistory:     r.loadHist.snapshot(nodeID),
+		Telemetry:       r.Telemetry().Telemetry(nodeID),
 		LeavingReplicas: leavingReplicas(node.Status, int(modelCount)),
 		MemoryEviction:  r.memoryEvictionOf(node),
 	}, nil
@@ -2551,6 +2585,7 @@ func (r *NodeRegistry) GetNodeModels(ctx context.Context, nodeID string) ([]Node
 	if err := r.db.WithContext(ctx).Where("node_id = ?", nodeID).Find(&models).Error; err != nil {
 		return nil, fmt.Errorf("getting models for node %s: %w", nodeID, err)
 	}
+	r.fillModelRates(models)
 	return models, nil
 }
 
@@ -2565,6 +2600,7 @@ func (r *NodeRegistry) ListAllLoadedModels(ctx context.Context) ([]NodeModel, er
 	if err != nil {
 		return nil, fmt.Errorf("listing all loaded models: %w", err)
 	}
+	r.fillModelRates(models)
 	return models, nil
 }
 
@@ -3268,6 +3304,7 @@ func (r *NodeRegistry) ListWithExtras(ctx context.Context) ([]NodeWithExtras, er
 			InFlightCount:   inFlightMap[n.ID],
 			Labels:          labelsMap[n.ID],
 			LoadHistory:     r.loadHist.snapshot(n.ID),
+			Telemetry:       r.Telemetry().Telemetry(n.ID),
 			LeavingReplicas: leavingReplicas(n.Status, countMap[n.ID]),
 			MemoryEviction:  r.memoryEvictionOf(&nodes[i]),
 		}

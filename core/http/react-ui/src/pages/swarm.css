@@ -375,3 +375,9 @@
 .placement-tabs .dk-tab { text-decoration: none; }
 .placement-tabs .dk-tab[aria-current="page"] { color: var(--dk-text); }
 .placement-tabs .dk-tab[aria-current="page"]::after { transform: scaleX(1); }
+
+/* Worker page: resources and the drain preview side by side. */
+.wk-two { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
+.wk-two > .sw-disclose { min-width: 0; }
+.wk-two > .sw-vitals { padding: var(--sp-4); gap: var(--sp-4); }
+@media (max-width: 1100px) { .wk-two { grid-template-columns: minmax(0, 1fr); } }

@@ -46,3 +46,22 @@ func AddonRunStartGraceForTest(d time.Duration) func() {
 	addonRunStartGrace.set(d)
 	return func() { addonRunStartGrace.set(old) }
 }
+
+// AgentWaitTimeoutForTest sets how long a run waits for a free place of its
+// agent. It returns the undo.
+func AgentWaitTimeoutForTest(d time.Duration) func() {
+	old := agentWaitTimeout.get()
+	agentWaitTimeout.set(d)
+	return func() { agentWaitTimeout.set(old) }
+}
+
+// WaitingRunsMaxForTest sets how many runs may wait for one agent. It returns
+// the undo.
+func WaitingRunsMaxForTest(n int) func() {
+	old := waitingRunsMax.get()
+	waitingRunsMax.set(time.Duration(n))
+	return func() { waitingRunsMax.set(old) }
+}
+
+// WithNoWaitForTest marks ctx as a caller that does not take a run that waits.
+func WithNoWaitForTest(ctx context.Context) context.Context { return withNoWait(ctx) }

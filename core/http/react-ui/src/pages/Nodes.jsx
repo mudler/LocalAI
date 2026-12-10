@@ -4,9 +4,11 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { nodesApi, settingsApi } from '../utils/api'
 import { DRAINABLE_STATUSES, paginateNodes, runBounded, sortNodes } from '../utils/nodeFleet'
-import { DISTRIBUTED_COMMAND, attentionOf, memoryOf, updateTargets, updateTargetsForNode } from '../utils/swarm'
+import { DISTRIBUTED_COMMAND, attentionOf, isDown, memoryOf, updateTargets, updateTargetsForNode } from '../utils/swarm'
 import { chipCounts, isSplit, matchesChip, matchesQuery, rosterSummary, splitAsRow } from '../utils/workerRoster'
 import { useNodeList, usePhone, useReplicas } from '../hooks/useSwarm'
+import { useFleetHistory } from '../hooks/useTelemetryHistory'
+import { fleetReports, fleetTelemetry, readTelemetry } from '../utils/nodeTelemetry'
 import { useClusterSettings } from '../hooks/useClusterSettings'
 import { useSplitManagement } from '../hooks/useSplitManagement'
 import { useAuth } from '../context/AuthContext'
@@ -52,7 +54,7 @@ export default function Nodes() {
   const { t } = useTranslation('swarm')
   const { t: tc } = useTranslation('cluster')
   const summary = useOperateSummary()
-  const { nodes, status: loadStatus, refetch } = useNodeList()
+  const { nodes, aggregates, status: loadStatus, refetch } = useNodeList()
   const replicas = useReplicas()
   const cluster = useClusterSettings({ enabled: loadStatus === 'ready' })
   const m = useSplitManagement({ addToast, nodes: loadStatus === 'ready' ? nodes : undefined, enabled: loadStatus === 'ready' })
@@ -121,6 +123,13 @@ export default function Nodes() {
     return map
   }, [replicas.rows, replicas.state])
   const strip = useMemo(() => rosterSummary(allRows, reasons, modelsByNode), [allRows, reasons, modelsByNode])
+  // The optional readings of the workers: the totals of the strip, which
+  // columns the list draws, and the last hour of every worker that reports a rate.
+  const reports = useMemo(() => fleetReports(nodes, { isDown }), [nodes])
+  const fleet = useMemo(() => fleetTelemetry(nodes, aggregates, { isDown }), [nodes, aggregates])
+  const rateIds = useMemo(() => nodes.filter(node => node.node_type !== 'agent' && readTelemetry(node, { down: isDown(node) }).tps !== null).map(node => node.id), [nodes])
+  const fleetHistory = useFleetHistory(rateIds, { enabled: loadStatus === 'ready' && view === 'list' })
+  const telemetry = useMemo(() => ({ reports, histories: fleetHistory.byNode, now: Date.now() }), [reports, fleetHistory.byNode])
   const runningCount = useMemo(() => {
     if (replicas.state !== 'loaded') return nodes.reduce((sum, node) => sum + (node.model_count || 0), 0)
     return new Set(replicas.rows.filter(row => !row.state || row.state === 'loaded').map(row => row.model_name)).size
@@ -261,6 +270,7 @@ export default function Nodes() {
         rows={replicas.rows.filter(row => row.node_id === inspected.id)}
         reasons={reasons.get(inspected.id)}
         weights={cluster.data}
+        fleet={reports}
         cluster={evictionCluster}
         canEdit={canEdit}
         busy={oneBusy}
@@ -292,7 +302,7 @@ export default function Nodes() {
       action={cta}
       sheet={clusterSheet}
       supporting={<ConnectivitySupporting text={tc('page.supporting', { online: strip.online, total: strip.total })} settings={cluster.data} />}
-      summary={<FleetStrip summary={strip} />}
+      summary={<FleetStrip summary={strip} telemetry={fleet} history={fleetHistory.total} />}
     >
       {loadStatus === 'error' && (
         <Callout tone="error" role="alert" title={t('nodes.stale')} actions={<Button size="sm" icon="refresh" onClick={refetch}>{t('nodes.retry')}</Button>} />
@@ -390,6 +400,7 @@ export default function Nodes() {
                 activeId={inspected?.id}
                 onInspect={inspect}
                 modelsByNode={modelsByNode}
+                telemetry={telemetry}
               />
               <div className="sw-pager">
                 <span>{t('pager.page', { page: pagination.page, total: pagination.totalPages })}</span>

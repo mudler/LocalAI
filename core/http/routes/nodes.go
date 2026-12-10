@@ -75,6 +75,9 @@ func RegisterNodeAdminRoutes(e *echo.Echo, registry *nodes.NodeRegistry, unloade
 	admin := e.Group("/api/nodes", readyMw, adminMw)
 	admin.GET("", localai.ListNodesEndpoint(registry, options...))
 
+	// Cluster totals of the node telemetry (registered before /:id)
+	admin.GET("/summary", localai.NodesSummaryEndpoint(registry))
+
 	// Cluster-wide loaded models (registered before /:id to avoid route conflicts)
 	admin.GET("/models", localai.ListAllNodeModelsEndpoint(registry))
 
@@ -86,6 +89,7 @@ func RegisterNodeAdminRoutes(e *echo.Echo, registry *nodes.NodeRegistry, unloade
 
 	admin.GET("/:id", localai.GetNodeEndpoint(registry, options...))
 	admin.GET("/:id/models", localai.GetNodeModelsEndpoint(registry))
+	admin.GET("/:id/history", localai.NodeHistoryEndpoint(registry))
 	admin.DELETE("/:id", localai.DeregisterNodeEndpoint(registry, unloader, options...))
 	admin.POST("/:id/drain", localai.DrainNodeEndpoint(registry, unloader))
 	admin.POST("/:id/resume", localai.ResumeNodeEndpoint(registry))
