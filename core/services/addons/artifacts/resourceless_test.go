@@ -220,3 +220,40 @@ func (a *Artifacts) liveJobs() int {
 	defer a.mu.Unlock()
 	return len(a.jobs)
 }
+
+var _ = Describe("a repeated request after an add-on upgrade", func() {
+	bg := context.Background()
+
+	It("gets a new artifact of the current generation, not the old one that is never served", func() {
+		for _, request := range []func(*fixture, string) contract.Request{(*fixture).addonRequest, (*fixture).request} {
+			f := newFixture()
+			f.rt.text("h1", "old!")
+			old, err := f.arts.Ingest(bg, f.alice, request(f, "page-1"), out("h1", "r.csv", "text/csv", 4))
+			Expect(err).NotTo(HaveOccurred())
+
+			f.addon.set(func(s *AddonState) { s.Generation = 2 })
+			f.inst.mu.Lock()
+			f.inst.gen = 2
+			f.inst.mu.Unlock()
+			f.rt.text("h1", "new!")
+			upgraded := request(f, "page-1")
+			upgraded.Generation = 2
+			_, err = f.arts.Output(bg, f.alice, upgraded, "h1")
+			Expect(err).To(MatchError(ErrNotFound))
+
+			got, err := f.arts.Ingest(bg, f.alice, upgraded, out("h1", "r.csv", "text/csv", 4))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got.ID).NotTo(Equal(old.ID))
+			Expect(got.Generation).To(Equal(uint64(2)))
+			body, err := f.download(f.alice, got.ID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(body).To(Equal("new!"))
+			desc, err := f.arts.Output(bg, f.alice, upgraded, "h1")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(desc.Handle).To(Equal(got.ID))
+			// The dead record and its bytes are gone, and use no quota.
+			Expect(f.arts.meta.all()).To(HaveLen(1))
+			Expect(f.stagedFiles()).To(HaveLen(1))
+		}
+	})
+})

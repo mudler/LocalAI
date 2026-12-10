@@ -181,6 +181,12 @@ func (a *Artifacts) reserve(actor contract.Actor, request contract.Request, sour
 			continue
 		}
 		if repeat {
+			// An artifact of another generation is never served, so it is
+			// replaced like a failed one.
+			if r.Generation != request.Generation {
+				replace = append(replace, r.ID)
+				continue
+			}
 			if r.State == gateway.ArtifactTransferring || r.State == gateway.ArtifactComplete {
 				return r, true, nil, nil
 			}

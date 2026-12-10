@@ -538,7 +538,10 @@ A read tool that names no resource can return file outputs too, so an
 add-on without resources can give its own page a file. The page reads the artifact ID
 from the result, asks for the status until the state is `complete`, and then downloads
 it. Use the same operation ID for the same file: a repeat returns the same artifact and
-uses no more quota, so a page that is opened again does not fill the person's quota. An
+uses no more quota, so a page that is opened again does not fill the person's quota. The
+host does not look at the bytes again: the same operation ID and output handle return the
+old bytes even when the data changed, so a page that reads a changed file again needs a
+new operation ID. After an upgrade of the add-on the same request makes a new artifact. An
 older LocalAI denies such a read as a whole. The host also denies it, with the whole
 result, when:
 
@@ -634,8 +637,8 @@ refused.
 
 Quotas are enforced under one lock when the artifact is reserved, so concurrent requests
 cannot exceed them; a refusal reserves nothing. A quota refusal is `403`, a busy store is
-`503`. A repeated request (same principal, add-on, operation and output) returns the same
-artifact and uses no more quota.
+`503`. A repeated request (same principal, add-on, generation, operation and output)
+returns the same artifact and uses no more quota.
 
 ### Lifecycle
 

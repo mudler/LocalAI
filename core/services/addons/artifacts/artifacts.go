@@ -387,7 +387,7 @@ func (a *Artifacts) Status(ctx context.Context, actor contract.Actor, id string)
 func (a *Artifacts) Output(ctx context.Context, actor contract.Actor, request contract.Request, handle string) (contract.OutputDescription, error) {
 	bind := binding(actor.UserID, request.OperationID, handle)
 	for _, r := range a.meta.all() {
-		if r.Binding == bind && r.AddonID == request.AddonID && owns(actor, r) && r.State == gateway.ArtifactComplete && a.now().Before(r.ExpiresAt) {
+		if r.Binding == bind && r.AddonID == request.AddonID && r.Generation == request.Generation && owns(actor, r) && r.State == gateway.ArtifactComplete && a.now().Before(r.ExpiresAt) {
 			if err := a.permitted(ctx, actor, r.AddonID); err != nil {
 				return contract.OutputDescription{}, err
 			}
