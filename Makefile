@@ -1912,7 +1912,7 @@ test-i18n:
 	node --test addons/internal/i18ncheck/test/check.test.mjs
 
 ## The PostgreSQL stores of the chats, agents, connectors, notifications,
-## workspace and triggers. They skip without a database, which would let a
+## workspace, triggers and add-on reminders. They skip without a database, which would let a
 ## cluster-only regression pass, so this target fails when the URL is unset or
 ## when any of them skipped. The stores are Ginkgo specs whose names contain
 ## "PostgreSQL"; the focus selects them. The packages are listed one by one
@@ -1920,7 +1920,7 @@ test-i18n:
 POSTGRES_STORE_PKGS = ./core/services/studio/agents ./core/services/studio/connectors \
 	./core/services/notify ./core/services/studio/store ./core/services/studio/triggers \
 	./core/services/studio/workspace/gormstore ./core/services/studio/jobs ./core/services/studio/projects ./core/http/auth \
-	./core/services/plugins/store
+	./core/services/plugins/store ./core/services/addons/reminders
 test-postgres:
 	@test -n "$$LOCALAI_TEST_POSTGRES_URL" || { echo 'LOCALAI_TEST_POSTGRES_URL is not set; point it at a database the tests may wipe' >&2; exit 1; }
 	@out=$$($(GOCMD) test -count=1 -v -tags "$(COVERAGE_TAGS)" $(POSTGRES_STORE_PKGS) -ginkgo.focus 'PostgreSQL' -ginkgo.v -ginkgo.no-color 2>&1) || { printf '%s\n' "$$out"; exit 1; }; \

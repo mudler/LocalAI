@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: MIT
+package reminders
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+)
+
+// ErrUnavailable means the store could not answer.
+var ErrUnavailable = errors.New("reminders are unavailable")
+
+// Store keeps the records. Every method is safe for concurrent use; the gorm
+// store is also safe across processes.
+type Store interface {
+	// PutThing adds or replaces a thing. Since stays when At, AllDay, Zone,
+	// Following and Recipients are equal, and is now otherwise. moved is true
+	// when a known thing got a new Since; a new thing has not moved.
+	PutThing(ctx context.Context, t Thing, now time.Time) (moved bool, err error)
+	// DeleteThing removes a thing and its marks, and returns the marks.
+	DeleteThing(ctx context.Context, id ThingID) (marked []Mark, found bool, err error)
+	// Things lists the things of a resource.
+	Things(ctx context.Context, addon, resource string) ([]Thing, error)
+	// Count counts the things of a resource and of the whole add-on.
+	Count(ctx context.Context, addon, resource string) (inResource, inAddon int, err error)
+	// PutSetting adds or replaces the setting of a person for a resource.
+	PutSetting(ctx context.Context, s Setting) error
+	// Setting returns the setting of a person for a resource.
+	Setting(ctx context.Context, user, addon, resource string) (Setting, bool, error)
+	// Settings lists the saved settings.
+	Settings(ctx context.Context) ([]Setting, error)
+	// DeleteSetting removes a setting and the person's marks in that resource.
+	DeleteSetting(ctx context.Context, user, addon, resource string) error
+	// Claim adds the mark. It is false when a mark of the same thing, person,
+	// kind and time exists: only one caller may send a reminder.
+	Claim(ctx context.Context, m Mark) (bool, error)
+	// Marks lists the marks of a person in a resource.
+	Marks(ctx context.Context, user, addon, resource string) ([]Mark, error)
+	// MarkByToken returns one mark.
+	MarkByToken(ctx context.Context, token string) (Mark, bool, error)
+	// SetAgain sets when to remind once more. A mark that is gone stays gone.
+	SetAgain(ctx context.Context, token string, at time.Time) error
+	// DeleteResource removes the things, settings and marks of a resource.
+	DeleteResource(ctx context.Context, addon, resource string) error
+	// DeleteAddon removes everything of an add-on, for an uninstall.
+	DeleteAddon(ctx context.Context, addonID string) error
+	// DeleteUser removes the settings and marks of a person. Things belong to
+	// their resource and stay.
+	DeleteUser(ctx context.Context, user string) error
+	// Addons lists the add-ons that have a record.
+	Addons(ctx context.Context) ([]string, error)
+}
+
+// stamp keeps whole microseconds in UTC, which every database keeps as given,
+// so a time compares equal after a round trip.
+func stamp(t time.Time) time.Time { return t.UTC().Truncate(time.Microsecond) }
+
+// clean returns t as it is stored, with lists of its own.
+func (t Thing) clean() Thing {
+	t.At, t.Since = stamp(t.At), stamp(t.Since)
+	t.Following = slices.Clone(t.Following)
+	for i := range t.Following {
+		t.Following[i] = stamp(t.Following[i])
+	}
+	t.Recipients = slices.Clone(t.Recipients)
+	return t
+}
+
+// sameSchedule reports whether t reminds the same people at the same times as
+// old. The order of the recipients carries no meaning.
+func (t Thing) sameSchedule(old Thing) bool {
+	sorted := func(s []string) []string { return slices.Sorted(slices.Values(s)) }
+	return t.At.Equal(old.At) && t.AllDay == old.AllDay && t.Zone == old.Zone &&
+		slices.EqualFunc(t.Following, old.Following, time.Time.Equal) &&
+		slices.Equal(sorted(t.Recipients), sorted(old.Recipients))
+}
+
+// replacing prepares t, written at now, to take the place of old, which is nil
+// for a new thing.
+func (t Thing) replacing(old *Thing, now time.Time) (Thing, bool) {
+	t = t.clean()
+	if old != nil && t.sameSchedule(*old) {
+		t.Since = old.Since
+		return t, false
+	}
+	t.Since = stamp(now)
+	return t, old != nil
+}
+
+func (s Setting) clean() Setting {
+	s.SavedAt = stamp(s.SavedAt)
+	return s
+}
+
+func (m Mark) clean() Mark {
+	m.Due, m.Again = stamp(m.Due), stamp(m.Again)
+	return m
+}
