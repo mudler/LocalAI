@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -1988,7 +1987,7 @@ func (r *SmartRouter) preferNodesWithRoom(ctx context.Context, modelID string, c
 // caller fails at scheduling time — unless the operator disabled the check, in
 // which case it warns and hands back the original candidates unchanged.
 //
-// modelPayloadBytes stats the same local paths stageModelFiles uploads, which
+// stagingPayloadBytes adds up the list stageModelFiles uploads from, which
 // is why the requirement can be answered before a node is chosen at all.
 func (r *SmartRouter) narrowByDiskHeadroom(ctx context.Context, modelID string, modelOpts *pb.ModelOptions, candidateNodeIDs []string) ([]string, error) {
 	// Shared-models mode uploads nothing: every node already mounts this exact
@@ -2266,30 +2265,13 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 
 	xlog.Info("Staging model files for remote node", "node", node.Name, "modelFile", opts.ModelFile, "trackingKey", trackingKey)
 
-	// A worker admits the model as a whole before its first file.
-	run.modelBytes = r.stagingPayloadBytes(trackingKey, opts)
-
-	// Derive the frontend models directory from ModelFile and Model.
-	// Example: ModelFile="/models/sd-cpp/models/flux.gguf", Model="sd-cpp/models/flux.gguf"
-	// → frontendModelsDir="/models"
-	// A managed artifact anchors on the models root that holds the whole
-	// .artifacts tree instead, so sibling companion snapshots stay in scope.
-	frontendModelsDir := ModelsRootForModelFile(opts.ModelFile, opts.Model)
-
-	// Local model directory, captured before the ModelFile field is rewritten to
-	// its remote path below. Companion assets declared as option paths (e.g.
-	// sherpa-onnx's tokens.txt / espeak-ng-data) live beside the model, so option
-	// values are resolved relative to this dir as well as frontendModelsDir —
-	// letting a shared config declare them with bare names regardless of whether
-	// Model includes a subdirectory.
-	localModelDir := ""
-	if opts.ModelFile != "" {
-		localModelDir = filepath.Dir(opts.ModelFile)
-	}
-
-	// Resolved before the path fields are rewritten to remote paths below,
-	// since that is what tells which declared files the fields already cover.
-	declared := existingFiles(r.declaredExtraFiles(trackingKey, opts), node.Name, trackingKey)
+	// One list for the size and for the uploads, made on the local paths before
+	// the fields are rewritten to remote ones below. A worker admits the model
+	// as a whole before its first file.
+	plan := r.planStaging(trackingKey, opts)
+	run.modelBytes = plan.bytes()
+	frontendModelsDir := plan.modelsDir
+	declared := existingFiles(plan.declared, node.Name, trackingKey)
 
 	// keyMapper generates storage keys namespaced under trackingKey, preserving
 	// subdirectory structure relative to frontendModelsDir. This ensures:
@@ -2300,51 +2282,26 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 		FrontendModelsDir: frontendModelsDir,
 	}
 
-	// Stage each model file path field. These fields are used directly by the
-	// gRPC LoadModel call, so they must be rewritten to the absolute remote path.
-	type pathField struct {
-		name string
-		val  *string
-	}
-	fields := []pathField{
-		{"ModelFile", &opts.ModelFile},
-		{"MMProj", &opts.MMProj},
-		{"LoraAdapter", &opts.LoraAdapter},
-		{"DraftModel", &opts.DraftModel},
-		{"CLIPModel", &opts.CLIPModel},
-		{"Tokenizer", &opts.Tokenizer},
-		{"AudioPath", &opts.AudioPath},
-	}
-
 	// Count stageable files for progress tracking. Directory models expand to
 	// the number of files they contain, matching what stageDirectory uploads.
-	totalFiles := 0
-	for _, f := range fields {
-		if *f.val != "" {
-			totalFiles += countStageableFiles(*f.val)
-		}
+	totalFiles := len(plan.adapters) + len(declared)
+	for _, src := range plan.fields {
+		totalFiles += len(src.files)
 	}
-	for _, adapter := range opts.LoraAdapters {
-		if adapter != "" {
-			if _, err := os.Stat(adapter); err == nil {
-				totalFiles++
-			}
-		}
+	if plan.loraBase != "" {
+		totalFiles++
 	}
-	if opts.LoraBase != "" {
-		if _, err := os.Stat(opts.LoraBase); err == nil {
-			totalFiles++
-		}
-	}
-	totalFiles += len(declared)
 
 	// Start tracking staging progress
 	r.stagingTracker.Start(trackingKey, node.Name, totalFiles)
 	defer r.stagingTracker.Complete(trackingKey)
 
 	fileIdx := 0
-	for _, f := range fields {
-		if *f.val == "" {
+	// The path fields are used directly by the gRPC LoadModel call, so they
+	// must be rewritten to the absolute remote path.
+	for _, f := range pathFields(opts) {
+		src, ok := plan.fields[f.name]
+		if !ok {
 			continue
 		}
 		// Skip non-existent files. This is legitimate — a backend that takes a
@@ -2354,7 +2311,7 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 		// is what a genuine controller-side acquisition gap looks like, and at
 		// debug it left the operator with a reassuring "Staging model files"
 		// line for work that never happened.
-		if _, err := os.Stat(*f.val); os.IsNotExist(err) {
+		if src.missing {
 			xlog.Warn("Skipping staging for non-existent path; the worker will have to source this itself", "field", f.name, "path", *f.val, "node", node.Name, "trackingKey", trackingKey)
 			*f.val = ""
 			continue
@@ -2366,8 +2323,8 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 		// stager would open the directory and read its fd, failing with
 		// "is a directory" (EISDIR). Expand the directory and stage each
 		// contained file, then rewrite the field to the remote directory.
-		if fi, statErr := os.Stat(localPath); statErr == nil && fi.IsDir() {
-			remoteDir, dirErr := r.stageDirectory(ctx, node, trackingKey, localPath, keyMapper, &fileIdx, totalFiles)
+		if src.isDir {
+			remoteDir, dirErr := r.stageDirectory(ctx, node, trackingKey, src, keyMapper, &fileIdx, totalFiles)
 			if dirErr != nil {
 				if f.name == "ModelFile" {
 					xlog.Error("Failed to stage model directory for remote node", "node", node.Name, "field", f.name, "path", localPath, "error", dirErr)
@@ -2421,19 +2378,12 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 			xlog.Debug("Derived remote ModelPath", "modelPath", opts.ModelPath)
 		}
 
-		r.stageCompanionFiles(ctx, node, localPath, keyMapper.Key)
+		r.stageCompanionFiles(ctx, node, src.files[0].companions, keyMapper.Key)
 	}
 
 	// Handle LoraAdapters (array) — rewritten to absolute remote paths
 	stagedAdapters := make([]string, 0, len(opts.LoraAdapters))
-	for _, adapter := range opts.LoraAdapters {
-		if adapter == "" {
-			continue
-		}
-		if _, err := os.Stat(adapter); os.IsNotExist(err) {
-			xlog.Debug("Skipping staging for non-existent lora adapter", "path", adapter)
-			continue
-		}
+	for _, adapter := range plan.adapters {
 		fileIdx++
 		fileName := filepath.Base(adapter)
 		stageCtx := r.withStagingCallback(ctx, trackingKey, fileName, fileIdx, totalFiles)
@@ -2450,20 +2400,18 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 	opts.LoraAdapters = stagedAdapters
 
 	// Handle LoraBase field — rewritten to absolute remote path
-	if opts.LoraBase != "" {
-		if _, err := os.Stat(opts.LoraBase); err == nil {
-			fileIdx++
-			fileName := filepath.Base(opts.LoraBase)
-			stageCtx := r.withStagingCallback(ctx, trackingKey, fileName, fileIdx, totalFiles)
+	if plan.loraBase != "" {
+		fileIdx++
+		fileName := filepath.Base(plan.loraBase)
+		stageCtx := r.withStagingCallback(ctx, trackingKey, fileName, fileIdx, totalFiles)
 
-			key := keyMapper.Key(opts.LoraBase)
-			if remotePath, err := r.ensureStaged(stageCtx, node.ID, opts.LoraBase, key); err == nil {
-				r.stagingTracker.FileComplete(trackingKey, fileIdx, totalFiles)
-				opts.LoraBase = remotePath
-			} else {
-				xlog.Warn("Failed to stage LoraBase, clearing field", "path", opts.LoraBase, "error", err)
-				opts.LoraBase = ""
-			}
+		key := keyMapper.Key(plan.loraBase)
+		if remotePath, err := r.ensureStaged(stageCtx, node.ID, plan.loraBase, key); err == nil {
+			r.stagingTracker.FileComplete(trackingKey, fileIdx, totalFiles)
+			opts.LoraBase = remotePath
+		} else {
+			xlog.Warn("Failed to stage LoraBase, clearing field", "path", plan.loraBase, "error", err)
+			opts.LoraBase = ""
 		}
 	}
 
@@ -2484,8 +2432,8 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 
 	// Stage file paths referenced in generic Options (key:value pairs where values
 	// are file paths). Options stay as relative paths — backends resolve them via ModelPath.
-	for _, options := range [][]string{opts.Options, opts.Overrides} {
-		remoteRoot := r.stageGenericOptions(ctx, node, options, frontendModelsDir, localModelDir, keyMapper.Key)
+	for _, sources := range plan.options {
+		remoteRoot := r.stageGenericOptions(ctx, node, sources, frontendModelsDir, keyMapper.Key)
 		if opts.ModelFile == "" && remoteRoot != "" {
 			// Virtual models have no primary file from which to derive the
 			// worker root. Their relative options must resolve against the
@@ -2588,69 +2536,6 @@ func loadBudgetError(pe *LoadPhaseTimeoutError, budget time.Duration, source str
 		budget, origin, config.FlagModelLoadTimeout, err)
 }
 
-// modelPayloadBytes totals the on-disk size of everything the worker will have
-// to read for this model, over the same field set stageModelFiles uploads.
-//
-// Paths that do not exist locally contribute nothing: a backend handed a bare
-// HuggingFace repo id gets an optimistically constructed path that was never
-// materialized and fetches its own weights on the worker. There is no way to
-// size that from here, so it falls back to the plain default budget rather than
-// to a guess (see config.ModelLoadTimeoutForSize).
-func modelPayloadBytes(opts *pb.ModelOptions) int64 {
-	if opts == nil {
-		return 0
-	}
-	paths := []string{
-		opts.ModelFile, opts.MMProj, opts.LoraAdapter, opts.DraftModel,
-		opts.CLIPModel, opts.Tokenizer, opts.AudioPath, opts.LoraBase,
-	}
-	paths = append(paths, opts.LoraAdapters...)
-
-	// The same file can legitimately appear in two fields (a GGUF that is both
-	// ModelFile and Tokenizer, say); counting it twice would inflate the budget.
-	seen := make(map[string]struct{}, len(paths))
-	var total int64
-	for _, p := range paths {
-		if p == "" {
-			continue
-		}
-		if _, dup := seen[p]; dup {
-			continue
-		}
-		seen[p] = struct{}{}
-		total += pathBytes(p)
-	}
-	return total
-}
-
-// pathBytes returns the size of a regular file, the total size of a directory's
-// contents, or 0 if the path cannot be stat'ed.
-func pathBytes(path string) int64 {
-	fi, err := os.Stat(path)
-	if err != nil {
-		return 0
-	}
-	if !fi.IsDir() {
-		return fi.Size()
-	}
-	var total int64
-	_ = filepath.WalkDir(path, func(_ string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil || d.IsDir() {
-			return nil
-		}
-		info, infoErr := d.Info()
-		if infoErr != nil {
-			return nil
-		}
-		total += info.Size()
-		return nil
-	})
-	return total
-}
-
-// countStageableFiles returns the number of regular files a model path expands
-// to for staging: 1 for a regular file, the contained file count for a
-// directory, and 0 if the path does not exist.
 // isHashSidecar reports whether path is a checksum sidecar that the receiving
 // side generated for a neighbouring file (see hashSidecarSuffix in
 // file_transfer_server.go), rather than a file belonging to the model.
@@ -2676,99 +2561,52 @@ func isHashSidecar(path string) bool {
 	return false
 }
 
-func countStageableFiles(path string) int {
-	fi, err := os.Stat(path)
-	if err != nil {
-		return 0
-	}
-	if !fi.IsDir() {
-		return 1
-	}
-	n := 0
-	_ = filepath.WalkDir(path, func(p string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return nil
-		}
-		// Must mirror stageDirectory's skip list, or the progress bar counts
-		// files that are never uploaded and never reaches 100%.
-		if !d.IsDir() && !isHashSidecar(p) {
-			n++
-		}
-		return nil
-	})
-	return n
-}
-
 // stageDirectory stages every file under a directory-based model (e.g.
 // qwen3-tts-cpp, whose weights and tokenizer ggufs live in one directory).
 // Each file is uploaded individually with a structure-preserving key; the
 // returned path is the remote directory that contained them, suitable for the
 // backend's ModelFile/ModelPath. fileIdx is advanced per staged file so the
 // staging progress tracker stays accurate.
-func (r *SmartRouter) stageDirectory(ctx context.Context, node *BackendNode, trackingKey, dir string, keyMapper *StagingKeyMapper, fileIdx *int, totalFiles int) (string, error) {
+func (r *SmartRouter) stageDirectory(ctx context.Context, node *BackendNode, trackingKey string, src stagingSource, keyMapper *StagingKeyMapper, fileIdx *int, totalFiles int) (string, error) {
+	if src.err != nil {
+		return "", src.err
+	}
 	var remoteDir string
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if d.IsDir() {
-			return nil
-		}
-		// Checksum sidecars are regenerated by the receiver for every file it
-		// accepts; re-uploading them makes it write sidecars for the sidecars.
-		if isHashSidecar(path) {
-			return nil
-		}
-
+	for _, file := range src.files {
 		*fileIdx++
-		fileName := filepath.Base(path)
+		fileName := filepath.Base(file.path)
 		stageCtx := r.withStagingCallback(ctx, trackingKey, fileName, *fileIdx, totalFiles)
 		xlog.Info("Staging file", "model", trackingKey, "node", node.Name, "field", "ModelDir", "file", fileName, "fileIndex", *fileIdx, "totalFiles", totalFiles)
 
-		remoteFile, err := r.ensureStaged(stageCtx, node.ID, path, keyMapper.Key(path))
+		remoteFile, err := r.ensureStaged(stageCtx, node.ID, file.path, keyMapper.Key(file.path))
 		if err != nil {
-			return fmt.Errorf("staging %s: %w", path, err)
+			return "", fmt.Errorf("staging %s: %w", file.path, err)
 		}
 		r.stagingTracker.FileComplete(trackingKey, *fileIdx, totalFiles)
 
-		// Every file under dir shares the same remote parent directory; derive
-		// it from this file's staged path and its path relative to dir.
-		rel, relErr := filepath.Rel(dir, path)
-		if relErr != nil {
-			return relErr
+		// Every file under the directory shares the same remote parent
+		// directory; derive it from this file's staged path and its path
+		// relative to the directory.
+		rel, err := filepath.Rel(src.path, file.path)
+		if err != nil {
+			return "", err
 		}
 		remoteDir = DeriveRemoteModelPath(remoteFile, rel)
 
-		r.stageCompanionFiles(ctx, node, path, keyMapper.Key)
-		return nil
-	})
-	if err != nil {
-		return "", err
+		r.stageCompanionFiles(ctx, node, file.companions, keyMapper.Key)
 	}
 	if remoteDir == "" {
-		return "", fmt.Errorf("model directory %s contains no files", dir)
+		return "", fmt.Errorf("model directory %s contains no files", src.path)
 	}
 	return remoteDir, nil
 }
 
-// stageCompanionFiles stages known companion files that exist alongside
-// localPath. For example, piper TTS implicitly loads ".onnx.json" next to
-// the ".onnx" model file. Errors are logged but not propagated.
-// keyFn generates the namespaced storage key for each file path.
-func (r *SmartRouter) stageCompanionFiles(ctx context.Context, node *BackendNode, localPath string, keyFn func(string) string) {
-	ext := filepath.Ext(localPath)
-	suffixes, ok := companionSuffixes[ext]
-	if !ok {
-		return
-	}
-	base := strings.TrimSuffix(localPath, ext)
-	for _, suffix := range suffixes {
-		companion := base + suffix
-		if _, err := os.Stat(companion); err != nil {
-			continue
-		}
-		key := keyFn(companion)
-		if _, err := r.ensureStaged(ctx, node.ID, companion, key); err != nil {
+// stageCompanionFiles stages the companion files of a staged file. Errors are
+// logged but not propagated. keyFn generates the namespaced storage key for
+// each file path.
+func (r *SmartRouter) stageCompanionFiles(ctx context.Context, node *BackendNode, companions []string, keyFn func(string) string) {
+	for _, companion := range companions {
+		if _, err := r.ensureStaged(ctx, node.ID, companion, keyFn(companion)); err != nil {
 			xlog.Warn("Failed to stage companion file", "path", companion, "error", err)
 		} else {
 			xlog.Debug("Staged companion file", "path", companion)
@@ -2776,52 +2614,32 @@ func (r *SmartRouter) stageCompanionFiles(ctx context.Context, node *BackendNode
 	}
 }
 
-// stageGenericOptions iterates key:value option strings and stages any values
-// that resolve to existing files relative to the frontend models directory or
-// the model's own directory. Option values are NOT rewritten — backends resolve
-// them via ModelPath. keyFn generates the namespaced storage key for each file.
-// Returns the staged models root, or empty when no asset was staged.
-func (r *SmartRouter) stageGenericOptions(ctx context.Context, node *BackendNode, options []string, frontendModelsDir, modelDir string, keyFn func(string) string) string {
+// stageGenericOptions stages the files and directories that key:value options
+// name. Option values are NOT rewritten — backends resolve them via ModelPath.
+// A directory (e.g. sherpa-onnx's espeak-ng-data) is staged file by file so
+// the whole tree is recreated beside the model on the worker. Per-file errors
+// are logged and skipped. keyFn generates the namespaced storage key for each
+// file. Returns the staged models root, or empty when no asset was staged.
+func (r *SmartRouter) stageGenericOptions(ctx context.Context, node *BackendNode, sources []stagingSource, frontendModelsDir string, keyFn func(string) string) string {
 	remoteRoot := ""
-	for _, opt := range options {
-		optKey, val, ok := strings.Cut(opt, ":")
-		if !ok || val == "" {
-			continue
-		}
-
-		// Resolve the value to an existing path: absolute as-is, otherwise
-		// relative to frontendModelsDir first, then the model's own directory
-		// (where backends like sherpa-onnx keep companion assets such as
-		// tokens.txt and espeak-ng-data).
-		absPath, ok := resolveOptionPath(val, frontendModelsDir, modelDir)
-		if !ok {
-			continue
-		}
-		info, err := os.Stat(absPath)
-		if err != nil {
-			continue
-		}
-
-		// A directory option value (e.g. sherpa-onnx's espeak-ng-data) is staged
-		// file-by-file so the whole tree is recreated beside the model on the
-		// worker; a single file is staged directly. Values are never rewritten —
-		// backends resolve relative paths via ModelPath.
-		if err == nil && info.IsDir() {
-			if remoteDir := r.stageOptionDir(ctx, node, absPath, keyFn); remoteDir != "" {
-				remoteRoot = DeriveRemoteModelPath(remoteDir, relativeToModelsDir(frontendModelsDir, absPath, filepath.Base(absPath)))
+	for _, src := range sources {
+		remote := ""
+		for _, file := range src.files {
+			remotePath, err := r.ensureStaged(ctx, node.ID, file.path, keyFn(file.path))
+			if err != nil {
+				xlog.Warn("Failed to stage option file, skipping", "option", src.name, "path", file.path, "error", err)
+				continue
 			}
-			xlog.Debug("Staged option directory", "option", optKey, "localPath", absPath)
-			continue
+			if !src.isDir {
+				remote = remotePath
+			} else if rel, err := filepath.Rel(src.path, file.path); err == nil {
+				remote = DeriveRemoteModelPath(remotePath, rel)
+			}
 		}
-
-		key := keyFn(absPath)
-		remotePath, err := r.ensureStaged(ctx, node.ID, absPath, key)
-		if err != nil {
-			xlog.Warn("Failed to stage option file, skipping", "option", opt, "path", absPath, "error", err)
-			continue
+		if remote != "" {
+			remoteRoot = DeriveRemoteModelPath(remote, relativeToModelsDir(frontendModelsDir, src.path, filepath.Base(src.path)))
+			xlog.Debug("Staged option path", "option", src.name, "localPath", src.path)
 		}
-		remoteRoot = DeriveRemoteModelPath(remotePath, relativeToModelsDir(frontendModelsDir, absPath, filepath.Base(absPath)))
-		xlog.Debug("Staged option file", "option", optKey, "localPath", absPath)
 	}
 	return remoteRoot
 }
@@ -2846,40 +2664,6 @@ func resolveOptionPath(val, frontendModelsDir, modelDir string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// stageOptionDir stages every regular file under an option-declared directory
-// (e.g. sherpa-onnx's espeak-ng-data) using the structure-preserving key, so the
-// tree is recreated beside the model on the worker. Per-file errors are logged
-// and skipped; the option value itself is not rewritten. Returns the remote
-// directory derived from a successfully staged file, or empty when none succeeds.
-func (r *SmartRouter) stageOptionDir(ctx context.Context, node *BackendNode, dir string, keyFn func(string) string) string {
-	remoteDir := ""
-	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil || d.IsDir() {
-			return nil
-		}
-		// Same reason as stageDirectory: the receiver writes "<file>.sha256" for
-		// every file it accepts, so staging the sidecars makes it write sidecars
-		// for those in turn. Option dirs are walked on every load, so each pass
-		// added a level - an espeak-ng-data tree observed in the wild had grown
-		// to "<file>.sha256" repeated eleven times and 5077 junk files, which is
-		// enough to keep a sherpa-onnx voice permanently "staging" and fail
-		// every realtime warmup that needs it.
-		if isHashSidecar(path) {
-			return nil
-		}
-		remotePath, err := r.ensureStaged(ctx, node.ID, path, keyFn(path))
-		if err != nil {
-			xlog.Warn("Failed to stage option directory file, skipping", "path", path, "error", err)
-			return nil
-		}
-		if rel, err := filepath.Rel(dir, path); err == nil {
-			remoteDir = DeriveRemoteModelPath(remotePath, rel)
-		}
-		return nil
-	})
-	return remoteDir
 }
 
 // probeHealth checks whether a backend process on the given node/addr is alive

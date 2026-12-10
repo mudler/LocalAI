@@ -40,7 +40,7 @@ const (
 
 // DiskRequirementFor returns the free bytes a node must have on its models
 // filesystem before it may be handed a model whose staged payload is
-// payloadBytes (as computed by modelPayloadBytes).
+// payloadBytes (as computed by stagingPayloadBytes).
 //
 // The requirement is derived from the ACTUAL model size rather than from a
 // fixed percentage of the node's disk. A percentage threshold would take a

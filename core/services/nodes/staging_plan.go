@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: MIT
+package nodes
+
+// The list of what staging a model sends. stageModelFiles uploads from it and
+// stagingPayloadBytes adds it up, so the size a worker admits a model with
+// cannot drift from what the worker then receives.
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+)
+
+// stagingSource is one path of a model config: a file, or a directory that is
+// sent file by file.
+type stagingSource struct {
+	// name is the field or the option key.
+	name string
+	path string
+	// missing: the path is not on the frontend, so nothing is sent for it.
+	missing bool
+	isDir   bool
+	files   []stagingFile
+	// err is why a directory could not be listed in full.
+	err error
+}
+
+// stagingFile is one file to send and the files that go with it.
+type stagingFile struct {
+	path       string
+	companions []string
+}
+
+type stagingPlan struct {
+	// modelsDir is the frontend models directory the staging keys are
+	// relative to.
+	modelsDir string
+	// fields are the path fields of the options that are set, by name.
+	fields   map[string]stagingSource
+	adapters []string
+	// loraBase is empty when there is none on the frontend.
+	loraBase string
+	// declared are the files of the install that no field covers.
+	declared []string
+	// options are the files the Options and then the Overrides name.
+	options [2][]stagingSource
+}
+
+// pathFields are the fields of opts that name one file or directory. They are
+// rewritten to the paths on the worker, in this order.
+func pathFields(opts *pb.ModelOptions) []struct {
+	name string
+	val  *string
+} {
+	return []struct {
+		name string
+		val  *string
+	}{
+		{"ModelFile", &opts.ModelFile},
+		{"MMProj", &opts.MMProj},
+		{"LoraAdapter", &opts.LoraAdapter},
+		{"DraftModel", &opts.DraftModel},
+		{"CLIPModel", &opts.CLIPModel},
+		{"Tokenizer", &opts.Tokenizer},
+		{"AudioPath", &opts.AudioPath},
+	}
+}
+
+// planStaging lists what staging opts sends. It must run on the local paths,
+// before staging rewrites the fields to remote ones.
+func (r *SmartRouter) planStaging(trackingKey string, opts *pb.ModelOptions) stagingPlan {
+	p := stagingPlan{fields: map[string]stagingSource{}}
+	if opts == nil {
+		return p
+	}
+	// Example: ModelFile="/models/sd-cpp/models/flux.gguf", Model="sd-cpp/models/flux.gguf"
+	// gives "/models". A managed artifact anchors on the models root that
+	// holds the whole .artifacts tree instead, so sibling companion snapshots
+	// stay in scope.
+	p.modelsDir = ModelsRootForModelFile(opts.ModelFile, opts.Model)
+	// Companion assets declared as option paths (e.g. sherpa-onnx's
+	// tokens.txt / espeak-ng-data) live beside the model, so option values are
+	// resolved relative to this dir as well as modelsDir.
+	modelDir := ""
+	if opts.ModelFile != "" {
+		modelDir = filepath.Dir(opts.ModelFile)
+	}
+
+	for _, f := range pathFields(opts) {
+		if *f.val != "" {
+			p.fields[f.name] = stagingSourceOf(f.name, *f.val, true)
+		}
+	}
+	for _, adapter := range opts.LoraAdapters {
+		if adapter == "" {
+			continue
+		}
+		if _, err := os.Stat(adapter); !os.IsNotExist(err) {
+			p.adapters = append(p.adapters, adapter)
+		}
+	}
+	if opts.LoraBase != "" {
+		if _, err := os.Stat(opts.LoraBase); err == nil {
+			p.loraBase = opts.LoraBase
+		}
+	}
+	p.declared = r.declaredExtraFiles(trackingKey, opts)
+	for i, options := range [][]string{opts.Options, opts.Overrides} {
+		p.options[i] = optionSources(options, p.modelsDir, modelDir)
+	}
+	return p
+}
+
+// optionSources are the key:value options whose value resolves to an existing
+// path: absolute as-is, otherwise relative to modelsDir, then to modelDir.
+func optionSources(options []string, modelsDir, modelDir string) []stagingSource {
+	var out []stagingSource
+	for _, opt := range options {
+		key, val, ok := strings.Cut(opt, ":")
+		if !ok || val == "" {
+			continue
+		}
+		if path, ok := resolveOptionPath(val, modelsDir, modelDir); ok {
+			out = append(out, stagingSourceOf(key, path, false))
+		}
+	}
+	return out
+}
+
+// stagingSourceOf lists the files of one path. withCompanions adds the files
+// that backends load implicitly beside each one, as they do for the files of
+// the path fields.
+func stagingSourceOf(name, path string, withCompanions bool) stagingSource {
+	src := stagingSource{name: name, path: path}
+	info, err := os.Stat(path)
+	if os.IsNotExist(err) {
+		src.missing = true
+		return src
+	}
+	var files []string
+	if err == nil && info.IsDir() {
+		src.isDir = true
+		files, src.err = stageableFiles(path)
+	} else {
+		// A path that cannot be read stays in the list: sending it fails with
+		// the reason.
+		files = []string{path}
+	}
+	for _, f := range files {
+		file := stagingFile{path: f}
+		if withCompanions {
+			file.companions = companionFiles(f)
+		}
+		src.files = append(src.files, file)
+	}
+	return src
+}
+
+// stageableFiles are the files below dir that are sent. Checksum sidecars are
+// regenerated by the receiver for every file it accepts; re-uploading them
+// makes it write sidecars for the sidecars, one level more on every load.
+func stageableFiles(dir string) ([]string, error) {
+	var out []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if !d.IsDir() && !isHashSidecar(path) {
+			out = append(out, path)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// companionFiles are the known files beside path, such as the ".onnx.json"
+// that piper loads with an ".onnx" model.
+func companionFiles(path string) []string {
+	ext := filepath.Ext(path)
+	var out []string
+	for _, suffix := range companionSuffixes[ext] {
+		companion := strings.TrimSuffix(path, ext) + suffix
+		if _, err := os.Stat(companion); err == nil {
+			out = append(out, companion)
+		}
+	}
+	return out
+}
+
+// bytes totals the files of the plan, each one once.
+func (p stagingPlan) bytes() int64 {
+	seen := map[string]bool{}
+	var total int64
+	add := func(path string) {
+		path = filepath.Clean(path)
+		if seen[path] {
+			return
+		}
+		seen[path] = true
+		// Stat follows a link, as the upload does.
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			total += info.Size()
+		}
+	}
+	sources := append(append([]stagingSource(nil), p.options[0]...), p.options[1]...)
+	for _, src := range p.fields {
+		sources = append(sources, src)
+	}
+	for _, src := range sources {
+		for _, f := range src.files {
+			add(f.path)
+			for _, c := range f.companions {
+				add(c)
+			}
+		}
+	}
+	for _, path := range append(append([]string{p.loraBase}, p.adapters...), p.declared...) {
+		if path != "" {
+			add(path)
+		}
+	}
+	return total
+}

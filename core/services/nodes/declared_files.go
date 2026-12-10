@@ -65,14 +65,12 @@ func existingFiles(paths []string, nodeName, trackingKey string) []string {
 }
 
 // stagingPayloadBytes totals the on-disk size of everything staging uploads
-// for a model: the path fields plus the declared files they do not cover. The
-// first shard of a split GGUF can be a few MB of metadata while the weights
-// sit in the others, so sizing the fields alone starves the load budget and
-// the disk-headroom check.
+// for a model. The first shard of a split GGUF can be a few MB of metadata
+// while the weights sit in the others, so sizing less than the whole list
+// starves the load budget, the disk-headroom check and the admission of the
+// worker. A path that is not on the frontend counts nothing: a backend handed
+// a bare HuggingFace repo id fetches its own weights on the worker, and there
+// is no way to size that from here.
 func (r *SmartRouter) stagingPayloadBytes(trackingKey string, opts *pb.ModelOptions) int64 {
-	total := modelPayloadBytes(opts)
-	for _, p := range r.declaredExtraFiles(trackingKey, opts) {
-		total += pathBytes(p)
-	}
-	return total
+	return r.planStaging(trackingKey, opts).bytes()
 }
