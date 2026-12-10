@@ -110,8 +110,8 @@ The same page shows throughput, latency, power and GPU readings of this
 machine. They come from the optional `telemetry` object of
 `GET /api/resources` and from `loaded_models[].tokens_per_second` of
 `GET /system`. `GET /api/resources/history?window=1h` returns the last hour of
-tokens per second, power, GPU utilisation and VRAM use, one point every 30
-seconds, in the same shape as the
+tokens per second, GPU power, GPU utilisation and VRAM use, one point for each
+30 seconds, in the same shape and with the same averaging as the
 [history of a worker]({{% relref "/administration/distributed-mode#throughput-latency-power-and-gpu-telemetry" %}}).
 A field that has no reading is left out and shown as a dash. The server keeps
 the points in memory, so they are empty after a restart. The fields, the

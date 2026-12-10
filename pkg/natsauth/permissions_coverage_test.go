@@ -176,6 +176,8 @@ var _ = Describe("Documented NATS service-user permissions", func() {
 	// The cross-frontend Open Responses cancel is published and subscribed
 	// on responses.<id>.cancel (core/http/endpoints/openresponses/sync.go).
 	frontendPublishes = append(frontendPublishes, messaging.SubjectResponseCancel("resp-1"))
+	// What the frontends share about the workers (nodes.StartTelemetrySync).
+	frontendPublishes = append(frontendPublishes, messaging.SubjectNodeTelemetry)
 
 	It("cover every subject the frontend publishes", func() {
 		raw, err := os.ReadFile(scriptPath)
@@ -202,6 +204,14 @@ var _ = Describe("Documented NATS service-user permissions", func() {
 			Expect(anyAllows(allow, subject)).To(BeTrue(),
 				"service-user --allow-sub %v does not cover %s (frontend subscribes to it)", allow, subject)
 		}
+	})
+
+	It("cover the node telemetry subscription", func() {
+		raw, err := os.ReadFile(scriptPath)
+		Expect(err).ToNot(HaveOccurred(), "cannot read %s", scriptPath)
+		m := allowSubRe.FindStringSubmatch(string(raw))
+		Expect(m).To(HaveLen(2), "no --allow-sub list found in %s", scriptPath)
+		Expect(anyAllows(strings.Split(m[1], ","), messaging.SubjectNodeTelemetry)).To(BeTrue())
 	})
 
 	It("cover the cross-frontend Open Responses cancel subscription", func() {

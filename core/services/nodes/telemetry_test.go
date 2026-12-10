@@ -69,13 +69,16 @@ var _ = Describe("Request measurement of the in-flight tracker", func() {
 		Expect(tracker.samples).To(BeEmpty())
 	})
 
-	It("records nothing when the backend reports no timing", func() {
+	It("marks a reply with no timing as untimed and rates nothing", func() {
 		tracker := &recordingTracker{}
 		backend := &fakeGRPCBackend{predictReply: &pb.Reply{Message: []byte("hello")}}
 		client := NewInFlightTrackingClient(backend, tracker, "n1", "llama", 0)
 		_, err := client.Predict(context.Background(), &pb.PredictOptions{})
 		Expect(err).ToNot(HaveOccurred())
-		Expect(tracker.samples).To(BeEmpty())
+		Expect(tracker.samples).To(HaveLen(1))
+		Expect(tracker.samples[0].Untimed).To(BeTrue())
+		Expect(tracker.samples[0].GenDuration).To(BeZero())
+		Expect(tracker.samples[0].TTFT).To(BeZero())
 	})
 
 	It("still works with a tracker that cannot record", func() {
@@ -157,18 +160,23 @@ var _ = Describe("NodeRegistry telemetry", func() {
 	})
 
 	It("adds a history point on a heartbeat and sums the cluster", func() {
+		clock := &telemetryClock{t: time.Now().Truncate(hosttelemetry.HistoryInterval)}
+		registry.telemetryHub = hosttelemetry.NewWithClock(clock.now)
 		a, b := register("a"), register("b")
 		Expect(registry.Heartbeat(ctx, a.ID, &HeartbeatUpdate{PowerWatts: f(100)})).To(Succeed())
 		Expect(registry.Heartbeat(ctx, b.ID, &HeartbeatUpdate{PowerWatts: f(50)})).To(Succeed())
-		registry.RecordInference(a.ID, "m", hosttelemetry.Sample{At: time.Now(), CompletionTokens: 30, GenDuration: time.Second})
+		clock.add(2 * time.Second)
+		registry.RecordInference(a.ID, "m", hosttelemetry.Sample{At: clock.now(), CompletionTokens: 30, GenDuration: time.Second})
 
-		Expect(registry.Telemetry().History(a.ID, time.Hour).Points).To(HaveLen(1))
 		sum, err := registry.TelemetrySummary(ctx)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(*sum.TotalPowerWatts).To(Equal(150.0))
 		Expect(*sum.TotalTokensPerSecond).To(BeNumerically("~", 30, 0.5))
 		Expect(sum.PowerReportingNodes).To(Equal(2))
 		Expect(sum.Nodes).To(Equal(2))
+
+		clock.add(hosttelemetry.HistoryInterval)
+		Expect(registry.Telemetry().History(a.ID, time.Hour).Points).To(HaveLen(1))
 	})
 
 	It("keeps nothing for a heartbeat of an unknown node", func() {
@@ -199,8 +207,11 @@ var _ = Describe("NodeRegistry telemetry", func() {
 	})
 
 	It("drops the telemetry and history when the node is removed", func() {
+		clock := &telemetryClock{t: time.Now()}
+		registry.telemetryHub = hosttelemetry.NewWithClock(clock.now)
 		n := register("gone")
 		Expect(registry.Heartbeat(ctx, n.ID, &HeartbeatUpdate{PowerWatts: f(10)})).To(Succeed())
+		clock.add(hosttelemetry.HistoryInterval)
 		Expect(registry.Telemetry().History(n.ID, time.Hour).Points).To(HaveLen(1))
 		Expect(registry.Deregister(ctx, n.ID)).To(Succeed())
 		Expect(registry.Telemetry().Telemetry(n.ID)).To(BeNil())

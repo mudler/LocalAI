@@ -159,6 +159,8 @@ func (c *InFlightTrackingClient) PredictStream(ctx context.Context, in *pb.Predi
 	}, opts...)
 	if err == nil {
 		m.done()
+	} else {
+		m.abandon()
 	}
 	return c.reconcile(err)
 }

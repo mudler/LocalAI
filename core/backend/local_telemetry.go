@@ -30,6 +30,16 @@ func (m *localMeasure) reply(r *proto.Reply, streamed bool) {
 	}
 }
 
+// abandon records that a request that failed had produced output.
+func (m *localMeasure) abandon() {
+	if m == nil {
+		return
+	}
+	if s, ok := m.obs.Abandon(time.Now()); ok {
+		hosttelemetry.Local().Record(hosttelemetry.LocalID, m.model, s)
+	}
+}
+
 // done records the request. Call it only for a request that succeeded.
 func (m *localMeasure) done() {
 	if m == nil {

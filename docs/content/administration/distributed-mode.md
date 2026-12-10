@@ -860,13 +860,26 @@ out, and the Workers page shows a dash. LocalAI never estimates a value.
 | `prompt_tokens_per_second` | Prompt tokens processed per second | Last 10 s |
 | `ttft_p50_ms`, `ttft_p95_ms` | Time to first token, 50th and 95th percentile, in milliseconds | Last 5 min |
 | `gpu_utilization_percent` | GPU utilisation, 0 to 100. The highest value of all GPUs | Last reading |
-| `power_watts` | GPU power draw. The sum over all GPUs of the node | Last reading |
+| `power_watts` | GPU power draw. The sum over all GPUs of the node. Shown as **GPU power** | Last reading |
 | `gpu_temperature_c` | GPU temperature. The highest value of all GPUs | Last reading |
 | `sampled_at` | Time of the newest reading (RFC 3339) | |
 
 Each loaded model of `GET /api/nodes/:id/models` and
 `GET /api/nodes/models` has an optional `tokens_per_second` next to
 `in_flight`.
+
+A request is counted when it finishes. The windows are short, so a node that
+served a request a minute ago shows a dash for the rates and still shows the
+time to first token. The Workers page names both windows under the readings.
+
+**Several frontends.** A heartbeat reaches one frontend, and a request is
+measured by the frontend that serves it. Each frontend publishes what it
+observes on the [broadcast bus](#the-broadcast-buses) (NATS, or PostgreSQL
+without it) and applies what the others publish, so all of them show the same
+readings and history. The messages go out at most twice a second, and
+publishing never delays a request. Delivery is not guaranteed and nothing is
+replayed: a frontend that starts, restarts or loses the bus has no readings and
+no history for that time.
 
 **Where the numbers come from.** The frontend measures throughput and latency
 on each request that it sends to a backend on a worker, from the token counts
@@ -911,6 +924,18 @@ a node, oldest first:
   ]
 }
 ```
+
+Each point covers 30 seconds of the clock and `ts` is the end of that time. The
+interval that is still running has no point yet. `tokens_per_second` is the
+tokens generated in the 30 seconds divided by the time in them in which at
+least one request was generating, so a short request is not lost. It is `0`
+when the frontend saw the node and nothing generated. It is `null` for a time
+in which a backend that returns no generation timings served a request, or a
+request failed or was cancelled after it produced output. A time in which the
+node was not observed, because it was offline or the frontend had not started,
+has no point. A request is counted when it finishes, so the points of a running
+generation read `0` until then and are filled in at the end. The other values
+are the average of the readings of the 30 seconds.
 
 `window` is a duration such as `15m` or `1h`. A longer window is cut to one
 hour, and a value that is not a duration gives 400. A value that was not known

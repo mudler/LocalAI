@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"time"
 
 	"github.com/labstack/echo/v4"
 	. "github.com/onsi/ginkgo/v2"
@@ -34,8 +35,10 @@ var _ = Describe("ResourcesHistoryEndpoint", func() {
 
 	It("has the shape of the node history", func() {
 		watts := 95.0
-		hosttelemetry.Local().SetGPU(hosttelemetry.LocalID, hosttelemetry.GPU{PowerWatts: &watts})
-		hosttelemetry.Local().Tick(hosttelemetry.LocalID, nil)
+		// A point exists once its interval has ended.
+		before := time.Now().Add(-hosttelemetry.HistoryInterval)
+		hosttelemetry.Local().SetGPUAt(hosttelemetry.LocalID, hosttelemetry.GPU{PowerWatts: &watts}, before)
+		hosttelemetry.Local().TickAt(hosttelemetry.LocalID, nil, before)
 
 		for _, q := range []string{"", "?window=10m", "?window=100h"} {
 			rec := get(q)
@@ -45,6 +48,8 @@ var _ = Describe("ResourcesHistoryEndpoint", func() {
 			Expect(out.IntervalSeconds).To(Equal(30))
 			Expect(out.Points).To(HaveLen(1), q)
 			Expect(*out.Points[0].PowerWatts).To(Equal(95.0))
+			// Observed and idle.
+			Expect(out.Points[0].TokensPerSecond).To(HaveValue(BeZero()))
 		}
 	})
 

@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/hosttelemetry"
+	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/LocalAI/pkg/utils"
 	"github.com/mudler/LocalAI/pkg/vrambudget"
@@ -651,10 +652,12 @@ type NodeRegistry struct {
 	loadHist loadHistory
 
 	// telemetry keeps the throughput, latency and GPU readings of each node
-	// and their short history. It lives in memory of this frontend only. See
-	// Telemetry.
+	// and their short history, in memory. See Telemetry. telemetrySync shares
+	// what this frontend observes with the others; nil until
+	// StartTelemetrySync.
 	telemetryOnce sync.Once
 	telemetryHub  *hosttelemetry.Hub
+	telemetrySync atomic.Pointer[telemetrySync]
 
 	// drainTimeout is the default deadline of a drain that names none. Zero
 	// means DefaultDrainTimeout. See drain.go.
@@ -1310,6 +1313,7 @@ func (r *NodeRegistry) Deregister(ctx context.Context, nodeID string) error {
 	r.forgetHeartbeatCheckpoint(nodeID)
 	r.loadHist.forget(nodeID)
 	r.Telemetry().Forget(nodeID)
+	r.shareTelemetry(messaging.NodeTelemetryItem{NodeID: nodeID, Removed: true}, time.Time{})
 	return nil
 }
 
@@ -1519,12 +1523,12 @@ func (r *NodeRegistry) Heartbeat(ctx context.Context, nodeID string, update *Hea
 
 	// Sampled before the checkpoint decision: a beat the database skips still
 	// carries a reading.
-	vramUsed := r.recordLoad(ctx, nodeID, update)
+	vramUsed, load := r.recordLoad(ctx, nodeID, update)
 	// Telemetry is kept only for a beat of a known node, so that a beat for an
 	// unknown ID cannot grow the in-memory state.
 	defer func() {
 		if err == nil {
-			r.recordTelemetry(nodeID, update, vramUsed)
+			r.recordTelemetry(nodeID, update, vramUsed, load)
 		}
 	}()
 

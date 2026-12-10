@@ -376,6 +376,8 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 			})
 			if err == nil {
 				measure.done()
+			} else {
+				measure.abandon()
 			}
 			if len(allChatDeltas) > 0 {
 				xlog.Debug("[ChatDeltas] streaming completed, accumulated deltas from C++ autoparser", "total_deltas", len(allChatDeltas))

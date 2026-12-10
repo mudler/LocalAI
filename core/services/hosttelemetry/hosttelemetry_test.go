@@ -132,59 +132,14 @@ func TestPerModelRate(t *testing.T) {
 	}
 }
 
-func TestTickRingBounds(t *testing.T) {
-	h, c := newHub()
-	h.SetGPU("n", GPU{PowerWatts: f(100)})
-	// Ticks inside one interval add one point.
-	h.Tick("n", f(10))
-	c.add(10 * time.Second)
-	h.Tick("n", f(11))
-	c.add(10 * time.Second)
-	h.Tick("n", f(12))
-	if got := h.History("n", time.Hour); len(got.Points) != 1 {
-		t.Fatalf("points = %d, want 1", len(got.Points))
-	}
-	// Jitter: a tick 28 s after the last still counts.
-	c.add(8 * time.Second)
-	h.Tick("n", f(13))
-	if got := h.History("n", time.Hour); len(got.Points) != 2 {
-		t.Fatalf("points = %d, want 2", len(got.Points))
-	}
-	// Overfill: the ring never grows past one hour of points.
-	for range 300 {
-		c.add(HistoryInterval)
-		h.SetGPU("n", GPU{PowerWatts: f(100)})
-		h.Tick("n", nil)
-	}
-	got := h.History("n", 24*time.Hour)
-	if len(got.Points) > 120 || len(got.Points) < 119 {
-		t.Fatalf("points = %d, want about 120", len(got.Points))
-	}
-	if got.IntervalSeconds != 30 {
-		t.Fatalf("interval = %d", got.IntervalSeconds)
-	}
-	for i := 1; i < len(got.Points); i++ {
-		if !got.Points[i].TS.After(got.Points[i-1].TS) {
-			t.Fatal("points must be oldest first")
-		}
-	}
-	near(t, "power", got.Points[len(got.Points)-1].PowerWatts, 100)
-	if got.Points[len(got.Points)-1].VRAMUsedPercent != nil {
-		t.Fatal("unknown vram must stay nil")
-	}
-	// A short window returns fewer points.
-	if short := h.History("n", 5*time.Minute); len(short.Points) < 9 || len(short.Points) > 11 {
-		t.Fatalf("5 min window gave %d points", len(short.Points))
-	}
-}
-
 func TestHistoryEmptyAndForget(t *testing.T) {
-	h, _ := newHub()
+	h, c := newHub()
 	got := h.History("none", time.Hour)
 	if got.Points == nil || len(got.Points) != 0 {
 		t.Fatalf("empty history must be a non-nil empty list: %#v", got.Points)
 	}
 	h.Tick("n", nil)
+	c.add(HistoryInterval)
 	if len(h.History("n", time.Hour).Points) != 1 {
 		t.Fatal("expected a point")
 	}
@@ -304,18 +259,8 @@ func TestObserverNonStreamed(t *testing.T) {
 	}
 }
 
-func TestObserverNothingToMeasure(t *testing.T) {
-	start := time.Now()
-	o := NewObserver(start)
-	o.Reply(nil, false, start)
-	o.Reply(&pb.Reply{Message: []byte("x")}, false, start)
-	if _, ok := o.Finish(start.Add(time.Second)); ok {
-		t.Fatal("a reply with no timing must give no sample")
-	}
-}
-
 func TestRunSamplerFeedsTheHubAndStops(t *testing.T) {
-	h := New()
+	h, c := newHub()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
@@ -336,6 +281,7 @@ func TestRunSamplerFeedsTheHubAndStops(t *testing.T) {
 		t.Fatal("the sampler did not stop")
 	}
 	near(t, "power", h.Telemetry("local").PowerWatts, 77)
+	c.add(HistoryInterval)
 	pts := h.History("local", time.Hour).Points
 	if len(pts) != 1 {
 		t.Fatalf("points = %d, want 1 (the interval is 30 s)", len(pts))

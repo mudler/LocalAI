@@ -78,8 +78,10 @@ var _ = Describe("Node telemetry routes", func() {
 	It("returns the points of the window and clamps a long window to one hour", func() {
 		hub := registry.Telemetry()
 		power := 120.0
-		hub.SetGPU(node.ID, hosttelemetry.GPU{PowerWatts: &power})
-		hub.Tick(node.ID, nil)
+		// A point exists once its interval has ended.
+		before := time.Now().Add(-hosttelemetry.HistoryInterval)
+		hub.SetGPUAt(node.ID, hosttelemetry.GPU{PowerWatts: &power}, before)
+		hub.TickAt(node.ID, nil, before)
 		e := build(allow)
 
 		for _, q := range []string{"", "?window=1h", "?window=15m", "?window=72h"} {
@@ -92,9 +94,10 @@ var _ = Describe("Node telemetry routes", func() {
 			Expect(*out.Points[0].PowerWatts).To(Equal(120.0))
 			Expect(out.Points[0].TS).To(BeTemporally("~", time.Now(), time.Minute))
 		}
-		// The raw JSON shows unknown values as null, not as missing.
+		// The raw JSON shows unknown values as null, not as missing, and an
+		// observed idle interval as a rate of zero.
 		rec := get(e, "/api/nodes/"+node.ID+"/history")
-		Expect(rec.Body.String()).To(ContainSubstring(`"tokens_per_second":null`))
+		Expect(rec.Body.String()).To(ContainSubstring(`"tokens_per_second":0`))
 		Expect(rec.Body.String()).To(ContainSubstring(`"vram_used_percent":null`))
 	})
 

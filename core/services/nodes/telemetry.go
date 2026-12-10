@@ -5,15 +5,16 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/hosttelemetry"
+	"github.com/mudler/LocalAI/core/services/messaging"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 )
 
-// Telemetry returns the in-memory telemetry of the nodes of this frontend.
+// Telemetry returns the in-memory telemetry of the nodes.
 //
-// This is per-instance state on purpose: a heartbeat reaches one frontend, and
-// a request is measured by the frontend that serves it, so each frontend shows
-// what it saw itself. Nothing is written to the database. After a restart the
-// readings start empty.
+// A heartbeat reaches one frontend, and a request is measured by the frontend
+// that serves it, so each frontend broadcasts what it observes and applies what
+// the others observed (see StartTelemetrySync). Nothing is written to the
+// database. After a restart the readings of a frontend start empty.
 func (r *NodeRegistry) Telemetry() *hosttelemetry.Hub {
 	r.telemetryOnce.Do(func() {
 		if r.telemetryHub == nil {
@@ -23,24 +24,48 @@ func (r *NodeRegistry) Telemetry() *hosttelemetry.Hub {
 	return r.telemetryHub
 }
 
-// recordTelemetry keeps the GPU reading of a heartbeat and adds a history
-// point when one is due. A beat without telemetry changes no reading.
-func (r *NodeRegistry) recordTelemetry(nodeID string, update *HeartbeatUpdate, vramUsedPercent *float64) {
-	hub := r.Telemetry()
+// recordTelemetry keeps the GPU reading of a heartbeat and marks the node as
+// present in its history. A beat without telemetry changes no reading.
+func (r *NodeRegistry) recordTelemetry(nodeID string, update *HeartbeatUpdate, vramUsedPercent, load *float64) {
+	beat := &messaging.NodeTelemetryHeartbeat{VRAMUsedPercent: vramUsedPercent, LoadPercent: load}
 	if update != nil && update.HasGPUTelemetry() {
-		hub.SetGPU(nodeID, hosttelemetry.GPU{
-			UtilizationPercent: update.GPUUtilizationPercent,
-			PowerWatts:         update.PowerWatts,
-			TemperatureC:       update.GPUTemperatureC,
-		})
+		beat.GPUUtilizationPercent = update.GPUUtilizationPercent
+		beat.PowerWatts = update.PowerWatts
+		beat.GPUTemperatureC = update.GPUTemperatureC
 	}
-	hub.Tick(nodeID, vramUsedPercent)
+	now := r.Telemetry().Now()
+	r.applyBeat(nodeID, beat, now)
+	r.shareTelemetry(messaging.NodeTelemetryItem{NodeID: nodeID, Heartbeat: beat}, now)
+}
+
+func (r *NodeRegistry) applyBeat(nodeID string, beat *messaging.NodeTelemetryHeartbeat, at time.Time) {
+	hub := r.Telemetry()
+	hub.SetGPUAt(nodeID, hosttelemetry.GPU{
+		UtilizationPercent: beat.GPUUtilizationPercent,
+		PowerWatts:         beat.PowerWatts,
+		TemperatureC:       beat.GPUTemperatureC,
+	}, at)
+	hub.TickAt(nodeID, beat.VRAMUsedPercent, at)
 }
 
 // RecordInference adds one finished request to the telemetry of a node. The
 // request tracker calls it with the measurement of the replies of the backend.
+// It never waits for the other frontends.
 func (r *NodeRegistry) RecordInference(nodeID, modelName string, s hosttelemetry.Sample) {
+	if s.At.IsZero() {
+		s.At = r.Telemetry().Now()
+	}
 	r.Telemetry().Record(nodeID, modelName, s)
+	r.shareTelemetry(messaging.NodeTelemetryItem{NodeID: nodeID, Request: &messaging.NodeTelemetryRequest{
+		Model:            modelName,
+		CompletionTokens: s.CompletionTokens,
+		GenDuration:      s.GenDuration,
+		PromptTokens:     s.PromptTokens,
+		PromptDuration:   s.PromptDuration,
+		TTFT:             s.TTFT,
+		Untimed:          s.Untimed,
+		Span:             s.Span,
+	}}, s.At)
 }
 
 // InferenceRecorder is the optional part of an InFlightTracker that receives
@@ -86,6 +111,16 @@ type measure struct {
 func (m *measure) reply(r *pb.Reply, streamed bool) {
 	if m.obs != nil {
 		m.obs.Reply(r, streamed, time.Now())
+	}
+}
+
+// abandon records that a request that failed had produced output.
+func (m *measure) abandon() {
+	if m.obs == nil {
+		return
+	}
+	if s, ok := m.obs.Abandon(time.Now()); ok {
+		m.rec.RecordInference(m.nodeID, m.modelName, s)
 	}
 }
 

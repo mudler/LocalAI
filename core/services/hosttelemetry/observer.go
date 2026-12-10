@@ -18,6 +18,7 @@ type Observer struct {
 	start    time.Time
 	firstAt  time.Time
 	streamed bool
+	output   bool
 
 	completion int
 	prompt     int
@@ -38,7 +39,9 @@ func (o *Observer) Reply(r *pb.Reply, streamed bool, now time.Time) {
 		return
 	}
 	o.streamed = o.streamed || streamed
-	if streamed && o.firstAt.IsZero() && (len(r.GetMessage()) > 0 || len(r.GetChatDeltas()) > 0) {
+	content := len(r.GetMessage()) > 0 || len(r.GetChatDeltas()) > 0
+	o.output = o.output || content || r.GetTokens() > 0
+	if streamed && o.firstAt.IsZero() && content {
 		o.firstAt = now
 	}
 	// The counts and timings are totals of the request, so the last non-zero
@@ -87,10 +90,24 @@ func (o *Observer) Finish(end time.Time) (Sample, bool) {
 	case !o.streamed && o.promptMs > 0:
 		s.TTFT = msToDuration(o.promptMs)
 	}
-	if s.GenDuration <= 0 && s.PromptDuration <= 0 && s.TTFT <= 0 {
+	if s.GenDuration <= 0 && o.output {
+		s.Untimed = true
+		s.Span = end.Sub(o.start)
+	}
+	if !s.Untimed && s.GenDuration <= 0 && s.PromptDuration <= 0 && s.TTFT <= 0 {
 		return Sample{}, false
 	}
 	return s, true
+}
+
+// Abandon is Finish for a request that failed or was cancelled. Nothing of it
+// is rated, but when it had produced output the history must not show that time
+// as idle.
+func (o *Observer) Abandon(end time.Time) (Sample, bool) {
+	if !o.output {
+		return Sample{}, false
+	}
+	return Sample{At: end, Untimed: true, Span: end.Sub(o.start)}, true
 }
 
 func msToDuration(ms float64) time.Duration {
