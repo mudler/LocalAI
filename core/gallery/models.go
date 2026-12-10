@@ -880,7 +880,7 @@ func InstallModel(ctx context.Context, systemState *system.SystemState, nameOver
 			SHA256:        file.SHA256,
 			FileIndex:     i,
 			TotalFiles:    len(config.Files),
-			AfterDownload: afterDownloadChecks(file),
+			AfterDownload: afterDownloadChecks(ctx, file),
 		})
 	}
 	if err := reserveSpace(ctx, installOptions.spaceReserver, installOptions.spaceReserveOn, tasks); err != nil {
@@ -1374,7 +1374,7 @@ func ClusterResolveEnv(ctx context.Context, systemState *system.SystemState, ava
 // afterDownloadChecks returns the post-download hook for a file: the OCI GGUF
 // check, then the native GGUF malware scan. The scan only warns; it never
 // removes the file or fails the install.
-func afterDownloadChecks(file File) func(string) error {
+func afterDownloadChecks(ctx context.Context, file File) func(string) error {
 	ociCheck := checkOCIModelFile(file)
 	return func(path string) error {
 		if ociCheck != nil {
@@ -1382,7 +1382,7 @@ func afterDownloadChecks(file File) func(string) error {
 				return err
 			}
 		}
-		modelscan.CheckDownloaded(path, xlog.Warn)
+		modelscan.CheckDownloadedContext(ctx, path, xlog.Warn)
 		return nil
 	}
 }

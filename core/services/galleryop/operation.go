@@ -141,18 +141,22 @@ type OpStatus struct {
 	// a worker did not reply (a timeout, or a link that broke after it took
 	// the request). It is neither a failure nor a success; a later check of
 	// the node decides.
-	Unconfirmed        bool    `json:"unconfirmed,omitempty"`
-	Processed          bool    `json:"processed"`
-	Message            string  `json:"message"`
-	Progress           float64 `json:"progress"`
-	Phase              string  `json:"phase,omitempty"`
-	CurrentBytes       int64   `json:"current_bytes,omitempty"`
-	TotalBytes         int64   `json:"total_bytes,omitempty"`
-	TotalFileSize      string  `json:"file_size"`
-	DownloadedFileSize string  `json:"downloaded_size"`
-	GalleryElementName string  `json:"gallery_element_name"`
-	Cancelled          bool    `json:"cancelled"`   // Cancelled is true if the operation was cancelled
-	Cancellable        bool    `json:"cancellable"` // Cancellable is true if the operation can be cancelled
+	Unconfirmed bool `json:"unconfirmed,omitempty"`
+	// Warnings are notes the operation raised without failing: today, what the
+	// GGUF malware scan found in a downloaded file. They stay on the status
+	// (and on the history record) so the UI can show them next to the outcome.
+	Warnings           []string `json:"warnings,omitempty"`
+	Processed          bool     `json:"processed"`
+	Message            string   `json:"message"`
+	Progress           float64  `json:"progress"`
+	Phase              string   `json:"phase,omitempty"`
+	CurrentBytes       int64    `json:"current_bytes,omitempty"`
+	TotalBytes         int64    `json:"total_bytes,omitempty"`
+	TotalFileSize      string   `json:"file_size"`
+	DownloadedFileSize string   `json:"downloaded_size"`
+	GalleryElementName string   `json:"gallery_element_name"`
+	Cancelled          bool     `json:"cancelled"`   // Cancelled is true if the operation was cancelled
+	Cancellable        bool     `json:"cancellable"` // Cancellable is true if the operation can be cancelled
 
 	// Nodes is the per-node breakdown for a fanned-out backend install.
 	// Populated by DistributedBackendManager (per-node terminal status)
@@ -179,6 +183,7 @@ type opStatusWire struct {
 	ErrorKey           string         `json:"error_key,omitempty"`
 	RolledBack         bool           `json:"rolled_back,omitempty"`
 	Unconfirmed        bool           `json:"unconfirmed,omitempty"`
+	Warnings           []string       `json:"warnings,omitempty"`
 	Processed          bool           `json:"processed"`
 	Message            string         `json:"message"`
 	Progress           float64        `json:"progress"`
@@ -216,6 +221,7 @@ func (o OpStatus) MarshalJSON() ([]byte, error) {
 	w.ErrorKey = o.ErrorKey
 	w.RolledBack = o.RolledBack
 	w.Unconfirmed = o.Unconfirmed
+	w.Warnings = o.Warnings
 	if o.Error != nil {
 		w.ErrorMessage = o.Error.Error()
 	}
@@ -247,6 +253,7 @@ func (o *OpStatus) UnmarshalJSON(data []byte) error {
 	o.ErrorKey = w.ErrorKey
 	o.RolledBack = w.RolledBack
 	o.Unconfirmed = w.Unconfirmed
+	o.Warnings = w.Warnings
 	if w.ErrorMessage != "" {
 		o.Error = errors.New(w.ErrorMessage)
 	} else {
@@ -632,6 +639,7 @@ func (m *OpCache) recordTerminal(jobID string, src terminalSource) {
 			rec.TaskType = TaskUpgrade
 		}
 		rec.ErrorKey, rec.RolledBack, rec.Unconfirmed = status.ErrorKey, status.RolledBack, status.Unconfirmed
+		rec.Warnings = status.Warnings
 		switch {
 		case status.Error != nil:
 			rec.Outcome = OutcomeFailed

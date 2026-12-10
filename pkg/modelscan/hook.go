@@ -2,8 +2,10 @@ package modelscan
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -24,6 +26,48 @@ func LooksLikeGGUF(path string) bool {
 		return false
 	}
 	return bytes.Equal(magic[:], []byte("GGUF"))
+}
+
+type warningSinkKey struct{}
+
+// WithWarningSink returns a context whose downloads report every scan finding
+// to sink, as one short line per file, next to the log warning. The gallery
+// operation uses it to show the finding in the web UI.
+func WithWarningSink(ctx context.Context, sink func(line string)) context.Context {
+	if sink == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, warningSinkKey{}, sink)
+}
+
+// CheckDownloadedContext is CheckDownloaded plus the warning sink of ctx.
+func CheckDownloadedContext(ctx context.Context, path string, warn func(msg string, args ...any)) *Report {
+	rep := CheckDownloaded(path, warn)
+	if sink, ok := ctx.Value(warningSinkKey{}).(func(string)); ok && rep != nil {
+		if line := rep.WarningLine(); line != "" {
+			sink(line)
+		}
+	}
+	return rep
+}
+
+// WarningLine is the one-line, user-facing summary of a report that is not
+// clean, or "" for a clean one. It names the file and the verdict, never the
+// full path.
+func (r *Report) WarningLine() string {
+	switch r.Verdict {
+	case VerdictClean:
+		return ""
+	case VerdictError:
+		return "GGUF scan could not analyze " + filepath.Base(r.Path) + ": " + r.Error
+	}
+	var msgs []string
+	for _, f := range r.Findings {
+		if f.Severity != SeverityInfo {
+			msgs = append(msgs, f.ID+": "+f.Message)
+		}
+	}
+	return "GGUF scan: " + filepath.Base(r.Path) + " is " + string(r.Verdict) + " (" + strings.Join(msgs, "; ") + "). The file was kept; inspect it with `local-ai models scan`."
 }
 
 // CheckDownloaded is the post-download hook. It scans path when it is a GGUF

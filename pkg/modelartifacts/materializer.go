@@ -495,7 +495,7 @@ func (m *Manager) materializeLocked(ctx context.Context, modelsPath string, spec
 					return err
 				}
 				// Warn-only scan of GGUF weights before they join the snapshot.
-				modelscan.CheckDownloaded(blobAbs, xlog.Warn)
+				modelscan.CheckDownloadedContext(ctx, blobAbs, xlog.Warn)
 				destination := path.Join("snapshot", file.Path)
 				if err := root.MkdirAll(path.Dir(destination), 0o750); err != nil {
 					return err

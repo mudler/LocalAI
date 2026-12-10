@@ -635,7 +635,7 @@ Check the [Compatibility Table]({{% relref "/models/compatibility-table" %}}) to
 
 ## Scanning GGUF files for malware
 
-Downloaded GGUF files are scanned automatically with a built-in, pure-Go static scanner. The scan **only warns** (a `GGUF scan flagged...` log line); it never removes a file or fails an install. You can also scan files by hand:
+Downloaded GGUF files are scanned automatically with a built-in, pure-Go static scanner. The scan **only warns** (a `GGUF scan flagged...` log line, and the same finding as a warning on the install in the web UI Activity page); it never removes a file or fails an install. You can also scan files by hand:
 
 ```bash
 local-ai models scan ./models/my-model.gguf [--json]

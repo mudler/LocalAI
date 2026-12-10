@@ -2,6 +2,7 @@ package modelscan
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"os"
 	"path/filepath"
@@ -276,4 +277,29 @@ func FuzzParse(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_ = ScanReaderAt("fuzz", bytes.NewReader(data), int64(len(data)))
 	})
+}
+
+func TestWarningSinkReceivesFindings(t *testing.T) {
+	dir := t.TempDir()
+	clean := filepath.Join(dir, "clean.gguf")
+	bad := filepath.Join(dir, "bad.gguf")
+	if err := os.WriteFile(clean, buildGGUF(t, nil, nil, nil), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bad, buildGGUF(t, nil, nil, []byte("junk!")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	ctx := WithWarningSink(context.Background(), func(l string) { lines = append(lines, l) })
+	noop := func(string, ...any) {}
+	CheckDownloadedContext(ctx, clean, noop)
+	if len(lines) != 0 {
+		t.Fatalf("clean file produced a warning: %v", lines)
+	}
+	CheckDownloadedContext(ctx, bad, noop)
+	if len(lines) != 1 || !strings.Contains(lines[0], "bad.gguf") || strings.Contains(lines[0], dir) {
+		t.Fatalf("want one line naming bad.gguf without the directory, got %v", lines)
+	}
+	// No sink in the context: still just a warning log, no panic.
+	CheckDownloadedContext(context.Background(), bad, noop)
 }
