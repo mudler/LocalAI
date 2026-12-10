@@ -18,19 +18,22 @@ const DefaultHistorySize = 50
 // OpRecord is a finished operation. Field names match the JSON the Activity
 // page consumes, so the handler can return the slice unwrapped.
 type OpRecord struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	JobID       string    `json:"jobID"`
-	IsBackend   bool      `json:"isBackend"`
-	NodeID      string    `json:"nodeID,omitempty"`
-	TaskType    string    `json:"taskType"`
-	Outcome     string    `json:"outcome"`
-	Error       string    `json:"error,omitempty"`
-	ErrorKey    string    `json:"errorKey,omitempty"`
-	RolledBack  bool      `json:"rolledBack,omitempty"`  // a failed backend upgrade put the previous build back
-	Unconfirmed bool      `json:"unconfirmed,omitempty"` // the outcome of a backend upgrade is not known
-	StartedAt   time.Time `json:"startedAt"`
-	FinishedAt  time.Time `json:"finishedAt"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	JobID       string `json:"jobID"`
+	IsBackend   bool   `json:"isBackend"`
+	NodeID      string `json:"nodeID,omitempty"`
+	TaskType    string `json:"taskType"`
+	Outcome     string `json:"outcome"`
+	Error       string `json:"error,omitempty"`
+	ErrorKey    string `json:"errorKey,omitempty"`
+	RolledBack  bool   `json:"rolledBack,omitempty"`  // a failed backend upgrade put the previous build back
+	Unconfirmed bool   `json:"unconfirmed,omitempty"` // the outcome of a backend upgrade is not known
+	// Warnings are what the operation noted without failing, such as a GGUF
+	// scan finding. Only the in-memory record carries them.
+	Warnings   []string  `json:"warnings,omitempty"`
+	StartedAt  time.Time `json:"startedAt"`
+	FinishedAt time.Time `json:"finishedAt"`
 }
 
 // TaskUpgrade is the task type of a backend upgrade, in a record and in the

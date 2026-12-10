@@ -198,6 +198,21 @@ func opWriteRejected(prev, next *OpStatus) bool {
 	return !(prev.Cancelled && next.Cancelled && next.Processed)
 }
 
+// AddWarning attaches a warning to a running operation without touching the
+// rest of its status. Later status updates keep it. A finished or unknown
+// operation is left alone.
+func (g *GalleryService) AddWarning(id, warning string) {
+	g.Lock()
+	defer g.Unlock()
+	prev := g.statuses[id]
+	if prev == nil || prev.Processed || warning == "" {
+		return
+	}
+	next := *prev
+	next.Warnings = append(append([]string(nil), prev.Warnings...), warning)
+	g.statuses[id] = &next
+}
+
 func (g *GalleryService) UpdateStatus(s string, op *OpStatus) {
 	g.Lock()
 	if opWriteRejected(g.statuses[s], op) {
@@ -227,6 +242,10 @@ func (g *GalleryService) UpdateStatus(s string, op *OpStatus) {
 			// Same for an upgrade: only admission knows it.
 			if !op.Upgrade {
 				op.Upgrade = prev.Upgrade
+			}
+			// Warnings are only ever added, never reset by a progress tick.
+			if len(op.Warnings) == 0 {
+				op.Warnings = prev.Warnings
 			}
 			// Running reports can omit the name. HasUnfinished needs it for
 			// the whole life of the operation.

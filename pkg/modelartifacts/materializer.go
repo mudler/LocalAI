@@ -22,6 +22,7 @@ import (
 
 	"github.com/mudler/LocalAI/pkg/downloader"
 	hfapi "github.com/mudler/LocalAI/pkg/huggingface-api"
+	"github.com/mudler/LocalAI/pkg/modelscan"
 )
 
 type SnapshotResolver interface {
@@ -493,6 +494,8 @@ func (m *Manager) materializeLocked(ctx context.Context, modelsPath string, spec
 					_ = root.Remove(blobRel)
 					return err
 				}
+				// Warn-only scan of GGUF weights before they join the snapshot.
+				modelscan.CheckDownloadedContext(ctx, blobAbs, xlog.Warn)
 				destination := path.Join("snapshot", file.Path)
 				if err := root.MkdirAll(path.Dir(destination), 0o750); err != nil {
 					return err

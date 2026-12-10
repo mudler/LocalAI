@@ -305,6 +305,11 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 					opData["fileCount"] = status.FileCount
 				}
 			}
+			// What the operation noted without failing, such as a GGUF scan
+			// finding: the UI shows it as a warning on the card.
+			if status != nil && len(status.Warnings) > 0 {
+				opData["warnings"] = status.Warnings
+			}
 			if status != nil && status.Error != nil {
 				opData["error"] = status.Error.Error()
 				if isAddon && galleryop.IsAddonAttention(status.Error) {

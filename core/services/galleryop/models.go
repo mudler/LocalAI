@@ -17,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/modelartifacts"
+	"github.com/mudler/LocalAI/pkg/modelscan"
 	"github.com/mudler/LocalAI/pkg/safefile"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/LocalAI/pkg/utils"
@@ -110,6 +111,9 @@ func (g *GalleryService) modelHandlerLocked(op *ManagementOp[gallery.GalleryMode
 		operationCtx = context.Background()
 	}
 	operationCtx = modelartifacts.WithProgressSink(operationCtx, coalescer.Sink)
+	// A GGUF scan finding is warn-only for the install; it also lands on the
+	// operation so the web UI shows it next to the outcome.
+	operationCtx = modelscan.WithWarningSink(operationCtx, func(line string) { g.AddWarning(op.ID, line) })
 	var knownFiles []gallery.File
 	if op.GalleryElement != nil {
 		knownFiles = op.GalleryElement.Files
