@@ -1073,7 +1073,17 @@
           "tells an add-on whether the host routes by purpose",
           "is a feature level of this host that no manifest field needs",
           "writes the limit of an agent only when it has one",
-          "writes the place of a waiting run"
+          "writes the place of a waiting run",
+          "takes up to ten files, and requests without files as before",
+          "eleven files",
+          "an empty from",
+          "a name with a slash",
+          "a name with a backslash",
+          "a name with a control character",
+          "a name that hides its extension",
+          "a name that is a parent",
+          "a name that is too long",
+          "tells whether the host takes files"
         ]
       },
       {
@@ -2808,7 +2818,8 @@
           "refuses to add an unavailable operation with the typed error and grants nothing",
           "still adds an available operation while another one is unavailable",
           "lets an operation that is held and now unavailable stay, or go",
-          "is unchanged where the broker refuses nothing"
+          "is unchanged where the broker refuses nothing",
+          "stages the file of a page tool, and none of a read that used a credential"
         ]
       },
       {
@@ -3128,7 +3139,8 @@
           "a role on two agents",
           "a role on an add-on without roles",
           "too many connections",
-          "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest"
+          "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest",
+          "gives the file of a read that names no resource to its requester only"
         ]
       },
       {
@@ -4383,7 +4395,8 @@
           "a role on two agents",
           "a role on an add-on without roles",
           "too many connections",
-          "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest"
+          "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest",
+          "gives the file of a read that names no resource to its requester only"
         ]
       },
       {
@@ -4477,7 +4490,24 @@
           "fails the artifact with a fixed reason that says it was refused, not that the add-on is down",
           "answers a refused add-on like an unknown artifact, in status and download, on every call",
           "does not tell a refused user that a transfer is still running",
-          "does not cancel or describe a result of a refused add-on"
+          "does not cancel or describe a result of a refused add-on",
+          "gets a new artifact of the current generation, not the old one that is never served",
+          "ingests and downloads for its principal, with the add-on as the source",
+          "finishes a background transfer",
+          "answers another principal like an unknown identifier",
+          "refuses the download for a disabled add-on",
+          "refuses the download for a held add-on",
+          "refuses the download for a new generation",
+          "refuses the download for an account without the add-on",
+          "refuses the completion for a disabled add-on",
+          "refuses the completion for a held add-on",
+          "refuses the completion for a new generation",
+          "refuses the completion for an account without the add-on",
+          "reserves nothing for an account without the add-on or a held add-on",
+          "stops a running download when the person loses the add-on",
+          "keeps the sentinel source across a restart",
+          "returns the same artifact for the same operation and handle, and never one of another add-on",
+          "keeps no copy for a zero-retention request"
         ]
       },
       {
@@ -4829,7 +4859,8 @@
           "refuses to add an unavailable operation with the typed error and grants nothing",
           "still adds an available operation while another one is unavailable",
           "lets an operation that is held and now unavailable stay, or go",
-          "is unchanged where the broker refuses nothing"
+          "is unchanged where the broker refuses nothing",
+          "stages the file of a page tool, and none of a read that used a credential"
         ]
       },
       {
@@ -5149,7 +5180,8 @@
           "a role on two agents",
           "a role on an add-on without roles",
           "too many connections",
-          "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest"
+          "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest",
+          "gives the file of a read that names no resource to its requester only"
         ]
       }
     ]
@@ -6017,7 +6049,8 @@
           "a role on two agents",
           "a role on an add-on without roles",
           "too many connections",
-          "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest"
+          "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest",
+          "gives the file of a read that names no resource to its requester only"
         ]
       }
     ]
@@ -8451,7 +8484,73 @@
       "does not tell an add-on without the level that runs wait",
       "decides NodeBound explicitly for every System operation",
       "refuses node-bound operations and runs the others",
-      "reports the refusal per operation"
+      "reports the refusal per operation",
+      "an absolute path",
+      "reads the copy of the spool, not a blob",
+      "names one content only",
+      "an absolute path of its own file",
+      "a parent reference",
+      "a parent reference inside the path",
+      "a link to a file outside",
+      "a link to its own file",
+      "a linked parent folder",
+      "a folder",
+      "a missing file",
+      "a missing folder",
+      "a file over 64 MiB",
+      "another add-on's file by its name",
+      "stages the data file and leaves it to the sender that takes it",
+      "cleans the default name of a file",
+      "takes a file of exactly the limit",
+      "deletes what it staged when no connection takes the message",
+      "makes a copy for each connection, and says sending when any takes a file",
+      "an older frontend",
+      "too many",
+      "an unknown state",
+      "without a store",
+      "with files off",
+      "fails the call when staging fails, and deletes the rest",
+      "refuses a file that is swapped for a link while it is opened",
+      "keeps no copy of a file of an incognito call",
+      "names the files in the inbox when no connection can take the message",
+      "names the files in a conversation without a connection",
+      "cuts a full text so that the line that names the files fits the limit",
+      "stages the files for the connection of a conversation",
+      "says unavailable for a frontend that gives no outcome",
+      "deletes the files when the post fails",
+      "keeps the files when the message may have been taken",
+      "refuses a bad file before the message goes",
+      "tells in delegation.get that messages take files",
+      "scoped, chat mount",
+      "scoped, home spelling",
+      "scoped, short home spelling",
+      "unscoped, home spelling",
+      "unscoped, short home spelling",
+      "copies a file that a tool published to the same chat",
+      "refuses every file outside the folder of the chat",
+      "refuses places that the access of the chat does reach",
+      "says what to do about a path outside the folder",
+      "keeps paths that only look like a way out inside the folder",
+      "refuses a folder inside the chat folder",
+      "answers not_found for a file the folder does not hold",
+      "does not translate the chat mount where the chat has none",
+      "refuses a call that no usable chat made",
+      "refuses an act call without a chat binding, whatever its resource names",
+      "a job lease",
+      "a paired client",
+      "a delivered event",
+      "refuses a chat folder that the host names as empty",
+      "keeps no copy for a zero-retention call",
+      "writes nothing outside the data directory",
+      "a read error",
+      "a source shorter than its size",
+      "checks the file that it opened, not only the path that was asked",
+      "is not covered by a grant of its own for workspace.export",
+      "granted",
+      "granted, no delegation",
+      "covered by workspace.export",
+      "not granted",
+      "not granted, no delegation"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
