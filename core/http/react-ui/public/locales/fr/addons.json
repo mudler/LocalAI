@@ -477,6 +477,16 @@
     "unknown": "Le résultat n'est pas encore connu. Il a peut-être été appliqué. Vérifiez son état avant de redemander.",
     "refresh": "Vérifier l'état"
   },
+  "artifactViewer": {
+    "private": "Visible par vous seul",
+    "play": "Lire",
+    "progress": "Chargement, {{percent}} %",
+    "truncated": "Seul le premier Mio est affiché.",
+    "broken": "Ce fichier ne peut pas être affiché ici.",
+    "left": "Cette page a tenté d'en ouvrir une autre, elle a donc été fermée.",
+    "frameTitle": "Aperçu de {{name}}",
+    "retry": "Réessayer"
+  },
   "artifact": {
     "title": "Fichier prêt",
     "loading": "Chargement du fichier",

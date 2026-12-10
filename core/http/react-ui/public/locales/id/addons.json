@@ -473,6 +473,16 @@
     "unknown": "Hasilnya belum diketahui. Mungkin sudah diterapkan. Periksa statusnya sebelum meminta lagi.",
     "refresh": "Periksa status"
   },
+  "artifactViewer": {
+    "private": "Hanya untuk Anda",
+    "play": "Putar",
+    "progress": "Memuat, {{percent}}%",
+    "truncated": "Hanya 1 MiB pertama yang ditampilkan.",
+    "broken": "Berkas ini tidak dapat ditampilkan di sini.",
+    "left": "Halaman ini mencoba membuka halaman lain, jadi ditutup.",
+    "frameTitle": "Pratinjau {{name}}",
+    "retry": "Coba lagi"
+  },
   "artifact": {
     "title": "File siap",
     "loading": "Memuat file",

@@ -533,7 +533,7 @@ export function createHostSDK({ addonId, generation, signal, pages = [], binding
     // Reads that answer with private files. The result is the host's own
     // description of each file (identifier, name, media type, size): the
     // add-on's handle, a path or a URL never reaches the add-on's page. The
-    // file is drawn by sdk.ui.ArtifactCard from the identifier.
+    // file is drawn by sdk.ui.ArtifactViewer or ArtifactCard from the identifier.
     files: Object.freeze({
       read: (request, options) => callApi('dispatchFile', { ...request, action: 'read' }, options),
     }),

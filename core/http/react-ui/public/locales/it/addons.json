@@ -473,6 +473,16 @@
     "unknown": "L'esito non è ancora noto. Potrebbe essere stato applicato. Controlla lo stato prima di chiedere di nuovo.",
     "refresh": "Controlla lo stato"
   },
+  "artifactViewer": {
+    "private": "Privato, solo per te",
+    "play": "Riproduci",
+    "progress": "Caricamento, {{percent}}%",
+    "truncated": "È mostrato solo il primo MiB.",
+    "broken": "Questo file non può essere mostrato qui.",
+    "left": "Questa pagina ha provato ad aprirne un'altra, quindi è stata chiusa.",
+    "frameTitle": "Anteprima di {{name}}",
+    "retry": "Riprova"
+  },
   "artifact": {
     "title": "File pronto",
     "loading": "Caricamento del file",

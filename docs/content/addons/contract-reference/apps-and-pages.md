@@ -537,13 +537,58 @@ add-on by a private artifact identifier of its own before anything reaches a
 browser or a model. `sdk.files.read(request, options)` is `sdk.api.read` for
 such a tool: it resolves to `{ files, payload }`, where each file is `{ id,
 name, mediaType, size }` as the host recorded it. The add-on's handle, a path
-and a URL are never part of it. The add-on draws the file with
+and a URL are never part of it. A page shows the file in place with
+[`sdk.ui.ArtifactViewer`](#show-a-file-in-the-page), or draws it with
 `sdk.ui.ArtifactCard`, which takes only `artifactId`: the card loads name, size,
 state and expiry from `GET /api/addons/artifacts/{id}` and offers the
 authenticated download of the host route. A chat tool result of kind
 `artifact` is drawn with the same card. The identifier is the only thing the
 chat stores. An add-on cannot supply a link, a name or a path that the card
-shows.
+shows. Do not offer an HTML file through the card: a saved HTML file opens with
+network access. Show it with the viewer.
+
+#### Show a file in the page
+
+```js
+h(sdk.ui.ArtifactViewer, { key: file.id, artifactId: file.id, onGone: () => readAgain() })
+```
+
+| Prop | Meaning |
+|---|---|
+| `artifactId` | The `id` of a file from `sdk.files.read`. It is the only thing that picks the file. |
+| `onGone` | Optional. Called once when LocalAI no longer knows the file or it has expired. Call `sdk.files.read` again and render the viewer with the new `id`. |
+
+The viewer takes no name, type or URL. It reads the record and the bytes from the
+host routes, waits for the transfer to complete, and picks the view from the
+extension of the recorded name:
+
+| Extension | View |
+|---|---|
+| `png` `jpg` `jpeg` `gif` `webp` | Picture |
+| `mp4` `webm` | Video. Over 8 MiB, it loads when the person presses **Play**. |
+| `html` `htm` | A page in a locked frame, see below |
+| `txt` `log` `md` `json` `csv` `yaml` `yml` `diff` `patch` `xml` | Text, the first 1 MiB |
+| Any other, `svg` included | The `ArtifactCard` |
+
+Under a picture, a video or a text file the viewer draws "Private to you" and
+**Download**. A page has no **Download**. A host without the viewer has no
+`sdk.ui.ArtifactViewer`: show the name of the file instead.
+
+**What an HTML file can do.** Write one self-contained file. Its inline CSS,
+inline `<script>`, inline event handlers, `data:` URIs and `#` anchors work.
+External scripts, styles, images and fonts do not load, and `fetch`, XHR,
+`sendBeacon` and WebSocket are blocked. The viewer removes `<link>`, `<meta>`,
+`<base>`, `<noscript>`, frames, objects, embeds, every `href` that does not
+start with `#`, form and ping addresses, and SVG animations of an `href`. The
+frame has `sandbox="allow-scripts"` only: the scripts cannot read LocalAI's page,
+cookies or storage, the file has no cookies or storage of its own, and forms,
+pop-ups, dialogs and downloads do nothing. A file that opens another page in its
+frame is closed with a message.
+
+**Accepted limit.** A script in the file can still reach the network, for example
+with WebRTC or by navigating its own frame, and so send out what is inside the
+file. Closing the frame afterwards does not undo that request. Do not put in an
+HTML file what must not leave the machine of the person who opens it.
 
 ### Verification
 

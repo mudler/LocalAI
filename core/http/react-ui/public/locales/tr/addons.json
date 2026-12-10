@@ -473,6 +473,16 @@
     "unknown": "Sonuç henüz bilinmiyor. Uygulanmış olabilir. Yeniden istemeden önce durumunu kontrol et.",
     "refresh": "Durumu kontrol et"
   },
+  "artifactViewer": {
+    "private": "Yalnızca size özel",
+    "play": "Oynat",
+    "progress": "Yükleniyor, %{{percent}}",
+    "truncated": "Yalnızca ilk 1 MiB gösteriliyor.",
+    "broken": "Bu dosya burada gösterilemiyor.",
+    "left": "Bu sayfa başka bir sayfa açmaya çalıştı, bu yüzden kapatıldı.",
+    "frameTitle": "{{name}} önizlemesi",
+    "retry": "Yeniden dene"
+  },
   "artifact": {
     "title": "Dosya hazır",
     "loading": "Dosya yükleniyor",

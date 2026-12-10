@@ -473,6 +473,16 @@
     "unknown": "结果尚不明确，可能已被应用。再次请求前请先检查状态。",
     "refresh": "检查状态"
   },
+  "artifactViewer": {
+    "private": "仅你可见",
+    "play": "播放",
+    "progress": "正在加载，{{percent}}%",
+    "truncated": "仅显示前 1 MiB。",
+    "broken": "无法在此显示该文件。",
+    "left": "该页面试图打开其他页面，因此已关闭。",
+    "frameTitle": "{{name}} 的预览",
+    "retry": "重试"
+  },
   "artifact": {
     "title": "文件已就绪",
     "loading": "正在加载文件",

@@ -26,6 +26,7 @@ import useObjectUrl from '../hooks/useObjectUrl'
 import { useDelayedAction } from '../hooks/useDelayedAction'
 import { basePath } from '../utils/basePath'
 import ArtifactCard from './ArtifactCard'
+import ArtifactViewer from './ArtifactViewer'
 
 // The real host services behind the SDK (see sdk.js for what an add-on gets).
 
@@ -74,7 +75,7 @@ const gatewayApi = {
 export const host = Object.freeze({
   React,
   components: {
-    Button, Spinner, EmptyState, Badge, Stack, Text, ArtifactCard,
+    Button, Spinner, EmptyState, Badge, Stack, Text, ArtifactCard, ArtifactViewer,
     Section, Field, Select, TextInput, Switch, Choice, Callout, Notice, StatusChip, List, ListRow, Code, Actions, Table, ExternalLink,
     PageHeader, ConfirmDialog, SideSheet, SidePane, PaneLayout, ActionMenu, ErrorWithTraceLink, ModelSelector, MediaInput, WaveformPlayer,
     DistributionBars, EmbeddingInspector, TabSwitch, ShareDialog, ConnectionShareDialog, ConnectionLogin, RoleBadge, SharedByBadge,

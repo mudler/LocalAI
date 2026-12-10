@@ -473,6 +473,16 @@
     "unknown": "Das Ergebnis ist noch nicht bekannt. Es wurde möglicherweise angewendet. Prüfe den Status, bevor du erneut anfragst.",
     "refresh": "Status prüfen"
   },
+  "artifactViewer": {
+    "private": "Nur für dich",
+    "play": "Abspielen",
+    "progress": "Wird geladen, {{percent}} %",
+    "truncated": "Nur das erste MiB wird angezeigt.",
+    "broken": "Diese Datei kann hier nicht angezeigt werden.",
+    "left": "Diese Seite wollte eine andere Seite öffnen und wurde deshalb geschlossen.",
+    "frameTitle": "Vorschau von {{name}}",
+    "retry": "Erneut versuchen"
+  },
   "artifact": {
     "title": "Datei bereit",
     "loading": "Datei wird geladen",

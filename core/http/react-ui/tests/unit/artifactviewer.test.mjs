@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { JSDOM } from 'jsdom'
+import { viewKind, MOCK_CSP, MAX_TEXT, mockDocument } from '../../src/addons/artifactViewerModel.js'
+
+test('artifactviewer: the extension picks the view and the type', () => {
+  assert.deepEqual(viewKind('a.PNG'), { kind: 'image', type: 'image/png' })
+  assert.deepEqual(viewKind('a.jpeg'), { kind: 'image', type: 'image/jpeg' })
+  assert.deepEqual(viewKind('a.jpg'), { kind: 'image', type: 'image/jpeg' })
+  assert.deepEqual(viewKind('a.gif'), { kind: 'image', type: 'image/gif' })
+  assert.deepEqual(viewKind('a.webp'), { kind: 'image', type: 'image/webp' })
+  assert.deepEqual(viewKind('a.mp4'), { kind: 'video', type: 'video/mp4' })
+  assert.deepEqual(viewKind('a.webm'), { kind: 'video', type: 'video/webm' })
+  assert.equal(viewKind('a.htm').kind, 'page')
+  assert.equal(viewKind('a.HTML').kind, 'page')
+  for (const ext of ['txt', 'log', 'md', 'json', 'csv', 'yaml', 'yml', 'diff', 'patch', 'xml']) {
+    assert.equal(viewKind(`a.${ext}`).kind, 'text', ext)
+  }
+})
+
+test('artifactviewer: everything else is a download card', () => {
+  for (const name of ['a.svg', 'a', 'a.html.png.exe', 'a.xhtml', 'png', 'a.constructor', 'a.__proto__', '', undefined, null]) {
+    assert.deepEqual(viewKind(name), { kind: 'none', type: 'application/octet-stream' }, String(name))
+  }
+})
+
+test('artifactviewer: the policy of a mock reaches no network', () => {
+  for (const part of ["default-src 'none'", "script-src 'unsafe-inline'", "connect-src 'none'"]) assert.ok(MOCK_CSP.includes(part), part)
+  for (const bad of ['http', '*', "'self'", "'unsafe-eval'", 'blob:']) assert.ok(!MOCK_CSP.includes(bad), bad)
+  assert.equal(MAX_TEXT, 1 << 20)
+})
+
+const { DOMParser } = new JSDOM('').window
+const built = (html) => mockDocument(html, 'ab12', DOMParser)
+const parsed = (html) => new DOMParser().parseFromString(built(html), 'text/html')
+
+test('artifactviewer: the host head comes before everything the mock wrote', () => {
+  const out = built('<!DOCTYPE html><!-- <head> --><html lang="it"><body class="x"><p>hi</p></body></html>')
+  assert.ok(out.startsWith('<!doctype html><meta http-equiv="x-dns-prefetch-control" content="off"><meta http-equiv="Content-Security-Policy" content="' + MOCK_CSP + '"><script>'))
+  const doc = parsed('<html lang="it"><body class="x"><p>hi</p></body></html>')
+  assert.equal(doc.documentElement.lang, 'it')
+  assert.equal(doc.body.className, 'x')
+})
+
+test('artifactviewer: elements and addresses that leave the mock are removed, scripts stay', () => {
+  const doc = parsed(`<link rel="dns-prefetch" href="//x.test"><meta http-equiv="refresh" content="0;url=//x.test"><base href="//x.test/">
+    <iframe srcdoc="x"></iframe><object data="x"></object><embed src="x"><noscript><p>n</p></noscript>
+    <a id="out" href="/api/models" ping="//x.test">o</a><a id="in" href="#there">i</a>
+    <svg><a id="svg" xlink:href="//x.test"><text>t</text></a><a id="svgin" xlink:href="#there"><set attributeName="href" to="//x.test"></set><animate attributeName="xlink:href" values="//x.test"></animate></a></svg>
+    <form action="//x.test"><button formaction="//x.test">b</button></form>
+    <button id="js" onclick="go()">g</button><script>function go() {}</script>`)
+  assert.equal(doc.querySelectorAll('link, base, iframe, frame, frameset, object, embed, noscript, set, animate').length, 0)
+  assert.equal(doc.querySelectorAll('meta').length, 2)
+  assert.equal(doc.querySelector('#out').getAttribute('href'), null)
+  assert.equal(doc.querySelector('#out').getAttribute('ping'), null)
+  assert.equal(doc.querySelector('#in').getAttribute('href'), '#there')
+  assert.equal(doc.querySelector('#svg').getAttributeNS('http://www.w3.org/1999/xlink', 'href'), null)
+  assert.equal(doc.querySelector('#svgin').getAttributeNS('http://www.w3.org/1999/xlink', 'href'), '#there')
+  assert.equal(doc.querySelectorAll('[action], [formaction]').length, 0)
+  assert.equal(doc.querySelector('#js').getAttribute('onclick'), 'go()')
+  assert.equal(doc.querySelectorAll('script').length, 2)
+})
+
+test('artifactviewer: the content of templates, also declarative shadow roots, is cleaned too', () => {
+  const doc = parsed('<div><template shadowrootmode="open"><a href="//x.test">a</a><iframe></iframe><template><link href="//x.test"><a href="//x.test">b</a></template></template></div>')
+  const outer = doc.querySelector('template').content
+  assert.equal(outer.querySelector('iframe'), null)
+  assert.equal(outer.querySelector('a').getAttribute('href'), null)
+  const inner = outer.querySelector('template').content
+  assert.equal(inner.querySelector('link'), null)
+  assert.equal(inner.querySelector('a').getAttribute('href'), null)
+})

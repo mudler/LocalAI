@@ -1,0 +1,55 @@
+/* sdk.ui.ArtifactViewer: one private file shown in place, with its footer. */
+.ao-viewer {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--dk-edge);
+  border-radius: var(--dk-radius-2);
+  background: var(--dk-card);
+  color: var(--dk-text);
+}
+.ao-viewer[data-kind="none"] { border: 0; background: none; }
+
+.ao-viewer__image,
+.ao-viewer__video { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; }
+.ao-viewer__video { width: 100%; }
+
+.ao-viewer__text {
+  max-height: 30rem;
+  margin: 0;
+  padding: var(--dk-space-3);
+  overflow: auto;
+  font-family: var(--dk-font-mono);
+  font-size: var(--dk-text-13);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A mock is written for a white page, whatever the theme around it. */
+.ao-viewer__frame { display: block; width: 100%; height: min(70vh, 40rem); border: 0; background: white; color-scheme: light; }
+
+.ao-viewer__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dk-space-2);
+  margin: 0;
+  padding: var(--dk-space-3);
+  color: var(--dk-muted);
+}
+.ao-viewer__center { display: flex; justify-content: center; padding: var(--dk-space-6); }
+.ao-viewer__progress { flex: 1; min-width: 8rem; accent-color: var(--dk-accent); }
+
+.ao-viewer__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dk-space-3);
+  min-height: 2.25rem;
+  padding: 0 var(--dk-space-3);
+  border-top: 1px solid var(--dk-edge);
+  color: var(--dk-muted);
+  font-size: var(--dk-text-12);
+}
+.ao-viewer__foot .ao-viewer__download { color: var(--dk-accent-text); text-decoration: underline; }

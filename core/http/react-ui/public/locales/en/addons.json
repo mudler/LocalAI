@@ -473,6 +473,16 @@
     "unknown": "The outcome is not known yet. It may have been applied. Check its status before you ask again.",
     "refresh": "Check status"
   },
+  "artifactViewer": {
+    "private": "Private to you",
+    "play": "Play",
+    "progress": "Loading, {{percent}}%",
+    "truncated": "Only the first 1 MiB is shown.",
+    "broken": "This file cannot be shown here.",
+    "left": "This page tried to open another page, so it was closed.",
+    "frameTitle": "Preview of {{name}}",
+    "retry": "Try again"
+  },
   "artifact": {
     "title": "File ready",
     "loading": "Loading the file",
