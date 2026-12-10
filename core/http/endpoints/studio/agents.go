@@ -51,6 +51,7 @@ func folderIn(f *schema.ChatsAgentFolderWrite) *studiosvc.AgentFolderWrite {
 // agentFull is agentOut with the folder resolved for the user.
 func (h *Handlers) agentFull(c echo.Context, user string, a agents.Agent) schema.ChatsAgent {
 	out := agentOut(a)
+	out.ServerRunsAtOnce = h.svc.ServerRunsAtOnce()
 	h.addFolders(c, &out, user, a, h.svc.AgentFolderRows(c.Request().Context(), user, []agents.Agent{a})[a.ID])
 	return out
 }
@@ -222,6 +223,7 @@ func (h *Handlers) ListAgents(c echo.Context) error {
 			continue
 		}
 		o := agentOut(e.Agent)
+		o.ServerRunsAtOnce = h.svc.ServerRunsAtOnce()
 		h.addFolders(c, &o, owner, e.Agent, rows[e.Agent.ID])
 		o.Access = h.accessOut(e.Access, e.Agent)
 		out.Agents = append(out.Agents, o)

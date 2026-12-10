@@ -96,6 +96,10 @@ type ChatsAgent struct {
 	// waits its turn. Absent: no limit of its own (the server's limit
 	// chats_agent_runs_at_once still holds).
 	RunsAtOnce int `json:"runs_at_once,omitempty" example:"2"`
+	// ServerRunsAtOnce is the most agent runs the server allows at once. Read
+	// only: the editor shows it beside Runs at once. The server sets it when
+	// it writes an agent of its owner; a write ignores it.
+	ServerRunsAtOnce int `json:"server_runs_at_once,omitempty" example:"32"`
 	// Memory is the choice of notes for this agent: own (its own notes only),
 	// mine_and_own (reads your notes and its own, saves to its own; the
 	// default of a new agent in the interface), mine (your notes only) or

@@ -326,6 +326,8 @@ export const chatsApi = {
   editPending: (id, pid, text) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'PATCH', body: JSON.stringify({ text }) }),
   cancelPending: (id, pid) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'DELETE' }),
   sendNow: (id) => postJSON(API_CONFIG.endpoints.chatSendNow(id), {}),
+  // Takes a chat out of the line of its agent, which has no free place.
+  stopWaiting: (id) => postJSON(API_CONFIG.endpoints.chatStopWaiting(id), {}),
   stop: (id) => postJSON(API_CONFIG.endpoints.chatStop(id), {}),
   // The context commands: compact answers the sizes { before, after } in tokens.
   compact: (id) => postJSON(`${API_CONFIG.endpoints.chat(id)}/compact`, {}),

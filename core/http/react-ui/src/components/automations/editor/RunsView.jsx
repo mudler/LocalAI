@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { chatTriggersApi, workflowsApi } from '../../../utils/api'
-import { jobOfRun } from '../../../utils/agentJobs'
+import { jobOfRun, waitSentence } from '../../../utils/agentJobs'
 import { runOrder } from '../../../utils/automationGraph'
 import { kindOf } from '../nodes/registry'
 import { formatWhen } from '../../agents/AgentBits'
@@ -172,9 +172,9 @@ export function TriggerRuns({ trigger }) {
           <tr key={j.id}>
             <td>{formatWhen(j.created_at)}</td>
             <td>
-              {j.chat_id ? <Link to={`/app/chats/${encodeURIComponent(j.chat_id)}`}>{t('automations.runs.openChat')}</Link> : j.reason || j.error || '—'}
+              {j.chat_id ? <Link to={`/app/chats/${encodeURIComponent(j.chat_id)}`}>{t('automations.runs.openChat')}</Link> : j.reason || j.error || waitSentence(t, j.waiting) || '—'}
             </td>
-            <td><Chip status={j.status === 'handled' ? 'done' : j.status} /></td>
+            <td><Chip status={j.waiting ? 'inline' : j.status === 'handled' ? 'done' : j.status} /></td>
           </tr>
         ))}
       </tbody>

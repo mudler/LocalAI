@@ -1765,7 +1765,13 @@
     "roleOptional": "Optional",
     "chooseFor": "Choose an agent for {{role}}",
     "chooseAgent": "Choose an agent",
-    "changedElsewhere": "Your setup changed elsewhere while this page was open. Nothing was saved. Check it and save again."
+    "changedElsewhere": "Your setup changed elsewhere while this page was open. Nothing was saved. Check it and save again.",
+    "runsLimit": {
+      "set": "<b>Runs at once:</b> {{count}}, set on the agent.",
+      "none": "<b>Runs at once:</b> no extra limit. The server allows {{count}}.",
+      "change": "Change on the agent",
+      "add": "Set a limit on the agent"
+    }
   },
   "rail": {
     "title": "What it can do for you",

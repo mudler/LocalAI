@@ -113,6 +113,7 @@ export const API_CONFIG = {
     chatMessages: (id) => `/api/chats/${encodeURIComponent(id)}/messages`,
     chatPending: (id, pid) => `/api/chats/${encodeURIComponent(id)}/pending/${encodeURIComponent(pid)}`,
     chatSendNow: (id) => `/api/chats/${encodeURIComponent(id)}/send-now`,
+    chatStopWaiting: (id) => `/api/chats/${encodeURIComponent(id)}/stop-waiting`,
     chatStop: (id) => `/api/chats/${encodeURIComponent(id)}/stop`,
     chatGoal: (id) => `/api/chats/${encodeURIComponent(id)}/goal`,
     chatGoalResume: (id) => `/api/chats/${encodeURIComponent(id)}/goal/resume`,

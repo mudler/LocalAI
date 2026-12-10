@@ -207,6 +207,10 @@ func (s *Service) checkReferences(ctx context.Context, p string, a agents.Agent)
 	return s.checkMCPServers(ctx, p, a)
 }
 
+// ServerRunsAtOnce is the most agent runs the server allows at once, zero when
+// it does not limit them.
+func (s *Service) ServerRunsAtOnce() int { return s.serverRunsAtOnce() }
+
 // serverRunsAtOnce is the most runs of saved agents that may go at once on
 // the server now; zero when the server sets none.
 func (s *Service) serverRunsAtOnce() int {

@@ -619,6 +619,17 @@ export function useServerChat({ seed = null } = {}) {
     return act(id, () => chatsApi.stop(id))
   }, [act, track])
   const sendNow = useCallback((id) => act(id, () => chatsApi.sendNow(id)), [act])
+  const stopWaiting = useCallback((id) => act(id, () => chatsApi.stopWaiting(id)), [act])
+
+  // A chat in the line of its agent starts by itself, on any server of the
+  // cluster. Read it again now and then, so the notice goes away and the turn
+  // shows when it starts.
+  const waitingId = detail?.waiting && !detail?.waiting.timed_out ? detail.id : ''
+  useEffect(() => {
+    if (!waitingId) return undefined
+    const timer = setInterval(() => refreshChat(waitingId), 3000)
+    return () => clearInterval(timer)
+  }, [waitingId, refreshChat])
 
   // The goal. setGoal answers { goal, replaced } so the page can say what a
   // new goal replaced; the others read the chat again. A failure shows like
@@ -754,6 +765,8 @@ export function useServerChat({ seed = null } = {}) {
     resumeAttempts: detail?.resume_attempts || 0,
     refreshChat,
     pending: detail?.pending || [],
+    // Where the chat stands in the line of its agent, null when it is not in line.
+    waiting: detail?.waiting || null,
     goal: detail?.goal || null,
     // The loops of the chat, oldest first (pending, active, paused or ended).
     loops: detail?.loops || [],
@@ -763,7 +776,7 @@ export function useServerChat({ seed = null } = {}) {
     // reload shows the card again. Null when none waits.
     hostConsent: detail?.host_consent ? { chatId: detail.id, id: detail.host_consent.id, command: detail.host_consent.command || '', job: !!detail.host_consent.job } : null,
     sending, showSending, dropSending,
-    select, createChat, send, editPending, cancelPending, stop, sendNow, startLoop, setLoopState, stopLoop, stopLoops, stopJob, remove, rename, update, setProject, setPulled, regenerate, resume, editMessage, refreshList, compact, clear,
+    select, createChat, send, editPending, cancelPending, stop, sendNow, stopWaiting, startLoop, setLoopState, stopLoop, stopLoops, stopJob, remove, rename, update, setProject, setPulled, regenerate, resume, editMessage, refreshList, compact, clear,
     setGoal, clearGoal, resumeGoal, pauseGoal,
     clearError: () => setError(''),
   }

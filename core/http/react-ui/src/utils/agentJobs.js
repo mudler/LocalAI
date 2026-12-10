@@ -15,7 +15,9 @@ export function jobOfRun(run, taskId) {
   return {
     id: run.id,
     task_id: taskId,
-    status: run.status,
+    // A run in the line of its agent is Waiting, the state a queued run has.
+    status: run.waiting && run.status === 'running' ? 'queued' : run.status,
+    waiting: run.waiting || null,
     created_at: run.due || run.started,
     started_at: run.started,
     completed_at: run.ended,
@@ -24,6 +26,14 @@ export function jobOfRun(run, taskId) {
     chat_id: run.chat_id || '',
     file: run.file || '',
   }
+}
+
+// The plain sentence of a run that waits in the line of its agent, from
+// ChatsAgentWait (the run's `waiting`). `t` is the agents namespace.
+export function waitSentence(t, w) {
+  if (!w) return ''
+  const key = w.scope === 'server' ? 'jobs.wait.server' : 'jobs.wait.agent'
+  return `${t(key, { going: w.going, limit: w.limit })} ${t(w.place > 1 ? 'jobs.wait.place' : 'jobs.wait.next', { place: w.place })}`
 }
 
 // ---- Jobs ---------------------------------------------------------------

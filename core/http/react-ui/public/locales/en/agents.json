@@ -212,7 +212,8 @@
       "Effective": "Effective view",
       "Uses": "What it can use",
       "Plugins": "Plugins",
-      "Ports": "Takes and gives"
+      "Ports": "Takes and gives",
+      "Runs": "Runs at once"
     },
     "grantsNoticeTitle": "Some messaging features will turn off.",
     "grantsNotice": "This agent had no permission list, so it kept these on its messaging connections: {{grants}}. They stop working until you tick them here.",
@@ -284,7 +285,8 @@
       "advanced": "Advanced",
       "connections": "Connections",
       "effective": "Effective view",
-      "automation": "In automations"
+      "automation": "In automations",
+      "runs": "Runs"
     },
     "lead": {
       "identity": "Who the agent is and how it behaves.",
@@ -293,7 +295,8 @@
       "advanced": "Extra servers and export.",
       "connections": "Which connections this agent may use.",
       "effective": "What this agent can do right now.",
-      "automation": "What the agent takes and gives when it is a step of an automation."
+      "automation": "What the agent takes and gives when it is a step of an automation.",
+      "runs": "How many runs of this agent may go at the same time."
     },
     "header": {
       "unnamed": "Unnamed agent",
@@ -585,7 +588,28 @@
     "pluginsNone": "No plugins are installed. Install one on the Plugins tab of the Add-ons page.",
     "pluginOffForYou": "{{plugin}}, off for you",
     "pluginGone": "This plugin is no longer installed.",
-    "pluginsLoadFailed": "Could not load the plugins."
+    "pluginsLoadFailed": "Could not load the plugins.",
+    "runs": {
+      "label": "Runs at once",
+      "none": "No extra limit",
+      "max": "At most",
+      "unit": "at the same time",
+      "fewer": "One fewer",
+      "more": "One more",
+      "help": "How many runs of this agent may go at the same time. It counts every run: chats, triggers and add-ons.",
+      "cap_one": "The server allows up to {{count}} agent run at once.",
+      "cap_other": "The server allows up to {{count}} agent runs at once.",
+      "noneHelp": "This agent runs as many at once as the server allows: up to {{count}}.",
+      "atMax": "{{count}} is the most the server allows.",
+      "over": "The server allows up to {{count}}. Choose {{count}} or fewer, or ask an administrator to raise the limit in Settings.",
+      "loweredTitle": "The server now allows {{count}}.",
+      "loweredBody": "This agent is set to {{saved}}, so it runs at most {{count}} at once until an administrator raises the server limit or you lower this.",
+      "setTo": "Set to {{count}}",
+      "waitHelp": "Extra runs wait their turn and start when one ends. Up to {{count}} can wait; after that a new run is refused.",
+      "summaryNone": "No extra limit",
+      "summarySet_one": "At most {{count}} at once",
+      "summarySet_other": "At most {{count}} at once"
+    }
   },
   "status": {
     "title": "Status",
@@ -886,6 +910,12 @@
         "on_change": "Only when the answer changes",
         "on_problem": "Only when a run fails"
       }
+    },
+    "wait": {
+      "agent": "Waiting: {{going}} of {{limit}} runs of this agent are active. Yours starts when one ends.",
+      "server": "Waiting: {{going}} of {{limit}} agent runs on this server are active. Yours starts when one ends.",
+      "next": "Next in line.",
+      "place": "Place {{place}} in line."
     }
   },
   "run": {
@@ -1955,7 +1985,8 @@
         "done": "Done",
         "failed": "Failed",
         "skipped": "Skipped",
-        "stopped": "Stopped"
+        "stopped": "Stopped",
+        "inline": "Waiting"
       }
     },
     "sender": {
