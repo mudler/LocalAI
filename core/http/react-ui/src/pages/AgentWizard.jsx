@@ -71,7 +71,16 @@ export default function AgentWizard() {
     return body
   }, [form, projectId, project])
   const dirty = JSON.stringify(payload) !== JSON.stringify(wizardPayload(initial.current)) || wanted.length > 0
-  const chosen = chosenItems(where.groups, wanted)
+  // A tool add-on that is installed is a real switch of the agent: it goes into
+  // `addons` (with the skills that come with it), the same list the editor
+  // reads. Chat apps and add-ons not installed yet stay wishes of the Finish
+  // setup card. A tool add-on that needs an account stays on that card too.
+  const isSwitch = (item) => item.type === 'tool' && item.installed && tools.addons.some((a) => a.id === item.addon && !a.gone)
+  // The apps that still need a step after the create: the wishes that are
+  // still on (a credentialed add-on switched off in the tools list is not).
+  const chosen = chosenItems(where.groups, wanted).filter((x) => !isSwitch(x) || (form.addons || []).includes(x.addon))
+  // The rail also names the tool add-ons that are on and need no step.
+  const railApps = [...chosen, ...where.groups.tools.filter((x) => isSwitch(x) && !x.credentialed && (form.addons || []).includes(x.addon))]
 
   // Focus follows the step, so a keyboard or screen reader person lands on its heading.
   useEffect(() => {
@@ -98,7 +107,13 @@ export default function AgentWizard() {
     // made on the spot comes with it.
     if (pid && !picked?.slug) chatProjectsApi.get(pid).then(setProject).catch(() => {})
   }
-  const toggleApp = (item, on) => setWanted((prev) => (on ? [...new Set([...prev, item.key])] : prev.filter((k) => k !== item.key)))
+  const toggleApp = (item, on) => {
+    if (isSwitch(item)) ab.switchAddon(item.addon, on)
+    if (!isSwitch(item) || item.credentialed) {
+      setWanted((prev) => (on ? [...new Set([...prev, item.key])] : prev.filter((k) => k !== item.key)))
+    }
+  }
+  const isOn = (item) => (isSwitch(item) ? (form.addons || []).includes(item.addon) : wanted.includes(item.key))
 
   const create = async () => {
     if (!purposeReady(form)) { setStep('purpose'); return }
@@ -168,7 +183,7 @@ export default function AgentWizard() {
             <p className="ag-note">{t(`wizard.${step}.lead`)}</p>
             {step === 'purpose' && <PurposeStep form={form} updateField={updateField} picked={picked} onTemplate={onTemplate} models={models} modelsLoading={modelsLoading} projects={projectsList} projectId={projectId} onProject={pickProject} />}
             {step === 'abilities' && <AbilitiesStep form={form} updateField={updateField} tools={tools} toolGroups={toolGroups} ab={ab} pristine={pristine} templateLevel={templateLevel} project={projectId ? (project || { id: projectId }) : null} />}
-            {step === 'where' && <WhereStep groups={where.groups} icons={where.icons} ready={where.ready} wanted={wanted} onToggle={toggleApp} />}
+            {step === 'where' && <WhereStep groups={where.groups} icons={where.icons} ready={where.ready} isOn={isOn} onToggle={toggleApp} />}
             {step === 'review' && <ReviewStep form={form} filesChoice={projectId ? 'project' : filesChoice} projectName={project?.name || ''} levelName={levelName} chosen={chosen} onLimit={limitFolders} modelName={form.model} />}
 
             <div className="aw-foot">
@@ -192,7 +207,7 @@ export default function AgentWizard() {
                 <dt>{t('wizard.rail.works')}</dt>
                 <dd data-testid="wizard-rail-apps">
                   <span className="aw-chip">{t('wizard.rail.thisApp')}</span>
-                  {chosen.map((c) => <span key={c.key} className="aw-chip">{c.title}</span>)}
+                  {railApps.map((c) => <span key={c.key} className="aw-chip">{c.title}</span>)}
                 </dd>
               </div>
             </dl>
