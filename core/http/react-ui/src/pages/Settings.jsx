@@ -45,13 +45,15 @@ const ADDONS_GROUP = 'addons'
 // cluster is enabled, and it sits after "Swarm and sharing" in the rail.
 const CLUSTER_GROUP = 'cluster'
 
-function AddonsGroup({ items }) {
+function AddonsGroup({ items, owner, children }) {
   const { t, i18n } = useTranslation('admin')
   return (
     <section aria-labelledby="st-group-title" data-testid="settings-addons">
       <h2 className="st-h2" id="st-group-title">{t('settings.addons.title')}<span className="st-sub">{t('settings.addons.hint')}</span></h2>
-      <p className="st-note">{t('settings.addons.intro')}</p>
-      <ul className="st-addons">
+      {owner}
+      {children?.length > 0 && <div className="st-list">{children}</div>}
+      {items.length > 0 && <p className="st-note st-addons__intro">{t('settings.addons.intro')}</p>}
+      {items.length > 0 && <ul className="st-addons">
         {items.map(({ app, usable }) => {
           const title = localizedText(app, 'title', i18n.language) || app.id
           const description = localizedText(app, 'description', i18n.language)
@@ -69,7 +71,7 @@ function AddonsGroup({ items }) {
             </li>
           )
         })}
-      </ul>
+      </ul>}
     </section>
   )
 }
@@ -348,13 +350,16 @@ export default function Settings() {
   const results = searching ? searchFields(query, settings).filter(f => !ownedByControl(f.key) && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons')) : []
   const withDefaults = FIELDS.filter(f => hasDefault(f) && !ownedByControl(f.key) && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons'))
   const changedFromDefault = withDefaults.filter(f => isChanged(f, settings)).length
-  const showAddons = addonSettings.length > 0
+  // The Add-ons group always exists: it holds the add-on settings of the host
+  // (updates, connector files) next to the list of add-ons with settings.
+  const showAddons = true
   const onAddons = group === ADDONS_GROUP && showAddons
   const onCluster = group === CLUSTER_GROUP && clusterOn
   // The sections of the cluster form that a search finds.
   const clusterFound = searching && clusterOn ? matchSections(query, id => `${tc(`${id}.title`)} ${tc('group.title')}`) : []
   const shown = results.length + clusterFound.length
   const pageFields = FIELDS.filter(f => !ownedByControl(f.key) && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons')).length
+  const addonFields = FIELDS.filter(f => f.group === ADDONS_GROUP && !ownedByControl(f.key) && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons'))
   const groupFields = onAddons || onCluster ? [] : FIELDS.filter(f => f.group === group && !ownedByControl(f.key) && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons'))
   const active = GROUPS.find(g => g.id === group) || GROUPS[0]
   const clusterButton = clusterOn && (
@@ -427,7 +432,8 @@ export default function Settings() {
               onClick={() => { setQuery(''); setGroup(ADDONS_GROUP) }}
             >
               <span className="st-group__label">{t('settings.addons.title')}</span>
-              <span className="st-group__count" title={t('settings.addons.count', { count: addonSettings.length })}>{addonSettings.length}<span className="dk-sr-only"> {t('settings.addons.count', { count: addonSettings.length })}</span></span>
+              {draftIn({ id: ADDONS_GROUP }) && <span className="dk-dot dk-dot--warn" title="Has a draft" role="img" aria-label="Has a draft" />}
+              {addonSettings.length > 0 && <span className="st-group__count" title={t('settings.addons.count', { count: addonSettings.length })}>{addonSettings.length}<span className="dk-sr-only"> {t('settings.addons.count', { count: addonSettings.length })}</span></span>}
             </button>
           )}
         </nav>
@@ -458,7 +464,12 @@ export default function Settings() {
               )}
             </section>
           ) : onAddons ? (
-            <AddonsGroup items={addonSettings} />
+            <AddonsGroup
+              items={addonSettings}
+              owner={settings.addon_host_settings_authority && <><AddonUpgradeSettings /><ConnectorFilesSettings /></>}
+            >
+              {addonFields.map(f => renderField(f, false))}
+            </AddonsGroup>
           ) : onCluster ? (
             <section aria-labelledby="st-group-title" data-testid="settings-cluster">
               <h2 className="st-h2" id="st-group-title">{tc('group.title')}<span className="st-sub">{tc('group.hint')}</span></h2>
@@ -467,8 +478,6 @@ export default function Settings() {
           ) : (
             <section aria-labelledby="st-group-title">
               <h2 className="st-h2" id="st-group-title">{active.label}<span className="st-sub">{active.hint}</span></h2>
-              {group === 'backends' && settings.addon_host_settings_authority && <AddonUpgradeSettings />}
-              {group === 'backends' && settings.addon_host_settings_authority && <ConnectorFilesSettings />}
               {group === 'memory' && settings.memory_scope === 'cluster' && (
                 <Callout testId="settings-memory-cluster">{t('settings.memoryCluster')}</Callout>
               )}

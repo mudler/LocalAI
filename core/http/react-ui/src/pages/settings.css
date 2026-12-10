@@ -212,6 +212,9 @@
 /* ---- Add-ons: the add-ons that have settings, each a link to its own
    Settings tab. The settings themselves live with the add-on. ------------- */
 .st-group[data-group="addons"] { margin-top: var(--dk-space-3); }
+.st-owner { display: flex; flex-direction: column; }
+.st-owner__error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-2) var(--dk-space-3); padding: var(--dk-space-3) 0; font-size: var(--dk-text-13); color: var(--dk-warn-text); }
+.st-owner__foot { display: flex; justify-content: flex-end; padding: var(--dk-space-3) 0; border-bottom: 1px solid var(--dk-edge); }
 .st-addons { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--dk-edge); }
 .st-addons__item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--dk-space-3); padding: var(--dk-space-3) 0; border-bottom: 1px solid var(--dk-edge); }
 .st-addons__words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

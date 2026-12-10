@@ -149,19 +149,19 @@ export const FIELDS = [
     desc: 'Context window size for models that do not set their own. Leave it empty for automatic: LocalAI picks the window from the model and the memory of this machine.', placeholder: 'Automatic', min: 0 },
   { key: 'artifact_download_concurrency', group: 'speed', was: 'performance', kind: 'int', label: 'Artifact Download Concurrency',
     desc: 'Maximum artifact files downloaded at once. 1 downloads one after the other.', default: 1, min: 1 },
-  { key: 'max_concurrent_backend_operations', group: 'backends', was: 'backends', kind: 'int', label: 'Concurrent backend operations',
-    desc: 'How many backend installs, upgrades and deletes run at once. The default is 2; 1 runs them one after the other. Operations on the same backend never overlap.', default: 2, min: 1 },
-  { key: 'max_concurrent_model_operations', group: 'backends', was: 'backends', kind: 'int', label: 'Concurrent model operations',
-    desc: 'How many model installs, upgrades and deletes run at once. The default is 2; 1 runs them one after the other. Operations on the same model never overlap.', default: 2, min: 1 },
   { key: 'f16', group: 'speed', was: 'performance', kind: 'bool', label: 'F16 precision',
     desc: 'Use 16-bit floating point for reduced memory use.', default: false },
 
   // ---- Backends and galleries ----------------------------------------------
+  { key: 'max_concurrent_backend_operations', group: 'backends', was: 'backends', kind: 'int', label: 'Concurrent backend operations',
+    desc: 'How many backend installs, upgrades and deletes run at once. The default is 2; 1 runs them one after the other. Operations on the same backend never overlap.', default: 2, min: 1 },
+  { key: 'max_concurrent_model_operations', group: 'backends', was: 'backends', kind: 'int', label: 'Concurrent model operations',
+    desc: 'How many model installs, upgrades and deletes run at once. The default is 2; 1 runs them one after the other. Operations on the same model never overlap.', default: 2, min: 1 },
   { key: 'official_libraries', group: 'backends', was: 'backends', kind: 'bool', label: 'Use official libraries',
     desc: 'Read the default library sources of add-ons, backends and models. Off hides them from search and from the model and backend lists; they stay on the Libraries tab, shown as off, and come back when this is on. Libraries you added are not affected.', default: true },
   { key: 'auto_upgrade_backends', group: 'backends', was: 'backends', kind: 'bool', label: 'Update backends automatically',
     desc: 'Update backends when a new version is found.', default: false },
-  { key: 'auto_upgrade_addons', group: 'backends', was: 'backends', kind: 'bool', label: 'Update add-ons automatically',
+  { key: 'auto_upgrade_addons', group: 'addons', was: 'backends', kind: 'bool', label: 'Update add-ons automatically',
     desc: 'Update installed add-ons when their library lists a newer version. Each update runs the same checks as an update you start by hand, including the backup.', default: false },
   { key: 'prefer_development_backends', group: 'backends', was: 'backends', kind: 'bool', label: 'Prefer development backends',
     desc: 'Show development backend versions first in the backends gallery.', default: false },
@@ -630,7 +630,11 @@ export function isChanged(field, s) {
 
 // ---- Search ------------------------------------------------------------------
 
-export function groupOf(id) { return GROUPS.find(g => g.id === id) }
+// The Add-ons group is not in GROUPS: the Settings page draws it after them,
+// and it holds the add-on settings (auto_upgrade_addons) that used to sit in
+// "Backends and galleries".
+export const ADDONS_GROUP_INFO = { id: 'addons', label: 'Add-ons', hint: 'Updates and limits that apply to add-ons' }
+export function groupOf(id) { return GROUPS.find(g => g.id === id) || (id === ADDONS_GROUP_INFO.id ? ADDONS_GROUP_INFO : undefined) }
 
 // Fields matching every word of the query, by name, description, wire key, the
 // group, the old section name, and the current value of a short text.
