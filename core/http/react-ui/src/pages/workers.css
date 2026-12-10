@@ -11,6 +11,7 @@
 .wk-supporting { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--dk-space-2) var(--dk-space-3); }
 .wk-sortdir .ui-btn__icon { transition: transform var(--dur-fast, 120ms); }
 .wk-sortdir[data-dir="desc"] .ui-btn__icon { transform: rotate(180deg); }
+.wk-viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--dk-space-2) var(--dk-space-3); margin-bottom: var(--dk-space-3); }
 .wk-filter { display: flex; flex-direction: column; gap: var(--dk-space-1); font-size: var(--fs-small); color: var(--dk-muted); }
 .wk-notice { align-items: center; }
 .wk-page .wk-notice { margin-bottom: var(--dk-space-4); }

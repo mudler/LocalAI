@@ -163,6 +163,41 @@ test.describe('History view of the Workers page', () => {
   })
 })
 
+// The history is not a list of workers: nothing to search, filter or sort. The
+// view switch stays where it was.
+async function checkControls(page, names) {
+  await mockSwarm(page, { nodes: telemetryNodes('full') })
+  await mockHistory(page)
+  await page.goto('/app/nodes')
+  await expect(page.getByTestId('nodes-table')).toBeVisible({ timeout: 15_000 })
+  const bar = page.getByTestId('view-bar')
+  const place = await bar.boundingBox()
+  await expect(bar.getByRole('radio')).toHaveCount(names.length)
+  for (const name of [...names, names[0]]) {
+    await bar.getByRole('radio', { name }).click()
+    await expect(bar.getByRole('radio', { name })).toHaveAttribute('aria-checked', 'true')
+    expect(await bar.boundingBox()).toEqual(place)
+    const shown = String(name).includes('History') ? 0 : 1
+    await expect(page.getByTestId('admin-filters')).toHaveCount(shown)
+    await expect(page.getByTestId('admin-filters-button')).toHaveCount(shown)
+    await expect(page.locator('.admin-filters__sort select')).toHaveCount(shown)
+    if (!shown) await expect(page.getByRole('searchbox')).toHaveCount(0)
+  }
+}
+
+test.describe('Controls of the History view', () => {
+  test('search, filters and sort are hidden and the view switch does not move', async ({ page }) => {
+    await checkControls(page, [/^List$/, /^Map$/, /Running models/, /^History$/])
+  })
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 } })
+    test('the same, without the map', async ({ page }) => {
+      await checkControls(page, [/^List$/, /Running models/, /^History$/])
+    })
+  })
+})
+
 test.describe('History on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 

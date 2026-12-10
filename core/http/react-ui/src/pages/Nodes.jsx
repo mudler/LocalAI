@@ -274,62 +274,67 @@ export default function Nodes() {
       )}
       <SplitCallout m={m} />
 
-      <AdminFilterBar
-        search={{ value: query, onChange: setQuery, label: tc('page.search'), placeholder: tc('page.searchPlaceholder') }}
-        chips={{
-          label: t('nodes.filter'), value: chip, onChange: setChip,
-          options: CHIPS.map(id => ({ id, label: tc(`page.chip.${id}`), count: counts[id] })),
-        }}
-        filters={{
-          count: filterCount,
-          children: (
-            <>
-              {select(t('nodes.filterType'), type, setType, (
-                <>
-                  <option value="">{t('nodes.anyType')}</option>
-                  {TYPES.map(value => <option key={value} value={value}>{tc(`page.type.${value}`)}</option>)}
-                </>
-              ))}
-              {select(t('nodes.group'), groupBy, setGroupBy, (
-                <>
-                  <option value="none">{t('nodes.noGroup')}</option>
-                  <option value="node_type">{t('nodes.groupType')}</option>
-                  {labelKeys.map(key => <option key={key} value={`label:${key}`}>{t('nodes.groupLabel', { key })}</option>)}
-                </>
-              ))}
-              {select(tc('page.reason'), reason, setReason, (
-                <>
-                  <option value="">{tc('page.anyReason')}</option>
-                  {ATTENTION_FILTERS.filter(key => reasonCounts[key] > 0 || reason === key).map(key => <option key={key} value={key}>{t(`attention.${key}Filter`)} ({reasonCounts[key]})</option>)}
-                </>
-              ))}
-            </>
-          ),
-        }}
-        sort={{
-          value: sort.key, onChange: key => setSort({ key, direction: 'asc' }),
-          options: SORTS.map(([key, label]) => ({ id: key, label: t(label) })),
-        }}
-        extra={(
-          <>
+      {/* The view switch has a row of its own, so it stays in place when a view
+          has no list to search, filter or sort. */}
+      <div className="wk-viewbar" data-testid="view-bar">
+        <Segmented
+          mode="radio" label={t('nodes.view')} value={shownView} onChange={setView}
+          options={[
+            { id: 'list', label: t('nodes.list') },
+            ...(phone ? [] : [{ id: 'map', label: t('nodes.map') }]),
+            { id: 'models', label: t('nodes.running'), count: runningCount },
+            { id: 'history', label: tc('history.tab') },
+          ]}
+        />
+        {targets.pairs.length > 0 && <Button size="sm" icon="arrow-up" onClick={updateBackends} data-testid="bulk-update">{updateLabel}</Button>}
+      </div>
+
+      {shownView !== 'history' && (
+        <AdminFilterBar
+          search={{ value: query, onChange: setQuery, label: tc('page.search'), placeholder: tc('page.searchPlaceholder') }}
+          chips={{
+            label: t('nodes.filter'), value: chip, onChange: setChip,
+            options: CHIPS.map(id => ({ id, label: tc(`page.chip.${id}`), count: counts[id] })),
+          }}
+          filters={{
+            count: filterCount,
+            children: (
+              <>
+                {select(t('nodes.filterType'), type, setType, (
+                  <>
+                    <option value="">{t('nodes.anyType')}</option>
+                    {TYPES.map(value => <option key={value} value={value}>{tc(`page.type.${value}`)}</option>)}
+                  </>
+                ))}
+                {select(t('nodes.group'), groupBy, setGroupBy, (
+                  <>
+                    <option value="none">{t('nodes.noGroup')}</option>
+                    <option value="node_type">{t('nodes.groupType')}</option>
+                    {labelKeys.map(key => <option key={key} value={`label:${key}`}>{t('nodes.groupLabel', { key })}</option>)}
+                  </>
+                ))}
+                {select(tc('page.reason'), reason, setReason, (
+                  <>
+                    <option value="">{tc('page.anyReason')}</option>
+                    {ATTENTION_FILTERS.filter(key => reasonCounts[key] > 0 || reason === key).map(key => <option key={key} value={key}>{t(`attention.${key}Filter`)} ({reasonCounts[key]})</option>)}
+                  </>
+                ))}
+              </>
+            ),
+          }}
+          sort={{
+            value: sort.key, onChange: key => setSort({ key, direction: 'asc' }),
+            options: SORTS.map(([key, label]) => ({ id: key, label: t(label) })),
+          }}
+          extra={(
             <Button
               size="sm" icon="arrow-up" aria-label={t('nodes.sortDirection')} aria-pressed={sort.direction === 'desc'}
               className="wk-sortdir" data-dir={sort.direction}
               onClick={() => setSort(current => ({ ...current, direction: current.direction === 'asc' ? 'desc' : 'asc' }))}
             />
-            {targets.pairs.length > 0 && <Button size="sm" icon="arrow-up" onClick={updateBackends} data-testid="bulk-update">{updateLabel}</Button>}
-            <Segmented
-              mode="radio" label={t('nodes.view')} value={shownView} onChange={setView}
-              options={[
-                { id: 'list', label: t('nodes.list') },
-                ...(phone ? [] : [{ id: 'map', label: t('nodes.map') }]),
-                { id: 'models', label: t('nodes.running'), count: runningCount },
-                { id: 'history', label: tc('history.tab') },
-              ]}
-            />
-          </>
-        )}
-      />
+          )}
+        />
+      )}
 
       {shownView === 'list' && (
         <>
