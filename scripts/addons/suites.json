@@ -2144,7 +2144,12 @@
       "known source: sibling in same profile",
       "known source: new release by same principal",
       "retained data: replacement profile",
-      "retained data: same principal"
+      "retained data: same principal",
+      "passes the approval of an index review that lists every declared operation, one of them unavailable",
+      "blocks an unavailable required operation with a typed error before any blanket or grant",
+      "takes the unavailable operations from the verified manifest, which may declare more than the index listed",
+      "leaves an unavailable optional operation out of the blanket query",
+      "changes nothing when the deployment refuses nothing"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2776,7 +2781,34 @@
           "does so only for the caller that asks for them, on the owner and through a frontend",
           "restores the level of the frontend's request in the owner call",
           "shares custom sandbox profiles between frontends through the owner",
-          "checks the signed named actor at the owner and commits only reviewed scope"
+          "checks the signed named actor at the owner and commits only reviewed scope",
+          "serves the resolved layer to a pinned peer in the wire shape",
+          "answers unchanged when known is the current version",
+          "answers present false when no layer is in force",
+          "answers 503 before the first sync, never present false",
+          "answers 503 for a layer file on disk until the journal synced",
+          "refuses a peer that is not pinned",
+          "is unavailable on an owner without a layer manager",
+          "carries no add-on ID, key or grant field",
+          "lists branding in the capabilities only with a layer manager",
+          "reads the answer the route gave, as the frontend parses it",
+          "answers unavailable for a 503",
+          "says not served for a 404",
+          "records no argument when the owner refuses the call",
+          "records no argument when the owner fails the call",
+          "records no argument when the reply is lost",
+          "lists an unavailable optional operation, offers it for no approval and lets the install go on",
+          "answers an empty list when the broker refuses nothing",
+          "blocks the preview for an unavailable required operation and refuses the submit with a typed error",
+          "never offers the blanket for a package with an unavailable required operation",
+          "keeps every declared operation in Reviewed, unavailable ones included",
+          "asks the broker again at the submit, not only at the preview",
+          "leaves an unavailable operation out of the blanket plan for the installed add-ons",
+          "skips an installed add-on whose required operation is unavailable, and writes no grant for it",
+          "refuses to add an unavailable operation with the typed error and grants nothing",
+          "still adds an available operation while another one is unavailable",
+          "lets an operation that is held and now unavailable stay, or go",
+          "is unchanged where the broker refuses nothing"
         ]
       },
       {
@@ -4770,7 +4802,34 @@
           "does so only for the caller that asks for them, on the owner and through a frontend",
           "restores the level of the frontend's request in the owner call",
           "shares custom sandbox profiles between frontends through the owner",
-          "checks the signed named actor at the owner and commits only reviewed scope"
+          "checks the signed named actor at the owner and commits only reviewed scope",
+          "serves the resolved layer to a pinned peer in the wire shape",
+          "answers unchanged when known is the current version",
+          "answers present false when no layer is in force",
+          "answers 503 before the first sync, never present false",
+          "answers 503 for a layer file on disk until the journal synced",
+          "refuses a peer that is not pinned",
+          "is unavailable on an owner without a layer manager",
+          "carries no add-on ID, key or grant field",
+          "lists branding in the capabilities only with a layer manager",
+          "reads the answer the route gave, as the frontend parses it",
+          "answers unavailable for a 503",
+          "says not served for a 404",
+          "records no argument when the owner refuses the call",
+          "records no argument when the owner fails the call",
+          "records no argument when the reply is lost",
+          "lists an unavailable optional operation, offers it for no approval and lets the install go on",
+          "answers an empty list when the broker refuses nothing",
+          "blocks the preview for an unavailable required operation and refuses the submit with a typed error",
+          "never offers the blanket for a package with an unavailable required operation",
+          "keeps every declared operation in Reviewed, unavailable ones included",
+          "asks the broker again at the submit, not only at the preview",
+          "leaves an unavailable operation out of the blanket plan for the installed add-ons",
+          "skips an installed add-on whose required operation is unavailable, and writes no grant for it",
+          "refuses to add an unavailable operation with the typed error and grants nothing",
+          "still adds an available operation while another one is unavailable",
+          "lets an operation that is held and now unavailable stay, or go",
+          "is unchanged where the broker refuses nothing"
         ]
       },
       {
@@ -5464,7 +5523,12 @@
           "library changed",
           "sealed receipt differs",
           "refuses publication when removal wins after install has staged verified bytes",
-          "does not run a queued publisher approval when the digest now stages without that publisher"
+          "does not run a queued publisher approval when the digest now stages without that publisher",
+          "passes the approval of an index review that lists every declared operation, one of them unavailable",
+          "blocks an unavailable required operation with a typed error before any blanket or grant",
+          "takes the unavailable operations from the verified manifest, which may declare more than the index listed",
+          "leaves an unavailable optional operation out of the blanket query",
+          "changes nothing when the deployment refuses nothing"
         ]
       },
       {
@@ -8384,7 +8448,10 @@
       "refuses a role the add-on does not declare, a role nobody fills, and a role with an agent ID",
       "tells an outage of the runner from a deleted agent, in agent.run and delegation.get",
       "tells an add-on of level 28 that its run waits, and counts it against the hour only when it starts",
-      "does not tell an add-on without the level that runs wait"
+      "does not tell an add-on without the level that runs wait",
+      "decides NodeBound explicitly for every System operation",
+      "refuses node-bound operations and runs the others",
+      "reports the refusal per operation"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
