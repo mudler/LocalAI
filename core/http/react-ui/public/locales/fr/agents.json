@@ -192,7 +192,9 @@
       "unnamed": "Agent sans nom",
       "modeEdit": "Modifier l'agent",
       "modeCreate": "Nouvel agent",
-      "summary": "Résumé de cet agent"
+      "summary": "Résumé de cet agent",
+      "files": "Fichiers",
+      "filesTitle": "Aller aux fichiers et dossiers de cet agent"
     },
     "status": {
       "clean": "Aucune modification non enregistrée",

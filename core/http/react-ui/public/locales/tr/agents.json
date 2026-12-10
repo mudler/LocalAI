@@ -299,7 +299,9 @@
       "unnamed": "Adsız ajan",
       "modeEdit": "Ajanı düzenle",
       "modeCreate": "Yeni ajan",
-      "summary": "Bu ajanın özeti"
+      "summary": "Bu ajanın özeti",
+      "files": "Dosyalar",
+      "filesTitle": "Bu ajanın dosyalarına ve klasörlerine git"
     },
     "status": {
       "clean": "Kaydedilmemiş değişiklik yok",

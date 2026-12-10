@@ -192,7 +192,9 @@
       "unnamed": "Agente senza nome",
       "modeEdit": "Modifica agente",
       "modeCreate": "Nuovo agente",
-      "summary": "Riepilogo di questo agente"
+      "summary": "Riepilogo di questo agente",
+      "files": "File",
+      "filesTitle": "Vai ai file e alle cartelle di questo agente"
     },
     "status": {
       "clean": "Nessuna modifica non salvata",

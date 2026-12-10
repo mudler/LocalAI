@@ -192,7 +192,9 @@
       "unnamed": "Agen tanpa nama",
       "modeEdit": "Ubah agen",
       "modeCreate": "Agen baru",
-      "summary": "Ringkasan agen ini"
+      "summary": "Ringkasan agen ini",
+      "files": "File",
+      "filesTitle": "Buka file dan folder agen ini"
     },
     "status": {
       "clean": "Tidak ada perubahan yang belum disimpan",

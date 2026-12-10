@@ -302,7 +302,9 @@
       "unnamed": "Unnamed agent",
       "modeEdit": "Edit agent",
       "modeCreate": "New agent",
-      "summary": "Summary of this agent"
+      "summary": "Summary of this agent",
+      "files": "Files",
+      "filesTitle": "Go to the files and folders of this agent"
     },
     "status": {
       "clean": "No unsaved changes",

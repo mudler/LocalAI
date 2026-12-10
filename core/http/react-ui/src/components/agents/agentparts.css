@@ -122,6 +122,7 @@
 .ag-limit { display: inline-flex; align-items: center; gap: var(--sp-1); margin: 0; color: var(--dk-accent-text); font-size: var(--fs-small); }
 .ag-limit .lai-icon { width: 13px; height: 13px; flex: none; }
 .ag-project-chip { margin-top: var(--sp-1); }
+.ag-bar-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
 @media (max-width: 720px) { .ag-pfolders { grid-template-columns: minmax(0, 1fr); } }
 
 /* The project choice of an agent import. */

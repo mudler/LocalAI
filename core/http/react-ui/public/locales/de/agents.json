@@ -192,7 +192,9 @@
       "unnamed": "Unbenannter Agent",
       "modeEdit": "Agent bearbeiten",
       "modeCreate": "Neuer Agent",
-      "summary": "Übersicht dieses Agenten"
+      "summary": "Übersicht dieses Agenten",
+      "files": "Dateien",
+      "filesTitle": "Zu den Dateien und Ordnern dieses Agenten springen"
     },
     "status": {
       "clean": "Keine ungespeicherten Änderungen",

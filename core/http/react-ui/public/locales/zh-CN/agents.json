@@ -302,7 +302,9 @@
       "unnamed": "未命名的智能体",
       "modeEdit": "编辑智能体",
       "modeCreate": "新智能体",
-      "summary": "此智能体的摘要"
+      "summary": "此智能体的摘要",
+      "files": "文件",
+      "filesTitle": "跳转到此智能体的文件和文件夹"
     },
     "status": {
       "clean": "没有未保存的更改",

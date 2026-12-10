@@ -711,6 +711,17 @@ function AgentEditor() {
     setActiveSec(gid)
   }
 
+  // The Files chip of the header: how many folders the agent has, and a jump
+  // to them. The group is always open; the part scrolls clear of the bar.
+  const fileCount = (form.folders || []).filter(r => r.path).length
+  const goToFiles = () => {
+    const el = document.querySelector('[data-section="Files"]')
+    if (!el) return
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+    setActiveSec('capabilities')
+  }
+
   const status = dirty
     ? t('create.status.unsaved', { count: Math.max(diff.length, 1) })
     : t(isEdit ? 'create.status.clean' : 'create.status.new')
@@ -729,9 +740,15 @@ function AgentEditor() {
               <h1 className="aed-bar__name" data-empty={headName ? undefined : ''}>{headName || t('create.header.unnamed')}</h1>
               <p className="aed-bar__sub">{isEdit ? t('create.header.modeEdit') : imported ? t('create.titleImport') : t('create.header.modeCreate')}</p>
               <p className="aed-bar__sub aed-bar__sub--status" aria-hidden="true" data-dirty={dirty || undefined}>{status}</p>
-              {projectAgent && (
-                <div className="ag-project-chip">
-                  <Chip to={`/app/projects/${encodeURIComponent(projectId)}`} icon="layers" testId="agent-project-chip">{t('project.chip', { name: project?.name || t('project.deleted') })}</Chip>
+              {(projectAgent || (isEdit && savedConfig)) && (
+                <div className="ag-project-chip ag-bar-chips">
+                  {projectAgent && <Chip to={`/app/projects/${encodeURIComponent(projectId)}`} icon="layers" testId="agent-project-chip">{t('project.chip', { name: project?.name || t('project.deleted') })}</Chip>}
+                  {isEdit && savedConfig && (
+                    <Tag as="button" type="button" icon="folder" title={t('create.header.filesTitle')} testId="agent-files-chip" onClick={goToFiles}>
+                      <span className="ag-chip__text">{t('create.header.files')}</span>
+                      {fileCount > 0 && <span className="ag-chip__count" data-testid="agent-files-count">{fileCount}</span>}
+                    </Tag>
+                  )}
                 </div>
               )}
             </div>
