@@ -182,7 +182,9 @@ func (r VersionRange) isHostAPI() bool {
 // and agent.result answer "waiting", with a place in line), and
 // DelegationAgentRef.RunsAtOnce. Not a manifest field, see
 // AgentRunWaitFeatureLevel.
-const HostFeatureLevel uint64 = 28
+// Level 29: workspace.export.chat and DelegationView.ChatExport. Not a
+// manifest field, see FileHandoffFeatureLevel.
+const HostFeatureLevel uint64 = 29
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22

@@ -53,6 +53,7 @@ hostclient: type Doer interface
 hostclient: imethod Doer.Do(ctx context.Context, operationID string, op string, args any, out any) error
 hostclient: var ErrBadAnswer error
 hostclient: var ErrNoHostOps error
+hostclient: func ExportChatFile(ctx context.Context, h hostclient.Doer, operationID string, req contract.ChatExportRequest) (contract.ChatExportResult, error)
 hostclient: func New(startup protocol.Startup) *hostclient.Client
 hostclient: func Notify(ctx context.Context, h hostclient.Doer, operationID string, req contract.NotifyRequest) (contract.NotifyResult, error)
 hostclient: func PostToConversation(ctx context.Context, h hostclient.Doer, operationID string, req contract.ConversationPostRequest) (contract.ConversationPostResult, error)
@@ -160,6 +161,13 @@ contract: method (Capabilities) FindEvent(typ string) (contract.EventDeclaration
 contract: method (Capabilities) ProvidedSlots() []string
 contract: method (Capabilities) ProvidesSlot(slot string) bool
 contract: method (*Capabilities) UnmarshalJSON(b []byte) error
+contract: type ChatExportRequest struct
+contract: field ChatExportRequest.Path string "json:\"path\""
+contract: field ChatExportRequest.To string "json:\"to\""
+contract: type ChatExportResult struct
+contract: field ChatExportResult.Name string "json:\"name\""
+contract: field ChatExportResult.Size int64 "json:\"size\""
+contract: field ChatExportResult.Version int64 "json:\"version\""
 contract: type ConversationPostRequest struct
 contract: field ConversationPostRequest.Delegation string "json:\"delegation,omitempty\""
 contract: field ConversationPostRequest.Conversation string "json:\"conversation\""
@@ -186,10 +194,12 @@ contract: field DelegationView.Agents []contract.DelegationAgentRef "json:\"agen
 contract: field DelegationView.ToolCalls *bool "json:\"toolCalls\""
 contract: field DelegationView.Conversations *bool "json:\"conversations\""
 contract: field DelegationView.Inbox *bool "json:\"inbox\""
+contract: field DelegationView.ChatExport *bool "json:\"chatExport\""
 contract: field DelegationView.Connections []contract.DelegationConnection "json:\"connections\""
 contract: field DelegationView.RunsPerHour int "json:\"runsPerHour,omitempty\""
 contract: field DelegationView.RunsAtOnce int "json:\"runsAtOnce,omitempty\""
 contract: method (DelegationView) ListsAgents() bool
+contract: method (DelegationView) SupportsChatExport() bool
 contract: method (DelegationView) SupportsConversations() bool
 contract: method (DelegationView) SupportsInbox() bool
 contract: method (DelegationView) SupportsPurposes() bool

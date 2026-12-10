@@ -150,6 +150,58 @@ for [registry credentials](#registry-credentials) and the
 The channel itself ships with no operation. Each operation is added by its own
 change and documented with it.
 
+### Export a file of the calling chat (feature level 29)
+
+`workspace.export.chat` copies one file into the data directory of the add-on:
+a file in the folder of the chat that called the add-on, or a file that a tool
+published to that chat. It reads no other file. Use it instead of
+`workspace.export` when the add-on needs only what the chat hands to it.
+
+- **Manifest:** add `workspace.export.chat` to
+  `capabilities.hostOperations`. Grants match by prefix, so a grant of
+  `workspace.export` also covers it. A grant of `workspace.export.chat` does not
+  cover `workspace.export`.
+- **When:** in a `read` or `action` tool call of a chat, with the operation ID
+  of that call. A delegated agent run is such a chat. A page call, a background
+  call and a job lease have no chat and cannot use it.
+- **Request:** `{"path", "to"}`. `to` is a relative file path in the data
+  directory of the add-on.
+- **Result:** `{"name", "size", "version"}`: the base name of the source, its
+  size in bytes and its version. `version` is 0 for a published file. A file
+  can be at most 256 MiB.
+
+`path` has one of these forms:
+
+| Form | Works in |
+|---|---|
+| `/workspace/home/Chats/<folder>/<file>` and `/Chats/<folder>/<file>` | every chat |
+| `/workspace/chat/<file>` | only a chat whose agent has a folder |
+| `/workspace/output/<id>/<name>` | a file that a tool published to this chat |
+
+A bare name means a file of the home or of the agent's folder, so it is refused.
+The folder of a sub-agent is the folder of its parent chat.
+
+| Error code | Cause |
+|---|---|
+| `bad_request` | `path is outside the folder of this chat; copy the file there first`: any other place, or a published file that this chat does not have |
+| `bad_request` | a folder, a file over the limit, a `to` that is not a file in the data directory, no chat, or a chat or call that keeps no content (incognito) |
+| `not_found` | the folder of the chat holds no such file |
+| `unknown_op` | the host is older, or the add-on is not granted the operation |
+
+A failed copy leaves no file at `to`.
+
+To learn whether the host has the operation without a call, read `chatExport`
+in the answer of `delegation.get`. A host of level 29 always sends it, also when
+the person delegated nothing: `true` means that the add-on may call the
+operation. An older host does not send it. In Go, use
+`DelegationView.SupportsChatExport` and `hostclient.ExportChatFile`.
+
+**What the limit does not do.** It limits what this operation reads. It does not
+limit what the agent can copy with its own file tools: an agent with file tools
+and no agent folder can copy another file of the person into the chat folder,
+and the add-on can then export it. Where that matters, give the agent a folder.
+Its chats then reach only that folder and the chat folder.
+
 ### Inbound operations
 
 One class of operation has no user behind it: a message that comes from outside,

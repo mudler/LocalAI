@@ -31,6 +31,7 @@ var descriptions = map[string]description{
 	"workspace.commit":       {"Write results back", "Write results from the add-on's working area back to a chat's workspace.", RiskChangesData},
 	"workspace.import":       {"Import workspace files", "Bring files into a chat's workspace.", RiskChangesData},
 	"workspace.export":       {"Export workspace files", "Take files out of a chat's workspace.", RiskChangesData},
+	"workspace.export.chat":  {"Export files of the calling chat", "Copy a file from the folder of the chat that called the add-on, and no other file.", RiskRead},
 	"workspace.changes":      {"See workspace changes", "See which files of a chat's workspace changed.", RiskRead},
 	"workspace.admin":        {"Check for an administrator", "Ask whether the current person is an administrator, for the add-on's settings.", RiskRead},
 	"egress.check":           {"Check network access", "Ask the host whether a network connection is allowed.", RiskNetwork},

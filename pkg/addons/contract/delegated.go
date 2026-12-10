@@ -132,6 +132,10 @@ type DelegationView struct {
 	// Inbox says that the person allowed InboxPostOp. A host of
 	// InboxFeatureLevel always sends it; nil says the host is older.
 	Inbox *bool `json:"inbox"`
+	// ChatExport says that the host has WorkspaceExportChatOp and that this
+	// add-on is granted it. A host of FileHandoffFeatureLevel always sends
+	// it; nil says the host is older.
+	ChatExport *bool `json:"chatExport"`
 	// Connections are the connections the person chose for the add-on's
 	// messages, each with the purposes it carries; an empty list of purposes
 	// carries every purpose (a choice made before purposes existed). A host
@@ -158,6 +162,10 @@ type DelegationConnection struct {
 // NotifyRequest.Purpose and takes AgentRunRequest.AgentRole
 // (AgentSetupFeatureLevel).
 func (v DelegationView) SupportsPurposes() bool { return v.Connections != nil }
+
+// SupportsChatExport reports whether the add-on may call
+// WorkspaceExportChatOp: the host has it and granted it.
+func (v DelegationView) SupportsChatExport() bool { return v.ChatExport != nil && *v.ChatExport }
 
 // SupportsInbox reports whether the host has InboxPostOp.
 func (v DelegationView) SupportsInbox() bool { return v.Inbox != nil }

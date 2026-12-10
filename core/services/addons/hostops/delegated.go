@@ -277,8 +277,11 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 	// An empty list, not an absent one: it tells the add-on that this host
 	// takes agent IDs.
 	view := contract.DelegationView{Agents: []contract.DelegationAgentRef{}, ToolCalls: new(bool), Conversations: new(bool), Inbox: new(bool),
+		ChatExport:  new(bool),
 		Connections: []contract.DelegationConnection{}}
 	view.RunsPerHour, view.RunsAtOnce = h.runLimits()
+	// Of the add-on, not of the delegation: told also when there is none.
+	*view.ChatExport = c.holdsOp(contract.WorkspaceExportChatOp)
 	d, err := h.resolve(ctx, c, "")
 	if errors.Is(err, errNoDelegation) {
 		return json.Marshal(view)

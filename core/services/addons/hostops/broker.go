@@ -79,7 +79,13 @@ type Call struct {
 	// that declares chatFiles, below the scope of the operation (see
 	// Spec.ChatFiles). ChatID then names the chat of that apply.
 	ChatFiles bool
+	// Holds reports whether this runtime may call another operation. Nil
+	// holds nothing: read it through holdsOp.
+	Holds func(op string) bool
 }
+
+// holdsOp is Holds, false when there is none.
+func (c Call) holdsOp(op string) bool { return c.Holds != nil && c.Holds(op) }
 
 type Handler func(ctx context.Context, call Call) (json.RawMessage, error)
 
@@ -392,6 +398,15 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 			refuse(w, http.StatusForbidden, contract.HostUnknownOp, "operation not allowed")
 			return
 		}
+		// What a handler may be asked about: an operation the host has and
+		// this runtime may call. It reads auth before the change below.
+		granted := auth
+		holds := func(op string) bool {
+			b.mu.Lock()
+			_, ok := b.specs[op]
+			b.mu.Unlock()
+			return ok && b.holds(granted, addonID, generation, op)
+		}
 		// The grants of an upgrade count once it commits, yet its process
 		// already runs. Refusing a credential as the old state says would
 		// tell it "never" where the truth is "not yet". The handlers change
@@ -421,7 +436,7 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 			return
 		}
 		if spec.Scope == ScopeDelegated {
-			b.serveDelegated(w, r, spec, addonID, req)
+			b.serveDelegated(w, r, spec, addonID, req, holds)
 			return
 		}
 		if spec.System && spec.NodeBound && b.systemOff != "" {
@@ -499,7 +514,7 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 		ctx, cancel := context.WithTimeout(r.Context(), b.timeout(spec))
 		defer cancel()
 		call := Call{AddonID: addonID, OperationID: req.OperationID, ResourceID: env.Request.ResourceID, Scope: env.Authority.Scope,
-			ChatID: binding.ChatID, ChatPrincipal: binding.Principal, Actor: actor, Arguments: args, Lease: leased, Credential: credential, Uncommitted: uncommitted, Chain: got.chain, Privacy: got.privacy, ChatFiles: chatFiles}
+			ChatID: binding.ChatID, ChatPrincipal: binding.Principal, Actor: actor, Arguments: args, Lease: leased, Credential: credential, Uncommitted: uncommitted, Chain: got.chain, Privacy: got.privacy, ChatFiles: chatFiles, Holds: holds}
 		result, err := b.run(ctx, spec, call)
 		answer(w, result, err)
 	})
@@ -632,7 +647,7 @@ func (b *Broker) serveBackground(w http.ResponseWriter, r *http.Request, spec Sp
 // lends its actor; a job lease, a paired client and an ID the host holds
 // nothing under make a background call with no actor, which counts against
 // the background bound of the add-on.
-func (b *Broker) serveDelegated(w http.ResponseWriter, r *http.Request, spec Spec, addonID string, req contract.HostRequest) {
+func (b *Broker) serveDelegated(w http.ResponseWriter, r *http.Request, spec Spec, addonID string, req contract.HostRequest, holds func(string) bool) {
 	if len(req.OperationID) > backgroundIDBytes {
 		refuse(w, http.StatusBadRequest, contract.HostBadRequest, "operation ID too long")
 		return
@@ -645,7 +660,7 @@ func (b *Broker) serveDelegated(w http.ResponseWriter, r *http.Request, spec Spe
 	got := b.inflight.find(addonID, req.OperationID)
 	// The privacy level also holds for a job lease and a paired client: what
 	// they write comes from the same call.
-	call := Call{AddonID: addonID, OperationID: req.OperationID, Arguments: args, Lease: got.leased, Privacy: got.privacy}
+	call := Call{AddonID: addonID, OperationID: req.OperationID, Arguments: args, Lease: got.leased, Privacy: got.privacy, Holds: holds}
 	if got.ok && !got.leased && !strings.HasPrefix(got.env.Authority.Actor.CredentialID, contract.ClientCredentialPrefix) {
 		call.Actor = got.env.Authority.Actor
 		if got.binding.Valid() {

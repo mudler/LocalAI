@@ -294,6 +294,7 @@ func RegisterWorkspace(b *Broker, h *WorkspaceHost) error {
 		{Op: "workspace.materialize", Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.materialize},
 		{Op: "workspace.commit", Scope: "act", Feature: featureChats, Idempotent: true, Timeout: actOpTimeout, Handler: h.commit},
 		{Op: "workspace.export", Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.export},
+		{Op: contract.WorkspaceExportChatOp, Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.exportChat},
 		// The apply of a chat's write tool that declares chatFiles may import
 		// too, into that chat's folder only (see importFile).
 		{Op: "workspace.import", Scope: "act", Feature: featureChats, Timeout: actOpTimeout, ChatFiles: true, Handler: h.importFile},
