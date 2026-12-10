@@ -66,7 +66,9 @@ const (
 	// MessageFileSending: queued for at least one connection. It is not a
 	// delivery receipt.
 	MessageFileSending = "sending"
-	// MessageFileNamed: not sent; the message names it.
+	// MessageFileNamed: not sent; the message names it. While a cluster is
+	// upgraded, an older frontend can send the text without that name, and the
+	// file is then reported with FileReasonUnavailable.
 	MessageFileNamed = "named"
 )
 

@@ -198,39 +198,6 @@ const SweepTimeout = 30 * time.Second
 // removal. The release func may be nil.
 type InUse func(ctx context.Context, shas []string) (used map[string]bool, release func(), err error)
 
-// Keeping is inUse that also counts what held answers as in use. A nil held
-// leaves inUse as it is. held is asked first and released last, so what it
-// answers stays true while the blobs are removed.
-func Keeping(held workspace.HeldBlobs, inUse InUse) InUse {
-	if held == nil {
-		return inUse
-	}
-	return func(ctx context.Context, shas []string) (map[string]bool, func(), error) {
-		kept, releaseKept := held(shas)
-		used, release, err := inUse(ctx, shas)
-		done := func() {
-			if release != nil {
-				release()
-			}
-			if releaseKept != nil {
-				releaseKept()
-			}
-		}
-		if err != nil {
-			return nil, done, err
-		}
-		for sha, ok := range kept {
-			if ok {
-				if used == nil {
-					used = map[string]bool{}
-				}
-				used[sha] = true
-			}
-		}
-		return used, done, nil
-	}
-}
-
 // Sweep removes unreferenced blobs from a Store after a purge.
 type Sweep struct {
 	Store Store

@@ -102,10 +102,14 @@ func (a *Application) initStudioFilesWithS3(newS3 func(context.Context, storage.
 	}
 
 	var blobs blob.Store
+	var spool blob.Spool
 	if objects != nil {
 		blobs = blob.NewObjectStore(objects, filepath.Join(root, "blobcache"))
+		spool = blob.NewObjectSpool(objects, filepath.Join(root, "spoolcache"))
 	} else {
 		blobs, err = blob.NewFS(filepath.Join(root, "blobs"))
+		// Inside the blob folder: that is what the nodes of a cluster mount.
+		spool = blob.NewFSSpool(filepath.Join(root, "blobs", "spool"))
 	}
 	if err != nil {
 		return stop("workspace blob store", err, "Files are off: their storage could not be opened.")
@@ -123,7 +127,7 @@ func (a *Application) initStudioFilesWithS3(newS3 func(context.Context, storage.
 		}
 		return stop("workspace index", err, "Files are off: the workspace could not be started.")
 	}
-	f := files.New(ws, files.WithBlobs(blobs), files.WithMaxFileSize(a.studioUploadLimit()), files.WithAddonAccess(a.studioFilesAddonAccess()))
+	f := files.New(ws, files.WithBlobs(blobs), files.WithSpool(spool), files.WithMaxFileSize(a.studioUploadLimit()), files.WithAddonAccess(a.studioFilesAddonAccess()))
 	if err := f.EnsureShared(context.Background()); err != nil {
 		if closer != nil {
 			_ = closer.Close()
@@ -144,6 +148,9 @@ func (a *Application) initStudioFilesWithS3(newS3 func(context.Context, storage.
 	a.studioFiles, a.studioFilesIndex = f, closer
 	a.initStudioTextIndex(f, root)
 	a.syncAddonSkills(f)
+	if ctx := a.applicationConfig.Context; ctx != nil {
+		go f.RunStagedSweep(ctx)
+	}
 	return nil
 }
 

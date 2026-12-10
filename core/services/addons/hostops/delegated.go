@@ -68,8 +68,10 @@ type NotifyPost struct {
 	// Notification is the ID of the message. The poster removes its
 	// actions (Store.DeleteNotification) when a queued message fails.
 	Notification string
-	// Files are sent after the text. Their bytes are in the blob store, held
-	// until Post returns: a sender that sends later takes its own hold.
+	// Files are sent after the text, each a staged copy of this message. A
+	// copy that Post reports as sending is the sender's, which deletes it
+	// once sent or given up; the host deletes the others when Post returns. A
+	// Post that fails takes none, unless the error is ErrOutcomeUnknown.
 	Files []connectors.OutboundFile
 }
 
@@ -92,10 +94,11 @@ type DelegatedHost struct {
 	// DataDir is the data directory of an add-on, where the files of its
 	// messages come from. Nil refuses a message with files.
 	DataDir func(addonID string) string
-	// Stage copies a file into the blob store and holds it until release.
-	// Over max bytes it returns workspace.ErrTooLarge. Nil, or
-	// ErrNoFileStore, makes the files contract.FileReasonUnavailable.
-	Stage func(ctx context.Context, r io.Reader, max int64) (sha string, size int64, release func(), err error)
+	// Stage copies a file under a new key, and Discard deletes a copy. Over
+	// max bytes Stage returns workspace.ErrTooLarge. Without both, or with
+	// ErrNoFileStore, the files are contract.FileReasonUnavailable.
+	Stage   func(ctx context.Context, r io.Reader, max int64) (key string, size int64, err error)
+	Discard func(ctx context.Context, key string) error
 	// Chat runs one chat completion as the owner with the body of an
 	// OpenAI-compatible request and returns the response body. Nil, or
 	// ChatOff set, refuses model.chat with ChatOff.
@@ -129,6 +132,8 @@ type DelegatedHost struct {
 	// Done, when closed, stops the watch of the runs that are going.
 	Done <-chan struct{}
 	Now  func() time.Time
+	// opening lets a test change a file between its check and its open.
+	opening func()
 
 	mu    sync.Mutex
 	sent  map[string][]time.Time
@@ -488,8 +493,8 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 	if !h.allowN(d.ID, now, len(targets)) {
 		return nil, &refusal{fmt.Sprintf("at most %d messages an hour", NotifyPerHour)}
 	}
-	// Once for the request, however many connections take it.
-	if err := files.stage(ctx, h, c); err != nil {
+	// Every copy is made before the first message goes.
+	if err := files.stage(ctx, h, c, len(targets)); err != nil {
 		return nil, err
 	}
 	text := files.text(req.Text)
@@ -497,8 +502,8 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 	code := ""
 	var rows []delegations.Action
 	posts := make([]NotifyPost, 0, len(targets))
-	for _, b := range targets {
-		post := NotifyPost{Binding: b, Text: text, Notification: notification, Files: files.staged}
+	for i, b := range targets {
+		post := NotifyPost{Binding: b, Text: text, Notification: notification, Files: files.forSend(i)}
 		if len(req.Actions) > 0 {
 			if !b.Buttons {
 				if code == "" {
@@ -523,9 +528,10 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 	}
 	sent, queuedAny := 0, false
 	var lastErr error
-	for _, post := range posts {
+	for i, post := range posts {
 		queued, outcomes, err := h.Post(ctx, post)
 		if err != nil {
+			files.failed(i, err)
 			lastErr = err
 			if len(post.Actions) > 0 && len(posts) > 1 {
 				if derr := h.Store.DeleteNotificationOn(ctx, notification, post.Binding.ID); derr != nil {
@@ -537,7 +543,7 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 		}
 		sent++
 		queuedAny = queuedAny || queued
-		files.took(outcomes)
+		files.took(i, outcomes)
 	}
 	if sent == 0 {
 		h.dropActions(ctx, notification, len(rows))

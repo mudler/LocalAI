@@ -9,15 +9,6 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/workspace/blob"
 )
 
-// KeepBlobs is workspace.BlobReleaser.
-func (s *Store) KeepBlobs(held workspace.HeldBlobs) { s.held = held }
-
-// ReleaseBlobs is workspace.BlobReleaser. A purge uses it too.
-func (s *Store) ReleaseBlobs(shas []string) {
-	blob.Sweep{Store: s.blobs, Grace: blob.Grace(s.blobGrace), InUse: blob.Keeping(s.held, s.blobsInUse), Life: s.life}.
-		RemoveLater(context.Background(), shas)
-}
-
 // Purge erases the nodes that the change sets revs deleted. See workspace.Purger.
 func (s *Store) Purge(ctx context.Context, a workspace.Actor, p string, revs []int64, dryRun bool) (workspace.PurgeResult, error) {
 	if dryRun {
@@ -84,7 +75,8 @@ func (s *Store) purge(ctx context.Context, a workspace.Actor, pick func(d *data)
 		return res, err
 	}
 	// Outside the lock: the check of the blobs takes the read lock.
-	s.ReleaseBlobs(freed)
+	blob.Sweep{Store: s.blobs, Grace: blob.Grace(s.blobGrace), InUse: s.blobsInUse, Life: s.life}.
+		RemoveLater(context.Background(), freed)
 	return res, nil
 }
 
@@ -239,7 +231,8 @@ func (s *Store) PruneVersions(ctx context.Context, a workspace.Actor, p string, 
 		return dropped, err
 	}
 	// Outside the lock: the check of the blobs takes the read lock.
-	s.ReleaseBlobs(freed)
+	blob.Sweep{Store: s.blobs, Grace: blob.Grace(s.blobGrace), InUse: s.blobsInUse, Life: s.life}.
+		RemoveLater(context.Background(), freed)
 	return dropped, nil
 }
 

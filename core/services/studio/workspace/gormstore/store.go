@@ -62,7 +62,6 @@ type Options struct {
 type Workspace struct {
 	db               *conn
 	blobs            blob.Store
-	held             HeldBlobs // see KeepBlobs
 	admin            string
 	maxSize          int64
 	now              func() time.Time

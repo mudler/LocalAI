@@ -50,6 +50,14 @@ func Refuse(message string) error { return &refusal{message} }
 
 type refusal struct{ message string }
 
+// ErrOutcomeUnknown marks a refusal of a call that may have run all the same.
+var ErrOutcomeUnknown = errors.New("the outcome is unknown")
+
+// UnknownOutcome is Refusal for a call that was handed on and got no answer.
+func UnknownOutcome(message string) error {
+	return fmt.Errorf("%w (%w)", &refusal{message}, ErrOutcomeUnknown)
+}
+
 func (r *refusal) Error() string { return r.message }
 func (r *refusal) Unwrap() error { return ErrConflict }
 

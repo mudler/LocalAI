@@ -257,14 +257,3 @@ var _ = Describe("The JSON store", func() {
 		Expect(wstest.Tree(third)).To(HaveLen(30), "files after replaying a stale log")
 	})
 })
-
-var _ = Describe("The JSON store releases staged blobs", func() {
-	wstest.RunReleaseSuite(func() (workspace.Store, blob.Store) {
-		blobs, err := blob.NewFS(GinkgoT().TempDir())
-		Expect(err).ToNot(HaveOccurred())
-		s, err := jsonstore.New(filepath.Join(GinkgoT().TempDir(), "index"), blobs, jsonstore.Options{Admin: wstest.Admin, BlobGrace: -1})
-		Expect(err).ToNot(HaveOccurred())
-		DeferCleanup(func() { _ = s.Close() })
-		return s, blobs
-	})
-})

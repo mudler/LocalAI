@@ -338,13 +338,14 @@ func (a *Application) RegisterAddonDelegated() error {
 		DataDir: a.addonDataDir,
 		// The files service starts after the broker: it is looked up at each
 		// call.
-		Stage: func(ctx context.Context, r io.Reader, max int64) (string, int64, func(), error) {
-			sha, size, release, err := a.StudioFiles().StageBlob(ctx, r, max)
+		Stage: func(ctx context.Context, r io.Reader, max int64) (string, int64, error) {
+			key, size, err := a.StudioFiles().StageFile(ctx, r, max)
 			if errors.Is(err, files.ErrUnavailable) {
-				return "", 0, nil, hostops.ErrNoFileStore
+				return "", 0, hostops.ErrNoFileStore
 			}
-			return sha, size, release, err
+			return key, size, err
 		},
+		Discard: func(ctx context.Context, key string) error { return a.StudioFiles().DeleteStaged(ctx, key) },
 		// It reports nothing of p.Files, as addonConversations.Post.
 		Post: func(ctx context.Context, p hostops.NotifyPost) (bool, []contract.MessageFileResult, error) {
 			c := a.studioConnectors

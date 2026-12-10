@@ -3,15 +3,15 @@ package hostops
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -35,25 +35,60 @@ func (r *recordedInbox) Add(ctx context.Context, n notify.Notification) (notify.
 	return r.Service.Add(ctx, n)
 }
 
-type stagedFile struct {
-	sha      string
-	size     int64
-	released bool
+// fakeSpool keeps the staged copies by key.
+type fakeSpool struct {
+	mu      sync.Mutex
+	made    []string
+	content map[string]string
+}
+
+func (s *fakeSpool) stage(_ context.Context, r io.Reader, max int64) (string, int64, error) {
+	b, err := io.ReadAll(io.LimitReader(r, max+1))
+	if err != nil {
+		return "", 0, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := fmt.Sprintf("key-%d", len(s.made))
+	s.made = append(s.made, key)
+	s.content[key] = string(b)
+	return key, int64(len(b)), nil
+}
+
+func (s *fakeSpool) discard(ctx context.Context, key string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.content, key)
+	return nil
+}
+
+// left are the keys that were not deleted.
+func (s *fakeSpool) left() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []string{}
+	for _, k := range s.made {
+		if _, ok := s.content[k]; ok {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 var _ = Describe("Files of add-on messages", func() {
 	var (
-		f      *delegatedFixture
-		fc     *fakeConversations
-		id     string
-		data   string
-		staged []*stagedFile
-		ops    int
+		f     *delegatedFixture
+		fc    *fakeConversations
+		id    string
+		data  string
+		spool *fakeSpool
+		ops   int
 	)
 	ctx := context.Background()
 	body := "line one\nline two\n"
-	sum := sha256.Sum256([]byte(body))
-	sha := hex.EncodeToString(sum[:])
 
 	write := func(addon, rel, content string) {
 		p := filepath.Join(data, addon, rel)
@@ -71,19 +106,10 @@ var _ = Describe("Files of add-on messages", func() {
 	BeforeEach(func() {
 		f = newDelegatedFixture()
 		data = GinkgoT().TempDir()
-		staged = nil
+		spool = &fakeSpool{content: map[string]string{}}
 		ops = 0
 		f.host.DataDir = func(addon string) string { return filepath.Join(data, addon) }
-		f.host.Stage = func(_ context.Context, r io.Reader, max int64) (string, int64, func(), error) {
-			b, err := io.ReadAll(io.LimitReader(r, max+1))
-			if err != nil {
-				return "", 0, nil, err
-			}
-			h := sha256.Sum256(b)
-			s := &stagedFile{sha: hex.EncodeToString(h[:]), size: int64(len(b))}
-			staged = append(staged, s)
-			return s.sha, s.size, func() { s.released = true }, nil
-		}
+		f.host.Stage, f.host.Discard = spool.stage, spool.discard
 		f.outcomes = func(p NotifyPost) []contract.MessageFileResult { return sendAll(p.Files) }
 		fc = &fakeConversations{places: map[string]ConversationPlace{
 			"ann/web": {},
@@ -121,7 +147,7 @@ var _ = Describe("Files of add-on messages", func() {
 			code, _, out := send(args(from("out/run.log"), from(path)))
 			refusedWith(code, out, http.StatusBadRequest, contract.HostBadRequest)
 			Expect(f.posts).To(BeEmpty())
-			Expect(staged).To(BeEmpty())
+			Expect(spool.made).To(BeEmpty())
 		},
 		Entry("an absolute path", "/etc/hostname", func() {}),
 		Entry("an absolute path of its own file", "/out/run.log", func() {}),
@@ -146,7 +172,7 @@ var _ = Describe("Files of add-on messages", func() {
 		Entry("another add-on's file by its name", "secret.log", func() {}),
 	)
 
-	It("stages the data file and hands it to the sender, then releases it", func() {
+	It("stages the data file and leaves it to the sender that takes it", func() {
 		write("notes", "schermata é 1.png", "png")
 		code, r, out := send(args(from("out/run.log"), map[string]any{"from": "schermata é 1.png"}, map[string]any{"from": "out/run.log", "name": "again.txt"}))
 		Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
@@ -155,15 +181,12 @@ var _ = Describe("Files of add-on messages", func() {
 		Expect(f.posts[0].Files).To(HaveLen(3))
 		first := f.posts[0].Files[0]
 		Expect(first.Name).To(Equal("run.log"))
-		Expect(first.SHA).To(Equal(sha))
+		Expect(spool.content[first.Key]).To(Equal(body))
 		Expect(first.Size).To(Equal(int64(len(body))))
 		Expect(f.posts[0].Files[1].Name).To(Equal("schermata é 1.png"))
 		Expect(f.posts[0].Files[1].MIME).To(Equal("image/png"))
 		Expect(r.Files).To(Equal([]contract.MessageFileResult{sending("run.log"), sending("schermata é 1.png"), sending("again.txt")}))
-		Expect(staged).To(HaveLen(3))
-		for _, s := range staged {
-			Expect(s.released).To(BeTrue())
-		}
+		Expect(spool.left()).To(HaveLen(3))
 	})
 
 	It("cleans the default name of a file", func() {
@@ -177,20 +200,20 @@ var _ = Describe("Files of add-on messages", func() {
 		Expect(os.Truncate(filepath.Join(data, "notes", "full.bin"), contract.MaxMessageFileBytes)).To(Succeed())
 		code, _, out := send(args(from("full.bin")))
 		Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
-		Expect(staged[0].size).To(Equal(int64(contract.MaxMessageFileBytes)))
+		Expect(f.posts[0].Files[0].Size).To(Equal(int64(contract.MaxMessageFileBytes)))
 	})
 
-	It("releases what it staged when no connection takes the message", func() {
+	It("deletes what it staged when no connection takes the message", func() {
 		d := f.delegate("ann", "notes", "b-down", "")
 		a := args(from("out/run.log"))
 		a["delegation"] = d
 		code, _, out := send(a)
 		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
-		Expect(staged).To(HaveLen(1))
-		Expect(staged[0].released).To(BeTrue())
+		Expect(spool.made).To(HaveLen(1))
+		Expect(spool.left()).To(BeEmpty())
 	})
 
-	It("stages once for several connections, and says sending when any takes a file", func() {
+	It("makes a copy for each connection, and says sending when any takes a file", func() {
 		// The binding of the delegation is the first connection.
 		id = f.delegate("ann", "notes", "b-sms", "")
 		_, err := f.store.SetAgents(ctx, "ann", "notes", nil, time.Now(), delegations.WithConnections([]delegations.Connection{
@@ -212,7 +235,12 @@ var _ = Describe("Files of add-on messages", func() {
 		code, r, out := send(a)
 		Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
 		Expect(f.posts).To(HaveLen(2))
-		Expect(staged).To(HaveLen(2))
+		// Each send deletes its own copy when it ends, so none is shared. The
+		// host deletes those that no connection took.
+		Expect(spool.made).To(HaveLen(4))
+		Expect(f.posts[1].Binding.ID).To(Equal("b-ann"))
+		Expect(spool.left()).To(Equal([]string{f.posts[1].Files[0].Key}))
+		Expect(spool.content[f.posts[1].Files[0].Key]).To(Equal(body))
 		Expect(r.Files).To(Equal([]contract.MessageFileResult{sending("run.log"), named("b.txt", contract.FileReasonTooLarge)}))
 	})
 
@@ -221,6 +249,7 @@ var _ = Describe("Files of add-on messages", func() {
 			f.outcomes = func(NotifyPost) []contract.MessageFileResult { return outcomes }
 			_, r, _ := send(args(from("out/run.log")))
 			Expect(r.Files).To(Equal([]contract.MessageFileResult{named("run.log", contract.FileReasonUnavailable)}))
+			Expect(spool.left()).To(BeEmpty())
 		},
 		Entry("an older frontend", nil),
 		Entry("too many", []contract.MessageFileResult{{State: contract.MessageFileSending}, {State: contract.MessageFileSending}}),
@@ -238,24 +267,37 @@ var _ = Describe("Files of add-on messages", func() {
 		},
 		Entry("without a store", func() { f.host.Stage = nil }),
 		Entry("with files off", func() {
-			f.host.Stage = func(context.Context, io.Reader, int64) (string, int64, func(), error) {
-				return "", 0, nil, ErrNoFileStore
+			f.host.Stage = func(context.Context, io.Reader, int64) (string, int64, error) {
+				return "", 0, ErrNoFileStore
 			}
 		}),
 	)
 
-	It("fails the call when staging fails, and releases the rest", func() {
-		real := f.host.Stage
-		f.host.Stage = func(c context.Context, r io.Reader, max int64) (string, int64, func(), error) {
-			if len(staged) == 1 {
-				return "", 0, nil, errors.New("disk full")
+	It("fails the call when staging fails, and deletes the rest", func() {
+		f.host.Stage = func(c context.Context, r io.Reader, max int64) (string, int64, error) {
+			if len(spool.made) == 1 {
+				return "", 0, errors.New("disk full")
 			}
-			return real(c, r, max)
+			return spool.stage(c, r, max)
 		}
 		code, _, _ := send(args(from("out/run.log"), from("out/run.log")))
 		Expect(code).To(Equal(http.StatusServiceUnavailable))
 		Expect(f.posts).To(BeEmpty())
-		Expect(staged[0].released).To(BeTrue())
+		Expect(spool.made).To(HaveLen(1))
+		Expect(spool.left()).To(BeEmpty())
+	})
+
+	It("refuses a file that is swapped for a link while it is opened", func() {
+		write("notes", "out/other.log", "another")
+		f.host.opening = func() {
+			p := filepath.Join(data, "notes", "out", "run.log")
+			Expect(os.Remove(p)).To(Succeed())
+			Expect(os.Symlink("other.log", p)).To(Succeed())
+		}
+		code, _, out := send(args(from("out/run.log")))
+		refusedWith(code, out, http.StatusBadRequest, contract.HostBadRequest)
+		Expect(f.posts).To(BeEmpty())
+		Expect(spool.made).To(BeEmpty())
 	})
 
 	// private makes a tool call of an incognito chat live.
@@ -274,7 +316,7 @@ var _ = Describe("Files of add-on messages", func() {
 		var r contract.NotifyResult
 		Expect(json.Unmarshal(out.Result, &r)).To(Succeed())
 		Expect(r.Files).To(Equal([]contract.MessageFileResult{named("run.log", contract.FileReasonPrivate)}))
-		Expect(staged).To(BeEmpty())
+		Expect(spool.made).To(BeEmpty())
 		Expect(f.posts[0].Files).To(BeEmpty())
 		Expect(f.posts[0].Text).To(ContainSubstring("run.log"))
 	})
@@ -300,7 +342,7 @@ var _ = Describe("Files of add-on messages", func() {
 		Expect(inbox.added[0].Title).To(Equal("Done."))
 		Expect(inbox.added[0].Body).To(HaveSuffix("\nNot sent here: run.log"))
 		Expect(len([]rune(inbox.added[0].Body))).To(BeNumerically("<=", contract.MaxInboxBody))
-		Expect(staged).To(BeEmpty())
+		Expect(spool.made).To(BeEmpty())
 	})
 
 	Describe("conversation.post", func() {
@@ -328,7 +370,7 @@ var _ = Describe("Files of add-on messages", func() {
 			Expect(r.Files).To(Equal([]contract.MessageFileResult{named("run.log", contract.FileReasonNoConnection)}))
 			Expect(fc.posts[0].Files).To(BeEmpty())
 			Expect(fc.posts[0].Text).To(Equal("Done.\nNot sent here: run.log"))
-			Expect(staged).To(BeEmpty())
+			Expect(spool.made).To(BeEmpty())
 		})
 
 		It("stages the files for the connection of a conversation", func() {
@@ -337,20 +379,30 @@ var _ = Describe("Files of add-on messages", func() {
 			Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
 			Expect(r.Files).To(Equal([]contract.MessageFileResult{sending("run.log")}))
 			Expect(fc.posts[0].Text).To(Equal("Done."))
-			Expect(fc.posts[0].Files).To(Equal([]connectors.OutboundFile{{Name: "run.log", MIME: fc.posts[0].Files[0].MIME, SHA: sha, Size: int64(len(body))}}))
-			Expect(staged[0].released).To(BeTrue())
+			Expect(fc.posts[0].Files).To(Equal([]connectors.OutboundFile{{Name: "run.log", MIME: fc.posts[0].Files[0].MIME, Key: spool.made[0], Size: int64(len(body))}}))
+			Expect(spool.left()).To(Equal(spool.made))
 		})
 
 		It("says unavailable for a frontend that gives no outcome", func() {
 			_, r, _ := post("tg", from("out/run.log"))
 			Expect(r.Files).To(Equal([]contract.MessageFileResult{named("run.log", contract.FileReasonUnavailable)}))
+			Expect(spool.left()).To(BeEmpty())
 		})
 
-		It("releases the files when the post fails", func() {
+		It("deletes the files when the post fails", func() {
 			fc.postErr = Refusal("busy")
 			code, _, out := post("tg", from("out/run.log"))
 			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
-			Expect(staged[0].released).To(BeTrue())
+			Expect(spool.made).To(HaveLen(1))
+			Expect(spool.left()).To(BeEmpty())
+		})
+
+		It("keeps the files when the message may have been taken", func() {
+			fc.postErr = UnknownOutcome("no answer came")
+			code, _, out := post("tg", from("out/run.log"))
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			Expect(out.Error.Message).To(ContainSubstring("no answer came"))
+			Expect(spool.left()).To(HaveLen(1))
 		})
 
 		It("refuses a bad file before the message goes", func() {

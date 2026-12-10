@@ -171,7 +171,7 @@ func (r addonRemoteOps) call(ctx context.Context, op, owner string, budget time.
 		}
 		xlog.Warn("Add-on owner: a forwarded host operation got no answer", "op", op, "error", err)
 		if mutating {
-			return hostops.Refusal(errOutcomeUnknown)
+			return hostops.UnknownOutcome(errOutcomeUnknown)
 		}
 		return fmt.Errorf("forwarding %s to a frontend: %w", op, err)
 	}

@@ -196,10 +196,10 @@ func (h *DelegatedHost) conversationPost(ctx context.Context, c Call) (json.RawM
 	}
 	if p.Connection == nil {
 		files.none(contract.FileReasonNoConnection)
-	} else if err := files.stage(ctx, h, c); err != nil {
+	} else if err := files.stage(ctx, h, c, 1); err != nil {
 		return nil, err
 	}
-	msg := ConversationMessage{Place: p, AddonID: c.AddonID, Notification: delegations.NewToken(), Text: files.text(req.Text), Files: files.staged}
+	msg := ConversationMessage{Place: p, AddonID: c.AddonID, Notification: delegations.NewToken(), Text: files.text(req.Text), Files: files.forSend(0)}
 	buttons := p.Connection == nil || p.Connection.Buttons
 	if !buttons && len(req.Actions) > 0 {
 		msg.Code = delegations.NewCode()
@@ -219,10 +219,11 @@ func (h *DelegatedHost) conversationPost(ctx context.Context, c Call) (json.RawM
 	}
 	queued, outcomes, err := h.Conversations.Post(ctx, d.UserID, msg)
 	if err != nil {
+		files.failed(0, err)
 		h.dropActions(ctx, msg.Notification, len(req.Actions))
 		return nil, err
 	}
-	files.took(outcomes)
+	files.took(0, outcomes)
 	xlog.Info("add-on message posted into a conversation", "addon", c.AddonID, "actions", len(req.Actions), "queued", queued)
 	return json.Marshal(contract.ConversationPostResult{Delegation: d.ID, Notification: msg.Notification, Queued: queued, Buttons: buttons, Files: files.results})
 }

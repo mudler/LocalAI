@@ -630,23 +630,6 @@ type Purger interface {
 	PruneVersions(ctx context.Context, a Actor, p string, keep int) (int, error)
 }
 
-// HeldBlobs tells which of shas the process still needs although no file may
-// refer to them. release, when it is not nil, ends the answer: until then the
-// answer must stay true, so a store calls it after it removed the others.
-type HeldBlobs func(shas []string) (held map[string]bool, release func())
-
-// BlobReleaser is a Store whose blob store also keeps bytes that no file
-// refers to, such as a copy that waits to be sent. Both stores of this package
-// implement it.
-type BlobReleaser interface {
-	// KeepBlobs makes every removal of blobs, a purge included, ask held and
-	// keep what it names. Set it once, before the store is used.
-	KeepBlobs(held HeldBlobs)
-	// ReleaseBlobs removes the blobs of shas that no file and no history
-	// refers to and that are not held, after the same wait as a purge.
-	ReleaseBlobs(shas []string)
-}
-
 // TrashReader reads outstanding deletion revisions under home. Entries contain
 // only remaining visible delete paths. before is exclusive, or zero for newest.
 // A store rebuilding its index returns ErrTrashIndexNotReady, not a zero count.

@@ -259,12 +259,6 @@ func (s *Workspace) purge(ctx context.Context, a Actor, pick func(q querier) ([]
 	return res, nil
 }
 
-// KeepBlobs is workspace.BlobReleaser.
-func (s *Workspace) KeepBlobs(held HeldBlobs) { s.held = held }
-
-// ReleaseBlobs is workspace.BlobReleaser.
-func (s *Workspace) ReleaseBlobs(shas []string) { s.removeBlobs(context.Background(), shas) }
-
 // removeBlobs removes the blobs that nothing refers to any more. On a shared
 // filesystem the removal runs in the caller's scope when there is no grace,
 // and under the revision lock; see blobsInUseLocked.
@@ -275,7 +269,6 @@ func (s *Workspace) removeBlobs(ctx context.Context, shas []string) {
 	} else {
 		ctx = context.Background()
 	}
-	sw.InUse = blob.Keeping(s.held, sw.InUse)
 	sw.RemoveLater(ctx, shas)
 }
 

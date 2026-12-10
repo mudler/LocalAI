@@ -81,7 +81,6 @@ type Store struct {
 	log       *os.File
 	logSize   int64
 	blobs     blob.Store
-	held      workspace.HeldBlobs // see KeepBlobs
 	admin     string
 	maxSize   int64
 	now       func() time.Time

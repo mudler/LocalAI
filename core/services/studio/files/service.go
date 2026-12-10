@@ -16,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/textindex"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/core/services/studio/workspace/blob"
 )
 
 // AdminPrincipal is the principal the service uses to create homes and grant
@@ -46,7 +47,7 @@ type Service struct {
 
 	blobs BlobOpener // nil: earlier versions cannot be read
 
-	staged stagedBlobs // see StageBlob
+	spool blob.Spool // nil: no file can be staged
 
 	maxFileSize int64 // the largest upload the server takes, in bytes; 0: no limit known
 
@@ -123,9 +124,6 @@ func New(ws workspace.Store, opts ...Option) *Service {
 	s := &Service{ws: ws, homes: map[string]bool{}, admin: workspace.Actor{Principal: AdminPrincipal}}
 	for _, o := range opts {
 		o(s)
-	}
-	if r, ok := ws.(workspace.BlobReleaser); ok {
-		r.KeepBlobs(s.heldBlobs)
 	}
 	return s
 }
