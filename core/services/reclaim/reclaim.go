@@ -88,6 +88,9 @@ type Item struct {
 	// not the ID: a file collector uses the path below its directory, so that
 	// no absolute path of the server leaves it. Empty means the ID.
 	Name string
+	// Listing is a mark of the collector for the listing the item came from.
+	// Delete gets it back; the reclaim does not read it.
+	Listing int64
 	// Size is the bytes the item frees when deleted.
 	Size int64
 	// LastUsed is when the item was last used. It must not be zero: a caller

@@ -149,10 +149,9 @@ type Store struct {
 	// listed and listErr are what the last listing found.
 	listed  []workerctl.StagedModelInfo
 	listErr error
-	// listGen is the settings generation at the start of that listing, so a
-	// plan made with settings that changed meanwhile deletes nothing.
-	listGen int64
-
+	// gen counts the changes of the settings. Every listed item carries the
+	// value its listing started with, so a plan made with settings that
+	// changed meanwhile deletes nothing, whatever else lists in between.
 	gen atomic.Int64
 }
 
@@ -566,11 +565,12 @@ func (s *Store) makeRoom(ctx context.Context, need int64) error {
 	// The limits cannot all be kept. A floor that nobody set must not stop a
 	// load that works without reclaim: free what the transfer itself needs.
 	strictFloor := st.MinFree != "" && limits.MinFree.IsSet()
-	relaxed := limits
-	if !strictFloor {
-		relaxed.MinFree = reclaim.MinFree{Bytes: 1}
-	}
-	_, err = s.enf.MakeRoom(ctx, reclaim.CategoryModels, need, relaxed)
+	_, err = s.enf.MakeRoom(ctx, reclaim.CategoryModels, need, func(l reclaim.Limits) reclaim.Limits {
+		if s.Settings().MinFree == "" || !l.MinFree.IsSet() {
+			l.MinFree = reclaim.MinFree{Bytes: 1}
+		}
+		return l
+	})
 	var limit *reclaim.StorageLimitError
 	switch {
 	case errors.As(err, &limit) && (limit.LimitKind == "max_size" || strictFloor):
@@ -943,7 +943,10 @@ func (s *Store) list(ctx context.Context) ([]reclaim.Item, []workerctl.StagedMod
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	s.listed, s.listErr, s.listGen = infos, err, gen
+	for i := range items {
+		items[i].Listing = gen
+	}
+	s.listed, s.listErr = infos, err
 	return items, infos
 }
 
@@ -1038,7 +1041,7 @@ func (s *Store) Delete(ctx context.Context, item reclaim.Item) error {
 	case why != "":
 	case other.code != "":
 		why = workerctl.ProtectedBlocked
-	case !s.Settings().Enabled || s.gen.Load() != s.listGen:
+	case !s.Settings().Enabled || s.gen.Load() != item.Listing:
 		// The plan was made with other settings.
 		why = "the settings changed"
 	}

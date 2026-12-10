@@ -32,9 +32,14 @@ type frontend struct {
 	probes  []string
 	// sees is a directory of the frontend: a probe file in it means shared.
 	sees string
+	// during runs while a query is on its way, outside the lock.
+	during func(workerctl.StagedModelsQuery)
 }
 
 func (f *frontend) query(_ context.Context, q workerctl.StagedModelsQuery) (*workerctl.StagedModelsAnswer, error) {
+	if f.during != nil {
+		f.during(q)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.down {
@@ -584,6 +589,36 @@ var _ = Describe("Staged models of a worker", func() {
 				done(true)
 			}
 		}
+	})
+
+	It("stops a run when the limits change, also when something else lists meanwhile", func() {
+		settings.MaxSize = "100000"
+		s := open()
+		a := stage(s, "a", "w.bin", 100)
+		advance(time.Hour)
+		b := stage(s, "b", "w.bin", 100)
+		advance(time.Hour)
+		tight := settings
+		tight.MaxSize = "10"
+		s.SetSettings(tight)
+
+		deletes := 0
+		fe.during = func(q workerctl.StagedModelsQuery) {
+			// Only the check before a delete asks without a probe file.
+			if len(q.Probe) != 0 {
+				return
+			}
+			if deletes++; deletes == 2 {
+				loose := tight
+				loose.MaxSize = "100000"
+				s.SetSettings(loose)
+				_, err := s.Items(ctx) // a status call
+				Expect(err).ToNot(HaveOccurred())
+			}
+		}
+		Expect(run(s)).To(Equal([]string{"a"}))
+		Expect(a).ToNot(BeAnExistingFile())
+		Expect(b).To(BeAnExistingFile())
 	})
 
 	It("reports the bytes it could free", func() {
