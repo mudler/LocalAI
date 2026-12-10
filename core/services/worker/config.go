@@ -108,6 +108,8 @@ type Config struct {
 	ShutdownRequestWait     string   `env:"LOCALAI_SHUTDOWN_REQUEST_WAIT" default:"30s" help:"On SIGTERM, how long the worker waits for the requests in flight on its models before it deregisters. Loads in progress are aborted at once" group:"registration"`
 	ShutdownTimeout         string   `env:"LOCALAI_SHUTDOWN_TIMEOUT" default:"60s" help:"On SIGTERM, the bound of drain, wait for requests and deregistration together. Stopping the backends comes after it" group:"registration"`
 	NodeLabels              string   `env:"LOCALAI_NODE_LABELS" help:"Comma-separated key=value labels for this node (e.g. tier=fast,gpu=a100)" group:"registration"`
+	// NodeWeight is the relative weight (priority) of this node for routing.
+	NodeWeight int `env:"LOCALAI_NODE_WEIGHT" default:"100" help:"Relative routing weight of this node (default 100, >= 1). A heavier node is preferred for new requests and carries proportionally more in-flight work; a strong prefix-cache hit still wins. Equal weights = no weighting." group:"registration"`
 	// MaxReplicasPerModel caps how many replicas of any one model can run on
 	// this worker concurrently. Default 1 = historical single-replica
 	// behavior. Set higher when a node has enough VRAM to host multiple

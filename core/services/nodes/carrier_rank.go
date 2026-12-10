@@ -178,7 +178,8 @@ func (r *NodeRegistry) weightTail(ctx context.Context, base string) func(*gorm.D
 //
 //  1. A replica on a limited-only node (a data-limited public relay) comes last:
 //     it is a last resort, used only when no other replica is loaded.
-//  2. in_flight ASC: the least busy replica. This is fit.
+//  2. (in_flight + 1) / node weight ASC: the least busy replica, scaled by the
+//     operator-set node weight (equal weights = plain in_flight ASC). This is fit.
 //  3. The carrier weight, highest first, among replicas that are equally busy.
 //  4. last_used ASC: round-robin among replicas that are still equal, as before.
 //  5. available_vram DESC, then id.
@@ -187,7 +188,7 @@ func (r *NodeRegistry) weightTail(ctx context.Context, base string) func(*gorm.D
 // applied through Scopes: First adds its own ORDER BY on the primary key, and an
 // expression added before it would be dropped.
 func (r *NodeRegistry) warmOrder(ctx context.Context) clause.OrderBy {
-	const plain = "node_models.in_flight ASC, node_models.last_used ASC, backend_nodes.available_vram DESC"
+	const plain = weightedInFlightOrder + ", node_models.last_used ASC, backend_nodes.available_vram DESC"
 	t := r.rankTermsFor(ctx, "node_models.node_id")
 	if t.limited == "" && t.weight == "" {
 		return clause.OrderBy{Expression: clause.Expr{SQL: plain + ", node_models.id ASC"}}
@@ -197,7 +198,7 @@ func (r *NodeRegistry) warmOrder(ctx context.Context) clause.OrderBy {
 	if t.limited != "" {
 		sql, vars = append(sql, t.limited), append(vars, t.limitedVars...)
 	}
-	sql = append(sql, "node_models.in_flight ASC")
+	sql = append(sql, weightedInFlightOrder)
 	if t.weight != "" {
 		sql, vars = append(sql, t.weight), append(vars, t.weightVars...)
 	}
@@ -265,3 +266,8 @@ func (r *SmartRouter) stagesOverRelay(modelID string, opts *pb.ModelOptions) boo
 	}
 	return r.stagingPayloadBytes(modelID, opts) > 0
 }
+
+// weightedInFlightOrder is the primary warm-path load term: in_flight scaled by
+// the node weight. With every weight equal (the default 100) it orders exactly
+// like in_flight ASC.
+const weightedInFlightOrder = "(node_models.in_flight + 1) * 1000000 / COALESCE(NULLIF(backend_nodes.weight, 0), 100) ASC"

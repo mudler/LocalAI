@@ -1315,7 +1315,7 @@ func (r *SmartRouter) buildPreference(ctx context.Context, modelID string, candi
 	keys := make([]prefixcache.ReplicaKey, 0, len(stats))
 	for _, s := range stats {
 		key := prefixcache.ReplicaKey{NodeID: s.NodeID, Replica: s.ReplicaIndex}
-		cands = append(cands, prefixcache.Candidate{Key: key, InFlight: s.InFlight})
+		cands = append(cands, prefixcache.Candidate{Key: key, InFlight: s.InFlight, Weight: s.Weight})
 		keys = append(keys, key)
 	}
 

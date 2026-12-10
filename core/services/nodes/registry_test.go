@@ -527,6 +527,104 @@ var _ = Describe("NodeRegistry", func() {
 		})
 	})
 
+	withWeight := func(n *BackendNode, w int) *BackendNode {
+		n.Weight = w
+		return n
+	}
+
+	Describe("node weight", func() {
+		ctx := context.Background()
+		register := func(name, addr string, weight int) *BackendNode {
+			n := makeNode(name, addr, 8_000_000_000)
+			n.Weight = weight
+			Expect(registry.Register(ctx, n, true)).To(Succeed())
+			return n
+		}
+		load := func(n *BackendNode, model string, inFlight int) {
+			Expect(registry.SetNodeModel(ctx, n.ID, model, 0, "loaded", "", 0)).To(Succeed())
+			for i := 0; i < inFlight; i++ {
+				Expect(registry.IncrementInFlight(ctx, n.ID, model, 0)).To(Succeed())
+			}
+		}
+
+		It("defaults an unset or invalid weight to 100", func() {
+			unset := register("weight-unset", "10.0.1.1:50051", 0)
+			neg := register("weight-neg", "10.0.1.2:50051", -5)
+			for _, id := range []string{unset.ID, neg.ID} {
+				got, err := registry.Get(ctx, id)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(got.Weight).To(Equal(DefaultNodeWeight))
+			}
+		})
+
+		It("stores the operator weight and updates it on re-registration", func() {
+			n := register("weight-rereg", "10.0.1.3:50051", 300)
+			got, err := registry.Get(ctx, n.ID)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.Weight).To(Equal(300))
+
+			Expect(registry.Register(ctx, withWeight(makeNode("weight-rereg", "10.0.1.3:50051", 8_000_000_000), 50), true)).To(Succeed())
+			got, err = registry.Get(ctx, n.ID)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.Weight).To(Equal(50))
+		})
+
+		It("reports the node weight in LoadedReplicaStats", func() {
+			a := register("weight-stats-a", "10.0.1.4:50051", 300)
+			b := register("weight-stats-b", "10.0.1.5:50051", 100)
+			load(a, "weight-stats-model", 0)
+			load(b, "weight-stats-model", 0)
+			stats, err := registry.LoadedReplicaStats(ctx, "weight-stats-model", nil)
+			Expect(err).ToNot(HaveOccurred())
+			byNode := map[string]int{}
+			for _, s := range stats {
+				byNode[s.NodeID] = s.Weight
+			}
+			Expect(byNode).To(Equal(map[string]int{a.ID: 300, b.ID: 100}))
+		})
+
+		It("warm path picks the lowest in_flight/weight and agrees with PickBestReplica", func() {
+			heavy := register("weight-warm-heavy", "10.0.1.6:50051", 300)
+			light := register("weight-warm-light", "10.0.1.7:50051", 100)
+			load(heavy, "weight-warm-model", 2) // 3/300
+			load(light, "weight-warm-model", 1) // 2/100: heavy still less loaded
+
+			stats, err := registry.LoadedReplicaStats(ctx, "weight-warm-model", nil)
+			Expect(err).ToNot(HaveOccurred())
+			goPick := PickBestReplica(stats)
+			Expect(goPick).ToNot(BeNil())
+			Expect(goPick.NodeID).To(Equal(heavy.ID))
+
+			node, _, err := registry.FindAndLockNodeWithModel(ctx, "weight-warm-model", nil, nil)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(node.ID).To(Equal(heavy.ID))
+		})
+
+		It("warm path keeps plain least in_flight when weights are equal", func() {
+			a := register("weight-eq-a", "10.0.1.8:50051", 100)
+			b := register("weight-eq-b", "10.0.1.9:50051", 100)
+			load(a, "weight-eq-model", 3)
+			load(b, "weight-eq-model", 1)
+			node, _, err := registry.FindAndLockNodeWithModel(ctx, "weight-eq-model", nil, nil)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(node.ID).To(Equal(b.ID))
+		})
+
+		It("cold placement prefers the heaviest idle node, then weighted least-loaded", func() {
+			light := register("weight-cold-light", "10.0.1.10:50051", 100)
+			heavy := register("weight-cold-heavy", "10.0.1.11:50051", 300)
+			got, err := registry.FindIdleNodeFromSet(ctx, []string{light.ID, heavy.ID})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.ID).To(Equal(heavy.ID))
+
+			load(light, "weight-cold-model", 1) // 2/100
+			load(heavy, "weight-cold-model", 4) // 5/300 still lower
+			ll, err := registry.FindLeastLoadedNodeFromSet(ctx, []string{light.ID, heavy.ID})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(ll.ID).To(Equal(heavy.ID))
+		})
+	})
+
 	Describe("LoadedReplicaStats", func() {
 		var n1, n2, n3 *BackendNode
 

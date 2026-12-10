@@ -79,3 +79,55 @@ var _ = Describe("PickBestReplica", func() {
 		Expect(PickBestReplica(cs).NodeID).To(Equal("first"))
 	})
 })
+
+var _ = Describe("PickBestReplica node weight", func() {
+	ref := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	It("treats unset and equal weights as the plain least in-flight order", func() {
+		cs := []ReplicaCandidate{
+			{NodeID: "a", InFlight: 2, LastUsed: ref},
+			{NodeID: "b", InFlight: 1, LastUsed: ref, Weight: 100},
+		}
+		Expect(PickBestReplica(cs).NodeID).To(Equal("b"))
+	})
+
+	It("minimises in_flight/weight: a heavier node takes proportionally more", func() {
+		cs := []ReplicaCandidate{
+			{NodeID: "light", InFlight: 1, LastUsed: ref, Weight: 100},
+			{NodeID: "heavy", InFlight: 2, LastUsed: ref, Weight: 300},
+		}
+		// (2+1)/300 < (1+1)/100
+		Expect(PickBestReplica(cs).NodeID).To(Equal("heavy"))
+		cs[1].InFlight = 6 // 7/300 > 2/100
+		Expect(PickBestReplica(cs).NodeID).To(Equal("light"))
+	})
+
+	It("prefers the heavier idle node over a lighter idle one", func() {
+		cs := []ReplicaCandidate{
+			{NodeID: "light", LastUsed: ref, Weight: 100},
+			{NodeID: "heavy", LastUsed: ref, Weight: 200},
+		}
+		Expect(PickBestReplica(cs).NodeID).To(Equal("heavy"))
+	})
+
+	It("converges to the weight ratio under repeated picks", func() {
+		cs := []ReplicaCandidate{
+			{NodeID: "a", LastUsed: ref, Weight: 100},
+			{NodeID: "b", LastUsed: ref, Weight: 100},
+			{NodeID: "c", LastUsed: ref, Weight: 200},
+		}
+		got := map[string]int{}
+		for i := 0; i < 400; i++ {
+			p := PickBestReplica(cs)
+			got[p.NodeID]++
+			for j := range cs {
+				if cs[j].NodeID == p.NodeID {
+					cs[j].InFlight++
+				}
+			}
+		}
+		Expect(got["c"]).To(Equal(200))
+		Expect(got["a"]).To(Equal(100))
+		Expect(got["b"]).To(Equal(100))
+	})
+})
