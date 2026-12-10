@@ -236,7 +236,7 @@ test.describe('Add-on navigation', () => {
     await expect(page.getByTestId('addon-settings')).toHaveCount(0)
   })
 
-  test('the Settings page lists the add-ons with settings in an Add-ons group, and only when there is one', async ({ page }) => {
+  test('the Settings page lists the add-ons with settings in an Add-ons group', async ({ page }) => {
     await setup(page, { pins: [], studio: false, user: ADMIN, apps: [withSettings(), app({ id: 'notes', title: 'Notes' })] })
     await mockSettings(page)
     await page.goto('/app/settings')
@@ -253,7 +253,7 @@ test.describe('Add-on navigation', () => {
     await expect(page).toHaveURL(/\/app\/addons\/sandbox\?tab=settings$/)
   })
 
-  test('the Settings page has no Add-ons group when no add-on has settings', async ({ page }) => {
+  test('the Add-ons group has no add-on list and no count when no add-on has settings', async ({ page }) => {
     await setup(page, { pins: [], studio: false, user: ADMIN, apps: [app({ id: 'notes', title: 'Notes' })] })
     await mockSettings(page)
     const listed = page.waitForResponse(r => /\/api\/addons\/apps$/.test(new URL(r.url()).pathname))
@@ -261,7 +261,12 @@ test.describe('Add-on navigation', () => {
     await listed
     await expect(page.getByTestId('settings-page')).toBeVisible()
     await expect(page.locator('.st-group').first()).toBeVisible()
-    await expect(page.locator('.st-group[data-group="addons"]')).toHaveCount(0)
+    const group = page.locator('.st-group[data-group="addons"]')
+    await expect(group).toBeVisible()
+    await expect(group.locator('.st-group__count')).toHaveCount(0)
+    await group.click()
+    await expect(page.getByTestId('settings-addon')).toHaveCount(0)
+    await expect(page.locator('[data-field="auto_upgrade_addons"]')).toBeVisible()
   })
 
   test('a member sees the pane without Remove and without the source', async ({ page }) => {

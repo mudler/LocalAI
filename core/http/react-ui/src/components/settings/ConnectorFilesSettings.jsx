@@ -26,19 +26,29 @@ export default function ConnectorFilesSettings() {
 
   const bytes = mibToBytes(text)
   const bad = text.trim() !== '' && (bytes < MIN_BYTES || bytes > MAX_BYTES)
-  return <section aria-label="Connector files" data-testid="owner-connector-files">
-    <label>Largest file a connector may move, in MiB{' '}
-      <input className="dk-input" type="number" min="0" step="any" inputMode="decimal" value={text} data-testid="connector-files-ceiling"
-        placeholder="Default" disabled={!owner.snapshot || owner.busy || !!owner.error} onChange={e => setText(e.target.value)} />
-    </label>
-    <p className="st-note">No bot can send or read a larger file, whatever its add-on or its owner setting says. Leave it empty for the default.
-      {files?.host_ceiling_bytes > 0 && <> Now: {formatFileSize(files.host_ceiling_bytes)}.</>}</p>
-    {bad && <p className="st-note" role="alert">Use a size from {formatFileSize(MIN_BYTES)} to {formatFileSize(MAX_BYTES)}, or leave it empty.</p>}
-    {owner.error && <div role="alert">Owner settings unavailable or changed: {owner.error.message}
-      <button type="button" disabled={owner.busy} onClick={owner.reload}>Reload and rebase edits</button>
-      {owner.uncertain && <button type="button" disabled={owner.busy} onClick={() => owner.save({})}>Retry same operation</button>}
+  const disabled = !owner.snapshot || owner.busy || !!owner.error
+  return <section aria-label="Connector files" data-testid="owner-connector-files" className="st-owner">
+    <div className="st-row" data-field="connector_files_ceiling_bytes">
+      <div className="st-row__main">
+        <div className="st-row__title">
+          <label htmlFor="st-connector-files-ceiling" className="st-row__label">Largest file a connector may move, in MiB</label>
+        </div>
+        <p className="st-row__desc">No bot can send or read a larger file, whatever its add-on or its owner setting says. Leave it empty for the default.
+          {files?.host_ceiling_bytes > 0 && <> Now: {formatFileSize(files.host_ceiling_bytes)}.</>}</p>
+        {bad && <p className="st-note" role="alert">Use a size from {formatFileSize(MIN_BYTES)} to {formatFileSize(MAX_BYTES)}, or leave it empty.</p>}
+      </div>
+      <div className="st-row__control" data-kind="int">
+        <input id="st-connector-files-ceiling" className="dk-input st-num" type="number" min="0" step="any" inputMode="decimal" value={text}
+          data-testid="connector-files-ceiling" placeholder="Default" disabled={disabled} onChange={e => setText(e.target.value)} />
+      </div>
+    </div>
+    {owner.error && <div role="alert" className="st-owner__error">Owner settings unavailable or changed: {owner.error.message}
+      <button type="button" className="dk-btn dk-btn--secondary dk-btn--sm" disabled={owner.busy} onClick={owner.reload}>Reload and rebase edits</button>
+      {owner.uncertain && <button type="button" className="dk-btn dk-btn--secondary dk-btn--sm" disabled={owner.busy} onClick={() => owner.save({})}>Retry same operation</button>}
     </div>}
-    <button type="button" disabled={!owner.snapshot || owner.busy || !!owner.error || bad || bytes === saved}
-      onClick={() => owner.save({ connector_files_ceiling_bytes: bytes })}>Apply file ceiling</button>
+    <div className="st-owner__foot">
+      <button type="button" className="dk-btn dk-btn--primary dk-btn--sm" disabled={disabled || bad || bytes === saved}
+        onClick={() => owner.save({ connector_files_ceiling_bytes: bytes })}>Apply file ceiling</button>
+    </div>
   </section>
 }
