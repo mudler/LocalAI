@@ -63,16 +63,18 @@ func (c *Connectors) AddonBindingOf(ctx context.Context, id string) (AddonBindin
 // a binding, through the outbox, so the limit of the binding applies. The
 // actions are buttons on a kind that shows them; on any other kind the
 // message ends with the words to reply with, each a label and code, in the
-// language of the binding. onFail runs when a queued message could not be
-// sent in the end; it may be nil.
-func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, onFail func()) (queued bool, err error) {
+// language of the binding. files are staged copies that go after the text;
+// results says what becomes of each. A copy reported as sending is this
+// manager's to delete, unless PostAddonMessage fails. onFail runs when a
+// queued message could not be sent in the end; it may be nil.
+func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func()) (queued bool, results []contract.MessageFileResult, err error) {
 	b, err := c.o.Store.GetBinding(ctx, bindingID)
 	if err != nil || !b.Enabled || b.CredentialsOnly() {
-		return false, ErrBindingOff
+		return false, nil, ErrBindingOff
 	}
 	chat := c.notifyTarget(ctx, b).Chat
 	if chat == "" {
-		return false, ErrBindingOff
+		return false, nil, ErrBindingOff
 	}
 	hint := ""
 	if len(actions) > 0 {
@@ -82,12 +84,17 @@ func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text strin
 		}
 		hint = c.voice(ctx, b, "", chat).T("addon_action.hint", "words", strings.Join(words, ", "))
 	}
-	return c.Post(ctx, Post{Binding: b.ID, Chat: chat, Text: text, Actions: actions, Hint: hint, OnFail: func(err error) {
+	p := Post{Binding: b.ID, Chat: chat, Text: text, Actions: actions, Hint: hint, OnFail: func(err error) {
 		c.log.Warn("studio: could not send a queued add-on message", "binding", b.ID, "error", err)
 		if onFail != nil {
 			onFail()
 		}
-	}})
+	}}
+	after, results := c.addFiles(ctx, b, &p, files)
+	if queued, err = c.Post(ctx, p, after...); err != nil {
+		return false, nil, err
+	}
+	return queued, results, nil
 }
 
 // answerAddonTap answers a tap on a button of an add-on's message. The ID of

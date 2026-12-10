@@ -292,7 +292,8 @@ person uses it, and stores for later.
 tabs allowed, no other control character), `actions` (at most 4, each
 `{id, label}`: `id` of 1 to 32 letters, digits, `.`, `_` or `-`, labels that
 differ as reply words) and `expiresInSeconds` (60 to 604800, default 86400). It
-answers `{delegation, notification, queued, buttons}`. `queued` is true when the
+answers `{delegation, notification, queued, buttons}`. It also takes
+[`files`](#send-files-with-a-message-feature-level-29). `queued` is true when the
 connection was at its limit and the message waits. `buttons` says whether the
 platform shows the actions as buttons; otherwise the host adds one line with
 what to reply: each label followed by a code of four characters that the host
@@ -577,7 +578,8 @@ buttons}` for a chat on a connection. When no message can go there,
 **`conversation.post`** takes `conversation`, `text`, `actions` and
 `expiresInSeconds` with the same bounds as `connector.notify`, and `delegation`
 (required when no request is in progress). It answers
-`{delegation, notification, queued, buttons}`.
+`{delegation, notification, queued, buttons}`. It also takes
+[`files`](#send-files-with-a-message-feature-level-29).
 
 - The message appears in the chat, marked with the add-on, and is shown as plain
   text. **No turn runs.** The model reads it with the person's next message, in
@@ -613,6 +615,71 @@ buttons}` for a chat on a connection. When no message can go there,
   refuses.
 - **Go SDK:** `hostclient.Conversation` and `hostclient.PostToConversation`.
   Check `DelegationView.SupportsConversations` first.
+
+#### Send files with a message (feature level 29)
+
+`connector.notify` and `conversation.post` take `files`, at most 10, each
+`{from, name}`:
+
+- `from` is a relative path of a file in the data directory of the add-on.
+- `name` is optional and is the base name of `from` when left out. It has no
+  `/`, `\` or control character. Its extension picks the type of the file. The
+  host cleans the name for the platforms.
+
+A file that is missing, is not a regular file, is or passes through a symbolic
+link, or is larger than 64 MiB refuses the whole request with `bad_request`:
+nothing is sent. The host copies each file before the call returns, so the
+add-on may delete or change its file afterwards. The add-on is responsible for
+attaching only files that belong to the delegating person. A message goes only
+to a connection of that person.
+
+The result has `files`, one `{name, state, reason}` for each file of the
+request, in the same order:
+
+- `sending`: a connection queued the file. It is not a delivery receipt. When
+  the platform refuses the file later, a note says so in the chat of the
+  connection, not in the result.
+- `named`: no connection sends it, and the message names it. `reason` says why.
+
+| `reason` | Meaning |
+|---|---|
+| `turned_off` | the person turned files off on the connection |
+| `no_ability` | the connector kind declares no `files.send` |
+| `type` | the type does not go. HTML never goes, whatever its name, and neither do `diff` and `patch` files |
+| `too_large` | over the send limit of the connection (see [File abilities and limits]({{% relref "/addons/contract-reference/connectors-and-chats#file-abilities-and-limits" %}})) |
+| `message_limit` | the files of one message together pass three times that limit |
+| `no_connection` | a web chat, or the person's LocalAI inbox: neither takes files |
+| `private` | the conversation keeps no content (incognito), so the host makes no copy |
+| `unavailable` | the host keeps no files, the file is empty, or no sender answered for it |
+
+With several connections the results are merged. A file is `sending` when at
+least one connection queued it. It is `named` when none did, and `reason` is
+that of the first connection in the order of the delegation. The result does not
+say which connection missed a file, so do not name a connection in your text.
+Each connection that misses a file gets its own "Not sent here" line, at the end
+of the text, or as a second message when the text has no room.
+
+The types that go, by extension, are pictures (`png`, `jpg`, `jpeg`, `gif`,
+`webp`), video (`mp4`, `webm`), audio (`mp3`, `wav`, `ogg`, `m4a`), text and
+data (`txt`, `log`, `md`, `csv`, `tsv`, `json`, `yaml`, `yml`, `xml`), `pdf`,
+office documents (`docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp`) and `zip`, as far
+as the connector kind takes them.
+
+- **Order:** the text goes first, and the files follow in order. When the text
+  cannot be sent, no file goes.
+- **Limits:** each file counts as one of the messages that the connection may
+  send in a minute (20). The 30 messages an hour of the delegation count
+  messages, not files. A file is never sent while the call waits.
+- **Restart:** a queued file does not survive a restart of the process that
+  queued it. The host deletes a copy that no process deleted within 24 hours,
+  so a file that waits longer is not sent either.
+- **Distributed mode:** the copies are in the storage of the chat files. A
+  cluster needs the same shared object storage, or shared folder, that chat
+  files already need. A frontend that is older than this level sends no file:
+  the result says `unavailable`, and the text does not name the file.
+- **Detect:** `delegation.get` returns `messageFiles: true`. An older host
+  refuses a request that has `files`, so name the files in `text` there. In Go,
+  use `DelegationView.SupportsMessageFiles`.
 
 #### Notify the person (feature level 26)
 

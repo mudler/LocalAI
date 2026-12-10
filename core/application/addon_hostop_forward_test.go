@@ -24,7 +24,9 @@ import (
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/tunnel"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // fakeQueue is the owner's bus: one request goes to a frontend, or fails.
@@ -414,3 +416,32 @@ func (f *fakePeers) Request(_ context.Context, target, _ string, _ []byte, _ int
 	f.calls.Add(1)
 	return f.reply(target)
 }
+
+var _ = Describe("the files of a conversation post that an add-on owner forwards", func() {
+	It("sends the copies and gets what became of each", func() {
+		var got hostOpPost
+		q := &fakeQueue{serve: func(data []byte) []byte {
+			var req hostOpRequest
+			Expect(json.Unmarshal(data, &req)).To(Succeed())
+			Expect(json.Unmarshal(req.Body, &got)).To(Succeed())
+			body, _ := json.Marshal(hostOpQueued{Queued: true, Files: []contract.MessageFileResult{{Name: "a.txt", State: contract.MessageFileSending}}})
+			out, _ := json.Marshal(hostOpReply{Body: body})
+			return out
+		}}
+		files := []connectors.OutboundFile{{Name: "a.txt", Key: "k", Size: 1}}
+		queued, res, err := addonRemoteOps{bus: q}.Post(context.Background(), "ann", hostops.ConversationMessage{Files: files})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(queued).To(BeTrue())
+		Expect(got.In.Files).To(Equal(files))
+		Expect(res).To(Equal([]contract.MessageFileResult{{Name: "a.txt", State: contract.MessageFileSending}}))
+		Expect(q.timeout).To(Equal(hostOpToolTimeout), "reading the copies takes longer than a plain post")
+	})
+
+	It("keeps an unknown outcome of the frontend unknown, so the owner leaves the copies", func() {
+		sent := hostops.UnknownOutcome("went, but is not in the conversation")
+		err := decodeHostOpError(*encodeHostOpError("conversation.post", sent))
+		Expect(err).To(MatchError(hostops.ErrOutcomeUnknown))
+		Expect(err).To(MatchError(hostops.ErrConflict))
+		Expect(err.Error()).To(Equal(sent.Error()))
+	})
+})

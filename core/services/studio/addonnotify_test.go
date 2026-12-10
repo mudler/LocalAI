@@ -62,7 +62,7 @@ var _ = Describe("add-on actions in a messaging app", func() {
 			acts = append(acts, contract.MessageAction{ID: contract.DelegatedActionsPrefix + tok, Label: l})
 		}
 		Expect(x.store.AddActions(ctx, rows)).To(Succeed())
-		_, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "Deploy the build?", acts, code, nil)
+		_, _, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "Deploy the build?", acts, code, nil, nil)
 		Expect(err).NotTo(HaveOccurred())
 		return toks
 	}
@@ -158,11 +158,11 @@ var _ = Describe("add-on actions in a messaging app", func() {
 	It("tells the poster when a queued message could not be sent", func() {
 		x := setup()
 		for i := 0; i < 20; i++ {
-			_, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "m", nil, "", nil)
+			_, _, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "m", nil, "", nil, nil)
 			Expect(err).NotTo(HaveOccurred())
 		}
 		var failed atomic.Int32
-		queued, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "Deploy?", []contract.MessageAction{{ID: contract.DelegatedActionsPrefix + "t", Label: "Deploy"}}, code, func() { failed.Add(1) })
+		queued, _, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "Deploy?", []contract.MessageAction{{ID: contract.DelegatedActionsPrefix + "t", Label: "Deploy"}}, code, nil, func() { failed.Add(1) })
 		Expect(err).NotTo(HaveOccurred())
 		Expect(queued).To(BeTrue())
 		x.bot.setFail("sendMessage", func() (int, string) {
@@ -240,9 +240,9 @@ var _ = Describe("add-on actions in a messaging app", func() {
 	It("refuses to send to a binding that is off or has no notification chat", func() {
 		x := setup()
 		quiet := x.r.bind(studio.ConnectorInput{Allow: []string{"11"}})
-		_, err := x.r.conns.PostAddonMessage(ctx, quiet.ID, "hi", nil, "", nil)
+		_, _, err := x.r.conns.PostAddonMessage(ctx, quiet.ID, "hi", nil, "", nil, nil)
 		Expect(err).To(MatchError(studio.ErrBindingOff))
-		_, err = x.r.conns.PostAddonMessage(ctx, "missing", "hi", nil, "", nil)
+		_, _, err = x.r.conns.PostAddonMessage(ctx, "missing", "hi", nil, "", nil, nil)
 		Expect(err).To(MatchError(studio.ErrBindingOff))
 		ab, err := x.r.conns.AddonBindingOf(ctx, x.b.ID)
 		Expect(err).NotTo(HaveOccurred())

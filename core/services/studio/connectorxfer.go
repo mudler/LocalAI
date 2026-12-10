@@ -26,9 +26,10 @@ import (
 //     workspace, and answers with the hash and the size from its own record.
 //     The chat upload reads the blob from that store, so in a cluster the
 //     frontend and the add-on node share objects, not a disk.
-//   - Outbound (op send_file). The frontend checks the chat's access to the
-//     file, and gives the process that runs the add-on the hash and the size
-//     of the content, next to the handle. The add-on pulls chunks.
+//   - Outbound (op send_file). The frontend checks the access to the file,
+//     and gives the process that runs the add-on the content (the hash of a
+//     blob, or the key of a staged copy) and its size, next to the handle.
+//     The add-on pulls chunks.
 
 // fileTurnFactor bounds the bytes of one message: this many times the limit.
 const fileTurnFactor = 3
@@ -126,6 +127,30 @@ func (c *Connectors) auditFile(b connectors.Binding, dir string, size int64, res
 	c.log.Info("studio: connector file audit", "binding", b.ID, "kind", b.Kind, "direction", dir, "bytes", size, "result", result, "layer", string(l.Layer), "duration", took.Round(time.Millisecond))
 }
 
+// isPage reports whether the bytes of r are a page that a client could run,
+// which goes under no name.
+func isPage(r io.Reader) bool {
+	buf := make([]byte, sniffBytes)
+	k, _ := io.ReadFull(r, buf)
+	return strings.HasPrefix(http.DetectContentType(buf[:k]), "text/html")
+}
+
+// sendBlob has the add-on of a binding send stored content to a chat. The
+// caller has checked that it may go there.
+func (c *Connectors) sendBlob(ctx context.Context, b connectors.Binding, token, chat, thread, name, mimeType string, content connectors.TransferContent) error {
+	scope := BindingConnectorScope(b)
+	scope.Content = &content
+	req := contract.ConnectorRequest{Op: contract.ConnectorOpSendFile, Kind: b.Kind, Token: token, Chat: chat, Thread: thread,
+		Transfer: &contract.ConnectorTransfer{Handle: newHandle(), Name: name, MIME: mimeType, Size: content.Size}}
+	ctx, cancel := context.WithTimeout(ctx, contract.ConnectorTransferTimeout)
+	defer cancel()
+	resp, err := c.o.Transport.Call(ctx, scope, req)
+	if err == nil && resp.Error != nil {
+		err = resp.Error
+	}
+	return err
+}
+
 // sendHandled sends one file of a chat by handle.
 // It returns the sentence for the sender when the file cannot go, and ""
 // when it went or is not named (gone, empty). sent counts the bytes of the
@@ -150,25 +175,13 @@ func (c *Connectors) sendHandled(ctx context.Context, v hostmsg.Voice, b connect
 		return v.T("file.stays", "name", f.name)
 	}
 	if head, err := c.svc.d.Files.OpenBlob(ctx, n.Blob); err == nil {
-		buf := make([]byte, sniffBytes)
-		k, _ := io.ReadFull(head, buf)
+		page := isPage(head)
 		_ = head.Close()
-		// A page that a client could run goes under no name.
-		if strings.HasPrefix(http.DetectContentType(buf[:k]), "text/html") {
+		if page {
 			return v.T("file.type_not_sent", "name", f.name)
 		}
 	}
-	scope := BindingConnectorScope(b)
-	scope.Content = &connectors.TransferContent{SHA: n.Blob, Size: n.Size}
-	req := contract.ConnectorRequest{Op: contract.ConnectorOpSendFile, Kind: b.Kind, Token: token, Chat: m.Chat, Thread: m.Thread,
-		Transfer: &contract.ConnectorTransfer{Handle: newHandle(), Name: f.name, MIME: mimeType, Size: n.Size}}
-	cctx, cancel := context.WithTimeout(ctx, contract.ConnectorTransferTimeout)
-	defer cancel()
-	resp, err := c.o.Transport.Call(cctx, scope, req)
-	if err == nil && resp.Error != nil {
-		err = resp.Error
-	}
-	if err != nil {
+	if err := c.sendBlob(ctx, b, token, m.Chat, m.Thread, f.name, mimeType, connectors.TransferContent{SHA: n.Blob, Size: n.Size}); err != nil {
 		c.auditFile(b, "out", n.Size, "failed", l.Send, time.Since(start))
 		c.log.Warn("studio: could not send a file to a connector", "binding", b.ID, "kind", b.Kind, "error", err)
 		return v.T("file.send_fail", "name", f.name, "reason", sendReason(err))

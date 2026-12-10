@@ -40,7 +40,7 @@ var _ = Describe("The notification chat of a connection", func() {
 		Expect(bot.answers()).To(HaveLen(1), "only the answer to the person's own message")
 
 		By("an add-on message goes there")
-		_, err = r.conns.PostAddonMessage(ctx, b.ID, "reminder", nil, "", nil)
+		_, _, err = r.conns.PostAddonMessage(ctx, b.ID, "reminder", nil, "", nil, nil)
 		Expect(err).NotTo(HaveOccurred())
 		waitFor("the message", func() bool { return len(bot.answers()) == 2 })
 		bot.mu.Lock()
@@ -81,7 +81,7 @@ var _ = Describe("The notification chat of a connection", func() {
 		waitFor("answered", func() bool { return len(bot.answers()) == 1 })
 		v, _ := r.conns.ConnectorNotify(ctx, alice, b.ID)
 		Expect(v.Using.Chat).To(BeEmpty())
-		_, err := r.conns.PostAddonMessage(ctx, b.ID, "reminder", nil, "", nil)
+		_, _, err := r.conns.PostAddonMessage(ctx, b.ID, "reminder", nil, "", nil, nil)
 		Expect(err).To(MatchError(studio.ErrBindingOff), "nothing is sent to the colleague")
 		time.Sleep(100 * time.Millisecond)
 		Expect(bot.answers()).To(HaveLen(1))

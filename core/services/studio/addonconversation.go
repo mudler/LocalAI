@@ -3,6 +3,7 @@ package studio
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -35,6 +36,10 @@ var (
 	// ErrAddonActionGone means the action was answered, expired or is not one
 	// of this chat.
 	ErrAddonActionGone = errors.New("studio: this action is no longer available")
+	// ErrAddonSentNotKept means the connection took the message and its
+	// files, but the chat did not keep the line. The copies are still to be
+	// sent.
+	ErrAddonSentNotKept = errors.New("studio: the message went to the connection but not into the chat")
 )
 
 // AddonPlace is a conversation as conversation.get and conversation.post see
@@ -61,6 +66,8 @@ type AddonPost struct {
 	Actions []contract.MessageAction
 	// Code is the reply code on a connection without buttons.
 	Code string
+	// Files are staged copies that go to the connection after the text.
+	Files []connectors.OutboundFile
 	// OnFail runs when a queued copy could not be sent to the connection.
 	OnFail func()
 }
@@ -182,7 +189,7 @@ func (c *Connectors) goesOn(ctx context.Context, b connectors.Binding, chatID, c
 }
 
 // postAddon sends the copy of a posted message to the connection.
-func (c *Connectors) postAddon(ctx context.Context, in AddonPost) (bool, error) {
+func (c *Connectors) postAddon(ctx context.Context, in AddonPost) (bool, []contract.MessageFileResult, error) {
 	b, pl := in.Place.Binding.Binding, in.Place
 	v := c.voice(ctx, b, "", pl.Chat)
 	actions := make([]contract.MessageAction, len(in.Actions))
@@ -195,7 +202,7 @@ func (c *Connectors) postAddon(ctx context.Context, in AddonPost) (bool, error) 
 	if len(actions) > 0 {
 		hint = v.T("addon_action.hint", "words", strings.Join(words, ", "))
 	}
-	return c.Post(ctx, Post{Binding: b.ID, Chat: pl.Chat, Thread: pl.Thread, Actions: actions, Hint: hint,
+	p := Post{Binding: b.ID, Chat: pl.Chat, Thread: pl.Thread, Actions: actions, Hint: hint,
 		Text: v.T("addon_post.from", "name", in.AddonID) + "\n" + in.Text,
 		Sent: func(id string) {
 			// A reply to the message goes on in this chat.
@@ -206,23 +213,31 @@ func (c *Connectors) postAddon(ctx context.Context, in AddonPost) (bool, error) 
 			if in.OnFail != nil {
 				in.OnFail()
 			}
-		}})
+		}}
+	after, results := c.addFiles(ctx, b, &p, in.Files)
+	queued, err := c.Post(ctx, p, after...)
+	if err != nil {
+		return false, nil, err
+	}
+	return queued, results, nil
 }
 
 // PostAddonConversation adds the message of an add-on to a chat of owner and
 // sends it on the connection of the chat. No turn runs: the model reads the
 // message with the next one. It is ErrAddonBusy while a turn runs, on this
-// frontend or another, so a message never lands inside an answer.
-func (s *Service) PostAddonConversation(ctx context.Context, owner string, in AddonPost) (queued bool, err error) {
+// frontend or another, so a message never lands inside an answer. files says
+// what becomes of each of in.Files on the connection; the copies it reports as
+// sending are no longer the caller's, as with ErrAddonSentNotKept.
+func (s *Service) PostAddonConversation(ctx context.Context, owner string, in AddonPost) (queued bool, files []contract.MessageFileResult, err error) {
 	p, conv := principal(owner), in.Place.ChatID
 	unlock := s.lock(key(p, conv))
 	defer unlock()
 	info, err := s.d.Store.Turn(ctx, p, conv)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	if info.Running || info.WillResume || info.Last == store.TurnInterrupted {
-		return false, ErrAddonBusy
+		return false, nil, ErrAddonBusy
 	}
 	last := info.Last
 	if last == "" {
@@ -232,16 +247,16 @@ func (s *Service) PostAddonConversation(ctx context.Context, owner string, in Ad
 	// they are.
 	held, err := s.d.Store.Pending(ctx, p, conv)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	// The claim holds the chat against a turn of any frontend while the line
 	// is written.
 	runID := newID()
 	if err := s.d.Store.ClaimTurn(ctx, p, conv, runID); err != nil {
 		if errors.Is(err, store.ErrTurnRunning) {
-			return false, ErrAddonBusy
+			return false, nil, ErrAddonBusy
 		}
-		return false, err
+		return false, nil, err
 	}
 	release := func() {
 		ctx := context.WithoutCancel(ctx)
@@ -249,16 +264,16 @@ func (s *Service) PostAddonConversation(ctx context.Context, owner string, in Ad
 			s.log.Warn("studio: could not release a chat after a message of an add-on", "chat", conv, "error", err)
 		}
 	}
-	queued, err = s.writeAddonMessage(ctx, p, owner, in)
+	queued, files, err = s.writeAddonMessage(ctx, p, owner, in)
 	release()
 	if err == nil {
 		s.bus.Publish(key(p, conv), session.Event{Kind: session.KindPosted})
 	}
 	s.startArrived(context.WithoutCancel(ctx), p, conv, held)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
-	return queued, nil
+	return queued, files, nil
 }
 
 // startArrived runs a message that another frontend queued while the chat was
@@ -275,27 +290,36 @@ func (s *Service) startArrived(ctx context.Context, p, conv string, held []store
 	}
 }
 
-func (s *Service) writeAddonMessage(ctx context.Context, p, owner string, in AddonPost) (bool, error) {
+func (s *Service) writeAddonMessage(ctx context.Context, p, owner string, in AddonPost) (bool, []contract.MessageFileResult, error) {
 	now, err := s.AddonConversationPlace(ctx, owner, in.Place.ChatID)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	was := in.Place
 	if now.Reason != "" || now.Closed != "" || (now.Binding == nil) != (was.Binding == nil) || now.Chat != was.Chat || now.Thread != was.Thread ||
 		(now.Binding != nil && now.Binding.Binding.ID != was.Binding.Binding.ID) {
-		return false, ErrAddonPlaceChanged
+		return false, nil, ErrAddonPlaceChanged
 	}
 	queued := false
+	var files []contract.MessageFileResult
 	if now.Binding != nil {
 		// Sent first: a message the connection refused is not in the chat.
 		in.Place = now
-		if queued, err = s.connectors.postAddon(ctx, in); err != nil {
-			return false, err
+		if queued, files, err = s.connectors.postAddon(ctx, in); err != nil {
+			return false, nil, err
 		}
+	}
+	// A plain error says that nothing took the copies, which the caller then
+	// deletes: not so once the connection queued them.
+	unkept := func(err error) (bool, []contract.MessageFileResult, error) {
+		if slices.ContainsFunc(files, func(f contract.MessageFileResult) bool { return f.State == contract.MessageFileSending }) {
+			err = fmt.Errorf("%w: %w", ErrAddonSentNotKept, err)
+		}
+		return false, nil, err
 	}
 	rec, err := s.getChatRaw(ctx, p, now.ChatID)
 	if err != nil {
-		return false, err
+		return unkept(err)
 	}
 	mark := &session.AddonMessage{ID: in.AddonID, Notification: in.Notification}
 	for _, a := range in.Actions {
@@ -303,13 +327,13 @@ func (s *Service) writeAddonMessage(ctx context.Context, p, owner string, in Add
 	}
 	at := time.Now().UTC()
 	if _, err := s.d.Store.AppendEntry(ctx, rec.ID, session.Entry{Turn: rec.Turns, Role: session.RoleAddon, Text: in.Text, Addon: mark, At: at}); err != nil {
-		return false, err
+		return unkept(err)
 	}
 	rec.Updated = at
 	if err := s.d.Store.UpdateChat(ctx, rec); err != nil {
 		s.log.Warn("studio: could not mark a chat as changed", "chat", rec.ID, "error", err)
 	}
-	return queued, nil
+	return queued, files, nil
 }
 
 // AnswerAddonAction records that the person clicked an action of a message in

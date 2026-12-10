@@ -61,6 +61,7 @@ const (
 	hostOpKindWrites   = "tool_writes"
 	hostOpKindBad      = "bad_request"
 	hostOpKindChat     = "chat_refusal"
+	hostOpKindUnknown  = "outcome_unknown"
 	hostOpKindInternal = "internal"
 )
 
@@ -111,6 +112,9 @@ type hostOpCount struct {
 
 type hostOpQueued struct {
 	Queued bool `json:"queued"`
+	// Files is what became of each file of the post, as the frontend that
+	// sends them says.
+	Files []contract.MessageFileResult `json:"files,omitempty"`
 }
 
 // errNoFrontend is what an add-on hears when no frontend takes the call.
@@ -238,8 +242,13 @@ func (r addonRemoteOps) Place(ctx context.Context, owner, chatID string) (hostop
 
 func (r addonRemoteOps) Post(ctx context.Context, owner string, in hostops.ConversationMessage) (bool, []contract.MessageFileResult, error) {
 	var q hostOpQueued
-	err := r.call(ctx, hostOpConvPost, owner, hostOpShortTimeout, true, hostOpPost{In: in}, &q)
-	return q.Queued, nil, err
+	budget := hostOpShortTimeout
+	if len(in.Files) > 0 {
+		// The frontend reads each copy before it answers.
+		budget = hostOpToolTimeout
+	}
+	err := r.call(ctx, hostOpConvPost, owner, budget, true, hostOpPost{In: in}, &q)
+	return q.Queued, q.Files, err
 }
 
 // CallTool is DelegatedHost.CallTool.
@@ -261,6 +270,8 @@ func (r addonRemoteOps) Chat(ctx context.Context, owner string, body []byte) ([]
 // the same operation gives in a combined process.
 func decodeHostOpError(e hostOpError) error {
 	switch e.Kind {
+	case hostOpKindUnknown:
+		return hostops.UnknownOutcome(e.Message)
 	case hostOpKindRefusal:
 		return hostops.Refusal(e.Message)
 	case hostOpKindNotFound:
@@ -303,6 +314,8 @@ func encodeHostOpError(op string, err error) *hostOpError {
 		return &hostOpError{Kind: hostOpKindWrites}
 	case errors.Is(err, hostops.ErrBadRequest):
 		return &hostOpError{Kind: hostOpKindBad, Message: strings.TrimPrefix(err.Error(), hostops.ErrBadRequest.Error()+": ")}
+	case errors.Is(err, hostops.ErrOutcomeUnknown):
+		return &hostOpError{Kind: hostOpKindUnknown, Message: strings.TrimSuffix(err.Error(), " ("+hostops.ErrOutcomeUnknown.Error()+")")}
 	case errors.Is(err, hostops.ErrConflict):
 		return &hostOpError{Kind: hostOpKindRefusal, Message: err.Error()}
 	}
@@ -487,9 +500,9 @@ func (a *Application) serveAddonHostOp(ctx context.Context, data []byte) hostOpR
 			err = a.forwardedConversationsAllowed(ctx, req.Owner, in.In.AddonID)
 		}
 		if err == nil {
-			var queued bool
-			queued, _, err = convs.Post(ctx, req.Owner, in.In)
-			out = hostOpQueued{Queued: queued}
+			var q hostOpQueued
+			q.Queued, q.Files, err = convs.Post(ctx, req.Owner, in.In)
+			out = q
 		}
 	case hostOpToolCall:
 		var in hostops.ToolCall

@@ -240,7 +240,7 @@ func (g *Gateway) beginTransfer(s connectors.ConnectorCallScope, req contract.Co
 		if s.Content == nil {
 			return nil, ErrForbidden
 		}
-		grant.Direction, grant.SHA, grant.Size = hostops.TransferOut, s.Content.SHA, s.Content.Size
+		grant.Direction, grant.SHA, grant.Key, grant.Size = hostops.TransferOut, s.Content.SHA, s.Content.Key, s.Content.Size
 	default:
 		return nil, ErrForbidden
 	}

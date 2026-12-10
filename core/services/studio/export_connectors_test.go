@@ -1,5 +1,17 @@
 package studio
 
+import (
+	"context"
+
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+)
+
+// PlanFilesForTest is planFiles for the specs.
+func (c *Connectors) PlanFilesForTest(ctx context.Context, b connectors.Binding, fs []connectors.OutboundFile) ([]connectors.OutboundFile, []contract.MessageFileResult) {
+	return c.planFiles(ctx, b, fs)
+}
+
 // RepliesActiveForTest reports whether a reply to a connector message is
 // still being delivered. A chat turn that has ended is not enough to say
 // that a connector is idle: the reply flag clears a moment after the turn

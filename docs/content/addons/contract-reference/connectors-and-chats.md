@@ -228,6 +228,9 @@ may run up to 15 minutes, and ends with it: a file that is not finished is dropp
 its partial bytes. It also ends after two minutes with no call. Where the add-on runs
 (the owner), the bytes go to the blob store of the workspace and are read from it, so
 in a cluster the frontend and the add-on node share objects and need no shared disk.
+The `send_file` of a [file of an add-on message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}})
+reads a copy that the host made for that one send, in the same storage. The
+connector add-on sees no difference.
 Outbound, the frontend checks the access of the chat to the file before it makes the
 handle and gives the owner the hash and size of that content only. Do not use a
 `connector.file.*` call outside a connector call. An add-on that declares no `files`

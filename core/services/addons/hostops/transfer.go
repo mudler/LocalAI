@@ -58,8 +58,10 @@ type TransferGrant struct {
 	BindingID string
 	// MaxBytes bounds an inbound file.
 	MaxBytes int64
-	// SHA and Size name the outbound content, a blob of the workspace store.
+	// SHA names the outbound content when it is a blob of the workspace store,
+	// Key when it is a staged copy. Size is its length.
 	SHA  string
+	Key  string
 	Size int64
 }
 
@@ -88,6 +90,8 @@ type Transfers struct {
 	// Blobs is the blob store of the workspace. UseBlobs sets it when the
 	// files start, which can be after the table is made.
 	Blobs blob.Store
+	// Spool holds the staged copies that wait to be sent. UseSpool sets it.
+	Spool blob.Spool
 	Scan  FileScan
 	// Audit gets the outcome of every handle when it ends. Nil: none.
 	Audit func(TransferOutcome)
@@ -135,6 +139,28 @@ func (t *Transfers) UseBlobs(b blob.Store) {
 	t.mu.Unlock()
 }
 
+// UseSpool sets the spool of staged copies. Handles that name one before it
+// is set are refused as unavailable.
+func (t *Transfers) UseSpool(s blob.Spool) {
+	t.mu.Lock()
+	t.Spool = s
+	t.mu.Unlock()
+}
+
+func (t *Transfers) spool() blob.Spool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.Spool
+}
+
+// open reads the content of an outbound handle.
+func (t *Transfers) open(ctx context.Context, g TransferGrant) (io.ReadSeekCloser, error) {
+	if g.Key != "" {
+		return t.spool().Open(ctx, g.Key)
+	}
+	return t.store().Open(ctx, g.SHA)
+}
+
 func (t *Transfers) store() blob.Store {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -173,8 +199,11 @@ func (t *Transfers) Begin(g TransferGrant) (end func() TransferOutcome, err erro
 			return nil, fmt.Errorf("%w: no bound", ErrBadRequest)
 		}
 	case TransferOut:
-		if g.SHA == "" || g.Size <= 0 {
+		if (g.SHA == "") == (g.Key == "") || g.Size <= 0 {
 			return nil, fmt.Errorf("%w: no content", ErrBadRequest)
+		}
+		if g.Key != "" && t.spool() == nil {
+			return nil, errors.New("file transfer is not available here")
 		}
 	default:
 		return nil, fmt.Errorf("%w: bad direction", ErrBadRequest)
@@ -384,7 +413,7 @@ func (x *xfer) get(ctx context.Context, g contract.ConnectorFileGet) (contract.C
 		return contract.ConnectorFileGetResult{}, fmt.Errorf("%w: offset or length", ErrBadRequest)
 	}
 	if x.rd == nil {
-		r, err := x.t.store().Open(ctx, x.g.SHA)
+		r, err := x.t.open(ctx, x.g)
 		if err != nil {
 			return contract.ConnectorFileGetResult{}, err
 		}

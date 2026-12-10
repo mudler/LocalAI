@@ -1,0 +1,427 @@
+package studio_test
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/mudler/LocalAI/addons/telegram/transport"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/store"
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/tests/studiobot"
+)
+
+// callLog records the sends of a connector manager in order, and can hold the
+// file sends back.
+type callLog struct {
+	studio.ConnectorTransport
+	mu    sync.Mutex
+	calls []contract.ConnectorRequest
+	hold  chan struct{}
+}
+
+func (l *callLog) Call(ctx context.Context, s studio.ConnectorCallScope, r contract.ConnectorRequest) (contract.ConnectorResponse, error) {
+	if r.Op == contract.ConnectorOpSend || r.Op == contract.ConnectorOpSendFile {
+		l.mu.Lock()
+		l.calls = append(l.calls, r)
+		hold := l.hold
+		l.mu.Unlock()
+		if hold != nil && r.Op == contract.ConnectorOpSendFile {
+			<-hold
+		}
+	}
+	return l.ConnectorTransport.Call(ctx, s, r)
+}
+
+// sends are the texts and file names, in the order they went to the add-on.
+func (l *callLog) sends() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var out []string
+	for _, r := range l.calls {
+		if r.Op == contract.ConnectorOpSendFile {
+			out = append(out, "file "+r.Transfer.Name+" "+r.Transfer.MIME+" to "+r.Chat)
+			continue
+		}
+		out = append(out, "text "+r.Text)
+	}
+	return out
+}
+
+// failingAppend refuses to keep the line of an add-on.
+type failingAppend struct{ store.Store }
+
+func (f failingAppend) AppendEntry(ctx context.Context, conv string, e session.Entry) (int64, error) {
+	if e.Role == session.RoleAddon {
+		return 0, errors.New("the disk is full")
+	}
+	return f.Store.AppendEntry(ctx, conv, e)
+}
+
+var _ = Describe("files of add-on messages on a connection", func() {
+	ctx := context.Background()
+
+	type rig struct {
+		r   *connRig
+		bot *scriptedBot
+		log *callLog
+		b   connectors.Binding
+		st  *delegations.FileStore
+	}
+	setupWith := func(in studio.ConnectorInput, kind func(*studiobot.Addon), deps func(*studio.Deps)) rig {
+		sh, bot := newShared(), newScriptedBot()
+		st, err := delegations.NewFileStore("")
+		Expect(err).NotTo(HaveOccurred())
+		sh.deps = func(d *studio.Deps) {
+			d.AddonDelegations = st
+			if deps != nil {
+				deps(d)
+			}
+		}
+		addon := studiobot.Telegram(&transport.API{BaseURL: bot.srv.URL, Client: bot.srv.Client()})
+		if kind != nil {
+			kind(&addon)
+		}
+		log := &callLog{}
+		r := newConnRigOpts(sh, connStore(), studiobot.NewTransport(addon), connSay("Hello."), nil, func(o *studio.ConnectorOptions) {
+			o.AddonActions, o.OutboxPoll = st, 10*time.Millisecond
+			log.ConnectorTransport = o.Transport
+			o.Transport = log
+		})
+		r.bot = bot
+		in.Allow, in.NotifyChat = []string{"11"}, "11"
+		return rig{r: r, bot: bot, log: log, b: r.bind(in), st: st}
+	}
+	setup := func() rig { return setupWith(studio.ConnectorInput{}, nil, nil) }
+	// stage makes the copy that the host makes before it posts.
+	stage := func(x rig, name string, body []byte) connectors.OutboundFile {
+		key, size, err := x.r.sh.files.StageFile(ctx, strings.NewReader(string(body)), 1<<30)
+		Expect(err).NotTo(HaveOccurred())
+		return connectors.OutboundFile{Name: name, MIME: "application/octet-stream", Key: key, Size: size}
+	}
+	gone := func(x rig, f connectors.OutboundFile) func() bool {
+		return func() bool {
+			rd, err := x.r.sh.files.OpenStaged(ctx, f.Key)
+			if err == nil {
+				_ = rd.Close()
+				return false
+			}
+			return errors.Is(err, workspace.ErrNotFound)
+		}
+	}
+	there := func(x rig, f connectors.OutboundFile) {
+		rd, err := x.r.sh.files.OpenStaged(ctx, f.Key)
+		Expect(err).NotTo(HaveOccurred())
+		got, err := io.ReadAll(rd)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).NotTo(BeEmpty())
+		_ = rd.Close()
+	}
+	notify := func(x rig, text string, files ...connectors.OutboundFile) (bool, []contract.MessageFileResult, error) {
+		return x.r.conns.PostAddonMessage(ctx, x.b.ID, text, nil, "", files, nil)
+	}
+	fill := func(x rig, n int) {
+		for range n {
+			_, _, err := notify(x, "m")
+			Expect(err).NotTo(HaveOccurred())
+		}
+	}
+	sending := func(name string) contract.MessageFileResult {
+		return contract.MessageFileResult{Name: name, State: contract.MessageFileSending}
+	}
+	named := func(name, reason string) contract.MessageFileResult {
+		return contract.MessageFileResult{Name: name, State: contract.MessageFileNamed, Reason: reason}
+	}
+
+	It("sends the text, then each file in order with its name, type and bytes", func() {
+		x := setup()
+		big := strings.Repeat("0123456789abcdef", (6<<20)/16)
+		a, b := stage(x, "build.log", []byte(big)), stage(x, "shot.png", []byte("\x89PNG\r\n\x1a\npixels"))
+		queued, results, err := notify(x, "The build is done.", a, b)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(queued).To(BeFalse())
+		Expect(results).To(Equal([]contract.MessageFileResult{sending("build.log"), sending("shot.png")}))
+		waitFor("the files", func() bool { return len(x.bot.sentFiles()) == 2 })
+		Expect(x.log.sends()).To(Equal([]string{"text The build is done.",
+			"file build.log text/plain to 11", "file shot.png image/png to 11"}))
+		Expect(x.bot.sentFiles()[0].Name).To(Equal("build.log"))
+		Expect(string(x.bot.sentFiles()[0].Data)).To(Equal(big))
+		Expect(string(x.bot.sentFiles()[1].Data)).To(Equal("\x89PNG\r\n\x1a\npixels"))
+		waitFor("the copies to go", func() bool { return gone(x, a)() && gone(x, b)() })
+		Expect(x.r.sh.transfers.Live()).To(BeZero())
+		Expect(x.r.logs.String()).NotTo(ContainSubstring("build.log"), "the audit holds no name")
+	})
+
+	It("delivers two messages with the same bytes", func() {
+		x := setup()
+		a, b := stage(x, "a.txt", []byte("same")), stage(x, "a.txt", []byte("same"))
+		_, _, err := notify(x, "one", a)
+		Expect(err).NotTo(HaveOccurred())
+		_, _, err = notify(x, "two", b)
+		Expect(err).NotTo(HaveOccurred())
+		waitFor("both files", func() bool { return len(x.bot.sentFiles()) == 2 })
+		Expect(string(x.bot.sentFiles()[1].Data)).To(Equal("same"))
+	})
+
+	It("names a file for the first reason that holds", func() {
+		page := []byte("<!DOCTYPE html><html><script></script></html>")
+		x := setup()
+		off := x.b
+		off.FilesOff = true
+		send, res := x.r.conns.PlanFilesForTest(ctx, off, []connectors.OutboundFile{stage(x, "x.html", page)})
+		Expect(send).To(BeEmpty())
+		Expect(res).To(Equal([]contract.MessageFileResult{named("x.html", contract.FileReasonTurnedOff)}))
+
+		small := x.b
+		small.FileSendMax = 100
+		ok := stage(x, "ok.log", []byte(strings.Repeat("a", 90)))
+		send, res = x.r.conns.PlanFilesForTest(ctx, small, []connectors.OutboundFile{
+			stage(x, "page.html", page),
+			stage(x, "fix.diff", []byte("diff")),
+			stage(x, "notes.txt", page),
+			stage(x, "big.html", []byte(strings.Repeat("a", 101))),
+			stage(x, "big.txt", []byte(strings.Repeat("a", 101))),
+			ok,
+			stage(x, "b.txt", []byte(strings.Repeat("b", 100))),
+			stage(x, "c.txt", []byte(strings.Repeat("c", 100))),
+			stage(x, "d.txt", []byte(strings.Repeat("d", 11))),
+			{Name: "lost.txt", Key: strings.Repeat("0", 32), Size: 3},
+		})
+		Expect(res).To(Equal([]contract.MessageFileResult{
+			named("page.html", contract.FileReasonType),
+			named("fix.diff", contract.FileReasonType),
+			named("notes.txt", contract.FileReasonType),
+			named("big.html", contract.FileReasonType),
+			named("big.txt", contract.FileReasonTooLarge),
+			sending("ok.log"), sending("b.txt"), sending("c.txt"),
+			named("d.txt", contract.FileReasonLimit),
+			named("lost.txt", contract.FileReasonUnavailable),
+		}))
+		Expect(send).To(HaveLen(3))
+		Expect(send[0].Key).To(Equal(ok.Key))
+		Expect(send[0].MIME).To(Equal("text/plain"))
+	})
+
+	It("names every file on a kind that sends none", func() {
+		x := setupWith(studio.ConnectorInput{}, func(a *studiobot.Addon) { a.Files = &contract.ConnectorFiles{Receive: a.Files.Receive} }, nil)
+		f := stage(x, "a.txt", []byte("a"))
+		_, res, err := notify(x, "hi", f)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(Equal([]contract.MessageFileResult{named("a.txt", contract.FileReasonNoAbility)}))
+		waitFor("the message", func() bool { return len(x.bot.answers()) == 1 })
+		Expect(x.bot.answers()[0]).To(Equal("hi\nNot sent here: a.txt"))
+		there(x, f) // the host deletes what nothing took
+	})
+
+	It("keeps to the types that the kind declares", func() {
+		x := setupWith(studio.ConnectorInput{}, func(a *studiobot.Addon) {
+			a.Files = &contract.ConnectorFiles{Send: &contract.FileAbility{MaxBytes: 1 << 20, Types: []string{"image/*"}}}
+		}, nil)
+		_, res := x.r.conns.PlanFilesForTest(ctx, x.b, []connectors.OutboundFile{stage(x, "a.txt", []byte("a")), stage(x, "a.png", []byte("\x89PNG\r\n\x1a\n"))})
+		Expect(res).To(Equal([]contract.MessageFileResult{named("a.txt", contract.FileReasonType), sending("a.png")}))
+	})
+
+	It("names the files that do not go in one line, in a second message when the text is full", func() {
+		x := setup()
+		_, _, err := notify(x, "short", stage(x, "a.html", []byte("a")), stage(x, "b.patch", []byte("b")))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(x.log.sends()).To(Equal([]string{"text short\nNot sent here: a.html, b.patch"}))
+		long := strings.Repeat("é", contract.MaxNotifyText-5)
+		Expect(utf8.RuneCountInString(long)).To(BeNumerically("<=", contract.MaxNotifyText))
+		_, _, err = notify(x, long, stage(x, "c.html", []byte("c")), stage(x, "ok.txt", []byte("ok")))
+		Expect(err).NotTo(HaveOccurred())
+		waitFor("the file", func() bool { return len(x.log.sends()) == 4 })
+		Expect(x.log.sends()[1:]).To(Equal([]string{"text " + long, "text Not sent here: c.html", "file ok.txt text/plain to 11"}))
+	})
+
+	It("returns before a transfer", func() {
+		x := setup()
+		hold := make(chan struct{})
+		x.log.hold = hold
+		release := sync.OnceFunc(func() { close(hold) })
+		DeferCleanup(release)
+		done := make(chan struct{})
+		f := stage(x, "a.txt", []byte("a"))
+		go func() {
+			defer GinkgoRecover()
+			defer close(done)
+			_, _, err := notify(x, "hi", f)
+			Expect(err).NotTo(HaveOccurred())
+		}()
+		Eventually(done).Should(BeClosed())
+		Expect(x.bot.sentFiles()).To(BeEmpty())
+		release()
+		waitFor("the file", func() bool { return len(x.bot.sentFiles()) == 1 })
+	})
+
+	It("keeps a file in the queue while the minute is full and sends it later", func() {
+		x := setup()
+		fill(x, 19)
+		f := stage(x, "a.txt", []byte("a"))
+		queued, res, err := notify(x, "the twentieth", f)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(queued).To(BeFalse())
+		Expect(res).To(Equal([]contract.MessageFileResult{sending("a.txt")}))
+		Consistently(x.bot.sentFiles, "200ms").Should(BeEmpty())
+		Expect(x.r.conns.Queued(x.b.ID)).To(Equal(1))
+		there(x, f)
+		x.r.sh.clock.Advance(61 * time.Second)
+		waitFor("the file", func() bool { return len(x.bot.sentFiles()) == 1 })
+		waitFor("the copy to go", gone(x, f))
+	})
+
+	It("says in the chat that a file was refused", func() {
+		x := setup()
+		x.bot.setFail("sendDocument", func() (int, string) {
+			return http.StatusBadRequest, `{"ok":false,"error_code":400,"description":"Bad Request: no rights to send"}`
+		})
+		f := stage(x, "a.txt", []byte("a"))
+		_, _, err := notify(x, "hi", f)
+		Expect(err).NotTo(HaveOccurred())
+		waitFor("the note", func() bool { return len(x.bot.answers()) == 2 })
+		Expect(x.bot.answers()[1]).To(ContainSubstring("a.txt"))
+		Expect(x.bot.answers()[1]).To(ContainSubstring("no rights to send"))
+		waitFor("the copy to go", gone(x, f))
+	})
+
+	It("sends no file after a text that failed, at once or from the queue", func() {
+		x := setup()
+		fail := func() {
+			x.bot.setFail("sendMessage", func() (int, string) {
+				return http.StatusBadRequest, `{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}`
+			})
+		}
+		fail()
+		f := stage(x, "a.txt", []byte("a"))
+		_, res, err := notify(x, "hi", f)
+		Expect(err).To(HaveOccurred())
+		Expect(res).To(BeNil())
+		Expect(gone(x, f)()).To(BeTrue())
+
+		x.bot.setFail("sendMessage", nil)
+		fill(x, 19)
+		g := stage(x, "b.txt", []byte("b"))
+		queued, _, err := notify(x, "later", g)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(queued).To(BeTrue())
+		fail()
+		x.r.sh.clock.Advance(61 * time.Second)
+		waitFor("the copy to go", gone(x, g))
+		Expect(x.r.conns.Queued(x.b.ID)).To(BeZero())
+		Expect(x.log.sends()).NotTo(ContainElement(HavePrefix("file ")))
+	})
+
+	It("releases the copies when the queue is full", func() {
+		x := setup()
+		fill(x, 20+100-1)
+		f := stage(x, "a.txt", []byte("a"))
+		_, _, err := notify(x, "hi", f)
+		Expect(err).To(MatchError(studio.ErrOutboxFull))
+		Expect(gone(x, f)()).To(BeTrue())
+		Expect(x.r.conns.Queued(x.b.ID)).To(Equal(99))
+	})
+
+	DescribeTable("sends no queued file once the connection no longer takes it, and releases it",
+		func(change func(*connectors.Binding)) {
+			x := setup()
+			fill(x, 19)
+			f := stage(x, "a.txt", []byte("a"))
+			_, _, err := notify(x, "hi", f)
+			Expect(err).NotTo(HaveOccurred())
+			b, err := x.r.store.GetBinding(ctx, x.b.ID)
+			Expect(err).NotTo(HaveOccurred())
+			change(&b)
+			Expect(x.r.store.PutBinding(ctx, b)).To(Succeed())
+			x.r.sh.clock.Advance(61 * time.Second)
+			waitFor("the copy to go", gone(x, f))
+			Expect(x.log.sends()).NotTo(ContainElement(HavePrefix("file ")))
+		},
+		Entry("it is turned off", func(b *connectors.Binding) { b.Enabled = false }),
+		Entry("the person turned files off", func(b *connectors.Binding) { b.FilesOff = true }),
+	)
+
+	It("drains the queued files without the loops of the connections, as an add-on owner does", func() {
+		x := setup()
+		o := studio.ConnectorOptions{Store: x.r.store, Transport: x.log, Clock: x.r.sh.clock.Now, OutboxPoll: 10 * time.Millisecond}
+		owner, err := studio.NewConnectors(x.r.svc, o)
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(owner.Close)
+		for range 20 {
+			_, _, err := owner.PostAddonMessage(ctx, x.b.ID, "m", nil, "", nil, nil)
+			Expect(err).NotTo(HaveOccurred())
+		}
+		f := stage(x, "a.txt", []byte("a"))
+		queued, _, err := owner.PostAddonMessage(ctx, x.b.ID, "hi", nil, "", []connectors.OutboundFile{f}, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(queued).To(BeTrue())
+		x.r.sh.clock.Advance(61 * time.Second)
+		waitFor("the file", func() bool { return len(x.bot.sentFiles()) == 1 })
+		waitFor("the copy to go", gone(x, f))
+	})
+
+	Describe("in a conversation", func() {
+		chatOf := func(x rig) (studio.AddonPlace, string) {
+			x.bot.say(1, 11, "Ada", "ada", "hi")
+			waitFor("the answer", func() bool { return len(x.bot.answers()) >= 1 })
+			var id string
+			waitFor("the idle chat", func() bool {
+				chats, err := x.r.svc.List(ctx, alice, 10)
+				Expect(err).NotTo(HaveOccurred())
+				if len(chats) == 0 {
+					return false
+				}
+				id = chats[0].ID
+				return !turn(x.r.svc, alice, id).Running
+			})
+			p, err := x.r.svc.AddonConversationPlace(ctx, alice, id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(p.Binding).NotTo(BeNil())
+			return p, id
+		}
+		post := func(p studio.AddonPlace, f ...connectors.OutboundFile) studio.AddonPost {
+			return studio.AddonPost{Place: p, AddonID: "notes", Notification: delegations.NewToken(), Text: "Here.", Files: f}
+		}
+
+		It("sends to the chat of the conversation, and to nobody else", func() {
+			x := setup()
+			p, _ := chatOf(x)
+			f := stage(x, "a.txt", []byte("a"))
+			_, res, err := x.r.svc.PostAddonConversation(ctx, "bob", post(p, f))
+			Expect(err).To(HaveOccurred())
+			Expect(res).To(BeNil())
+			Expect(x.log.sends()).To(HaveLen(1), "only the answer of the agent")
+
+			_, res, err = x.r.svc.PostAddonConversation(ctx, alice, post(p, f))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res).To(Equal([]contract.MessageFileResult{sending("a.txt")}))
+			waitFor("the file", func() bool { return len(x.bot.sentFiles()) == 1 })
+			Expect(x.log.sends()[2]).To(Equal("file a.txt text/plain to 11"))
+		})
+
+		It("keeps the queued files when the line cannot be written", func() {
+			x := setupWith(studio.ConnectorInput{}, nil, func(d *studio.Deps) { d.Store = failingAppend{d.Store} })
+			p, _ := chatOf(x)
+			fill(x, 20)
+			f := stage(x, "a.txt", []byte("a"))
+			_, res, err := x.r.svc.PostAddonConversation(ctx, alice, post(p, f))
+			Expect(err).To(MatchError(studio.ErrAddonSentNotKept))
+			Expect(res).To(BeNil())
+			there(x, f)
+			x.r.sh.clock.Advance(61 * time.Second)
+			waitFor("the file", func() bool { return len(x.bot.sentFiles()) == 1 })
+		})
+	})
+})
