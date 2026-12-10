@@ -161,9 +161,12 @@ published to that chat. It reads no other file. Use it instead of
   `capabilities.hostOperations`. Grants match by prefix, so a grant of
   `workspace.export` also covers it. A grant of `workspace.export.chat` does not
   cover `workspace.export`.
-- **When:** in a `read` or `action` tool call of a chat, with the operation ID
-  of that call. A delegated agent run is such a chat. A page call, a background
-  call and a job lease have no chat and cannot use it.
+- **When:** while the add-on serves a call that a chat made, with the operation
+  ID of that call: a `read` or `action` tool call, or the preview or apply of a
+  write that the chat proposed, also when a person confirms that write on a
+  page. A delegated agent run is such a chat. A request that no chat made (such
+  as one from an add-on page itself), a background call, a job lease, a paired
+  client and the handling of a delivered event cannot use it.
 - **Request:** `{"path", "to"}`. `to` is a relative file path in the data
   directory of the add-on.
 - **Result:** `{"name", "size", "version"}`: the base name of the source, its

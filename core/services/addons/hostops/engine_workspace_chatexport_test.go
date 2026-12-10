@@ -293,6 +293,43 @@ var _ = Describe("workspace.export.chat", func() {
 		refused(code, out, "no ChatFolder")
 	})
 
+	It("refuses an act call without a chat binding, whatever its resource names", func() {
+		f.host.Chat = func(context.Context, string, string) string { return "plain" }
+		e := env("sandbox", "unbound-act", "act", time.Now().Add(time.Minute))
+		e.Authority.Actor.UserID = "alice"
+		e.Request.ResourceID = "resource-of-plain"
+		DeferCleanup(f.inflight.Begin(e))
+		code, out := f.call("secret", "unbound-act", "workspace.export.chat", `{"path":"/Chats/plain/work/a b é 1.png","to":"out/x"}`)
+		refused(code, out, "unbound act call")
+	})
+
+	// Each of these keeps the binding of the chat, so only its kind refuses it.
+	DescribeTable("refuses a request that is not a call of the chat itself",
+		func(begin func(contract.Envelope, Binding), errCode string) {
+			e := env("sandbox", "other-kind", "read", time.Now().Add(time.Minute))
+			e.Authority.Actor.UserID = "alice"
+			begin(e, Binding{Principal: "alice", ChatID: "plain"})
+			code, out := f.call("secret", "other-kind", "workspace.export.chat", `{"path":"/Chats/plain/work/a b é 1.png","to":"out/x"}`)
+			Expect(code).To(Equal(http.StatusForbidden), "%+v", out.Error)
+			Expect(out.Error.Code).To(Equal(errCode))
+			Expect(data("out")).ToNot(BeADirectory())
+		},
+		Entry("a job lease", func(e contract.Envelope, b Binding) {
+			end := f.inflight.BeginRuntime(e, b, true, "inc")
+			Expect(f.inflight.Lease("sandbox", e.Request.OperationID, "inc", "job-1", time.Now().Add(time.Minute))).To(Succeed())
+			end()
+		}, contract.HostScope),
+		Entry("a paired client", func(e contract.Envelope, b Binding) {
+			e.Authority.Actor.CredentialID = contract.ClientCredentialPrefix + "phone"
+			DeferCleanup(f.inflight.BeginBound(e, b))
+		}, contract.HostUnknownOp),
+		Entry("a delivered event", func(e contract.Envelope, _ Binding) {
+			end, err := f.inflight.BeginDelivery(e, "inc", contract.EventChain{Trace: "ev-1", Hops: 1}, privacy.Normal)
+			Expect(err).ToNot(HaveOccurred())
+			DeferCleanup(end)
+		}, contract.HostScope),
+	)
+
 	It("refuses a chat folder that the host names as empty", func() {
 		f.host.ChatFolder = func(context.Context, string, string) (string, error) { return "", nil }
 		code, out := export("plain", "/secret.txt", "out/x")

@@ -41,6 +41,11 @@ func (h *WorkspaceHost) exportChat(ctx context.Context, c Call) (json.RawMessage
 	if !privacy.AllowsLevel(c.Privacy, privacy.StoreContent) {
 		return nil, errNoChat
 	}
+	// Only the host's binding names the calling chat. access would take the
+	// chat of an unbound act request from its resource.
+	if c.ChatID == "" {
+		return nil, errNoChat
+	}
 	x, err := h.access(ctx, c)
 	if err != nil {
 		return nil, err
