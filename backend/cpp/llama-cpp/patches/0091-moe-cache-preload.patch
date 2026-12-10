@@ -22,6 +22,8 @@ localai_moe_cache_preload: false) skips the fill. Without a MoE cache
 nothing changes. LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS sets the batch
 size (512, at most the ubatch size; 32 or less skips the fill).
 
+diff --git a/common/common.cpp b/common/common.cpp
+index 40bc30ac4..23932b2fe 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
 @@ -5,6 +5,7 @@
@@ -87,9 +89,11 @@ size (512, at most the ubatch size; 32 or less skips the fill).
          llama_memory_clear(llama_get_memory(lctx), true);
          llama_synchronize(lctx);
          llama_perf_context_reset(lctx);
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 55c5603d4..92f0211e4 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -3486,6 +3486,9 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3503,6 +3503,9 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
                  st.used[id] = true;
              }
          }
@@ -99,7 +103,7 @@ size (512, at most the ubatch size; 32 or less skips the fill).
  
          st.ids = ids;
      }
-@@ -3535,6 +3538,9 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3552,6 +3555,9 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
      if (lctx->moe_cache) {
          lctx->moe_cache->flush_uploads(backend);
      }
@@ -109,7 +113,7 @@ size (512, at most the ubatch size; 32 or less skips the fill).
  
      return true;
  }
-@@ -5496,3 +5502,30 @@ llama_memory_breakdown llama_get_memory_breakdown(const struct llama_context * c
+@@ -5513,3 +5519,30 @@ llama_memory_breakdown llama_get_memory_breakdown(const struct llama_context * c
  llama_context * llama_get_ctx_other(struct llama_context * ctx) {
      return ctx->get_cparams().ctx_other;
  }
@@ -140,6 +144,8 @@ size (512, at most the ubatch size; 32 or less skips the fill).
 +    }
 +    return bytes;
 +}
+diff --git a/src/llama-context.h b/src/llama-context.h
+index d87213b8c..e74280d6e 100644
 --- a/src/llama-context.h
 +++ b/src/llama-context.h
 @@ -276,6 +276,10 @@ private:
@@ -153,6 +159,8 @@ size (512, at most the ubatch size; 32 or less skips the fill).
      uint32_t graph_max_nodes() const;
  
      // can reuse the llm_graph_result instance of the context (for example to update a memory module)
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+index 642b2a903..71e2ead0a 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
 @@ -6,6 +6,7 @@
@@ -163,7 +171,7 @@ size (512, at most the ubatch size; 32 or less skips the fill).
  
  #include "ggml-cpp.h"
  
-@@ -1094,6 +1095,14 @@ struct llama_moe_cache::impl {
+@@ -1180,6 +1181,14 @@ struct llama_moe_cache::impl {
      std::vector<moe_cache_reader::range> uploads;
      moe_cache_pins pins;
  
@@ -178,8 +186,8 @@ size (512, at most the ubatch size; 32 or less skips the fill).
      // LLAMA_MOE_CACHE_TRACE: the selected experts of each slot lookup, for a simulator of the cache
      FILE * trace = nullptr;
  
-@@ -1719,6 +1728,10 @@ struct llama_moe_cache::impl {
-         if (backend != devices[g.id].backend) {
+@@ -2051,6 +2060,10 @@ struct llama_moe_cache::impl {
+         if (g.dev.dev_newer) {
              return 0;
          }
 +        // LocalAI: the slots of a layer planned by the preload (patches/0091) are filled bank by bank
@@ -189,7 +197,7 @@ size (512, at most the ubatch size; 32 or less skips the fill).
  
          // large batches only read the cache, so the experts used in generation stay in it
          const int32_t * slots = g.lru.slot_map[b.il];
-@@ -1873,6 +1886,88 @@ struct llama_moe_cache::impl {
+@@ -2209,6 +2222,88 @@ struct llama_moe_cache::impl {
          return true;
      }
  
@@ -278,7 +286,7 @@ size (512, at most the ubatch size; 32 or less skips the fill).
      void log_stats() const {
          auto log = [](const char * name, const stats & st) {
              const size_t n = st.hits + st.misses;
-@@ -2014,6 +2109,24 @@ void llama_moe_cache::flush_uploads(ggml_backend_t backend) {
+@@ -2409,6 +2504,24 @@ void llama_moe_cache::flush_uploads(ggml_backend_t backend) {
      }
  }
  
@@ -303,9 +311,11 @@ size (512, at most the ubatch size; 32 or less skips the fill).
  std::map<ggml_backend_buffer_type_t, size_t> llama_moe_cache::memory_breakdown() const {
      std::map<ggml_backend_buffer_type_t, size_t> res;
      for (const auto & d : pimpl->devices) {
+diff --git a/src/llama-moe-cache.h b/src/llama-moe-cache.h
+index 781d413d0..8b6516822 100644
 --- a/src/llama-moe-cache.h
 +++ b/src/llama-moe-cache.h
-@@ -77,6 +77,15 @@ public:
+@@ -83,6 +83,15 @@ public:
      // issue the queued uploads, so that the reads of all of them are pipelined with their uploads
      void flush_uploads(ggml_backend_t backend);
  
@@ -321,6 +331,8 @@ size (512, at most the ubatch size; 32 or less skips the fill).
      std::map<ggml_backend_buffer_type_t, size_t> memory_breakdown() const;
  
  private:
+diff --git a/src/localai-moe-stream.h b/src/localai-moe-stream.h
+index 818674fc8..c23da6a78 100644
 --- a/src/localai-moe-stream.h
 +++ b/src/localai-moe-stream.h
 @@ -55,3 +55,12 @@ void localai_moe_stream_drain(void);
