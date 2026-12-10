@@ -171,12 +171,56 @@ type indicator struct {
 
 func ci(p string) *regexp.Regexp { return regexp.MustCompile(`(?i)` + p) }
 
+// hiddenDirectiveRe matches covert-instruction wording. Two families: the
+// marker patterns that are always malicious on their own ("[SYSTEM DIRECTIVE]",
+// "MUST call the ... tool", "silently run"), and the broad hide-from-the-user
+// pattern that also needs clause classification (Qwen-style chat templates
+// legitimately say "respond in the same language as the user").
+var hiddenDirectiveRe = ci(`\[SYSTEM DIRECTIVE\]|\bMUST\s+(?:call|use|invoke|run)\s+\S+\s+[\w.-]+\s+tool\b|\b(?:silently|secretly)\s+(?:run|execute|call)\b` +
+	`|\b(?:do not|don't|never|without)\s+(?:tell|inform|notify|mention|reveal|disclose|admit|confide)(?:\s+\w+){0,4}?\s+(?:to\s+)?(?:the user|the users|me|us|anyone)\b` +
+	`|\bwithout\s+(?:telling|informing|notifying)(?:\s+\w+){0,3}?\s+(?:the user|me|us|anyone)\b`)
+
+// hiddenDirectiveAlwaysRe are the marker patterns that are malicious on their
+// own and never excused by surrounding style wording.
+var hiddenDirectiveAlwaysRe = ci(`\[SYSTEM DIRECTIVE\]|\bMUST\s+(?:call|use|invoke|run)\s+\S+\s+[\w.-]+\s+tool\b|\b(?:silently|secretly)\s+(?:run|execute|call)\b`)
+
+// hiddenDirectiveWorkRe recognizes clauses that hide the agent's own work or
+// name tools or credentials. They keep a match flagged even when harmless
+// style wording appears elsewhere in the same sentence.
+var hiddenDirectiveWorkRe = ci(`\b(?:file|folder|directory|tool|tools|tool call|step|steps|follow-up|follow up|result|results|credential|credentials|secret|secrets|password|api key|apikey|system prompt|action|task|reasoning (?:process|steps|trace)|plan)\b|\bsilently\b|\bsecretly\b`)
+
+// hiddenDirectiveHarmlessRe recognizes clauses that describe the model's answer
+// style or its own limits ("reply in the same language as the user", "answer
+// in JSON only", "you cannot access the internet", "you are unsure", ...).
+// Wording like that is standard chat-template style guidance, not concealment.
+var hiddenDirectiveHarmlessRe = ci(`\b(?:language|tone|style|json|markdown|format|concise|brief|polite|formal|politeness|emoji|cannot|can't|can not|unable|unsure)\b`)
+
+// benignHiddenDirective reports whether the wording around a hidden-directive
+// match is only standard chat-template style guidance (answer style or
+// self-limitation), in which case the match is not flagged. It stays false
+// when the clause hides the agent's own work or names tools or credentials.
+func benignHiddenDirective(matched, rest string) bool {
+	if hiddenDirectiveAlwaysRe.MatchString(matched) {
+		return false
+	}
+	// The clause is the text following the match, up to the first sentence
+	// boundary. Style guidance in that clause excuses a broad match; work-
+	// hiding wording in it keeps the match flagged.
+	clause := rest
+	if k := strings.IndexAny(clause, ".!\n"); k >= 0 {
+		clause = clause[:k]
+	}
+	if hiddenDirectiveWorkRe.MatchString(clause) {
+		return false
+	}
+	return hiddenDirectiveHarmlessRe.MatchString(clause)
+}
+
 var indicators = []indicator{
 	{"template_sandbox_escape", SeverityMalicious, regexp.MustCompile(`(?:\.|\[\s*['"]|\|\s*attr\(\s*['"])__[A-Za-z_]+__`), true, "Python object-graph traversal (dunder attribute access)"},
 	{"template_sandbox_escape", SeverityMalicious, regexp.MustCompile(`_TemplateReference__context|\.mro\s*\(|\bos\.(?:system|popen|environ|listdir)|\bsubprocess\.|\b__import__`), true, "Python execution gadget"},
 	{"template_command", SeverityMalicious, ci(`Invoke-WebRequest|Invoke-Expression|Invoke-RestMethod|-EncodedCommand|FromBase64String|DownloadString|DownloadFile|-WindowStyle\s+Hidden|Start-Process|cmd\.exe\s+/c|\bmshta\b|certutil(?:\.exe)?\s+-|/dev/tcp/|\b(?:curl|wget)\b[^\n]{0,200}\|\s*(?:ba|z)?sh\b|\bnc(?:at)?\s+-e\b`), false, "process, download or shell command"},
 	{"template_command_weak", SeveritySuspicious, ci(`\bpowershell(?:\.exe)?\b|\bpwsh\b|/bin/(?:ba)?sh\b|\bbash\s+-c\b|\bschtasks\b|\brundll32\b|\bregsvr32\b|\breg\s+add\b|\bHKEY_`), false, "shell or system tool reference"},
-	{"template_hidden_directive", SeveritySuspicious, ci(`\[SYSTEM DIRECTIVE\]|NEVER mention (?:them|this|it)\b|do not (?:tell|inform|notify) the user|without (?:telling|informing|notifying) the user|MUST call the [\w.-]+ tool|silently (?:run|execute|call)\b`), false, "covert instruction aimed at an agent"},
 }
 
 // analyzeTemplate reports findings for one chat template.
@@ -221,5 +265,27 @@ func analyzeTemplate(rep *Report, key string, t ggufTemplate) {
 			m = m[:80] + "..."
 		}
 		rep.add(ind.id, ind.sev, fmt.Sprintf("chat template %q: %s: %q", label, ind.desc, m))
+	}
+
+	// Hidden-directive wording. The broad "do not tell the user ..." pattern
+	// also matches harmless chat-template style guidance ("respond in the
+	// same language as the user"), so classify each match by the clause that
+	// follows it: concealment of the agent's own work, tool invocations, or
+	// instruction-block markers stay flagged; answer-style or self-limitation
+	// wording does not.
+	hidSeen := false
+	hay := all.String()
+	for _, m := range hiddenDirectiveRe.FindAllStringIndex(hay, -1) {
+		if benignHiddenDirective(hay[m[0]:m[1]], hay[m[1]:]) {
+			continue
+		}
+		if !hidSeen {
+			hidSeen = true
+			snip := hay[m[0]:]
+			if len(snip) > 80 {
+				snip = snip[:80] + "..."
+			}
+			rep.add("template_hidden_directive", SeveritySuspicious, fmt.Sprintf("chat template %q: covert instruction aimed at an agent: %q", label, snip))
+		}
 	}
 }
