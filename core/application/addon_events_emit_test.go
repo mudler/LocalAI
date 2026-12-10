@@ -88,6 +88,7 @@ func emitHarness(m *fakeEventAddons, t *fakeEventTriggers) addonEvents {
 	return addonEvents{
 		addons:   func() eventAddons { return m },
 		triggers: func() eventTriggers { return t },
+		chats:    func(string) bool { return true },
 		limiter:  &deliveryLimiter{},
 		base:     context.Background(),
 		runs:     &deliveryRuns{},

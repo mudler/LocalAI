@@ -14,6 +14,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -32,8 +33,12 @@ var _ = Describe("the features events.emit asks of a person", func() {
 		mk("none", auth.PermissionMap{auth.FeatureAddons: false, auth.FeatureChats: true})
 
 		triggers := &fakeEventTriggers{}
-		h := emitHarness(&fakeEventAddons{}, triggers)
-		h.chats = (&Application{authDB: db}).addonChats
+		// The host as the server registers it, with only the add-ons and the
+		// triggers replaced: its feature gate is the one under test.
+		a := &Application{authDB: db, applicationConfig: config.NewApplicationConfig()}
+		h := a.addonEventHost()
+		h.addons = func() eventAddons { return &fakeEventAddons{} }
+		h.triggers = func() eventTriggers { return triggers }
 		in := hostops.NewInFlight()
 		b := hostops.New(in, addonFeatureCheck(db), contract.DefaultLimits())
 		Expect(hostops.RegisterEvents(b, h)).To(Succeed())

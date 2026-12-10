@@ -28,7 +28,12 @@ func (a *Application) RegisterAddonEvents() error {
 	if a.addonHostOps == nil {
 		return nil
 	}
-	return hostops.RegisterEvents(a.addonHostOps.Broker, addonEvents{
+	return hostops.RegisterEvents(a.addonHostOps.Broker, a.addonEventHost())
+}
+
+// addonEventHost is the events.emit of this server.
+func (a *Application) addonEventHost() addonEvents {
+	return addonEvents{
 		addons: func() eventAddons {
 			if a.addonManager == nil {
 				return nil
@@ -47,7 +52,7 @@ func (a *Application) RegisterAddonEvents() error {
 		limiter: &a.addonDeliveries,
 		base:    a.applicationConfig.Context,
 		runs:    &a.addonDeliveryRuns,
-	})
+	}
 }
 
 // addonChats says whether a person may use the chats, and so have automations
@@ -82,7 +87,8 @@ type addonEvents struct {
 	// subscribers that its owner may use: a delivery runs as the owner.
 	mayUse func(ctx context.Context, user, addonID string) bool
 	// chats says whether the owner of an event may use the chats. Without
-	// them the event only reaches the reminder records. Nil: everybody.
+	// them the event only reaches the reminder records. Nil: nobody, so that a
+	// host built without the check starts nothing.
 	chats func(userID string) bool
 	// reminders takes the reports of reminder sources; nil, or answering nil,
 	// while the server keeps no reminders.
@@ -190,7 +196,7 @@ func (d addonEvents) Emit(ctx context.Context, c hostops.EmitCall) (string, erro
 		return "", err
 	}
 	// The broker asks no feature of the local owner.
-	if c.State || (c.Mode != "local-owner" && d.chats != nil && !d.chats(c.OwnerID)) {
+	if c.State || (c.Mode != "local-owner" && (d.chats == nil || !d.chats(c.OwnerID))) {
 		return outcome, nil
 	}
 	// A chat turn's tool calls carry no chain: the one of a trigger run's

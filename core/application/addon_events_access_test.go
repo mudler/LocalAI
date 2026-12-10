@@ -10,6 +10,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/reminders"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
@@ -222,6 +223,26 @@ var _ = Describe("events.emit and the reminders", func() {
 		Expect(things()).To(HaveLen(1))
 		Expect(t.levels).To(BeEmpty())
 		Consistently(m.count, 100*time.Millisecond).Should(BeZero())
+	})
+
+	It("starts no automation when nothing can say that the person has chats", func() {
+		h.chats = nil
+		Expect(h.Emit(context.Background(), call())).To(BeEmpty())
+		Expect(things()).To(HaveLen(1))
+		Expect(t.levels).To(BeEmpty())
+		Consistently(m.count, 100*time.Millisecond).Should(BeZero())
+	})
+
+	It("keeps nothing of a zero-retention call, and still removes on deleted", func() {
+		c := call()
+		c.Privacy = privacy.ZeroRetention
+		Expect(h.Emit(context.Background(), c)).To(Equal(contract.RemindersSkipped))
+		Expect(things()).To(BeEmpty())
+		Expect(h.Emit(context.Background(), call())).To(BeEmpty())
+		d := removal
+		m.decl = &d
+		Expect(h.Emit(context.Background(), c)).To(BeEmpty())
+		Expect(things()).To(BeEmpty())
 	})
 
 	It("asks the local owner for no feature, as the host operation channel does", func() {
