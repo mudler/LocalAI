@@ -32,7 +32,7 @@ description. `patch` ignores all of it.
 | `0006-server-prompt-cache-disk.patch` | Backport of ggml-org/llama.cpp#32303 (open): a disk tier under the RAM prompt cache, `cache_disk_path` and `cache_disk_max_size_mib`. Rebased on the pin (`server_prompt::lora` instead of `lora_changed`; the startup lora config is `server_prompt_cache::lora_disk`). Tests, README and the Python test of the pull request are left out. Drop it when the pin contains #32303. |
 | `0007-prompt-cache-disk-localai.patch` | LocalAI hooks on 0006: cache namespaces (a salt in the prefix hash chain), zero-retention prompts kept off disk, the writer thread, the bounded save on unload, retention (ttl, namespace quota), free-space watermarks, the read-or-recompute gate and fewer checkpoints per file. See "Disk prompt cache" below. |
 | `0008-llguidance-template-grammars.patch` | The grammars llama.cpp generates (chat-template tool calls, a response format next to tools) run on llguidance when `common_params_sampling::grammar_llguidance` is set: the GBNF is translated to llguidance Lark at sampler creation, the lazy triggers are kept, and the request falls back to GBNF when translation, compilation or llguidance fails, or when llguidance rejects a sampled token that GBNF accepts. `grpc-server.cpp` sets the field when `grammar_engine` is `llguidance` (`template_grammars_on_llguidance`, `grammar_engine.h`). Rules below. |
-| `0010-cuda-mmq-stream-k-column-order.patch` | Backport of ggml-org/llama.cpp#32921 (open): MMQ stream-k walks the column tiles outermost when a block gets several tiles (NVIDIA, dense, J == 128), so blocks that read the same rows of x share them in L2. Test cases left out. Drop it when the pin contains #32921. On by default only on GB10 (DGX Spark); `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER=0`, or the model option `localai_mmq_stream_k_order:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER=1`, or `localai_mmq_stream_k_order:true`, runs it on every NVIDIA GPU. Rules below. |
+| `0010-cuda-mmq-stream-k-column-order.patch` | The pin contains ggml-org/llama.cpp#32921 (MMQ stream-k walks the column tiles outermost when a block gets several tiles, J == 128), which upstream limits to GB10 at compile time and at launch. This patch is only the LocalAI part on top of it: the runtime switch, and the removal of the compile-time GB10 limit so that the switch can turn the order on for every NVIDIA GPU. Drop it when upstream has an equivalent switch. On by default only on GB10 (DGX Spark); `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER=0`, or the model option `localai_mmq_stream_k_order:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_MMQ_STREAM_K_ORDER=1`, or `localai_mmq_stream_k_order:true`, runs it on every NVIDIA GPU. Rules below. |
 | `0011-gemma4-thinking-off-after-tool.patch` | Gemma 4 with thinking off: after a tool result the template adds no generation prompt, so nothing closes the thought channel and the answer was parsed as reasoning (LocalAI #13613). `common/parsers/gemma4.cpp` appends the empty closed channel (`<\|channel>thought\n<channel\|>`) there, as the template does for a new model turn. Thinking on is unchanged. `gemma4_thinking_check.cpp` checks it against the template of the tree (ctest and `llg-template-check.sh`). Drop it when the pin does the same. |
 | `0012-cuda-fa-mma-ncols2-head-padding.patch` | Backport of ggml-org/llama.cpp#31641 (open): from 32 tokens up, the MMA flash attention kernel picks the `ncols2` that pads the GQA ratio least (ratios 5, 6, 9, 12). Test cases left out. Drop it when the pin contains #31641. On by default only on GB10 (DGX Spark); `LLAMA_LOCALAI_FA_NCOLS2=0`, or the model option `localai_fa_ncols2:false`, runs the upstream code everywhere, and `LLAMA_LOCALAI_FA_NCOLS2=1`, or `localai_fa_ncols2:true`, runs it on every NVIDIA GPU. Rules below. |
 | `0014-cuda-mmvq-pdl-weight-staging.patch` | CUDA, Hopper and newer: the quantized mat-vec kernel (MMVQ) prefetches its weight rows into L2 before it waits for the previous kernel (PDL), and lets the next kernel launch once it has read its inputs. Weights only, bit-identical results. New header plus small hooks; `LLAMA_LOCALAI_PDL_STAGE=0`, or the model option `localai_pdl_stage:false`, runs the upstream code. Rules below. |
@@ -144,8 +144,8 @@ LocalAI has no gain measured there for 0012.
 | N1 | `localai_fa_ncols2_enabled(cc)` in `ggml_cuda_flash_attn_ext_mma_f16_get_ncols2` (`fattn.cu`) | Off: the added rule is skipped and `ncols2` is the upstream one. |
 | N2 | `#include "localai-fa-ncols2.cuh"` above that function | The switch. |
 
-With the switch off, 0010 walks the tiles in the upstream order with the same
-arithmetic, but the kernel source is the pull request's: the tile index decode
+With the switch off, 0010 walks the tiles in the old upstream order with the same
+arithmetic, but the kernel source is the pull request's (now in the pin): the tile index decode
 is a template function, the kernels take one more argument, and the stream-k
 fixup kernel picks the order with a runtime branch outside the tile loop.
 
@@ -422,6 +422,12 @@ separate small fix-up patch after them.
 0080 is rebased, not byte-identical to the pull request: the pin added a
 `pos_invariant` argument to `get_model` in `tests/test-llama-archs.cpp`, so
 the new argument of the pull request now follows it.
+
+The pin also looks up and fills the MoE cache within the graph for ubatches of
+up to 8 tokens (`in_graph`, `LLAMA_MOE_CACHE_IN_GRAPH`). That path reads the
+experts from host memory, so 0080 keeps it off for a group with a host cache
+(`file_backed`, `--moe-cache-host-mib`): those experts are read from the GGUF
+files and the host tier keeps its own lookup, as before the bump.
 
 What 0080 does when `moe_cache_host_size` is above 0:
 
