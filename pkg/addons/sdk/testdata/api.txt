@@ -130,6 +130,7 @@ contract: field AgentRunResult.Agent string "json:\"agent\""
 contract: field AgentRunResult.Status string "json:\"status\""
 contract: field AgentRunResult.Reply string "json:\"reply,omitempty\""
 contract: field AgentRunResult.Reason string "json:\"reason,omitempty\""
+contract: field AgentRunResult.Place int "json:\"place,omitempty\""
 contract: type Capabilities struct
 contract: field Capabilities.Service bool "json:\"service,omitempty\""
 contract: field Capabilities.Tools []string "json:\"tools,omitempty\""
@@ -186,6 +187,8 @@ contract: field DelegationView.ToolCalls *bool "json:\"toolCalls\""
 contract: field DelegationView.Conversations *bool "json:\"conversations\""
 contract: field DelegationView.Inbox *bool "json:\"inbox\""
 contract: field DelegationView.Connections []contract.DelegationConnection "json:\"connections\""
+contract: field DelegationView.RunsPerHour int "json:\"runsPerHour,omitempty\""
+contract: field DelegationView.RunsAtOnce int "json:\"runsAtOnce,omitempty\""
 contract: method (DelegationView) ListsAgents() bool
 contract: method (DelegationView) SupportsConversations() bool
 contract: method (DelegationView) SupportsInbox() bool
@@ -376,6 +379,7 @@ contract: field DelegationAgentRef.ID string "json:\"id\""
 contract: field DelegationAgentRef.Name string "json:\"name\""
 contract: field DelegationAgentRef.Tools []contract.DelegationTool "json:\"tools\""
 contract: field DelegationAgentRef.Roles []string "json:\"roles,omitempty\""
+contract: field DelegationAgentRef.RunsAtOnce int "json:\"runsAtOnce,omitempty\""
 contract: method (DelegationAgentRef) ToolsKnown() bool
 contract: type DelegationBinding struct
 contract: field DelegationBinding.ID string "json:\"id,omitempty\""
