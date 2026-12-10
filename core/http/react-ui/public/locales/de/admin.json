@@ -696,7 +696,7 @@
       "open": "Worker",
       "title": "Bereitgestellte Dateien auf Workern",
       "state": "Pro Worker einstellen",
-      "body": "Diese Dateien liegen auf dem Datenträger des Workers; diese Seite kann ihre Limits nicht ändern. Ein Worker liest Flags oder Umgebungsvariablen beim Start, eine Änderung braucht also einen Neustart.",
+      "body": "Diese Dateien liegen auf dem Datenträger des Workers; diese Seite kann ihre Limits nicht ändern. Ein Worker liest Flags und Umgebungsvariablen beim Start, eine Änderung daran braucht also einen Neustart. Administratoren können die Limits eines einzelnen Workers auch ohne Neustart überschreiben, über die Admin-API oder den LocalAI Assistant. Eine Seite dafür gibt es noch nicht.",
       "models": "Worker geben ihre Modellkopien standardmäßig selbst frei. Zum Abschalten starten Sie den Worker mit"
     },
     "noStaging": "Bereitgestellte Dateien gibt es nur auf verteilten Workern, hier ist dafür nichts einzustellen.",

@@ -719,7 +719,7 @@
       "open": "Workers",
       "title": "Arquivos preparados nos workers",
       "state": "Configurar em cada worker",
-      "body": "Esses arquivos ficam no disco do worker e esta página não altera seus limites. Um worker lê flags ou variáveis de ambiente ao iniciar, então uma mudança exige reinício.",
+      "body": "Esses arquivos ficam no disco do worker e esta página não altera seus limites. Um worker lê flags e variáveis de ambiente ao iniciar, então mudá-los exige reinício. Um administrador também pode sobrescrever os limites de um único worker sem reiniciá-lo, pela API de administração ou pelo Assistente LocalAI. Ainda não há uma página para isso.",
       "models": "Por padrão, os workers liberam as próprias cópias de modelos. Para desativar, inicie o worker com"
     },
     "noStaging": "Arquivos preparados existem apenas em workers distribuídos, então não há o que configurar aqui.",

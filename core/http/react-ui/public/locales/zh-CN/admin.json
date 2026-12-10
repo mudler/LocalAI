@@ -595,7 +595,7 @@
       "open": "Worker",
       "title": "Worker 上的暂存文件",
       "state": "在各 worker 上设置",
-      "body": "这些文件位于 worker 磁盘上，本页无法修改其限制。Worker 在启动时读取命令行参数或环境变量，修改后需要重启。",
+      "body": "这些文件位于 worker 磁盘上，本页无法修改其限制。Worker 在启动时读取命令行参数和环境变量，修改它们需要重启。管理员也可以通过管理 API 或 LocalAI 助手覆盖单个 worker 的限制，无需重启。目前还没有对应的页面。",
       "models": "Worker 默认会回收自己的模型副本。如需关闭，请在启动 worker 时加上"
     },
     "noStaging": "暂存文件只存在于分布式 worker 上，此处无需设置。",

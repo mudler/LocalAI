@@ -224,7 +224,7 @@ Open **Administration**, **Settings**, **Storage**. For models and for generated
 
 The page counts 1 GB as 1024 MB. When you type a size such as `300GB` (powers of 1000), the page shows under the field what it reads as.
 
-The page does not offer the `staging` settings, which only a worker enforces, or the policy, which has one value. In distributed mode it shows the `models` category as not available, and shows how to set the limits of a worker.
+The page does not offer the `staging` settings, which only a worker enforces, or the policy, which has one value. In distributed mode it shows the `models` category as not available, and shows the flags that set the limits of a worker. It cannot change a worker: to override the limits of one worker without a restart, use the [admin API or the LocalAI Assistant](#control-a-worker-from-the-frontend). There is no page for that yet.
 
 ## When a model is installed
 

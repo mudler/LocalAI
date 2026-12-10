@@ -696,7 +696,7 @@
       "open": "Worker",
       "title": "File in staging sui worker",
       "state": "Da impostare su ogni worker",
-      "body": "Questi file sono sul disco del worker e questa pagina non può cambiarne i limiti. Un worker legge flag o variabili d’ambiente all’avvio, quindi una modifica richiede un riavvio.",
+      "body": "Questi file sono sul disco del worker e questa pagina non può cambiarne i limiti. Un worker legge flag e variabili d’ambiente all’avvio, quindi per modificarli serve un riavvio. Un amministratore può anche sovrascrivere i limiti di un singolo worker senza riavviarlo, tramite l’API di amministrazione o LocalAI Assistant. Per ora non esiste una pagina dedicata.",
       "models": "Per impostazione predefinita i worker eliminano le proprie copie dei modelli quando serve spazio. Per disattivarlo, avvia il worker con"
     },
     "noStaging": "I file in staging esistono solo sui worker distribuiti, quindi qui non c’è nulla da impostare.",

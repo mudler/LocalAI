@@ -595,7 +595,7 @@
       "open": "Workers",
       "title": "Staged files on workers",
       "state": "Set on each worker",
-      "body": "These files are on the worker disk and this page cannot change their limits. A worker reads flags or environment variables when it starts, so a change needs a restart.",
+      "body": "These files are on the worker disk and this page cannot change their limits. A worker reads flags and environment variables when it starts, so a change to those needs a restart. An administrator can also override the limits of one worker without a restart, through the admin API or the LocalAI Assistant. There is no page for that yet.",
       "models": "Workers reclaim their staged model copies by default. To turn that off, start the worker with"
     },
     "noStaging": "Staged files exist only on distributed workers, so there is nothing to set for them here.",

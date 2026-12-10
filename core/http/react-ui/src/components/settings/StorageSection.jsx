@@ -8,7 +8,8 @@ import { agoText, bytes, floorBytes, overLimit, percentOf, spanText } from '../.
 import ReclaimDialog from './ReclaimDialog'
 import './storage.css'
 
-// Flags only: a worker reads them at start and has no Settings page.
+// The flags a worker reads at start. A per-worker override through the admin
+// API changes them without a restart, but has no page yet.
 const WORKER_COMMAND = `local-ai worker --register-to http://frontend:8080 \\
   --reclaim-models-max-size=200GB \\
   --reclaim-staging-enabled --reclaim-staging-ttl=6h`

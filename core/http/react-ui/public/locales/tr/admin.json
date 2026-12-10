@@ -595,7 +595,7 @@
       "open": "Worker’lar",
       "title": "Worker’lardaki aktarılan dosyalar",
       "state": "Her worker’da ayarlanır",
-      "body": "Bu dosyalar worker diskindedir ve bu sayfa sınırlarını değiştiremez. Worker, bayrakları veya ortam değişkenlerini başlarken okur; değişiklik yeniden başlatma gerektirir.",
+      "body": "Bu dosyalar worker diskindedir ve bu sayfa sınırlarını değiştiremez. Worker, bayrakları ve ortam değişkenlerini başlarken okur; bunları değiştirmek yeniden başlatma gerektirir. Yönetici ayrıca tek bir worker’ın sınırlarını yeniden başlatmadan, yönetici API’si veya LocalAI Asistanı üzerinden geçersiz kılabilir. Bunun için henüz bir sayfa yok.",
       "models": "Worker’lar kendi model kopyalarını varsayılan olarak temizler. Kapatmak için worker’ı şununla başlatın:"
     },
     "noStaging": "Aktarılan dosyalar yalnızca dağıtık worker’larda bulunur; burada ayarlanacak bir şey yok.",

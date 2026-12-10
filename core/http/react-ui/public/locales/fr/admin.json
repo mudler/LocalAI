@@ -590,7 +590,7 @@
       "open": "Workers",
       "title": "Fichiers transférés sur les workers",
       "state": "À régler sur chaque worker",
-      "body": "Ces fichiers sont sur le disque du worker et cette page ne peut pas changer leurs limites. Un worker lit ses options ou variables d’environnement au démarrage : tout changement demande un redémarrage.",
+      "body": "Ces fichiers sont sur le disque du worker et cette page ne peut pas changer leurs limites. Un worker lit ses options et variables d’environnement au démarrage : les modifier demande un redémarrage. Un administrateur peut aussi remplacer les limites d’un worker sans le redémarrer, via l’API d’administration ou l’Assistant LocalAI. Aucune page ne le propose pour l’instant.",
       "models": "Les workers libèrent par défaut leurs copies de modèles. Pour désactiver cela, démarrez le worker avec"
     },
     "noStaging": "Les fichiers transférés n’existent que sur les workers distribués : rien à régler ici.",

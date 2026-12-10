@@ -719,7 +719,7 @@
       "open": "Worker",
       "title": "Berkas staging di worker",
       "state": "Diatur di tiap worker",
-      "body": "Berkas ini ada di disk worker dan halaman ini tidak bisa mengubah batasnya. Worker membaca flag atau variabel lingkungan saat mulai, jadi perubahan perlu mulai ulang.",
+      "body": "Berkas ini ada di disk worker dan halaman ini tidak bisa mengubah batasnya. Worker membaca flag dan variabel lingkungan saat mulai, jadi mengubahnya perlu mulai ulang. Administrator juga dapat menimpa batas satu worker tanpa memulai ulang, melalui API admin atau Asisten LocalAI. Belum ada halaman untuk itu.",
       "models": "Secara bawaan worker membersihkan salinan modelnya sendiri. Untuk mematikannya, jalankan worker dengan"
     },
     "noStaging": "Berkas staging hanya ada di worker terdistribusi, jadi tidak ada yang perlu diatur di sini.",
