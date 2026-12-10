@@ -83,7 +83,7 @@ func (a *Application) openAddonCredentials(m addonCredentialOwner, sources *cata
 		managedcreds.WithAllowed(a.addonCredentialHosts(m)),
 		managedcreds.WithOnChange(func() { forgetRegistryReads(c.Context, sources) }))
 	if err != nil {
-		xlog.Warn("The registry credentials of add-ons are not used: repair or remove "+addonCredentialsFile+" in the data folder", "error", err)
+		xlog.Warn("The registry credentials of add-ons are not used: repair or remove the credentials file", "file", filepath.Join(dir, addonCredentialsFile), "error", err)
 	}
 	a.addonCredentials = store
 	a.openAddonBranding(m, dir)

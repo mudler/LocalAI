@@ -208,7 +208,7 @@ func PreviewHostGrants(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.Han
 // @Failure 400 {object} AddonErrorResponse "Malformed request"
 // @Failure 401 {object} AddonErrorResponse "Named authentication required"
 // @Failure 403 {object} AddonErrorResponse "Not a human surface (not_human_surface), locked_by_deployment, blocked_by_policy, approval_required, unsigned_not_acknowledged, or administration denied"
-// @Failure 409 {object} AddonErrorResponse "revision_conflict or approval_stale"
+// @Failure 409 {object} AddonErrorResponse "revision_conflict, approval_stale or operation_unavailable"
 // @Failure 503 {object} AddonErrorResponse "Unavailable, or outcome_unknown (with operationId)"
 // @Router /api/addons/host-grants/install [post]
 func InstallWithHostGrants(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {

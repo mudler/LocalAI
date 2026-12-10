@@ -45,7 +45,10 @@ A frontend shows the branding layer that an add-on set on the owner. It asks the
 owner through `GET /addons/branding?known=<version>`. Only a pinned peer can call
 the route. It has no actor, because the branding is public, and its answer holds
 no add-on ID, key or grant. The owner lists `branding` in its capabilities
-(`GET /addons/capabilities`) when it serves the route.
+(`GET /addons/capabilities`) when it serves the route. A process that has no
+layer store (for example a combined process without a dynamic configuration
+directory) does not advertise the branding capability, and frontends then ask
+again only every five minutes.
 
 `version` is a hash of the whole resolved view: the name, the tagline, both
 accent colours and every image with its media type. `known` is the version that

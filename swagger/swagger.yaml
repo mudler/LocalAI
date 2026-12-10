@@ -24854,7 +24854,7 @@ paths:
           schema:
             $ref: '#/definitions/addons.AddonErrorResponse'
         "409":
-          description: revision_conflict or approval_stale
+          description: revision_conflict, approval_stale or operation_unavailable
           schema:
             $ref: '#/definitions/addons.AddonErrorResponse'
         "503":
@@ -24875,8 +24875,10 @@ paths:
         Returns the digest of the staged package, the requested operations with plain
         text and risk, and for each one held (already allowed), grantable, blocked
         (a deny rule, which wins over every grant) or unsupported; canInstall false
-        with blockedRequired when a required operation is blocked; whether the blanket
-        approval would grant on install; the revision of the grants document; and
+        with blockedRequired when a required operation is blocked; the declared operations
+        this deployment cannot run in unavailable, with the reason (not offered for
+        approval; a required one makes canInstall false); whether the blanket approval
+        would grant on install; the revision of the grants document; and
         a single-use nonce (five minutes, bound to the caller's credential, the add-on,
         the digest and the revision) that the install must present. Operations granted
         before an earlier uninstall carry hinted true so the dialog may tick them;

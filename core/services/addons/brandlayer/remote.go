@@ -11,7 +11,7 @@ import (
 	"github.com/mudler/xlog"
 )
 
-// MaxBody bounds one layer on the wire and on disk: three images in base64
+// MaxBody bounds one layer on the wire: three images in base64
 // and the text.
 const MaxBody = maxFile
 

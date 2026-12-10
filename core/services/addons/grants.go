@@ -38,7 +38,7 @@ type OperationUnavailableError struct {
 }
 
 func (e *OperationUnavailableError) Error() string {
-	return "this add-on requires host operation " + e.Op + ", which is not available on this deployment: " + e.Reason
+	return "this add-on asks for host operation " + e.Op + ", which this deployment cannot run: " + e.Reason
 }
 
 // GrantStage is what the manager asks a GrantStore to record for one lifecycle

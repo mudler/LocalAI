@@ -1255,7 +1255,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "revision_conflict or approval_stale",
+                        "description": "revision_conflict, approval_stale or operation_unavailable",
                         "schema": {
                             "$ref": "#/definitions/addons.AddonErrorResponse"
                         }

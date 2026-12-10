@@ -345,7 +345,7 @@ func (o *HostGrantsOwner) unavailable(required, optional []string) (all []HostOp
 }
 
 func (o *HostGrantsOwner) unavailableError(u HostOpUnavailable) *HostGrantsError {
-	e := hgErr(409, HostGrantsUnavailable, "This add-on requires "+u.Op+", which is not available on this deployment: "+u.Reason)
+	e := hgErr(409, HostGrantsUnavailable, "This add-on asks for "+u.Op+", which this deployment cannot run: "+u.Reason)
 	e.Operation = u.Op
 	return e
 }

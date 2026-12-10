@@ -90,7 +90,6 @@ func parseContextSizes(raw string) []uint32 {
 	return sizes
 }
 
-// getDirectorySize calculates the total size of files in a directory
 // warningsOrEmpty is the list of gallery sources that could not be read, as an
 // empty list rather than null when every source was read.
 func warningsOrEmpty(f []gallery.SourceFailure) []gallery.SourceFailure {
@@ -100,6 +99,7 @@ func warningsOrEmpty(f []gallery.SourceFailure) []gallery.SourceFailure {
 	return f
 }
 
+// getDirectorySize calculates the total size of files in a directory
 // metaParentOf returns the name of the auto-resolving (meta) backend that
 // declares `name` as one of its hardware-specific variants in its
 // CapabilitiesMap, or "" if there is no such parent. The install picker uses

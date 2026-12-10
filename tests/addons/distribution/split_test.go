@@ -287,13 +287,20 @@ var _ = Describe("an add-on owner and two frontends", Ordered, func() {
 			// The Host access view does not show it as allowed.
 			grants := f.admin.get("/api/addons/host-grants").JSON()
 			Expect(grants).To(HaveKey("addons"), f.node.name)
+			found := false
 			for _, a := range grants["addons"].([]any) {
-				for _, op := range a.(map[string]any)["ops"].([]any) {
+				entry := a.(map[string]any)
+				if entry["id"] != addonID {
+					continue
+				}
+				for _, op := range entry["ops"].([]any) {
 					if m := op.(map[string]any); m["name"] == "models.install" {
+						found = true
 						Expect(m["status"]).NotTo(Equal("allowed"), f.node.name)
 					}
 				}
 			}
+			Expect(found).To(BeTrue(), "%s: models.install is listed for %s", f.node.name, addonID)
 			// An administrator cannot add it on the Host access page either.
 			rev, _ := grants["revision"].(float64)
 			edit := map[string]any{"ops": []string{"models.install"}, "operationId": opID("grant"), "revision": uint64(rev)}
