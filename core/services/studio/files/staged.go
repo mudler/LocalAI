@@ -52,6 +52,16 @@ func (s *Service) OpenStaged(ctx context.Context, key string) (io.ReadSeekCloser
 	return sp.Open(ctx, key)
 }
 
+// StreamStaged reads a staged copy from its start without fetching the whole
+// of it; workspace.ErrNotFound when it is gone.
+func (s *Service) StreamStaged(ctx context.Context, key string) (io.ReadCloser, error) {
+	sp, err := s.staging()
+	if err != nil {
+		return nil, err
+	}
+	return sp.Stream(ctx, key)
+}
+
 // DeleteStaged removes a staged copy. One that is gone is not an error.
 func (s *Service) DeleteStaged(ctx context.Context, key string) error {
 	sp, err := s.staging()

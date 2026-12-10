@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -346,7 +347,7 @@ var _ = Describe("Files of add-on messages", func() {
 	})
 
 	Describe("conversation.post", func() {
-		post := func(chat string, files ...map[string]any) (int, contract.ConversationPostResult, contract.HostResponse) {
+		postArgs := func(chat string, a map[string]any) (int, contract.ConversationPostResult, contract.HostResponse) {
 			_, err := f.store.SetAgents(ctx, "ann", "notes", nil, time.Now(), delegations.AllowConversations())
 			Expect(err).NotTo(HaveOccurred())
 			d, ok, err := f.store.ByID(ctx, id)
@@ -354,7 +355,6 @@ var _ = Describe("Files of add-on messages", func() {
 			Expect(ok).To(BeTrue())
 			rec, err := f.store.Conversation(ctx, d, chat, time.Now())
 			Expect(err).NotTo(HaveOccurred())
-			a := args(files...)
 			a["conversation"] = rec.Handle
 			code, out := f.call("notes", "bg", contract.ConversationPostOp, a)
 			var r contract.ConversationPostResult
@@ -362,6 +362,9 @@ var _ = Describe("Files of add-on messages", func() {
 				Expect(json.Unmarshal(out.Result, &r)).To(Succeed())
 			}
 			return code, r, out
+		}
+		post := func(chat string, files ...map[string]any) (int, contract.ConversationPostResult, contract.HostResponse) {
+			return postArgs(chat, args(files...))
 		}
 
 		It("names the files in a conversation without a connection", func() {
@@ -371,6 +374,15 @@ var _ = Describe("Files of add-on messages", func() {
 			Expect(fc.posts[0].Files).To(BeEmpty())
 			Expect(fc.posts[0].Text).To(Equal("Done.\nNot sent here: run.log"))
 			Expect(spool.made).To(BeEmpty())
+		})
+
+		It("cuts a full text so that the line that names the files fits the limit", func() {
+			a := args(from("out/run.log"))
+			a["text"] = strings.Repeat("é", contract.MaxNotifyText)
+			code, _, out := postArgs("web", a)
+			Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
+			Expect(utf8.RuneCountInString(fc.posts[0].Text)).To(Equal(contract.MaxNotifyText))
+			Expect(fc.posts[0].Text).To(HaveSuffix("é…\nNot sent here: run.log"))
 		})
 
 		It("stages the files for the connection of a conversation", func() {

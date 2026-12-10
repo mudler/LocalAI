@@ -83,7 +83,9 @@ func (r *Runtime) attach(ctx context.Context, e contract.Envelope, source string
 		// text then only names the file.
 		req.Files = []contract.MessageFile{{From: to, Name: name}}
 	}
-	sent, err := hostclient.Notify(ctx, r.host, backgroundID(), req)
+	// The ID of the call, as for the export: the host then holds the message
+	// to the call's privacy level, which a background ID does not carry.
+	sent, err := hostclient.Notify(ctx, r.host, e.Request.OperationID, req)
 	if err != nil {
 		r.refused(contract.ConnectorNotifyOp, err)
 		return result(out)

@@ -191,7 +191,8 @@ The folder of a sub-agent is the folder of its parent chat.
 | `not_found` | the folder of the chat holds no such file |
 | `unknown_op` | the host is older, or the add-on is not granted the operation |
 
-A failed copy leaves no file at `to`.
+A failed copy leaves no file at `to`. A call that is refused before the copy
+starts does not touch a file that is already at `to`.
 
 To learn whether the host has the operation without a call, read `chatExport`
 in the answer of `delegation.get`. A host of level 29 always sends it, also when
@@ -622,9 +623,11 @@ buttons}` for a chat on a connection. When no message can go there,
 `{from, name}`:
 
 - `from` is a relative path of a file in the data directory of the add-on.
-- `name` is optional and is the base name of `from` when left out. It has no
-  `/`, `\` or control character. Its extension picks the type of the file. The
-  host cleans the name for the platforms.
+- `name` is optional and is the base name of `from` when left out. A `name`
+  that you give has at most 255 bytes and no `/`, `\`, control character or
+  format character (the zero-width joiner is one), else the whole request is
+  refused. Its extension picks the type of the file. The host cleans the name
+  for the platforms.
 
 A file that is missing, is not a regular file, is or passes through a symbolic
 link, or is larger than 64 MiB refuses the whole request with `bad_request`:
@@ -657,7 +660,10 @@ least one connection queued it. It is `named` when none did, and `reason` is
 that of the first connection in the order of the delegation. The result does not
 say which connection missed a file, so do not name a connection in your text.
 Each connection that misses a file gets its own "Not sent here" line, at the end
-of the text, or as a second message when the text has no room.
+of the text, or as a second message when the text has no room. When LocalAI
+itself keeps every file back (a web chat, the inbox, an incognito conversation,
+or no file storage), it sends one message: the end of a text with no room for
+the line is cut.
 
 The types that go, by extension, are pictures (`png`, `jpg`, `jpeg`, `gif`,
 `webp`), video (`mp4`, `webm`), audio (`mp3`, `wav`, `ogg`, `m4a`), text and
@@ -675,6 +681,11 @@ as the connector kind takes them.
 - **Restart:** a queued file does not survive a restart of the process that
   queued it. The host deletes a copy that no process deleted within 24 hours,
   so a file that waits longer is not sent either.
+- **Downgrade:** a LocalAI older than this level does not know the copies and
+  never deletes them. They hold content of users. After a downgrade, delete the
+  folder `chats/blobs/spool` of the data path, or the objects under
+  `workspace/spool/` of the object storage together with the folder
+  `chats/spoolcache` of each frontend.
 - **Distributed mode:** the copies are in the storage of the chat files. A
   cluster needs the same shared object storage, or shared folder, that chat
   files already need. A frontend that is older than this level sends no file:

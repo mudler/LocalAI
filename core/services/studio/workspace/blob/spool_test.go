@@ -29,6 +29,16 @@ var _ = Describe("Spool", func() {
 			return os.Chtimes(p, old, old)
 		})).To(Succeed())
 	}
+	// files are the regular files under dir.
+	files := func(dir string) (out []string) {
+		Expect(filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				out = append(out, p)
+			}
+			return err
+		})).To(Succeed())
+		return out
+	}
 	write := func(p string) {
 		Expect(os.MkdirAll(filepath.Dir(p), 0o700)).To(Succeed())
 		Expect(os.WriteFile(p, []byte("keep"), 0o600)).To(Succeed())
@@ -68,7 +78,7 @@ var _ = Describe("Spool", func() {
 			objects, err := storage.NewFilesystemStore(filepath.Join(root, "objects"))
 			Expect(err).NotTo(HaveOccurred())
 			return backend{root: root, entries: filepath.Join(root, "objects", "workspace", "spool"),
-				open:    func() blob.Spool { return blob.NewObjectSpool(objects, filepath.Join(GinkgoT().TempDir(), "cache")) },
+				open:    func() blob.Spool { return blob.NewObjectSpool(objects, filepath.Join(root, "cache")) },
 				outside: []string{filepath.Join(root, "objects", "workspace", "blobs", strings.Repeat("a", 64)), filepath.Join(root, "objects", "workspace", "spoolother"), filepath.Join(root, "objects", "workspace", "spool", "notes.txt")}}
 		},
 	}
@@ -94,6 +104,25 @@ var _ = Describe("Spool", func() {
 				_, err = s.Open(ctx, one)
 				Expect(err).To(MatchError(workspace.ErrNotFound))
 				Expect(read(s, two)).To(Equal("same"))
+			})
+
+			It("streams the start of a copy without a local copy of it", func() {
+				key, _, err := s.Put(ctx, strings.NewReader("<!DOCTYPE html>"+strings.Repeat("a", 1<<20)), 0)
+				Expect(err).NotTo(HaveOccurred())
+				before := files(b.root)
+				r, err := b.open().Stream(ctx, key)
+				Expect(err).NotTo(HaveOccurred())
+				head := make([]byte, 5)
+				_, err = io.ReadFull(r, head)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(string(head)).To(Equal("<!DOC"))
+				Expect(files(b.root)).To(Equal(before))
+				Expect(r.Close()).To(Succeed())
+				Expect(s.Delete(ctx, key)).To(Succeed())
+				for _, gone := range []string{key, "notes.txt"} {
+					_, err = s.Stream(ctx, gone)
+					Expect(err).To(MatchError(workspace.ErrNotFound))
+				}
 			})
 
 			It("keeps nothing of a file over the limit", func() {

@@ -3,6 +3,7 @@ package studio
 import (
 	"context"
 	"errors"
+	"io"
 	"time"
 	"unicode/utf8"
 
@@ -33,15 +34,16 @@ func (c *Connectors) planFiles(ctx context.Context, b connectors.Binding, fs []c
 			reason = contract.FileReasonNoAbility
 		case !known || !typeAllowed(l.SendTypes, mimeType):
 			reason = contract.FileReasonType
-		default:
-			reason = c.checkStaged(ctx, f)
-		}
-		switch {
-		case reason != "":
+		case f.Size <= 0:
+			// Platforms refuse an empty file.
+			reason = contract.FileReasonUnavailable
 		case f.Size > l.Send.Bytes:
 			reason = contract.FileReasonTooLarge
 		case sum+f.Size > l.Send.Bytes*fileTurnFactor:
 			reason = contract.FileReasonLimit
+		default:
+			// Last: it is the one check that reads from the storage.
+			reason = c.checkStaged(ctx, f)
 		}
 		if reason != "" {
 			results = append(results, contract.MessageFileResult{Name: f.Name, State: contract.MessageFileNamed, Reason: reason})
@@ -57,20 +59,35 @@ func (c *Connectors) planFiles(ctx context.Context, b connectors.Binding, fs []c
 
 // checkStaged reads the start of a copy: "" when it may go, else the reason.
 func (c *Connectors) checkStaged(ctx context.Context, f connectors.OutboundFile) string {
-	r, err := c.svc.d.Files.OpenStaged(ctx, f.Key)
+	r, err := c.svc.d.Files.StreamStaged(ctx, f.Key)
+	if err == nil {
+		defer func() { _ = r.Close() }()
+		read := &keepError{r: r}
+		if isPage(read) {
+			return contract.FileReasonType
+		}
+		// A read that stopped early looks like the end of a harmless file.
+		err = read.err
+	}
 	if err != nil {
 		c.log.Warn("studio: could not read a file of an add-on message", "error", err)
 		return contract.FileReasonUnavailable
 	}
-	defer func() { _ = r.Close() }()
-	switch {
-	case isPage(r):
-		return contract.FileReasonType
-	case f.Size <= 0:
-		// Platforms refuse an empty file.
-		return contract.FileReasonUnavailable
-	}
 	return ""
+}
+
+// keepError keeps the error that ended a read, which isPage does not tell.
+type keepError struct {
+	r   io.Reader
+	err error
+}
+
+func (k *keepError) Read(p []byte) (int, error) {
+	n, err := k.r.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		k.err = err
+	}
+	return n, err
 }
 
 // addFiles plans the files of the message p. It returns what goes after p: the

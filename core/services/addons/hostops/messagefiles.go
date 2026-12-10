@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
@@ -207,12 +208,15 @@ func (m *messageFiles) line(text string) string {
 	return hostmsg.In(hostmsg.Detect(text).Lang).NotSent(names)
 }
 
-// text is the text of the message, which names the files that do not go.
+// text is the text of the message, which names the files that do not go. The
+// host sends one message here, so a full text is cut to leave room for that.
 func (m *messageFiles) text(text string) string {
-	if line := m.line(text); line != "" {
-		return text + "\n" + line
+	line := m.line(text)
+	if line == "" {
+		return text
 	}
-	return text
+	// Ten names of 255 bytes leave room, so neither is cut away whole.
+	return cutText(text, contract.MaxNotifyText-utf8.RuneCountInString(line)-1) + "\n" + line
 }
 
 // took records what send n did with its copies. A file is sending when any

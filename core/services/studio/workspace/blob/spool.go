@@ -29,6 +29,9 @@ type Spool interface {
 	// Open returns a copy for reading and seeking. A copy that is gone, and
 	// anything that is not a key, is workspace.ErrNotFound.
 	Open(ctx context.Context, key string) (io.ReadSeekCloser, error)
+	// Stream reads a copy from its start, with Open's errors. Only what is
+	// read is fetched, for a caller that needs no more than the start of it.
+	Stream(ctx context.Context, key string) (io.ReadCloser, error)
 	// Delete removes a copy. One that is gone is not an error.
 	Delete(ctx context.Context, key string) error
 	// Sweep removes the copies older than age, those that nobody deleted, and
@@ -102,6 +105,10 @@ func (s fsSpool) Open(_ context.Context, key string) (io.ReadSeekCloser, error) 
 		return nil, err
 	}
 	return f, nil
+}
+
+func (s fsSpool) Stream(ctx context.Context, key string) (io.ReadCloser, error) {
+	return s.Open(ctx, key)
 }
 
 func (s fsSpool) Delete(_ context.Context, key string) error {
@@ -189,7 +196,7 @@ func (d downloaded) Close() error {
 	return err
 }
 
-func (s objectSpool) Open(ctx context.Context, key string) (io.ReadSeekCloser, error) {
+func (s objectSpool) Stream(ctx context.Context, key string) (io.ReadCloser, error) {
 	if !spoolKeyRe.MatchString(key) {
 		return nil, workspace.ErrNotFound
 	}
@@ -200,7 +207,11 @@ func (s objectSpool) Open(ctx context.Context, key string) (io.ReadSeekCloser, e
 	if !ok {
 		return nil, workspace.ErrNotFound
 	}
-	body, err := s.os.Get(ctx, spoolPrefix+key)
+	return s.os.Get(ctx, spoolPrefix+key)
+}
+
+func (s objectSpool) Open(ctx context.Context, key string) (io.ReadSeekCloser, error) {
+	body, err := s.Stream(ctx, key)
 	if err != nil {
 		return nil, err
 	}

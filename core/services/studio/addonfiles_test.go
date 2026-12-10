@@ -5,9 +5,11 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"testing/iotest"
 	"time"
 	"unicode/utf8"
 
@@ -18,9 +20,12 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/files"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/core/services/studio/workspace/blob"
+	"github.com/mudler/LocalAI/core/services/studio/workspace/jsonstore"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/tests/studiobot"
 )
@@ -83,6 +88,20 @@ func (f failingAppend) AppendEntry(ctx context.Context, conv string, e session.E
 		return 0, errors.New("the disk is full")
 	}
 	return f.Store.AppendEntry(ctx, conv, e)
+}
+
+// brokenSpool gives copies whose reading stops with an error.
+type brokenSpool struct{ blob.Spool }
+
+func (b brokenSpool) Stream(ctx context.Context, key string) (io.ReadCloser, error) {
+	r, err := b.Spool.Stream(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	return struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(r, iotest.ErrReader(errors.New("the storage is away"))), r}, nil
 }
 
 var _ = Describe("files of add-on messages on a connection", func() {
@@ -227,6 +246,45 @@ var _ = Describe("files of add-on messages on a connection", func() {
 		Expect(send).To(HaveLen(3))
 		Expect(send[0].Key).To(Equal(ok.Key))
 		Expect(send[0].MIME).To(Equal("text/plain"))
+	})
+
+	It("judges a copy that is too large by its size, without reading it", func() {
+		x := setup()
+		small := x.b
+		small.FileSendMax = 100
+		// A key with no copy: reading it would make the file unavailable.
+		missing := func(name string, size int64) connectors.OutboundFile {
+			return connectors.OutboundFile{Name: name, Key: strings.Repeat("0", 32), Size: size}
+		}
+		_, res := x.r.conns.PlanFilesForTest(ctx, small, []connectors.OutboundFile{
+			missing("big.txt", 101),
+			stage(x, "a.txt", []byte(strings.Repeat("a", 100))),
+			stage(x, "b.txt", []byte(strings.Repeat("b", 100))),
+			stage(x, "c.txt", []byte(strings.Repeat("c", 100))),
+			missing("over.txt", 1),
+			missing("empty.txt", 0),
+		})
+		Expect(res).To(Equal([]contract.MessageFileResult{
+			named("big.txt", contract.FileReasonTooLarge),
+			sending("a.txt"), sending("b.txt"), sending("c.txt"),
+			named("over.txt", contract.FileReasonLimit),
+			named("empty.txt", contract.FileReasonUnavailable),
+		}))
+	})
+
+	It("sends no file that it could not read to the end of its start", func() {
+		blobs, err := blob.NewFS(filepath.Join(GinkgoT().TempDir(), "blobs"))
+		Expect(err).NotTo(HaveOccurred())
+		ws, err := jsonstore.New(filepath.Join(GinkgoT().TempDir(), "workspace"), blobs, jsonstore.Options{Admin: files.AdminPrincipal})
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(func() { _ = ws.Close() })
+		spool := brokenSpool{blob.NewFSSpool(filepath.Join(GinkgoT().TempDir(), "spool"))}
+		broken := files.New(ws, files.WithBlobs(blobs), files.WithSpool(spool))
+		x := setupWith(studio.ConnectorInput{}, nil, func(d *studio.Deps) { d.Files = broken })
+		key, size, err := broken.StageFile(ctx, strings.NewReader("   "), 100)
+		Expect(err).NotTo(HaveOccurred())
+		_, res := x.r.conns.PlanFilesForTest(ctx, x.b, []connectors.OutboundFile{{Name: "a.txt", Key: key, Size: size}})
+		Expect(res).To(Equal([]contract.MessageFileResult{named("a.txt", contract.FileReasonUnavailable)}))
 	})
 
 	utf16 := func(text string, big bool) []byte {

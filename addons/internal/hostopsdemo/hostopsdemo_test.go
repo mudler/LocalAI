@@ -366,6 +366,8 @@ var _ = Describe("the reference add-on of the delegated host operations", func()
 		Expect(out["name"]).To(Equal("my_report.txt"))
 		Expect(out["sent"]).To(Equal(true))
 		Expect(h.ops[contract.WorkspaceExportChatOp]).To(Equal("call-1"), "inside the call")
+		// The call's own ID keeps the call's privacy level.
+		Expect(h.ops[contract.ConnectorNotifyOp]).To(Equal("call-1"), "inside the call")
 		Expect(h.export.Path).To(Equal("/Chats/f/work/my report.txt"))
 		Expect(h.notify.Files).To(Equal([]contract.MessageFile{{From: h.export.To, Name: "my_report.txt"}}))
 
