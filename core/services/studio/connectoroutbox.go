@@ -238,7 +238,7 @@ func (c *Connectors) drain(b connectors.Binding) {
 		q.sent = append(q.sent, c.o.Clock())
 		o.mu.Unlock()
 		if it.File != nil {
-			c.sendQueuedFile(b.Owner, it)
+			c.sendQueuedFile(b, it)
 		} else if err := c.sendPost(context.Background(), b, it); err != nil {
 			if !it.follows {
 				*it.lead = true

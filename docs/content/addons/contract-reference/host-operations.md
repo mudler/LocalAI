@@ -670,6 +670,8 @@ as the connector kind takes them.
 - **Limits:** each file counts as one of the messages that the connection may
   send in a minute (20). The 30 messages an hour of the delegation count
   messages, not files. A file is never sent while the call waits.
+- **After the call:** removing the delegation does not cancel files that are
+  already queued. Turning the connection off, or its files, does.
 - **Restart:** a queued file does not survive a restart of the process that
   queued it. The host deletes a copy that no process deleted within 24 hours,
   so a file that waits longer is not sent either.

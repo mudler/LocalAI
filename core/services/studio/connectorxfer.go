@@ -1,14 +1,20 @@
 package studio
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
+
+	"golang.org/x/text/encoding/unicode"
+	"golang.org/x/text/transform"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
@@ -127,12 +133,76 @@ func (c *Connectors) auditFile(b connectors.Binding, dir string, size int64, res
 	c.log.Info("studio: connector file audit", "binding", b.ID, "kind", b.Kind, "direction", dir, "bytes", size, "result", result, "layer", string(l.Layer), "duration", took.Round(time.Millisecond))
 }
 
+// pageHead is how much of a document, after what comes before it, is searched
+// for the marks of a page.
+const pageHead = 4096
+
+// pageStart is an element that a page starts with.
+var pageStart = regexp.MustCompile(`^<(!doctype\s*(html|svg)|(html|head|body|meta|img|script|iframe|svg|style|link|a|div|form)([\s/>]|$))`)
+
 // isPage reports whether the bytes of r are a page that a client could run,
-// which goes under no name.
+// which goes under no name. A client reads past a byte order mark, spaces and
+// comments, and takes more for a page than the sniffed type says. Only content
+// that starts with markup is judged by that, so a log that quotes markup goes.
 func isPage(r io.Reader) bool {
-	buf := make([]byte, sniffBytes)
-	k, _ := io.ReadFull(r, buf)
-	return strings.HasPrefix(http.DetectContentType(buf[:k]), "text/html")
+	raw := bufio.NewReader(r)
+	first, _ := raw.Peek(sniffBytes)
+	if strings.HasPrefix(http.DetectContentType(first), "text/html") {
+		return true
+	}
+	// BOMOverride drops a UTF-8 mark and decodes UTF-16.
+	text := bufio.NewReaderSize(transform.NewReader(raw, unicode.BOMOverride(transform.Nop)), pageHead)
+	for {
+		c, err := text.ReadByte()
+		if err != nil {
+			return false
+		}
+		if strings.IndexByte(" \t\r\n\f", c) >= 0 {
+			continue
+		}
+		if c != '<' {
+			return false
+		}
+		_ = text.UnreadByte()
+		next, _ := text.Peek(4)
+		switch {
+		case string(next) == "<!--":
+			_, _ = text.Discard(4)
+			// A comment that does not end hides what it is.
+			if !skipComment(text) {
+				return true
+			}
+		case bytes.HasPrefix(next, []byte("<?")):
+			if _, err := text.ReadSlice('>'); err != nil {
+				return true
+			}
+		default:
+			head, _ := text.Peek(pageHead)
+			head = bytes.ToLower(head)
+			return pageStart.Match(head) || bytes.Contains(head, []byte("<html")) ||
+				bytes.Contains(head, []byte("<script")) || bytes.Contains(head, []byte("http://www.w3.org/1999/xhtml"))
+		}
+	}
+}
+
+// skipComment reads to the end of a comment of which "<!--" is read, ending it
+// where an HTML parser does: at "-->" or "--!>", and at once for "<!-->".
+func skipComment(r *bufio.Reader) bool {
+	// dashes counts those before this byte, own those that are not of "<!--".
+	dashes, own, bang := 2, 0, false
+	for {
+		c, err := r.ReadByte()
+		switch {
+		case err != nil:
+			return false
+		case c == '>' && (dashes >= 2 || bang):
+			return true
+		case c == '-':
+			dashes, own, bang = dashes+1, own+1, false
+		default:
+			dashes, own, bang = 0, 0, c == '!' && own >= 2
+		}
+	}
 }
 
 // sendBlob has the add-on of a binding send stored content to a chat. The

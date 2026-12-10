@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -59,6 +60,19 @@ func (l *callLog) sends() []string {
 		out = append(out, "text "+r.Text)
 	}
 	return out
+}
+
+// flakyBindings cannot read a binding while broken.
+type flakyBindings struct {
+	connectors.Store
+	broken atomic.Bool
+}
+
+func (f *flakyBindings) GetBinding(ctx context.Context, id string) (connectors.Binding, error) {
+	if f.broken.Load() {
+		return connectors.Binding{}, errors.New("the database is away")
+	}
+	return f.Store.GetBinding(ctx, id)
 }
 
 // failingAppend refuses to keep the line of an add-on.
@@ -215,6 +229,56 @@ var _ = Describe("files of add-on messages on a connection", func() {
 		Expect(send[0].MIME).To(Equal("text/plain"))
 	})
 
+	utf16 := func(text string, big bool) []byte {
+		out := []byte{0xff, 0xfe}
+		if big {
+			out = []byte{0xfe, 0xff}
+		}
+		for _, r := range text {
+			lo, hi := byte(r), byte(r>>8)
+			if big {
+				lo, hi = hi, lo
+			}
+			out = append(out, lo, hi)
+		}
+		return out
+	}
+	const script = "<script>alert(1)</script>"
+	DescribeTable("sends no page, however it starts",
+		func(body []byte) {
+			x := setup()
+			_, res := x.r.conns.PlanFilesForTest(ctx, x.b, []connectors.OutboundFile{stage(x, "a.txt", body)})
+			Expect(res).To(Equal([]contract.MessageFileResult{named("a.txt", contract.FileReasonType)}))
+		},
+		Entry("a UTF-8 BOM and a doctype", []byte("\xef\xbb\xbf<!DOCTYPE html>"+script)),
+		Entry("a meta tag", []byte(`<meta charset="utf-8">`+script)),
+		Entry("an image with a handler", []byte(`<img src=x onerror=alert(1)>`)),
+		Entry("XHTML", []byte(`<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml">`+script+`</html>`)),
+		Entry("XHTML under a prefix", []byte(`<?xml version="1.0"?><h:p xmlns:h="http://www.w3.org/1999/xhtml"/>`)),
+		Entry("UTF-16, little endian", utf16("<img src=x onerror=alert(1)>", false)),
+		Entry("UTF-16, big endian", utf16("  <script>x</script>", true)),
+		Entry("whitespace and comments first", []byte("\n\t <!-- a --> <!----> <IMG src=x onerror=alert(1)>")),
+		Entry("a long comment first", []byte("<!--"+strings.Repeat("a", 9000)+"--><svg onload=alert(1)>")),
+		Entry("much whitespace first", []byte(strings.Repeat(" ", 9000)+"<iframe src=x>")),
+		Entry("a comment that only a browser would end here", []byte("<!--!>x --><img src=x onerror=alert(1)>")),
+		Entry("a comment ended with a bang", []byte("<!-- a --!><img src=x onerror=alert(1)>")),
+		Entry("a doctype of an SVG picture", []byte(`<!DOCTYPE svg><svg onload="alert(1)"/>`)),
+		Entry("another tag before a script", []byte("<p>hi</p>"+script)),
+	)
+
+	DescribeTable("sends text that only quotes markup",
+		func(body []byte) {
+			x := setup()
+			_, res := x.r.conns.PlanFilesForTest(ctx, x.b, []connectors.OutboundFile{stage(x, "a.log", body)})
+			Expect(res).To(Equal([]contract.MessageFileResult{sending("a.log")}))
+		},
+		Entry("a log with a script on a later line", []byte("GET / 200\n"+script+"\n<html>\n")),
+		Entry("a log with a BOM", []byte("\xef\xbb\xbfGET /\n"+script)),
+		Entry("a log with a priority", []byte("<13>Dec 10 host app: started")),
+		Entry("XML data", []byte(`<?xml version="1.0"?><address><street>a</street></address>`)),
+		Entry("UTF-16 text", utf16("GET / 200\n<script>", false)),
+	)
+
 	It("names every file on a kind that sends none", func() {
 		x := setupWith(studio.ConnectorInput{}, func(a *studiobot.Addon) { a.Files = &contract.ConnectorFiles{Receive: a.Files.Receive} }, nil)
 		f := stage(x, "a.txt", []byte("a"))
@@ -348,10 +412,52 @@ var _ = Describe("files of add-on messages on a connection", func() {
 			x.r.sh.clock.Advance(61 * time.Second)
 			waitFor("the copy to go", gone(x, f))
 			Expect(x.log.sends()).NotTo(ContainElement(HavePrefix("file ")))
+			Expect(x.log.sends()).NotTo(ContainElement(ContainSubstring("a.txt")), "no note")
 		},
 		Entry("it is turned off", func(b *connectors.Binding) { b.Enabled = false }),
 		Entry("the person turned files off", func(b *connectors.Binding) { b.FilesOff = true }),
+		Entry("it is someone else's", func(b *connectors.Binding) { b.Owner = "bob" }),
 	)
+
+	It("says in the chat that a file was not sent when the connection cannot be read", func() {
+		x := setup()
+		flaky := &flakyBindings{Store: x.r.store}
+		m, err := studio.NewConnectors(x.r.svc, studio.ConnectorOptions{Store: flaky, Transport: x.log, Clock: x.r.sh.clock.Now, OutboxPoll: 10 * time.Millisecond})
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(m.Close)
+		for range 19 {
+			_, _, err := m.PostAddonMessage(ctx, x.b.ID, "m", nil, "", nil, nil)
+			Expect(err).NotTo(HaveOccurred())
+		}
+		f := stage(x, "a.txt", []byte("a"))
+		_, _, err = m.PostAddonMessage(ctx, x.b.ID, "hi", nil, "", []connectors.OutboundFile{f}, nil)
+		Expect(err).NotTo(HaveOccurred())
+		flaky.broken.Store(true)
+		x.r.sh.clock.Advance(61 * time.Second)
+		waitFor("the copy to go", gone(x, f))
+		waitFor("the note", func() bool { return len(x.bot.answers()) == 21 })
+		Expect(x.bot.answers()[20]).To(ContainSubstring("a.txt"))
+		Expect(x.bot.sentFiles()).To(BeEmpty())
+	})
+
+	// The host puts the stored token in every call, so with one it cannot read
+	// nothing reaches the platform: the note can only be tried.
+	It("tries to say that a file was not sent when the token cannot be read", func() {
+		x := setup()
+		fill(x, 19)
+		f := stage(x, "a.txt", []byte("a"))
+		_, _, err := notify(x, "hi", f)
+		Expect(err).NotTo(HaveOccurred())
+		b, err := x.r.store.GetBinding(ctx, x.b.ID)
+		Expect(err).NotTo(HaveOccurred())
+		b.Token = []byte("not a sealed token")
+		Expect(x.r.store.PutBinding(ctx, b)).To(Succeed())
+		x.r.sh.clock.Advance(61 * time.Second)
+		waitFor("the copy to go", gone(x, f))
+		waitFor("the note", func() bool { return len(x.log.sends()) == 21 })
+		Expect(x.log.sends()[20]).To(ContainSubstring("a.txt"))
+		Expect(x.bot.sentFiles()).To(BeEmpty())
+	})
 
 	It("drains the queued files without the loops of the connections, as an add-on owner does", func() {
 		x := setup()

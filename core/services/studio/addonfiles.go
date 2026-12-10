@@ -2,6 +2,7 @@ package studio
 
 import (
 	"context"
+	"errors"
 	"time"
 	"unicode/utf8"
 
@@ -97,10 +98,11 @@ func (c *Connectors) addFiles(ctx context.Context, b connectors.Binding, p *Post
 	return after, results
 }
 
-// sendQueuedFile sends a file whose turn came. The connection is read again:
-// it may be off now, take no files or belong to someone else, and then nothing
-// goes. A platform that refuses the file is told to the chat.
-func (c *Connectors) sendQueuedFile(owner string, it outItem) {
+// sendQueuedFile sends a file whose turn came. The connection, was as it was
+// when the file was queued, is read again: it may be off now, take no files or
+// belong to someone else, and then nothing goes. Any other failure is told to
+// the chat, which was promised the file.
+func (c *Connectors) sendQueuedFile(was connectors.Binding, it outItem) {
 	// Close gives up the transfer that runs.
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -111,17 +113,27 @@ func (c *Connectors) sendQueuedFile(owner string, it outItem) {
 		case <-ctx.Done():
 		}
 	}()
+	f := *it.File
+	notSent := func(err error) string {
+		c.log.Warn("studio: could not send a file to a connector", "binding", was.ID, "kind", was.Kind, "error", err)
+		return c.voice(ctx, was, "", it.Chat).T("file.send_fail", "name", f.Name, "reason", sendReason(err))
+	}
 	b, err := c.o.Store.GetBinding(ctx, it.Binding)
-	if err != nil || !b.Enabled || !b.SendsFiles() || b.Owner != owner {
+	if errors.Is(err, connectors.ErrNotFound) || (err == nil && (!b.Enabled || !b.SendsFiles() || b.Owner != was.Owner)) {
 		c.log.Info("studio: a file of an add-on message is not sent, the connection no longer takes it", "binding", it.Binding)
 		return
 	}
-	token, err := c.openToken(ctx, b)
+	var token string
+	if err == nil {
+		token, err = c.openToken(ctx, b)
+	}
 	if err != nil {
-		c.log.Warn("studio: could not send a file of an add-on message", "binding", b.ID, "error", err)
+		// The connection or its token cannot be read now, so the note goes
+		// with what the file was queued with.
+		c.say(was, it.token, it.Chat, it.Thread, notSent(err))
 		return
 	}
-	start, f := time.Now(), *it.File
+	start := time.Now()
 	limit := c.FileLimits(ctx, b).Send
 	err = c.sendBlob(ctx, b, token, it.Chat, it.Thread, f.Name, f.MIME, connectors.TransferContent{Key: f.Key, Size: f.Size})
 	if err == nil {
@@ -129,9 +141,7 @@ func (c *Connectors) sendQueuedFile(owner string, it outItem) {
 		return
 	}
 	c.auditFile(b, "out", f.Size, "failed", limit, time.Since(start))
-	c.log.Warn("studio: could not send a file to a connector", "binding", b.ID, "kind", b.Kind, "error", err)
-	note := c.voice(ctx, b, "", it.Chat).T("file.send_fail", "name", f.Name, "reason", sendReason(err))
-	if _, err := c.Post(ctx, Post{Binding: b.ID, Chat: it.Chat, Thread: it.Thread, Text: note}); err != nil {
+	if _, err := c.Post(ctx, Post{Binding: b.ID, Chat: it.Chat, Thread: it.Thread, Text: notSent(err)}); err != nil {
 		c.log.Warn("studio: could not say that a file was not sent", "binding", b.ID, "error", err)
 	}
 }
