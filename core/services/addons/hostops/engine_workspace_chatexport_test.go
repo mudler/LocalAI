@@ -412,7 +412,7 @@ var _ = Describe("workspace.export.chat", func() {
 				Store:     store,
 				Principal: func(a contract.Actor) string { return a.UserID },
 				Binding:   func(context.Context, string) (NotifyBinding, error) { return NotifyBinding{}, ErrNotFound },
-				Post:      func(context.Context, NotifyPost) (bool, error) { return false, nil },
+				Post:      func(context.Context, NotifyPost) (bool, []contract.MessageFileResult, error) { return false, nil, nil },
 			})).To(Succeed())
 			if delegated {
 				_, err = store.Put(context.Background(), "alice", "sandbox", "", "m1", time.Now())

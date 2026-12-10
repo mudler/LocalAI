@@ -497,7 +497,7 @@ func (h *DelegatedHost) watchRun(delegation, owner, addonID, run string) {
 	if len(text) > contract.MaxNotifyText {
 		text = append(text[:contract.MaxNotifyText-1], '…')
 	}
-	if _, err := h.Post(ctx, NotifyPost{Binding: b, Text: string(text)}); err != nil {
+	if _, _, err := h.Post(ctx, NotifyPost{Binding: b, Text: string(text)}); err != nil {
 		xlog.Warn("add-on agent run: could not send the reply", "addon", addonID, "run", run, "error", err)
 	}
 }

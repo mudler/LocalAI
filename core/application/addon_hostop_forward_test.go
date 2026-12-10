@@ -196,7 +196,7 @@ var _ = Describe("the host operations that a dedicated add-on owner hands to a f
 			_, err := r.Start(context.Background(), "ann", hostops.AgentRunStart{})
 			Expect(errors.Is(err, hostops.ErrConflict)).To(BeTrue())
 			Expect(err.Error()).To(ContainSubstring("may have run"))
-			_, err = r.Post(context.Background(), "ann", hostops.ConversationMessage{})
+			_, _, err = r.Post(context.Background(), "ann", hostops.ConversationMessage{})
 			Expect(err.Error()).To(ContainSubstring("may have run"))
 			Expect(q.calls.Load()).To(Equal(int32(2)), "one request for each call")
 		})

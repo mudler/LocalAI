@@ -30,6 +30,9 @@ type delegatedFixture struct {
 	posts    []NotifyPost
 	failed   []NotifyPost
 	bodies   [][]byte
+	// outcomes is what Post says of the files of a message; nil says nothing,
+	// as an older frontend does.
+	outcomes func(NotifyPost) []contract.MessageFileResult
 }
 
 func newDelegatedFixture() *delegatedFixture {
@@ -57,17 +60,21 @@ func newDelegatedFixture() *delegatedFixture {
 			}
 			return b, nil
 		},
-		Post: func(_ context.Context, p NotifyPost) (bool, error) {
+		Post: func(_ context.Context, p NotifyPost) (bool, []contract.MessageFileResult, error) {
 			if p.Binding.ID == "b-down" {
 				f.mu.Lock()
 				f.failed = append(f.failed, p)
 				f.mu.Unlock()
-				return false, Refusal("the chosen connection is turned off")
+				return false, nil, Refusal("the chosen connection is turned off")
 			}
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			f.posts = append(f.posts, p)
-			return false, nil
+			var files []contract.MessageFileResult
+			if f.outcomes != nil {
+				files = f.outcomes(p)
+			}
+			return false, files, nil
 		},
 		Chat: func(_ context.Context, owner string, body []byte) ([]byte, error) {
 			f.mu.Lock()

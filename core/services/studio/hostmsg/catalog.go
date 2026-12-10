@@ -183,6 +183,12 @@ func In(lang string) Voice {
 	return Voice{Lang: English}
 }
 
+// NotSent is the line that names the files of a message that did not go with
+// it.
+func (v Voice) NotSent(names []string) string {
+	return v.T("addon_file.not_sent", "names", strings.Join(names, ", "))
+}
+
 // Join lists words with commas and the word for "and" before the last one.
 func (v Voice) Join(words []string) string {
 	switch len(words) {

@@ -46,6 +46,8 @@ type Service struct {
 
 	blobs BlobOpener // nil: earlier versions cannot be read
 
+	staged stagedBlobs // see StageBlob
+
 	maxFileSize int64 // the largest upload the server takes, in bytes; 0: no limit known
 
 	// addonAccess is the per-user add-on check (WithAddonAccess); nil
@@ -121,6 +123,9 @@ func New(ws workspace.Store, opts ...Option) *Service {
 	s := &Service{ws: ws, homes: map[string]bool{}, admin: workspace.Actor{Principal: AdminPrincipal}}
 	for _, o := range opts {
 		o(s)
+	}
+	if r, ok := ws.(workspace.BlobReleaser); ok {
+		r.KeepBlobs(s.heldBlobs)
 	}
 	return s
 }

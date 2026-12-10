@@ -206,5 +206,6 @@
   "addon_action.hint": "Répondez avec l'un de ces mots : {words}.",
   "addon_action.sent": "Bien reçu : {label}.",
   "addon_post.from": "De l'extension {name} :",
+  "addon_file.not_sent": "Non envoyé ici : {names}",
   "addon_action.gone": "Cette action n'est plus disponible."
 }

@@ -59,7 +59,9 @@ func registeredBuiltinOperations() []string {
 	Expect(err).NotTo(HaveOccurred())
 	Expect(RegisterDelegated(b, &DelegatedHost{Store: store,
 		Binding: func(context.Context, string) (NotifyBinding, error) { panic("registration only") },
-		Post:    func(context.Context, NotifyPost) (bool, error) { panic("registration only") }})).To(Succeed())
+		Post: func(context.Context, NotifyPost) (bool, []contract.MessageFileResult, error) {
+			panic("registration only")
+		}})).To(Succeed())
 	// Each registration error is checked above, so a duplicate cannot be hidden
 	// by the broker's map. Ops includes dynamic progress/stop and inbound specs.
 	return b.Ops()

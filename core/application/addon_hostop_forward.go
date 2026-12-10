@@ -236,10 +236,10 @@ func (r addonRemoteOps) Place(ctx context.Context, owner, chatID string) (hostop
 	return p, err
 }
 
-func (r addonRemoteOps) Post(ctx context.Context, owner string, in hostops.ConversationMessage) (bool, error) {
+func (r addonRemoteOps) Post(ctx context.Context, owner string, in hostops.ConversationMessage) (bool, []contract.MessageFileResult, error) {
 	var q hostOpQueued
 	err := r.call(ctx, hostOpConvPost, owner, hostOpShortTimeout, true, hostOpPost{In: in}, &q)
-	return q.Queued, err
+	return q.Queued, nil, err
 }
 
 // CallTool is DelegatedHost.CallTool.
@@ -488,7 +488,7 @@ func (a *Application) serveAddonHostOp(ctx context.Context, data []byte) hostOpR
 		}
 		if err == nil {
 			var queued bool
-			queued, err = convs.Post(ctx, req.Owner, in.In)
+			queued, _, err = convs.Post(ctx, req.Owner, in.In)
 			out = hostOpQueued{Queued: queued}
 		}
 	case hostOpToolCall:

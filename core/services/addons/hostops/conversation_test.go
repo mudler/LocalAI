@@ -12,6 +12,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -21,6 +22,8 @@ type fakeConversations struct {
 	posts   []ConversationMessage
 	owners  []string
 	postErr error
+	// outcomes is what Post says of the files; nil says nothing.
+	outcomes func([]connectors.OutboundFile) []contract.MessageFileResult
 }
 
 func (f *fakeConversations) Place(_ context.Context, owner, chatID string) (ConversationPlace, error) {
@@ -34,13 +37,17 @@ func (f *fakeConversations) Place(_ context.Context, owner, chatID string) (Conv
 	return p, nil
 }
 
-func (f *fakeConversations) Post(_ context.Context, owner string, in ConversationMessage) (bool, error) {
+func (f *fakeConversations) Post(_ context.Context, owner string, in ConversationMessage) (bool, []contract.MessageFileResult, error) {
 	if f.postErr != nil {
-		return false, f.postErr
+		return false, nil, f.postErr
 	}
 	f.owners = append(f.owners, owner)
 	f.posts = append(f.posts, in)
-	return false, nil
+	var files []contract.MessageFileResult
+	if f.outcomes != nil {
+		files = f.outcomes(in.Files)
+	}
+	return false, files, nil
 }
 
 var _ = Describe("conversation.get and conversation.post", func() {

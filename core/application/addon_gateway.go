@@ -209,6 +209,21 @@ func (a *Application) RegisterAddonEngineDatasets(ds hostops.DatasetStore) error
 	return hostops.RegisterEngineDatasets(a.addonHostOps.Broker, ds)
 }
 
+// addonDataDir is the data directory of an add-on as this process reaches it,
+// "" when no add-on runs here. An add-on in WSL 2 keeps its data in the file
+// system of its distribution; the supervisor knows the path this host reaches.
+func (a *Application) addonDataDir(id string) string {
+	if a.addonHostDataDir != nil {
+		if d := a.addonHostDataDir(id); d != "" {
+			return d
+		}
+	}
+	if a.addonDataRoot == "" {
+		return ""
+	}
+	return filepath.Join(a.addonDataRoot, id)
+}
+
 // RegisterAddonWorkspace registers the workspace operations over the files of
 // the chats. It registers nothing when this process has no host operation
 // channel, no add-on runs here, or the files are off.
@@ -216,20 +231,10 @@ func (a *Application) RegisterAddonWorkspace(f *files.Service) error {
 	if a.addonHostOps == nil || a.addonDataRoot == "" || !f.Available() {
 		return nil
 	}
-	root := a.addonDataRoot
 	return hostops.RegisterWorkspace(a.addonHostOps.Broker, &hostops.WorkspaceHost{
 		Store:     f.Store(),
 		Principal: func(actor contract.Actor) string { return addonWorkspacePrincipal(a.authDB != nil)(actor) },
-		// An add-on in WSL 2 keeps its data in the file system of its
-		// distribution; the supervisor knows the path this host reaches.
-		DataDir: func(id string) string {
-			if a.addonHostDataDir != nil {
-				if d := a.addonHostDataDir(id); d != "" {
-					return d
-				}
-			}
-			return filepath.Join(root, id)
-		},
+		DataDir:   a.addonDataDir,
 		// The chats service is built after the broker: it is looked up at
 		// each call. A chat's call gets the chat's access, so a chat whose
 		// agent has a folder reaches only that folder through an add-on;

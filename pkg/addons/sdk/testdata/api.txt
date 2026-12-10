@@ -174,12 +174,14 @@ contract: field ConversationPostRequest.Conversation string "json:\"conversation
 contract: field ConversationPostRequest.Text string "json:\"text\""
 contract: field ConversationPostRequest.Actions []contract.MessageAction "json:\"actions,omitempty\""
 contract: field ConversationPostRequest.ExpiresInSeconds int "json:\"expiresInSeconds,omitempty\""
+contract: field ConversationPostRequest.Files []contract.MessageFile "json:\"files,omitempty\""
 contract: method (*ConversationPostRequest) Validate() error
 contract: type ConversationPostResult struct
 contract: field ConversationPostResult.Delegation string "json:\"delegation\""
 contract: field ConversationPostResult.Notification string "json:\"notification\""
 contract: field ConversationPostResult.Queued bool "json:\"queued\""
 contract: field ConversationPostResult.Buttons bool "json:\"buttons\""
+contract: field ConversationPostResult.Files []contract.MessageFileResult "json:\"files,omitempty\""
 contract: type ConversationView struct
 contract: field ConversationView.Delegation string "json:\"delegation\""
 contract: field ConversationView.Conversation string "json:\"conversation\""
@@ -195,6 +197,7 @@ contract: field DelegationView.ToolCalls *bool "json:\"toolCalls\""
 contract: field DelegationView.Conversations *bool "json:\"conversations\""
 contract: field DelegationView.Inbox *bool "json:\"inbox\""
 contract: field DelegationView.ChatExport *bool "json:\"chatExport\""
+contract: field DelegationView.MessageFiles *bool "json:\"messageFiles\""
 contract: field DelegationView.Connections []contract.DelegationConnection "json:\"connections\""
 contract: field DelegationView.RunsPerHour int "json:\"runsPerHour,omitempty\""
 contract: field DelegationView.RunsAtOnce int "json:\"runsAtOnce,omitempty\""
@@ -202,6 +205,7 @@ contract: method (DelegationView) ListsAgents() bool
 contract: method (DelegationView) SupportsChatExport() bool
 contract: method (DelegationView) SupportsConversations() bool
 contract: method (DelegationView) SupportsInbox() bool
+contract: method (DelegationView) SupportsMessageFiles() bool
 contract: method (DelegationView) SupportsPurposes() bool
 contract: method (DelegationView) SupportsToolCalls() bool
 contract: type DeliveredEvent struct
@@ -303,6 +307,7 @@ contract: field NotifyRequest.Purpose string "json:\"purpose,omitempty\""
 contract: field NotifyRequest.Text string "json:\"text\""
 contract: field NotifyRequest.Actions []contract.MessageAction "json:\"actions,omitempty\""
 contract: field NotifyRequest.ExpiresInSeconds int "json:\"expiresInSeconds,omitempty\""
+contract: field NotifyRequest.Files []contract.MessageFile "json:\"files,omitempty\""
 contract: method (*NotifyRequest) Validate() error
 contract: type NotifyResult struct
 contract: field NotifyResult.Delegation string "json:\"delegation\""
@@ -311,6 +316,7 @@ contract: field NotifyResult.Queued bool "json:\"queued\""
 contract: field NotifyResult.Buttons bool "json:\"buttons\""
 contract: field NotifyResult.Connections int "json:\"connections,omitempty\""
 contract: field NotifyResult.Inbox bool "json:\"inbox,omitempty\""
+contract: field NotifyResult.Files []contract.MessageFileResult "json:\"files,omitempty\""
 contract: type PreparationHint struct
 contract: field PreparationHint.Kind string "json:\"kind\""
 contract: field PreparationHint.Default string "json:\"default,omitempty\""
@@ -482,6 +488,13 @@ contract: method (Manifest) SubscribesTo(typ string) bool
 contract: type MessageAction struct
 contract: field MessageAction.ID string "json:\"id\""
 contract: field MessageAction.Label string "json:\"label\""
+contract: type MessageFile struct
+contract: field MessageFile.From string "json:\"from\""
+contract: field MessageFile.Name string "json:\"name,omitempty\""
+contract: type MessageFileResult struct
+contract: field MessageFileResult.Name string "json:\"name\""
+contract: field MessageFileResult.State string "json:\"state\""
+contract: field MessageFileResult.Reason string "json:\"reason,omitempty\""
 contract: type ModelSearch struct
 contract: field ModelSearch.Source contract.ModelSearchSource "json:\"source\""
 contract: field ModelSearch.Sorts []string "json:\"sorts,omitempty\""

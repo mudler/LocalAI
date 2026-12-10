@@ -7,6 +7,7 @@ import (
 	"io"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -30,6 +31,87 @@ func (s *Service) OpenBlob(ctx context.Context, sha string) (io.ReadSeekCloser, 
 		return nil, ErrNoVersions
 	}
 	return s.blobs.Open(ctx, sha)
+}
+
+// blobPutter is a blob store that also takes bytes, as the one of the
+// workspace does.
+type blobPutter interface {
+	Put(ctx context.Context, r io.Reader, max int64) (sha string, size int64, err error)
+}
+
+// stagedBlobs counts who in this process still needs a blob that no file may
+// refer to.
+type stagedBlobs struct {
+	// gate keeps a staging apart from a removal: a staging holds it for
+	// reading from the write of the bytes until the hold counts, a removal
+	// holds it alone from its question until the bytes are gone.
+	gate  sync.RWMutex
+	mu    sync.Mutex
+	holds map[string]int
+}
+
+// StageBlob stores the bytes of r and holds them until release. Over max
+// bytes it returns workspace.ErrTooLarge. It gives the bytes no name: no user
+// can read them, and the caller must have proved its right to them.
+func (s *Service) StageBlob(ctx context.Context, r io.Reader, max int64) (sha string, size int64, release func(), err error) {
+	if !s.Available() {
+		return "", 0, nil, fmt.Errorf("%w: %s", ErrUnavailable, s.Unavailable())
+	}
+	p, ok := s.blobs.(blobPutter)
+	if !ok {
+		return "", 0, nil, fmt.Errorf("%w: no blob store", ErrUnavailable)
+	}
+	s.staged.gate.RLock()
+	defer s.staged.gate.RUnlock()
+	if sha, size, err = p.Put(ctx, r, max); err != nil {
+		return "", 0, nil, err
+	}
+	return sha, size, s.hold(sha), nil
+}
+
+// HoldBlob keeps a blob that the caller already holds, for a later use: it
+// stays until every hold is released. The count lives in this process.
+func (s *Service) HoldBlob(sha string) (release func()) {
+	s.staged.gate.RLock()
+	defer s.staged.gate.RUnlock()
+	return s.hold(sha)
+}
+
+func (s *Service) hold(sha string) func() {
+	b := &s.staged
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.holds == nil {
+		b.holds = map[string]int{}
+	}
+	b.holds[sha]++
+	return sync.OnceFunc(func() {
+		b.mu.Lock()
+		b.holds[sha]--
+		last := b.holds[sha] == 0
+		if last {
+			delete(b.holds, sha)
+		}
+		b.mu.Unlock()
+		if r, ok := s.ws.(workspace.BlobReleaser); ok && last {
+			r.ReleaseBlobs([]string{sha})
+		}
+	})
+}
+
+// heldBlobs is the workspace.HeldBlobs of the service.
+func (s *Service) heldBlobs(shas []string) (map[string]bool, func()) {
+	b := &s.staged
+	b.gate.Lock()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := map[string]bool{}
+	for _, sha := range shas {
+		if b.holds[sha] > 0 {
+			out[sha] = true
+		}
+	}
+	return out, b.gate.Unlock
 }
 
 // Option configures a Service.

@@ -136,6 +136,9 @@ type DelegationView struct {
 	// add-on is granted it. A host of FileHandoffFeatureLevel always sends
 	// it; nil says the host is older.
 	ChatExport *bool `json:"chatExport"`
+	// MessageFiles says that the host takes NotifyRequest.Files and
+	// ConversationPostRequest.Files. Sent as ChatExport is.
+	MessageFiles *bool `json:"messageFiles"`
 	// Connections are the connections the person chose for the add-on's
 	// messages, each with the purposes it carries; an empty list of purposes
 	// carries every purpose (a choice made before purposes existed). A host
@@ -166,6 +169,12 @@ func (v DelegationView) SupportsPurposes() bool { return v.Connections != nil }
 // SupportsChatExport reports whether the add-on may call
 // WorkspaceExportChatOp: the host has it and granted it.
 func (v DelegationView) SupportsChatExport() bool { return v.ChatExport != nil && *v.ChatExport }
+
+// SupportsMessageFiles reports whether the host takes the files of a message
+// (FileHandoffFeatureLevel).
+func (v DelegationView) SupportsMessageFiles() bool {
+	return v.MessageFiles != nil && *v.MessageFiles
+}
 
 // SupportsInbox reports whether the host has InboxPostOp.
 func (v DelegationView) SupportsInbox() bool { return v.Inbox != nil }
@@ -259,6 +268,8 @@ type NotifyRequest struct {
 	Text             string          `json:"text"`
 	Actions          []MessageAction `json:"actions,omitempty"`
 	ExpiresInSeconds int             `json:"expiresInSeconds,omitempty"`
+	// Files are sent after the text (FileHandoffFeatureLevel).
+	Files []MessageFile `json:"files,omitempty"`
 }
 
 // NotifyResult is the result of ConnectorNotifyOp. Queued says that the
@@ -272,6 +283,8 @@ type NotifyResult struct {
 	Buttons      bool   `json:"buttons"`
 	Connections  int    `json:"connections,omitempty"`
 	Inbox        bool   `json:"inbox,omitempty"`
+	// Files is one result per file of the request, in the same order.
+	Files []MessageFileResult `json:"files,omitempty"`
 }
 
 // Validate checks a notify request and fills the default expiry.
@@ -284,6 +297,9 @@ func (r *NotifyRequest) Validate() error {
 	}
 	if !notifyText(r.Text) {
 		return fmt.Errorf("text must be 1 to %d characters without control characters", MaxNotifyText)
+	}
+	if err := validateMessageFiles(r.Files); err != nil {
+		return err
 	}
 	if len(r.Actions) > MaxMessageActions {
 		return fmt.Errorf("actions: at most %d", MaxMessageActions)
@@ -750,7 +766,7 @@ type ConversationView struct {
 }
 
 // ConversationPostRequest is the argument object of ConversationPostOp. Text,
-// Actions and ExpiresInSeconds are those of NotifyRequest. Delegation may be
+// Actions, ExpiresInSeconds and Files are those of NotifyRequest. Delegation may be
 // left out during a request of the person.
 type ConversationPostRequest struct {
 	Delegation       string          `json:"delegation,omitempty"`
@@ -758,6 +774,7 @@ type ConversationPostRequest struct {
 	Text             string          `json:"text"`
 	Actions          []MessageAction `json:"actions,omitempty"`
 	ExpiresInSeconds int             `json:"expiresInSeconds,omitempty"`
+	Files            []MessageFile   `json:"files,omitempty"`
 }
 
 // Validate checks the request and fills the default expiry.
@@ -765,7 +782,7 @@ func (r *ConversationPostRequest) Validate() error {
 	if !ValidConversationHandle(r.Conversation) {
 		return errors.New("conversation must be a handle that conversation.get returned")
 	}
-	n := NotifyRequest{Delegation: r.Delegation, Text: r.Text, Actions: r.Actions, ExpiresInSeconds: r.ExpiresInSeconds}
+	n := NotifyRequest{Delegation: r.Delegation, Text: r.Text, Actions: r.Actions, ExpiresInSeconds: r.ExpiresInSeconds, Files: r.Files}
 	if err := n.Validate(); err != nil {
 		return err
 	}
@@ -782,4 +799,6 @@ type ConversationPostResult struct {
 	Notification string `json:"notification"`
 	Queued       bool   `json:"queued"`
 	Buttons      bool   `json:"buttons"`
+	// Files is one result per file of the request, in the same order.
+	Files []MessageFileResult `json:"files,omitempty"`
 }

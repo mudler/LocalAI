@@ -86,11 +86,11 @@ type outbox struct {
 	sent []hostops.NotifyPost
 }
 
-func (o *outbox) post(_ context.Context, p hostops.NotifyPost) (bool, error) {
+func (o *outbox) post(_ context.Context, p hostops.NotifyPost) (bool, []contract.MessageFileResult, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.sent = append(o.sent, p)
-	return false, nil
+	return false, nil, nil
 }
 
 func (o *outbox) all() []hostops.NotifyPost {
@@ -172,11 +172,11 @@ func (c *chatsFake) Place(_ context.Context, owner, chatID string) (hostops.Conv
 	return hostops.ConversationPlace{ChatID: chatID}, nil
 }
 
-func (c *chatsFake) Post(_ context.Context, _ string, in hostops.ConversationMessage) (bool, error) {
+func (c *chatsFake) Post(_ context.Context, _ string, in hostops.ConversationMessage) (bool, []contract.MessageFileResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.posted = append(c.posted, in)
-	return false, nil
+	return false, nil, nil
 }
 
 func (c *chatsFake) all() []hostops.ConversationMessage {
