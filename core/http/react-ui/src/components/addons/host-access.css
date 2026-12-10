@@ -95,6 +95,36 @@
 .ha-who + .ha-list, .ao-confirm .ha-list { margin-top: var(--sp-1); }
 .ha-who ~ .ha-list { margin-top: var(--sp-2); }
 
+
+/* ---- Trusted publishers: one entry each, hairline between ---------------- */
+.ha-page + .ha-pub { margin-top: var(--sp-8); }
+.ha-pub__list { display: flex; flex-direction: column; }
+.ha-pub__entry { display: flex; flex-direction: column; gap: var(--sp-3); padding-block: var(--sp-4); border-top: 1px solid var(--dk-edge); min-width: 0; }
+.ha-pub__list > .ha-pub__entry:first-child { padding-top: 0; border-top: 0; }
+.ha-pub__fields { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-3) var(--sp-6); min-width: 0; }
+.ha-pub__field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
+.ha-pub__field dt { margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--dk-muted); }
+.ha-pub__field dd { margin: 0; min-width: 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--dk-text); overflow-wrap: anywhere; word-break: break-word; }
+.ha-pub__field[data-field="label"] dd { font-size: var(--fs-body); font-weight: var(--font-weight-semibold); }
+.ha-pub__field[data-field="fingerprint"],
+.ha-pub__field[data-field="repositories"] { grid-column: 1 / -1; }
+.ha-pub__field[data-field="fingerprint"] dd,
+.ha-pub__field[data-field="issuer"] dd,
+.ha-pub__field[data-field="identity"] dd,
+.ha-pub__repos { font-family: var(--font-mono); }
+.ha-pub__field[data-field="fingerprint"] dd { word-break: break-all; }
+.ha-pub__repos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.ha-pub__repos li { overflow-wrap: anywhere; word-break: break-all; }
+.ha-pub__acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.ha-pub__ok { margin: 0; font-size: var(--fs-small); color: var(--dk-ok-text); }
+.ha-pub__form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-3) var(--sp-4); min-width: 0; max-width: 46rem; margin: 0; padding: var(--sp-3) 0 0; border: 0; border-top: 1px solid var(--dk-edge); }
+.ha-pub__form > legend { padding: 0; margin-bottom: var(--sp-2); }
+.ha-pub__form .ha-pub__wide, .ha-pub__form > [role="alert"], .ha-pub__form > .ha-pub__fields { grid-column: 1 / -1; }
+.ha-pub__form .dk-input { width: 100%; min-width: 0; font-family: var(--font-mono); }
+.ha-pub__form textarea.dk-input { height: auto; min-height: 6rem; padding-block: var(--sp-2); resize: vertical; }
+.ha-pub__file { max-width: 100%; min-width: 0; font-size: var(--fs-small); color: var(--dk-muted); }
+.ha-pub__file::file-selector-button { margin-right: var(--sp-2); }
+
 /* ---- Phone --------------------------------------------------------------- */
 @media (max-width: 639px) {
   .ha-page { gap: var(--sp-6); }
@@ -106,4 +136,5 @@
   .ha-rule { flex-wrap: wrap; }
   .ha-rule__origin { flex: 1 0 100%; text-align: left; }
   .ha-toggle { align-items: flex-start; }
+  .ha-pub__fields, .ha-pub__form { grid-template-columns: minmax(0, 1fr); }
 }

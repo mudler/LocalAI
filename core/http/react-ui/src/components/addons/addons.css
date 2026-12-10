@@ -105,6 +105,7 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 .ao-table__version,
 .ao-table__source { color: var(--dk-muted); white-space: nowrap; }
 .ao-table__state { min-width: 9rem; }
+.ao-table__state .ao-state { max-width: 16rem; }
 .ao-table__op { margin-top: var(--sp-2); }
 .ao-table .ao-tile__side { justify-content: flex-end; }
 .ao-table .action-menu__trigger { opacity: 1; }
@@ -174,16 +175,26 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 
 /* The state chip of an add-on wraps the shared StatusChip so the chip can be
    named ("State: Running") as one image. */
-.ao-state { display: inline-flex; flex: none; }
-.ao-state .ui-chip { transition: opacity var(--dur-fast) var(--ease-out); }
+.ao-state { display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.ao-state .ui-chip { max-width: 100%; transition: opacity var(--dur-fast) var(--ease-out); }
+.ao-state .ui-chip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A version or tag can be any length (a long tag, a digest). Buttons and
+   chips that carry one stay inside their tile and cut the text with an
+   ellipsis; the full value is in the title and in the details sheet. */
+.ao-clip { max-width: min(100%, 16rem); min-width: 0; }
+.ao-clip > .ui-btn__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The meta line: what it adds, where it came from, the version. */
 .ao-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-3); margin: 2px 0 0; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--dk-muted); }
 .ao-meta__group { display: inline-flex; flex-wrap: wrap; gap: 2px var(--sp-3); }
 .ao-meta__item { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
 .ao-meta .lai-icon { width: 13px; height: 13px; }
+.ao-version, .ao-dev { display: inline-block; min-width: 0; max-width: min(100%, 16rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .ao-version { font-variant-numeric: tabular-nums; }
-.ao-dev { padding: 0 var(--sp-1); border-radius: var(--r-xs); background: var(--dk-inset); color: var(--dk-muted); }
+/* An informational notice, not a warning of harm: the warn wash and edge
+   read in the dark and the light theme alike. */
+.ao-dev { padding: 0 var(--sp-2); border: 1px solid color-mix(in srgb, var(--dk-warn) 38%, transparent); border-radius: var(--r-xs); background: var(--dk-warn-wash); color: var(--dk-warn-text, var(--dk-text)); }
 
 /* ---- Identity tile ---------------------------------------------------------
    The add-on's own icon, or its first letter on a hue from its id. Built-in
@@ -292,7 +303,7 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 .ao-reasons { margin: var(--sp-1) 0 0; padding: 0; list-style: none; }
 .ao-reasons li { font-size: var(--fs-small); }
 .ao-card__note,
-.ao-entry__note { margin: 0; font-size: var(--fs-small); color: var(--dk-muted); }
+.ao-entry__note { margin: 0; font-size: var(--fs-small); color: var(--dk-muted); overflow-wrap: anywhere; }
 .ao-card__note[data-tone="error"],
 .ao-entry__note[data-tone="error"] { color: var(--dk-error-text); }
 .ao-entry__note[data-tone="ok"] { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--dk-ok-text); }
@@ -395,7 +406,9 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 .ao-entry__text { margin: 2px 0 0; font-size: var(--fs-small); line-height: var(--lh-small); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .ao-entry__meta { margin-top: var(--sp-1); }
 .ao-entry__line { display: flex; flex-wrap: wrap; gap: 2px var(--sp-3); }
-.ao-entry__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+.ao-entry__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2);  min-width: 0; max-width: 100%; }
+.ao-entry__acts > [data-testid="entry-upgrade"] { display: inline-flex; min-width: 0; max-width: 100%; }
+.ao-card__foot > * { min-width: 0; }
 .ao-entry__notice { margin-top: var(--sp-2); }
 .ao-entry__upgrade { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
 .ao-disclosure { margin-top: var(--sp-2); font-size: var(--fs-small); }
@@ -597,12 +610,6 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 .ao-op__bar { display: block; flex: 1 1 100%; max-width: 320px; height: 4px; }
 .ao-tile__op { grid-column: 1 / -1; padding: 0 0 var(--sp-3) calc(var(--sp-3) + 40px + var(--sp-3)); }
 .ao-tile__op:empty { display: none; }
-
-.ao-publisher-form, .ao-publisher-form label { display: grid; gap: .5rem; }
-.ao-publisher-form { max-width: 46rem; gap: 1rem; }
-.ao-publisher-details { overflow-wrap: anywhere; }
-.ao-publisher-details dt { font-weight: 600; }
-.ao-publisher-details dd { margin-inline-start: 1rem; }
 
 /* Changes of add-ons that wait for the person (WaitingChanges). */
 .ao-waiting { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--dk-warn); border-radius: var(--r-lg); background: var(--dk-warn-wash); }

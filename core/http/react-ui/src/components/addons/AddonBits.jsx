@@ -48,7 +48,7 @@ export function UpdateChip({ version }) {
   const { t } = useTranslation('addons')
   const text = version ? t('state.updateTo', { version }) : t('state.update-pending')
   return (
-    <span className="ao-state" data-tone="accent" data-state="update-pending" data-testid="update-chip" role="img" aria-label={t('state.label', { state: text })}>
+    <span className="ao-state" data-tone="accent" data-state="update-pending" data-testid="update-chip" role="img" aria-label={t('state.label', { state: text })} title={text}>
       <StatusChip status="update-ready" label={text} quiet />
     </span>
   )
@@ -120,7 +120,7 @@ export function VersionText({ version }) {
   const v = versionLabel(version)
   if (!v.text) return null
   if (v.dev) return <span className="ao-dev" title={v.text}>{t('meta.devBuild')}</span>
-  return <span className="ao-version">{v.text}</span>
+  return <span className="ao-version" title={v.text}>{v.text}</span>
 }
 
 // The warning for an add-on that does not come from the official library.

@@ -121,7 +121,7 @@ export default function BrowseView({ api, adapter, queue }) {
       {updatable && (
         <span data-testid="entry-upgrade">
           {availability.startable
-            ? <Button size="sm" icon="arrow-up" busy={upgrading} disabled={upgrading} onClick={() => upgrade.ask(have)} aria-label={t('updates.upgradeNamed', { name: have.title })} data-testid="update-upgrade-card">{t('card.updateTo', { version: updateView(have.update).version })}</Button>
+            ? <Button size="sm" icon="arrow-up" className="ao-clip" busy={upgrading} disabled={upgrading} onClick={() => upgrade.ask(have)} aria-label={t('updates.upgradeNamed', { name: have.title })} title={t('card.updateTo', { version: updateView(have.update).version })} data-testid="update-upgrade-card">{t('card.updateTo', { version: updateView(have.update).version })}</Button>
             : <AddonUpgradeAction addon={have} pending isAdmin upgrade={upgrade} variant="secondary" working={upgrading} />}
         </span>
       )}
@@ -262,7 +262,7 @@ function DetailsSheet({ entry: e, have, adds, picked, onToggle, controls, onClos
           <dl className="dk-kv ao-kv">
             <dt>{t('preview.id')}</dt><dd className="dk-mono">{e.id}</dd>
             <dt>{t('browse.kindLabel')}</dt><dd data-testid="details-kind">{t(`browse.kind.${e.kind}`, { defaultValue: e.kind })}</dd>
-            <dt>{t('trust.version')}</dt><dd>{e.version}</dd>
+            <dt>{t('trust.version')}</dt><dd className="ao-wrap" data-testid="details-version">{e.version}</dd>
             {e.alias && (<><dt>{t('browse.alias')}</dt><dd className="dk-mono">{e.alias}</dd></>)}
             <dt>{t('trust.library')}</dt><dd>{e.sourceId}</dd>
             {e.channel && (<><dt>{t('trust.channel')}</dt><dd>{e.channel}</dd></>)}
