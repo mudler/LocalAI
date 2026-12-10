@@ -99,6 +99,7 @@ var _ = Describe("Reminder sources", func() {
 		Entry("key", "a?x={key}", "1/2", nil, "a?x=1%2F2", true),
 		Entry("paths", "agenda/{item.res}/day/{item.date}", "k", map[string]string{"item.res": "r1", "item.date": "2026-03-01"}, "agenda/r1/day/2026-03-01", true),
 		Entry("a slash in a value stays in its segment", "a/{p}", "k", map[string]string{"p": "x/y"}, "a/x%2Fy", true),
+		Entry("a value in a query keeps its + and &", "a/{p}?at={at}&q={p}", "k", map[string]string{"p": "R&D", "at": "2026-03-01T09:00:00+01:00"}, "a/R&D?at=2026-03-01T09%3A00%3A00%2B01%3A00&q=R%26D", true),
 		Entry("traversal", "a/{p}", "k", map[string]string{"p": ".."}, "", false),
 		Entry("a current-directory step", "a/{p}", "k", map[string]string{"p": "."}, "", false),
 		Entry("a step made with the text of the link", "a/.{p}/b", "k", map[string]string{"p": "."}, "", false),

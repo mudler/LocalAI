@@ -86,29 +86,37 @@ func validateReminderEvent(d EventDeclaration, c Capabilities) error {
 var linkPlaceholder = regexp.MustCompile(`\{[^{}]*\}`)
 
 // ExpandEventLink replaces {key} (query-escaped, as before) and {dot.path}
-// (path-escaped scalar). ok is false when a path is missing or not a scalar.
+// (a scalar, path-escaped before the first "?" and query-escaped after it,
+// where "+", "&" and "=" have a meaning). ok is false when a path is missing or not a scalar.
 // It is also false when a value is empty or makes a "." or ".." step in the
 // path of the route. lookup reads the scalar at a path and may be nil.
 func ExpandEventLink(link, key string, lookup func(string) (string, bool)) (route string, ok bool) {
 	ok = true
-	route = linkPlaceholder.ReplaceAllStringFunc(link, func(m string) string {
-		name := m[1 : len(m)-1]
-		switch {
-		case name == "key":
-			return url.QueryEscape(key)
-		case !ValidEventPath(name):
-			return m
-		}
-		var v string
-		found := false
-		if lookup != nil {
-			v, found = lookup(name)
-		}
-		if !found || v == "" {
-			ok = false
-		}
-		return url.PathEscape(v)
-	})
+	expand := func(part string, escape func(string) string) string {
+		return linkPlaceholder.ReplaceAllStringFunc(part, func(m string) string {
+			name := m[1 : len(m)-1]
+			switch {
+			case name == "key":
+				return url.QueryEscape(key)
+			case !ValidEventPath(name):
+				return m
+			}
+			var v string
+			found := false
+			if lookup != nil {
+				v, found = lookup(name)
+			}
+			if !found || v == "" {
+				ok = false
+			}
+			return escape(v)
+		})
+	}
+	before, query, hasQuery := strings.Cut(link, "?")
+	route = expand(before, url.PathEscape)
+	if hasQuery {
+		route += "?" + expand(query, url.QueryEscape)
+	}
 	// Escaping leaves dots alone, and a browser would resolve these steps to
 	// a page outside the add-on.
 	path := route

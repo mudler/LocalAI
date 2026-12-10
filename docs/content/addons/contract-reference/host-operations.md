@@ -1385,7 +1385,8 @@ lifecycle, a type of another add-on and a type declared twice.
 
 `{key}` in `link` is the ID of the thing, escaped for a query. Any other
 `{a.dot.path}` is the text, number or yes/no value at that path of the payload,
-escaped for a path, such as `list/{item.folder}?item={key}`. The thing gets no
+escaped for a path before the first `?` of the link and for a query after it,
+such as `list/{item.folder}?item={key}&at={item.due}`. The thing gets no
 link when a path is missing or empty, when its value is an object, a list or
 null, or when a value makes a `.` or `..` step in the route. A host below
 feature level 30 does not fill the paths and leaves them in the link as
