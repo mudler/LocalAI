@@ -4,6 +4,7 @@ package nodes
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -19,6 +20,8 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
+
+const probeName = workerctl.SharedProbePrefix + "0123456789abcdef01234567" + workerctl.MarkerSuffix
 
 // refusingStager refuses the files whose name ends in suffix.
 type refusingStager struct {
@@ -194,7 +197,7 @@ var _ = Describe("Staged models and the storage reclaim of a worker", func() {
 		})
 
 		DescribeTable("finds a probe file below its models directory", func(place func() string, shared bool) {
-			name := workerctl.SharedProbePrefix + "abc"
+			name := probeName
 			write(filepath.Join(place(), name), 0)
 			got, err := answerer(nil).Answer(context.Background(), "n1", workerctl.StagedModelsQuery{Probe: []string{name}})
 			Expect(err).ToNot(HaveOccurred())
@@ -208,6 +211,64 @@ var _ = Describe("Staged models and the storage reclaim of a worker", func() {
 			}, true),
 			Entry("in the directory of the worker only", func() string { return workerDir }, false),
 		)
+	})
+
+	Describe("the answer to one node", func() {
+		It("reports a warm failover target as pinned", func() {
+			a := answerer(nil)
+			a.Pinned = func() []string { return []string{"warm"} }
+			got, err := a.Answer(context.Background(), "n1", workerctl.StagedModelsQuery{Models: []workerctl.StagedModelsEntry{{Model: "warm"}}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.Models["warm"].Pinned).To(BeTrue())
+		})
+
+		It("says that an older worker could share the directory", func() {
+			a := answerer(nil)
+			a.OlderWorkers = func(context.Context, string) (bool, error) { return true, nil }
+			got, err := a.Answer(context.Background(), "n1", workerctl.StagedModelsQuery{})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.OlderWorkers).To(BeTrue())
+		})
+
+		It("tells a node about what was staged to it and nothing else", func() {
+			write(filepath.Join(frontendDir, "mine.bin"), 1)
+			write(filepath.Join(frontendDir, "secret.bin"), 1)
+			a := answerer(nil)
+			a.Staged = func(context.Context, string) (map[string][]string, error) {
+				return map[string][]string{"mine": {"mine.bin"}}, nil
+			}
+			got, err := a.Answer(context.Background(), "n1", workerctl.StagedModelsQuery{Models: []workerctl.StagedModelsEntry{
+				{Model: "mine", Files: []string{"mine.bin", "secret.bin"}},
+				{Model: "other", Files: []string{"secret.bin"}},
+			}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.Models).ToNot(HaveKey("other"))
+			Expect(got.Models["mine"].Restageable).To(Equal([]string{"mine.bin"}))
+		})
+
+		It("looks only for probe files, never for another file of the directory", func() {
+			write(filepath.Join(frontendDir, workerctl.SharedProbePrefix+"../secret"), 0)
+			write(filepath.Join(frontendDir, workerctl.SharedProbePrefix+"secret"), 0)
+			got, err := answerer(nil).Answer(context.Background(), "n1", workerctl.StagedModelsQuery{Probe: []string{workerctl.SharedProbePrefix + "secret"}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.SharedModels).To(BeFalse())
+		})
+
+		It("stops looking when the request is cancelled", func() {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			_, err := answerer(nil).Answer(ctx, "n1", workerctl.StagedModelsQuery{Probe: []string{probeName}})
+			Expect(err).To(MatchError(context.Canceled))
+		})
+
+		It("says it could not look through a directory that is too large", func() {
+			for i := range maxProbeDirs + 1 {
+				Expect(os.Mkdir(filepath.Join(frontendDir, fmt.Sprint(i)), 0o750)).To(Succeed())
+			}
+			got, err := answerer(nil).Answer(context.Background(), "n1", workerctl.StagedModelsQuery{Probe: []string{probeName}})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.ProbeIncomplete).To(BeTrue())
+		})
 	})
 
 	Describe("the router", func() {

@@ -77,7 +77,9 @@ var _ = Describe("SystemPrompt assembler", func() {
 // 1,070 tokens) plus about 10%. Raise it only with a reason in the commit.
 // 4,800 to 4,820: reclaim_storage joined safety rule 1, which must name every
 // mutating tool; the measured size went from 4,784 to 4,803 bytes.
-const compactBudgetBytes = 4820
+// 4,820 to 4,870: set_node_storage_limits and reclaim_node_storage joined the
+// same rule; 4,854 bytes.
+const compactBudgetBytes = 4870
 
 var _ = Describe("admin recipes", func() {
 	skillName := regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)

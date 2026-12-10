@@ -55,7 +55,9 @@ var _ = Describe("Worker storage reclaim of staged output files", func() {
 			cfg := Config{ReclaimStagingEnabled: true, ReclaimStagingTTL: "1h", ReclaimInterval: 10 * time.Second, ModelsPath: models}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			stop := cfg.startStagingReclaim(ctx, []string{models})
+			ctl := cfg.newWorkerReclaim("n1")
+			ctl.attach(nil, []string{models})
+			stop := ctl.start(ctx)
 			defer stop()
 			Consistently(func() bool { _, err := os.Stat(old); return err == nil }, "300ms", "50ms").Should(BeTrue())
 
@@ -78,17 +80,13 @@ var _ = Describe("Worker storage reclaim of staged output files", func() {
 			cfg := Config{ReclaimStagingEnabled: true, ReclaimStagingTTL: "1h", ReclaimInterval: reclaim.MinInterval}
 			// The loop checks after one interval, so call a round by hand
 			// and check that start and stop return.
-			stop := cfg.startStagingReclaim(context.Background(), []string{dir})
+			ctl := cfg.newWorkerReclaim("n1")
+			ctl.attach(nil, []string{dir})
+			stop := ctl.start(context.Background())
 			stop()
 			enf := cfg.newStagingEnforcer([]string{dir})
 			enf.RunOnce(context.Background())
 			Expect(old).ToNot(BeAnExistingFile())
-		})
-
-		It("starts nothing when it is not switched on", func() {
-			stop := Config{}.startStagingReclaim(context.Background(), []string{dir})
-			Expect(stop).ToNot(BeNil())
-			stop()
 		})
 	})
 

@@ -21,7 +21,7 @@ type recordingTracker struct {
 
 func (t *recordingTracker) Touch(model, _ string) { t.events = append(t.events, "touch "+model) }
 
-func (t *recordingTracker) Receive(_ context.Context, model, _ string, incoming int64) (func(bool), error) {
+func (t *recordingTracker) Receive(_ context.Context, model, _ string, incoming, _ int64) (func(bool), error) {
 	if t.refuse != nil {
 		return nil, t.refuse
 	}
@@ -44,9 +44,9 @@ var _ = Describe("Worker storage reclaim of staged models", func() {
 		return cfg
 	}
 
-	It("is off by default and takes the defaults of the models category", func() {
+	It("is on by default and takes the defaults of the models category", func() {
 		cfg := parse()
-		Expect(cfg.ReclaimModelsEnabled).To(BeFalse())
+		Expect(cfg.ReclaimModelsEnabled).To(BeTrue())
 		_, limits, err := cfg.modelsReclaimSettings().Resolve(reclaim.CategoryModels)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(limits).To(Equal(reclaim.Limits{MinFree: reclaim.MinFree{Percent: 10}}))
@@ -57,6 +57,15 @@ var _ = Describe("Worker storage reclaim of staged models", func() {
 			"--reclaim-models-ttl=7d", "--reclaim-models-policy=lru")
 		Expect(cfg.modelsReclaimSettings()).To(Equal(reclaim.Settings{Enabled: true, MaxSize: "10GB", MinFree: "15%", TTL: "7d", Policy: "lru"}))
 		Expect(cfg.validateReclaim()).To(Succeed())
+	})
+
+	It("is switched off by the flag", func() {
+		Expect(parse("--reclaim-models-enabled=false").ReclaimModelsEnabled).To(BeFalse())
+	})
+
+	It("is switched off by the environment", func() {
+		GinkgoT().Setenv("LOCALAI_RECLAIM_MODELS_ENABLED", "false")
+		Expect(parse().ReclaimModelsEnabled).To(BeFalse())
 	})
 
 	It("reads the environment variables", func() {

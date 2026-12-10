@@ -221,6 +221,18 @@ func SubjectNodePromptCacheUsage(nodeID string) string {
 	return subjectNodePrefix + sanitizeSubjectToken(nodeID) + ".promptcache.usage"
 }
 
+// SubjectNodeReclaimStatus asks a worker node for its storage reclaim state
+// (workerctl.ReclaimStatusRequest). Request-reply.
+func SubjectNodeReclaimStatus(nodeID string) string {
+	return subjectNodePrefix + sanitizeSubjectToken(nodeID) + ".reclaim.status"
+}
+
+// SubjectNodeReclaimRun asks a worker node to plan or run its storage reclaim
+// (workerctl.ReclaimRunRequest). Request-reply.
+func SubjectNodeReclaimRun(nodeID string) string {
+	return subjectNodePrefix + sanitizeSubjectToken(nodeID) + ".reclaim.run"
+}
+
 // SubjectNodeModelDelete tells a worker node to delete model files from disk.
 // Uses NATS request-reply.
 func SubjectNodeModelDelete(nodeID string) string {

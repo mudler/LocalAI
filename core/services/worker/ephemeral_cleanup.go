@@ -179,16 +179,25 @@ const defaultOutputTempTTL = 6 * time.Hour
 // whose name nodes.IsOutputTempName accepts, so staged model files and other
 // content in the same directory are never touched.
 func StartOutputTempCleanup(ctx context.Context, dirs []string, ttl, interval time.Duration) {
+	startOutputTempCleanup(ctx, dirs, func() time.Duration { return ttl }, interval)
+}
+
+// startOutputTempCleanup is StartOutputTempCleanup with a time to live that
+// may change while it runs. A value of 0 or less is the default.
+func startOutputTempCleanup(ctx context.Context, dirs []string, ttlNow func() time.Duration, interval time.Duration) {
 	if len(dirs) == 0 {
 		return
 	}
-	if ttl <= 0 {
-		ttl = defaultOutputTempTTL
+	ttl := func() time.Duration {
+		if t := ttlNow(); t > 0 {
+			return t
+		}
+		return defaultOutputTempTTL
 	}
 	if interval <= 0 {
 		interval = defaultEphemeralStagingSweep
 	}
-	CleanOutputTemps(dirs, ttl)
+	CleanOutputTemps(dirs, ttl())
 	go func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
@@ -197,11 +206,11 @@ func StartOutputTempCleanup(ctx context.Context, dirs []string, ttl, interval ti
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				CleanOutputTemps(dirs, ttl)
+				CleanOutputTemps(dirs, ttl())
 			}
 		}
 	}()
-	xlog.Info("Output file cleanup started", "dirs", dirs, "ttl", ttl, "interval", interval)
+	xlog.Info("Output file cleanup started", "dirs", dirs, "ttl", ttl(), "interval", interval)
 }
 
 // CleanOutputTemps removes the output files older than ttl from dirs.

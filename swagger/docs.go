@@ -19987,6 +19987,23 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/nodes/summary": {
+            "get": {
+                "description": "Returns the sum of the tokens per second and of the power draw of the healthy nodes, how many nodes reported power, and how many nodes were counted. A total is left out when no node reports it. Admin only.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the cluster totals of the node telemetry",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosttelemetry.Summary"
+                        }
+                    }
+                }
+            }
+        },
         "/api/nodes/{id}/drain": {
             "post": {
                 "tags": [
@@ -20037,6 +20054,53 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/history": {
+            "get": {
+                "description": "Returns the last points of tokens per second, power draw, GPU utilisation and VRAM use of one node, oldest first. A point is kept every 30 seconds, for one hour at most. The frontend keeps them in memory: they are empty after a restart and are not shared between frontends. A value that was not known at that time is null. Admin only.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the telemetry history of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "default": "1h",
+                        "description": "How far back to read, as a duration such as 15m or 1h. A longer window is clamped to 1h.",
+                        "name": "window",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosttelemetry.History"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid window",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "node not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -20230,6 +20294,211 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "node not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/reclaim": {
+            "get": {
+                "description": "Effective settings and their source, availability, disk usage, staged models and recent deletions of one worker. An older or unreachable worker answers 200 with supported or reachable false.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Storage reclaim of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/nodes.NodeStorageView"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/reclaim/run": {
+            "post": {
+                "description": "dry_run defaults to true. A real run deletes the least recently used items of one category of one worker.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Preview or run the storage reclaim of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Category and dry_run",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.NodeStorageRunRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/nodes.NodeStorageRunView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "507": {
+                        "description": "Insufficient Storage",
+                        "schema": {
+                            "$ref": "#/definitions/localai.StorageLimitError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/reclaim/settings": {
+            "put": {
+                "description": "Overrides the flags of one worker without a restart. The override is stored in the cluster and survives restarts.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Set the storage reclaim override of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Settings per category",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.NodeStorageSettingsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/nodes.NodeStorageView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Clear the storage reclaim override of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "models or staging; empty clears both",
+                        "name": "category",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/nodes.NodeStorageView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -23510,6 +23779,39 @@ const docTemplate = `{
                         "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/resources/history": {
+            "get": {
+                "description": "Returns the last points of tokens per second, power draw, GPU utilisation and VRAM use of the machine that runs this server, oldest first. A point is kept every 30 seconds, for one hour at most, in memory. A value that was not known at that time is null. Admin only.",
+                "tags": [
+                    "Monitoring"
+                ],
+                "summary": "Read the telemetry history of this machine",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "default": "1h",
+                        "description": "How far back to read, as a duration such as 15m or 1h. A longer window is clamped to 1h.",
+                        "name": "window",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosttelemetry.History"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid window",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
                         }
                     }
                 }
@@ -32346,6 +32648,13 @@ const docTemplate = `{
                 "upgrade": {
                     "description": "Upgrade is true if the operation re-installs a backend to move it to a\nnewer build. Without it an upgrade reads as an install: the UI needs the\ndifference for its wording and for what Retry has to call.",
                     "type": "boolean"
+                },
+                "warnings": {
+                    "description": "Warnings are notes the operation raised without failing: today, what the\nGGUF malware scan found in a downloaded file. They stay on the status\n(and on the history record) so the UI can show them next to the outcome.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -33967,6 +34276,59 @@ const docTemplate = `{
                 }
             }
         },
+        "hosttelemetry.History": {
+            "type": "object",
+            "properties": {
+                "interval_seconds": {
+                    "type": "integer"
+                },
+                "points": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hosttelemetry.Point"
+                    }
+                }
+            }
+        },
+        "hosttelemetry.Point": {
+            "type": "object",
+            "properties": {
+                "gpu_utilization_percent": {
+                    "type": "number"
+                },
+                "power_watts": {
+                    "type": "number"
+                },
+                "tokens_per_second": {
+                    "type": "number"
+                },
+                "ts": {
+                    "type": "string"
+                },
+                "vram_used_percent": {
+                    "type": "number"
+                }
+            }
+        },
+        "hosttelemetry.Summary": {
+            "type": "object",
+            "properties": {
+                "nodes": {
+                    "description": "Nodes is how many nodes the totals were asked for.",
+                    "type": "integer"
+                },
+                "power_reporting_nodes": {
+                    "description": "PowerReportingNodes is how many nodes gave a power reading, so a total\nthat misses some nodes can be told from a complete one.",
+                    "type": "integer"
+                },
+                "total_power_watts": {
+                    "type": "number"
+                },
+                "total_tokens_per_second": {
+                    "type": "number"
+                }
+            }
+        },
         "library.Info": {
             "type": "object",
             "properties": {
@@ -34718,6 +35080,30 @@ const docTemplate = `{
             "properties": {
                 "origin": {
                     "type": "string"
+                }
+            }
+        },
+        "localai.NodeStorageRunRequest": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "description": "Category is models or staging.",
+                    "type": "string"
+                },
+                "dry_run": {
+                    "description": "DryRun defaults to true: nothing is deleted unless it is false.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "localai.NodeStorageSettingsRequest": {
+            "type": "object",
+            "properties": {
+                "models": {
+                    "$ref": "#/definitions/workerctl.ReclaimLimits"
+                },
+                "staging": {
+                    "$ref": "#/definitions/workerctl.ReclaimLimits"
                 }
             }
         },
@@ -36136,8 +36522,83 @@ const docTemplate = `{
                     "description": "staging, loading, loaded, unloading, idle",
                     "type": "string"
                 },
+                "tokens_per_second": {
+                    "description": "TokensPerSecond is the generation rate of the model on this node over\nthe last 10 s. It is not stored. Absent when the model did not generate.",
+                    "type": "number"
+                },
                 "updated_at": {
                     "type": "string"
+                }
+            }
+        },
+        "nodes.NodeStorageRunView": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "plan": {
+                    "$ref": "#/definitions/reclaim.PlanView"
+                },
+                "reachable": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "description": "Reason is as in NodeStorageView, or says why the category deletes\nnothing: disabled, shared_directory, older_workers, unverified,\nfrontend_unreachable or overlapping_directories.",
+                    "type": "string"
+                },
+                "supported": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "nodes.NodeStorageView": {
+            "type": "object",
+            "properties": {
+                "categories": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/workerctl.ReclaimCategoryState"
+                    }
+                },
+                "message": {
+                    "type": "string"
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "override": {
+                    "description": "Override is what an admin set. OverrideApplied is true when the worker\nruns this revision.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/workerctl.ReclaimOverride"
+                        }
+                    ]
+                },
+                "override_applied": {
+                    "type": "boolean"
+                },
+                "reachable": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "recent_events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.EventView"
+                    }
+                },
+                "supported": {
+                    "description": "Supported is false for a node that has no storage reclaim to control,\nsuch as a worker of an older version. Reachable is false when a\nsupported worker did not answer. Reason is empty when both are true,\nelse older_worker, not_a_backend_node, pending or unreachable.",
+                    "type": "boolean"
                 }
             }
         },
@@ -55126,6 +55587,10 @@ const docTemplate = `{
                 "size_vram": {
                     "description": "SizeVRAM is DRM-accounted resident device memory in bytes. Nil means\nthe backend process tree has no complete supported reading.",
                     "type": "integer"
+                },
+                "tokens_per_second": {
+                    "description": "TokensPerSecond is the generation rate of the model on this machine\nover the last 10 s. Absent when the model did not generate.",
+                    "type": "number"
                 }
             }
         },
@@ -56627,6 +57092,152 @@ const docTemplate = `{
                 },
                 "vramDisplay": {
                     "type": "string"
+                }
+            }
+        },
+        "workerctl.ReclaimBool": {
+            "type": "object",
+            "properties": {
+                "source": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "workerctl.ReclaimCategoryState": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available: the category is on and may delete now.",
+                    "type": "boolean"
+                },
+                "category": {
+                    "type": "string"
+                },
+                "disk_free_bytes": {
+                    "type": "integer"
+                },
+                "disk_total_bytes": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "item_count": {
+                    "type": "integer"
+                },
+                "limits": {
+                    "$ref": "#/definitions/reclaim.LimitsView"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "models": {
+                    "description": "Models lists the staged models, least recently used first, up to\nreclaim.MaxListedItems. Only the models category has them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/workerctl.StagedModelInfo"
+                    }
+                },
+                "models_total": {
+                    "type": "integer"
+                },
+                "protected_count": {
+                    "type": "integer"
+                },
+                "settings": {
+                    "$ref": "#/definitions/workerctl.ReclaimSettingsView"
+                },
+                "unavailable_reason": {
+                    "description": "Reason is empty when available, else disabled, shared_directory,\nolder_workers, unverified, frontend_unreachable or\noverlapping_directories. Message says it in words.",
+                    "type": "string"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "workerctl.ReclaimLimits": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "max_size": {
+                    "type": "string"
+                },
+                "min_free": {
+                    "type": "string"
+                },
+                "ttl": {
+                    "type": "string"
+                }
+            }
+        },
+        "workerctl.ReclaimOverride": {
+            "type": "object",
+            "properties": {
+                "models": {
+                    "$ref": "#/definitions/workerctl.ReclaimLimits"
+                },
+                "revision": {
+                    "description": "Revision grows with every change, also with a clear. A worker ignores a\nrevision older than the one it runs.",
+                    "type": "integer"
+                },
+                "staging": {
+                    "$ref": "#/definitions/workerctl.ReclaimLimits"
+                }
+            }
+        },
+        "workerctl.ReclaimSettingsView": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "$ref": "#/definitions/workerctl.ReclaimBool"
+                },
+                "max_size": {
+                    "$ref": "#/definitions/workerctl.ReclaimValue"
+                },
+                "min_free": {
+                    "$ref": "#/definitions/workerctl.ReclaimValue"
+                },
+                "ttl": {
+                    "$ref": "#/definitions/workerctl.ReclaimValue"
+                }
+            }
+        },
+        "workerctl.ReclaimValue": {
+            "type": "object",
+            "properties": {
+                "source": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "workerctl.StagedModelInfo": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "last_used": {
+                    "type": "string"
+                },
+                "protected_reason": {
+                    "description": "Protected says why the model is kept now. Empty: it may be deleted.",
+                    "type": "string"
+                },
+                "reclaimable_bytes": {
+                    "type": "integer"
+                },
+                "size_bytes": {
+                    "description": "SizeBytes is what the model holds on disk, ReclaimableBytes what a\ndelete would free.",
+                    "type": "integer"
                 }
             }
         }

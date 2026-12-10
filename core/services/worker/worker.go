@@ -225,9 +225,8 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	// With storage reclaim of the staging category on, the sweep takes the
 	// time to live of that category, so the two agree.
 	outputDirs := []string{stagingDir, outputTempDir(cacheDir)}
-	StartOutputTempCleanup(shutdownCtx, outputDirs, cfg.outputSweepTTL(), 0)
-	stopReclaim := cfg.startStagingReclaim(shutdownCtx, outputDirs)
-	defer stopReclaim()
+	reclaimControl := cfg.newWorkerReclaim(nodeID)
+	startOutputTempCleanup(shutdownCtx, outputDirs, reclaimControl.sweepTTL, 0)
 	// The readiness gate is created here but only armed once the routes are held
 	// and the backend supervisor exists, below, because the gate probes both.
 	// Until then /readyz reports ready, which is correct: reaching this line
@@ -239,9 +238,9 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	// then every model counts as running.
 	var running atomic.Pointer[backendSupervisor]
 	stagedModels, err := cfg.newStagedModels(nodeID,
-		func(ctx context.Context, q workerctl.StagedModelsQuery) (*workerctl.StagedModelsAnswer, error) {
+		reclaimControl.applying(func(ctx context.Context, q workerctl.StagedModelsQuery) (*workerctl.StagedModelsAnswer, error) {
 			return regClient.StagedModels(ctx, nodeID, q)
-		},
+		}),
 		func(model string) bool {
 			s := running.Load()
 			return s == nil || s.holdsModel(model)
@@ -249,6 +248,9 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	if err != nil {
 		return fmt.Errorf("initializing the record of staged models: %w", err)
 	}
+	reclaimControl.attach(stagedModels, outputDirs)
+	stopReclaim := reclaimControl.start(shutdownCtx)
+	defer stopReclaim()
 	// The control verbs are served over HTTP on this server when the worker holds
 	// a tunnel, because the tunnel reaches it with the http stream tag. The
 	// control plane is a slot on the server, empty until the tunnel is attached.
@@ -297,8 +299,6 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	}
 
 	running.Store(supervisor)
-	stopStagedModels := stagedModels.Start(shutdownCtx)
-	defer stopStagedModels()
 
 	// registerVerbs claims every verb of the worker on a control server: the
 	// NATS one, or the HTTP one behind the tunnel. It is called for each route
@@ -320,9 +320,8 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 		},
 		Body: func() map[string]any {
 			body := cfg.heartbeatBody()
-			if cfg.ReclaimModelsEnabled {
-				body["reclaimable_disk"] = stagedModels.Reclaimable()
-			}
+			// Also when 0: an override can switch the category off.
+			body["reclaimable_disk"] = stagedModels.Reclaimable()
 			return body
 		},
 		Interval: heartbeatInterval,
@@ -370,6 +369,9 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 		}
 		if err := registerPromptCacheVerbs(control, promptCache); err != nil {
 			return fmt.Errorf("serving the prompt cache verbs: %w", err)
+		}
+		if err := registerReclaimVerbs(control, reclaimControl); err != nil {
+			return fmt.Errorf("serving the storage reclaim verbs: %w", err)
 		}
 		// Serve the file staging verbs only when S3 is configured
 		if cfg.StorageURL != "" {

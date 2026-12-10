@@ -130,6 +130,10 @@ func routeNodeLimits(id string) string {
 	return "/api/nodes/" + url.PathEscape(id) + "/limits"
 }
 
+func routeNodeReclaim(id string) string {
+	return "/api/nodes/" + url.PathEscape(id) + "/reclaim"
+}
+
 func routeNodeVRAMBudget(id string) string {
 	return "/api/nodes/" + url.PathEscape(id) + "/vram-budget"
 }

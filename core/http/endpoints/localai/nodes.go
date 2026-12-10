@@ -135,7 +135,10 @@ type RegisterNodeRequest struct {
 	// total_disk == 0 as "unknown" and leaves such a node in rotation.
 	TotalDisk     uint64 `json:"total_disk,omitempty"`
 	AvailableDisk uint64 `json:"available_disk,omitempty"`
-	GPUVendor     string `json:"gpu_vendor,omitempty"`
+	// ReclaimProtocol is sent by a worker that writes presence files and
+	// serves the storage reclaim verbs.
+	ReclaimProtocol int    `json:"reclaim_protocol,omitempty"`
+	GPUVendor       string `json:"gpu_vendor,omitempty"`
 	// GPUComputeCapability is the worker GPU's compute capability ("major.minor",
 	// e.g. "12.1" for GB10). Used by the router for per-arch option tuning.
 	GPUComputeCapability string `json:"gpu_compute_capability,omitempty"`
@@ -215,6 +218,7 @@ type registerOptions struct {
 	workers WorkerPeers
 	split   SplitNodes
 	staged  StagedModels
+	storage NodeStorage
 	routes  NodeRouteStates
 	// joins and joinLimiter are the join tokens and the throttle of the callers
 	// that present a token that is not valid.
@@ -480,6 +484,7 @@ func RegisterNodeEndpoint(registry *nodes.NodeRegistry, expectedToken string, au
 			CPULoad1:             req.CPULoad1,
 			TotalDisk:            req.TotalDisk,
 			AvailableDisk:        req.AvailableDisk,
+			ReclaimProtocol:      req.ReclaimProtocol,
 			GPUVendor:            req.GPUVendor,
 			GPUComputeCapability: req.GPUComputeCapability,
 			Capability:           req.Capability,
@@ -963,6 +968,11 @@ func HeartbeatEndpoint(registry *nodes.NodeRegistry, _ ...RegisterOption) echo.H
 		if report, ok := update.RouteReport(); ok {
 			if err := registry.SetRouteReport(ctx, id, report); err != nil {
 				xlog.Warn("Failed to store the route report of a node", "id", id, "error", err)
+			}
+		}
+		if update.ReclaimProtocol > 0 {
+			if err := registry.SetReclaimProtocol(ctx, id, update.ReclaimProtocol); err != nil {
+				xlog.Warn("Failed to record the reclaim protocol of a node", "id", id, "error", err)
 			}
 		}
 		reply := map[string]any{"message": "heartbeat received"}

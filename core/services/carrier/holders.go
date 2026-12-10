@@ -418,3 +418,36 @@ func (h *Commands) PromptCacheUsage(ctx context.Context, nodeID string, timeout 
 		return p.PromptCacheUsage(ctx, nodeID, timeout)
 	})
 }
+
+var _ nodes.ReclaimControl = (*Commands)(nil)
+
+// reclaimOf returns the storage reclaim verbs of a route, or a not-started
+// error that moves the call to the next route of the node.
+func reclaimOf(r *WorkerRoute) (nodes.ReclaimControl, error) {
+	if p, ok := r.Commands.(nodes.ReclaimControl); ok {
+		return p, nil
+	}
+	return nil, fmt.Errorf("%w: the %s route does not send the reclaim verbs", nodes.ErrNoRoute, r.Kind)
+}
+
+// ReclaimStatus sends reclaim.status on the routes of the node.
+func (h *Commands) ReclaimStatus(ctx context.Context, nodeID string, req workerctl.ReclaimStatusRequest, timeout time.Duration) (*workerctl.ReclaimStatusReply, error) {
+	return call(ctx, h.t, nodeID, func(r *WorkerRoute) (*workerctl.ReclaimStatusReply, error) {
+		p, err := reclaimOf(r)
+		if err != nil {
+			return nil, err
+		}
+		return p.ReclaimStatus(ctx, nodeID, req, timeout)
+	})
+}
+
+// ReclaimRun sends reclaim.run on the routes of the node.
+func (h *Commands) ReclaimRun(ctx context.Context, nodeID string, req workerctl.ReclaimRunRequest, timeout time.Duration) (*workerctl.ReclaimRunReply, error) {
+	return call(ctx, h.t, nodeID, func(r *WorkerRoute) (*workerctl.ReclaimRunReply, error) {
+		p, err := reclaimOf(r)
+		if err != nil {
+			return nil, err
+		}
+		return p.ReclaimRun(ctx, nodeID, req, timeout)
+	})
+}

@@ -141,6 +141,10 @@ type Client struct {
 	// with a clear error.
 	Reclaim reclaim.Reclaimer
 
+	// NodeStorage backs the storage tools of worker nodes; nil outside
+	// distributed mode.
+	NodeStorage *nodes.WorkerStorage
+
 	// RouterCorpus + the two factories back the corpus tools
 	// (seed_router_corpus / get_router_corpus_stats /
 	// clear_router_corpus). nil RouterCorpus makes them return an
@@ -2411,4 +2415,41 @@ func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun boo
 		return nil, err
 	}
 	return &view, nil
+}
+
+func (c *Client) nodeStorage() (*nodes.WorkerStorage, error) {
+	if c.NodeStorage == nil {
+		return nil, fmt.Errorf("worker storage needs distributed mode")
+	}
+	return c.NodeStorage, nil
+}
+
+// NodeStorageStatus reports the storage reclaim of one worker node.
+func (c *Client) NodeStorageStatus(ctx context.Context, nodeID string) (*localaitools.NodeStorage, error) {
+	s, err := c.nodeStorage()
+	if err != nil {
+		return nil, err
+	}
+	return s.Status(ctx, nodeID)
+}
+
+// SetNodeStorageLimits sets or clears the override of a worker node.
+func (c *Client) SetNodeStorageLimits(ctx context.Context, req localaitools.SetNodeStorageLimitsRequest) (*localaitools.NodeStorage, error) {
+	s, err := c.nodeStorage()
+	if err != nil {
+		return nil, err
+	}
+	if req.Reset {
+		return s.ClearSettings(ctx, req.NodeID, req.Category)
+	}
+	return s.SetSettings(ctx, req.NodeID, req.Models, req.Staging)
+}
+
+// ReclaimNodeStorage plans or runs a reclaim on a worker node.
+func (c *Client) ReclaimNodeStorage(ctx context.Context, nodeID, category string, dryRun bool) (*localaitools.NodeStoragePlan, error) {
+	s, err := c.nodeStorage()
+	if err != nil {
+		return nil, err
+	}
+	return s.Run(ctx, nodeID, category, dryRun)
 }

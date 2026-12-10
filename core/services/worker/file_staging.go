@@ -158,7 +158,7 @@ func (v *fileStagingVerbs) ensureStaged(ctx context.Context, req workerctl.FileE
 		if err != nil {
 			return "", fmt.Errorf("reading size for %s: %w", req.Key, err)
 		}
-		done, err := v.staged.Receive(ctx, req.Model, cachePath, meta.Size)
+		done, err := v.staged.Receive(ctx, req.Model, cachePath, meta.Size, req.ModelBytes)
 		if err != nil {
 			return "", err
 		}

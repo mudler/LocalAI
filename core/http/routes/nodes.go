@@ -146,6 +146,13 @@ func RegisterNodeAdminRoutes(e *echo.Echo, registry *nodes.NodeRegistry, unloade
 	admin.PUT("/:id/limits", localai.SetNodeLimitsEndpoint(registry))
 	admin.DELETE("/:id/limits", localai.ResetNodeLimitsEndpoint(registry))
 
+	// Storage reclaim of one worker: what it holds, what an admin overrides,
+	// and a preview or a run.
+	admin.GET("/:id/reclaim", localai.GetNodeStorageEndpoint(options...))
+	admin.PUT("/:id/reclaim/settings", localai.SetNodeStorageSettingsEndpoint(options...))
+	admin.DELETE("/:id/reclaim/settings", localai.ClearNodeStorageSettingsEndpoint(options...))
+	admin.POST("/:id/reclaim/run", localai.RunNodeStorageEndpoint(options...))
+
 	// WebSocket proxy for real-time log streaming from workers
 	e.GET("/ws/nodes/:id/backend-logs/:modelId", localai.NodeBackendLogsWSEndpoint(registry, registrationToken, workerHTTPDial), readyMw, adminMw)
 }

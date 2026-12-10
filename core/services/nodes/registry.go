@@ -101,6 +101,12 @@ type BackendNode struct {
 	// category off.
 	ReclaimableDisk uint64 `gorm:"column:reclaimable_disk;default:0" json:"reclaimable_disk,omitempty"`
 	GPUVendor       string `gorm:"column:gpu_vendor;size:32" json:"gpu_vendor"` // nvidia, amd, intel, vulkan, unknown
+	// ReclaimProtocol is workerctl.ReclaimProtocol of a worker that writes
+	// presence files and serves the reclaim verbs; 0 for an older one.
+	ReclaimProtocol int `gorm:"column:reclaim_protocol;default:0" json:"reclaim_protocol,omitempty"`
+	// ReclaimOverride is the storage reclaim override of an admin, as JSON.
+	// A registration keeps it.
+	ReclaimOverride string `gorm:"column:reclaim_override;type:text" json:"-"`
 	// GPUComputeCapability is the worker GPU's compute capability as
 	// "major.minor" (e.g. "12.1" for GB10 / DGX Spark). Reported by the worker
 	// on registration; used by the router to pick per-arch options (e.g. a
@@ -782,7 +788,7 @@ func NewNodeRegistry(db *gorm.DB) (*NodeRegistry, error) {
 		if err := prepareLoadJobKeyMigration(db); err != nil {
 			return err
 		}
-		if err := db.AutoMigrate(&BackendNode{}, &NodeModel{}, &NodeLabel{}, &ModelSchedulingConfig{}, &PendingBackendOp{}, &ModelLoadInfo{}, &ModelLoadJob{}, &ModelConfigState{}, &NodeSplitReport{}); err != nil {
+		if err := db.AutoMigrate(&BackendNode{}, &NodeModel{}, &NodeLabel{}, &ModelSchedulingConfig{}, &PendingBackendOp{}, &ModelLoadInfo{}, &ModelLoadJob{}, &ModelConfigState{}, &NodeSplitReport{}, &NodeStagedModel{}); err != nil {
 			return err
 		}
 		if err := migrateLoadJobKey(db); err != nil {
@@ -1020,6 +1026,9 @@ func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoAppr
 				ColTotalDisk:       node.TotalDisk,
 				ColAvailableDisk:   node.AvailableDisk,
 				ColReclaimableDisk: node.ReclaimableDisk,
+				// Also when 0: a worker that went back to an older version
+				// must not keep the claim of the newer one.
+				"reclaim_protocol": node.ReclaimProtocol,
 			}).Error; err != nil {
 			return fmt.Errorf("recording disk capacity for node %s: %w", node.Name, err)
 		}
@@ -1316,6 +1325,9 @@ func (r *NodeRegistry) Deregister(ctx context.Context, nodeID string) error {
 		if err := tx.Where("node_id = ?", nodeID).Delete(&NodeSplitReport{}).Error; err != nil {
 			return fmt.Errorf("deleting the split report of node %s: %w", nodeID, err)
 		}
+		if err := tx.Where("node_id = ?", nodeID).Delete(&NodeStagedModel{}).Error; err != nil {
+			return fmt.Errorf("deleting the staged models of node %s: %w", nodeID, err)
+		}
 		// Clean up auto-provisioned auth user (cascades to API keys via FK)
 		if node.AuthUserID != "" {
 			if err := tx.Exec("DELETE FROM users WHERE id = ?", node.AuthUserID).Error; err != nil {
@@ -1488,6 +1500,7 @@ type HeartbeatUpdate struct {
 	// reporting a zero the scheduler would act on.
 	AvailableDisk   *uint64  `json:"available_disk,omitempty"`
 	ReclaimableDisk *uint64  `json:"reclaimable_disk,omitempty"`
+	ReclaimProtocol int      `json:"reclaim_protocol,omitempty"`
 	TotalDisk       *uint64  `json:"total_disk,omitempty"`
 	GPUVendor       string   `json:"gpu_vendor,omitempty"`
 	CPUUsagePercent *float64 `json:"cpu_usage_percent,omitempty"`

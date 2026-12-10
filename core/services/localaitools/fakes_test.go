@@ -746,3 +746,18 @@ func (f *fakeClient) SetUserAddons(_ context.Context, req SetUserAddonsRequest) 
 	f.record("SetUserAddons", req)
 	return &SetUserAddonsResult{UserID: req.UserID}, nil
 }
+
+func (f *fakeClient) NodeStorageStatus(_ context.Context, nodeID string) (*NodeStorage, error) {
+	f.record("NodeStorageStatus", nodeID)
+	return &NodeStorage{NodeID: nodeID}, nil
+}
+
+func (f *fakeClient) SetNodeStorageLimits(_ context.Context, req SetNodeStorageLimitsRequest) (*NodeStorage, error) {
+	f.record("SetNodeStorageLimits", req)
+	return &NodeStorage{NodeID: req.NodeID}, nil
+}
+
+func (f *fakeClient) ReclaimNodeStorage(_ context.Context, nodeID, category string, dryRun bool) (*NodeStoragePlan, error) {
+	f.record("ReclaimNodeStorage", []any{nodeID, category, dryRun})
+	return &NodeStoragePlan{NodeID: nodeID}, nil
+}

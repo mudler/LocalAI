@@ -411,7 +411,7 @@ func (h *HTTPFileStager) resumeOffset(ctx context.Context, client *http.Client, 
 	if err != nil {
 		return 0
 	}
-	setStagingHeader(req, stagingModel(ctx))
+	setStagingHeader(req, ctx)
 	if h.token != "" {
 		req.Header.Set("Authorization", "Bearer "+h.token)
 	}
@@ -488,8 +488,8 @@ func (h *HTTPFileStager) doUpload(ctx, outerCtx context.Context, client *http.Cl
 	}
 	req.ContentLength = chunkLen
 	req.Header.Set("Content-Type", "application/octet-stream")
-	if model := stagingModel(ctx); model != "" {
-		setStagingHeader(req, model)
+	if stagingModel(ctx) != "" {
+		setStagingHeader(req, ctx)
 		req.Header.Set("Expect", "100-continue")
 	}
 	if h.token != "" {
@@ -627,7 +627,7 @@ func (h *HTTPFileStager) probeExisting(ctx context.Context, client *http.Client,
 	if err != nil {
 		return "", false, nil
 	}
-	setStagingHeader(req, stagingModel(ctx))
+	setStagingHeader(req, ctx)
 	if h.token != "" {
 		req.Header.Set("Authorization", "Bearer "+h.token)
 	}

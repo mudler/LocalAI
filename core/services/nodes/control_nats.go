@@ -84,6 +84,10 @@ func natsSubject(nodeID, verb string) string {
 		return messaging.SubjectNodePromptCacheSync(nodeID)
 	case workerctl.VerbPromptCacheUsage:
 		return messaging.SubjectNodePromptCacheUsage(nodeID)
+	case workerctl.VerbReclaimStatus:
+		return messaging.SubjectNodeReclaimStatus(nodeID)
+	case workerctl.VerbReclaimRun:
+		return messaging.SubjectNodeReclaimRun(nodeID)
 	}
 	return ""
 }

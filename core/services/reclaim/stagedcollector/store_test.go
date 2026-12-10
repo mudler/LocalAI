@@ -23,6 +23,7 @@ import (
 type frontend struct {
 	mu      sync.Mutex
 	shared  bool
+	older   bool
 	down    bool
 	pinned  map[string]bool
 	active  map[string]bool
@@ -40,7 +41,7 @@ func (f *frontend) query(_ context.Context, q workerctl.StagedModelsQuery) (*wor
 		return nil, errors.New("frontend unreachable")
 	}
 	f.probes = append(f.probes, q.Probe...)
-	a := &workerctl.StagedModelsAnswer{SharedModels: f.shared, Models: map[string]workerctl.StagedModelStatus{}}
+	a := &workerctl.StagedModelsAnswer{SharedModels: f.shared, OlderWorkers: f.older, Models: map[string]workerctl.StagedModelStatus{}}
 	if f.sees != "" {
 		for _, name := range q.Probe {
 			if _, err := os.Stat(filepath.Join(f.sees, name)); err == nil {
@@ -102,7 +103,7 @@ var _ = Describe("Staged models of a worker", func() {
 	stage := func(s *stagedcollector.Store, model, name string, size int) string {
 		GinkgoHelper()
 		path := filepath.Join(models, model, name)
-		done, err := s.Receive(ctx, model, path, int64(size))
+		done, err := s.Receive(ctx, model, path, int64(size), 0)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(os.MkdirAll(filepath.Dir(path), 0o750)).To(Succeed())
 		Expect(os.WriteFile(path, make([]byte, size), 0o640)).To(Succeed())
@@ -139,6 +140,125 @@ var _ = Describe("Staged models of a worker", func() {
 		busy = map[string]bool{}
 		free = 1 << 29
 		settings = reclaim.Settings{Enabled: true, MaxSize: "250", MinFree: "0"}
+	})
+
+	Describe("review findings", func() {
+		marker := func(id string) string { return filepath.Join(models, ".localai-worker-"+id+".keep") }
+
+		It("judges the age of another marker by the clock of the file system, not its own", func() {
+			// The file server runs an hour behind this host.
+			skew := -time.Hour
+			s, err := stagedcollector.New(stagedcollector.Options{
+				ModelsRoot: models, StatePath: state, NodeID: "node-a", Query: fe.query,
+				Busy: func(string) bool { return false }, Settings: settings,
+				Stamp: func(path string) (time.Time, error) {
+					at := time.Now().Add(skew)
+					if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+						return time.Time{}, err
+					}
+					return at, os.Chtimes(path, at, at)
+				},
+			})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(os.WriteFile(marker("node-b"), nil, 0o600)).To(Succeed())
+			at := time.Now().Add(skew - time.Minute)
+			Expect(os.Chtimes(marker("node-b"), at, at)).To(Succeed())
+			Expect(s.Shared(ctx)).To(BeTrue())
+		})
+
+		It("writes a marker that needs no space on a full disk, and refreshes its time", func() {
+			s := open()
+			s.Announce()
+			old := time.Now().Add(-time.Hour)
+			Expect(os.Chtimes(marker("node-a"), old, old)).To(Succeed())
+			s.Announce()
+			info, err := os.Stat(marker("node-a"))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(info.Size()).To(BeZero())
+			Expect(info.ModTime()).To(BeTemporally("~", time.Now(), time.Minute))
+		})
+
+		It("deletes nothing while an older worker could share the directory", func() {
+			settings.MaxSize = "100000"
+			a := stage(open(), "a", "w.bin", 100)
+			advance(time.Hour)
+			fe.older = true
+			settings.MaxSize = "10"
+			Expect(run(open())).To(BeEmpty())
+			Expect(a).To(BeAnExistingFile())
+		})
+
+		It("does not take a probe file it could not write as proof of an own directory", func() {
+			settings.MaxSize = "100000"
+			a := stage(open(), "a", "w.bin", 100)
+			advance(time.Hour)
+			settings.MaxSize = "10"
+			s := open()
+			s.Announce()
+			Expect(os.Chmod(models, 0o500)).To(Succeed())
+			DeferCleanup(func() { _ = os.Chmod(models, 0o750) })
+			Expect(s.Shared(ctx)).To(BeTrue())
+			Expect(run(s)).To(BeEmpty())
+			Expect(a).To(BeAnExistingFile())
+		})
+
+		It("evicts nothing for a model whose files together can never fit", func() {
+			settings.MaxSize = "350"
+			s := open()
+			a := stage(s, "a", "w.bin", 200)
+			advance(time.Hour)
+			// 400 bytes in two files; the first alone would fit after an eviction.
+			_, err := s.Receive(ctx, "big", filepath.Join(models, "big", "1.bin"), 200, 400)
+			Expect(err).To(MatchError(ContainSubstring(workerctl.StagedStorageLimitText)))
+			Expect(a).To(BeAnExistingFile())
+		})
+
+		It("makes room for the whole model before its first file", func() {
+			settings.MaxSize = "450"
+			s := open()
+			a := stage(s, "a", "w.bin", 100)
+			advance(time.Minute)
+			b := stage(s, "b", "w.bin", 100)
+			advance(time.Hour)
+			done, err := s.Receive(ctx, "big", filepath.Join(models, "big", "1.bin"), 200, 400)
+			Expect(err).ToNot(HaveOccurred())
+			done(true)
+			Expect(a).ToNot(BeAnExistingFile())
+			Expect(b).ToNot(BeAnExistingFile())
+		})
+
+		It("keeps a file that a nested model name uses without having received it", func() {
+			settings.MaxSize = "100000"
+			s := open()
+			both := stage(s, "org", filepath.Join("name", "w.bin"), 100)
+			// The frontend asks about it for "org/name" and sends nothing.
+			s.Touch("org/name", both)
+			advance(time.Hour)
+			settings.MaxSize = "10"
+			run(open())
+			Expect(both).To(BeAnExistingFile())
+		})
+
+		It("does not refuse what worked before on a disk full of unrecorded copies", func() {
+			// Default floor of 10% of 1 GiB, and less than that is free.
+			settings = reclaim.Settings{Enabled: true}
+			free = 50 << 20
+			s := open()
+			stage(s, "a", "w.bin", 100)
+		})
+
+		It("makes the file fit when the default floor cannot be kept", func() {
+			settings = reclaim.Settings{Enabled: true}
+			free = 500
+			s := open()
+			a := stage(s, "a", "w.bin", 400)
+			advance(time.Hour)
+			free = 100
+			done, err := s.Receive(ctx, "b", filepath.Join(models, "b", "w.bin"), 300, 0)
+			Expect(err).ToNot(HaveOccurred())
+			done(false)
+			Expect(a).ToNot(BeAnExistingFile())
+		})
 	})
 
 	Describe("the order of eviction", func() {
@@ -225,7 +345,7 @@ var _ = Describe("Staged models of a worker", func() {
 		)
 
 		It("keeps a model that is being transferred", func() {
-			done, err := s.Receive(ctx, "a", filepath.Join(models, "a", "second.bin"), 0)
+			done, err := s.Receive(ctx, "a", filepath.Join(models, "a", "second.bin"), 0, 0)
 			Expect(err).ToNot(HaveOccurred())
 			advance(time.Hour)
 			Expect(run(s)).To(Equal([]string{"b"}))
@@ -276,7 +396,7 @@ var _ = Describe("Staged models of a worker", func() {
 			settings.MaxSize = "100000"
 			s = open()
 			both := stage(s, "x", filepath.Join("y", "w.bin"), 100)
-			done, err := s.Receive(ctx, "x/y", both, 0)
+			done, err := s.Receive(ctx, "x/y", both, 0, 0)
 			Expect(err).ToNot(HaveOccurred())
 			done(true)
 			advance(time.Hour)
@@ -390,7 +510,7 @@ var _ = Describe("Staged models of a worker", func() {
 			a := stage(s, "a", "w.bin", 100)
 			advance(time.Hour)
 			fe.pinned["a"] = true
-			_, err := s.Receive(ctx, "c", filepath.Join(models, "c", "w.bin"), 200)
+			_, err := s.Receive(ctx, "c", filepath.Join(models, "c", "w.bin"), 200, 0)
 			Expect(err).To(MatchError(ContainSubstring(workerctl.StagedStorageLimitText)))
 			var limit *reclaim.StorageLimitError
 			Expect(errors.As(err, &limit)).To(BeTrue())
@@ -399,12 +519,12 @@ var _ = Describe("Staged models of a worker", func() {
 
 		It("counts the transfers that are still running", func() {
 			s := open()
-			done, err := s.Receive(ctx, "a", filepath.Join(models, "a", "w.bin"), 200)
+			done, err := s.Receive(ctx, "a", filepath.Join(models, "a", "w.bin"), 200, 0)
 			Expect(err).ToNot(HaveOccurred())
-			_, err = s.Receive(ctx, "b", filepath.Join(models, "b", "w.bin"), 200)
+			_, err = s.Receive(ctx, "b", filepath.Join(models, "b", "w.bin"), 200, 0)
 			Expect(err).To(MatchError(ContainSubstring(workerctl.StagedStorageLimitText)))
 			done(false)
-			done2, err := s.Receive(ctx, "b", filepath.Join(models, "b", "w.bin"), 200)
+			done2, err := s.Receive(ctx, "b", filepath.Join(models, "b", "w.bin"), 200, 0)
 			Expect(err).ToNot(HaveOccurred())
 			done2(false)
 		})
@@ -413,7 +533,7 @@ var _ = Describe("Staged models of a worker", func() {
 			settings = reclaim.Settings{Enabled: true, MinFree: "1000"}
 			free = 1500
 			s := open()
-			_, err := s.Receive(ctx, "a", filepath.Join(models, "a", "w.bin"), 600)
+			_, err := s.Receive(ctx, "a", filepath.Join(models, "a", "w.bin"), 600, 0)
 			Expect(err).To(MatchError(ContainSubstring(workerctl.StagedStorageLimitText)))
 		})
 
@@ -457,7 +577,7 @@ var _ = Describe("Staged models of a worker", func() {
 				Expect(path).To(BeAnExistingFile())
 			} else {
 				Expect(os.MkdirAll(filepath.Dir(path), 0o750)).To(Succeed())
-				done, err := s.Receive(ctx, "a", path, 0)
+				done, err := s.Receive(ctx, "a", path, 0, 0)
 				Expect(err).ToNot(HaveOccurred())
 				Expect(os.MkdirAll(filepath.Dir(path), 0o750)).To(Succeed())
 				Expect(os.WriteFile(path, make([]byte, 100), 0o640)).To(Succeed())

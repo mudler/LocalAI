@@ -33,6 +33,9 @@ const (
 
 	verbPromptCacheSync  controlVerb = workerctl.VerbPromptCacheSync
 	verbPromptCacheUsage controlVerb = workerctl.VerbPromptCacheUsage
+
+	verbReclaimStatus controlVerb = workerctl.VerbReclaimStatus
+	verbReclaimRun    controlVerb = workerctl.VerbReclaimRun
 )
 
 // progressSink receives install progress while a long-running verb runs.

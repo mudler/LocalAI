@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/internal"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/LocalAI/pkg/xsysinfo"
@@ -200,6 +201,7 @@ func (cfg *Config) registrationBody() map[string]any {
 		"split_server":           cfg.SplitServer, // the admin's choice on the frontend wins
 		"version":                internal.Version,
 		"commit":                 internal.Commit,
+		"reclaim_protocol":       workerctl.ReclaimProtocol,
 	}
 
 	// Report free space on the filesystem that backs the MODELS directory.
@@ -279,7 +281,7 @@ func (cfg *Config) registrationBody() map[string]any {
 func (cfg *Config) heartbeatBody() map[string]any {
 	// The incarnation lets the controller learn that this worker restarted, and
 	// so that every load operation of the previous process ended.
-	body := map[string]any{"worker_incarnation": workerIncarnation}
+	body := map[string]any{"worker_incarnation": workerIncarnation, "reclaim_protocol": workerctl.ReclaimProtocol}
 	aggregate := getGPUAggregateInfo()
 	if aggregate.TotalVRAM > 0 && !aggregate.UsageUnknown {
 		body["available_vram"] = aggregate.FreeVRAM

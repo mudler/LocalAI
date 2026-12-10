@@ -20,6 +20,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/nodes/prefixcache"
+	"github.com/mudler/LocalAI/core/services/storage"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/distributedhdr"
 	grpc "github.com/mudler/LocalAI/pkg/grpc"
@@ -2194,21 +2195,42 @@ func (r *SmartRouter) buildClientForAddr(node *BackendNode, addr string, paralle
 	return client
 }
 
-type storageRefusalKey struct{}
-
 // ensureStaged is EnsureRemote that keeps a storage refusal. Most files of a
 // model are optional and a failure only drops them, but a node that has no
 // room must not load the model without them.
 func (r *SmartRouter) ensureStaged(ctx context.Context, nodeID, localPath, key string) (string, error) {
-	refused, _ := ctx.Value(storageRefusalKey{}).(*error)
-	if refused != nil && *refused != nil {
-		return "", *refused
+	run, _ := ctx.Value(stagingRunKey{}).(*stagingRun)
+	if run != nil {
+		if run.refused != nil {
+			return "", run.refused
+		}
+		if name, ok := strings.CutPrefix(key, storage.ModelKeyPrefix+stagingModel(ctx)+"/"); ok {
+			run.files = append(run.files, name)
+		}
 	}
 	remote, err := r.fileStager.EnsureRemote(ctx, nodeID, localPath, key)
-	if refused != nil && errors.Is(err, ErrWorkerStorageLimit) {
-		*refused = err
+	if run != nil && errors.Is(err, ErrWorkerStorageLimit) {
+		run.refused = err
 	}
 	return remote, err
+}
+
+// stagedFileRecorder keeps what was staged to a node; *NodeRegistry is one.
+type stagedFileRecorder interface {
+	RecordStagedFiles(ctx context.Context, nodeID, model string, files []string) error
+}
+
+// recordStaged keeps the files sent to a node: the storage reclaim of the
+// worker is answered only about those. A failure costs disk space only, as the
+// worker then keeps the files.
+func (r *SmartRouter) recordStaged(ctx context.Context, nodeID, model string, files []string) {
+	rec, ok := r.registry.(stagedFileRecorder)
+	if !ok || len(files) == 0 {
+		return
+	}
+	if err := rec.RecordStagedFiles(context.WithoutCancel(ctx), nodeID, model, files); err != nil {
+		xlog.Warn("Could not record the files staged to a node", "node", nodeID, "model", model, "error", err)
+	}
 }
 
 // stageModelFiles uploads model files to the backend node via the FileStager.
@@ -2219,12 +2241,13 @@ func (r *SmartRouter) ensureStaged(ctx context.Context, nodeID, localPath, key s
 // All files are namespaced under trackingKey so that worker-side deletion can
 // simply remove the {ModelsPath}/{trackingKey}/ directory.
 func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, opts *pb.ModelOptions, trackingKey string) (out *pb.ModelOptions, err error) {
-	var refused error
-	ctx = context.WithValue(withStagingModel(ctx, trackingKey), storageRefusalKey{}, &refused)
+	run := &stagingRun{}
+	ctx = context.WithValue(withStagingModel(ctx, trackingKey), stagingRunKey{}, run)
 	defer func() {
-		if refused != nil {
+		r.recordStaged(ctx, node.ID, trackingKey, run.files)
+		if run.refused != nil {
 			r.storageRefusals.add(node.ID, trackingKey)
-			out, err = nil, fmt.Errorf("node %s has no room for model %s: %w", node.Name, trackingKey, refused)
+			out, err = nil, fmt.Errorf("node %s has no room for model %s: %w", node.Name, trackingKey, run.refused)
 		}
 	}()
 	opts = proto.Clone(opts).(*pb.ModelOptions)
@@ -2242,6 +2265,9 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 	}
 
 	xlog.Info("Staging model files for remote node", "node", node.Name, "modelFile", opts.ModelFile, "trackingKey", trackingKey)
+
+	// A worker admits the model as a whole before its first file.
+	run.modelBytes = r.stagingPayloadBytes(trackingKey, opts)
 
 	// Derive the frontend models directory from ModelFile and Model.
 	// Example: ModelFile="/models/sd-cpp/models/flux.gguf", Model="sd-cpp/models/flux.gguf"

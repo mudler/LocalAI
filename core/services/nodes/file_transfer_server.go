@@ -169,7 +169,7 @@ func startFileTransferServer(lis net.Listener, stagingDir, modelsDir, dataDir, t
 			handleHead(w, r, stagingDir, modelsDir, dataDir, key)
 		case http.MethodPut:
 			if path, ok := stagedModelPath(staged, r, modelsDir, key); ok {
-				done, err := staged.Receive(r.Context(), requestStagingModel(r), path, incomingBytes(r, path))
+				done, err := staged.Receive(r.Context(), requestStagingModel(r), path, incomingBytes(r, path), requestStagingModelBytes(r))
 				if err != nil {
 					xlog.Warn("Refusing a model file upload", "key", key, "error", err)
 					http.Error(w, err.Error(), http.StatusInsufficientStorage)

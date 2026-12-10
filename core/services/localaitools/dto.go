@@ -7,8 +7,10 @@ import (
 
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/voiceprofile"
+	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/modelsearch"
 )
 
@@ -1222,4 +1224,28 @@ type StoragePlan = reclaim.PlanView
 // StorageReclaimRequest is the input of reclaim_storage.
 type StorageReclaimRequest struct {
 	Category string `json:"category" jsonschema:"models, outputs or staging."`
+}
+
+// NodeStorage is the storage reclaim of one worker node, the JSON of GET
+// /api/nodes/:id/reclaim.
+type NodeStorage = nodes.NodeStorageView
+
+// NodeStoragePlan is the plan or run of one worker node, the JSON of POST
+// /api/nodes/:id/reclaim/run.
+type NodeStoragePlan = nodes.NodeStorageRunView
+
+// SetNodeStorageLimitsRequest is the input of set_node_storage_limits.
+type SetNodeStorageLimitsRequest struct {
+	NodeID  string                   `json:"node_id" jsonschema:"The node ID."`
+	Models  *workerctl.ReclaimLimits `json:"models,omitempty" jsonschema:"Override for staged models: enabled, max_size, min_free, ttl. Absent fields are not overridden."`
+	Staging *workerctl.ReclaimLimits `json:"staging,omitempty" jsonschema:"Override for staged output files, with the same fields."`
+	Reset   bool                     `json:"reset,omitempty" jsonschema:"Clear the override instead."`
+	// Category limits a reset to one category.
+	Category string `json:"category,omitempty" jsonschema:"With reset: models or staging. Empty clears both."`
+}
+
+// ReclaimNodeStorageRequest is the input of reclaim_node_storage.
+type ReclaimNodeStorageRequest struct {
+	NodeID   string `json:"node_id" jsonschema:"The node ID."`
+	Category string `json:"category" jsonschema:"models or staging."`
 }

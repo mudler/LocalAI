@@ -3951,6 +3951,14 @@ definitions:
           newer build. Without it an upgrade reads as an install: the UI needs the
           difference for its wording and for what Retry has to call.
         type: boolean
+      warnings:
+        description: |-
+          Warnings are notes the operation raised without failing: today, what the
+          GGUF malware scan found in a downloaded file. They stay on the status
+          (and on the history record) so the UI can show them next to the outcome.
+        items:
+          type: string
+        type: array
     type: object
   gateway.ApplyResourceRequest:
     properties:
@@ -5188,6 +5196,43 @@ definitions:
       requiredCount:
         type: integer
     type: object
+  hosttelemetry.History:
+    properties:
+      interval_seconds:
+        type: integer
+      points:
+        items:
+          $ref: '#/definitions/hosttelemetry.Point'
+        type: array
+    type: object
+  hosttelemetry.Point:
+    properties:
+      gpu_utilization_percent:
+        type: number
+      power_watts:
+        type: number
+      tokens_per_second:
+        type: number
+      ts:
+        type: string
+      vram_used_percent:
+        type: number
+    type: object
+  hosttelemetry.Summary:
+    properties:
+      nodes:
+        description: Nodes is how many nodes the totals were asked for.
+        type: integer
+      power_reporting_nodes:
+        description: |-
+          PowerReportingNodes is how many nodes gave a power reading, so a total
+          that misses some nodes can be told from a complete one.
+        type: integer
+      total_power_watts:
+        type: number
+      total_tokens_per_second:
+        type: number
+    type: object
   library.Info:
     properties:
       authReference:
@@ -5747,6 +5792,22 @@ definitions:
     properties:
       origin:
         type: string
+    type: object
+  localai.NodeStorageRunRequest:
+    properties:
+      category:
+        description: Category is models or staging.
+        type: string
+      dry_run:
+        description: 'DryRun defaults to true: nothing is deleted unless it is false.'
+        type: boolean
+    type: object
+  localai.NodeStorageSettingsRequest:
+    properties:
+      models:
+        $ref: '#/definitions/workerctl.ReclaimLimits'
+      staging:
+        $ref: '#/definitions/workerctl.ReclaimLimits'
     type: object
   localai.PromptCacheClearRequest:
     properties:
@@ -6851,8 +6912,68 @@ definitions:
       state:
         description: staging, loading, loaded, unloading, idle
         type: string
+      tokens_per_second:
+        description: |-
+          TokensPerSecond is the generation rate of the model on this node over
+          the last 10 s. It is not stored. Absent when the model did not generate.
+        type: number
       updated_at:
         type: string
+    type: object
+  nodes.NodeStorageRunView:
+    properties:
+      message:
+        type: string
+      node_id:
+        type: string
+      plan:
+        $ref: '#/definitions/reclaim.PlanView'
+      reachable:
+        type: boolean
+      reason:
+        description: |-
+          Reason is as in NodeStorageView, or says why the category deletes
+          nothing: disabled, shared_directory, older_workers, unverified,
+          frontend_unreachable or overlapping_directories.
+        type: string
+      supported:
+        type: boolean
+    type: object
+  nodes.NodeStorageView:
+    properties:
+      categories:
+        items:
+          $ref: '#/definitions/workerctl.ReclaimCategoryState'
+        type: array
+      message:
+        type: string
+      node_id:
+        type: string
+      node_name:
+        type: string
+      override:
+        allOf:
+        - $ref: '#/definitions/workerctl.ReclaimOverride'
+        description: |-
+          Override is what an admin set. OverrideApplied is true when the worker
+          runs this revision.
+      override_applied:
+        type: boolean
+      reachable:
+        type: boolean
+      reason:
+        type: string
+      recent_events:
+        items:
+          $ref: '#/definitions/reclaim.EventView'
+        type: array
+      supported:
+        description: |-
+          Supported is false for a node that has no storage reclaim to control,
+          such as a worker of an older version. Reachable is false when a
+          supported worker did not answer. Reason is empty when both are true,
+          else older_worker, not_a_backend_node, pending or unreachable.
+        type: boolean
     type: object
   p2p.AddRelayRequest:
     properties:
@@ -21607,6 +21728,11 @@ definitions:
           SizeVRAM is DRM-accounted resident device memory in bytes. Nil means
           the backend process tree has no complete supported reading.
         type: integer
+      tokens_per_second:
+        description: |-
+          TokensPerSecond is the generation rate of the model on this machine
+          over the last 10 s. Absent when the model did not generate.
+        type: number
     type: object
   schema.SysInfoProcess:
     properties:
@@ -22714,6 +22840,112 @@ definitions:
         type: integer
       vramDisplay:
         type: string
+    type: object
+  workerctl.ReclaimBool:
+    properties:
+      source:
+        type: string
+      value:
+        type: boolean
+    type: object
+  workerctl.ReclaimCategoryState:
+    properties:
+      available:
+        description: 'Available: the category is on and may delete now.'
+        type: boolean
+      category:
+        type: string
+      disk_free_bytes:
+        type: integer
+      disk_total_bytes:
+        type: integer
+      error:
+        type: string
+      item_count:
+        type: integer
+      limits:
+        $ref: '#/definitions/reclaim.LimitsView'
+      message:
+        type: string
+      models:
+        description: |-
+          Models lists the staged models, least recently used first, up to
+          reclaim.MaxListedItems. Only the models category has them.
+        items:
+          $ref: '#/definitions/workerctl.StagedModelInfo'
+        type: array
+      models_total:
+        type: integer
+      protected_count:
+        type: integer
+      settings:
+        $ref: '#/definitions/workerctl.ReclaimSettingsView'
+      unavailable_reason:
+        description: |-
+          Reason is empty when available, else disabled, shared_directory,
+          older_workers, unverified, frontend_unreachable or
+          overlapping_directories. Message says it in words.
+        type: string
+      used_bytes:
+        type: integer
+    type: object
+  workerctl.ReclaimLimits:
+    properties:
+      enabled:
+        type: boolean
+      max_size:
+        type: string
+      min_free:
+        type: string
+      ttl:
+        type: string
+    type: object
+  workerctl.ReclaimOverride:
+    properties:
+      models:
+        $ref: '#/definitions/workerctl.ReclaimLimits'
+      revision:
+        description: |-
+          Revision grows with every change, also with a clear. A worker ignores a
+          revision older than the one it runs.
+        type: integer
+      staging:
+        $ref: '#/definitions/workerctl.ReclaimLimits'
+    type: object
+  workerctl.ReclaimSettingsView:
+    properties:
+      enabled:
+        $ref: '#/definitions/workerctl.ReclaimBool'
+      max_size:
+        $ref: '#/definitions/workerctl.ReclaimValue'
+      min_free:
+        $ref: '#/definitions/workerctl.ReclaimValue'
+      ttl:
+        $ref: '#/definitions/workerctl.ReclaimValue'
+    type: object
+  workerctl.ReclaimValue:
+    properties:
+      source:
+        type: string
+      value:
+        type: string
+    type: object
+  workerctl.StagedModelInfo:
+    properties:
+      id:
+        type: string
+      last_used:
+        type: string
+      protected_reason:
+        description: 'Protected says why the model is kept now. Empty: it may be deleted.'
+        type: string
+      reclaimable_bytes:
+        type: integer
+      size_bytes:
+        description: |-
+          SizeBytes is what the model holds on disk, ReclaimableBytes what a
+          delete would free.
+        type: integer
     type: object
 info:
   contact:
@@ -24878,11 +25110,11 @@ paths:
         with blockedRequired when a required operation is blocked; the declared operations
         this deployment cannot run in unavailable, with the reason (not offered for
         approval; a required one makes canInstall false); whether the blanket approval
-        would grant on install; the revision of the grants document; and
-        a single-use nonce (five minutes, bound to the caller's credential, the add-on,
-        the digest and the revision) that the install must present. Operations granted
-        before an earlier uninstall carry hinted true so the dialog may tick them;
-        a hint grants nothing. Changes no state.
+        would grant on install; the revision of the grants document; and a single-use
+        nonce (five minutes, bound to the caller's credential, the add-on, the digest
+        and the revision) that the install must present. Operations granted before
+        an earlier uninstall carry hinted true so the dialog may tick them; a hint
+        grants nothing. Changes no state.
       parameters:
       - description: Release to preview
         in: body
@@ -38071,6 +38303,43 @@ paths:
       summary: Drain a node
       tags:
       - Nodes
+  /api/nodes/{id}/history:
+    get:
+      description: 'Returns the last points of tokens per second, power draw, GPU
+        utilisation and VRAM use of one node, oldest first. A point is kept every
+        30 seconds, for one hour at most. The frontend keeps them in memory: they
+        are empty after a restart and are not shared between frontends. A value that
+        was not known at that time is null. Admin only.'
+      parameters:
+      - description: Node ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - default: 1h
+        description: How far back to read, as a duration such as 15m or 1h. A longer
+          window is clamped to 1h.
+        in: query
+        name: window
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/hosttelemetry.History'
+        "400":
+          description: invalid window
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: node not found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Read the telemetry history of a node
+      tags:
+      - Nodes
   /api/nodes/{id}/limits:
     delete:
       parameters:
@@ -38204,6 +38473,148 @@ paths:
       summary: Update a node's max replicas per model
       tags:
       - Nodes
+  /api/nodes/{id}/reclaim:
+    get:
+      description: Effective settings and their source, availability, disk usage,
+        staged models and recent deletions of one worker. An older or unreachable
+        worker answers 200 with supported or reachable false.
+      parameters:
+      - description: Node ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/nodes.NodeStorageView'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Storage reclaim of a node
+      tags:
+      - storage
+  /api/nodes/{id}/reclaim/run:
+    post:
+      consumes:
+      - application/json
+      description: dry_run defaults to true. A real run deletes the least recently
+        used items of one category of one worker.
+      parameters:
+      - description: Node ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Category and dry_run
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/localai.NodeStorageRunRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/nodes.NodeStorageRunView'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties: true
+            type: object
+        "507":
+          description: Insufficient Storage
+          schema:
+            $ref: '#/definitions/localai.StorageLimitError'
+      summary: Preview or run the storage reclaim of a node
+      tags:
+      - storage
+  /api/nodes/{id}/reclaim/settings:
+    delete:
+      parameters:
+      - description: Node ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: models or staging; empty clears both
+        in: query
+        name: category
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/nodes.NodeStorageView'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Clear the storage reclaim override of a node
+      tags:
+      - storage
+    put:
+      consumes:
+      - application/json
+      description: Overrides the flags of one worker without a restart. The override
+        is stored in the cluster and survives restarts.
+      parameters:
+      - description: Node ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Settings per category
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/localai.NodeStorageSettingsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/nodes.NodeStorageView'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Set the storage reclaim override of a node
+      tags:
+      - storage
   /api/nodes/{id}/resume:
     post:
       parameters:
@@ -38369,6 +38780,19 @@ paths:
               $ref: '#/definitions/nodes.NodeModel'
             type: array
       summary: List all loaded models cluster-wide
+      tags:
+      - Nodes
+  /api/nodes/summary:
+    get:
+      description: Returns the sum of the tokens per second and of the power draw
+        of the healthy nodes, how many nodes reported power, and how many nodes were
+        counted. A total is left out when no node reports it. Admin only.
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/hosttelemetry.Summary'
+      summary: Read the cluster totals of the node telemetry
       tags:
       - Nodes
   /api/notifications:
@@ -40613,6 +41037,32 @@ paths:
       summary: Test a remote
       tags:
       - remotes
+  /api/resources/history:
+    get:
+      description: Returns the last points of tokens per second, power draw, GPU utilisation
+        and VRAM use of the machine that runs this server, oldest first. A point is
+        kept every 30 seconds, for one hour at most, in memory. A value that was not
+        known at that time is null. Admin only.
+      parameters:
+      - default: 1h
+        description: How far back to read, as a duration such as 15m or 1h. A longer
+          window is clamped to 1h.
+        in: query
+        name: window
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/hosttelemetry.History'
+        "400":
+          description: invalid window
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Read the telemetry history of this machine
+      tags:
+      - Monitoring
   /api/router/{name}/corpus:
     delete:
       parameters:

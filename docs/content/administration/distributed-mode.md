@@ -569,7 +569,7 @@ This worker holds one route: the WebSocket tunnel to the frontend. Add `--nats-u
 | `--reclaim-staging-min-free` | `LOCALAI_RECLAIM_STAGING_MIN_FREE` | none | Free disk space to keep: a percentage (`10%`) or an amount (`50GB`). `0` is none |
 | `--reclaim-staging-ttl` | `LOCALAI_RECLAIM_STAGING_TTL` | `6h` | Delete staged output files not used for this long, such as `1h`. `0` is none |
 | `--reclaim-staging-policy` | `LOCALAI_RECLAIM_STAGING_POLICY` | `lru` | Order of deletion. Only `lru` is supported |
-| `--reclaim-models-enabled` | `LOCALAI_RECLAIM_MODELS_ENABLED` | `false` | Delete the least recently used staged models of this worker when a limit is passed. The frontend sends a deleted model again at its next load. See [Storage Reclaim]({{%relref "/administration/storage-reclaim#staged-models-on-a-worker" %}}) |
+| `--reclaim-models-enabled` | `LOCALAI_RECLAIM_MODELS_ENABLED` | `true` | Delete the least recently used staged models of this worker when a limit is passed. The frontend sends a deleted model again at its next load. `false` keeps every staged model. See [Storage Reclaim]({{%relref "/administration/storage-reclaim#staged-models-on-a-worker" %}}) |
 | `--reclaim-models-max-size` | `LOCALAI_RECLAIM_MODELS_MAX_SIZE` | *(empty)* | Most space the staged models may use, such as `200GB`. Empty is no cap |
 | `--reclaim-models-min-free` | `LOCALAI_RECLAIM_MODELS_MIN_FREE` | `10%` | Free disk space to keep: a percentage (`10%`) or an amount (`50GB`). `0` is none |
 | `--reclaim-models-ttl` | `LOCALAI_RECLAIM_MODELS_TTL` | none | Delete staged models not used for this long, such as `7d`. `0` is none |
@@ -1092,6 +1092,9 @@ Used by the WebUI and admin API consumers. Requires admin authentication.
 | `DELETE` | `/api/nodes/:id/weight` | Drop the admin weight and restore the default `100`; the worker's `LOCALAI_NODE_WEIGHT` applies again at its next registration |
 | `GET` | `/api/nodes/:id/limits` | The memory limits a worker runs with, and the source of each (`override`, `worker`, `cluster` or `default`) |
 | `PUT` | `/api/nodes/:id/limits` | Override some memory limits of a worker (`max_active_backends`, `vram_budget`, `memory_reclaimer_threshold`, `model_swap`); a key left out keeps its value |
+| `GET` | `/api/nodes/:id/reclaim` | Storage reclaim of a worker: settings and their source, availability, disk usage, staged models. See [Storage Reclaim]({{%relref "/administration/storage-reclaim#control-a-worker-from-the-frontend" %}}) |
+| `PUT`, `DELETE` | `/api/nodes/:id/reclaim/settings` | Set or clear the storage reclaim override of a worker, without a restart |
+| `POST` | `/api/nodes/:id/reclaim/run` | Preview or run a storage reclaim on a worker. `dry_run` defaults to `true` |
 | `DELETE` | `/api/nodes/:id/limits` | Clear every memory limit override of a worker |
 | `PUT` | `/api/nodes/:id/split-server` | Declare a worker a [split server]({{% relref "/administration/p2p-model-split" %}}#split-servers) (`{"split_server":true}`), or clear it, which detaches its model-split workers |
 | `DELETE` | `/api/nodes/:id/split-server` | Hand the split server declaration back to the `--split-server` flag of the worker |
@@ -1410,7 +1413,7 @@ Workers that predate this feature (or whose disk reading fails) report `total_di
 
 Low disk does **not** mark a node `unhealthy`. Disk is compared per model rather than against a global threshold, so a node that is too small for one model remains a valid target for smaller ones. The check is also skipped entirely in [shared-models mode](#shared-models-directory), where nothing is staged to the worker at all.
 
-A worker with [storage reclaim of staged models]({{%relref "/administration/storage-reclaim#staged-models-on-a-worker" %}}) frees space before it accepts a transfer. Its heartbeat reports what it could free, and the check counts that space as available. A worker that cannot make enough room refuses the transfer, and the load fails with a storage limit error. The frontend that got the refusal passes that node over for that model for 5 minutes, if another node can take it.
+A worker frees space before it accepts a transfer, with [storage reclaim of staged models]({{%relref "/administration/storage-reclaim#staged-models-on-a-worker" %}}), which is on by default. Its heartbeat reports what it could free, and the check counts that space as available. A worker that cannot make enough room within a limit that you set refuses the transfer, and the load fails with a storage limit error. The frontend that got the refusal passes that node over for that model for 5 minutes, if another node can take it.
 
 #### Turning the check off
 

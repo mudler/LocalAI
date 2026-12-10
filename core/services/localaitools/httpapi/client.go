@@ -1715,3 +1715,42 @@ func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun boo
 	}
 	return &out, nil
 }
+
+// NodeStorageStatus sends GET /api/nodes/:id/reclaim.
+func (c *Client) NodeStorageStatus(ctx context.Context, nodeID string) (*localaitools.NodeStorage, error) {
+	var out localaitools.NodeStorage
+	if err := c.do(ctx, http.MethodGet, routeNodeReclaim(nodeID), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SetNodeStorageLimits sends PUT /api/nodes/:id/reclaim/settings, or DELETE
+// with Reset.
+func (c *Client) SetNodeStorageLimits(ctx context.Context, req localaitools.SetNodeStorageLimitsRequest) (*localaitools.NodeStorage, error) {
+	var out localaitools.NodeStorage
+	path := routeNodeReclaim(req.NodeID) + "/settings"
+	var err error
+	if req.Reset {
+		if req.Category != "" {
+			path += "?category=" + url.QueryEscape(req.Category)
+		}
+		err = c.do(ctx, http.MethodDelete, path, nil, &out)
+	} else {
+		err = c.do(ctx, http.MethodPut, path, map[string]any{"models": req.Models, "staging": req.Staging}, &out)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ReclaimNodeStorage sends POST /api/nodes/:id/reclaim/run.
+func (c *Client) ReclaimNodeStorage(ctx context.Context, nodeID, category string, dryRun bool) (*localaitools.NodeStoragePlan, error) {
+	var out localaitools.NodeStoragePlan
+	body := map[string]any{"category": category, "dry_run": dryRun}
+	if err := c.do(ctx, http.MethodPost, routeNodeReclaim(nodeID)+"/run", body, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
