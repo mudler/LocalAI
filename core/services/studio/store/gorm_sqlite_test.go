@@ -41,6 +41,26 @@ var _ = Describe("the GORM store on SQLite", func() {
 		return s
 	})
 
+	// An in-memory database has a pool of one connection: a query that goes to
+	// the pool while a transaction holds that connection waits for ever.
+	It("claims a limited turn and joins the line on a pool of one connection", func() {
+		db, err := auth.InitDB(":memory:")
+		Expect(err).NotTo(HaveOccurred())
+		sqlDB, err := db.DB()
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(func() { _ = sqlDB.Close() })
+		s, err := store.NewGORM(db)
+		Expect(err).NotTo(HaveOccurred())
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		for _, id := range []string{"c1", "c2"} {
+			Expect(s.CreateChat(ctx, session.ChatRecord{ID: id, Principal: "alice", Created: time.Now(), Updated: time.Now()})).To(Succeed())
+		}
+		Expect(s.ClaimTurnFor(ctx, "alice", "c1", "r1", store.RunLimits{Agent: "ag1", AgentAtOnce: 1})).To(Succeed())
+		_, err = s.JoinWaitLine(ctx, "alice", "c2", "ag1", 2, time.Minute)
+		Expect(err).NotTo(HaveOccurred())
+	})
+
 	It("reads a chat stored before the ScopedAgent column as not scoped", func() {
 		path := filepath.Join(GinkgoT().TempDir(), "studio.db")
 		db := openSQLite(path)

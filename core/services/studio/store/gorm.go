@@ -1359,16 +1359,22 @@ func (s *gormStore) ConfirmPending(ctx context.Context, principal, id string, id
 // frontend that runs it and read by the one that reaps, so both use this one
 // clock: a skew between the machines must not end a live turn.
 func (s *gormStore) now(ctx context.Context) (time.Time, error) {
-	switch s.db.Dialector.Name() {
+	return dbNow(s.db.WithContext(ctx))
+}
+
+// dbNow is now on db. Inside a transaction db must be the transaction: a query
+// to the pool needs a second connection, which a pool of one never gives.
+func dbNow(db *gorm.DB) (time.Time, error) {
+	switch db.Dialector.Name() {
 	case "sqlite":
 		var v string
-		if err := s.db.WithContext(ctx).Raw("SELECT strftime('%Y-%m-%d %H:%M:%f', 'now')").Scan(&v).Error; err != nil {
+		if err := db.Raw("SELECT strftime('%Y-%m-%d %H:%M:%f', 'now')").Scan(&v).Error; err != nil {
 			return time.Time{}, err
 		}
 		return time.ParseInLocation("2006-01-02 15:04:05.000", v, time.UTC)
 	case "postgres":
 		var t time.Time
-		if err := s.db.WithContext(ctx).Raw("SELECT now()").Scan(&t).Error; err != nil {
+		if err := db.Raw("SELECT now()").Scan(&t).Error; err != nil {
 			return time.Time{}, err
 		}
 		return t.UTC(), nil
@@ -1455,7 +1461,7 @@ func (s *gormStore) ClaimTurnFor(ctx context.Context, principal, id, runID strin
 				return ErrAgentBusy
 			}
 		}
-		now, err := s.now(ctx)
+		now, err := dbNow(tx)
 		if err != nil {
 			return err
 		}
@@ -1488,7 +1494,7 @@ func (s *gormStore) JoinWaitLine(ctx context.Context, principal, id, agent strin
 			}
 			return err
 		}
-		now, err := s.now(ctx)
+		now, err := dbNow(tx)
 		if err != nil {
 			return err
 		}
