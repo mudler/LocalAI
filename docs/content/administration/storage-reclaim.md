@@ -63,6 +63,8 @@ The worker never deletes:
 
 The worker also makes room before a transfer that would break `max_size` or `min_free`. It does so for all the files of a model before the first one, so nothing is deleted for a model that cannot fit.
 
+**A disk that is already below the floor.** Because the reclaim is on by default, a worker whose disk has less than 10% free deletes its idle staged models after an upgrade, least recently used first, until 10% is free. Each deleted model is transferred again at its next load on that worker. When deleting every idle model would still not reach 10%, the background check deletes none, and a transfer deletes only what it needs to fit. Switch the reclaim off, or set a lower `min_free`, if a transfer is expensive for you.
+
 What happens when a limit cannot be met depends on who set it:
 
 - **A limit that you set** (`max_size`, or a `min_free` that you gave by flag or override): the worker deletes nothing and refuses the transfer with a storage limit error.
@@ -82,11 +84,13 @@ The age of a `.keep` file is compared with the age of the file the worker just w
 
 The frontend that answers can only look at its own disk. With several frontends that do not share one models directory, do not point a worker at the directory of one of them.
 
+**Two clusters on one directory** are not safe while one of them runs an older version. A cluster knows only its own nodes, and a worker of an older version writes no `.keep` file, so the upgraded worker of the other cluster does not detect it and can delete files that the older one uses. Give each cluster its own models directory, or switch the reclaim off (`--reclaim-models-enabled=false`) until both are upgraded.
+
 ### Control a worker from the frontend
 
 In distributed mode an administrator can change, for one worker, whether the `models` and `staging` categories are enabled and their `max_size`, `min_free` and `ttl`. The change needs no restart. An override beats the flags of the worker, and clearing it returns to the flags.
 
-The override is stored with the node in the cluster database, so every frontend shows the same one and it survives restarts. The worker gets it at once when the frontend can reach it, and otherwise within a minute of its return. The worker also keeps the last override on its disk and applies it at start, before any frontend answers. If that file cannot be read, the worker deletes nothing until the frontend sends the override again. Removing a node removes its override.
+The override is stored with the node in the cluster database, so every frontend shows the same one and it survives restarts. The worker gets it at once when the frontend can reach it, and otherwise within a minute of its return. The worker also keeps the last override on its disk and applies it at start, before any frontend answers. If that file cannot be read, the worker deletes nothing until the frontend sends the override again. A worker that restarts or shuts down keeps its node and its override. Removing a node in the frontend removes its override: when the worker registers again it is a new node that starts with its flags, so an override that switched the reclaim off is gone. Set it again, or use the flag of the worker for a setting that must always hold.
 
 | Route | Does |
 |---|---|
