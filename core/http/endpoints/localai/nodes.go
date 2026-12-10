@@ -1030,6 +1030,35 @@ func ResourcesHistoryEndpoint() echo.HandlerFunc {
 	}
 }
 
+// NodesHistoryEndpoint returns the downsampled history of every node, so that
+// a list of nodes draws its graphs from one request.
+//
+// @Summary Read the downsampled telemetry history of every node
+// @Tags Nodes
+// @Param window query string false "How far back, such as 15m or 1h. Longer than 1h is clamped."
+// @Param step query string false "The width of one point, such as 90s. Rounded up to a multiple of 30s."
+// @Success 200 {object} hosttelemetry.Batch
+// @Failure 400 {object} schema.ErrorResponse
+// @Router /api/nodes/history [get]
+func NodesHistoryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		window, err := hosttelemetry.ParseWindow(c.QueryParam("window"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		step, err := hosttelemetry.ParseStep(c.QueryParam("step"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		batch, err := registry.TelemetryBatch(c.Request().Context(), window, step)
+		if err != nil {
+			xlog.Error("Failed to read the node telemetry history", "error", err)
+			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to read the node history"))
+		}
+		return c.JSON(http.StatusOK, batch)
+	}
+}
+
 // NodesSummaryEndpoint adds up the telemetry of the healthy nodes. It is a
 // separate route because the node list is a bare array and stays one.
 //

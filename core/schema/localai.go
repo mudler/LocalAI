@@ -212,6 +212,9 @@ type SysInfoModel struct {
 	// TokensPerSecond is the generation rate of the model on this machine
 	// over the last 10 s. Absent when the model did not generate.
 	TokensPerSecond *float64 `json:"tokens_per_second,omitempty"`
+	// TTFTP50Ms is the median time to first token of the model on this
+	// machine over the last 5 min. Absent when no request gave one.
+	TTFTP50Ms *float64 `json:"ttft_p50_ms,omitempty"`
 }
 
 // EngineDefaults is what the llama.cpp backend detected for a load and what

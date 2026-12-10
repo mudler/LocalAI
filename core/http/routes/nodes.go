@@ -78,6 +78,8 @@ func RegisterNodeAdminRoutes(e *echo.Echo, registry *nodes.NodeRegistry, unloade
 
 	// Cluster totals of the node telemetry (registered before /:id)
 	admin.GET("/summary", localai.NodesSummaryEndpoint(registry))
+	// Downsampled history of every node (registered before /:id)
+	admin.GET("/history", localai.NodesHistoryEndpoint(registry))
 
 	// Cluster-wide loaded models (registered before /:id to avoid route conflicts)
 	admin.GET("/models", localai.ListAllNodeModelsEndpoint(registry))

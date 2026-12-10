@@ -56,6 +56,7 @@ var _ = Describe("Node telemetry routes", func() {
 		e := build(denyAll)
 		Expect(get(e, "/api/nodes/"+node.ID+"/history").Code).To(Equal(http.StatusForbidden))
 		Expect(get(e, "/api/nodes/summary").Code).To(Equal(http.StatusForbidden))
+		Expect(get(e, "/api/nodes/history").Code).To(Equal(http.StatusForbidden))
 	})
 
 	It("answers an empty history for a node without points", func() {
@@ -99,6 +100,30 @@ var _ = Describe("Node telemetry routes", func() {
 		rec := get(e, "/api/nodes/"+node.ID+"/history")
 		Expect(rec.Body.String()).To(ContainSubstring(`"tokens_per_second":0`))
 		Expect(rec.Body.String()).To(ContainSubstring(`"vram_used_percent":null`))
+	})
+
+	It("serves the downsampled history of every node in one answer", func() {
+		ram := 40.0
+		before := time.Now().Add(-hosttelemetry.HistoryInterval)
+		registry.Telemetry().TickAt(node.ID, nil, before)
+		registry.Telemetry().SetRAMAt(node.ID, &ram, before)
+		other := &nodes.BackendNode{Name: "w2", NodeType: nodes.NodeTypeBackend, Address: "w2:1"}
+		Expect(registry.Register(context.Background(), other, true)).To(Succeed())
+
+		rec := get(build(allow), "/api/nodes/history?window=1h&step=5m")
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		var out hosttelemetry.Batch
+		Expect(json.Unmarshal(rec.Body.Bytes(), &out)).To(Succeed())
+		Expect(out.IntervalSeconds).To(Equal(300))
+		Expect(out.Nodes).To(HaveLen(1))
+		Expect(*out.Nodes[node.ID].Points[0].RAMUsedPercent).To(Equal(40.0))
+		Expect(out.Total.Points).To(HaveLen(1))
+	})
+
+	It("answers 400 for a batch window or step that is not valid", func() {
+		e := build(allow)
+		Expect(get(e, "/api/nodes/history?window=soon").Code).To(Equal(http.StatusBadRequest))
+		Expect(get(e, "/api/nodes/history?step=-1s").Code).To(Equal(http.StatusBadRequest))
 	})
 
 	It("serves the cluster summary", func() {

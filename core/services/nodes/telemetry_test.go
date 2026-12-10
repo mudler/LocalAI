@@ -218,3 +218,32 @@ var _ = Describe("NodeRegistry telemetry", func() {
 		Expect(registry.Telemetry().History(n.ID, time.Hour).Points).To(BeEmpty())
 	})
 })
+
+var _ = Describe("Memory history of the heartbeats", func() {
+	It("keeps the used share of the system memory, with the total of the registration", func() {
+		ctx := context.Background()
+		db, err := sqlitedb.Open(filepath.Join(GinkgoT().TempDir(), "ram.db"), &gorm.Config{})
+		Expect(err).ToNot(HaveOccurred())
+		registry, err := NewNodeRegistry(db)
+		Expect(err).ToNot(HaveOccurred())
+		now := time.Now()
+		registry.telemetryHub = hosttelemetry.NewWithClock(func() time.Time { return now })
+
+		node := &BackendNode{Name: "w1", NodeType: NodeTypeBackend, Address: "w1:1", TotalRAM: 1000}
+		Expect(registry.Register(ctx, node, true)).To(Succeed())
+		free := uint64(250)
+		Expect(registry.Heartbeat(ctx, node.ID, &HeartbeatUpdate{AvailableRAM: &free})).To(Succeed())
+		// The point of an interval exists once it has ended.
+		now = now.Add(hosttelemetry.HistoryInterval)
+		points := registry.Telemetry().History(node.ID, time.Hour).Points
+		Expect(points).To(HaveLen(1))
+		Expect(*points[0].RAMUsedPercent).To(Equal(75.0))
+
+		// A worker that registers again may have another total.
+		Expect(registry.Register(ctx, &BackendNode{Name: "w1", NodeType: NodeTypeBackend, Address: "w1:1", TotalRAM: 500}, true)).To(Succeed())
+		Expect(registry.Heartbeat(ctx, node.ID, &HeartbeatUpdate{AvailableRAM: &free})).To(Succeed())
+		now = now.Add(hosttelemetry.HistoryInterval)
+		points = registry.Telemetry().History(node.ID, time.Hour).Points
+		Expect(*points[len(points)-1].RAMUsedPercent).To(Equal(50.0))
+	})
+})

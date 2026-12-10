@@ -387,6 +387,7 @@ type NodeTelemetryHeartbeat struct {
 	PowerWatts            *float64 `json:"power_watts,omitempty"`
 	GPUTemperatureC       *float64 `json:"gpu_temperature_c,omitempty"`
 	VRAMUsedPercent       *float64 `json:"vram_used_percent,omitempty"`
+	RAMUsedPercent        *float64 `json:"ram_used_percent,omitempty"`
 	// LoadPercent is the sample of the load history of the node.
 	LoadPercent *float64 `json:"load_percent,omitempty"`
 }

@@ -84,7 +84,17 @@ Every worker reports in its heartbeat the routes it was given, the routes it hol
 
 An MCP tool call that does not name an agent worker goes to an agent worker on NATS first (the queue group), and to an agent worker that holds a tunnel when no agent worker on NATS takes it. A call that names an agent worker goes on the routes of that worker: the NATS subject of the node (`mcp.<node>.tools.execute`, `mcp.<node>.discovery`), or its tunnel.
 
-The Workers page lists every machine of the cluster in one roster, with a chip for each connection it holds: **NATS**, **WebSocket** (the tunnel over a websocket) or **P2P**, each with its state. A P2P chip says the path (direct, hole-punched or relayed, with the round trip when it is known) and is marked *Limited* when the relay limits the data or the time of a connection. A connection that fails is a warning chip with the reason the worker gave. The inspector beside the roster shows the health of each connection of the chosen worker. A model-split worker is a row of the same roster, marked *Model-split*.
+The Workers page lists every machine of the cluster in one list. Each row opens the page of that worker and shows:
+
+- **Worker**: the name, the hardware and, only for an exception, a tag: **split** for a model-split worker, **keeps** or **unloads** for a worker that does not follow the cluster setting [for unloading idle models](#eviction-for-memory).
+- **Status**: one word (**Healthy**, **Degraded**, **Offline**, **Draining**, **Pending**) with the reason under it, for example **NATS down** or the time of a late heartbeat. A connection that works is not mentioned. A pending worker has its **Approve** button there.
+- **Models**: the models loaded on it.
+- **Throughput**: tokens per second now and a bar graph of the last hour. All rows use the same scale.
+- **GPU**, **Memory** and **GPU power**.
+
+A value that is not of now is dimmed. When nothing is generating, the throughput is the last rate that was measured, with its age. A dash means that the worker does not report the value. The layout is the same with and without data.
+
+The page of a worker has its status, hardware and version with **Drain**, **Approve** or **Resume**, and **Remove**; four charts of the last hour (throughput, GPU, memory, GPU power) that share one cursor, which also moves with the arrow keys; the figures that have no chart (first token, prompt rate, energy, requests in flight, CPU, RAM, free models disk); and the running models with their rate and median time to first token. Its tabs are **Backends**, **Logs** and **Settings**. **Settings** shows the health of each connection (**NATS**, **WebSocket**, the tunnel over a websocket, or **P2P**, with the path, the round trip and *Limited* when the relay limits the connection), the labels, the capacity and limits, and the choice about unloading idle models. A model-split worker has a page of its own with its path, the node it is attached to and its actions.
 
 ## Prerequisites
 
@@ -873,9 +883,13 @@ Each loaded model of `GET /api/nodes/:id/models` and
 `GET /api/nodes/models` has an optional `tokens_per_second` next to
 `in_flight`.
 
+Each loaded model also has an optional `ttft_p50_ms`, its median time to first
+token over the last 5 minutes.
+
 A request is counted when it finishes. The windows are short, so a node that
-served a request a minute ago shows a dash for the rates and still shows the
-time to first token. The Workers page names both windows under the readings.
+served a request a minute ago has no rate and still has a time to first token.
+The Workers page then shows the last measured rate from the history, with its
+age.
 
 **Several frontends.** A heartbeat reaches one frontend, and a request is
 measured by the frontend that serves it. Each frontend publishes what it
@@ -924,7 +938,8 @@ a node, oldest first:
       "tokens_per_second": 41.5,
       "power_watts": 212.5,
       "gpu_utilization_percent": 88,
-      "vram_used_percent": 61.2
+      "vram_used_percent": 61.2,
+      "ram_used_percent": 34.5
     }
   ]
 }
@@ -939,12 +954,43 @@ in which a backend that returns no generation timings served a request, or a
 request failed or was cancelled after it produced output. A time in which the
 node was not observed, because it was offline or the frontend had not started,
 has no point. A request is counted when it finishes, so the points of a running
-generation read `0` until then and are filled in at the end. The other values
-are the average of the readings of the 30 seconds.
+generation read `0` until then and are filled in at the end. A point with a
+`null` rate because of missing timings also has `"untimed": true`, so a client
+can tell it from a time in which nothing is known. The other values are the
+average of the readings of the 30 seconds. `ram_used_percent` is the system
+memory in use, for a machine whose GPU has no memory of its own.
 
 `window` is a duration such as `15m` or `1h`. A longer window is cut to one
 hour, and a value that is not a duration gives 400. A value that was not known
 at that time is `null`. An unknown node gives 404. The route needs admin
+authentication.
+
+**History of all nodes.** `GET /api/nodes/history?window=1h&step=90s` returns
+the history of every node in one answer, downsampled for list graphs, so a
+client does not ask once for each node:
+
+```json
+{
+  "interval_seconds": 90,
+  "nodes": {
+    "<node id>": {
+      "points": [{ "ts": "2026-12-09T10:00:00Z", "tokens_per_second": 41.5 }],
+      "last": {
+        "tokens_per_second": { "ts": "2026-12-09T09:41:00Z", "value": 41.5 }
+      }
+    }
+  },
+  "total": { "points": [], "last": {} }
+}
+```
+
+A point has the same fields as in the history of one node. `step` is rounded up
+to a multiple of 30 seconds, is 90 seconds when you leave it out, and is at most
+one hour; a value that is not a positive duration gives 400. The rate of a step
+is the highest rate in it, so a short generation stays visible; the other values
+are the average. `last` holds the latest value of each reading at the full
+resolution, and for the rate the latest value above zero. `total` is the sum of
+the rates of the nodes. A node with no point is left out. The route needs admin
 authentication.
 
 `GET /api/nodes/summary` adds up the healthy nodes. The node list is a plain
@@ -1041,7 +1087,7 @@ The **Running models** view groups replicas by model. Its **View logs…** actio
 
 **Add a node** (`/app/nodes/add`) explains how a machine joins: a registered worker (by the server address or with a P2P invite) or a [model-split worker]({{% relref "/administration/p2p-model-split" %}}). Another LocalAI instance is not a node: add it as a remote and group it under [Federation]({{% relref "/administration/federation" %}}). It prints the command to run on the new machine with a **Copy** button, and updates the page when the machine appears. On a single-node install it starts with the command that turns distributed mode on.
 
-Open a node for node-scoped work. The page shows its state, VRAM, RAM, models disk, CPU and in-flight requests, and has tabs for **Models** (replica logs, unload), **Backends** (update, delete), **Logs**, and **Capacity and labels** (replica capacity, labels). **Drain…** shows what the drain would change before it does anything; **Remove…** asks for the node's name. **Update** in the **Backends** tab is offered only for a backend that has a newer version on this node, and asks first like the bulk button. A node that stopped answering says so and shows the last figures it reported.
+Open a worker for node-scoped work. The **Backends** tab has update and delete, the **Logs** tab and the menu of a running model open the logs of a replica, the menu also unloads it, and the **Settings** tab holds the replica capacity and the labels. **Drain** shows what the drain would change before it does anything; **Remove** asks for the name of the node. **Update** in the **Backends** tab is offered only for a backend that has a newer version on this node, and asks first like the bulk button. A node that stopped answering says so, shows what its loss changes and dims the last figures it reported.
 
 The "what happens if I drain this node" list is a preview worked out in the browser from the node list, the loaded replicas and the placement rules. The server does not compute it, and the scheduler also weighs free memory and disk when it loads a model, so the preview never claims a model will fit.
 
@@ -1075,6 +1121,7 @@ Used by the WebUI and admin API consumers. Requires admin authentication.
 | `GET` | `/api/nodes/:id/models` | List models loaded on a worker |
 | `GET` | `/api/nodes/models` | List loaded model replicas on healthy workers |
 | `GET` | `/api/nodes/summary` | Cluster totals of the [telemetry](#throughput-latency-power-and-gpu-telemetry): tokens per second and power |
+| `GET` | `/api/nodes/history` | The downsampled telemetry history of every worker and their sum (`?window=1h&step=90s`) |
 | `GET` | `/api/nodes/:id/history` | The telemetry history of a worker: a point every 30 s, up to one hour (`?window=15m`) |
 | `DELETE` | `/api/nodes/:id` | Admin-delete a worker |
 | `POST` | `/api/nodes/:id/drain` | [Drain](#draining-a-node) a worker. `?force=true` removes its models at once; `?timeout=15m` sets the deadline. Answers with `status`, `immediate`, `drain_deadline` and `leaving_replicas` |
@@ -1338,7 +1385,7 @@ For each candidate node the value in force is: the node's value when it has one,
 
 `GET /api/nodes` shows the value in force of each node as `distributed_memory_eviction: {"allowed": true, "source": "override"}`, where `source` is `override` (an admin set it for the node), `worker` (the worker reported it), or `cluster` (the node follows the cluster switch).
 
-**On the Workers page.** The roster has a column **Make room** with one tag for each node: **Allowed · cluster**, **Allowed · this worker**, **Never · this worker** or **Never · cluster**. The word after the dot says where the value comes from: the cluster switch, or this worker. A tag with the accent colour means the node overrides the cluster. A line above the roster says if the cluster switch is on and how many nodes override it. To change one node, choose it in the roster and use **Unload idle models to make room** in its panel (a bottom sheet on a phone): **Inherit** follows the cluster switch and clears the value an admin set, **Allow** and **Never** set it for this node. The choice is saved as soon as you make it, with a message in the corner. Only an administrator can change it. The panel also says in one sentence why the node has its value, and **What do Inherit, Allow and Never mean?** explains the three choices.
+**On the Workers page.** A line under the list says if the cluster switch is on and how many nodes override it, with a link to the setting. A worker that does not follow the switch has the tag **keeps** or **unloads** beside its name. To change one node, open its page and use **Unload idle models to make room** in the **Settings** tab: **Inherit** follows the cluster switch and clears the value an admin set, **Allow** and **Never** set it for this node. The choice is saved as soon as you make it, with a message in the corner. Only an administrator can change it. The tab also says in one sentence why the node has its value, and **What do Inherit, Allow and Never mean?** explains the three choices.
 
 **Never** only stops the scheduler from unloading a model to make room for a new one on that node. The **Models kept loaded** settings and the other eviction settings still apply there, so a node with **Never** can still unload a model to stay within its limit.
 
@@ -1531,7 +1578,7 @@ A node is healthy while one of its `nats` or `tunnel` routes is live:
 
 A worker sends no heartbeat while it holds no route, so a worker that loses its only route goes stale and is marked `offline` after `--stale-node-threshold`. Each frontend that runs the health checks counts the grace on its own. A frontend that has not checked the node for three check intervals starts the grace again, which delays the mark.
 
-`GET /api/nodes` and `GET /api/nodes/{id}` return `route_state` for each node: a list of `{route, transport, state, reason}` entries, where `route` is `heartbeat`, `nats` or `tunnel`, `transport` is `websocket` or `p2p` for the tunnel, and `state` is `live`, `reconnecting` or `down`. The LocalAI Assistant tool `list_nodes` returns the same list as `routes`. On the Workers page, the **Connections** column of the roster shows one chip per route with its state, and the reason when you point at it.
+`GET /api/nodes` and `GET /api/nodes/{id}` return `route_state` for each node: a list of `{route, transport, state, reason}` entries, where `route` is `heartbeat`, `nats` or `tunnel`, `transport` is `websocket` or `p2p` for the tunnel, and `state` is `live`, `reconnecting` or `down`. The LocalAI Assistant tool `list_nodes` returns the same list as `routes`. On the Workers page, a route that is not live makes the status of the row **Degraded** or **Offline**, and the **Settings** tab of the worker shows every route with its state and reason.
 
 ### Heartbeat writes and stale-node detection
 
@@ -2414,7 +2461,7 @@ The numbers come from a benchmark of the pgbus and the tunnel on one machine (4 
 
 **Node shows as unhealthy or offline:**
 - The HealthMonitor marks nodes offline when heartbeats are missed. Check network connectivity between worker and frontend.
-- A node that is `unhealthy` with a fresh heartbeat has no live route. Look at its `route_state` (the **Connections** column of the Workers page, or `GET /api/nodes`): the reason of each `down` route is the one the worker reported, for example `nats: connecting` for a NATS server it cannot reach, or a tunnel that is gone. The node becomes `healthy` again as soon as one route is live.
+- A node that is `unhealthy` with a fresh heartbeat has no live route. Look at its `route_state` (the **Settings** tab of the worker, or `GET /api/nodes`): the reason of each `down` route is the one the worker reported, for example `nats: connecting` for a NATS server it cannot reach, or a tunnel that is gone. The node becomes `healthy` again as soon as one route is live.
 - Verify `--heartbeat-interval` is not set too high
 - Offline nodes automatically restore to healthy when they re-register (no re-approval needed)
 

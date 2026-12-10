@@ -26,8 +26,8 @@ func (r *NodeRegistry) Telemetry() *hosttelemetry.Hub {
 
 // recordTelemetry keeps the GPU reading of a heartbeat and marks the node as
 // present in its history. A beat without telemetry changes no reading.
-func (r *NodeRegistry) recordTelemetry(nodeID string, update *HeartbeatUpdate, vramUsedPercent, load *float64) {
-	beat := &messaging.NodeTelemetryHeartbeat{VRAMUsedPercent: vramUsedPercent, LoadPercent: load}
+func (r *NodeRegistry) recordTelemetry(nodeID string, update *HeartbeatUpdate, vramUsedPercent, ramUsedPercent, load *float64) {
+	beat := &messaging.NodeTelemetryHeartbeat{VRAMUsedPercent: vramUsedPercent, RAMUsedPercent: ramUsedPercent, LoadPercent: load}
 	if update != nil && update.HasGPUTelemetry() {
 		beat.GPUUtilizationPercent = update.GPUUtilizationPercent
 		beat.PowerWatts = update.PowerWatts
@@ -46,6 +46,7 @@ func (r *NodeRegistry) applyBeat(nodeID string, beat *messaging.NodeTelemetryHea
 		TemperatureC:       beat.GPUTemperatureC,
 	}, at)
 	hub.TickAt(nodeID, beat.VRAMUsedPercent, at)
+	hub.SetRAMAt(nodeID, beat.RAMUsedPercent, at)
 }
 
 // RecordInference adds one finished request to the telemetry of a node. The
@@ -74,13 +75,28 @@ type InferenceRecorder interface {
 	RecordInference(nodeID, modelName string, s hosttelemetry.Sample)
 }
 
-// fillModelRates sets the generation rate of each model row from the reading
-// of its node.
+// fillModelRates sets the generation rate and the time to first token of each
+// model row from the reading of its node.
 func (r *NodeRegistry) fillModelRates(models []NodeModel) {
 	hub := r.Telemetry()
 	for i := range models {
 		models[i].TokensPerSecond = hub.ModelTokensPerSecond(models[i].NodeID, models[i].ModelName)
+		models[i].TTFTP50Ms = hub.ModelTTFTP50Ms(models[i].NodeID, models[i].ModelName)
 	}
+}
+
+// TelemetryBatch is the downsampled history of every registered node in one
+// answer, for the graphs of the node list.
+func (r *NodeRegistry) TelemetryBatch(ctx context.Context, window, step time.Duration) (hosttelemetry.Batch, error) {
+	list, err := r.List(ctx)
+	if err != nil {
+		return hosttelemetry.Batch{}, err
+	}
+	ids := make([]string, 0, len(list))
+	for _, n := range list {
+		ids = append(ids, n.ID)
+	}
+	return r.Telemetry().Batch(ids, window, step), nil
 }
 
 // TelemetrySummary adds up the telemetry of the healthy nodes.

@@ -276,7 +276,10 @@ type NodeModel struct {
 	InFlight     int    `json:"in_flight"`                         // number of active requests on this replica
 	// TokensPerSecond is the generation rate of the model on this node over
 	// the last 10 s. It is not stored. Absent when the model did not generate.
-	TokensPerSecond      *float64   `gorm:"-" json:"tokens_per_second,omitempty"`
+	TokensPerSecond *float64 `gorm:"-" json:"tokens_per_second,omitempty"`
+	// TTFTP50Ms is the median time to first token of the model on this node
+	// over the last 5 min. It is not stored. Absent when no request gave one.
+	TTFTP50Ms            *float64   `gorm:"-" json:"ttft_p50_ms,omitempty"`
 	LastUsed             time.Time  `json:"last_used"`
 	LoadingBy            string     `gorm:"size:36" json:"loading_by,omitempty"`    // frontend ID that triggered loading
 	BackendType          string     `gorm:"size:128" json:"backend_type,omitempty"` // e.g. "llama-cpp"; used by reconciler to replicate loads
@@ -941,6 +944,7 @@ func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoAppr
 		}
 		// Re-registration (node restart): preserve ID, respect approval history
 		node.ID = existing.ID
+		r.loadHist.forgetTotalRAM(existing.ID)
 		// A node that registers again may bind its split host to a new peer,
 		// for example after it lost its key.
 		if err := unpinSplitPeer(r.db.WithContext(ctx), existing.ID); err != nil {
@@ -1578,11 +1582,12 @@ func (r *NodeRegistry) Heartbeat(ctx context.Context, nodeID string, update *Hea
 	// Sampled before the checkpoint decision: a beat the database skips still
 	// carries a reading.
 	vramUsed, load := r.recordLoad(ctx, nodeID, update)
+	ramUsed := r.ramUsedPercent(ctx, nodeID, update)
 	// Telemetry is kept only for a beat of a known node, so that a beat for an
 	// unknown ID cannot grow the in-memory state.
 	defer func() {
 		if err == nil {
-			r.recordTelemetry(nodeID, update, vramUsed, load)
+			r.recordTelemetry(nodeID, update, vramUsed, ramUsed, load)
 		}
 	}()
 

@@ -62,6 +62,13 @@ type Point struct {
 	PowerWatts            *float64  `json:"power_watts"`
 	GPUUtilizationPercent *float64  `json:"gpu_utilization_percent"`
 	VRAMUsedPercent       *float64  `json:"vram_used_percent"`
+	// RAMUsedPercent is the used share of the system memory, for the machines
+	// whose models do not run in a GPU memory of their own.
+	RAMUsedPercent *float64 `json:"ram_used_percent"`
+	// Untimed says why TokensPerSecond is null: something generated in the
+	// interval and its backend gave no generation timing. It tells a machine
+	// that cannot be rated from one that was not observed.
+	Untimed bool `json:"untimed,omitempty"`
 }
 
 // History is the answer of a history endpoint.
@@ -274,7 +281,7 @@ type bucket struct {
 	tokens float64
 	busy   []span // sorted and disjoint
 
-	power, util, vram mean
+	power, util, vram, ram mean
 }
 
 // addBusy merges one range into the busy time.
@@ -311,6 +318,7 @@ func (b *bucket) point() Point {
 		PowerWatts:            b.power.value(),
 		GPUUtilizationPercent: b.util.value(),
 		VRAMUsedPercent:       b.vram.value(),
+		RAMUsedPercent:        b.ram.value(),
 	}
 	var busy time.Duration
 	for _, s := range b.busy {
@@ -320,7 +328,9 @@ func (b *bucket) point() Point {
 	case busy > 0:
 		v := b.tokens / busy.Seconds()
 		p.TokensPerSecond = &v
-	case b.seen && !b.untimed:
+	case b.untimed:
+		p.Untimed = true
+	case b.seen:
 		p.TokensPerSecond = new(float64)
 	}
 	return p
@@ -481,6 +491,33 @@ func (h *Hub) SetGPUAt(id string, g GPU, at time.Time) {
 		b.power.add(g.PowerWatts)
 		b.util.add(g.UtilizationPercent)
 	}
+}
+
+// SetRAMAt adds the used share of the system memory, read at the given time, to
+// the history. A nil reading is ignored.
+func (h *Hub) SetRAMAt(id string, usedPercent *float64, at time.Time) {
+	if usedPercent == nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if b := h.entry(id).bucket(bucketIndex(at), bucketIndex(h.now())); b != nil {
+		b.seen = true
+		b.ram.add(usedPercent)
+	}
+}
+
+// ModelTTFTP50Ms is the median time to first token of one model on a machine
+// over the last LatencyWindow, or nil when no request gave one.
+func (h *Hub) ModelTTFTP50Ms(id, model string) *float64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	e := h.entries[id]
+	if e == nil || e.models[model] == nil {
+		return nil
+	}
+	p50, _ := e.models[model].ttft(h.now())
+	return p50
 }
 
 // ModelTokensPerSecond is the generation rate of one model on a machine, or
@@ -674,6 +711,7 @@ func Local() *Hub {
 type Sources struct {
 	GPU             func() GPU
 	VRAMUsedPercent func() *float64
+	RAMUsedPercent  func() *float64
 }
 
 // RunSampler feeds one machine of the hub until ctx ends: every interval it
@@ -690,6 +728,9 @@ func (h *Hub) RunSampler(ctx context.Context, id string, interval time.Duration,
 			vram = src.VRAMUsedPercent()
 		}
 		h.Tick(id, vram)
+		if src.RAMUsedPercent != nil {
+			h.SetRAMAt(id, src.RAMUsedPercent(), h.now())
+		}
 	}
 	tick()
 	t := time.NewTicker(interval)

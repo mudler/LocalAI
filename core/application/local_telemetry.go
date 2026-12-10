@@ -38,5 +38,13 @@ func (a *Application) startLocalTelemetry(options *config.ApplicationConfig) {
 			used := agg.UsagePercent
 			return &used
 		},
+		RAMUsedPercent: func() *float64 {
+			ram, err := xsysinfo.GetSystemRAMInfo()
+			if err != nil || ram.Total == 0 {
+				return nil
+			}
+			used := ram.UsagePercent
+			return &used
+		},
 	})
 }

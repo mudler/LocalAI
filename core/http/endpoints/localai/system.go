@@ -74,6 +74,7 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		for _, m := range loadedModels {
 			entry := schema.SysInfoModel{ID: m.ID}
 			entry.TokensPerSecond = hosttelemetry.Local().ModelTokensPerSecond(hosttelemetry.LocalID, m.ID)
+			entry.TTFTP50Ms = hosttelemetry.Local().ModelTTFTP50Ms(hosttelemetry.LocalID, m.ID)
 			if raw := m.MemoryFit(); len(raw) > 0 {
 				entry.MemoryFit = parseMemoryFit(raw)
 			} else if raw, ok := remoteFit[m.ID]; ok {

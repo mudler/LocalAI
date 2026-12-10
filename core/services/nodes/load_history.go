@@ -16,6 +16,7 @@ type loadHistory struct {
 	mu     sync.Mutex
 	rings  map[string]*loadRing
 	vramOf map[string]uint64 // total VRAM per node, to turn free bytes into a percent
+	ramOf  map[string]uint64 // total RAM per node; 0 is cached too, as "unknown"
 }
 
 type loadRing struct {
@@ -65,6 +66,55 @@ func (h *loadHistory) forget(nodeID string) {
 	defer h.mu.Unlock()
 	delete(h.rings, nodeID)
 	delete(h.vramOf, nodeID)
+	delete(h.ramOf, nodeID)
+}
+
+func (h *loadHistory) totalRAM(nodeID string) (uint64, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	total, ok := h.ramOf[nodeID]
+	return total, ok
+}
+
+func (h *loadHistory) setTotalRAM(nodeID string, total uint64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.ramOf == nil {
+		h.ramOf = make(map[string]uint64)
+	}
+	h.ramOf[nodeID] = total
+}
+
+// forgetTotalRAM drops the cached total, for a node that registers again and
+// may report another one.
+func (h *loadHistory) forgetTotalRAM(nodeID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.ramOf, nodeID)
+}
+
+// ramUsedPercent is the used share of the system memory of one heartbeat, or
+// nil when the beat does not give it. The total comes with the registration
+// only, so it is read from the database once per node: a heartbeat must not
+// cost a query.
+func (r *NodeRegistry) ramUsedPercent(ctx context.Context, nodeID string, update *HeartbeatUpdate) *float64 {
+	if update == nil || update.AvailableRAM == nil {
+		return nil
+	}
+	total, cached := r.loadHist.totalRAM(nodeID)
+	if !cached {
+		var node BackendNode
+		if err := r.db.WithContext(ctx).Select("total_ram").Where("id = ?", nodeID).Take(&node).Error; err != nil {
+			return nil
+		}
+		total = node.TotalRAM
+		r.loadHist.setTotalRAM(nodeID, total)
+	}
+	if total == 0 {
+		return nil
+	}
+	used := float64(total-min(*update.AvailableRAM, total)) / float64(total) * 100
+	return &used
 }
 
 func (h *loadHistory) totalVRAM(nodeID string) uint64 {
