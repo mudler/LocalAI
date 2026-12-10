@@ -1083,6 +1083,8 @@ Used by the WebUI and admin API consumers. Requires admin authentication.
 | `POST` | `/api/nodes/:id/models/delete` | Delete model files from a worker |
 | `PUT` | `/api/nodes/:id/vram-budget` | Set a VRAM budget for a worker (`{"value":"80%"}`) |
 | `DELETE` | `/api/nodes/:id/vram-budget` | Clear the admin VRAM budget of a worker (the worker's own budget, else the cluster one, applies again) |
+| `PUT` | `/api/nodes/:id/weight` | Set the routing weight of a worker (`{"weight":300}`, integer >= 1, otherwise `400`). Sticky across worker restarts and applied to the next routing decision. Also editable on the node page in the UI. |
+| `DELETE` | `/api/nodes/:id/weight` | Drop the admin weight and restore the default `100`; the worker's `LOCALAI_NODE_WEIGHT` applies again at its next registration |
 | `GET` | `/api/nodes/:id/limits` | The memory limits a worker runs with, and the source of each (`override`, `worker`, `cluster` or `default`) |
 | `PUT` | `/api/nodes/:id/limits` | Override some memory limits of a worker (`max_active_backends`, `vram_budget`, `memory_reclaimer_threshold`, `model_swap`); a key left out keeps its value |
 | `DELETE` | `/api/nodes/:id/limits` | Clear every memory limit override of a worker |

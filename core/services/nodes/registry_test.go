@@ -583,6 +583,54 @@ var _ = Describe("NodeRegistry", func() {
 			Expect(byNode).To(Equal(map[string]int{a.ID: 300, b.ID: 100}))
 		})
 
+		It("keeps an admin-set weight across worker re-registration until reset", func() {
+			n := register("weight-admin", "10.0.1.20:50051", 100)
+			Expect(registry.SetNodeWeight(ctx, n.ID, 400)).To(Succeed())
+
+			Expect(registry.Register(ctx, withWeight(makeNode("weight-admin", "10.0.1.20:50051", 8_000_000_000), 50), true)).To(Succeed())
+			got, err := registry.Get(ctx, n.ID)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.Weight).To(Equal(400))
+			Expect(got.WeightManuallySet).To(BeTrue())
+
+			Expect(registry.ResetNodeWeight(ctx, n.ID)).To(Succeed())
+			got, err = registry.Get(ctx, n.ID)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.Weight).To(Equal(DefaultNodeWeight))
+			Expect(got.WeightManuallySet).To(BeFalse())
+
+			Expect(registry.Register(ctx, withWeight(makeNode("weight-admin", "10.0.1.20:50051", 8_000_000_000), 50), true)).To(Succeed())
+			got, err = registry.Get(ctx, n.ID)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got.Weight).To(Equal(50))
+		})
+
+		It("rejects a weight below 1 and an unknown node", func() {
+			n := register("weight-bad", "10.0.1.21:50051", 100)
+			Expect(registry.SetNodeWeight(ctx, n.ID, 0)).ToNot(Succeed())
+			Expect(registry.SetNodeWeight(ctx, "no-such-node", 10)).ToNot(Succeed())
+			Expect(registry.ResetNodeWeight(ctx, "no-such-node")).ToNot(Succeed())
+		})
+
+		It("applies an admin weight change to the very next pick", func() {
+			a := register("weight-hot-a", "10.0.1.22:50051", 100)
+			b := register("weight-hot-b", "10.0.1.23:50051", 100)
+			load(a, "weight-hot-model", 1)
+			load(b, "weight-hot-model", 1)
+			Expect(registry.SetNodeWeight(ctx, a.ID, 500)).To(Succeed())
+			stats, err := registry.LoadedReplicaStats(ctx, "weight-hot-model", nil)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(PickBestReplica(stats).NodeID).To(Equal(a.ID))
+			node, _, err := registry.FindAndLockNodeWithModel(ctx, "weight-hot-model", nil, nil)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(node.ID).To(Equal(a.ID))
+
+			Expect(registry.SetNodeWeight(ctx, b.ID, 5000)).To(Succeed())
+			stats, err = registry.LoadedReplicaStats(ctx, "weight-hot-model", nil)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(PickBestReplica(stats).NodeID).To(Equal(b.ID))
+		})
+
 		It("warm path picks the lowest in_flight/weight and agrees with PickBestReplica", func() {
 			heavy := register("weight-warm-heavy", "10.0.1.6:50051", 300)
 			light := register("weight-warm-light", "10.0.1.7:50051", 100)

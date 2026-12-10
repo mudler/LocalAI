@@ -121,6 +121,10 @@ type BackendNode struct {
 	// it, and equal weights reproduce the plain least-in-flight order. Unrelated
 	// to the carrier weight of carrier_rank.go. Always >= 1.
 	Weight int `gorm:"column:weight;default:100" json:"node_weight"`
+	// WeightManuallySet marks Weight as an admin override set from the UI or
+	// API, which a worker re-registration does not overwrite (see
+	// MaxReplicasPerModelManuallySet). Cleared by ResetNodeWeight.
+	WeightManuallySet bool `gorm:"column:weight_manually_set;default:false" json:"node_weight_manually_set"`
 	// MaxReplicasPerModelManuallySet flags the value above as a UI-set
 	// admin override. When true, the worker's CLI value is ignored on
 	// re-registration so the override survives worker restarts. Cleared
@@ -939,6 +943,11 @@ func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoAppr
 			// scheduler will actually use.
 			node.MaxReplicasPerModel = existing.MaxReplicasPerModel
 			node.MaxReplicasPerModelManuallySet = true
+		}
+		if existing.WeightManuallySet {
+			updateDB = updateDB.Omit("weight", "weight_manually_set")
+			node.Weight = existing.Weight
+			node.WeightManuallySet = true
 		}
 		if existing.SplitServerManuallySet {
 			updateDB = updateDB.Omit("split_server", "split_server_manually_set")
@@ -3145,6 +3154,38 @@ func (r *NodeRegistry) ResetMaxReplicasPerModel(ctx context.Context, nodeID stri
 		Update("max_replicas_per_model_manually_set", false)
 	if res.Error != nil {
 		return fmt.Errorf("clearing max_replicas_per_model override on %s: %w", nodeID, res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("node %s not found", nodeID)
+	}
+	return nil
+}
+
+// SetNodeWeight stores an admin-set routing weight (>= 1) as a sticky override.
+// It takes effect on the next routing decision: every weighted ordering reads
+// backend_nodes.weight from the database per pick. Re-registration keeps it.
+func (r *NodeRegistry) SetNodeWeight(ctx context.Context, nodeID string, weight int) error {
+	if weight < 1 {
+		return fmt.Errorf("node weight must be >= 1, got %d", weight)
+	}
+	res := r.db.WithContext(ctx).Model(&BackendNode{}).Where("id = ?", nodeID).
+		Updates(map[string]any{"weight": weight, "weight_manually_set": true})
+	if res.Error != nil {
+		return fmt.Errorf("updating weight on %s: %w", nodeID, res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("node %s not found", nodeID)
+	}
+	return nil
+}
+
+// ResetNodeWeight drops the admin override and restores the default weight
+// now; the worker's LOCALAI_NODE_WEIGHT applies again at its next registration.
+func (r *NodeRegistry) ResetNodeWeight(ctx context.Context, nodeID string) error {
+	res := r.db.WithContext(ctx).Model(&BackendNode{}).Where("id = ?", nodeID).
+		Updates(map[string]any{"weight": DefaultNodeWeight, "weight_manually_set": false})
+	if res.Error != nil {
+		return fmt.Errorf("resetting weight on %s: %w", nodeID, res.Error)
 	}
 	if res.RowsAffected == 0 {
 		return fmt.Errorf("node %s not found", nodeID)

@@ -1552,6 +1552,17 @@ export const nodesApi = {
   resetVramBudget: (id) => fetchJSON(API_CONFIG.endpoints.nodeVramBudget(id), {
     method: 'DELETE',
   }),
+  // Sticky admin override of the node's routing weight (integer >= 1, default
+  // 100). It applies to the next routing decision; resetWeight restores the
+  // default.
+  updateWeight: (id, weight) => fetchJSON(API_CONFIG.endpoints.nodeWeight(id), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ weight }),
+  }),
+  resetWeight: (id) => fetchJSON(API_CONFIG.endpoints.nodeWeight(id), {
+    method: 'DELETE',
+  }),
   // The memory limits a node runs with, each with its source (override,
   // worker, cluster, default). setLimits sends only the keys that change;
   // resetLimits clears every override of the node.

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { nodesApi } from '../../utils/api'
 import LoadingSpinner from '../LoadingSpinner'
 import { formatVRAM } from './nodeStatus'
+import { nodeWeightError, DEFAULT_NODE_WEIGHT } from './nodeWeight'
 import Icon from '../Icon'
 import { Button, Tag } from '../ui'
 import './nodes.css'
@@ -143,6 +144,63 @@ export default function CapacityEditor({ node, loadedModelCounts, onUpdate, conf
       addToast(`Could not clear VRAM budget: ${err.message || err}`, 'error')
     } finally {
       setBudgetClearing(false)
+    }
+  }, [node, onUpdate, addToast])
+
+  // Routing weight: relative priority of this node (integer >= 1, default 100).
+  // Heavier nodes are preferred and carry proportionally more in-flight work.
+  const currentWeight = node.node_weight || DEFAULT_NODE_WEIGHT
+  const weightIsOverride = !!node.node_weight_manually_set
+  const [weightEditing, setWeightEditing] = useState(false)
+  const [weightDraft, setWeightDraft] = useState(String(currentWeight))
+  const [weightSaving, setWeightSaving] = useState(false)
+  const [weightResetting, setWeightResetting] = useState(false)
+  const weightErr = weightEditing ? nodeWeightError(weightDraft) : ''
+
+  useEffect(() => {
+    if (!weightEditing) setWeightDraft(String(currentWeight))
+  }, [currentWeight, weightEditing])
+
+  const cancelWeight = useCallback(() => {
+    setWeightEditing(false)
+    setWeightDraft(String(currentWeight))
+  }, [currentWeight])
+
+  const saveWeight = useCallback(async () => {
+    if (nodeWeightError(weightDraft)) return
+    const value = parseInt(weightDraft, 10)
+    if (value === currentWeight) {
+      setWeightEditing(false)
+      return
+    }
+    setWeightSaving(true)
+    try {
+      await nodesApi.updateWeight(node.id, value)
+      addToast(`Weight set to ${value} on ${node.name}`, 'success')
+      setWeightEditing(false)
+      onUpdate?.(value)
+    } catch (err) {
+      addToast(`Could not change weight: ${err.message || err}`, 'error')
+    } finally {
+      setWeightSaving(false)
+    }
+  }, [weightDraft, currentWeight, node, onUpdate, addToast])
+
+  const onWeightKeyDown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); saveWeight() }
+    else if (e.key === 'Escape') { e.preventDefault(); cancelWeight() }
+  }
+
+  const resetWeight = useCallback(async () => {
+    setWeightResetting(true)
+    try {
+      await nodesApi.resetWeight(node.id)
+      addToast(`Weight reset to ${DEFAULT_NODE_WEIGHT} on ${node.name}`, 'success')
+      onUpdate?.(null)
+    } catch (err) {
+      addToast(`Could not reset weight: ${err.message || err}`, 'error')
+    } finally {
+      setWeightResetting(false)
     }
   }, [node, onUpdate, addToast])
 
@@ -288,6 +346,75 @@ export default function CapacityEditor({ node, loadedModelCounts, onUpdate, conf
           className="cap-row__hint"
         >
           Cap how much of this node's VRAM the scheduler may allocate. Accepts a percentage or a size (e.g. 80% or 12GB).
+        </div>
+      </div>
+    </div>
+    <div className="cap-row">
+      <Icon name="scale" className="cap-row__icon" />
+      <div className="cap-row__body">
+        <div className="cap-row__line">
+          <label
+            htmlFor={`node-weight-${node.id}`}
+            className="cap-row__label"
+          >
+            Routing weight
+          </label>
+          {weightEditing ? (
+            <>
+              <input
+                id={`node-weight-${node.id}`}
+                type="number"
+                min={1}
+                step={1}
+                value={weightDraft}
+                disabled={weightSaving}
+                onChange={(e) => setWeightDraft(e.target.value)}
+                onKeyDown={onWeightKeyDown}
+                autoFocus
+                aria-invalid={!!weightErr}
+                aria-describedby={`node-weight-hint-${node.id}`}
+                className="dk-input cap-row__input cap-row__input--num"
+              />
+              <Button variant="primary" size="sm" onClick={saveWeight} disabled={weightSaving || !!weightErr} aria-label="Save routing weight">
+                {weightSaving ? <LoadingSpinner size="xs" /> : <><Icon name="check" /> Save</>}
+              </Button>
+              <Button size="sm" onClick={cancelWeight} disabled={weightSaving} aria-label="Cancel">
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <>
+              <span className="cell-mono text-sub">{currentWeight}</span>
+              {weightIsOverride && (
+                <Tag
+                  tone="warn"
+                  title="This value was set from the UI. It will persist across worker restarts until you click Reset."
+                >
+                  override
+                </Tag>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                icon="pencil"
+                onClick={() => setWeightEditing(true)}
+                aria-label={`Edit routing weight (currently ${currentWeight})`}
+                title="Change the routing weight of this node"
+              />
+              {weightIsOverride && (
+                <Button size="sm" onClick={resetWeight} disabled={weightResetting} aria-label="Reset the routing weight to the default" title={`Reset to ${DEFAULT_NODE_WEIGHT}; the worker's own weight applies again on its next re-registration`}>
+                  {weightResetting ? <LoadingSpinner size="xs" /> : <><Icon name="undo" /> Reset</>}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+        <div
+          id={`node-weight-hint-${node.id}`}
+          className={weightErr ? 'cap-row__hint text-error' : 'cap-row__hint'}
+          role={weightErr ? 'alert' : undefined}
+        >
+          {weightErr || `Relative priority, a whole number of 1 or higher (default ${DEFAULT_NODE_WEIGHT}). A node with twice the weight is preferred and takes about twice the load. Applies to the next request.`}
         </div>
       </div>
     </div>

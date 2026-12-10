@@ -134,6 +134,11 @@ func RegisterNodeAdminRoutes(e *echo.Echo, registry *nodes.NodeRegistry, unloade
 	admin.PUT("/:id/vram-budget", localai.UpdateVRAMBudgetEndpoint(registry))
 	admin.DELETE("/:id/vram-budget", localai.ResetVRAMBudgetEndpoint(registry))
 
+	// Per-node routing weight (priority). PUT sets a sticky admin override
+	// applied to the next pick; DELETE restores the default weight.
+	admin.PUT("/:id/weight", localai.UpdateNodeWeightEndpoint(registry))
+	admin.DELETE("/:id/weight", localai.ResetNodeWeightEndpoint(registry))
+
 	// Per-node memory limits: the effective values with their source, and
 	// sticky admin overrides of the cluster memory settings.
 	admin.GET("/:id/limits", localai.GetNodeLimitsEndpoint(registry))
