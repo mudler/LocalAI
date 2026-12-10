@@ -63,45 +63,14 @@ func ThingOf(addon string, d contract.EventDeclaration, payload []byte) (*trigge
 		return nil, fmt.Errorf("%w: the id is too long", ErrEventNotDeclared)
 	}
 	if title, ok := triggers.LookupPath(doc, d.Title); ok {
-		th.Title = thingLine(title, triggers.MaxThingTitle)
+		th.Title = triggers.OneLine(title, triggers.MaxThingTitle)
 	}
 	var drop []string
 	if a := d.Anchor; a != nil {
 		th.Timed = a.Time != ""
-		drop = append(drop, a.Time, a.Zone, a.AllDay)
+		drop = append(drop, a.Time, a.Zone, a.AllDay, a.Following)
 		drop = append(drop, a.Moves...)
-		if at, ok := triggers.LookupPath(doc, a.Time); ok {
-			if t, err := time.Parse(time.RFC3339, at); err == nil {
-				th.Anchor = t.UTC()
-			}
-		}
-		if a.Zone != "" {
-			if z, ok := triggers.LookupPath(doc, a.Zone); ok {
-				if _, err := time.LoadLocation(z); err == nil && z != "" && !strings.EqualFold(z, "local") {
-					th.Zone = z
-				}
-			}
-		}
-		if a.AllDay != "" {
-			if v, ok := triggers.LookupPath(doc, a.AllDay); ok && v == "true" {
-				th.AllDay = true
-			}
-		}
-		if a.Following != "" {
-			drop = append(drop, a.Following)
-			if !th.Anchor.IsZero() {
-				for _, t := range triggers.LookupTimes(doc, a.Following, contract.MaxAnchorFollowing) {
-					// Only later occurrences, in order: the list is the add-on's.
-					last := th.Anchor
-					if n := len(th.Following); n > 0 {
-						last = th.Following[n-1]
-					}
-					if t.After(last) {
-						th.Following = append(th.Following, t)
-					}
-				}
-			}
-		}
+		th.Anchor, th.Zone, th.AllDay, th.Following = triggers.ReadAnchor(doc, a)
 	}
 	if d.Link != "" {
 		if route, ok := contract.ExpandEventLink(d.Link, id, func(p string) (string, bool) { return triggers.LookupPath(doc, p) }); ok {
@@ -110,18 +79,6 @@ func ThingOf(addon string, d contract.EventDeclaration, payload []byte) (*trigge
 	}
 	th.Stamp = stampWithout(doc, drop)
 	return th, nil
-}
-
-// thingLine keeps the first line of s, cut to max characters.
-func thingLine(s string, max int) string {
-	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
-	s = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
-			return -1
-		}
-		return r
-	}, s)
-	return triggers.CutText(s, max)
 }
 
 // stampWithout is a short fingerprint of the payload with the given paths
@@ -293,7 +250,16 @@ func (h *Triggers) Emit(ctx context.Context, in EmitInput) error {
 		if in.Only != nil && !slices.Contains(in.Only, t.ID) {
 			continue
 		}
-		if t.Kind != triggers.KindEvent || t.IsChange() || !t.MatchesEvent(ev) {
+		if t.Kind != triggers.KindEvent || t.IsChange() {
+			continue
+		}
+		// The type filter of a watch says what it decides about. A thing it
+		// already holds a reminder for is gone whatever event says so.
+		matches := t.MatchesEvent
+		if t.IsWatch() && th != nil && th.Lifecycle == triggers.LifecycleDeleted {
+			matches = t.MatchesRemoval
+		}
+		if !matches(ev) {
 			continue
 		}
 		// A start that chose a value of a setup item with a path takes only

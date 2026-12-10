@@ -91,6 +91,26 @@ func registerStoreContract(open func() (reminders.Store, func() reminders.Store)
 		return list
 	}
 
+	It("reads one thing and the marks of one thing, whoever they are for", func() {
+		a, other := id("notes", "r1", "1"), id("notes", "r2", "1")
+		put(thing(a, "alice"), now)
+		put(thing(other, "alice"), now)
+		got, ok, err := s.Thing(ctx, a)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeTrue())
+		Expect(got).To(Equal(one(a)))
+		_, ok, err = s.Thing(ctx, id("notes", "r1", "2"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeFalse())
+		claim(mark("t1", a, "alice"))
+		claim(mark("t2", a, "bob"))
+		claim(mark("t3", other, "alice"))
+		list, err := s.ThingMarks(ctx, a)
+		Expect(err).NotTo(HaveOccurred())
+		Expect([]string{list[0].Token, list[1].Token}).To(ConsistOf("t1", "t2"))
+		Expect(list).To(HaveLen(2))
+	})
+
 	It("keeps things apart by resource", func() {
 		a, b := id("notes", "r1", "1"), id("notes", "r2", "1")
 		put(thing(a, "u1"), now)

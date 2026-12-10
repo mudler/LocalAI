@@ -18,6 +18,10 @@ type Store interface {
 	// Following and Recipients are equal, and is now otherwise. moved is true
 	// when a known thing got a new Since; a new thing has not moved.
 	PutThing(ctx context.Context, t Thing, now time.Time) (moved bool, err error)
+	// Thing returns one thing.
+	Thing(ctx context.Context, id ThingID) (Thing, bool, error)
+	// ThingMarks lists the marks of a thing, whoever they are for.
+	ThingMarks(ctx context.Context, id ThingID) ([]Mark, error)
 	// DeleteThing removes a thing and its marks, and returns the marks.
 	DeleteThing(ctx context.Context, id ThingID) (marked []Mark, found bool, err error)
 	// Things lists the things of a resource.

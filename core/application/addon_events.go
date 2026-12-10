@@ -9,9 +9,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/privacy"
-
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/addons/reminders"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
@@ -41,11 +42,18 @@ func (a *Application) RegisterAddonEvents() error {
 			return nil
 		},
 		mayUse:  a.addonAllowed,
+		chats:   a.addonChats,
 		access:  a.studioAddonAccess(),
 		limiter: &a.addonDeliveries,
 		base:    a.applicationConfig.Context,
 		runs:    &a.addonDeliveryRuns,
 	})
+}
+
+// addonChats says whether a person may use the chats, and so have automations
+// and deliveries of their events.
+func (a *Application) addonChats(userID string) bool {
+	return addonFeatureCheck(a.authDB)(userID, auth.FeatureChats)
 }
 
 // eventAddons and eventTriggers are what events.emit needs of the add-on
@@ -54,6 +62,7 @@ type (
 	eventAddons interface {
 		DeclaredEvent(ctx context.Context, addonID, typ string) (contract.EventDeclaration, bool, error)
 		Subscribers(ctx context.Context, source, typ string) ([]string, error)
+		HasReminderSources(ctx context.Context, addonID string) (bool, error)
 		Deliver(ctx context.Context, addonID string, ev contract.DeliveredEvent) error
 	}
 	eventTriggers interface {
@@ -63,14 +72,21 @@ type (
 )
 
 // addonEvents answers events.emit: the type must be one the add-on's current
-// package declares, and the event goes to the owner's watches. addons and
-// triggers answer nil while the server has none.
+// package declares, the thing of a reminder source is recorded, and the event
+// goes to the owner's watches. addons and triggers answer nil while the server
+// has none.
 type addonEvents struct {
 	addons   func() eventAddons
 	triggers func() eventTriggers
 	// mayUse says whether user may use an add-on. An event goes only to the
 	// subscribers that its owner may use: a delivery runs as the owner.
 	mayUse func(ctx context.Context, user, addonID string) bool
+	// chats says whether the owner of an event may use the chats. Without
+	// them the event only reaches the reminder records. Nil: everybody.
+	chats func(userID string) bool
+	// reminders takes the reports of reminder sources; nil, or answering nil,
+	// while the server keeps no reminders.
+	reminders func() *reminders.Ingest
 	// access is the per-user add-on access of the owner of an event
 	// (Application.studioAddonAccess): connectors.ErrForbidden for an add-on
 	// the owner may not use, another error when it cannot answer. Neither
@@ -136,13 +152,13 @@ func (r *deliveryRuns) stop() {
 	r.wg.Wait()
 }
 
-func (d addonEvents) Emit(ctx context.Context, c hostops.EmitCall) error {
+func (d addonEvents) Emit(ctx context.Context, c hostops.EmitCall) (string, error) {
 	// The context is the one of the add-on's callback. The level of the call
 	// that made the change comes from the host's record of it.
 	ctx = privacy.WithLevel(ctx, c.Privacy)
 	m := d.addons()
 	if m == nil {
-		return fmt.Errorf("%w: add-ons are off", hostops.ErrForbidden)
+		return "", fmt.Errorf("%w: add-ons are off", hostops.ErrForbidden)
 	}
 	// The event of an add-on its owner may not use goes nowhere, and the
 	// add-on is not told (as studio.Triggers.Emit). A check that cannot
@@ -150,24 +166,32 @@ func (d addonEvents) Emit(ctx context.Context, c hostops.EmitCall) error {
 	if d.access != nil {
 		switch err := d.access(ctx, c.OwnerID, c.AddonID); {
 		case errors.Is(err, connectors.ErrForbidden):
-			return nil
+			return "", nil
 		case err != nil:
-			return err
+			return "", err
 		}
 	}
 	decl, ok, err := m.DeclaredEvent(ctx, c.AddonID, c.Type)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !ok {
-		return fmt.Errorf("%w: the add-on does not declare the event type %s", hostops.ErrBadRequest, c.Type)
+		return "", fmt.Errorf("%w: the add-on does not declare the event type %s", hostops.ErrBadRequest, c.Type)
 	}
 	// The payload must match the declared fields, so that a start, a
 	// condition or a picker can rely on their types. The refusal names the
 	// path, never the value.
 	if err := contract.ValidateEventPayload(decl, c.Payload); err != nil {
 		xlog.Warn("add-on event refused", "addon", c.AddonID, "type", c.Type, "error", err)
-		return fmt.Errorf("%w: %s", hostops.ErrBadRequest, err.Error())
+		return "", fmt.Errorf("%w: %s", hostops.ErrBadRequest, err.Error())
+	}
+	outcome, err := d.remind(ctx, m, decl, c)
+	if err != nil {
+		return "", err
+	}
+	// The broker asks no feature of the local owner.
+	if c.State || (c.Mode != "local-owner" && d.chats != nil && !d.chats(c.OwnerID)) {
+		return outcome, nil
 	}
 	// A chat turn's tool calls carry no chain: the one of a trigger run's
 	// chat is found from the run, so that a loop of triggers ends.
@@ -177,10 +201,41 @@ func (d addonEvents) Emit(ctx context.Context, c hostops.EmitCall) error {
 	// The subscribers come last: after an error the add-on reports the
 	// change again, and they must not get it twice.
 	if err := d.emitToTriggers(ctx, decl, c); err != nil {
-		return err
+		return "", err
 	}
 	d.deliver(ctx, m, c)
-	return nil
+	return outcome, nil
+}
+
+// remind hands the event to the reminder records, which need neither triggers
+// nor chats.
+func (d addonEvents) remind(ctx context.Context, m eventAddons, decl contract.EventDeclaration, c hostops.EmitCall) (string, error) {
+	source := decl.Recipients != ""
+	if !source && (c.State || decl.Lifecycle == contract.EventDeleted) {
+		has, err := m.HasReminderSources(ctx, c.AddonID)
+		if err != nil {
+			return "", err
+		}
+		if c.State && !has {
+			return "", fmt.Errorf("%w: state needs an add-on with a reminder source", hostops.ErrBadRequest)
+		}
+		source = has && decl.Lifecycle == contract.EventDeleted
+	}
+	if !source {
+		return "", nil
+	}
+	var in *reminders.Ingest
+	if d.reminders != nil {
+		in = d.reminders()
+	}
+	if in == nil {
+		return contract.RemindersSkipped, nil
+	}
+	outcome, err := in.Apply(ctx, reminders.Report{Addon: c.AddonID, Resource: c.ResourceID, Decl: decl, Payload: c.Payload})
+	if errors.Is(err, reminders.ErrBadReport) {
+		return "", fmt.Errorf("%w: %s", hostops.ErrBadRequest, err.Error())
+	}
+	return outcome, err
 }
 
 func (d addonEvents) emitToTriggers(ctx context.Context, decl contract.EventDeclaration, c hostops.EmitCall) error {

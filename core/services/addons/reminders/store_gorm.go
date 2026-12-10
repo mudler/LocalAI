@@ -180,6 +180,19 @@ func (s *GormStore) Things(ctx context.Context, addon, resource string) ([]Thing
 	return out, nil
 }
 
+func (s *GormStore) Thing(ctx context.Context, id ThingID) (Thing, bool, error) {
+	row, ok, err := first[ThingRow](s.db.WithContext(ctx).Where(whereThing, id.Addon, id.Resource, id.Key))
+	return row.Data, ok, err
+}
+
+func (s *GormStore) ThingMarks(ctx context.Context, id ThingID) ([]Mark, error) {
+	var rows []MarkRow
+	if err := s.db.WithContext(ctx).Where(whereThing, id.Addon, id.Resource, id.Key).Find(&rows).Error; err != nil {
+		return nil, unavailable(err)
+	}
+	return marksOf(rows), nil
+}
+
 func (s *GormStore) Count(ctx context.Context, addon, resource string) (int, int, error) {
 	var inResource, inAddon int64
 	db := s.db.WithContext(ctx)

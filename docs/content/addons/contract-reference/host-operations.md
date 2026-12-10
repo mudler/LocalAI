@@ -1414,6 +1414,10 @@ operation ID of the live call that made the change:
   instructions. It cannot widen what the run may do.
 - An event reaches only the triggers and watches of the user whose data
   changed. A server with triggers off drops it.
+- The person of the live call needs the add-ons permission. Automations and
+  [deliveries](#what-a-tool-does-and-subscriptions-feature-level-21) also need the chats
+  permission: without it the event only updates the
+  [reminders](#reminder-sources-feature-level-30).
 - A failed emit must not fail the change itself: report it in the log and
   answer the tool as usual.
 
@@ -1449,6 +1453,25 @@ The request of `events.emit` has one more field, and its answer one:
 |---|---|
 | `state` (request) | `true` says that the payload is the current state of the thing, not a change: it updates the reminder records and starts nothing else. |
 | `reminders` (answer) | Absent when there is nothing to report. `skipped`: the reminder was not stored now, report the thing again later. `full`: the limit of stored things is reached, do not retry. |
+
+**What the host keeps.** One record for each thing, under the add-on, the
+resource and the ID of the thing. The resource is the one of the live call that
+made the report. An argument cannot name it, so report a thing from a call on
+its own resource. The answer is `skipped` for a call with no resource, which
+includes an action tool, and for an incognito call with zero retention.
+
+- A report of a reminder source adds or replaces the record. The host keeps at
+  most 16 recipients, and 140 characters each of the title and the detail.
+- A report with no time at `anchor.time` removes the record.
+- Every `deleted` event of an add-on that has a reminder source removes the
+  record of that ID in the resource of the call, in an incognito call too.
+- The add-on ID, a colon and the ID of the thing take at most 255 bytes. The ID
+  has no control characters. Otherwise the call is refused with `bad_request`.
+- The limits are 5000 things for each resource and 20000 for each add-on. Past
+  them a new thing gets `full`; changes of known things are still taken.
+
+`state: true` starts no automation, watch or delivery. It is refused with
+`bad_request` for an add-on with no reminder source.
 
 ### Typed events (feature level 19)
 
@@ -1610,7 +1633,7 @@ event: when `events.emit` answers with an error, no subscriber got it.
   on the frontend that took the event, and a shutdown or a restart drops the
   attempts still to come.
 - An event of an incognito request that may keep no content (zero retention)
-  is not delivered, and it starts no automation and changes no reminder. The
+  is not delivered, and it starts no automation and changes no watch. The
   host takes the level from its record of the call that the add-on serves, not
   from the callback. In a cluster the signed forwarded request carries it.
 - `hops` counts the reactions before this event in a chain that starts at

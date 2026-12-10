@@ -122,6 +122,18 @@ func (m *Manager) DeclaredEvent(ctx context.Context, addonID, typ string) (contr
 	return contract.EventDeclaration{}, false, nil
 }
 
+// HasReminderSources reports whether an event of the add-on's current package
+// names the people to remind.
+func (m *Manager) HasReminderSources(ctx context.Context, addonID string) (bool, error) {
+	srcs, err := m.EventSources(ctx)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(srcs, func(s EventSource) bool {
+		return s.AddonID == addonID && contract.Capabilities{Events: s.Events}.HasReminderSources()
+	}), nil
+}
+
 // Events calls the /events route of a running add-on for one of the event
 // types its current package declares: events.describe for an event that
 // describes its fields or setup choices, events.poll for a watched one. The

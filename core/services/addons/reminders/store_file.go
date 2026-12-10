@@ -158,6 +158,29 @@ func (s *FileStore) Things(_ context.Context, addon, resource string) ([]Thing, 
 	return out, nil
 }
 
+func (s *FileStore) Thing(_ context.Context, id ThingID) (Thing, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, t := range s.st.Things {
+		if t.ThingID == id {
+			return t.clean(), true, nil
+		}
+	}
+	return Thing{}, false, nil
+}
+
+func (s *FileStore) ThingMarks(_ context.Context, id ThingID) ([]Mark, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Mark
+	for _, m := range s.st.Marks {
+		if m.ThingID == id {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
 func (s *FileStore) Count(_ context.Context, addon, resource string) (inResource, inAddon int, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -2,6 +2,7 @@ package e2e_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -22,6 +23,8 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/mudler/LocalAI/core/privacy"
+	"github.com/mudler/LocalAI/core/services/addons/reminders"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // The proof of incognito mode. A chat (and a chat with a saved agent) sends a
@@ -227,6 +230,37 @@ var _ = Describe("Incognito chats keep nothing", Label("Chats", "Incognito"), fu
 		},
 		Entry("keeps the inputs at the normal level", "", true),
 		Entry("keeps none of them at zero retention", privacy.NameZeroRetention, false),
+	)
+})
+
+// The records of add-on reminders hold the title and the detail of a thing,
+// so a report of a zero-retention call writes none. The store sits under the
+// data path, where the scan looks.
+var _ = Describe("Add-on reminder records and incognito", Label("Incognito"), func() {
+	DescribeTable("a report",
+		func(level privacy.Level, kept bool) {
+			dir := filepath.Join(localAIApp.ApplicationConfig().DataPath, "incognito-reminders")
+			DeferCleanup(os.RemoveAll, dir)
+			store, err := reminders.NewFileStore(filepath.Join(dir, "records.json"))
+			Expect(err).ToNot(HaveOccurred())
+			logs := captureLogs()
+			DeferCleanup(logs.stop)
+			sentinel := newSentinel("REMIND")
+			_, err = (&reminders.Ingest{Store: store}).Apply(privacy.WithLevel(context.Background(), level), reminders.Report{
+				Addon: "notes", Resource: "r1",
+				Decl: contract.EventDeclaration{Type: "notes.note.created", Lifecycle: contract.EventCreated, Key: "id", Title: "title",
+					Detail: "detail", Recipients: "people", Anchor: &contract.EventAnchor{Time: "due"}},
+				Payload: fmt.Appendf(nil, `{"id":"1","title":%q,"detail":%q,"due":"2030-01-02T10:00:00Z"}`, sentinel, sentinel),
+			})
+			Expect(err).ToNot(HaveOccurred())
+			if kept {
+				Expect(sentinelPlaces(sentinel, logs)).ToNot(BeEmpty(), "a normal report is kept, so the scan looks in the right places")
+			} else {
+				Expect(sentinelPlaces(sentinel, logs)).To(BeEmpty())
+			}
+		},
+		Entry("is kept at the normal level", privacy.Normal, true),
+		Entry("leaves nothing at zero retention", privacy.ZeroRetention, false),
 	)
 })
 

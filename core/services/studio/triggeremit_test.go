@@ -367,3 +367,27 @@ var _ = Describe("ThingOf link", func() {
 		}
 	})
 })
+
+var _ = Describe("a watch with a type filter and a thing that is removed", func() {
+	It("drops its reminder on any deleted event of the thing, and starts no run", func() {
+		ctx := context.Background()
+		rule := triggers.WatchRule{Offset: -15 * time.Minute, Types: []string{"notes.item.created"}}
+		r := newFlowRig(&flowScript{}, rule)
+		r.emit("created", "1", time.Now().Add(48*time.Hour), "", "")
+		r.modelRun()
+		_, err := r.reminder("1")
+		Expect(err).NotTo(HaveOccurred())
+		before, err := r.sh.trg.ListRuns(ctx, r.watch.ID, 50)
+		Expect(err).NotTo(HaveOccurred())
+
+		r.emit("deleted", "1", time.Time{}, "", "")
+		_, err = r.reminder("1")
+		Expect(err).To(MatchError(triggers.ErrNotFound))
+		// A removal of a thing it holds nothing for is nothing to it.
+		r.emit("deleted", "2", time.Time{}, "", "")
+		after, err := r.sh.trg.ListRuns(ctx, r.watch.ID, 50)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(after).To(HaveLen(len(before)+1), "one row of history, for the removal")
+		Expect(after).To(ContainElement(HaveField("Status", triggers.StatusHandled)))
+	})
+})

@@ -19,6 +19,8 @@ import (
 
 const (
 	featureChats = "chats"
+	// featureAddons is the value of auth.FeatureAddons.
+	featureAddons = "addons"
 	// actOpTimeout bounds the host operations that move a whole sandbox layer.
 	actOpTimeout = 10 * time.Minute
 	// upperName is the archive an add-on leaves in its data directory.

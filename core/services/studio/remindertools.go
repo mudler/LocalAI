@@ -481,7 +481,7 @@ func (h *Triggers) planReminder(ctx context.Context, w triggers.Trigger, in Remi
 		}
 	}
 	if in.Title != "" {
-		rem.Title = thingLine(in.Title, triggers.MaxThingTitle)
+		rem.Title = triggers.OneLine(in.Title, triggers.MaxThingTitle)
 	}
 	if in.Anchor != "" {
 		if rem.Anchor, err = parseWhen(in.Anchor, loc); err != nil {
@@ -550,7 +550,7 @@ func (h *Triggers) planReminder(ctx context.Context, w triggers.Trigger, in Remi
 func reminderTrigger(cur, w triggers.Trigger, rem triggers.Reminder) triggers.Trigger {
 	next := cur
 	next.Owner, next.Kind, next.Enabled = w.Owner, triggers.KindReminder, true
-	next.Name = thingLine(firstNonEmpty(rem.Title, "Reminder"), triggers.MaxNameLen)
+	next.Name = triggers.OneLine(firstNonEmpty(rem.Title, "Reminder"), triggers.MaxNameLen)
 	next.Prompt = rem.Task
 	next.TZ, next.AgentID, next.Model, next.Acts, next.Route = w.TZ, w.AgentID, w.Model, w.Acts, w.Route
 	next.Route.Code, next.Route.Expires, next.Route.ProposedAt = "", time.Time{}, time.Time{}
