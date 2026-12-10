@@ -17,7 +17,7 @@ const scope = {
   messageParts: m => ({ text: m.text || '', attachments: [] }), chatFileTarget: () => null,
   spaceSafeLinks: s => s, filesApi: {}, iconHtml: () => '', InvokedChip: leaf, MessageAttachments: leaf,
   ActivityGroup: leaf, ActivityProposals: leaf, StreamingActivity: leaf, Icon: leaf, SenderLine: leaf,
-  AddonSlot: leaf, AssistantAvatar: leaf, ReadAloudButton: leaf,
+  AddonSlot: leaf, AssistantAvatar: leaf, ReadAloudButton: leaf, Prose: leaf,
 }
 const compiled = ts.transpileModule(source.replace(/^import .*\n/gm, '').replace('export default memo(ChatMessage)', 'const ChatMessageView = ChatMessage').replace(/^export /gm, ''), {
   compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None }, fileName: 'ChatMessage.jsx',
