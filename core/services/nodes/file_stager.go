@@ -48,6 +48,17 @@ type FileStager interface {
 	ListRemoteDir(ctx context.Context, nodeID, keyPrefix string) ([]string, error)
 }
 
+// RemoteFileSizer reports how many bytes of a staging key a node already
+// holds. The disk-headroom check uses it to demand only what staging would
+// still write to a node: an upload overwrites the file under its key, so the
+// bytes already there are given back as the new ones land. It is optional: a
+// stager without it leaves the check demanding the whole payload.
+type RemoteFileSizer interface {
+	// RemoteFileSize returns the size of the file, finished or partial, that
+	// the node stores under key, and 0 when it has none.
+	RemoteFileSize(ctx context.Context, nodeID, key string) (int64, error)
+}
+
 // RequestFileReleaser removes all ephemeral keys staged for one inference in
 // one transport operation. FileStagingClient falls back to ReleaseRemote for
 // stagers that do not implement this optional rolling-upgrade extension.

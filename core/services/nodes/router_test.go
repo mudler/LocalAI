@@ -147,6 +147,13 @@ type fakeModelRouter struct {
 	narrowByDiskErr error
 	// Free bytes demanded by each NarrowByDiskHeadroom call, in call order.
 	narrowByDiskRequired []uint64
+	// The nodes NarrowByDiskHeadroomFor checks with the real per-node filter:
+	// when none fits it fails as the registry does, otherwise it passes the
+	// candidate set through, like NarrowByDiskHeadroom's default. Nil skips the
+	// check. diskRequiredFor records what it demanded of each node.
+	diskNodes       []BackendNode
+	diskRequiredFor map[string]uint64
+	diskForErr      error // a registry read failure of NarrowByDiskHeadroomFor
 
 	// Track calls for assertions
 	decrementCalls []string // "nodeID:modelName"
@@ -493,6 +500,25 @@ func (f *fakeModelRouter) NarrowByDiskHeadroom(_ context.Context, candidateNodeI
 	}
 	if f.narrowByDiskIDs != nil {
 		return f.narrowByDiskIDs, nil
+	}
+	return candidateNodeIDs, nil
+}
+
+func (f *fakeModelRouter) NarrowByDiskHeadroomFor(_ context.Context, candidateNodeIDs []string, required func(BackendNode) uint64) ([]string, error) {
+	if f.diskForErr != nil {
+		return candidateNodeIDs, f.diskForErr
+	}
+	if f.diskNodes == nil {
+		return candidateNodeIDs, nil
+	}
+	f.diskRequiredFor = map[string]uint64{}
+	fit, short := nodesWithDiskHeadroomFor(f.diskNodes, func(n BackendNode) uint64 {
+		need := required(n)
+		f.diskRequiredFor[n.ID] = need
+		return need
+	})
+	if len(fit) == 0 {
+		return nil, fmt.Errorf("%w: %s", ErrInsufficientDisk, strings.Join(short, ", "))
 	}
 	return candidateNodeIDs, nil
 }

@@ -438,6 +438,41 @@ func (h *HTTPFileStager) resumeOffset(ctx context.Context, client *http.Client, 
 	return size
 }
 
+var _ RemoteFileSizer = (*HTTPFileStager)(nil)
+
+// RemoteFileSize implements RemoteFileSizer with the HEAD request that the
+// probe of EnsureRemote sends.
+func (h *HTTPFileStager) RemoteFileSize(ctx context.Context, nodeID, key string) (int64, error) {
+	addr, err := h.httpAddrFor(nodeID)
+	if err != nil {
+		return 0, fmt.Errorf("resolving HTTP address for node %s: %w", nodeID, err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, fmt.Sprintf("http://%s/v1/files/%s", addr, key), nil)
+	if err != nil {
+		return 0, err
+	}
+	if h.token != "" {
+		req.Header.Set("Authorization", "Bearer "+h.token)
+	}
+	resp, err := h.do(nodeID, req)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		return 0, nil
+	default:
+		return 0, fmt.Errorf("HEAD %s on node %s: %s", key, nodeID, resp.Status)
+	}
+	size, err := strconv.ParseInt(resp.Header.Get(HeaderFileSize), 10, 64)
+	if err != nil || size < 0 {
+		return 0, fmt.Errorf("node %s reported no usable size for %s", nodeID, key)
+	}
+	return size, nil
+}
+
 // doUpload performs a single upload attempt. When startOffset > 0 the request
 // is sent as a resumable PUT with a Content-Range header, transferring only
 // the bytes from startOffset to fileSize-1. The outerCtx is the long-lived
