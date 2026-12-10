@@ -178,7 +178,11 @@ func (r VersionRange) isHostAPI() bool {
 // Level 27: capabilities.delegation (agentSetup, agentRoles, notifyPurposes),
 // with the purpose of connector.notify and the role of agent.run, see
 // AgentSetupFeatureLevel.
-const HostFeatureLevel uint64 = 27
+// Level 28: agent runs that wait for a free place of their agent (agent.run
+// and agent.result answer "waiting", with a place in line), and
+// DelegationAgentRef.RunsAtOnce. Not a manifest field, see
+// AgentRunWaitFeatureLevel.
+const HostFeatureLevel uint64 = 28
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22

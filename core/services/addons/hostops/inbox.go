@@ -38,6 +38,8 @@ type AddonFacts struct {
 	// declares (capabilities.delegation).
 	Purposes []string
 	Roles    []string
+	// FeatureLevel is the level the manifest declares (1 when it sets none).
+	FeatureLevel uint64
 }
 
 // Inbox is the notification center as the operation needs it.

@@ -101,6 +101,8 @@ type hostOpPost struct {
 type hostOpName struct {
 	Name  string `json:"name"`
 	Found bool   `json:"found"`
+	// RunsAtOnce is the limit of runs at once set on the agent, zero for none.
+	RunsAtOnce int `json:"runs_at_once,omitempty"`
 }
 
 type hostOpCount struct {
@@ -132,6 +134,7 @@ type addonRemoteOps struct {
 
 var (
 	_ hostops.AgentRunner      = addonRemoteOps{}
+	_ hostops.AgentLimiter     = addonRemoteOps{}
 	_ hostops.ConversationHost = addonRemoteOps{}
 )
 
@@ -209,6 +212,16 @@ func (r addonRemoteOps) AgentName(ctx context.Context, owner, agentID string) (s
 		return "", false, err
 	}
 	return n.Name, n.Found, nil
+}
+
+// AgentRunsAtOnce is hostops.AgentLimiter: the limit of runs at once set on the
+// agent, read by the frontend with its name.
+func (r addonRemoteOps) AgentRunsAtOnce(ctx context.Context, owner, agentID string) (int, error) {
+	var n hostOpName
+	if err := r.call(ctx, hostOpAgentName, owner, hostOpShortTimeout, false, hostOpIDs{AgentID: agentID}, &n); err != nil {
+		return 0, err
+	}
+	return n.RunsAtOnce, nil
 }
 
 func (r addonRemoteOps) Going(ctx context.Context, owner, delegation string) (int, error) {
@@ -450,7 +463,11 @@ func (a *Application) serveAddonHostOp(ctx context.Context, data []byte) hostOpR
 	case hostOpAgentName:
 		if err = json.Unmarshal(req.Body, &ids); err == nil {
 			name, found, nerr := runner.AgentName(ctx, req.Owner, ids.AgentID)
-			out, err = hostOpName{Name: name, Found: found}, nerr
+			n := hostOpName{Name: name, Found: found}
+			if found && nerr == nil {
+				n.RunsAtOnce, _ = runner.AgentRunsAtOnce(ctx, req.Owner, ids.AgentID)
+			}
+			out, err = n, nerr
 		}
 	case hostOpAgentGoing:
 		if err = json.Unmarshal(req.Body, &ids); err == nil {

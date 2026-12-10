@@ -34,6 +34,8 @@ type fakeRunner struct {
 	// as a connect to an MCP server does.
 	toolsStuck chan struct{}
 	toolsReads int
+	// waitPlace, when set, makes a run that takes a wait start in line at that place.
+	waitPlace int
 }
 
 type countHold struct {
@@ -56,7 +58,11 @@ func (r *fakeRunner) Start(_ context.Context, owner string, in AgentRunStart) (s
 	r.starts = append(r.starts, in)
 	r.owners = append(r.owners, owner)
 	id := fmt.Sprintf("run-%d", len(r.starts))
-	r.states[id+"|"+in.Delegation] = fakeState{AgentRunState: AgentRunState{AgentID: in.AgentID, Running: true}}
+	st := AgentRunState{AgentID: in.AgentID, Running: true}
+	if in.Wait && r.waitPlace > 0 {
+		st.Waiting, st.Place = true, r.waitPlace
+	}
+	r.states[id+"|"+in.Delegation] = fakeState{AgentRunState: st}
 	return id, nil
 }
 
@@ -327,6 +333,35 @@ var _ = Describe("agent.run and agent.result", func() {
 		Expect(v.Agents).To(BeEmpty())
 	})
 
+	It("tells an add-on of level 28 that its run waits, and counts it against the hour only when it starts", func() {
+		f.host.Addon = func(_ context.Context, addonID string) (AddonFacts, bool, error) {
+			return AddonFacts{Name: "Notes", FeatureLevel: contract.AgentRunWaitFeatureLevel}, addonID == "notes", nil
+		}
+		DeferCleanup(func() { f.host.Addon = nil })
+		f.host.RunLimits = func() (int, int) { return 1, 10 }
+		DeferCleanup(func() { f.host.RunLimits = nil })
+		id := withAgent("ann", "notes", "", "ag1")
+		fr.waitPlace = 2 // the agent has no free place
+		code, out := f.call("notes", "w1", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(fr.starts[0].Wait).To(BeTrue())
+		// The run waits at place 2.
+		code, out = f.call("notes", "w1", contract.AgentResultOp, map[string]any{"delegation": id, "run": "run-1"})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(result(out).Status).To(Equal(contract.AgentRunWaiting))
+		Expect(result(out).Place).To(Equal(2))
+		// A waiting run does not use the hourly limit: another may be asked for.
+		code, _ = f.call("notes", "w2", contract.AgentRunOp, map[string]any{"delegation": id, "input": "y"})
+		Expect(code).To(Equal(http.StatusOK))
+	})
+
+	It("does not tell an add-on without the level that runs wait", func() {
+		id := withAgent("ann", "notes", "", "ag1")
+		code, out := f.call("notes", "n1", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(fr.starts[0].Wait).To(BeFalse())
+	})
+
 	It("lets a caller name the only delegated agent, or leave it out", func() {
 		id := withAgent("ann", "notes", "", "ag1")
 		for op, args := range map[string]map[string]any{"a": {}, "b": {"agentId": "ag1"}} {
@@ -505,11 +540,11 @@ var _ = Describe("agent.run and agent.result", func() {
 	It("gives the lock of a delegation's starts back when a start panics", func() {
 		func() {
 			defer func() { _ = recover() }()
-			_, _ = f.host.startRun(context.Background(), "ann", "dlg_x", time.Now(), func() (string, error) { panic("start failed") })
+			_, _ = f.host.startRun(context.Background(), "ann", "dlg_x", time.Now(), false, func() (string, error) { panic("start failed") })
 		}()
 		done := make(chan error, 1)
 		go func() {
-			_, err := f.host.startRun(context.Background(), "ann", "dlg_x", time.Now(), func() (string, error) { return "run-x", nil })
+			_, err := f.host.startRun(context.Background(), "ann", "dlg_x", time.Now(), false, func() (string, error) { return "run-x", nil })
 			done <- err
 		}()
 		Eventually(done, 2*time.Second).Should(Receive(BeNil()), "the next start of the delegation is not blocked")

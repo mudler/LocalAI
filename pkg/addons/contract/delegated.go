@@ -57,6 +57,16 @@ var DelegatedOps = []string{DelegationGetOp, ConnectorNotifyOp, ConnectorActions
 // asks DelegationView.ListsAgents and sends it only to a host that does.
 const DelegatedAgentsFeatureLevel uint64 = 24
 
+// AgentRunWaitFeatureLevel is the feature level of an agent run that waits.
+// When the agent of a run, or the server, already has as many runs going at
+// once as it may, a host of this level keeps the run in line: agent.run and
+// agent.result answer with Status AgentRunWaiting and a Place, and the run
+// starts by itself when a place is free. It adds no manifest field. An add-on
+// that does not declare the level never sees the state: the host refuses its
+// run at once, with a text that names the agent, as before. An add-on that
+// works with both declares the level and treats "waiting" like "running".
+const AgentRunWaitFeatureLevel uint64 = 28
+
 // ViaUI is the ActionEvent.Via of an action that the person clicked in the
 // web chat.
 const ViaUI = "ui"
@@ -179,6 +189,11 @@ type DelegationAgentRef struct {
 	// Roles are the declared roles (capabilities.delegation.agentRoles) that
 	// the person gave this agent.
 	Roles []string `json:"roles,omitempty"`
+	// RunsAtOnce is the limit of runs of this agent at once that its owner set
+	// on the agent (AgentRunWaitFeatureLevel), omitted when the agent has none.
+	// The host applies it to every run of the agent, whoever starts it; the
+	// server's own limit may be lower.
+	RunsAtOnce int `json:"runsAtOnce,omitempty"`
 }
 
 // ToolsKnown reports whether the host says which tools the agent has.
@@ -523,6 +538,10 @@ func (r AgentResultRequest) Validate() error {
 // The states of an agent run.
 const (
 	AgentRunRunning = "running"
+	// AgentRunWaiting is a run that waits for a free place of its agent
+	// (AgentRunWaitFeatureLevel). It is not over: it goes on as AgentRunRunning
+	// once a place is free.
+	AgentRunWaiting = "waiting"
 	AgentRunDone    = "done"
 	AgentRunFailed  = "failed"
 	AgentRunStopped = "stopped"
@@ -538,6 +557,9 @@ type AgentRunResult struct {
 	Status     string `json:"status"`
 	Reply      string `json:"reply,omitempty"`
 	Reason     string `json:"reason,omitempty"`
+	// Place is the place of a waiting run in line: 1 starts next. Only with
+	// Status AgentRunWaiting.
+	Place int `json:"place,omitempty"`
 }
 
 // ChatResult is the result of ModelChatOp: the first choice of the answer.
