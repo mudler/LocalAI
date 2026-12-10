@@ -151,6 +151,20 @@ func registerStoreContract(open func() (reminders.Store, func() reminders.Store)
 		Expect(marks("alice", "other", "r2")).To(HaveLen(1))
 	})
 
+	It("expires a thing and keeps its marks", func() {
+		a := id("notes", "r1", "1")
+		put(thing(a, "alice"), now)
+		claim(mark("t1", a, "alice"))
+		Expect(s.ExpireThing(ctx, a)).To(Succeed())
+		Expect(s.ExpireThing(ctx, a)).To(Succeed())
+		Expect(s.Things(ctx, "notes", "r1")).To(BeEmpty())
+		Expect(marks("alice", "notes", "r1")).To(HaveLen(1))
+		removed, found, err := s.DeleteThing(ctx, a)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(found).To(BeFalse())
+		Expect(removed).To(HaveLen(1))
+	})
+
 	It("keeps things apart by resource", func() {
 		a, b := id("notes", "r1", "1"), id("notes", "r2", "1")
 		put(thing(a, "u1"), now)
@@ -485,6 +499,7 @@ var _ = Describe("the SQLite store", func() {
 		_, err = s.Resources(ctx)
 		Expect(err).To(MatchError(reminders.ErrUnavailable))
 		Expect(s.DeleteMarks(ctx, "t1")).To(MatchError(reminders.ErrUnavailable))
+		Expect(s.ExpireThing(ctx, reminders.ThingID{})).To(MatchError(reminders.ErrUnavailable))
 	})
 })
 

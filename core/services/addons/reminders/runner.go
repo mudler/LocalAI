@@ -143,8 +143,9 @@ func (r *Runner) expire(ctx context.Context) error {
 			if !expired(now, t) {
 				continue
 			}
-			// Their notices stay: they were true when they were sent.
-			if _, _, err := r.Store.DeleteThing(ctx, t.ThingID); err != nil {
+			// Their notices stay, as they were true when they were sent. The
+			// marks stay too: a person who loses access must lose them.
+			if err := r.Store.ExpireThing(ctx, t.ThingID); err != nil {
 				return err
 			}
 		}
@@ -225,7 +226,7 @@ func (r *Runner) person(ctx context.Context, s Setting) error {
 	if err != nil {
 		return err
 	}
-	if err := r.prune(ctx, marks); err != nil {
+	if err := r.prune(ctx, marks, things); err != nil {
 		return err
 	}
 	sends, summary := Plan(r.now(), s, things, marks)
@@ -264,9 +265,9 @@ func (r *Runner) person(ctx context.Context, s Setting) error {
 	if err != nil {
 		return errors.Join(append(errs, err)...)
 	}
-	if consent.none() {
-		return errors.Join(errs...)
-	}
+	// What no channel of the person can take is not claimed, so the plan
+	// returns it again and again: it must not make a group of what is new.
+	sends = slices.DeleteFunc(sends, func(s Send) bool { return !consent.Inbox && len(chatsFor(s, consent)) == 0 })
 	grouped := Grouped(sends)
 	var group []Send
 	for _, send := range sends {
@@ -285,14 +286,42 @@ func (r *Runner) person(ctx context.Context, s Setting) error {
 // resource is the ID of the marks that name no thing.
 func (d delivery) resource() ThingID { return ThingID{Addon: d.s.Addon, Resource: d.s.Resource} }
 
-// prune keeps the newest summary mark, which says what the summary notice
-// lists, and the marks of as many grouped notices as an inbox keeps.
-func (r *Runner) prune(ctx context.Context, marks []Mark) error {
+// prune bounds the marks that no stored thing accounts for. It keeps the newest
+// summary mark, which says what the summary notice lists, the marks of as many
+// grouped notices as an inbox keeps, and one mark for as many things that are
+// gone, to find their notices.
+func (r *Runner) prune(ctx context.Context, marks []Mark, things []Thing) error {
+	stored := map[ThingID]bool{}
+	for _, t := range things {
+		stored[t.ThingID] = true
+	}
+	grouped := map[time.Time]bool{}
+	for _, m := range marks {
+		if m.Kind == MarkGroup {
+			grouped[m.Due] = true
+		}
+	}
+	newest := slices.SortedFunc(slices.Values(marks), func(a, b Mark) int { return b.Due.Compare(a.Due) })
 	var stale []string
-	for kind, keep := range map[MarkKind]int{MarkSummary: 1, MarkGroup: notify.MaxPerOrigin} {
-		of := slices.DeleteFunc(slices.Clone(marks), func(m Mark) bool { return m.Kind != kind })
-		slices.SortFunc(of, func(a, b Mark) int { return b.Due.Compare(a.Due) })
-		for _, m := range of[min(keep, len(of)):] {
+	summaries, groups := 0, 0
+	gone := map[ThingID]bool{}
+	for _, m := range newest {
+		keep := true
+		switch {
+		case m.Kind == MarkSummary:
+			summaries++
+			keep = summaries == 1
+		case m.Kind == MarkGroup:
+			groups++
+			keep = groups <= notify.MaxPerOrigin
+		case !stored[m.ThingID]:
+			// A thing told only in a group has no notice of its own.
+			keep = !grouped[m.Due] && !gone[m.ThingID] && len(gone) < notify.MaxPerOrigin
+			if keep {
+				gone[m.ThingID] = true
+			}
+		}
+		if !keep {
 			stale = append(stale, m.Token)
 		}
 	}
@@ -333,9 +362,6 @@ func (d delivery) mark(send Send) Mark {
 
 func (d delivery) single(ctx context.Context, send Send, consent Consent, covered []string) error {
 	chats := chatsFor(send, consent)
-	if !consent.Inbox && len(chats) == 0 {
-		return nil
-	}
 	token := newToken()
 	if won, err := d.claim(ctx, d.mark(send), token); err != nil || !won {
 		return err
@@ -370,9 +396,6 @@ func (d delivery) group(ctx context.Context, sends []Send, consent Consent, cove
 	var due time.Time
 	var errs []error
 	for _, send := range sends {
-		if !consent.Inbox && len(chatsFor(send, consent)) == 0 {
-			continue
-		}
 		won, err := d.claim(ctx, d.mark(send), "")
 		if err != nil {
 			// What was claimed before is still told.

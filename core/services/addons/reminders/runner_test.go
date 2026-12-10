@@ -644,6 +644,63 @@ var _ = Describe("sending the reminders", func() {
 		Expect(w.host.sent).To(HaveLen(1))
 	})
 
+	It("does not group a new reminder with old ones that no channel can take", func() {
+		w.host.consent["reminders"] = reminders.Consent{Chats: []string{"chat1"}}
+		w.setting("alice")
+		for i := range 6 {
+			w.put(note(fmt.Sprint(i), at(11, 9, 0)))
+		}
+		w.pass(at(11, 12, 0))
+		Expect(w.host.sent).To(BeEmpty())
+		w.put(note("new", at(11, 13, 0)))
+		w.pass(at(11, 13, 0))
+		Expect(w.host.sent).To(HaveLen(1))
+		Expect(w.host.sent[0].text).To(ContainSubstring("Title new"))
+		Expect(w.host.sent[0].actions).To(HaveLen(2))
+	})
+
+	It("can still withdraw the notice of a thing that is past keeping", func() {
+		w.setting("alice", func(s *reminders.Setting) { s.LeadMinutes = 60 })
+		w.put(note("1", at(11, 10, 30)))
+		w.pass(at(11, 9, 30))
+		w.pass(at(11, 10, 30))
+		w.pass(at(14, 7, 0))
+		w.pass(at(14, 7, 1))
+		Expect(w.store.Things(w.ctx, "notes", "r1")).To(BeEmpty())
+		Expect(w.rows("alice")).To(HaveLen(1))
+		Expect(w.marks("alice")).To(HaveLen(1), "one mark is enough to find the notice")
+		w.host.access["alice"] = reminders.AccessWithheld
+		w.pass(at(14, 7, 2))
+		Expect(w.rows("alice")).To(BeEmpty())
+	})
+
+	It("keeps the marks of as many past things as an inbox has room for", func() {
+		w.setting("alice")
+		for i := range notify.MaxPerOrigin + 5 {
+			w.put(note(fmt.Sprintf("%02d", i), at(11, 9, i)))
+			w.pass(at(11, 9, i))
+		}
+		for i := range 6 {
+			w.put(note(fmt.Sprintf("group%d", i), at(11, 12, 0)))
+		}
+		w.pass(at(11, 12, 0))
+		w.pass(at(14, 13, 0))
+		w.pass(at(14, 13, 1))
+		var keys []string
+		for _, m := range w.marks("alice") {
+			if m.Key != "" {
+				keys = append(keys, m.Key)
+			}
+		}
+		// A thing told only in a group has no notice of its own to find.
+		Expect(keys).To(HaveLen(notify.MaxPerOrigin))
+		Expect(keys).NotTo(ContainElement(HavePrefix("group")))
+		Expect(keys).To(ContainElement("24"))
+		w.host.access["alice"] = reminders.AccessGone
+		w.pass(at(14, 13, 2))
+		Expect(w.rows("alice")).To(BeEmpty())
+	})
+
 	It("sends a test to every allowed channel, with no buttons", func() {
 		w.host.consent["reminders"] = reminders.Consent{Inbox: true, Chats: []string{"chat1", "chat2"}}
 		inbox, chats, err := w.runner.Test(w.ctx, w.setting("alice"))

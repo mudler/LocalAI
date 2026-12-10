@@ -148,6 +148,10 @@ func (s *FileStore) DeleteThing(_ context.Context, id ThingID) ([]Mark, bool, er
 	return marked, found, nil
 }
 
+func (s *FileStore) ExpireThing(_ context.Context, id ThingID) error {
+	return s.remove(func(t Thing) bool { return t.ThingID == id }, nil, nil)
+}
+
 func (s *FileStore) Things(_ context.Context, addon, resource string) ([]Thing, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

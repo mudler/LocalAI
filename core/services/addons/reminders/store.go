@@ -27,6 +27,9 @@ type Store interface {
 	ThingMarks(ctx context.Context, id ThingID) ([]Mark, error)
 	// DeleteThing removes a thing and its marks, and returns the marks.
 	DeleteThing(ctx context.Context, id ThingID) (marked []Mark, found bool, err error)
+	// ExpireThing removes a thing and keeps its marks, which are how its
+	// notices are found if they must be withdrawn later.
+	ExpireThing(ctx context.Context, id ThingID) error
 	// Things lists the things of a resource.
 	Things(ctx context.Context, addon, resource string) ([]Thing, error)
 	// Count counts the things of a resource and of the whole add-on.

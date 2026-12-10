@@ -185,6 +185,10 @@ func (s *GormStore) DeleteThing(ctx context.Context, id ThingID) ([]Mark, bool, 
 	return marksOf(marks), found, nil
 }
 
+func (s *GormStore) ExpireThing(ctx context.Context, id ThingID) error {
+	return s.remove(ctx, []any{&ThingRow{}}, whereThing, id.Addon, id.Resource, id.Key)
+}
+
 func (s *GormStore) Things(ctx context.Context, addon, resource string) ([]Thing, error) {
 	var rows []ThingRow
 	if err := s.db.WithContext(ctx).Where(whereResource, addon, resource).Find(&rows).Error; err != nil {
