@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/policy"
 	"github.com/mudler/LocalAI/core/services/storage"
@@ -26,7 +27,17 @@ type Authority interface {
 	Authorize(ctx context.Context, actor contract.Actor, resource policy.ResourceKey, action policy.Action) error
 	Admit(ctx context.Context, actor contract.Actor, resource policy.ResourceKey, action policy.Action, run func(context.Context) error) error
 	Resolve(ctx context.Context, actor contract.Actor, request contract.Request) (policy.ResourceKey, error)
+	// AuthorizeAddon and AdmitAddon are Authorize and Admit for a result of a
+	// read that names no resource: the account and the add-on are the whole
+	// of what is checked.
+	AuthorizeAddon(ctx context.Context, actor contract.Actor, addonID string) error
+	AdmitAddon(ctx context.Context, actor contract.Actor, addonID string, run func(context.Context) error) error
 }
+
+// addonSource is the source recorded for a read that names no resource. It is
+// not empty because an older LocalAI refuses the whole metadata file on an
+// empty resource ID, while it only denies an unknown one.
+const addonSource = "*"
 
 // AddonState is what the lifecycle manager says about an addon now.
 type AddonState struct {
@@ -244,24 +255,45 @@ func keysOf(sources []gateway.ArtifactResource) []policy.ResourceKey {
 	return keys
 }
 
+// sourceOf is what a request's file results are produced from.
+func (a *Artifacts) sourceOf(ctx context.Context, actor contract.Actor, request contract.Request) (policy.ResourceKey, error) {
+	if request.ResourceID != "" {
+		return a.opts.Policy.Resolve(ctx, actor, request)
+	}
+	// Such a read answers a model tool or a page, with no resource that makes
+	// a stored copy part of it: a zero-retention request keeps none.
+	if !privacy.Allows(ctx, privacy.StoreContent) {
+		return policy.ResourceKey{}, fmt.Errorf("a zero-retention request keeps no file: %w", gateway.ErrForbidden)
+	}
+	return policy.ResourceKey{AddonID: request.AddonID, ResourceID: addonSource}, nil
+}
+
 // admit holds an output admission on every source resource for the whole of
 // run, so a revocation of any of them cancels run's context and waits for it.
 func (a *Artifacts) admit(ctx context.Context, actor contract.Actor, keys []policy.ResourceKey, run func(context.Context) error) error {
-	switch len(keys) {
-	case 0:
+	if len(keys) == 0 {
 		return gateway.ErrForbidden
-	case 1:
-		return a.opts.Policy.Admit(ctx, actor, keys[0], policy.ActionOutput, run)
 	}
-	return a.opts.Policy.Admit(ctx, actor, keys[0], policy.ActionOutput, func(ctx context.Context) error {
-		return a.admit(ctx, actor, keys[1:], run)
-	})
+	next := run
+	if len(keys) > 1 {
+		next = func(ctx context.Context) error { return a.admit(ctx, actor, keys[1:], run) }
+	}
+	if keys[0].ResourceID == addonSource {
+		return a.opts.Policy.AdmitAddon(ctx, actor, keys[0].AddonID, next)
+	}
+	return a.opts.Policy.Admit(ctx, actor, keys[0], policy.ActionOutput, next)
 }
 
 // authorizeAll is the decision on every source resource and on the account, now.
 func (a *Artifacts) authorizeAll(ctx context.Context, actor contract.Actor, keys []policy.ResourceKey) error {
 	for _, k := range keys {
-		if err := a.opts.Policy.Authorize(ctx, actor, k, policy.ActionRead); err != nil {
+		var err error
+		if k.ResourceID == addonSource {
+			err = a.opts.Policy.AuthorizeAddon(ctx, actor, k.AddonID)
+		} else {
+			err = a.opts.Policy.Authorize(ctx, actor, k, policy.ActionRead)
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -355,7 +387,7 @@ func (a *Artifacts) Status(ctx context.Context, actor contract.Actor, id string)
 func (a *Artifacts) Output(ctx context.Context, actor contract.Actor, request contract.Request, handle string) (contract.OutputDescription, error) {
 	bind := binding(actor.UserID, request.OperationID, handle)
 	for _, r := range a.meta.all() {
-		if r.Binding == bind && owns(actor, r) && r.State == gateway.ArtifactComplete && a.now().Before(r.ExpiresAt) {
+		if r.Binding == bind && r.AddonID == request.AddonID && owns(actor, r) && r.State == gateway.ArtifactComplete && a.now().Before(r.ExpiresAt) {
 			if err := a.permitted(ctx, actor, r.AddonID); err != nil {
 				return contract.OutputDescription{}, err
 			}

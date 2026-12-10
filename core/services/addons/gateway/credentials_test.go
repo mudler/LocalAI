@@ -423,3 +423,50 @@ var _ = Describe("a read that may leave out the resource argument", Label("tools
 		Expect(client.reads.Load()).To(Equal(int32(0)))
 	})
 })
+
+// fileClient answers a read with one file output.
+type fileClient struct{ envClient }
+
+func (c *fileClient) Read(ctx context.Context, e contract.Envelope) (contract.Result, error) {
+	out, err := c.envClient.Read(ctx, e)
+	out.Outputs = []contract.OutputDescription{{Handle: "h1", Name: "r.csv", MediaType: "text/csv", Size: 4}}
+	return out, err
+}
+
+// adoptRecorder records the requests whose outputs reach the artifact store.
+type adoptRecorder struct {
+	ArtifactProvider
+	requests []contract.Request
+}
+
+func (a *adoptRecorder) Adopt(_ context.Context, _ contract.Actor, r contract.Request, out contract.Result) (contract.Result, error) {
+	a.requests = append(a.requests, r)
+	return out, nil
+}
+
+var _ = Describe("a file result of a read that names no resource, with credentials", Label("tools"), func() {
+	empty := json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`)
+	defs := []contract.ToolDefinition{
+		{Name: "whoami", Kind: "read", Description: "x", InputSchema: empty},
+		{Name: "page-export", Kind: "read", UIOnly: true, Description: "x", InputSchema: empty},
+	}
+	source := credCaps{capSet{toolSet: toolSet{gen: 1, tools: map[string][]string{"sample": {"whoami", "page-export"}}}, defs: defs}}
+
+	It("stages the file of a page tool, and none of a read that used a credential", func() {
+		files := &adoptRecorder{}
+		g := &Gateway{Admission: &addonAdmitted{}, Resolver: strictResolver{}, Runtime: currentFixture{&fileClient{}}, Tools: source, Artifacts: files,
+			Credentials: &fakeCredentials{}, Revalidate: func(context.Context, contract.Actor) error { return nil }}
+		read := func(tool string) error {
+			_, err := g.Dispatch(context.Background(), contract.Actor{UserID: "alice", CredentialID: "c", Mode: "named-user"},
+				contract.Request{AddonID: "sample", Generation: 1, OperationID: "op", Action: "read", Arguments: json.RawMessage(`{"tool":"` + tool + `"}`)})
+			return err
+		}
+		// The copy runs after the call, outside what holds the credential.
+		Expect(read("whoami")).To(MatchError(ErrForbidden))
+		Expect(files.requests).To(BeEmpty())
+		Expect(read("page-export")).To(Succeed())
+		Expect(files.requests).To(HaveLen(1))
+		Expect(files.requests[0].ResourceID).To(BeEmpty())
+		Expect(files.requests[0].Credential).To(BeEmpty())
+	})
+})

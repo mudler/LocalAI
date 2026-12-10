@@ -51,6 +51,26 @@ type accounts struct {
 	mu   sync.Mutex
 	bad  map[string]error
 	hook func()
+	// denied are the "user/add-on" pairs the per-user add-on check refuses.
+	denied map[string]bool
+}
+
+func (a *accounts) deny(user, addonID string, on bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.denied == nil {
+		a.denied = map[string]bool{}
+	}
+	a.denied[user+"/"+addonID] = on
+}
+
+func (a *accounts) access(_ context.Context, actor contract.Actor, addonID string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.denied[actor.UserID+"/"+addonID] {
+		return gateway.ErrForbidden
+	}
+	return nil
 }
 
 func (a *accounts) check(_ context.Context, actor contract.Actor) error {
@@ -269,6 +289,15 @@ func (s *spyAuthority) Admit(ctx context.Context, a contract.Actor, k policy.Res
 	})
 }
 
+func (s *spyAuthority) AdmitAddon(ctx context.Context, a contract.Actor, addonID string, run func(context.Context) error) error {
+	return s.Authority.AdmitAddon(ctx, a, addonID, func(c context.Context) error {
+		s.mu.Lock()
+		s.runs[a.UserID+"/*"] = c
+		s.mu.Unlock()
+		return run(c)
+	})
+}
+
 func (s *spyAuthority) run(user, resource string) context.Context {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -317,6 +346,7 @@ func openFixture(dir string, previous *fixture, tune ...func(*Limits)) *fixture 
 	Expect(err).NotTo(HaveOccurred())
 	f.policy = policy.New(f.store, policy.Options{
 		Revalidate:      f.accounts.check,
+		Access:          f.accounts.access,
 		CreateAuthority: func(context.Context, contract.Actor, string) error { return nil },
 		DrainTimeout:    5 * time.Second,
 	})

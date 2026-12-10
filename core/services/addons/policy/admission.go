@@ -1025,6 +1025,21 @@ func (p *Policy) Resolve(ctx context.Context, actor contract.Actor, request cont
 	return key, nil
 }
 
+// AuthorizeAddon is Authorize for a read that names no resource: the account
+// is current, the actor may use the add-on and the add-on is not held.
+func (p *Policy) AuthorizeAddon(ctx context.Context, actor contract.Actor, addonID string) error {
+	if addonID == "" {
+		return ErrForbidden
+	}
+	if err := p.currentAddon(ctx, actor, addonID); err != nil {
+		return err
+	}
+	if p.isHeld(addonID) {
+		return errHeld
+	}
+	return nil
+}
+
 // AdmitAddon runs a read that names no resource. The account must be current
 // and the add-on must not be held; the work itself is the add-on's answer for
 // the actor, so no resource role applies. The run is listed like the work of

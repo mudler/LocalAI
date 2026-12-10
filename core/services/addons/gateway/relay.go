@@ -141,7 +141,9 @@ func (g *Gateway) read(ctx context.Context, a contract.Actor, r contract.Request
 	// A file result never reaches a client with the addon's own handle: the
 	// owner turns each output into a private artifact and returns the host
 	// identifiers. Without an artifact store the result is denied whole.
-	if g.Artifacts == nil {
+	// The copy runs after the call, outside what holds a credential (a shared
+	// one can be taken back), so a read that used one returns no file.
+	if g.Artifacts == nil || r.Credential != "" {
 		return contract.Result{}, ErrForbidden
 	}
 	// Nothing is staged that the relay could never serve: an output larger

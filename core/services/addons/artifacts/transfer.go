@@ -59,10 +59,11 @@ func (a *Artifacts) envelope(actor contract.Actor, request contract.Request) con
 
 // Ingest copies one output of a request into a private artifact and returns
 // the completed artifact. The source resource is the request's resource, as the
-// owner policy recorded it. A repeated call for the same principal, operation
-// and output returns the same artifact.
+// owner policy recorded it, or the add-on itself for a request that names none.
+// A repeated call for the same principal, add-on, operation and output returns
+// the same artifact.
 func (a *Artifacts) Ingest(ctx context.Context, actor contract.Actor, request contract.Request, output contract.OutputDescription) (Artifact, error) {
-	key, err := a.opts.Policy.Resolve(ctx, actor, request)
+	key, err := a.sourceOf(ctx, actor, request)
 	if err != nil {
 		return Artifact{}, err
 	}
@@ -100,7 +101,7 @@ func (a *Artifacts) IngestSources(ctx context.Context, actor contract.Actor, req
 // quota at once, returns the transferring artifact and finishes the copy on a
 // bounded worker. The owner asks for the outcome with Status.
 func (a *Artifacts) Start(ctx context.Context, actor contract.Actor, request contract.Request, output contract.OutputDescription) (Artifact, error) {
-	key, err := a.opts.Policy.Resolve(ctx, actor, request)
+	key, err := a.sourceOf(ctx, actor, request)
 	if err != nil {
 		return Artifact{}, err
 	}
@@ -169,14 +170,17 @@ func (a *Artifacts) reserve(actor contract.Actor, request contract.Request, sour
 	var userCount, totalCount int
 	var userBytes, totalBytes int64
 	for _, r := range a.meta.all() {
+		// Operation IDs and handles are chosen outside the host, so two
+		// add-ons can use the same pair.
+		repeat := r.Binding == bind && r.AddonID == request.AddonID
 		if !now.Before(r.ExpiresAt) {
 			// Expired and not yet swept: it is gone as far as quotas go.
-			if r.Binding == bind {
+			if repeat {
 				replace = append(replace, r.ID)
 			}
 			continue
 		}
-		if r.Binding == bind {
+		if repeat {
 			if r.State == gateway.ArtifactTransferring || r.State == gateway.ArtifactComplete {
 				return r, true, nil, nil
 			}
