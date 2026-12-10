@@ -22,7 +22,7 @@ var _ = Describe("Two workers with sibling models directories", func() {
 			Expect(err).ToNot(HaveOccurred())
 			done(true)
 		}
-		records, err := filepath.Glob(filepath.Join(base, "data", "staged-models*.json"))
+		records, err := filepath.Glob(filepath.Join(base, "data", "staged-models*.json*"))
 		Expect(err).ToNot(HaveOccurred())
 		Expect(records).To(HaveLen(2))
 	})

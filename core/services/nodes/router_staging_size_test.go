@@ -65,3 +65,21 @@ var _ = Describe("The size a worker admits a model with", func() {
 		Expect(admitted).To(Equal(total))
 	})
 })
+
+var _ = Describe("The files of a directory that is staged", func() {
+	It("include what comes after a subdirectory that cannot be read", func() {
+		if os.Geteuid() == 0 {
+			Skip("root reads every directory")
+		}
+		dir := GinkgoT().TempDir()
+		locked := filepath.Join(dir, "a-locked")
+		Expect(os.Mkdir(locked, 0o000)).To(Succeed())
+		DeferCleanup(os.Chmod, locked, os.FileMode(0o755))
+		after := filepath.Join(dir, "b.bin")
+		Expect(os.WriteFile(after, []byte("x"), 0o644)).To(Succeed())
+
+		files, err := stageableFiles(dir)
+		Expect(err).To(HaveOccurred())
+		Expect(files).To(Equal([]string{after}))
+	})
+})
