@@ -970,10 +970,9 @@ func HeartbeatEndpoint(registry *nodes.NodeRegistry, _ ...RegisterOption) echo.H
 				xlog.Warn("Failed to store the route report of a node", "id", id, "error", err)
 			}
 		}
-		if update.ReclaimProtocol > 0 {
-			if err := registry.SetReclaimProtocol(ctx, id, update.ReclaimProtocol); err != nil {
-				xlog.Warn("Failed to record the reclaim protocol of a node", "id", id, "error", err)
-			}
+		// Also when 0: a worker that went back to an older version sends none.
+		if err := registry.SetReclaimProtocol(ctx, id, update.ReclaimProtocol); err != nil {
+			xlog.Warn("Failed to record the reclaim protocol of a node", "id", id, "error", err)
 		}
 		reply := map[string]any{"message": "heartbeat received"}
 		if update.WantLimits {

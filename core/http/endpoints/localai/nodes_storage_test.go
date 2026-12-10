@@ -111,4 +111,14 @@ var _ = Describe("The storage reclaim of a backend node over HTTP", func() {
 		Expect(rec.Body.String()).To(And(ContainSubstring("storage_reclaim_blocked"),
 			ContainSubstring("shared_directory"), ContainSubstring("another worker uses it")))
 	})
+
+	It("takes the reclaim protocol of every heartbeat, also none", func() {
+		a := &nodes.BackendNode{Name: "w2", NodeType: nodes.NodeTypeBackend, Address: "127.0.0.1:50052", ReclaimProtocol: 1}
+		Expect(registry.Register(context.Background(), a, true)).To(Succeed())
+		Expect(registry.HasOlderWorkers(context.Background(), a.ID)).To(BeFalse())
+		Expect(send(HeartbeatEndpoint(registry), http.MethodPost, `{"available_disk":5}`).Code).To(Equal(http.StatusOK))
+		Expect(registry.HasOlderWorkers(context.Background(), a.ID)).To(BeTrue())
+		Expect(send(HeartbeatEndpoint(registry), http.MethodPost, `{"reclaim_protocol":1}`).Code).To(Equal(http.StatusOK))
+		Expect(registry.HasOlderWorkers(context.Background(), a.ID)).To(BeFalse())
+	})
 })

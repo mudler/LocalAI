@@ -95,7 +95,7 @@ func unsupported(n *BackendNode) (reason, message string) {
 		return NodeStorageNotBackend, "this node runs no models"
 	case n.Status == StatusPending:
 		return NodeStoragePending, "this node is not approved yet"
-	case n.ReclaimProtocol < workerctl.ReclaimProtocol:
+	case reclaimProtocolOf(n) < workerctl.ReclaimProtocol:
 		return NodeStorageOlderWorker, "the worker runs a version without storage reclaim control: upgrade it"
 	}
 	return "", ""

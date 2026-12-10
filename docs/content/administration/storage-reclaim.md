@@ -73,7 +73,7 @@ What happens when a limit cannot be met depends on who set it:
 | Reason | When |
 |---|---|
 | `shared_directory` | The frontend runs with `LOCALAI_DISTRIBUTED_SHARED_MODELS=true`, or it finds a probe file of the worker below its models directory, or another worker announced itself in the directory with a `.localai-worker-<id>.keep` file in the last 10 minutes |
-| `older_workers` | Another backend node of an older version is registered. It writes no `.keep` file, so a directory it shares would go unnoticed |
+| `older_workers` | Another backend node of an older version is registered. It writes no `.keep` file, so a directory it shares would go unnoticed. A node also counts as older when its heartbeats arrive but have not confirmed its version for 2 minutes, which happens when an older frontend takes them |
 | `unverified` | A probe file could not be written, the directory could not be listed, or the models directory of the frontend is too large to look through (20000 directories) |
 
 The age of a `.keep` file is compared with the age of the file the worker just wrote itself, so the clocks of the hosts do not matter.

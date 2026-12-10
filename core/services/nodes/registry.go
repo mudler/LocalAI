@@ -102,8 +102,12 @@ type BackendNode struct {
 	ReclaimableDisk uint64 `gorm:"column:reclaimable_disk;default:0" json:"reclaimable_disk,omitempty"`
 	GPUVendor       string `gorm:"column:gpu_vendor;size:32" json:"gpu_vendor"` // nvidia, amd, intel, vulkan, unknown
 	// ReclaimProtocol is workerctl.ReclaimProtocol of a worker that writes
-	// presence files and serves the reclaim verbs; 0 for an older one.
+	// presence files and serves the reclaim verbs; 0 for an older one. Read it
+	// with reclaimProtocolOf: the claim expires.
 	ReclaimProtocol int `gorm:"column:reclaim_protocol;default:0" json:"reclaim_protocol,omitempty"`
+	// ReclaimProtocolAt is when a registration or a heartbeat last made the
+	// claim.
+	ReclaimProtocolAt *time.Time `gorm:"column:reclaim_protocol_at" json:"-"`
 	// ReclaimOverride is the storage reclaim override of an admin, as JSON.
 	// A registration keeps it.
 	ReclaimOverride string `gorm:"column:reclaim_override;type:text" json:"-"`
@@ -915,6 +919,11 @@ func capAvailable(reported, ceilingBytes, totalBytes uint64) uint64 {
 func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoApprove bool) error {
 	node.Weight = NormalizeNodeWeight(node.Weight)
 	node.LastHeartbeat = time.Now()
+	node.ReclaimProtocolAt = nil
+	if node.ReclaimProtocol > 0 {
+		at := node.LastHeartbeat
+		node.ReclaimProtocolAt = &at
+	}
 	hasCPUTelemetry := node.CPULogicalCores > 0 || node.CPUUsagePercent != 0 || node.CPULoad1 != 0
 	node.CPUUsagePercent = clampCPUUsage(node.CPUUsagePercent)
 
@@ -1028,7 +1037,8 @@ func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoAppr
 				ColReclaimableDisk: node.ReclaimableDisk,
 				// Also when 0: a worker that went back to an older version
 				// must not keep the claim of the newer one.
-				"reclaim_protocol": node.ReclaimProtocol,
+				"reclaim_protocol":    node.ReclaimProtocol,
+				"reclaim_protocol_at": node.ReclaimProtocolAt,
 			}).Error; err != nil {
 			return fmt.Errorf("recording disk capacity for node %s: %w", node.Name, err)
 		}

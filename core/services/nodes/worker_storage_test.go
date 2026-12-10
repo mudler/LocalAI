@@ -99,6 +99,29 @@ var _ = Describe("The storage of a worker, shared by every frontend", func() {
 		Expect(registry.HasOlderWorkers(ctx, a.ID)).To(BeFalse())
 	})
 
+	It("expires the claim that nothing refreshes while the node keeps beating", func() {
+		a := register("a", 1)
+		b := register("b", 1)
+		// A frontend of an older version takes the beats of a worker that was
+		// downgraded: they move last_heartbeat and leave the claim alone.
+		beatLater := func(d time.Duration) {
+			GinkgoHelper()
+			Expect(db.Model(&nodes.BackendNode{}).Where("id = ?", b.ID).
+				Update("last_heartbeat", time.Now().Add(d)).Error).To(Succeed())
+		}
+		beatLater(time.Minute)
+		Expect(other.HasOlderWorkers(ctx, a.ID)).To(BeFalse())
+		beatLater(5 * time.Minute)
+		Expect(other.HasOlderWorkers(ctx, a.ID)).To(BeTrue())
+		view, err := service(other).Status(ctx, b.ID)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(view.Reason).To(Equal("older_worker"))
+
+		// A node that is silent keeps what it last claimed.
+		beatLater(-time.Hour)
+		Expect(other.HasOlderWorkers(ctx, a.ID)).To(BeFalse())
+	})
+
 	It("keeps the files staged through any frontend, until the node is removed", func() {
 		a := register("a", 1)
 		Expect(registry.RecordStagedFiles(ctx, a.ID, "m", []string{"x", "y"})).To(Succeed())

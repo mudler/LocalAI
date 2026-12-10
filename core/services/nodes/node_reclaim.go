@@ -78,26 +78,56 @@ func (r *NodeRegistry) StagedFiles(ctx context.Context, nodeID string) (map[stri
 // no longer counts.
 const olderWorkerGone = 24 * time.Hour
 
+const (
+	// reclaimClaimTTL is how far the heartbeats of a node may run ahead of the
+	// last time its reclaim protocol was claimed. A frontend of an older
+	// version records the beats of a worker and leaves the claim alone, so a
+	// worker downgraded behind such a frontend would keep it for ever.
+	reclaimClaimTTL = 2 * time.Minute
+	// reclaimClaimRefresh is how often a claim that did not change is written.
+	reclaimClaimRefresh = 30 * time.Second
+)
+
+// reclaimProtocolOf is the reclaim protocol a node can be trusted to speak.
+// The age is taken against the last heartbeat and not against now, so that a
+// node that is silent keeps what it last claimed.
+func reclaimProtocolOf(n *BackendNode) int {
+	if n.ReclaimProtocolAt == nil || n.LastHeartbeat.Sub(*n.ReclaimProtocolAt) > reclaimClaimTTL {
+		return 0
+	}
+	return n.ReclaimProtocol
+}
+
 // HasOlderWorkers reports that a backend node other than exceptID writes no
 // presence file. Such a node could share the models directory of exceptID
 // unnoticed, so exceptID must delete nothing. A pending node counts for
 // nothing: it was never given a model. An offline node counts until it has
 // been silent for a day, because it can come back.
 func (r *NodeRegistry) HasOlderWorkers(ctx context.Context, exceptID string) (bool, error) {
-	var n int64
-	err := r.db.WithContext(ctx).Model(&BackendNode{}).
+	var others []BackendNode
+	err := r.db.WithContext(ctx).
+		Select("reclaim_protocol", "reclaim_protocol_at", "last_heartbeat").
 		Where("id <> ? AND (node_type = ? OR node_type = '') AND status <> ?", exceptID, NodeTypeBackend, StatusPending).
-		Where("reclaim_protocol IS NULL OR reclaim_protocol < ?", workerctl.ReclaimProtocol).
 		Where("NOT (status = ? AND last_heartbeat < ?)", StatusOffline, time.Now().Add(-olderWorkerGone)).
-		Count(&n).Error
-	return n > 0, err
+		Find(&others).Error
+	return slices.ContainsFunc(others, func(n BackendNode) bool {
+		return reclaimProtocolOf(&n) < workerctl.ReclaimProtocol
+	}), err
 }
 
-// SetReclaimProtocol records what a heartbeat reports. It writes only a change.
+// SetReclaimProtocol records what a heartbeat reports, 0 for one that reports
+// nothing. A claim that did not change is written again only to keep it from
+// expiring.
 func (r *NodeRegistry) SetReclaimProtocol(ctx context.Context, nodeID string, protocol int) error {
-	return r.db.WithContext(ctx).Model(&BackendNode{}).
-		Where("id = ? AND (reclaim_protocol IS NULL OR reclaim_protocol <> ?)", nodeID, protocol).
-		Update("reclaim_protocol", protocol).Error
+	q := r.db.WithContext(ctx).Model(&BackendNode{})
+	if protocol <= 0 {
+		return q.Where("id = ? AND reclaim_protocol <> 0", nodeID).
+			Updates(map[string]any{"reclaim_protocol": 0, "reclaim_protocol_at": nil}).Error
+	}
+	now := time.Now()
+	return q.Where("id = ? AND (reclaim_protocol IS NULL OR reclaim_protocol <> ? OR reclaim_protocol_at IS NULL OR reclaim_protocol_at < ?)",
+		nodeID, protocol, now.Add(-reclaimClaimRefresh)).
+		Updates(map[string]any{"reclaim_protocol": protocol, "reclaim_protocol_at": now}).Error
 }
 
 // ReclaimOverrideOf decodes the override stored on a node.
