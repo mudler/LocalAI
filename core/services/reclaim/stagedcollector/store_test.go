@@ -4,6 +4,7 @@ package stagedcollector_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -619,6 +620,68 @@ var _ = Describe("Staged models of a worker", func() {
 		Expect(run(s)).To(Equal([]string{"a"}))
 		Expect(a).ToNot(BeAnExistingFile())
 		Expect(b).To(BeAnExistingFile())
+	})
+
+	Describe("the record of a model with thousands of files", func() {
+		const files = 3000
+		BeforeEach(func() { settings.MaxSize = "1000000000" })
+
+		It("is not rewritten for every file, and survives a crash", func() {
+			s := open()
+			var last os.FileInfo
+			rewrites := 0
+			seen := func() {
+				if info, err := os.Stat(state); err == nil {
+					if last == nil || !os.SameFile(last, info) {
+						rewrites++
+					}
+					last = info
+				}
+			}
+			dir := filepath.Join(models, "m")
+			Expect(os.MkdirAll(dir, 0o750)).To(Succeed())
+			start := time.Now()
+			for i := range files {
+				path := filepath.Join(dir, fmt.Sprintf("model-%05d-of-03000.safetensors", i))
+				s.Touch("m", path) // the HEAD
+				done, err := s.Receive(ctx, "m", path, 1, files)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(os.WriteFile(path, []byte("x"), 0o600)).To(Succeed())
+				done(true)
+				seen()
+			}
+			GinkgoWriter.Printf("recording %d files took %s, %d rewrites of the record\n", files, time.Since(start), rewrites)
+			Expect(rewrites).To(BeNumerically("<=", 5))
+
+			// No stop and no further call: the process is gone.
+			advance(time.Hour)
+			settings.MaxSize = "10"
+			crashed := open()
+			items, err := crashed.Items(ctx)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(items).To(HaveLen(1))
+			Expect(items[0].Size).To(BeNumerically("==", files))
+		})
+
+		It("keeps what was recorded around a line that a crash cut short", func() {
+			s := open()
+			stage(s, "a", "w.bin", 100)
+			journal, err := os.OpenFile(state+".journal", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+			Expect(err).ToNot(HaveOccurred())
+			_, err = journal.WriteString("\n{\"m\":\"b")
+			Expect(err).ToNot(HaveOccurred())
+			Expect(journal.Close()).To(Succeed())
+			stage(s, "c", "w.bin", 100)
+
+			advance(time.Hour)
+			items, err := open().Items(ctx)
+			Expect(err).ToNot(HaveOccurred())
+			var ids []string
+			for _, it := range items {
+				ids = append(ids, it.ID)
+			}
+			Expect(ids).To(ConsistOf("a", "c"))
+		})
 	})
 
 	It("reports the bytes it could free", func() {

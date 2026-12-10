@@ -48,7 +48,7 @@ A distributed worker receives a copy of each model it loads and keeps it. The wo
 
 This is **on by default**, with a `min_free` of `10%`, no size cap and no `ttl`. To keep every copy, start the worker with `--reclaim-models-enabled=false` or `LOCALAI_RECLAIM_MODELS_ENABLED=false`.
 
-The unit is one staged model with all the files the frontend sent for it. The last use is the last time a replica of the model on this worker was picked for a request, or the last time its files were staged, whichever is later. The worker asks the frontend once a minute and keeps the answer in `<models path>/../data/staged-models-<id>.json`, where `<id>` is derived from the models path, so it survives a restart. A request served less than a minute before the model was unloaded can be missed.
+The unit is one staged model with all the files the frontend sent for it. The last use is the last time a replica of the model on this worker was picked for a request, or the last time its files were staged, whichever is later. The worker asks the frontend once a minute and keeps the answer in `<models path>/../data/staged-models-<id>.json`, where `<id>` is derived from the models path, so it survives a restart. What it receives in between goes to a `.json.journal` file beside it, one line per file. A request served less than a minute before the model was unloaded can be missed.
 
 The worker never deletes:
 

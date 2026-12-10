@@ -215,6 +215,9 @@ func New(o Options) (*Store, error) {
 			s.models = map[string]*record{}
 		}
 	}
+	if err := s.replay(); err != nil {
+		return nil, fmt.Errorf("reading the journal of staged models: %w", err)
+	}
 	s.enf = reclaim.NewEnforcer(source{s}, reclaim.WithClock(o.Now), reclaim.WithDiskStat(o.DiskUsage))
 	s.enf.Register(s)
 	return s, nil
@@ -338,7 +341,9 @@ func (r *record) used(t time.Time) {
 	}
 }
 
-// saveLocked writes the record. The caller holds mu.
+// saveLocked writes the whole record and empties the journal. The caller
+// holds mu. It is for what happens once per listing or delete; a file of a
+// transfer goes to the journal with noteLocked.
 func (s *Store) saveLocked() {
 	err := func() error {
 		data, err := json.Marshal(s.models)
@@ -352,7 +357,13 @@ func (s *Store) saveLocked() {
 		if err := os.WriteFile(tmp, data, 0o600); err != nil {
 			return err
 		}
-		return os.Rename(tmp, s.o.StatePath)
+		if err := os.Rename(tmp, s.o.StatePath); err != nil {
+			return err
+		}
+		if err := os.Remove(s.journalPath()); !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
 	}()
 	if err != nil {
 		xlog.Warn("Could not save the record of staged models", "path", s.o.StatePath, "error", err)
@@ -370,13 +381,11 @@ func (s *Store) Touch(model, path string) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	r := s.record(model)
-	r.StagedAt = s.o.Now()
-	r.used(r.StagedAt)
-	if _, exists := fileSize(path); exists && !slices.Contains(r.Files, file) && !slices.Contains(r.Uses, file) {
-		r.Uses = append(r.Uses, file)
+	e := journalEntry{Model: model, At: s.o.Now()}
+	if _, exists := fileSize(path); exists {
+		e.File, e.Use = file, true
 	}
-	s.saveLocked()
+	s.noteLocked(e)
 }
 
 // Receive is called before the bytes of a file of model arrive at path, with
@@ -400,15 +409,14 @@ func (s *Store) Receive(ctx context.Context, model, path string, incoming, model
 	s.mu.Lock()
 	r := s.record(model)
 	r.transfers++
-	r.StagedAt = s.o.Now()
-	r.used(r.StagedAt)
 	// A new file is recorded before its bytes arrive, so that a transfer that
 	// stops halfway leaves nothing behind that reclaim cannot see. A file
 	// that is there already is recorded when its new bytes have arrived.
+	started := journalEntry{Model: model, At: s.o.Now()}
 	if !existed {
-		r.add(file)
+		started.File = file
 	}
-	s.saveLocked()
+	s.noteLocked(started)
 	s.mu.Unlock()
 
 	done := func(ok bool) {
@@ -416,16 +424,15 @@ func (s *Store) Receive(ctx context.Context, model, path string, incoming, model
 		defer s.mu.Unlock()
 		delete(s.reservations, res)
 		r.transfers--
-		r.StagedAt = s.o.Now()
-		r.used(r.StagedAt)
+		ended := journalEntry{Model: model, At: s.o.Now()}
 		if ok {
-			r.add(file)
+			ended.File = file
 		}
 		if e, found := s.expected[model]; found {
 			e.until = s.o.Now().Add(expectFor)
 			s.expected[model] = e
 		}
-		s.saveLocked()
+		s.noteLocked(ended)
 	}
 
 	s.admit.Lock()
@@ -1128,6 +1135,9 @@ func (s *Store) Start(ctx context.Context) (stop func()) {
 		cancel()
 		<-done
 		s.enf.Stop()
+		s.mu.Lock()
+		s.saveLocked()
+		s.mu.Unlock()
 		s.withdraw()
 	}
 }
