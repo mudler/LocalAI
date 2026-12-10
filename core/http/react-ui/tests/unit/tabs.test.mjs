@@ -81,6 +81,18 @@ test('tabs: the tab stop and the ids', () => {
   assert.equal(tabPanelId('p', 'k', 'shared'), 'shared')
 })
 
+test('tabs: a strip that overflows stays reachable (scrolls, with a visible scrollbar)', () => {
+  // The vendored .dk-tabs scrolls sideways but hides the scrollbar, which
+  // leaves no hint that tabs beyond the width can be reached (the Account
+  // page's tab list almost always overflows). The kit's tabs.css must give
+  // every .ui-tabs strip a thin, visible scrollbar and contain its overscroll,
+  // so the overflow is seen and the page behind does not move.
+  const css = readFileSync(new URL('../../packages/ui-kit/css/tabs.css', import.meta.url), 'utf8')
+  assert.match(css, /\.ui-tabs \{[^}]*overscroll-behavior-x:\s*contain/)
+  assert.match(css, /\.ui-tabs \{[^}]*scrollbar-width:\s*thin/)
+  assert.match(css, /\.ui-tabs::-webkit-scrollbar \{[^}]*height:\s*[0-9]/)
+})
+
 test('tag: a neutral label by default, a tone, mono and an icon', () => {
   assert.equal(renderToStaticMarkup(h(Tag, null, 'alias')), '<span class="ui-tag">alias</span>')
   assert.equal(renderToStaticMarkup(h(Tag, { tone: 'warn', mono: true, icon: 'cpu', title: 'Why', testId: 'tg' }, 'Q4')),
