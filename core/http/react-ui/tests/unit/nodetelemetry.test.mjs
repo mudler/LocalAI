@@ -67,12 +67,39 @@ test('history: points keep null for what was not reported and sort by time', () 
     { ts: 'broken' },
   ] })
   assert.equal(history.intervalSeconds, 30)
-  assert.deepEqual(series(history, 'tps'), [null, 5])
-  assert.deepEqual(series(history, 'watts'), [100, null])
-  assert.equal(hasSeries(series(history, 'tps')), false)
+  const now = Date.parse('2026-12-09T09:00:30Z')
+  assert.deepEqual(series(history, 'tps', now).slice(-3), [null, null, 5])
+  assert.deepEqual(series(history, 'watts', now).slice(-2), [100, null])
+  assert.equal(hasSeries(series(history, 'tps', now)), false)
   assert.equal(readHistory(null), null)
   assert.equal(readHistory({ points: 3 }), null)
   assert.deepEqual(series(null, 'tps'), [])
+  assert.deepEqual(series(readHistory({ points: [] }), 'tps'), [])
+})
+
+const at = time => `2026-12-09T${time}Z`
+const points = list => readHistory({ interval_seconds: 30, points: list.map(([time, tps]) => ({ ts: at(time), tokens_per_second: tps })) })
+
+test('history: a series keeps one slot per interval of the last hour', () => {
+  // Two bursts with ten minutes that nobody observed between them.
+  const history = points([['08:40:00', 3], ['08:40:30', 0], ['08:50:30', 7]])
+  const values = series(history, 'tps', Date.parse(at('09:00:00')))
+  assert.equal(values.length, 120)
+  // 09:00:00 is the last slot, so 08:40:00 is 40 slots before it.
+  assert.deepEqual([values[79], values[80], values[81]], [3, 0, null])
+  assert.equal(values[100], 7)
+  assert.equal(values.filter(value => value !== null).length, 3)
+  // A zero is a reading and stays one.
+  assert.equal(hasSeries(series(points([['08:59:30', 0], ['09:00:00', 0]]), 'tps', Date.parse(at('09:00:00')))), true)
+  // A browser clock behind the server still shows the newest point.
+  assert.equal(series(history, 'tps', Date.parse(at('08:45:00'))).at(-1), 7)
+  // Points older than the hour are left out.
+  assert.equal(series(history, 'tps', Date.parse(at('09:50:00'))).filter(value => value !== null).length, 1)
+})
+
+test('sparkline: a point sits at its time', () => {
+  const geometry = sparklineGeometry(series(points([['08:00:30', 1], ['09:00:00', 2]]), 'tps', Date.parse(at('09:00:00'))))
+  assert.deepEqual(geometry.dots.map(dot => dot.x), [2, 98])
 })
 
 test('history: a time is an RFC 3339 string, epoch seconds or epoch milliseconds', () => {
@@ -122,14 +149,18 @@ test('fleet: aggregates from the backend win over the client sums', () => {
   assert.deepEqual([total.tps, total.watts, total.wattsReporting, total.total], [50, 300, 2, 4])
 })
 
-test('fleet history: histories are summed per timestamp and gaps stay out', () => {
-  const a = readHistory({ points: [{ ts: 1000, tokens_per_second: 1 }, { ts: 2000, tokens_per_second: 2 }] })
-  const b = readHistory({ points: [{ ts: 2000, tokens_per_second: 5 }, { ts: 3000, tokens_per_second: null }] })
-  assert.deepEqual(sumHistories([a, b, null], 'tps'), [1, 7])
+test('fleet history: histories are summed per time slot and gaps keep their slot', () => {
+  const now = Date.parse(at('09:00:00'))
+  const a = points([['08:50:00', 1], ['08:50:30', 2], ['08:59:30', 0]])
+  const b = points([['08:50:30', 5], ['08:55:00', null]])
+  const total = sumHistories([a, b, null], 'tps', now)
+  assert.equal(total.length, 120)
+  assert.deepEqual([total[99], total[100], total[101], total[109], total[118], total[119]], [1, 7, null, null, 0, null])
   // Points a few seconds apart still share a 30 s slot.
-  const c = readHistory({ interval_seconds: 30, points: [{ ts: 1_700_000_040_000, tokens_per_second: 1 }, { ts: 1_700_000_070_000, tokens_per_second: 1 }] })
-  const d = readHistory({ interval_seconds: 30, points: [{ ts: 1_700_000_043_000, tokens_per_second: 2 }, { ts: 1_700_000_073_000, tokens_per_second: 2 }] })
-  assert.deepEqual(sumHistories([c, d], 'tps'), [3, 3])
+  const c = points([['08:59:30', 1], ['09:00:00', 1]])
+  const d = points([['08:59:33', 2], ['09:00:03', 2]])
+  assert.deepEqual(sumHistories([c, d], 'tps', now).slice(-2), [3, 3])
+  assert.deepEqual(sumHistories([null], 'tps', now), [])
 })
 
 test('threshold words: VRAM above 90 percent and temperature above 83 C only', () => {

@@ -1,5 +1,6 @@
 // The geometry of a Sparkline, apart from React so it can be tested alone.
-// `points` are numbers and nulls (and anything else counts as null). Returns
+// `points` are numbers and nulls (and anything else counts as null), one for
+// each time slot, so the place of a point is its time. Returns
 // null with fewer than two numbers. A run of two or more numbers is a line with
 // a soft area under it; a lone number between gaps is a dot.
 

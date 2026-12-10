@@ -323,8 +323,8 @@
   "telemetry": {
     "label": "Live readings",
     "throughput": "Throughput",
-    "powerDraw": "Power draw",
-    "power": "Power",
+    "powerDraw": "GPU power draw",
+    "power": "GPU power",
     "generated": "generated",
     "ownReading": "Worker's own reading",
     "ownReadingHost": "This machine's own reading",
@@ -335,7 +335,11 @@
     "reporting": "{{reporting}} of {{total}} report",
     "lastHour": "Last hour",
     "lastHourTps": "Generated tokens per second",
-    "graphAlt": "Last hour of generated tokens per second, from {{min}} to {{max}}",
+    "graphAltTps": "Last hour of generated tokens per second, from {{min}} to {{max}}",
+    "graphAltPower": "Last hour of GPU power in watts, from {{min}} to {{max}}",
+    "graphAltGpu": "Last hour of GPU use in percent, from {{min}} to {{max}}",
+    "windows": "Rates: last 10 s · first token: last 5 min",
+    "generatedWindow": "generated, last 10 s",
     "hot": "Hot",
     "nearlyFull": "Nearly full",
     "notReported": "Not reported"

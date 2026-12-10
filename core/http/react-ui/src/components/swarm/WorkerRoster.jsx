@@ -88,7 +88,7 @@ export default function WorkerRoster({
           <div className="wk-row__rate" data-testid="row-tps">
             <span className="wk-row__lab">tok/s</span>
             {reading.tps === null ? dash : <b>{formatRate(reading.tps)}</b>}
-            {reading.tps !== null && hasSeries(history || []) && <Sparkline points={history} className="spark--row" label={tc('telemetry.lastHour')} />}
+            {reading.tps !== null && hasSeries(history || []) && <Sparkline points={history} className="spark--row" label={tc('telemetry.lastHourTps')} />}
           </div>
         )}
         {columns.gpu && (

@@ -323,8 +323,8 @@
   "telemetry": {
     "label": "실시간 측정값",
     "throughput": "처리량",
-    "powerDraw": "전력 소비",
-    "power": "전력",
+    "powerDraw": "GPU 전력 소비",
+    "power": "GPU 전력",
     "generated": "생성",
     "ownReading": "워커가 직접 보고한 값",
     "ownReadingHost": "이 머신이 직접 측정한 값",
@@ -335,7 +335,11 @@
     "reporting": "{{total}}개 중 {{reporting}}개 보고",
     "lastHour": "최근 1시간",
     "lastHourTps": "초당 생성 토큰 수",
-    "graphAlt": "최근 1시간 동안 초당 생성 토큰 수, {{min}}에서 {{max}}까지",
+    "graphAltTps": "최근 1시간 동안 초당 생성 토큰 수, {{min}}에서 {{max}}까지",
+    "graphAltPower": "최근 1시간 동안 GPU 전력(W), {{min}}에서 {{max}}까지",
+    "graphAltGpu": "최근 1시간 동안 GPU 사용률(%), {{min}}에서 {{max}}까지",
+    "windows": "속도: 최근 10초 · 첫 토큰: 최근 5분",
+    "generatedWindow": "생성, 최근 10초",
     "hot": "고온",
     "nearlyFull": "거의 가득 참",
     "notReported": "보고 없음"

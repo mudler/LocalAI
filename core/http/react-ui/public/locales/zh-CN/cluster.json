@@ -323,8 +323,8 @@
   "telemetry": {
     "label": "实时读数",
     "throughput": "吞吐量",
-    "powerDraw": "功耗",
-    "power": "功率",
+    "powerDraw": "GPU 功耗",
+    "power": "GPU 功率",
     "generated": "生成",
     "ownReading": "工作节点自身读数",
     "ownReadingHost": "本机自身读数",
@@ -335,7 +335,11 @@
     "reporting": "{{total}} 个中有 {{reporting}} 个上报",
     "lastHour": "最近一小时",
     "lastHourTps": "每秒生成的 token 数",
-    "graphAlt": "最近一小时每秒生成的 token 数，范围 {{min}} 到 {{max}}",
+    "graphAltTps": "最近一小时每秒生成的 token 数，范围 {{min}} 到 {{max}}",
+    "graphAltPower": "最近一小时 GPU 功率（瓦），范围 {{min}} 到 {{max}}",
+    "graphAltGpu": "最近一小时 GPU 使用率（百分比），范围 {{min}} 到 {{max}}",
+    "windows": "速率：最近 10 秒 · 首个 token：最近 5 分钟",
+    "generatedWindow": "生成，最近 10 秒",
     "hot": "过热",
     "nearlyFull": "接近占满",
     "notReported": "未上报"

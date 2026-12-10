@@ -323,8 +323,8 @@
   "telemetry": {
     "label": "Mesures en direct",
     "throughput": "Débit",
-    "powerDraw": "Consommation électrique",
-    "power": "Puissance",
+    "powerDraw": "Consommation GPU",
+    "power": "Puissance GPU",
     "generated": "générés",
     "ownReading": "Mesure propre du worker",
     "ownReadingHost": "Mesure propre de cette machine",
@@ -335,7 +335,11 @@
     "reporting": "{{reporting}} sur {{total}} le signalent",
     "lastHour": "Dernière heure",
     "lastHourTps": "Tokens générés par seconde",
-    "graphAlt": "Dernière heure de tokens générés par seconde, de {{min}} à {{max}}",
+    "graphAltTps": "Dernière heure de tokens générés par seconde, de {{min}} à {{max}}",
+    "graphAltPower": "Dernière heure de puissance GPU en watts, de {{min}} à {{max}}",
+    "graphAltGpu": "Dernière heure d’utilisation du GPU en pourcentage, de {{min}} à {{max}}",
+    "windows": "Débits : 10 dernières s · premier token : 5 dernières min",
+    "generatedWindow": "générés, 10 dernières s",
     "hot": "Chaud",
     "nearlyFull": "Presque pleine",
     "notReported": "Non communiqué"

@@ -323,8 +323,8 @@
   "telemetry": {
     "label": "Canlı ölçümler",
     "throughput": "Verim",
-    "powerDraw": "Güç tüketimi",
-    "power": "Güç",
+    "powerDraw": "GPU güç tüketimi",
+    "power": "GPU gücü",
     "generated": "üretilen",
     "ownReading": "İşçinin kendi ölçümü",
     "ownReadingHost": "Bu makinenin kendi ölçümü",
@@ -335,7 +335,11 @@
     "reporting": "{{total}} içinden {{reporting}} bildiriyor",
     "lastHour": "Son bir saat",
     "lastHourTps": "Saniyede üretilen token",
-    "graphAlt": "Son bir saatte saniyede üretilen token, {{min}} ile {{max}} arası",
+    "graphAltTps": "Son bir saatte saniyede üretilen token, {{min}} ile {{max}} arası",
+    "graphAltPower": "Son bir saatte watt cinsinden GPU gücü, {{min}} ile {{max}} arası",
+    "graphAltGpu": "Son bir saatte yüzde olarak GPU kullanımı, {{min}} ile {{max}} arası",
+    "windows": "Hızlar: son 10 sn · ilk token: son 5 dk",
+    "generatedWindow": "üretilen, son 10 sn",
     "hot": "Sıcak",
     "nearlyFull": "Neredeyse dolu",
     "notReported": "Bildirilmedi"

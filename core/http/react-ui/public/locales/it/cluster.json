@@ -323,8 +323,8 @@
   "telemetry": {
     "label": "Letture in tempo reale",
     "throughput": "Throughput",
-    "powerDraw": "Consumo elettrico",
-    "power": "Potenza",
+    "powerDraw": "Consumo della GPU",
+    "power": "Potenza GPU",
     "generated": "generati",
     "ownReading": "Lettura propria del worker",
     "ownReadingHost": "Lettura propria di questa macchina",
@@ -335,7 +335,11 @@
     "reporting": "{{reporting}} su {{total}} lo segnalano",
     "lastHour": "Ultima ora",
     "lastHourTps": "Token generati al secondo",
-    "graphAlt": "Ultima ora di token generati al secondo, da {{min}} a {{max}}",
+    "graphAltTps": "Ultima ora di token generati al secondo, da {{min}} a {{max}}",
+    "graphAltPower": "Ultima ora di potenza della GPU in watt, da {{min}} a {{max}}",
+    "graphAltGpu": "Ultima ora di utilizzo della GPU in percentuale, da {{min}} a {{max}}",
+    "windows": "Velocità: ultimi 10 s · primo token: ultimi 5 min",
+    "generatedWindow": "generati, ultimi 10 s",
     "hot": "Caldo",
     "nearlyFull": "Quasi piena",
     "notReported": "Non segnalato"

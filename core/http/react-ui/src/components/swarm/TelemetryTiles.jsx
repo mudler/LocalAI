@@ -9,14 +9,16 @@ import { StatusChip } from '../ui'
 import Sparkline from '../Sparkline'
 import './telemetry.css'
 
+const GRAPH_ALT = { tps: 'telemetry.graphAltTps', watts: 'telemetry.graphAltPower', gpu: 'telemetry.graphAltGpu' }
+
 // The graph of a tile: the last hour of one series, with a text alternative
-// that names its range. Nothing is drawn when the history has too few points.
+// that names the series and its range. Nothing is drawn when the history has too few points.
 export function HistoryGraph({ history, field, className = '', label }) {
   const { t } = useTranslation('cluster')
   const values = series(history, field)
   if (!hasSeries(values)) return null
   const numbers = values.filter(value => value !== null)
-  const alt = label ?? t('telemetry.graphAlt', { min: formatRate(Math.min(...numbers)), max: formatRate(Math.max(...numbers)) })
+  const alt = label ?? t(GRAPH_ALT[field], { min: formatRate(Math.min(...numbers)), max: formatRate(Math.max(...numbers)) })
   return <Sparkline points={values} label={alt} className={className} />
 }
 
@@ -63,7 +65,10 @@ export default function TelemetryTiles({ reading, memory, history, fleet, host =
         <Tile
           id="throughput" wide label={t('telemetry.throughput')} value={formatRate(reading.tps)} unit={`tok/s ${t('telemetry.generated')}`}
           graph={<HistoryGraph history={history} field="tps" className="spark--hero" />}
-          notes={[[t('telemetry.prompt', { value: formatCount(reading.promptTps) }), t('telemetry.firstToken', { value: formatDecimal(ttft, 2) })].join(' · ')]}
+          notes={[
+            [t('telemetry.prompt', { value: formatCount(reading.promptTps) }), t('telemetry.firstToken', { value: formatDecimal(ttft, 2) })].join(' · '),
+            t('telemetry.windows'),
+          ]}
         />
       )}
       {showPower && (

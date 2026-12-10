@@ -323,8 +323,8 @@
   "telemetry": {
     "label": "Pembacaan langsung",
     "throughput": "Throughput",
-    "powerDraw": "Konsumsi daya",
-    "power": "Daya",
+    "powerDraw": "Konsumsi daya GPU",
+    "power": "Daya GPU",
     "generated": "dihasilkan",
     "ownReading": "Pembacaan dari worker itu sendiri",
     "ownReadingHost": "Pembacaan dari mesin ini sendiri",
@@ -335,7 +335,11 @@
     "reporting": "{{reporting}} dari {{total}} melaporkan",
     "lastHour": "Satu jam terakhir",
     "lastHourTps": "Token yang dihasilkan per detik",
-    "graphAlt": "Satu jam terakhir token yang dihasilkan per detik, dari {{min}} hingga {{max}}",
+    "graphAltTps": "Satu jam terakhir token yang dihasilkan per detik, dari {{min}} hingga {{max}}",
+    "graphAltPower": "Satu jam terakhir daya GPU dalam watt, dari {{min}} hingga {{max}}",
+    "graphAltGpu": "Satu jam terakhir pemakaian GPU dalam persen, dari {{min}} hingga {{max}}",
+    "windows": "Laju: 10 dtk terakhir · token pertama: 5 mnt terakhir",
+    "generatedWindow": "dihasilkan, 10 dtk terakhir",
     "hot": "Panas",
     "nearlyFull": "Hampir penuh",
     "notReported": "Tidak dilaporkan"

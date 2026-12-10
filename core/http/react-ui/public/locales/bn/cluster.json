@@ -323,8 +323,8 @@
   "telemetry": {
     "label": "লাইভ রিডিং",
     "throughput": "থ্রুপুট",
-    "powerDraw": "বিদ্যুৎ ব্যবহার",
-    "power": "পাওয়ার",
+    "powerDraw": "GPU বিদ্যুৎ ব্যবহার",
+    "power": "GPU পাওয়ার",
     "generated": "তৈরি",
     "ownReading": "ওয়ার্কারের নিজস্ব রিডিং",
     "ownReadingHost": "এই মেশিনের নিজস্ব রিডিং",
@@ -335,7 +335,11 @@
     "reporting": "{{total}}টির মধ্যে {{reporting}}টি জানাচ্ছে",
     "lastHour": "শেষ এক ঘণ্টা",
     "lastHourTps": "প্রতি সেকেন্ডে তৈরি টোকেন",
-    "graphAlt": "শেষ এক ঘণ্টায় প্রতি সেকেন্ডে তৈরি টোকেন, {{min}} থেকে {{max}}",
+    "graphAltTps": "শেষ এক ঘণ্টায় প্রতি সেকেন্ডে তৈরি টোকেন, {{min}} থেকে {{max}}",
+    "graphAltPower": "শেষ এক ঘণ্টায় ওয়াটে GPU পাওয়ার, {{min}} থেকে {{max}}",
+    "graphAltGpu": "শেষ এক ঘণ্টায় শতাংশে GPU ব্যবহার, {{min}} থেকে {{max}}",
+    "windows": "হার: শেষ ১০ সে. · প্রথম টোকেন: শেষ ৫ মিনিট",
+    "generatedWindow": "তৈরি, শেষ ১০ সে.",
     "hot": "গরম",
     "nearlyFull": "প্রায় পূর্ণ",
     "notReported": "জানানো হয়নি"

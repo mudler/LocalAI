@@ -323,8 +323,8 @@
   "telemetry": {
     "label": "Live-Messwerte",
     "throughput": "Durchsatz",
-    "powerDraw": "Leistungsaufnahme",
-    "power": "Leistung",
+    "powerDraw": "GPU-Leistungsaufnahme",
+    "power": "GPU-Leistung",
     "generated": "erzeugt",
     "ownReading": "Eigene Messung des Workers",
     "ownReadingHost": "Eigene Messung dieser Maschine",
@@ -335,7 +335,11 @@
     "reporting": "{{reporting}} von {{total}} melden",
     "lastHour": "Letzte Stunde",
     "lastHourTps": "Erzeugte Token pro Sekunde",
-    "graphAlt": "Letzte Stunde erzeugter Token pro Sekunde, von {{min}} bis {{max}}",
+    "graphAltTps": "Letzte Stunde erzeugter Token pro Sekunde, von {{min}} bis {{max}}",
+    "graphAltPower": "Letzte Stunde der GPU-Leistung in Watt, von {{min}} bis {{max}}",
+    "graphAltGpu": "Letzte Stunde der GPU-Auslastung in Prozent, von {{min}} bis {{max}}",
+    "windows": "Raten: letzte 10 s · erstes Token: letzte 5 min",
+    "generatedWindow": "erzeugt, letzte 10 s",
     "hot": "Heiß",
     "nearlyFull": "Fast voll",
     "notReported": "Nicht gemeldet"

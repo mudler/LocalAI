@@ -40,7 +40,7 @@ test.describe('Workers overview: telemetry present', () => {
     await expect(strip).toContainText('Throughput')
     await expect(strip).toContainText('161')
     await expect(strip).toContainText('tok/s')
-    await expect(strip).toContainText('Power draw')
+    await expect(strip).toContainText('GPU power draw')
     await expect(strip).toContainText('338')
     await expect(strip).toContainText('1 of 4 report')
     await expect(strip).toContainText('2.4 W per tok/s')
@@ -102,7 +102,7 @@ test.describe('Workers overview: telemetry absent', () => {
     const strip = page.locator('dl[aria-label="Fleet summary"]')
     await expect(strip).toContainText('Workers online')
     await expect(strip).not.toContainText('Throughput')
-    await expect(strip).not.toContainText('Power draw')
+    await expect(strip).not.toContainText('GPU power draw')
     await expect(page.getByTestId('nodes-table')).not.toHaveAttribute('data-tele', '')
     await expect(page.getByTestId('row-tps')).toHaveCount(0)
     await row(page, 'gpu-box-1').locator('.wk-row__main').click()
@@ -125,7 +125,7 @@ test.describe('Workers: partial telemetry', () => {
     await openList(page, 'partial')
     const strip = page.locator('dl[aria-label="Fleet summary"]')
     await expect(strip).toContainText('96.5')
-    await expect(strip).toContainText('Power draw')
+    await expect(strip).toContainText('GPU power draw')
     await expect(strip).toContainText('41')
     await expect(strip).toContainText('1 of 4 report')
     // No worker reports both, so no watts per token is worked out.
@@ -219,12 +219,51 @@ test.describe('Workers: thresholds', () => {
   })
 })
 
+test.describe('Workers: labels', () => {
+  test('power is named as GPU power and the measuring windows are shown', async ({ page }) => {
+    await openDetail(page, 'full')
+    await expect(page.getByTestId('tile-power').locator('.wk-hero__label')).toHaveText('GPU power')
+    await expect(page.getByTestId('tile-throughput')).toContainText('Rates: last 10 s · first token: last 5 min')
+  })
+
+  test('the list names GPU power and the window of the rate', async ({ page }) => {
+    await openList(page, 'full')
+    await expect(page.locator('.wk-head__power')).toHaveText('GPU power')
+    await row(page, 'gpu-box-1').locator('.wk-row__main').click()
+    const insp = page.getByTestId('node-inspector')
+    await expect(insp.getByTestId('insp-power')).toContainText('GPU power')
+    await expect(insp.getByTestId('insp-throughput')).toContainText('generated, last 10 s')
+  })
+
+  test('each graph has a text alternative that names its own series', async ({ page }) => {
+    await openDetail(page, 'full')
+    const alt = id => page.getByTestId(id).getByTestId('sparkline')
+    await expect(alt('tile-throughput')).toContainText(/Last hour of generated tokens per second, from .+ to .+/)
+    await expect(alt('tile-power')).toContainText(/Last hour of GPU power in watts, from .+ to .+/)
+    await expect(alt('tile-gpu')).toContainText(/Last hour of GPU use in percent, from .+ to .+/)
+  })
+})
+
 test.describe('Workers: the graph', () => {
   test('a null point breaks the line and a history with fewer than two points draws nothing', async ({ page }) => {
     // The partial history has a gap in the middle of the hour.
     await openDetail(page, 'partial')
     await expect(page.getByTestId('tile-throughput').locator('.spark__line')).toHaveCount(2)
     await expect(page.getByTestId('tile-throughput').locator('svg')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  test('an idle hour is one flat line, and time nobody observed stays empty', async ({ page }) => {
+    // Idle for 5 minutes, unobserved for 20, then idle again for 5.
+    const now = Date.now()
+    const idle = (from, count) => Array.from({ length: count }, (_, i) => ({ ts: new Date(now - (from - i) * 30_000).toISOString(), tokens_per_second: 0, power_watts: null, gpu_utilization_percent: null, vram_used_percent: null }))
+    await openDetail(page, 'full', { history: { 'n-gpu1': { interval_seconds: 30, points: [...idle(60, 10), ...idle(10, 10)] } } })
+    const lines = page.getByTestId('tile-throughput').locator('.spark__line')
+    await expect(lines).toHaveCount(2)
+    // The two runs sit at their times: half the hour ago and now.
+    const starts = await lines.evaluateAll(paths => paths.map(path => Number(path.getAttribute('d').slice(1).split(' ')[0])))
+    expect(starts[0]).toBeGreaterThan(40)
+    expect(starts[0]).toBeLessThan(60)
+    expect(starts[1]).toBeGreaterThan(85)
   })
 
   test('without a history the tile is drawn with no graph', async ({ page }) => {
@@ -275,7 +314,7 @@ test.describe('Workers: on a phone', () => {
     const items = page.locator('dl[aria-label="Fleet summary"] > div')
     await expect(items).toHaveCount(4)
     await expect(items.nth(0)).toContainText('Throughput')
-    await expect(items.nth(1)).toContainText('Power draw')
+    await expect(items.nth(1)).toContainText('GPU power draw')
     const card = row(page, 'gpu-box-1')
     await expect(card.getByTestId('row-tps')).toBeVisible()
     await expect(card.getByTestId('row-tps').locator('.wk-row__lab')).toBeVisible()

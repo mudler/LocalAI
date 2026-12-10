@@ -12,7 +12,7 @@
 //   this host  GET /system loaded_models[].tokens_per_second
 //   this host  the local history path below (same point shape)
 // Every field but sampled_at is omitted when unknown, and the whole object when
-// nothing is known. Readings and history are one frontend's memory.
+// nothing is known. Readings and history are the frontends' memory.
 
 export const NODE_HISTORY_WINDOW = '1h'
 export const LOCAL_HISTORY_PATH = `/api/resources/history?window=${NODE_HISTORY_WINDOW}`
@@ -104,9 +104,35 @@ export function readHistory(answer) {
   return { intervalSeconds: numberOrNull(answer.interval_seconds), points }
 }
 
+const HISTORY_WINDOW_MS = 3_600_000
+
+// The values of some histories on the time slots of the last hour, oldest
+// first: one entry for each interval, so that a gap in time stays a gap in the
+// graph. The values of a slot add up; a slot that nothing reports is null. The
+// hour ends now, or at the newest point when this clock is behind the server's.
+// With no point at all the answer is empty.
+function slotValues(histories, key, now) {
+  const slots = new Map()
+  let span = 30_000
+  for (const history of histories) {
+    if (!history) continue
+    span = (history.intervalSeconds || 30) * 1000
+    for (const point of history.points) {
+      // Points of different frontends or workers join the slot of their interval.
+      const slot = Math.round(point.ts / span)
+      const sum = slots.get(slot) ?? null
+      slots.set(slot, point[key] === null ? sum : (sum ?? 0) + point[key])
+    }
+  }
+  if (slots.size === 0) return []
+  const last = Math.max(Math.floor(now / span), ...slots.keys())
+  const count = Math.ceil(HISTORY_WINDOW_MS / span)
+  return Array.from({ length: count }, (_, i) => slots.get(last - count + 1 + i) ?? null)
+}
+
 // One series of a history, e.g. series(history, 'tps'): numbers and nulls.
-export function series(history, key) {
-  return history ? history.points.map(point => point[key]) : []
+export function series(history, key, now = Date.now()) {
+  return slotValues([history], key, now)
 }
 
 export function hasSeries(values) {
@@ -162,21 +188,10 @@ export function fleetTelemetry(rows, aggregates = null, { isDown = () => false, 
   }
 }
 
-// Sum several workers' histories into one series by timestamp. A slot that no
-// worker reported stays null.
-export function sumHistories(histories, key) {
-  const slots = new Map()
-  for (const history of histories) {
-    if (!history) continue
-    // Workers sample at their own instant, so a point joins the slot of its interval.
-    const span = (history.intervalSeconds || 30) * 1000
-    for (const point of history.points) {
-      if (point[key] === null) continue
-      const slot = Math.round(point.ts / span)
-      slots.set(slot, (slots.get(slot) ?? 0) + point[key])
-    }
-  }
-  return [...slots.entries()].sort((a, b) => a[0] - b[0]).map(([, value]) => value)
+// Sum several workers' histories into one series on the same time slots. A slot
+// that no worker reported stays null.
+export function sumHistories(histories, key, now = Date.now()) {
+  return slotValues(histories, key, now)
 }
 
 // The word and level of a threshold crossing, or null. Colour follows only

@@ -104,7 +104,7 @@ export default function WorkerInspector({
         {showTps && (
           <Tile
             testId="insp-throughput" label={tc('telemetry.throughput')} value={reading.tps === null ? NO_VALUE : `${formatRate(reading.tps)} tok/s`}
-            note={reading.tps === null ? tc('telemetry.notReported') : tc('telemetry.generated')}
+            note={reading.tps === null ? tc('telemetry.notReported') : tc('telemetry.generatedWindow')}
           />
         )}
         {showPower && (
