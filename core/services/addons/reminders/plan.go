@@ -78,10 +78,20 @@ func resourceZone(s Setting, things []Thing) *time.Location {
 	return zone(newest.Zone, saved)
 }
 
+// ownZone is the zone whose clock times the reminders of a thing. An all-day
+// thing with none takes the zone saved with the setting, not that of the
+// resource: another report must not move a due time that has a mark.
+func ownZone(s Setting, t Thing, local *time.Location) *time.Location {
+	if t.AllDay {
+		local = zone(s.Zone, time.UTC)
+	}
+	return zone(t.Zone, local)
+}
+
 // occurrences lists At and then Following. local is the zone of the resource,
-// for a thing with none of its own.
+// for a timed thing with none of its own.
 func occurrences(s Setting, t Thing, local *time.Location) []occurrence {
-	loc := zone(t.Zone, local)
+	loc := ownZone(s, t, local)
 	// An all-day thing with no zone has the date as written (UTC): reading it
 	// in a zone west of UTC would give the day before.
 	dates := zone(t.Zone, time.UTC)
@@ -158,8 +168,8 @@ func Plan(now time.Time, s Setting, things []Thing, marks []Mark) (sends []Send,
 			switch {
 			case now.Before(o.end):
 				send.Late = true
-			case kind == MarkAhead:
-				return
+			case kind == MarkAhead && s.AtTime:
+				return // the reminder at the time says it was missed
 			default:
 				send.Missed = true
 			}
@@ -186,7 +196,7 @@ func Plan(now time.Time, s Setting, things []Thing, marks []Mark) (sends []Send,
 			reminded = reminded || m.Kind == MarkAt || m.Kind == MarkAhead
 		}
 		if reminded && t.Overdue && len(t.Following) == 0 {
-			add(MarkOverdue, t, clock(occ[0].day, 1, morningHour, 0, zone(t.Zone, local)), occ[0])
+			add(MarkOverdue, t, clock(occ[0].day, 1, morningHour, 0, ownZone(s, t, local)), occ[0])
 		}
 	}
 	slices.SortFunc(sends, func(a, b Send) int {
@@ -198,18 +208,38 @@ func Plan(now time.Time, s Setting, things []Thing, marks []Mark) (sends []Send,
 		return sends, nil
 	}
 	summary, fresh := summarize(due, s, things, local)
-	claimed := slices.ContainsFunc(marks, func(m Mark) bool { return m.Kind == MarkSummary && m.Due.Equal(due) })
-	if fresh || claimed {
-		for i := range sends {
-			if sends[i].Due.Equal(due) {
-				sends[i].Quiet = true
-			}
+	// One summary a day. Its instant moves with its hour and with the zone of
+	// the resource, so a mark counts by its date, in that zone or in the one
+	// saved with the setting.
+	zones := []*time.Location{local, zone(s.Zone, time.UTC)}
+	i := slices.IndexFunc(marks, func(m Mark) bool {
+		return m.Kind == MarkSummary && slices.ContainsFunc(zones, func(loc *time.Location) bool {
+			return date(m.Due.In(loc)).Equal(date(due.In(loc)))
+		})
+	})
+	switch {
+	case i >= 0:
+		quiet(sends, marks[i].Due, summary)
+		return sends, nil
+	case fresh:
+		quiet(sends, due, summary)
+		return sends, summary
+	}
+	return sends, nil
+}
+
+// quiet keeps out of chat the reminders of the summary's time whose thing the
+// summary lists. What a person asked to hear once more is always said.
+func quiet(sends []Send, due time.Time, sum *Summary) {
+	listed := map[ThingID]bool{}
+	for _, t := range slices.Concat(sum.Today, sum.Overdue) {
+		listed[t.ThingID] = true
+	}
+	for i, send := range sends {
+		if send.Kind != MarkAgain && send.Due.Equal(due) && listed[send.Thing.ThingID] {
+			sends[i].Quiet = true
 		}
 	}
-	if !fresh || claimed {
-		return sends, nil
-	}
-	return sends, summary
 }
 
 // summaryDue is the time of today's summary, when it has come.

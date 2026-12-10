@@ -174,6 +174,14 @@ var _ = Describe("Plan", func() {
 			To(Equal([]string{"at b 2026-12-11T08:00 missed"}))
 	})
 
+	It("gives the Missed to the lead when nothing is sent at the time", func() {
+		s := setting()
+		s.AtTime, s.LeadMinutes = false, 60
+		t := things(timed("a", "2026-12-11T10:30"))
+		Expect(plan("2026-12-11T12:00", s, t)).To(Equal([]string{"ahead a 2026-12-11T09:30 missed"}))
+		Expect(plan("2026-12-11T12:00", s, t, mark("a", reminders.MarkAhead, "2026-12-11T09:30"))).To(BeEmpty())
+	})
+
 	It("uses the following times of a repeating thing", func() {
 		t := timed("a", "2026-12-11T10:30")
 		t.Following = []time.Time{utc("2026-12-12T10:30"), utc("2026-12-13T10:30")}
@@ -295,6 +303,54 @@ var _ = Describe("Plan", func() {
 			// Also when the summary was claimed by an earlier pass.
 			Expect(plan("2026-12-11T08:00", with(), t,
 				reminders.Mark{ThingID: id(""), User: "ada", Kind: reminders.MarkSummary, Due: utc("2026-12-11T08:00")})).To(Equal(want))
+		})
+
+		claimedAt := func(due string) reminders.Mark {
+			return reminders.Mark{ThingID: id(""), User: "ada", Kind: reminders.MarkSummary, Due: utc(due)}
+		}
+
+		It("sends neither twice when a newer thing changes the zone of the resource", func() {
+			a := reminders.Thing{ThingID: id("a"), At: time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC), AllDay: true, Since: long}
+			sent := []reminders.Mark{mark("a", reminders.MarkAt, "2026-12-11T08:00"), claimedAt("2026-12-11T08:00")}
+			for _, other := range []string{"Europe/London", "America/Los_Angeles", "Asia/Tokyo"} {
+				b := timed("b", "2026-12-20T10:00")
+				b.Zone, b.Since = other, utc("2026-12-11T08:30")
+				sends, sum := reminders.Plan(local("2026-12-11T18:00"), with(), things(a, b), sent)
+				Expect(sends).To(BeEmpty(), other)
+				Expect(sum).To(BeNil(), other)
+			}
+		})
+
+		It("sends one summary a day when its hour changes", func() {
+			s := with()
+			s.SummaryAt = "10:00"
+			t := things(timed("a", "2026-12-11T10:00"))
+			sends, sum := reminders.Plan(local("2026-12-11T10:00"), s, t, []reminders.Mark{claimedAt("2026-12-11T08:00")})
+			Expect(sum).To(BeNil())
+			// No summary goes out at 10:00, so nothing replaces the reminder.
+			Expect(show(sends)).To(Equal([]string{"at a 2026-12-11T10:00"}))
+			Expect(summary("2026-12-12T10:00", s, things(allDay("b", "2026-12-12")),
+				claimedAt("2026-12-11T08:00"))).NotTo(BeNil())
+		})
+
+		It("keeps in chat what the summary does not list, and what was asked for", func() {
+			s := with()
+			s.LeadMinutes = 60
+			asked := mark("c", reminders.MarkAt, "2026-12-10T08:00")
+			asked.Again = utc("2026-12-11T08:00")
+			t := things(allDay("a", "2026-12-11"), allDay("b", "2026-12-12"), allDay("c", "2026-12-10"))
+			Expect(plan("2026-12-11T08:00", s, t, asked,
+				mark("a", reminders.MarkAhead, "2026-12-10T08:00"),
+				mark("c", reminders.MarkAhead, "2026-12-09T08:00"))).To(Equal([]string{
+				"at a 2026-12-11T08:00 quiet",
+				"ahead b 2026-12-11T08:00",
+				"again c 2026-12-11T08:00",
+			}))
+			// Never "again", also for a thing the summary lists.
+			asked.ThingID = id("a")
+			Expect(plan("2026-12-11T08:00", s, things(allDay("a", "2026-12-11")), asked,
+				mark("a", reminders.MarkAt, "2026-12-11T08:00"),
+				mark("a", reminders.MarkAhead, "2026-12-10T08:00"))).To(Equal([]string{"again a 2026-12-11T08:00"}))
 		})
 
 		It("skips yesterday's summary", func() {
