@@ -119,7 +119,7 @@ test.describe('Node detail — per-node backend actions', () => {
     await openNodeDetail(page)
 
     await expect(page.getByRole('region', { name: 'Node resources' })).toContainText('RAM')
-    await expect(page.getByRole('region', { name: 'Node resources' })).toContainText('3.7 GB / 7.5 GB')
+    await expect(page.getByRole('region', { name: 'Node resources' })).toContainText('3.7 GBof 7.5 GB')
 
     const menu = await openBackendActions(page)
 

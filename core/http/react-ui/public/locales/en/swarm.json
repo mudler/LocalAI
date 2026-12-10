@@ -123,7 +123,8 @@
       "refused": "Relay: refused",
       "pending": "Relay: pending",
       "notNeeded": "Relay: not needed"
-    }
+    },
+    "dismiss": "Dismiss"
   },
   "state": {
     "healthy": "Healthy",
@@ -171,7 +172,9 @@
     "downFilter": "Not answering",
     "lowVramFilter": "Low GPU memory",
     "lowRamFilter": "Low system memory",
-    "lowDiskFilter": "Low models disk"
+    "lowDiskFilter": "Low models disk",
+    "connection": "Connection problem",
+    "connectionFilter": "Connection problem"
   },
   "nodes": {
     "title": "Workers",
@@ -203,15 +206,14 @@
     "models": "Models",
     "lastSeen": "Last seen",
     "version": "Version",
-    "open": "Open node",
     "selectPage": "Select page",
     "selectPageTitle": "Select nodes on this page",
     "select": "Select {{name}}",
     "selectGroup": "Select {{name}} group",
     "noMatch": "No nodes match the current view.",
     "approve": "Approve {{name}}",
-    "noReading": "No reading",
-    "memoryAria": "{{used}} of {{total}} used, {{percent}} percent"
+    "memoryAria": "{{used}} of {{total}} used, {{percent}} percent",
+    "memoryShort": "Memory"
   },
   "bulk": {
     "label": "Selected nodes",
@@ -341,7 +343,7 @@
     "blockedDrain": "keeps serving here until the drain deadline, then stops: its rule only allows {{selector}} and no other healthy node has those labels."
   },
   "detail": {
-    "back": "All nodes",
+    "back": "All workers",
     "notFound": "Node not found",
     "notFoundSub": "It may have been removed from the cluster.",
     "loadFailed": "Could not load this node",
@@ -365,10 +367,9 @@
     "inFlight": "In flight",
     "tabs": "Node sections",
     "tab": {
-      "models": "Models",
       "backends": "Backends",
       "logs": "Logs",
-      "config": "Capacity and labels"
+      "settings": "Settings"
     },
     "runningModels": "Running models",
     "noModels": "No models loaded yet. Replicas appear here when they are scheduled to this node.",
@@ -627,39 +628,17 @@
     "noHeartbeat": "No heartbeat",
     "idle": "No models loaded",
     "agent": "Agent worker",
-    "cpuNode": "CPU · {{ram}} RAM",
-    "vram": "VRAM {{percent}}%",
-    "ram": "RAM {{percent}}%",
     "selectAll": "Select all on this page",
     "groupNodes_one": "{{count}} node",
     "groupNodes_other": "{{count}} nodes",
     "groupAttention_one": "{{count}} needs attention",
     "groupAttention_other": "{{count}} need attention",
-    "groupSelected": "{{count}} selected"
+    "groupSelected": "{{count}} selected",
+    "modelCount_one": "{{count}} model",
+    "modelCount_other": "{{count}} models"
   },
   "inspector": {
-    "label": "Selected node",
-    "empty": "Choose a node to see its details.",
-    "vram": "VRAM",
-    "ram": "RAM",
-    "cpu": "CPU",
-    "cores_one": "{{count}} core busy",
-    "cores_other": "{{count}} cores busy",
-    "models": "Running models",
-    "noModels": "No models loaded.",
-    "inFlight_one": "{{count}} request",
-    "inFlight_other": "{{count}} requests",
-    "details": "Details",
-    "gpu": "GPU",
-    "version": "Version",
-    "heartbeat": "Last heartbeat",
-    "labels": "Labels",
-    "logs": "Logs",
-    "open": "Open full page",
-    "close": "Close details",
-    "peer": "Peer ID",
-    "leaving": "Models still here",
-    "drainDeadline": "Drain deadline"
+    "peer": "Peer ID"
   },
   "splitServer": {
     "label": "Split server",

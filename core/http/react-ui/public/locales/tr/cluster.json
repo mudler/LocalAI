@@ -103,7 +103,8 @@
       "model-split": "model bölmeli"
     },
     "reason": "İlgi bekleme nedeni",
-    "anyReason": "Herhangi bir neden"
+    "anyReason": "Herhangi bir neden",
+    "more": "Diğer işlemler"
   },
   "pill": {
     "frontends_one": "{{count}} frontend",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "Worker",
-    "state": "Durum",
-    "connections": "Bağlantılar",
-    "load": "Yük",
-    "seen": "Görülme",
     "splitMark": "Model bölmeli",
     "splitGroup": "Model bölmeli worker'lar",
-    "attachedTo": "bağlı olduğu düğüm: {{node}}",
-    "lends": "{{memory}} ödünç verir"
+    "status": "Durum",
+    "throughput": "Aktarım · 1 sa",
+    "lendsTo": "belleğini şuna ödünç veriyor"
   },
   "conn": {
     "label": "Bağlantılar",
@@ -165,8 +163,6 @@
     "limitedHint": "Relay, bu bağlantının veri miktarını veya süresini sınırlar. Model dosyaları buradan geçmez."
   },
   "inspector": {
-    "kicker": "Worker",
-    "splitKicker": "Model bölmeli worker",
     "connections": "Bağlantılar",
     "noConnections": "Bu worker henüz bir bağlantı bildirmedi.",
     "weight": "Ağırlık {{weight}}",
@@ -323,25 +319,81 @@
   "telemetry": {
     "label": "Canlı ölçümler",
     "throughput": "Verim",
-    "powerDraw": "GPU güç tüketimi",
     "power": "GPU gücü",
-    "generated": "üretilen",
     "ownReading": "İşçinin kendi ölçümü",
     "ownReadingHost": "Bu makinenin kendi ölçümü",
-    "prompt": "İstem {{value}} tok/s",
-    "firstToken": "ilk token p50 {{value}} sn",
     "wattsPerTps": "tok/s başına {{value}} W",
-    "energy": "1k token başına {{value}} Wh, türetilmiş",
-    "reporting": "{{total}} içinden {{reporting}} bildiriyor",
-    "lastHour": "Son bir saat",
     "lastHourTps": "Saniyede üretilen token",
-    "graphAltTps": "Son bir saatte saniyede üretilen token, {{min}} ile {{max}} arası",
-    "graphAltPower": "Son bir saatte watt cinsinden GPU gücü, {{min}} ile {{max}} arası",
-    "graphAltGpu": "Son bir saatte yüzde olarak GPU kullanımı, {{min}} ile {{max}} arası",
-    "windows": "Hızlar: son 10 sn · ilk token: son 5 dk",
     "generatedWindow": "üretilen, son 10 sn",
     "hot": "Sıcak",
     "nearlyFull": "Neredeyse dolu",
-    "notReported": "Bildirilmedi"
+    "lastHourTpsOf": "{{name}} için saniyede üretilen token, son bir saat",
+    "fromMachines": "{{total}} makinenin {{reporting}} tanesinden",
+    "median": "ortanca, son 5 dk",
+    "p95": "p95 {{value}} sn · son 5 dk"
+  },
+  "age": {
+    "underMinute": "<1 dk önce",
+    "minutes": "{{n}} dk önce",
+    "hours": "{{n}} sa önce",
+    "now": "şimdi"
+  },
+  "reading": {
+    "offline": "çevrimdışı",
+    "quiet": "1 saattir yok",
+    "unreported": "bildirilmiyor",
+    "idle": "boşta, son ölçüm {{age}}",
+    "idleWord": "boşta",
+    "noneInFive": "5 dakikadır yok",
+    "noneNow": "üretim yok",
+    "working": "çalışıyor",
+    "rateWhenDone": "hız bitince",
+    "used": "{{age}} kullanıldı"
+  },
+  "status": {
+    "seen": "{{age}} görüldü",
+    "pending": "Bekliyor",
+    "needsApproval": "onay gerekiyor",
+    "replicasLeft_one": "{{count}} kopya kaldı",
+    "replicasLeft_other": "{{count}} kopya kaldı",
+    "degraded": "Sorunlu",
+    "retrying": "{{connection}} yeniden deniyor",
+    "down": "{{connection}} kapalı",
+    "split": {
+      "online": "Sağlıklı",
+      "offline": "Çevrimdışı",
+      "slow": "Yavaş",
+      "notUsed": "Kullanılmıyor",
+      "refused": "Reddedildi",
+      "throughRelay": "aktarıcı üzerinden",
+      "publicRelay": "herkese açık aktarıcı",
+      "nodeOffline": "düğüm çevrimdışı"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "{{count}} çekirdek",
+    "cores_other": "{{count}} çekirdek"
+  },
+  "tag": {
+    "keeps": "tutar",
+    "unloads": "boşaltır",
+    "split": "bölünmüş"
+  },
+  "chart": {
+    "hourAgo": "60 dk önce",
+    "noReading": "ölçüm yok",
+    "alt": "{{name}}, son bir saat, {{min}} ile {{max}} arası",
+    "altEmpty": "{{name}}, son bir saatte ölçüm yok",
+    "vram": "VRAM",
+    "ram": "RAM"
+  },
+  "figure": {
+    "firstToken": "İlk token",
+    "prompt": "İstem",
+    "energy": "1k token başına enerji",
+    "of": "/ {{total}}",
+    "loaded": "Yüklü modeller"
   }
 }

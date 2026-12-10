@@ -5,22 +5,26 @@ import HostOverview from './HostOverview'
 import LocalRunningModels from './LocalRunningModels'
 import { useLocalMachine } from '../../hooks/useLocalMachine'
 import { hostAsNode } from '../../utils/localHost'
-import { fleetReports, hasTelemetry, readTelemetry } from '../../utils/nodeTelemetry'
+import { readTelemetry } from '../../utils/nodeTelemetry'
+import { summarizeHistory } from '../../utils/readings'
 import { memoryOf } from '../../utils/swarm'
 import { useTelemetryHistory } from '../../hooks/useTelemetryHistory'
-import TelemetryTiles from '../swarm/TelemetryTiles'
+import { FigureRow, MachineBand, rateFigures } from '../swarm/MachineBand'
 import { summarizeFleet } from '../../utils/nodeFleet'
 import Icon from '../Icon'
 import '../../pages/operate.css'
+import '../../pages/workers.css'
 
-// What the Nodes route shows when distributed mode is off: the host and what is
-// loaded on it. The host is treated as a fleet of one so the capacity readings
-// and the running-models table match what a cluster operator sees. The setup
-// for more than one machine stays behind a button, since most single-node
-// installs are single-node on purpose. `extra` is shown below, for example the
-// model-split workers that lend this machine their memory.
+// What the Nodes route shows when distributed mode is off: the host, the last
+// hour of what it does and what is loaded on it, laid out as the page of a
+// worker is. The host is treated as a fleet of one so the capacity readings
+// match what a cluster operator sees. The setup for more than one machine stays
+// behind a button, since most single-node installs are single-node on purpose.
+// `extra` is shown below, for example the model-split workers that lend this
+// machine their memory.
 export default function LocalMachineView({ addToast, scaleOut, extra }) {
   const { t } = useTranslation('operate')
+  const { t: tc } = useTranslation('cluster')
   const machine = useLocalMachine()
   const [showScaleOut, setShowScaleOut] = useState(false)
   const summary = useMemo(() => {
@@ -29,14 +33,20 @@ export default function LocalMachineView({ addToast, scaleOut, extra }) {
   }, [machine.resources])
 
   // The same readings as a worker page, from this server: the optional
-  // telemetry of GET /api/resources and the last hour of it. A server that reports none shows no tiles.
-  const reading = useMemo(() => readTelemetry(machine.resources), [machine.resources])
-  const history = useTelemetryHistory('local', { enabled: hasTelemetry(reading) })
-  const fleet = useMemo(() => fleetReports([{ telemetry: machine.resources?.telemetry }]), [machine.resources])
-  const memory = useMemo(() => memoryOf(hostAsNode(machine.resources) || {}), [machine.resources])
+  // telemetry of GET /api/resources and the last hour of it.
+  const history = useTelemetryHistory('local')
+  const now = Date.now()
+  const reading = readTelemetry(machine.resources, { now })
+  const memory = memoryOf(hostAsNode(machine.resources) || {})
+  const hour = history === undefined ? undefined : summarizeHistory(history)
+  const untimed = Boolean(hour && !hour.seen.tps && hour.untimed)
+  const figures = [
+    ...rateFigures({ reading, history, down: false, t: tc, now }),
+    { id: 'loaded', label: tc('figure.loaded'), value: machine.state === 'loaded' ? String(machine.rows.length) : '' },
+  ]
 
   return (
-    <div className="page op-page op-machine" data-testid="local-machine">
+    <div className="page op-page op-machine wk-detail" data-testid="local-machine">
       <header className="op-machine__head">
         <div>
           <h1 className="op-status__title">{t('machine.title')}</h1>
@@ -52,9 +62,10 @@ export default function LocalMachineView({ addToast, scaleOut, extra }) {
         </button>
       </header>
       {showScaleOut && scaleOut}
-      <TelemetryTiles reading={reading} memory={memory} history={history} fleet={fleet} host />
+      <MachineBand reading={reading} memory={memory} history={history} now={now} host />
+      <FigureRow items={figures} label={tc('telemetry.label')} />
+      <LocalRunningModels machine={machine} addToast={addToast} untimed={untimed} />
       <HostOverview summary={summary} models={machine.rows} ramTotal={machine.resources?.ram?.total} resources={machine.resources} />
-      <LocalRunningModels machine={machine} addToast={addToast} showRate={fleet.tps} />
       {extra}
     </div>
   )

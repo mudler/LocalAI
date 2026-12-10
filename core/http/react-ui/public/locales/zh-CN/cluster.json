@@ -103,7 +103,8 @@
       "model-split": "模型拆分"
     },
     "reason": "需要关注的原因",
-    "anyReason": "任何原因"
+    "anyReason": "任何原因",
+    "more": "更多操作"
   },
   "pill": {
     "frontends_one": "{{count}} 个前端",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "工作节点",
-    "state": "状态",
-    "connections": "连接",
-    "load": "负载",
-    "seen": "最近在线",
     "splitMark": "模型拆分",
     "splitGroup": "模型拆分工作节点",
-    "attachedTo": "挂接到 {{node}}",
-    "lends": "提供 {{memory}}"
+    "status": "状态",
+    "throughput": "吞吐 · 1 小时",
+    "lendsTo": "向其出借内存"
   },
   "conn": {
     "label": "连接",
@@ -165,8 +163,6 @@
     "limitedHint": "中继会限制此连接的数据量或时长。模型文件不会经过中继。"
   },
   "inspector": {
-    "kicker": "工作节点",
-    "splitKicker": "模型拆分工作节点",
     "connections": "连接",
     "noConnections": "此工作节点尚未报告任何连接。",
     "weight": "权重 {{weight}}",
@@ -323,25 +319,81 @@
   "telemetry": {
     "label": "实时读数",
     "throughput": "吞吐量",
-    "powerDraw": "GPU 功耗",
     "power": "GPU 功率",
-    "generated": "生成",
     "ownReading": "工作节点自身读数",
     "ownReadingHost": "本机自身读数",
-    "prompt": "提示词 {{value}} tok/s",
-    "firstToken": "首个 token p50 {{value}} 秒",
     "wattsPerTps": "每 tok/s {{value}} W",
-    "energy": "每 1k token {{value}} Wh（推算）",
-    "reporting": "{{total}} 个中有 {{reporting}} 个上报",
-    "lastHour": "最近一小时",
     "lastHourTps": "每秒生成的 token 数",
-    "graphAltTps": "最近一小时每秒生成的 token 数，范围 {{min}} 到 {{max}}",
-    "graphAltPower": "最近一小时 GPU 功率（瓦），范围 {{min}} 到 {{max}}",
-    "graphAltGpu": "最近一小时 GPU 使用率（百分比），范围 {{min}} 到 {{max}}",
-    "windows": "速率：最近 10 秒 · 首个 token：最近 5 分钟",
     "generatedWindow": "生成，最近 10 秒",
     "hot": "过热",
     "nearlyFull": "接近占满",
-    "notReported": "未上报"
+    "lastHourTpsOf": "{{name}} 每秒生成的 token，过去一小时",
+    "fromMachines": "来自 {{total}} 台中的 {{reporting}} 台",
+    "median": "中位数，最近 5 分钟",
+    "p95": "p95 {{value}} 秒 · 最近 5 分钟"
+  },
+  "age": {
+    "underMinute": "不到 1 分钟前",
+    "minutes": "{{n}} 分钟前",
+    "hours": "{{n}} 小时前",
+    "now": "现在"
+  },
+  "reading": {
+    "offline": "离线",
+    "quiet": "1 小时内无",
+    "unreported": "未上报",
+    "idle": "空闲，上次测量于 {{age}}",
+    "idleWord": "空闲",
+    "noneInFive": "5 分钟内无",
+    "noneNow": "当前无生成",
+    "working": "处理中",
+    "rateWhenDone": "结束后显示速率",
+    "used": "{{age}}使用过"
+  },
+  "status": {
+    "seen": "{{age}}在线",
+    "pending": "待处理",
+    "needsApproval": "需要批准",
+    "replicasLeft_one": "剩余 {{count}} 个副本",
+    "replicasLeft_other": "剩余 {{count}} 个副本",
+    "degraded": "降级",
+    "retrying": "{{connection}} 重试中",
+    "down": "{{connection}} 断开",
+    "split": {
+      "online": "正常",
+      "offline": "离线",
+      "slow": "缓慢",
+      "notUsed": "未使用",
+      "refused": "被拒绝",
+      "throughRelay": "经由中继",
+      "publicRelay": "公共中继",
+      "nodeOffline": "节点离线"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "{{count}} 核",
+    "cores_other": "{{count}} 核"
+  },
+  "tag": {
+    "keeps": "保留",
+    "unloads": "卸载",
+    "split": "拆分"
+  },
+  "chart": {
+    "hourAgo": "60 分钟前",
+    "noReading": "无读数",
+    "alt": "{{name}}，过去一小时，{{min}} 到 {{max}}",
+    "altEmpty": "{{name}}，过去一小时无读数",
+    "vram": "VRAM",
+    "ram": "RAM"
+  },
+  "figure": {
+    "firstToken": "首个 token",
+    "prompt": "提示词",
+    "energy": "每 1k token 能耗",
+    "of": "共 {{total}}",
+    "loaded": "已加载模型"
   }
 }

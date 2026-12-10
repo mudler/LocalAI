@@ -123,7 +123,8 @@
       "refused": "Relay: abgelehnt",
       "pending": "Relay: ausstehend",
       "notNeeded": "Relay: nicht nötig"
-    }
+    },
+    "dismiss": "Ausblenden"
   },
   "nodes": {
     "retry": "Erneut versuchen",
@@ -133,9 +134,7 @@
     "run": {}
   },
   "inspector": {
-    "peer": "Peer-ID",
-    "leaving": "Noch hier",
-    "drainDeadline": "Frist der Entleerung"
+    "peer": "Peer-ID"
   },
   "splitServer": {
     "label": "Split-Server",
@@ -226,7 +225,11 @@
   "detail": {
     "vramBudgetOf": "Budget, {{detected}} erkannt",
     "drainingLeaving": "Noch hier: {{count}} Modelle. Was um {{time}} noch hier ist, wird entfernt.",
-    "drainingEmpty": "Hier ist nichts mehr. Sie können den Worker jetzt stoppen."
+    "drainingEmpty": "Hier ist nichts mehr. Sie können den Worker jetzt stoppen.",
+    "tab": {
+      "settings": "Einstellungen"
+    },
+    "back": "Alle Worker"
   },
   "leave": {
     "reloadDrain": "wird auf einem anderen passenden gesunden Knoten geladen, während dieser es weiter bedient, und verlässt dann diesen Knoten. Hat es keine Regel und ist es unbenutzt (nicht angeheftet, nicht kürzlich genutzt), wird es stattdessen entfernt. Freier Speicher wird hier nicht verglichen.",
@@ -295,5 +298,16 @@
       "never_other": "{{count}} tun es nie",
       "review": "Pro Knoten prüfen"
     }
+  },
+  "attention": {
+    "connection": "Verbindungsproblem",
+    "connectionFilter": "Verbindungsproblem"
+  },
+  "table": {
+    "memoryShort": "Speicher"
+  },
+  "row": {
+    "modelCount_one": "{{count}} Modell",
+    "modelCount_other": "{{count}} Modelle"
   }
 }

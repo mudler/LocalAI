@@ -123,7 +123,8 @@
       "refused": "中继：被拒绝",
       "pending": "中继：等待中",
       "notNeeded": "中继：不需要"
-    }
+    },
+    "dismiss": "忽略"
   },
   "state": {
     "healthy": "健康",
@@ -171,7 +172,9 @@
     "downFilter": "未响应",
     "lowVramFilter": "GPU 显存不足",
     "lowRamFilter": "系统内存不足",
-    "lowDiskFilter": "模型磁盘空间不足"
+    "lowDiskFilter": "模型磁盘空间不足",
+    "connection": "连接问题",
+    "connectionFilter": "连接问题"
   },
   "nodes": {
     "title": "工作节点",
@@ -203,15 +206,14 @@
     "models": "模型",
     "lastSeen": "最近在线",
     "version": "版本",
-    "open": "打开节点",
     "selectPage": "选择本页",
     "selectPageTitle": "选择此页节点",
     "select": "选择 {{name}}",
     "selectGroup": "选择 {{name}} 分组",
     "noMatch": "没有符合当前视图的节点。",
     "approve": "批准 {{name}}",
-    "noReading": "无读数",
-    "memoryAria": "已用 {{used}} / {{total}}，占 {{percent}}%"
+    "memoryAria": "已用 {{used}} / {{total}}，占 {{percent}}%",
+    "memoryShort": "内存"
   },
   "bulk": {
     "label": "已选节点",
@@ -341,7 +343,7 @@
     "blockedDrain": "会在此处继续提供服务直到排空截止时间，然后停止：其规则只允许 {{selector}}，且没有其他健康节点带有这些标签。"
   },
   "detail": {
-    "back": "所有节点",
+    "back": "所有工作节点",
     "notFound": "未找到节点",
     "notFoundSub": "节点可能已从集群移除。",
     "loadFailed": "无法加载此节点",
@@ -365,10 +367,9 @@
     "inFlight": "处理中",
     "tabs": "节点分区",
     "tab": {
-      "models": "模型",
       "backends": "后端",
       "logs": "日志",
-      "config": "容量与标签"
+      "settings": "设置"
     },
     "runningModels": "运行中的模型",
     "noModels": "尚未加载模型。副本调度到此节点后会显示在此处。",
@@ -627,39 +628,17 @@
     "noHeartbeat": "无心跳",
     "idle": "未加载模型",
     "agent": "智能体工作节点",
-    "cpuNode": "CPU · {{ram}} 内存",
-    "vram": "显存 {{percent}}%",
-    "ram": "内存 {{percent}}%",
     "selectAll": "选择本页全部节点",
     "groupNodes_one": "{{count}} 个节点",
     "groupNodes_other": "{{count}} 个节点",
     "groupAttention_one": "{{count}} 个节点需要关注",
     "groupAttention_other": "{{count}} 个节点需要关注",
-    "groupSelected": "已选择 {{count}} 个"
+    "groupSelected": "已选择 {{count}} 个",
+    "modelCount_one": "{{count}} 个模型",
+    "modelCount_other": "{{count}} 个模型"
   },
   "inspector": {
-    "label": "所选节点",
-    "empty": "选择一个节点以查看详情。",
-    "vram": "显存",
-    "ram": "内存",
-    "cpu": "CPU",
-    "cores_one": "{{count}} 个核心忙碌",
-    "cores_other": "{{count}} 个核心忙碌",
-    "models": "运行中的模型",
-    "noModels": "未加载模型。",
-    "inFlight_one": "{{count}} 个请求",
-    "inFlight_other": "{{count}} 个请求",
-    "details": "详情",
-    "gpu": "GPU",
-    "version": "版本",
-    "heartbeat": "上次心跳",
-    "labels": "标签",
-    "logs": "日志",
-    "open": "打开完整页面",
-    "close": "关闭详情",
-    "peer": "对等节点 ID",
-    "leaving": "仍在此处的模型",
-    "drainDeadline": "排空截止时间"
+    "peer": "对等节点 ID"
   },
   "splitServer": {
     "label": "拆分服务器",

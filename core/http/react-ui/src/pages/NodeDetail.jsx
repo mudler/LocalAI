@@ -2,65 +2,59 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { nodesApi } from '../utils/api'
+import { nodesApi, settingsApi } from '../utils/api'
 import { capacityReading, nodeLifecycleAction, vramReading } from '../utils/nodeFleet'
-import { isDown, leavePreview, memoryOf } from '../utils/swarm'
-import { cssVars } from '../utils/modelLedger'
+import { attentionOf, isDown, leavePreview, memoryOf, shortPeer, updateTargetsForNode } from '../utils/swarm'
+import { nodeConnections } from '../utils/workerRoster'
+import { weightsInForce } from '../utils/connectionWeights'
+import { hardwareOf, statusOf } from '../utils/workerStatus'
+import { ageText, summarizeHistory } from '../utils/readings'
 import { usePolling } from '../hooks/usePolling'
 import { useTelemetryHistory } from '../hooks/useTelemetryHistory'
-import { NO_VALUE, fleetReports, formatRate, hasTelemetry, readModelTps, readNodeList, readTelemetry } from '../utils/nodeTelemetry'
+import { useClusterSettings } from '../hooks/useClusterSettings'
+import { useAuth } from '../context/AuthContext'
+import { useOperateSummary } from '../contexts/OperateSummaryContext'
+import { NO_VALUE, readNodeList, readTelemetry } from '../utils/nodeTelemetry'
 import { useUpdates } from '../contexts/UpdatesContext'
-import { entryOf } from '../utils/nodeUpdates'
+import { entriesFromPairs, entryOf } from '../utils/nodeUpdates'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
 import LoadingSpinner from '../components/LoadingSpinner'
-import { Tabs } from '../components/ui'
-import TelemetryTiles from '../components/swarm/TelemetryTiles'
+import { Button, StatusChip, Tabs } from '../components/ui'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ActionMenu from '../components/ActionMenu'
 import CapacityEditor from '../components/nodes/CapacityEditor'
 import NodeLimitsPane from '../components/nodes/NodeLimitsPane'
 import KeyValueChips from '../components/nodes/KeyValueChips'
+import { canEditEviction, clusterEviction } from '../components/nodes/nodeEviction'
 import { formatVRAM, timeAgo } from '../components/nodes/nodeStatus'
-import NodeState from '../components/swarm/NodeState'
 import SwarmDialog from '../components/swarm/SwarmDialog'
 import LeaveList from '../components/swarm/LeaveList'
+import NodeEviction from '../components/swarm/NodeEviction'
+import SplitServerSwitch from '../components/swarm/SplitServerSwitch'
+import RouteHealth from '../components/swarm/RouteHealth'
+import ReplicaTable from '../components/swarm/ReplicaTable'
+import { FigureRow, MachineBand, rateFigures } from '../components/swarm/MachineBand'
 import Icon from '../components/Icon'
 import './swarm.css'
+import './workers.css'
 
-const TABS = ['models', 'backends', 'logs', 'config']
+const TABS = ['backends', 'logs', 'settings']
+const TONES = { ok: 'ok', warn: 'warn', error: 'error', idle: 'idle' }
 
-function Vital({ label, value, note, reading, danger }) {
-  const percent = reading ? Math.round(reading.usagePercent) : 0
-  const level = danger || percent >= 90 ? ' dk-meter-seg--error' : percent >= 75 ? ' dk-meter-seg--warn' : ''
-  return (
-    <div className="sw-vital">
-      <span className="sw-vital__label">{label}</span>
-      <span className="sw-vital__value dk-mono">{value}</span>
-      {note && <span className="sw-vital__note">{note}</span>}
-      {reading && (
-        <span className="dk-meter sw-vital__bar" role="img" aria-label={`${label}: ${percent}%`}>
-          <span className={`dk-meter-seg${level}`} style={cssVars({ '--dk-w': `${percent}%` })} />
-        </span>
-      )}
-    </div>
-  )
-}
-
-function stateLevel(state) {
-  if (state === 'loaded') return 'ok'
-  if (state === 'unloading') return 'warn'
-  return 'idle'
-}
-
-// One node, as a page: whether it is well, what is on it, and the things you
-// can do to it. Draining shows what it would change before it does anything,
-// and removing asks for the node's name.
+// One worker, as a page: whether it is well, the last hour of what it does,
+// what is on it, and the things you can do to it. Draining shows what it would
+// change before it does anything, and removing asks for the node's name. A
+// failed poll keeps what the page had.
 export default function NodeDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { addToast } = useOutletContext()
   const { t } = useTranslation('swarm')
   const { t: tu } = useTranslation('updates')
+  const { t: tc } = useTranslation('cluster')
+  const { isAdmin } = useAuth()
+  const operate = useOperateSummary()
+  const weights = useClusterSettings()
   const updates = useUpdates()
   const [updatePlan, setUpdatePlan] = useState(null)
   const [params, setParams] = useSearchParams()
@@ -78,15 +72,16 @@ export default function NodeDetail() {
   // warning with the node's own numbers.
   const [confirmShrinkState, setConfirmShrinkState] = useState(null)
   const [cluster, setCluster] = useState({ nodes: null, rows: null, rules: null })
-  const [openLeave, setOpenLeave] = useState(true)
+  const [clusterSettings, setClusterSettings] = useState(null)
 
-  const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'models'
-  const setTab = value => setParams(current => {
-    const next = new URLSearchParams(current)
-    if (value === 'models') next.delete('tab')
-    else next.set('tab', value)
-    return next
-  }, { replace: true })
+  // "config" is the name an old link may hold.
+  const asked = params.get('tab') === 'config' ? 'settings' : params.get('tab')
+
+  useEffect(() => {
+    let live = true
+    settingsApi.get().then(data => { if (live) setClusterSettings(data) }).catch(() => {})
+    return () => { live = false }
+  }, [])
 
   const refresh = useCallback(async ({ quiet = false } = {}) => {
     if (!quiet) { setLoading(true); setLoadError('') }
@@ -95,10 +90,12 @@ export default function NodeDetail() {
       const [m, b] = await Promise.allSettled([nodesApi.getModels(id), nodesApi.getBackends(id)])
       setNode(n)
       setLoadError('')
-      setModels(m.status === 'fulfilled' && Array.isArray(m.value) ? m.value : [])
-      setBackends(b.status === 'fulfilled'
-        ? { list: Array.isArray(b.value) ? b.value : [], error: '' }
-        : { list: [], error: b.reason?.message || 'failed' })
+      // A read that fails keeps the last answer: a blip must not empty a table.
+      if (m.status === 'fulfilled' && Array.isArray(m.value)) setModels(m.value)
+      setBackends(current => {
+        if (b.status === 'fulfilled') return { list: Array.isArray(b.value) ? b.value : [], error: '', read: true }
+        return current.read ? current : { list: [], error: b.reason?.message || 'failed' }
+      })
     } catch (err) {
       if (!quiet) {
         setNode(null)
@@ -110,15 +107,12 @@ export default function NodeDetail() {
     }
   }, [id, addToast, t])
 
-  useEffect(() => { refresh() }, [refresh])
+  // Another worker must not show what the last one had.
+  useEffect(() => { setModels([]); setBackends({ list: [], error: '' }); refresh() }, [refresh])
   usePolling(() => refresh({ quiet: true }), 10_000, { immediate: false, enabled: !!node })
 
-  // The last hour of this worker's readings, while the page is open and the
-  // worker reports any. It stops while the tab is hidden, like the other polls.
-  const telemetry = useMemo(() => readTelemetry(node, { down: node ? isDown(node) : false }), [node])
-  const history = useTelemetryHistory(id, { enabled: hasTelemetry(telemetry) })
-  // Which readings any worker of the cluster reports: a tile is left out only when none does.
-  const fleet = useMemo(() => fleetReports(cluster.nodes || (node ? [node] : []), { isDown }), [cluster.nodes, node])
+  // The last hour of this worker's readings, while the page is open.
+  const history = useTelemetryHistory(id, { enabled: Boolean(node) && node?.node_type !== 'agent' })
 
   // What a drain or a loss would change needs the other nodes, every loaded
   // replica and the rules. They are read once the node is known; if any read
@@ -222,39 +216,87 @@ export default function NodeDetail() {
   const replicaCounts = {}
   models.forEach(m => { replicaCounts[m.model_name] = (replicaCounts[m.model_name] || 0) + 1 })
   const logTarget = (m) => `/app/node-backend-logs/${encodeURIComponent(id)}/${encodeURIComponent(`${m.model_name}#${m.replica_index ?? 0}`)}`
-  const hasPreview = !isAgent && !pending
-  const showModelRate = fleet.tps || models.some(model => readModelTps(model) !== null)
+  const now = Date.now()
+  const telemetry = readTelemetry(node, { down, now })
   const seen = node.last_heartbeat ? timeAgo(node.last_heartbeat) : t('detail.never')
+  const age = ts => ageText(ts, tc, now)
+  const reasons = attentionOf([node]).get(node.id)
+  const status = statusOf(node, reasons, t, { ageText: age, now })
+  const summaryOfHour = history === undefined ? undefined : summarizeHistory(history)
+  const untimed = Boolean(summaryOfHour && !summaryOfHour.seen.tps && summaryOfHour.untimed)
+  const tabs = TABS.filter(key => !(isAgent && key === 'backends'))
+  const tab = tabs.includes(asked) ? asked : tabs[0]
+  const setTab = value => setParams(current => {
+    const next = new URLSearchParams(current)
+    if (value === tabs[0]) next.delete('tab')
+    else next.set('tab', value)
+    return next
+  }, { replace: true })
+  const updatePairs = updateTargetsForNode({ upgrades: operate?.upgrades, nodes: cluster.nodes || [node], nodeId: node.id }).pairs
+  const planUpdates = () => setUpdatePlan(entriesFromPairs({
+    pairs: updatePairs, items: updates?.snapshot ? updates.snapshot.items : [], nodes: cluster.nodes || [node], upgrades: operate?.upgrades,
+  }))
+  const connections = nodeConnections(node)
+  const inForce = weightsInForce(weights.data)
 
-  const fmt = reading => (reading ? `${formatVRAM(reading.used) || '0'} / ${formatVRAM(reading.total)}` : t('detail.noData'))
+  const figure = (key, label, value, sub, unit) => ({ id: key, label, value, sub, unit, dim: down })
+  const notReported = (key, label) => figure(key, label, NO_VALUE, tc('reading.unreported'))
+  const figures = [
+    ...(isAgent ? [] : rateFigures({ reading: telemetry, history, down, t: tc, now })),
+    figure('flight', t('detail.inFlight'), String(node.in_flight_count || 0)),
+    cpuPercent === null
+      ? notReported('cpu', 'CPU')
+      : figure('cpu', 'CPU', String(Math.round(cpuPercent)), [
+        tc('hardware.cores', { count: node.cpu_logical_cores }),
+        Number.isFinite(node.cpu_load_1) ? t('detail.load', { load: node.cpu_load_1.toFixed(2) }) : null,
+      ].filter(Boolean).join(' · '), '%'),
+    ram ? figure('ram', 'RAM', formatVRAM(ram.used) || '0', tc('figure.of', { total: formatVRAM(ram.total) })) : notReported('ram', 'RAM'),
+    // Free space on the worker's MODELS filesystem: a node can look healthy on
+    // GPU memory while having nowhere to put the weights.
+    disk ? figure('disk', t('detail.disk'), formatVRAM(disk.available) || '0', tc('figure.of', { total: formatVRAM(disk.total) })) : notReported('disk', t('detail.disk')),
+  ]
 
   return (
-    <div className="page sw-page" data-testid="node-detail">
+    <div className="page sw-page wk-detail" data-testid="node-detail">
       <Link className="sw-back" to="/app/nodes"><Icon name="arrow-left" /> {t('detail.back')}</Link>
 
-      <header className="sw-node-head">
-        <div className="sw-node-head__lead">
-          <h1 className="sw-title dk-mono">{node.name}</h1>
-          <p className="sw-identity">
-            <NodeState node={node} />
-            <span className="dk-mono">{node.address || node.id}</span>
-            <span>{t('detail.kind', { type: node.node_type || 'backend' })}</span>
+      <header className="wk-detail__head">
+        <div className="wk-detail__lead">
+          <div className="wk-detail__title">
+            <h1 className="sw-title dk-mono">{node.name}</h1>
+            <StatusChip tone={TONES[status.tone]} dot testId="detail-status">{status.word}</StatusChip>
+            {node.split_server && <StatusChip tone="accent" testId="split-server-pill">{t('splitServer.label')}</StatusChip>}
+            {(reasons || []).filter(reason => reason.startsWith('low')).map(reason => (
+              <StatusChip key={reason} tone="warn">{t(`attention.${reason}`)}</StatusChip>
+            ))}
+          </div>
+          <p className="wk-detail__meta">
+            <span>{hardwareOf(node, t)}</span>
             {node.version && <span className="dk-mono">{node.version}</span>}
+            <span>{t('detail.kind', { type: node.node_type || 'backend' })}</span>
+            <span className="dk-mono">{node.address || node.id}</span>
             <span>{t('detail.seen', { when: seen })}</span>
-            {node.gpu_vendor && <span className="dk-chip dk-chip--sm">{node.gpu_vendor}</span>}
           </p>
         </div>
-        <div className="sw-node-head__acts">
-          {action === 'approve' && <button type="button" className="dk-btn dk-btn--primary" onClick={approve}><Icon name="check" /> {t('actions.approve')}</button>}
-          {action === 'drain' && <button type="button" className="dk-btn dk-btn--secondary" onClick={() => setDialog('drain')}><Icon name="pause" /> {t('actions.drain')}</button>}
-          {action === 'resume' && <button type="button" className="dk-btn dk-btn--secondary" onClick={resume}><Icon name="play" /> {t('actions.resume')}</button>}
-          <button type="button" className="dk-btn dk-btn--ghost sw-remove" onClick={() => { setTyped(''); setDialog('remove') }}><Icon name="trash" /> {t('actions.remove')}</button>
+        <div className="wk-detail__acts">
+          {action === 'approve' && <Button variant="primary" icon="check" onClick={approve}>{t('actions.approve')}</Button>}
+          {action === 'drain' && <Button icon="pause" onClick={() => setDialog('drain')}>{t('actions.drain')}</Button>}
+          {action === 'resume' && <Button icon="play" onClick={resume}>{t('actions.resume')}</Button>}
+          {updatePairs.length > 0 && <Button icon="arrow-up" onClick={planUpdates} data-testid="detail-update">{tc('inspector.update')}</Button>}
+          <Button variant="danger-ghost" icon="trash" onClick={() => { setTyped(''); setDialog('remove') }}>{t('actions.remove')}</Button>
         </div>
       </header>
 
       {down && (
         <section className="sw-banner" data-level="error" role="status" data-testid="down-banner">
           <p><strong>{t('detail.down', { when: seen })}</strong> {t('detail.downSub')}</p>
+          {!isAgent && (
+            <section className="wk-detail__leave" aria-label={t('leave.titleLost')}>
+              <h2 className="sw-h2">{t('leave.titleLost')} <span className="sw-badge-preview">{t('preview.label')}</span></h2>
+              {preview === null ? <p className="sw-note">{t('leave.unavailable')}</p> : <LeaveList items={preview} lost />}
+              <p className="sw-note sw-note--quiet">{t('leave.how')}</p>
+            </section>
+          )}
           <p className="sw-banner__more"><Link className="dk-link" to="/app/failover">{t('detail.seeFailover')}</Link></p>
         </section>
       )}
@@ -268,61 +310,43 @@ export default function NodeDetail() {
           <p><strong>{t('detail.draining')}</strong> {t('detail.drainingSub')}</p>
           <p className="sw-banner__more" data-testid="draining-leaving">
             {node.leaving_replicas > 0
-              ? t('detail.drainingLeaving', { count: node.leaving_replicas, time: node.drain_deadline ? new Date(node.drain_deadline).toLocaleTimeString() : '—' })
+              ? t('detail.drainingLeaving', { count: node.leaving_replicas, time: node.drain_deadline ? new Date(node.drain_deadline).toLocaleTimeString() : NO_VALUE })
               : t('detail.drainingEmpty')}
           </p>
-        </section>
-      )}
-
-      <TelemetryTiles
-        reading={telemetry}
-        memory={memoryOf(node)}
-        history={history}
-        fleet={fleet}
-        vramNote={vram?.detected ? t('detail.vramBudgetOf', { detected: formatVRAM(vram.detected) }) : null}
-      />
-
-      <div className="wk-two">
-      <section className="sw-vitals dk-card" aria-label={t('detail.resources')}>
-        {!vram && <Vital label="VRAM" value={fmt(vram)} reading={vram} />}
-        <Vital label="RAM" value={fmt(ram)} reading={ram} />
-        {/* Free space on the worker's MODELS filesystem. A node can look
-            healthy on VRAM while having nowhere to put the weights, which is
-            why this sits beside VRAM and not in a diagnostics panel. */}
-        <Vital
-          label={t('detail.disk')}
-          value={disk ? `${formatVRAM(disk.available) || '0'} / ${formatVRAM(disk.total)}` : t('detail.noData')}
-          reading={disk}
-        />
-        {cpuPercent !== null && (
-          <Vital
-            label="CPU"
-            value={`${cpuPercent.toFixed(1)}% of ${node.cpu_logical_cores} cores`}
-            note={Number.isFinite(node.cpu_load_1) ? t('detail.load', { load: node.cpu_load_1.toFixed(2) }) : null}
-            reading={{ usagePercent: Math.min(100, Math.max(0, cpuPercent)) }}
-          />
-        )}
-        <Vital label={t('detail.inFlight')} value={String(node.in_flight_count || 0)} />
-      </section>
-
-      {hasPreview && (
-        <section className="sw-disclose dk-card" aria-label={t(down ? 'leave.titleLost' : draining ? 'leave.titleDraining' : 'leave.title')}>
-          <button type="button" className="sw-disclose__head" aria-expanded={openLeave} onClick={() => setOpenLeave(v => !v)}>
-            <span>{t(down ? 'leave.titleLost' : draining ? 'leave.titleDraining' : 'leave.title')}</span>
-            <span className="sw-badge-preview">{t('preview.label')}</span>
-            <Icon name="chevron-down" className="sw-disclose__chev" />
-          </button>
-          {openLeave && (
-            <div className="sw-disclose__body">
-              {preview === null
-                ? <p className="sw-note">{t('leave.unavailable')}</p>
-                : <LeaveList items={preview} lost={down} />}
+          {!isAgent && (
+            <section className="wk-detail__leave" aria-label={t('leave.titleDraining')}>
+              <h2 className="sw-h2">{t('leave.titleDraining')} <span className="sw-badge-preview">{t('preview.label')}</span></h2>
+              {preview === null ? <p className="sw-note">{t('leave.unavailable')}</p> : <LeaveList items={preview} />}
               <p className="sw-note sw-note--quiet">{t('leave.how')}</p>
-            </div>
+            </section>
           )}
         </section>
       )}
-      </div>
+
+      {!isAgent && (
+        <MachineBand
+          lastSeen={Date.parse(node.last_heartbeat)}
+          reading={telemetry} memory={memoryOf(node)} history={history} down={down} now={now}
+          memoryNote={vram?.detected ? t('detail.vramBudgetOf', { detected: formatVRAM(vram.detected) }) : null}
+        />
+      )}
+      <FigureRow items={figures} label={t('detail.resources')} />
+
+      {!isAgent && (
+        <section className="wk-section" aria-label={t('detail.runningModels')}>
+          <h2 className="sw-h2">{t('detail.runningModels')}</h2>
+          {models.length === 0
+            ? <p className="sw-empty"><Icon name="cube" /> {t('detail.noModels')}</p>
+            : (
+              <ReplicaTable
+                models={models} replicaCounts={replicaCounts} untimed={untimed} down={down} now={now}
+                onLogs={model => navigate(logTarget(model))}
+                onUnload={model => setConfirmUnload({ modelName: model.model_name, inFlight: model.in_flight ?? 0 })}
+              />
+            )}
+          <p className="sw-note sw-note--quiet">{t('detail.placementNote')} <Link className="dk-link" to="/app/scheduling">{t('detail.placementLink')}</Link></p>
+        </section>
+      )}
 
       <Tabs
         className="sw-tabs"
@@ -330,63 +354,12 @@ export default function NodeDetail() {
         idPrefix="sw"
         value={tab}
         onChange={setTab}
-        items={TABS.filter(key => !(isAgent && key === 'backends')).map(key => ({
+        items={tabs.map(key => ({
           id: key,
           label: t(`detail.tab.${key}`),
-          count: key === 'models' ? models.length : key === 'backends' && !backends.error ? backends.list.length : undefined,
+          count: key === 'backends' && !backends.error ? backends.list.length : undefined,
         }))}
       />
-
-      {tab === 'models' && (
-        <div className="dk-tabpanel" role="tabpanel" id="sw-panel-models" aria-labelledby="sw-tab-models" tabIndex={0}>
-          <section aria-label={t('detail.runningModels')} className="sw-section">
-            {models.length === 0 ? (
-              <p className="sw-empty"><Icon name="cube" /> {t('detail.noModels')}</p>
-            ) : (
-              <div className="dk-table-wrap sw-wrap">
-                <table className="dk-table sw-table">
-                  <caption className="dk-sr-only">{t('detail.runningModels')}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('detail.model')}</th>
-                      <th scope="col">{t('detail.state')}</th>
-                      <th scope="col" className="dk-num">{t('detail.inFlight')}</th>
-                      {showModelRate && <th scope="col" className="dk-num">tok/s</th>}
-                      <th scope="col" className="dk-table-actions"><span className="dk-sr-only">{t('detail.actions')}</span></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {models.map(model => {
-                      const n = (model.replica_index ?? 0) + 1
-                      const showReplica = replicaCounts[model.model_name] > 1
-                      const processKey = `${model.model_name}#${model.replica_index ?? 0}`
-                      return (
-                        <tr key={model.id || processKey} data-row>
-                          <td>
-                            <span className="dk-table-name dk-mono">{model.model_name}{showReplica && <span className="dk-chip dk-chip--sm sw-rep" aria-label={`replica ${n}`} title={t('detail.replicaTitle', { n })}>rep {n}</span>}</span>
-                            <span className="dk-table-sub">{model.backend_type || ' '}</span>
-                          </td>
-                          <td><span className="sw-state" data-level={stateLevel(model.state)}>{t(`modelState.${model.state}`, model.state)}</span></td>
-                          <td className="dk-num dk-mono">{model.in_flight ?? 0}</td>
-                          {showModelRate && <td className="dk-num dk-mono" data-testid="model-tps">{readModelTps(model) === null ? NO_VALUE : formatRate(readModelTps(model))}</td>}
-                          <td className="dk-table-actions">
-                            <ActionMenu compact ariaLabel={`${model.model_name} replica ${n} actions`} triggerLabel={`Actions for ${model.model_name} replica ${n}`} items={[
-                              { key: 'logs', icon: 'terminal', label: t('detail.viewLogs'), onClick: () => navigate(logTarget(model)) },
-                              { divider: true },
-                              { key: 'unload', icon: 'stop', label: t('detail.unload'), danger: true, onClick: () => setConfirmUnload({ modelName: model.model_name, inFlight: model.in_flight ?? 0 }) },
-                            ]} />
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <p className="sw-note sw-note--quiet">{t('detail.placementNote')} <Link className="dk-link" to="/app/scheduling">{t('detail.placementLink')}</Link></p>
-          </section>
-        </div>
-      )}
 
       {tab === 'backends' && !isAgent && (
         <div className="dk-tabpanel" role="tabpanel" id="sw-panel-backends" aria-labelledby="sw-tab-backends" tabIndex={0}>
@@ -463,23 +436,17 @@ export default function NodeDetail() {
         </div>
       )}
 
-      {tab === 'config' && (
-        <div className="dk-tabpanel" role="tabpanel" id="sw-panel-config" aria-labelledby="sw-tab-config" tabIndex={0}>
-          <aside className="sw-config" aria-label={t('detail.config')}>
-            {!isAgent && (
-              <section>
-                <h2 className="sw-h2">{t('detail.replicaCap')}</h2>
-                <p className="sw-note">{t('detail.replicaCapSub')}</p>
-                <CapacityEditor node={node} loadedModelCounts={loadedCounts} confirmShrink={confirmShrink} addToast={addToast} onUpdate={() => refresh({ quiet: true })} />
-              </section>
-            )}
-            {!isAgent && (
-              <section>
-                <h2 className="sw-h2">{t('limits.title')}</h2>
-                <p className="sw-note">{t('limits.sub')}</p>
-                <NodeLimitsPane node={node} addToast={addToast} />
-              </section>
-            )}
+      {tab === 'settings' && (
+        <div className="dk-tabpanel" role="tabpanel" id="sw-panel-settings" aria-labelledby="sw-tab-settings" tabIndex={0}>
+          <div className="wk-settings" aria-label={t('detail.config')} role="group">
+            <section aria-label={tc('inspector.connections')} data-testid="inspector-connections">
+              <h2 className="sw-h2">{tc('inspector.connections')}</h2>
+              {connections.length === 0
+                ? <p className="sw-note">{tc('inspector.noConnections')}</p>
+                : <ul className="wk-routes">{connections.map(connection => <RouteHealth key={connection.key} connection={connection} node={node} weight={inForce[connection.kind]} />)}</ul>}
+              {node.peer_id && <p className="wk-route__line dk-mono" title={node.peer_id}>{t('inspector.peer')}: {shortPeer(node.peer_id)}</p>}
+              <SplitServerSwitch node={node} nodes={cluster.nodes || [node]} onChanged={() => refresh({ quiet: true })} addToast={addToast} />
+            </section>
             <section>
               <h2 className="sw-h2">{t('detail.labels')}</h2>
               <p className="sw-note">{t('detail.labelsSub')}</p>
@@ -492,7 +459,26 @@ export default function NodeDetail() {
                 ariaLabel="Node labels"
               />
             </section>
-          </aside>
+            {!isAgent && (
+              <section>
+                <h2 className="sw-h2">{t('detail.replicaCap')}</h2>
+                <p className="sw-note">{t('detail.replicaCapSub')}</p>
+                <CapacityEditor node={node} loadedModelCounts={loadedCounts} confirmShrink={confirmShrink} addToast={addToast} onUpdate={() => refresh({ quiet: true })} />
+              </section>
+            )}
+            {!isAgent && (
+              <section>
+                <NodeEviction node={node} cluster={clusterEviction(clusterSettings, cluster.nodes || [node])} canEdit={canEditEviction(isAdmin)} onChanged={() => refresh({ quiet: true })} addToast={addToast} />
+              </section>
+            )}
+            {!isAgent && (
+              <section className="wk-settings__wide">
+                <h2 className="sw-h2">{t('limits.title')}</h2>
+                <p className="sw-note">{t('limits.sub')}</p>
+                <NodeLimitsPane node={node} addToast={addToast} />
+              </section>
+            )}
+          </div>
         </div>
       )}
 

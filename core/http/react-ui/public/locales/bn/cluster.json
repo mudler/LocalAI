@@ -103,7 +103,8 @@
       "model-split": "মডেল-বিভাজন"
     },
     "reason": "মনোযোগ দরকার যে কারণে",
-    "anyReason": "যেকোনো কারণ"
+    "anyReason": "যেকোনো কারণ",
+    "more": "আরও কাজ"
   },
   "pill": {
     "frontends_one": "{{count}}টি ফ্রন্টএন্ড",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "ওয়ার্কার",
-    "state": "অবস্থা",
-    "connections": "সংযোগ",
-    "load": "লোড",
-    "seen": "শেষ দেখা",
     "splitMark": "মডেল-বিভাজন",
     "splitGroup": "মডেল-বিভাজন ওয়ার্কার",
-    "attachedTo": "{{node}}-এর সঙ্গে যুক্ত",
-    "lends": "{{memory}} ধার দেয়"
+    "status": "অবস্থা",
+    "throughput": "থ্রুপুট · ১ ঘণ্টা",
+    "lendsTo": "মেমরি ধার দিচ্ছে"
   },
   "conn": {
     "label": "সংযোগ",
@@ -165,8 +163,6 @@
     "limitedHint": "রিলে এই সংযোগের ডেটা বা সময় সীমিত করে। মডেল ফাইল এর মধ্য দিয়ে যায় না।"
   },
   "inspector": {
-    "kicker": "ওয়ার্কার",
-    "splitKicker": "মডেল-বিভাজন ওয়ার্কার",
     "connections": "সংযোগ",
     "noConnections": "এই ওয়ার্কার এখনো কোনো সংযোগ জানায়নি।",
     "weight": "ওয়েট {{weight}}",
@@ -323,25 +319,81 @@
   "telemetry": {
     "label": "লাইভ রিডিং",
     "throughput": "থ্রুপুট",
-    "powerDraw": "GPU বিদ্যুৎ ব্যবহার",
     "power": "GPU পাওয়ার",
-    "generated": "তৈরি",
     "ownReading": "ওয়ার্কারের নিজস্ব রিডিং",
     "ownReadingHost": "এই মেশিনের নিজস্ব রিডিং",
-    "prompt": "প্রম্পট {{value}} tok/s",
-    "firstToken": "প্রথম টোকেন p50 {{value}} সে.",
     "wattsPerTps": "প্রতি tok/s-এ {{value}} W",
-    "energy": "প্রতি ১k টোকেনে {{value}} Wh, হিসাব করা",
-    "reporting": "{{total}}টির মধ্যে {{reporting}}টি জানাচ্ছে",
-    "lastHour": "শেষ এক ঘণ্টা",
     "lastHourTps": "প্রতি সেকেন্ডে তৈরি টোকেন",
-    "graphAltTps": "শেষ এক ঘণ্টায় প্রতি সেকেন্ডে তৈরি টোকেন, {{min}} থেকে {{max}}",
-    "graphAltPower": "শেষ এক ঘণ্টায় ওয়াটে GPU পাওয়ার, {{min}} থেকে {{max}}",
-    "graphAltGpu": "শেষ এক ঘণ্টায় শতাংশে GPU ব্যবহার, {{min}} থেকে {{max}}",
-    "windows": "হার: শেষ ১০ সে. · প্রথম টোকেন: শেষ ৫ মিনিট",
     "generatedWindow": "তৈরি, শেষ ১০ সে.",
     "hot": "গরম",
     "nearlyFull": "প্রায় পূর্ণ",
-    "notReported": "জানানো হয়নি"
+    "lastHourTpsOf": "{{name}}-এর প্রতি সেকেন্ডে তৈরি টোকেন, শেষ এক ঘণ্টা",
+    "fromMachines": "{{total}}টির মধ্যে {{reporting}}টি মেশিন থেকে",
+    "median": "মধ্যক, শেষ ৫ মিনিট",
+    "p95": "p95 {{value}} সে. · শেষ ৫ মিনিট"
+  },
+  "age": {
+    "underMinute": "<১ মিনিট আগে",
+    "minutes": "{{n}} মিনিট আগে",
+    "hours": "{{n}} ঘণ্টা আগে",
+    "now": "এখন"
+  },
+  "reading": {
+    "offline": "অফলাইন",
+    "quiet": "১ ঘণ্টায় কিছু নেই",
+    "unreported": "জানানো হয়নি",
+    "idle": "অলস, শেষ মাপা {{age}}",
+    "idleWord": "অলস",
+    "noneInFive": "৫ মিনিটে কিছু নেই",
+    "noneNow": "কিছু তৈরি হচ্ছে না",
+    "working": "কাজ চলছে",
+    "rateWhenDone": "শেষ হলে হার দেখা যাবে",
+    "used": "ব্যবহৃত {{age}}"
+  },
+  "status": {
+    "seen": "দেখা গেছে {{age}}",
+    "pending": "অপেক্ষমাণ",
+    "needsApproval": "অনুমোদন দরকার",
+    "replicasLeft_one": "{{count}}টি রেপ্লিকা বাকি",
+    "replicasLeft_other": "{{count}}টি রেপ্লিকা বাকি",
+    "degraded": "সীমিত",
+    "retrying": "{{connection}} আবার চেষ্টা করছে",
+    "down": "{{connection}} বন্ধ",
+    "split": {
+      "online": "সুস্থ",
+      "offline": "অফলাইন",
+      "slow": "ধীর",
+      "notUsed": "ব্যবহৃত নয়",
+      "refused": "প্রত্যাখ্যাত",
+      "throughRelay": "রিলের মাধ্যমে",
+      "publicRelay": "পাবলিক রিলে",
+      "nodeOffline": "নোড অফলাইন"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "{{count}}টি কোর",
+    "cores_other": "{{count}}টি কোর"
+  },
+  "tag": {
+    "keeps": "রাখে",
+    "unloads": "আনলোড করে",
+    "split": "স্প্লিট"
+  },
+  "chart": {
+    "hourAgo": "৬০ মিনিট আগে",
+    "noReading": "কোনো মাপ নেই",
+    "alt": "{{name}}, শেষ এক ঘণ্টা, {{min}} থেকে {{max}}",
+    "altEmpty": "{{name}}, শেষ এক ঘণ্টায় কোনো মাপ নেই",
+    "vram": "VRAM",
+    "ram": "RAM"
+  },
+  "figure": {
+    "firstToken": "প্রথম টোকেন",
+    "prompt": "প্রম্পট",
+    "energy": "প্রতি ১k টোকেনে শক্তি",
+    "of": "{{total}}-এর মধ্যে",
+    "loaded": "লোড করা মডেল"
   }
 }

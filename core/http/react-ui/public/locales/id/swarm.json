@@ -123,7 +123,8 @@
       "refused": "Relay: ditolak",
       "pending": "Relay: menunggu",
       "notNeeded": "Relay: tidak perlu"
-    }
+    },
+    "dismiss": "Tutup"
   },
   "nodes": {
     "retry": "Coba lagi",
@@ -133,9 +134,7 @@
     "run": {}
   },
   "inspector": {
-    "peer": "Peer ID",
-    "leaving": "Model yang masih di sini",
-    "drainDeadline": "Batas waktu pengosongan"
+    "peer": "Peer ID"
   },
   "splitServer": {
     "label": "Server split",
@@ -226,7 +225,11 @@
   "detail": {
     "vramBudgetOf": "Anggaran, {{detected}} terdeteksi",
     "drainingLeaving": "Model yang masih di sini: {{count}}. Yang tersisa pada {{time}} akan dihapus.",
-    "drainingEmpty": "Tidak ada lagi yang tersisa. Anda dapat menghentikan worker sekarang."
+    "drainingEmpty": "Tidak ada lagi yang tersisa. Anda dapat menghentikan worker sekarang.",
+    "tab": {
+      "settings": "Pengaturan"
+    },
+    "back": "Semua worker"
   },
   "leave": {
     "reloadDrain": "dimuat di node sehat lain yang cocok sementara node ini tetap melayaninya, lalu meninggalkan node ini. Jika tidak punya aturan dan sedang tidak dipakai (tidak disematkan, tidak dipakai baru-baru ini), model ini langsung dihapus. Memori bebas tidak dibandingkan di sini.",
@@ -295,5 +298,16 @@
       "never_other": "{{count}} node tidak pernah melakukannya",
       "review": "Tinjau per node"
     }
+  },
+  "attention": {
+    "connection": "Masalah koneksi",
+    "connectionFilter": "Masalah koneksi"
+  },
+  "table": {
+    "memoryShort": "Memori"
+  },
+  "row": {
+    "modelCount_one": "{{count}} model",
+    "modelCount_other": "{{count}} model"
   }
 }

@@ -1,53 +1,40 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { nodesApi, resourcesApi } from '../utils/api'
-import { runBounded } from '../utils/nodeFleet'
-import { readHistory, series, sumHistories } from '../utils/nodeTelemetry'
+import { readBatch, readHistory } from '../utils/nodeTelemetry'
 import { usePolling } from './usePolling'
 
-// The last hour of one source's readings. It polls only while `enabled` (a
-// detail page or an open inspector is on screen) and, like every poll here,
-// stops while the tab is hidden. A failed read, or a backend that has no
-// history, leaves `history` null and the pages draw no graph.
-//
-//   key     the worker id, or 'local' for this host
+// The last hour of one source's readings. `key` is the worker id, or 'local'
+// for this host. It is undefined until the first answer, null when the source
+// has none, and a failed poll keeps what the last one gave: a blip must not
+// blank a graph.
 export function useTelemetryHistory(key, { enabled = true, intervalMs = 10_000 } = {}) {
-  const [state, setState] = useState({ key: null, history: null })
+  const [state, setState] = useState({ key: null, history: undefined })
   const read = useCallback(async () => {
     try {
       const answer = key === 'local' ? await resourcesApi.history() : await nodesApi.history(key)
       setState({ key, history: readHistory(answer) })
     } catch {
-      setState({ key, history: null })
+      setState(current => (current.key === key ? current : { key, history: null }))
     }
   }, [key])
   usePolling(read, intervalMs, { enabled: enabled && Boolean(key) })
   // Another worker's graph must never show under this one while it loads.
-  return state.key === key ? state.history : null
+  return state.key === key ? state.history : undefined
 }
 
-// The graphs of the roster: the generated tokens per second of every worker
-// that reports a rate (one small graph per row) and their sum (the strip). One
-// point is 30 s of history, so it is read at that rhythm. Above MAX_WORKERS the
-// reads would cost too much and no graph is drawn.
-//
-//   returns { total: [numbers], byNode: Map(id -> [numbers and nulls]) }
-const MAX_WORKERS = 32
-const NONE = Object.freeze({ total: [], byNode: new Map() })
-export function useFleetHistory(ids, { enabled = true, intervalMs = 30_000 } = {}) {
-  const [state, setState] = useState(NONE)
-  const idsRef = useRef(ids)
-  idsRef.current = ids
-  const wanted = ids.length > 0 && ids.length <= MAX_WORKERS
+// The downsampled hour of every worker and their sum, in one request. A point
+// covers 90 s, so it is read at half a minute. Undefined until the first
+// answer, null when the server has none; a failed poll keeps the last one.
+export function useFleetHistory({ enabled = true, intervalMs = 30_000 } = {}) {
+  const [batch, setBatch] = useState(undefined)
   const read = useCallback(async () => {
-    const list = idsRef.current
-    if (list.length === 0 || list.length > MAX_WORKERS) { setState(NONE); return }
-    const results = await runBounded(list, 4, id => nodesApi.history(id))
-    const histories = results.map(result => (result.status === 'fulfilled' ? readHistory(result.value) : null))
-    setState({
-      total: sumHistories(histories, 'tps'),
-      byNode: new Map(list.map((id, index) => [id, series(histories[index], 'tps')])),
-    })
+    try {
+      const next = readBatch(await nodesApi.historyAll())
+      if (next) setBatch(next)
+    } catch {
+      setBatch(current => current ?? null)
+    }
   }, [])
-  usePolling(read, intervalMs, { enabled: enabled && wanted })
-  return wanted ? state : NONE
+  usePolling(read, intervalMs, { enabled })
+  return batch
 }

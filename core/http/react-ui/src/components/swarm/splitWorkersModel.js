@@ -88,6 +88,22 @@ export function topCallout(active) {
   return CALLOUT_ORDER.find(key => active?.[key]) || null
 }
 
+// What a dismissed notice was about: the kind and its subjects. The same
+// notice about another worker is a new one and shows again.
+export function noticeSignature(kind, subjects) {
+  return `${kind}:${[...new Set(subjects)].sort().join(',')}`
+}
+
+// The stored list of dismissed notices; anything unreadable is no dismissal.
+export function readDismissed(stored) {
+  try {
+    const list = JSON.parse(stored)
+    return Array.isArray(list) ? list.filter(item => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
+
 // The workers that paired after the page opened (created_at after since, in
 // milliseconds), newest first: the Add a node flow waits for one of them.
 export function arrivedSince(workers, since) {

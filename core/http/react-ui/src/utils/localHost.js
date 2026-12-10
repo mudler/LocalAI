@@ -1,4 +1,4 @@
-import { readModelTps } from './nodeTelemetry.js'
+import { readModelTps, readModelTtft } from './nodeTelemetry.js'
 
 // Adapters that let a single-node install reuse the Nodes page's fleet
 // widgets. The gauges and summaries there are written against worker heartbeat
@@ -76,6 +76,7 @@ export function localModelRows(systemInfo) {
         started_at: proc?.started_at || null,
         // Optional: null when the server reports no rate for the model.
         tokens_per_second: readModelTps(model),
+        ttft_p50_ms: readModelTtft(model),
       }
     })
 }

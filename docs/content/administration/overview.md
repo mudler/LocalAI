@@ -97,8 +97,8 @@ host and everything loaded on it:
 - **The machine**: VRAM, RAM, CPU and the models disk, each with a bar, a
   percentage and what is left. A reading the host does not report is shown as
   "No data", never as zero.
-- **Running models**: search, sort by memory, CPU or uptime, open a model's
-  logs, or stop it. Stopping asks for confirmation; the model loads again on
+- **Running models**: tokens per second and median time to first token, search,
+  sort by memory, CPU or uptime, open a model's logs, or stop it. Stopping asks for confirmation; the model loads again on
   its next request.
 
 The page polls `GET /system` and `GET /api/resources` every five seconds. The
@@ -106,14 +106,17 @@ per-model readings come from the `process` block of
 [`GET /system`]({{% relref "/reference/system-info" %}}); the host CPU and disk
 readings come from the `cpu` and `disk` fields of `GET /api/resources`.
 
-The same page shows throughput, latency, power and GPU readings of this
-machine. They come from the optional `telemetry` object of
+The page starts with four charts of the last hour (throughput, GPU, memory and
+GPU power) and the time to first token, prompt rate and energy per 1000 tokens,
+laid out as the page of a worker. A rate that is not being generated now is the
+last measured one, dimmed, with its age. A dash means that the value is not
+reported. The readings come from the optional `telemetry` object of
 `GET /api/resources` and from `loaded_models[].tokens_per_second` of
 `GET /system`. `GET /api/resources/history?window=1h` returns the last hour of
-tokens per second, GPU power, GPU utilisation and VRAM use, one point for each
+tokens per second, GPU power, GPU utilisation, VRAM use and RAM use, one point for each
 30 seconds, in the same shape and with the same averaging as the
 [history of a worker]({{% relref "/administration/distributed-mode#throughput-latency-power-and-gpu-telemetry" %}}).
-A field that has no reading is left out and shown as a dash. The server keeps
+A field that has no reading is left out and shown as a dash on the page. The server keeps
 the points in memory, so they are empty after a restart. The fields, the
 windows and what each platform reports are the same as for a worker.
 

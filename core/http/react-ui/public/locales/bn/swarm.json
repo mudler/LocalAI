@@ -123,7 +123,8 @@
       "refused": "Relay: প্রত্যাখ্যাত",
       "pending": "Relay: অপেক্ষায়",
       "notNeeded": "Relay: দরকার নেই"
-    }
+    },
+    "dismiss": "সরিয়ে দিন"
   },
   "state": {
     "healthy": "সুস্থ",
@@ -171,7 +172,9 @@
     "downFilter": "উত্তর দিচ্ছেন না",
     "lowVramFilter": "নিম্ন GPU মেমোরি",
     "lowRamFilter": "কম সিস্টেম মেমরি",
-    "lowDiskFilter": "লো মডেল ডিস্ক"
+    "lowDiskFilter": "লো মডেল ডিস্ক",
+    "connection": "সংযোগের সমস্যা",
+    "connectionFilter": "সংযোগের সমস্যা"
   },
   "nodes": {
     "title": "ওয়ার্কার",
@@ -203,15 +206,14 @@
     "models": "মডেলসমূহ",
     "lastSeen": "শেষ দেখা",
     "version": "সংস্করণ",
-    "open": "নোড খুলুন",
     "selectPage": "পৃষ্ঠা নির্বাচন করুন",
     "selectPageTitle": "এই পৃষ্ঠায় নোডগুলি নির্বাচন করুন",
     "select": "{{name}}নির্বাচন করুন",
     "selectGroup": "{{name}} গ্রুপ নির্বাচন করুন",
     "noMatch": "বর্তমান দৃশ্যের সাথে কোনো নোডই মেলে না।",
     "approve": "অনুমোদন করুন {{name}}",
-    "noReading": "পড়তে পারবেন না",
-    "memoryAria": "ব্যবহৃত{{used}}, {{total}} শতাংশ {{percent}}"
+    "memoryAria": "ব্যবহৃত{{used}}, {{total}} শতাংশ {{percent}}",
+    "memoryShort": "মেমরি"
   },
   "bulk": {
     "label": "নির্বাচিত নোডসমূহ",
@@ -341,7 +343,7 @@
     "blockedDrain": "ড্রেনের সময়সীমা পর্যন্ত এখানে সেবা দেয়, তারপর বন্ধ হয়: এর নিয়ম শুধু {{selector}} অনুমতি দেয় এবং অন্য কোনো সুস্থ নোডে সেই লেবেল নেই।"
   },
   "detail": {
-    "back": "সমস্ত নোড",
+    "back": "সমস্ত ওয়ার্কার",
     "notFound": "নোড পাওয়া যায়নি",
     "notFoundSub": "এটি ক্লাস্টার থেকে সরানো হয়ে থাকতে পারে।",
     "loadFailed": "এই নোড লোড করা যায়নি",
@@ -365,10 +367,9 @@
     "inFlight": "উড়ন্ত অবস্থায়",
     "tabs": "নোড সেকশনসমূহ",
     "tab": {
-      "models": "মডেলসমূহ",
       "backends": "ব্যাকএন্ড",
       "logs": "লগসমূহ",
-      "config": "ক্ষমতা এবং লেবেলসমূহ"
+      "settings": "সেটিংস"
     },
     "runningModels": "মডেলগুলো চালানো",
     "noModels": "এখনো কোনো মডেল লোড করা হয়নি। যখন কোনো রেপ্লিকা এই নোডে নির্ধারিত হয়, তখন সেগুলো এখানে প্রদর্শিত হবে।",
@@ -627,39 +628,17 @@
     "noHeartbeat": "হৃদস্পন্দন নেই",
     "idle": "কোনও মডেল লোড হয়নি",
     "agent": "এজেন্ট কর্মী",
-    "cpuNode": "CPU · {{ram}} RAM",
-    "vram": "VRAM {{percent}}%",
-    "ram": "RAM {{percent}}%",
     "selectAll": "এই পৃষ্ঠায় সবকিছু নির্বাচন করুন",
     "groupNodes_one": "{{count}} node",
     "groupNodes_other": "{{count}} nodes",
     "groupAttention_one": "{{count}}-এ মনোযোগ প্রয়োজন",
     "groupAttention_other": "{{count}} মনোযোগ প্রয়োজন",
-    "groupSelected": "{{count}} নির্বাচিত"
+    "groupSelected": "{{count}} নির্বাচিত",
+    "modelCount_one": "{{count}}টি মডেল",
+    "modelCount_other": "{{count}}টি মডেল"
   },
   "inspector": {
-    "label": "নির্বাচিত নোড",
-    "empty": "কোনো নোড নির্বাচন করুন তার বিবরণ দেখতে।",
-    "vram": "VRAM",
-    "ram": "RAM",
-    "cpu": "CPU",
-    "cores_one": "{{count}} core busy",
-    "cores_other": "{{count}} কোরগুলো ব্যস্ত",
-    "models": "মডেলগুলো চালানো",
-    "noModels": "কোনও মডেল লোড হয়নি।",
-    "inFlight_one": "{{count}} request",
-    "inFlight_other": "{{count}} অনুরোধসমূহ",
-    "details": "বিবরণ",
-    "gpu": "GPU",
-    "version": "সংস্করণ",
-    "heartbeat": "শেষ হৃদস্পন্দন",
-    "labels": "লেবেলসমূহ",
-    "logs": "লগসমূহ",
-    "open": "পূর্ণ পৃষ্ঠা খুলুন",
-    "close": "বিবরণ বন্ধ করুন",
-    "peer": "Peer ID",
-    "leaving": "এখনও এখানে থাকা মডেল",
-    "drainDeadline": "ড্রেনের সময়সীমা"
+    "peer": "Peer ID"
   },
   "splitServer": {
     "label": "স্প্লিট সার্ভার",

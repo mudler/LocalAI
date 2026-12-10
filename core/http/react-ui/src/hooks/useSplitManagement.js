@@ -4,7 +4,12 @@ import { nodesApi, p2pNetApi, p2pSplitApi } from '../utils/api'
 import { shortPeer } from '../utils/p2p'
 import { useSplitWorkers } from './useSplitWorkers'
 import { useLoad } from '../components/ui'
-import { nodeChoices, relayOf, summarize, topCallout, unattached } from '../components/swarm/splitWorkersModel'
+import { nodeChoices, noticeSignature, readDismissed, relayOf, summarize, topCallout, unattached } from '../components/swarm/splitWorkersModel'
+import { readStored, writeStored } from '../utils/storage'
+
+const DISMISSED = 'workers.dismissedNotices'
+// Old signatures are of no use; the list stays short.
+const KEEP = 30
 
 // Everything the page needs to manage the model-split workers: the workers
 // (read every 5 s), the backend nodes they can attach to, the callout to show,
@@ -34,10 +39,23 @@ export function useSplitManagement({ addToast, nodes: given, enabled = true }) {
   const noServer = split.distributed && nodesReady && choices.length === 0
   const waiting = split.workers.filter(w => w.node_id && w.node_offline)
   const refused = split.workers.filter(w => relayOf(w)?.key === 'refused')
-  const callout = topCallout({
-    noServer, refused: refused.length > 0, limited: sum.limited.length > 0, cut: sum.cut.length > 0,
-    offline: waiting.length > 0, unattached: idle.length > 0, slow: sum.slow.length > 0,
-  })
+  // What each notice is about. A notice with no subject is not relevant: the
+  // setup of a split server matters only once a model-split worker exists.
+  const subjects = {
+    noServer: noServer ? split.workers : [],
+    refused, limited: sum.limited, cut: sum.cut, offline: waiting, unattached: idle, slow: sum.slow,
+  }
+  const [dismissed, setDismissed] = useState(() => readDismissed(readStored(DISMISSED)))
+  const signatureOf = kind => noticeSignature(kind, subjects[kind].map(w => w.id))
+  const callout = topCallout(Object.fromEntries(
+    Object.keys(subjects).map(kind => [kind, subjects[kind].length > 0 && !dismissed.includes(signatureOf(kind))]),
+  ))
+  const dismiss = () => {
+    if (!callout) return
+    const next = [...dismissed, signatureOf(callout)].slice(-KEEP)
+    setDismissed(next)
+    writeStored(DISMISSED, JSON.stringify(next))
+  }
   const nameOf = worker => worker.label || shortPeer(worker.peer_id)
 
   const setSlow = async (worker, allow) => {
@@ -80,7 +98,7 @@ export function useSplitManagement({ addToast, nodes: given, enabled = true }) {
   }
 
   return {
-    split, nodeList, choices, sum, idle, noServer, waiting, refused, callout, busy, nameOf,
+    split, nodeList, choices, sum, idle, noServer, waiting, refused, callout, dismiss, busy, nameOf,
     setSlow, attach, revoke, revoking, askRevoke: setRevoking, cancelRevoke: () => setRevoking(null), revokeBusy,
     limitsOf, openLimits: setLimitsOf, closeLimits: () => setLimitsOf(null),
     setup, openSetup: () => setSetup(true), closeSetup: () => setSetup(false),

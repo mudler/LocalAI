@@ -6,6 +6,8 @@
 // Sources:
 //   a worker   GET /api/nodes (and /api/nodes/{id}) carries node.telemetry
 //   a worker   GET /api/nodes/{id}/history?window=1h
+//   the list   GET /api/nodes/history?window=1h&step=90s: every worker in one
+//              downsampled answer, with their sum (readBatch)
 //   a worker   GET /api/nodes/{id}/models and /api/nodes/models carry tokens_per_second per entry
 //   fleet      GET /api/nodes/summary (admin): the totals, see readSummary
 //   this host  GET /api/resources carries telemetry (single mode)
@@ -17,6 +19,9 @@
 export const NODE_HISTORY_WINDOW = '1h'
 export const LOCAL_HISTORY_PATH = `/api/resources/history?window=${NODE_HISTORY_WINDOW}`
 export const nodeHistoryPath = id => `/api/nodes/${encodeURIComponent(id)}/history?window=${NODE_HISTORY_WINDOW}`
+// The width of one bar of the list graphs: 40 bars for the hour.
+export const LIST_STEP_SECONDS = 90
+export const NODES_HISTORY_PATH = `/api/nodes/history?window=${NODE_HISTORY_WINDOW}&step=${LIST_STEP_SECONDS}s`
 
 // Generation below this rate is idle noise, so a watts-per-token figure
 // derived from it would mean nothing.
@@ -61,6 +66,11 @@ export function hasTelemetry(reading) {
   return Object.entries(reading).some(([key, value]) => key !== 'sampledAt' && value !== null)
 }
 
+// The median time to first token of one loaded model entry, in milliseconds.
+export function readModelTtft(entry) {
+  return numberOrNull(entry?.ttft_p50_ms)
+}
+
 // The tokens per second of one loaded model entry.
 export function readModelTps(entry) {
   return numberOrNull(entry?.tokens_per_second)
@@ -86,57 +96,55 @@ function readTime(value) {
   return NaN
 }
 
+function readPoint(point) {
+  return {
+    ts: readTime(point?.ts),
+    tps: numberOrNull(point?.tokens_per_second),
+    watts: numberOrNull(point?.power_watts),
+    gpu: numberOrNull(point?.gpu_utilization_percent),
+    vram: numberOrNull(point?.vram_used_percent),
+    ram: numberOrNull(point?.ram_used_percent),
+    untimed: Boolean(point?.untimed),
+  }
+}
+
 // The history answer as points with short names; null when the answer is not
 // the expected shape. A point keeps null for every value the worker did not
 // report in that interval.
 export function readHistory(answer) {
   if (!answer || typeof answer !== 'object' || !Array.isArray(answer.points)) return null
   const points = answer.points
-    .map(point => ({
-      ts: readTime(point?.ts),
-      tps: numberOrNull(point?.tokens_per_second),
-      watts: numberOrNull(point?.power_watts),
-      gpu: numberOrNull(point?.gpu_utilization_percent),
-      vram: numberOrNull(point?.vram_used_percent),
-    }))
+    .map(readPoint)
     .filter(point => Number.isFinite(point.ts))
     .sort((a, b) => a.ts - b.ts)
   return { intervalSeconds: numberOrNull(answer.interval_seconds), points }
 }
 
-const HISTORY_WINDOW_MS = 3_600_000
+const LAST_KEYS = {
+  tps: 'tokens_per_second', watts: 'power_watts', gpu: 'gpu_utilization_percent', vram: 'vram_used_percent', ram: 'ram_used_percent',
+}
 
-// The values of some histories on the time slots of the last hour, oldest
-// first: one entry for each interval, so that a gap in time stays a gap in the
-// graph. The values of a slot add up; a slot that nothing reports is null. The
-// hour ends now, or at the newest point when this clock is behind the server's.
-// With no point at all the answer is empty.
-function slotValues(histories, key, now) {
-  const slots = new Map()
-  let span = 30_000
-  for (const history of histories) {
-    if (!history) continue
-    span = (history.intervalSeconds || 30) * 1000
-    for (const point of history.points) {
-      // Points of different frontends or workers join the slot of their interval.
-      const slot = Math.round(point.ts / span)
-      const sum = slots.get(slot) ?? null
-      slots.set(slot, point[key] === null ? sum : (sum ?? 0) + point[key])
-    }
+// One series of the batch answer: its downsampled points, and the latest value
+// of each reading at the resolution of the full history.
+function readSeries(raw, intervalSeconds) {
+  const history = readHistory({ interval_seconds: intervalSeconds, points: raw?.points || [] })
+  const last = {}
+  for (const [key, field] of Object.entries(LAST_KEYS)) {
+    const value = numberOrNull(raw?.last?.[field]?.value)
+    const ts = readTime(raw?.last?.[field]?.ts)
+    last[key] = value !== null && Number.isFinite(ts) ? { value, ts } : null
   }
-  if (slots.size === 0) return []
-  const last = Math.max(Math.floor(now / span), ...slots.keys())
-  const count = Math.ceil(HISTORY_WINDOW_MS / span)
-  return Array.from({ length: count }, (_, i) => slots.get(last - count + 1 + i) ?? null)
+  return { ...history, last }
 }
 
-// One series of a history, e.g. series(history, 'tps'): numbers and nulls.
-export function series(history, key, now = Date.now()) {
-  return slotValues([history], key, now)
-}
-
-export function hasSeries(values) {
-  return values.filter(value => value !== null).length >= 2
+// The batch history: { byNode: Map(id -> series), total: series }, or null.
+export function readBatch(answer) {
+  if (!answer || typeof answer !== 'object' || !answer.nodes) return null
+  const interval = numberOrNull(answer.interval_seconds) || LIST_STEP_SECONDS
+  return {
+    byNode: new Map(Object.entries(answer.nodes).map(([id, raw]) => [id, readSeries(raw, interval)])),
+    total: readSeries(answer.total, interval),
+  }
 }
 
 // The answer of GET /api/nodes/summary as aggregates, or null. The two totals
@@ -188,12 +196,6 @@ export function fleetTelemetry(rows, aggregates = null, { isDown = () => false, 
   }
 }
 
-// Sum several workers' histories into one series on the same time slots. A slot
-// that no worker reported stays null.
-export function sumHistories(histories, key, now = Date.now()) {
-  return slotValues(histories, key, now)
-}
-
 // The word and level of a threshold crossing, or null. Colour follows only
 // these; the word always comes with it.
 export function vramLevel(percent) {
@@ -211,21 +213,6 @@ export function formatRate(value) {
 }
 export function formatWholeOrDash(value) {
   return value === null || value === undefined ? NO_VALUE : String(Math.round(value))
-}
-
-// Which readings at least one worker of `rows` reports. A tile is hidden only
-// when no worker reports its value; otherwise a worker that lacks it shows a dash.
-export function fleetReports(rows, { isDown = () => false, now = Date.now() } = {}) {
-  const out = { tps: false, power: false, gpu: false, gpuPercent: false }
-  for (const row of rows) {
-    if (row.node_type === 'agent') continue
-    const reading = readTelemetry(row, { down: isDown(row), now })
-    out.tps ||= reading.tps !== null || reading.promptTps !== null || reading.ttftP50 !== null
-    out.power ||= reading.watts !== null
-    out.gpu ||= reading.gpuPercent !== null || reading.tempC !== null
-    out.gpuPercent ||= reading.gpuPercent !== null
-  }
-  return out
 }
 
 export function formatCount(value) {

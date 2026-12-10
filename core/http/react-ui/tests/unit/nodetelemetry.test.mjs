@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: MIT
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import ts from 'typescript'
-import React from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import {
-  TPS_FLOOR, energyPerKTokens, fleetTelemetry, formatRate, hasSeries, hasTelemetry, readHistory, readModelTps, readNodeList, readSummary,
-  readTelemetry, series, sumHistories, tempLevel, vramLevel, wattsPerTps,
+  TPS_FLOOR, energyPerKTokens, fleetTelemetry, formatRate, hasTelemetry, readBatch, readHistory, readModelTps, readModelTtft, readNodeList, readSummary,
+  readTelemetry, tempLevel, vramLevel, wattsPerTps,
 } from '../../src/utils/nodeTelemetry.js'
-import { sparklineGeometry } from '../../src/utils/sparkline.js'
+import { ageOf, barSlots, chartRuns, niceMax, pointAt, readingOf, summarizeHistory } from '../../src/utils/readings.js'
 
 const NOW = Date.parse('2026-12-09T10:00:00Z')
 const fresh = '2026-12-09T09:59:30Z'
@@ -60,46 +56,72 @@ test('energy: watts over rate, derived only when both exist and the rate is abov
   assert.ok(Math.abs(wattsPerTps(338, 142) - 2.38) < 0.01)
 })
 
+const at = time => `2026-12-09T${time}Z`
+const ms = time => Date.parse(at(time))
+const points = list => readHistory({ interval_seconds: 30, points: list.map(([time, tps, extra]) => ({ ts: at(time), tokens_per_second: tps, ...extra })) })
+
 test('history: points keep null for what was not reported and sort by time', () => {
   const history = readHistory({ interval_seconds: 30, points: [
     { ts: '2026-12-09T09:00:30Z', tokens_per_second: 5, power_watts: null },
-    { ts: '2026-12-09T09:00:00Z', tokens_per_second: null, power_watts: 100, gpu_utilization_percent: 50, vram_used_percent: 40 },
+    { ts: '2026-12-09T09:00:00Z', tokens_per_second: null, untimed: true, power_watts: 100, vram_used_percent: 40, ram_used_percent: 10 },
     { ts: 'broken' },
   ] })
   assert.equal(history.intervalSeconds, 30)
-  const now = Date.parse('2026-12-09T09:00:30Z')
-  assert.deepEqual(series(history, 'tps', now).slice(-3), [null, null, 5])
-  assert.deepEqual(series(history, 'watts', now).slice(-2), [100, null])
-  assert.equal(hasSeries(series(history, 'tps', now)), false)
+  assert.deepEqual(history.points.map(p => [p.tps, p.watts, p.untimed]), [[null, 100, true], [5, null, false]])
+  assert.equal(history.points[0].ram, 10)
   assert.equal(readHistory(null), null)
   assert.equal(readHistory({ points: 3 }), null)
-  assert.deepEqual(series(null, 'tps'), [])
-  assert.deepEqual(series(readHistory({ points: [] }), 'tps'), [])
 })
 
-const at = time => `2026-12-09T${time}Z`
-const points = list => readHistory({ interval_seconds: 30, points: list.map(([time, tps]) => ({ ts: at(time), tokens_per_second: tps })) })
-
-test('history: a series keeps one slot per interval of the last hour', () => {
-  // Two bursts with ten minutes that nobody observed between them.
-  const history = points([['08:40:00', 3], ['08:40:30', 0], ['08:50:30', 7]])
-  const values = series(history, 'tps', Date.parse(at('09:00:00')))
-  assert.equal(values.length, 120)
-  // 09:00:00 is the last slot, so 08:40:00 is 40 slots before it.
-  assert.deepEqual([values[79], values[80], values[81]], [3, 0, null])
-  assert.equal(values[100], 7)
-  assert.equal(values.filter(value => value !== null).length, 3)
-  // A zero is a reading and stays one.
-  assert.equal(hasSeries(series(points([['08:59:30', 0], ['09:00:00', 0]]), 'tps', Date.parse(at('09:00:00')))), true)
-  // A browser clock behind the server still shows the newest point.
-  assert.equal(series(history, 'tps', Date.parse(at('08:45:00'))).at(-1), 7)
-  // Points older than the hour are left out.
-  assert.equal(series(history, 'tps', Date.parse(at('09:50:00'))).filter(value => value !== null).length, 1)
+test('batch: one series per worker with the latest values, and their sum', () => {
+  const batch = readBatch({
+    interval_seconds: 90,
+    nodes: { a: { points: [{ ts: at('09:00:00'), tokens_per_second: 0 }], last: { tokens_per_second: { ts: at('08:40:00'), value: 41 }, power_watts: { ts: 'x', value: 5 } } } },
+    total: { points: [], last: {} },
+  })
+  assert.deepEqual(batch.byNode.get('a').last.tps, { value: 41, ts: ms('08:40:00') })
+  assert.equal(batch.byNode.get('a').last.watts, null)
+  assert.equal(batch.total.points.length, 0)
+  assert.equal(readBatch(null), null)
+  assert.equal(readModelTtft({ ttft_p50_ms: 250 }), 250)
+  assert.equal(readModelTtft({}), null)
 })
 
-test('sparkline: a point sits at its time', () => {
-  const geometry = sparklineGeometry(series(points([['08:00:30', 1], ['09:00:00', 2]]), 'tps', Date.parse(at('09:00:00'))))
-  assert.deepEqual(geometry.dots.map(dot => dot.x), [2, 98])
+test('reading: live, idle with the last rate, quiet, untimed, offline and not read', () => {
+  const read = (history, extra = {}) => readingOf({ key: 'tps', summary: history === undefined ? undefined : summarizeHistory(history), ...extra })
+  const worked = points([['08:50:00', 12], ['09:00:00', 0]])
+  assert.deepEqual(read(worked, { live: 30 }), { state: 'live', value: 30, ts: null })
+  // A zero of now is not a measurement: the last rate and its age stay.
+  assert.deepEqual(read(worked, { live: 0 }), { state: 'idle', value: 12, ts: ms('08:50:00') })
+  assert.deepEqual(read(points([['09:00:00', 0]])), { state: 'quiet', value: 0, ts: null })
+  // Work that gave no timing is not an idle hour.
+  assert.equal(read(points([['08:59:30', null, { untimed: true }], ['09:00:00', 0]])).state, 'unreported')
+  assert.equal(read(points([])).state, 'unreported')
+  assert.equal(read(null).state, 'unreported')
+  assert.equal(read(undefined).state, 'loading')
+  assert.deepEqual(read(worked, { down: true, live: 30 }), { state: 'offline', value: 12, ts: ms('08:50:00') })
+  // A gauge that stopped reporting is stale, a zero of a gauge is a reading.
+  assert.equal(readingOf({ key: 'watts', live: 0, summary: undefined }).state, 'live')
+  assert.equal(readingOf({ key: 'gpu', summary: summarizeHistory(points([['09:00:00', 0, { gpu_utilization_percent: 7 }]])) }).state, 'stale')
+})
+
+test('reading: ages, scales and the place of a bar or a run in time', () => {
+  assert.deepEqual(ageOf(ms('08:59:30'), ms('09:00:00')), { key: 'underMinute' })
+  assert.deepEqual(ageOf(ms('08:57:00'), ms('09:00:00')), { key: 'minutes', n: 3 })
+  assert.deepEqual(ageOf(ms('07:00:00'), ms('09:00:00')), { key: 'hours', n: 2 })
+  assert.deepEqual([niceMax(0), niceMax(11), niceMax(230), niceMax(410, 100)], [10, 20, 250, 500])
+
+  const history = points([['08:01:30', 3], ['08:50:00', 5], ['08:50:30', 9], ['09:00:00', 0]])
+  const slots = barSlots(history, 'tps', ms('09:00:00'))
+  assert.equal(slots.length, 40)
+  assert.deepEqual([slots[0], slots[1], slots[39], slots[33]], [3, null, 0, 9])
+  // A browser clock behind the server keeps the newest point in the last slot.
+  assert.equal(barSlots(history, 'tps', ms('08:55:00')).at(-1), 0)
+
+  const runs = chartRuns(history.points, 'tps', ms('09:00:00'))
+  assert.deepEqual(runs.map(run => run.map(p => p.tps)), [[3], [5, 9], [0]])
+  assert.equal(pointAt(history.points, ms('08:49:45')).tps, 5)
+  assert.equal(pointAt(history.points, ms('08:30:00')), null)
 })
 
 test('history: a time is an RFC 3339 string, epoch seconds or epoch milliseconds', () => {
@@ -149,20 +171,6 @@ test('fleet: aggregates from the backend win over the client sums', () => {
   assert.deepEqual([total.tps, total.watts, total.wattsReporting, total.total], [50, 300, 2, 4])
 })
 
-test('fleet history: histories are summed per time slot and gaps keep their slot', () => {
-  const now = Date.parse(at('09:00:00'))
-  const a = points([['08:50:00', 1], ['08:50:30', 2], ['08:59:30', 0]])
-  const b = points([['08:50:30', 5], ['08:55:00', null]])
-  const total = sumHistories([a, b, null], 'tps', now)
-  assert.equal(total.length, 120)
-  assert.deepEqual([total[99], total[100], total[101], total[109], total[118], total[119]], [1, 7, null, null, 0, null])
-  // Points a few seconds apart still share a 30 s slot.
-  const c = points([['08:59:30', 1], ['09:00:00', 1]])
-  const d = points([['08:59:33', 2], ['09:00:03', 2]])
-  assert.deepEqual(sumHistories([c, d], 'tps', now).slice(-2), [3, 3])
-  assert.deepEqual(sumHistories([null], 'tps', now), [])
-})
-
 test('threshold words: VRAM above 90 percent and temperature above 83 C only', () => {
   assert.equal(vramLevel(90), null)
   assert.equal(vramLevel(91), 'error')
@@ -175,43 +183,19 @@ test('threshold words: VRAM above 90 percent and temperature above 83 C only', (
   assert.equal(formatRate(18.26), '18.3')
 })
 
-test('sparkline geometry: nothing under two numbers, gaps split the line, a lone point is a dot', () => {
-  assert.equal(sparklineGeometry(undefined), null)
-  assert.equal(sparklineGeometry([]), null)
-  assert.equal(sparklineGeometry([5]), null)
-  assert.equal(sparklineGeometry([null, 5, null]), null)
-  const flat = sparklineGeometry([3, 3, 3])
-  assert.equal(flat.lines.length, 1)
-  assert.match(flat.lines[0], /^M2 12 L50 12 L98 12$/)
-  const gap = sparklineGeometry([1, 2, null, 4, null, 6, 7])
-  assert.equal(gap.lines.length, 2)
-  assert.equal(gap.dots.length, 1)
-  assert.equal(gap.areas.length, 2)
-  const bad = sparklineGeometry([1, 'x', NaN, 2, 3])
-  assert.equal(bad.lines.length, 1)
-  assert.equal(bad.dots.length, 1)
-  assert.ok(sparklineGeometry([1, 9]).lines[0].includes('M2 22'))
-})
-
-// Compile the production Sparkline with the model passed in.
-const source = readFileSync(new URL('../../src/components/Sparkline.jsx', import.meta.url), 'utf8')
-const compiled = ts.transpileModule(source.replace(/^import .*\n/gm, '').replace('export default function', 'function'), {
-  compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None }, fileName: 'Sparkline.jsx',
-}).outputText
-const Sparkline = new Function('React', 'sparklineGeometry', `${compiled}; return Sparkline`)(React, sparklineGeometry)
-const html = props => renderToStaticMarkup(React.createElement(Sparkline, props))
-
-test('Sparkline: drawing is hidden from assistive tech, the text alternative is a span', () => {
-  const out = html({ points: [1, 2, 3], label: 'Last hour, 1 to 3 tok/s' })
-  assert.match(out, /<svg[^>]*aria-hidden="true"/)
-  assert.match(out, /<span class="dk-sr-only">Last hour, 1 to 3 tok\/s<\/span>/)
-  assert.match(out, /class="spark__line"/)
-})
-
-test('Sparkline: null points break the line and fewer than two numbers draw nothing', () => {
-  assert.equal(html({ points: [1, null, 3, 4] }).match(/class="spark__line"/g).length, 1)
-  assert.equal(html({ points: [1, null, 3] }).match(/class="spark__dot"/g).length, 2)
-  assert.equal(html({ points: [null, null] }), '')
-  assert.equal(html({ points: [4] }), '')
-  assert.equal(html({}), '')
+test('a machine that stopped reporting has no reading younger than its last report', () => {
+  const now = Date.parse('2026-01-01T09:00:00Z')
+  const lastSeen = now - 4 * 60_000 - 20_000
+  const at = offset => ({ value: 5, ts: lastSeen + offset })
+  // The point that holds the last heartbeat ends after it.
+  const summary = { last: { gpu: at(20_000), tps: at(-600_000) }, seen: {}, untimed: false }
+  for (const down of [true, false]) {
+    assert.equal(readingOf({ key: 'gpu', summary, down, lastSeen, now }).ts, lastSeen)
+  }
+  // A rate measured before that keeps its own, older, time.
+  assert.equal(readingOf({ key: 'tps', summary, down: true, lastSeen, now }).ts, lastSeen - 600_000)
+  // A machine that reports on time is left alone.
+  assert.equal(readingOf({ key: 'gpu', summary: { last: { gpu: { value: 5, ts: now } }, seen: {} }, lastSeen: now - 5_000, now }).ts, now)
+  assert.deepEqual(ageOf(lastSeen, now), { key: 'minutes', n: 4 })
+  assert.deepEqual(ageOf(now - 4 * 60_000 - 50_000, now), { key: 'minutes', n: 4 })
 })

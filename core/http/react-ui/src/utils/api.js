@@ -1,5 +1,5 @@
 import { API_CONFIG } from './config'
-import { LOCAL_HISTORY_PATH, nodeHistoryPath } from './nodeTelemetry'
+import { LOCAL_HISTORY_PATH, nodeHistoryPath, NODES_HISTORY_PATH } from './nodeTelemetry'
 import { apiUrl } from './basePath'
 import { chatsListPath } from './chatsQuery'
 import { addonsApi } from './addonsClient'
@@ -1505,6 +1505,7 @@ export const nodesApi = {
   getModels: (id) => fetchJSON(API_CONFIG.endpoints.nodeModels(id)),
   // The last hour of one worker's readings (optional telemetry, see nodeTelemetry.js).
   history: (id) => fetchJSON(nodeHistoryPath(id)),
+  historyAll: () => fetchJSON(NODES_HISTORY_PATH),
   // The fleet totals of the readings (admin).
   summary: () => fetchJSON('/api/nodes/summary'),
   getBackends: (id) => fetchJSON(API_CONFIG.endpoints.nodeBackends(id)),

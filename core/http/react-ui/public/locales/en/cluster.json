@@ -103,7 +103,8 @@
       "model-split": "model-split"
     },
     "reason": "Needs attention for",
-    "anyReason": "Any reason"
+    "anyReason": "Any reason",
+    "more": "More actions"
   },
   "pill": {
     "frontends_one": "{{count}} frontend",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "Worker",
-    "state": "State",
-    "connections": "Connections",
-    "load": "Load",
-    "seen": "Seen",
     "splitMark": "Model-split",
     "splitGroup": "Model-split workers",
-    "attachedTo": "attached to {{node}}",
-    "lends": "lends {{memory}}"
+    "status": "Status",
+    "throughput": "Throughput · 1 h",
+    "lendsTo": "lends memory to"
   },
   "conn": {
     "label": "Connections",
@@ -165,8 +163,6 @@
     "limitedHint": "The relay limits the data or the time of this connection. Model files do not go through it."
   },
   "inspector": {
-    "kicker": "Worker",
-    "splitKicker": "Model-split worker",
     "connections": "Connections",
     "noConnections": "This worker has not reported a connection yet.",
     "weight": "Weight {{weight}}",
@@ -323,25 +319,81 @@
   "telemetry": {
     "label": "Live readings",
     "throughput": "Throughput",
-    "powerDraw": "GPU power draw",
     "power": "GPU power",
-    "generated": "generated",
     "ownReading": "Worker's own reading",
     "ownReadingHost": "This machine's own reading",
-    "prompt": "Prompt {{value}} tok/s",
-    "firstToken": "first token p50 {{value}} s",
     "wattsPerTps": "{{value}} W per tok/s",
-    "energy": "{{value}} Wh per 1k tokens, derived",
-    "reporting": "{{reporting}} of {{total}} report",
-    "lastHour": "Last hour",
     "lastHourTps": "Generated tokens per second",
-    "graphAltTps": "Last hour of generated tokens per second, from {{min}} to {{max}}",
-    "graphAltPower": "Last hour of GPU power in watts, from {{min}} to {{max}}",
-    "graphAltGpu": "Last hour of GPU use in percent, from {{min}} to {{max}}",
-    "windows": "Rates: last 10 s · first token: last 5 min",
     "generatedWindow": "generated, last 10 s",
     "hot": "Hot",
     "nearlyFull": "Nearly full",
-    "notReported": "Not reported"
+    "lastHourTpsOf": "Generated tokens per second of {{name}}, last hour",
+    "fromMachines": "from {{reporting}} of {{total}} machines",
+    "median": "median, last 5 min",
+    "p95": "p95 {{value}} s · last 5 min"
+  },
+  "age": {
+    "underMinute": "<1 min ago",
+    "minutes": "{{n}} min ago",
+    "hours": "{{n}} h ago",
+    "now": "now"
+  },
+  "reading": {
+    "offline": "offline",
+    "quiet": "none in 1 h",
+    "unreported": "not reported",
+    "idle": "idle, last measured {{age}}",
+    "idleWord": "idle",
+    "noneInFive": "none in 5 min",
+    "noneNow": "nothing generating",
+    "working": "working",
+    "rateWhenDone": "rate when it ends",
+    "used": "used {{age}}"
+  },
+  "status": {
+    "seen": "seen {{age}}",
+    "pending": "Pending",
+    "needsApproval": "needs approval",
+    "replicasLeft_one": "{{count}} replica left",
+    "replicasLeft_other": "{{count}} replicas left",
+    "degraded": "Degraded",
+    "retrying": "{{connection}} retrying",
+    "down": "{{connection}} down",
+    "split": {
+      "online": "Healthy",
+      "offline": "Offline",
+      "slow": "Slow",
+      "notUsed": "Not used",
+      "refused": "Refused",
+      "throughRelay": "through a relay",
+      "publicRelay": "public relay",
+      "nodeOffline": "node offline"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "{{count}} core",
+    "cores_other": "{{count}} cores"
+  },
+  "tag": {
+    "keeps": "keeps",
+    "unloads": "unloads",
+    "split": "split"
+  },
+  "chart": {
+    "hourAgo": "60 min ago",
+    "noReading": "no reading",
+    "alt": "{{name}}, last hour, from {{min}} to {{max}}",
+    "altEmpty": "{{name}}, no readings in the last hour",
+    "vram": "VRAM",
+    "ram": "RAM"
+  },
+  "figure": {
+    "firstToken": "First token",
+    "prompt": "Prompt",
+    "energy": "Energy per 1k tokens",
+    "of": "of {{total}}",
+    "loaded": "Loaded models"
   }
 }

@@ -103,7 +103,8 @@
       "model-split": "모델 분할"
     },
     "reason": "확인이 필요한 이유",
-    "anyReason": "모든 이유"
+    "anyReason": "모든 이유",
+    "more": "추가 작업"
   },
   "pill": {
     "frontends_one": "프론트엔드 {{count}}개",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "워커",
-    "state": "상태",
-    "connections": "연결",
-    "load": "부하",
-    "seen": "마지막 확인",
     "splitMark": "모델 분할",
     "splitGroup": "모델 분할 워커",
-    "attachedTo": "{{node}}에 연결됨",
-    "lends": "{{memory}} 제공"
+    "status": "상태",
+    "throughput": "처리량 · 1시간",
+    "lendsTo": "메모리 제공 대상"
   },
   "conn": {
     "label": "연결",
@@ -165,8 +163,6 @@
     "limitedHint": "릴레이가 이 연결의 데이터양이나 시간을 제한합니다. 모델 파일은 릴레이를 거치지 않습니다."
   },
   "inspector": {
-    "kicker": "워커",
-    "splitKicker": "모델 분할 워커",
     "connections": "연결",
     "noConnections": "이 워커는 아직 연결을 보고하지 않았습니다.",
     "weight": "가중치 {{weight}}",
@@ -323,25 +319,81 @@
   "telemetry": {
     "label": "실시간 측정값",
     "throughput": "처리량",
-    "powerDraw": "GPU 전력 소비",
     "power": "GPU 전력",
-    "generated": "생성",
     "ownReading": "워커가 직접 보고한 값",
     "ownReadingHost": "이 머신이 직접 측정한 값",
-    "prompt": "프롬프트 {{value}} tok/s",
-    "firstToken": "첫 토큰 p50 {{value}}초",
     "wattsPerTps": "tok/s당 {{value}} W",
-    "energy": "토큰 1k당 {{value}} Wh, 계산값",
-    "reporting": "{{total}}개 중 {{reporting}}개 보고",
-    "lastHour": "최근 1시간",
     "lastHourTps": "초당 생성 토큰 수",
-    "graphAltTps": "최근 1시간 동안 초당 생성 토큰 수, {{min}}에서 {{max}}까지",
-    "graphAltPower": "최근 1시간 동안 GPU 전력(W), {{min}}에서 {{max}}까지",
-    "graphAltGpu": "최근 1시간 동안 GPU 사용률(%), {{min}}에서 {{max}}까지",
-    "windows": "속도: 최근 10초 · 첫 토큰: 최근 5분",
     "generatedWindow": "생성, 최근 10초",
     "hot": "고온",
     "nearlyFull": "거의 가득 참",
-    "notReported": "보고 없음"
+    "lastHourTpsOf": "{{name}}의 초당 생성 토큰, 지난 1시간",
+    "fromMachines": "{{total}}대 중 {{reporting}}대 기준",
+    "median": "중앙값, 최근 5분",
+    "p95": "p95 {{value}}초 · 최근 5분"
+  },
+  "age": {
+    "underMinute": "1분 이내",
+    "minutes": "{{n}}분 전",
+    "hours": "{{n}}시간 전",
+    "now": "지금"
+  },
+  "reading": {
+    "offline": "오프라인",
+    "quiet": "1시간 동안 없음",
+    "unreported": "보고되지 않음",
+    "idle": "유휴, 마지막 측정 {{age}}",
+    "idleWord": "유휴",
+    "noneInFive": "5분 동안 없음",
+    "noneNow": "생성 중인 항목 없음",
+    "working": "작업 중",
+    "rateWhenDone": "끝나면 속도 표시",
+    "used": "{{age}} 사용"
+  },
+  "status": {
+    "seen": "{{age}} 확인",
+    "pending": "대기 중",
+    "needsApproval": "승인 필요",
+    "replicasLeft_one": "복제본 {{count}}개 남음",
+    "replicasLeft_other": "복제본 {{count}}개 남음",
+    "degraded": "성능 저하",
+    "retrying": "{{connection}} 재시도 중",
+    "down": "{{connection}} 끊김",
+    "split": {
+      "online": "정상",
+      "offline": "오프라인",
+      "slow": "느림",
+      "notUsed": "사용 안 함",
+      "refused": "거부됨",
+      "throughRelay": "릴레이 경유",
+      "publicRelay": "공용 릴레이",
+      "nodeOffline": "노드 오프라인"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "코어 {{count}}개",
+    "cores_other": "코어 {{count}}개"
+  },
+  "tag": {
+    "keeps": "유지",
+    "unloads": "내림",
+    "split": "분할"
+  },
+  "chart": {
+    "hourAgo": "60분 전",
+    "noReading": "측정값 없음",
+    "alt": "{{name}}, 지난 1시간, {{min}}~{{max}}",
+    "altEmpty": "{{name}}, 지난 1시간 측정값 없음",
+    "vram": "VRAM",
+    "ram": "RAM"
+  },
+  "figure": {
+    "firstToken": "첫 토큰",
+    "prompt": "프롬프트",
+    "energy": "1k 토큰당 에너지",
+    "of": "/ {{total}}",
+    "loaded": "로드된 모델"
   }
 }

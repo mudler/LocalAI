@@ -123,7 +123,8 @@
       "refused": "Relay: rifiutato",
       "pending": "Relay: in attesa",
       "notNeeded": "Relay: non serve"
-    }
+    },
+    "dismiss": "Chiudi"
   },
   "nodes": {
     "retry": "Riprova",
@@ -133,9 +134,7 @@
     "run": {}
   },
   "inspector": {
-    "peer": "Peer ID",
-    "leaving": "Modelli ancora qui",
-    "drainDeadline": "Scadenza dello svuotamento"
+    "peer": "Peer ID"
   },
   "splitServer": {
     "label": "Server di split",
@@ -226,7 +225,11 @@
   "detail": {
     "vramBudgetOf": "Budget, {{detected}} rilevati",
     "drainingLeaving": "Modelli ancora qui: {{count}}. Quello che resta alle {{time}} viene rimosso.",
-    "drainingEmpty": "Non resta più nulla. Ora puoi fermare il worker."
+    "drainingEmpty": "Non resta più nulla. Ora puoi fermare il worker.",
+    "tab": {
+      "settings": "Impostazioni"
+    },
+    "back": "Tutti i worker"
   },
   "leave": {
     "reloadDrain": "viene caricato su un altro nodo sano adatto mentre questo continua a servirlo, poi lascia questo nodo. Se non ha una regola ed è inattivo (non fissato, non usato di recente), viene invece rimosso. La memoria libera qui non viene confrontata.",
@@ -295,5 +298,16 @@
       "never_other": "{{count}} non lo fanno mai",
       "review": "Rivedi nodo per nodo"
     }
+  },
+  "attention": {
+    "connection": "Problema di connessione",
+    "connectionFilter": "Problema di connessione"
+  },
+  "table": {
+    "memoryShort": "Memoria"
+  },
+  "row": {
+    "modelCount_one": "{{count}} modello",
+    "modelCount_other": "{{count}} modelli"
   }
 }

@@ -123,7 +123,8 @@
       "refused": "Relais : refusé",
       "pending": "Relais : en attente",
       "notNeeded": "Relais : inutile"
-    }
+    },
+    "dismiss": "Ignorer"
   },
   "nodes": {
     "retry": "Réessayer",
@@ -133,9 +134,7 @@
     "run": {}
   },
   "inspector": {
-    "peer": "ID de pair",
-    "leaving": "Modèles encore ici",
-    "drainDeadline": "Échéance de la vidange"
+    "peer": "ID de pair"
   },
   "splitServer": {
     "label": "Serveur de découpage",
@@ -226,7 +225,11 @@
   "detail": {
     "vramBudgetOf": "Budget, {{detected}} détectés",
     "drainingLeaving": "Modèles encore ici : {{count}}. Ce qui reste à {{time}} est retiré.",
-    "drainingEmpty": "Il n'y reste plus rien. Vous pouvez arrêter le worker."
+    "drainingEmpty": "Il n'y reste plus rien. Vous pouvez arrêter le worker.",
+    "tab": {
+      "settings": "Réglages"
+    },
+    "back": "Tous les workers"
   },
   "leave": {
     "reloadDrain": "se charge sur un autre nœud sain qui convient pendant que celui-ci continue de le servir, puis quitte ce nœud. S'il n'a pas de règle et qu'il est inactif (non épinglé, pas utilisé récemment), il est retiré à la place. La mémoire libre n'est pas comparée ici.",
@@ -295,5 +298,16 @@
       "never_other": "{{count}} ne le font jamais",
       "review": "Vérifier nœud par nœud"
     }
+  },
+  "attention": {
+    "connection": "Problème de connexion",
+    "connectionFilter": "Problème de connexion"
+  },
+  "table": {
+    "memoryShort": "Mémoire"
+  },
+  "row": {
+    "modelCount_one": "{{count}} modèle",
+    "modelCount_other": "{{count}} modèles"
   }
 }

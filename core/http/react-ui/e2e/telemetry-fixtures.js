@@ -28,18 +28,18 @@ export function telemetryNodes(kind = 'full') {
 
 // A last-hour answer: one point every 30 s, a gentle wave around `base`. A
 // `gaps` list of indexes leaves those points null.
-export function historyAnswer(base, { count = 40, gaps = [], watts = true } = {}) {
-  const now = Date.now()
+export function historyAnswer(base, { count = 40, gaps = [], watts = true, gpu = true, end = Date.now() } = {}) {
   return {
     interval_seconds: 30,
     points: Array.from({ length: count }, (_, i) => {
       const gap = gaps.includes(i)
       return {
-        ts: new Date(now - (count - i) * 30_000).toISOString(),
+        ts: new Date(end - (count - 1 - i) * 30_000).toISOString(),
         tokens_per_second: gap ? null : Math.round((base + Math.sin(i / 3) * base * 0.2 + (i % 4)) * 10) / 10,
         power_watts: gap || !watts ? null : Math.round(base * 2.3 + 60 + Math.cos(i / 4) * 20),
-        gpu_utilization_percent: gap ? null : Math.min(99, Math.round(base * 0.6 + 10 + (i % 5))),
-        vram_used_percent: 60 + (i % 7),
+        gpu_utilization_percent: gap || !gpu ? null : Math.min(99, Math.round(base * 0.6 + 10 + (i % 5))),
+        vram_used_percent: gpu ? 60 + (i % 7) : null,
+        ram_used_percent: 40 + (i % 3),
       }
     }),
   }
@@ -47,8 +47,9 @@ export function historyAnswer(base, { count = 40, gaps = [], watts = true } = {}
 
 export function telemetryHistory(kind = 'full') {
   if (kind === 'none') return {}
-  const out = { 'n-gpu1': historyAnswer(kind === 'full' ? 142 : 96, { gaps: kind === 'partial' ? [3, 4, 5] : [] }) }
-  if (kind !== 'partial') out['n-edge'] = historyAnswer(18, { watts: false })
+  const out = { 'n-gpu1': historyAnswer(kind === 'full' ? 142 : 96, kind === 'partial' ? { gaps: [3, 4, 5], watts: false } : {}) }
+  // edge-cpu has no GPU, so its history has a rate and memory alone.
+  if (kind !== 'partial') out['n-edge'] = historyAnswer(18, { watts: false, gpu: false })
   return out
 }
 

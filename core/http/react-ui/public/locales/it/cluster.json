@@ -103,7 +103,8 @@
       "model-split": "split del modello"
     },
     "reason": "Richiede attenzione per",
-    "anyReason": "Qualsiasi motivo"
+    "anyReason": "Qualsiasi motivo",
+    "more": "Altre azioni"
   },
   "pill": {
     "frontends_one": "{{count}} frontend",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "Worker",
-    "state": "Stato",
-    "connections": "Connessioni",
-    "load": "Carico",
-    "seen": "Visto",
     "splitMark": "Split del modello",
     "splitGroup": "Worker di split del modello",
-    "attachedTo": "collegato a {{node}}",
-    "lends": "presta {{memory}}"
+    "status": "Stato",
+    "throughput": "Velocità · 1 h",
+    "lendsTo": "presta memoria a"
   },
   "conn": {
     "label": "Connessioni",
@@ -165,8 +163,6 @@
     "limitedHint": "Il relay limita i dati o il tempo di questa connessione. I file dei modelli non passano da lì."
   },
   "inspector": {
-    "kicker": "Worker",
-    "splitKicker": "Worker di split del modello",
     "connections": "Connessioni",
     "noConnections": "Questo worker non ha ancora segnalato una connessione.",
     "weight": "Peso {{weight}}",
@@ -323,25 +319,81 @@
   "telemetry": {
     "label": "Letture in tempo reale",
     "throughput": "Throughput",
-    "powerDraw": "Consumo della GPU",
     "power": "Potenza GPU",
-    "generated": "generati",
     "ownReading": "Lettura propria del worker",
     "ownReadingHost": "Lettura propria di questa macchina",
-    "prompt": "Prompt {{value}} tok/s",
-    "firstToken": "primo token p50 {{value}} s",
     "wattsPerTps": "{{value}} W per tok/s",
-    "energy": "{{value}} Wh per 1k token, calcolato",
-    "reporting": "{{reporting}} su {{total}} lo segnalano",
-    "lastHour": "Ultima ora",
     "lastHourTps": "Token generati al secondo",
-    "graphAltTps": "Ultima ora di token generati al secondo, da {{min}} a {{max}}",
-    "graphAltPower": "Ultima ora di potenza della GPU in watt, da {{min}} a {{max}}",
-    "graphAltGpu": "Ultima ora di utilizzo della GPU in percentuale, da {{min}} a {{max}}",
-    "windows": "Velocità: ultimi 10 s · primo token: ultimi 5 min",
     "generatedWindow": "generati, ultimi 10 s",
     "hot": "Caldo",
     "nearlyFull": "Quasi piena",
-    "notReported": "Non segnalato"
+    "lastHourTpsOf": "Token generati al secondo di {{name}}, ultima ora",
+    "fromMachines": "da {{reporting}} macchine su {{total}}",
+    "median": "mediana, ultimi 5 min",
+    "p95": "p95 {{value}} s · ultimi 5 min"
+  },
+  "age": {
+    "underMinute": "<1 min fa",
+    "minutes": "{{n}} min fa",
+    "hours": "{{n}} h fa",
+    "now": "ora"
+  },
+  "reading": {
+    "offline": "offline",
+    "quiet": "nessuna in 1 h",
+    "unreported": "non riportato",
+    "idle": "inattivo, ultima misura {{age}}",
+    "idleWord": "inattivo",
+    "noneInFive": "nessuna in 5 min",
+    "noneNow": "nessuna generazione",
+    "working": "al lavoro",
+    "rateWhenDone": "velocità al termine",
+    "used": "usato {{age}}"
+  },
+  "status": {
+    "seen": "visto {{age}}",
+    "pending": "In attesa",
+    "needsApproval": "da approvare",
+    "replicasLeft_one": "{{count}} replica rimasta",
+    "replicasLeft_other": "{{count}} repliche rimaste",
+    "degraded": "Degradato",
+    "retrying": "{{connection}} in ripresa",
+    "down": "{{connection}} non attivo",
+    "split": {
+      "online": "Operativo",
+      "offline": "Offline",
+      "slow": "Lento",
+      "notUsed": "Non usato",
+      "refused": "Rifiutato",
+      "throughRelay": "tramite un relay",
+      "publicRelay": "relay pubblico",
+      "nodeOffline": "nodo offline"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "{{count}} core",
+    "cores_other": "{{count}} core"
+  },
+  "tag": {
+    "keeps": "mantiene",
+    "unloads": "scarica",
+    "split": "split"
+  },
+  "chart": {
+    "hourAgo": "60 min fa",
+    "noReading": "nessuna lettura",
+    "alt": "{{name}}, ultima ora, da {{min}} a {{max}}",
+    "altEmpty": "{{name}}, nessuna lettura nell’ultima ora",
+    "vram": "VRAM",
+    "ram": "RAM"
+  },
+  "figure": {
+    "firstToken": "Primo token",
+    "prompt": "Prompt",
+    "energy": "Energia per 1k token",
+    "of": "di {{total}}",
+    "loaded": "Modelli caricati"
   }
 }

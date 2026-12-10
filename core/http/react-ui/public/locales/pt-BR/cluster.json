@@ -103,7 +103,8 @@
       "model-split": "divisão de modelo"
     },
     "reason": "Precisa de atenção por",
-    "anyReason": "Qualquer motivo"
+    "anyReason": "Qualquer motivo",
+    "more": "Mais ações"
   },
   "pill": {
     "frontends_one": "{{count}} frontend",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "Worker",
-    "state": "Estado",
-    "connections": "Conexões",
-    "load": "Carga",
-    "seen": "Visto",
     "splitMark": "Divisão de modelo",
     "splitGroup": "Workers de divisão de modelo",
-    "attachedTo": "vinculado a {{node}}",
-    "lends": "cede {{memory}}"
+    "status": "Estado",
+    "throughput": "Vazão · 1 h",
+    "lendsTo": "empresta memória a"
   },
   "conn": {
     "label": "Conexões",
@@ -165,8 +163,6 @@
     "limitedHint": "O relay limita os dados ou o tempo desta conexão. Arquivos de modelo não passam por ele."
   },
   "inspector": {
-    "kicker": "Worker",
-    "splitKicker": "Worker de divisão de modelo",
     "connections": "Conexões",
     "noConnections": "Este worker ainda não informou nenhuma conexão.",
     "weight": "Peso {{weight}}",
@@ -323,25 +319,81 @@
   "telemetry": {
     "label": "Leituras em tempo real",
     "throughput": "Vazão",
-    "powerDraw": "Consumo da GPU",
     "power": "Potência da GPU",
-    "generated": "gerados",
     "ownReading": "Leitura do próprio worker",
     "ownReadingHost": "Leitura da própria máquina",
-    "prompt": "Prompt {{value}} tok/s",
-    "firstToken": "primeiro token p50 {{value}} s",
     "wattsPerTps": "{{value}} W por tok/s",
-    "energy": "{{value}} Wh por 1k tokens, derivado",
-    "reporting": "{{reporting}} de {{total}} informam",
-    "lastHour": "Última hora",
     "lastHourTps": "Tokens gerados por segundo",
-    "graphAltTps": "Última hora de tokens gerados por segundo, de {{min}} a {{max}}",
-    "graphAltPower": "Última hora de potência da GPU em watts, de {{min}} a {{max}}",
-    "graphAltGpu": "Última hora de uso da GPU em porcentagem, de {{min}} a {{max}}",
-    "windows": "Taxas: últimos 10 s · primeiro token: últimos 5 min",
     "generatedWindow": "gerados, últimos 10 s",
     "hot": "Quente",
     "nearlyFull": "Quase cheia",
-    "notReported": "Não informado"
+    "lastHourTpsOf": "Tokens gerados por segundo de {{name}}, última hora",
+    "fromMachines": "de {{reporting}} de {{total}} máquinas",
+    "median": "mediana, últimos 5 min",
+    "p95": "p95 {{value}} s · últimos 5 min"
+  },
+  "age": {
+    "underMinute": "há <1 min",
+    "minutes": "há {{n}} min",
+    "hours": "há {{n}} h",
+    "now": "agora"
+  },
+  "reading": {
+    "offline": "offline",
+    "quiet": "nada em 1 h",
+    "unreported": "não informado",
+    "idle": "ocioso, última medida {{age}}",
+    "idleWord": "ocioso",
+    "noneInFive": "nada em 5 min",
+    "noneNow": "nada gerando",
+    "working": "trabalhando",
+    "rateWhenDone": "taxa ao terminar",
+    "used": "usado {{age}}"
+  },
+  "status": {
+    "seen": "visto {{age}}",
+    "pending": "Pendente",
+    "needsApproval": "requer aprovação",
+    "replicasLeft_one": "resta {{count}} réplica",
+    "replicasLeft_other": "restam {{count}} réplicas",
+    "degraded": "Degradado",
+    "retrying": "{{connection}} tentando de novo",
+    "down": "{{connection}} fora do ar",
+    "split": {
+      "online": "Saudável",
+      "offline": "Offline",
+      "slow": "Lento",
+      "notUsed": "Não usado",
+      "refused": "Recusado",
+      "throughRelay": "via relay",
+      "publicRelay": "relay público",
+      "nodeOffline": "nó offline"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "{{count}} núcleo",
+    "cores_other": "{{count}} núcleos"
+  },
+  "tag": {
+    "keeps": "mantém",
+    "unloads": "descarrega",
+    "split": "dividido"
+  },
+  "chart": {
+    "hourAgo": "há 60 min",
+    "noReading": "sem leitura",
+    "alt": "{{name}}, última hora, de {{min}} a {{max}}",
+    "altEmpty": "{{name}}, sem leituras na última hora",
+    "vram": "VRAM",
+    "ram": "RAM"
+  },
+  "figure": {
+    "firstToken": "Primeiro token",
+    "prompt": "Prompt",
+    "energy": "Energia por 1k tokens",
+    "of": "de {{total}}",
+    "loaded": "Modelos carregados"
   }
 }

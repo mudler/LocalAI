@@ -1,59 +1,37 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { groupNodes, nodeLifecycleAction } from '../../utils/nodeFleet'
-import { isDown, memoryOf, nodeState } from '../../utils/swarm'
-import { isSplit, nodeConnections, splitConnections } from '../../utils/workerRoster'
-import { formatBytes, timeAgo } from '../nodes/nodeStatus'
+import { isDown, memoryOf } from '../../utils/swarm'
+import { isSplit } from '../../utils/workerRoster'
+import { evictionException, hardwareOf, statusOf } from '../../utils/workerStatus'
+import { NO_VALUE, formatRate, readTelemetry, tempLevel } from '../../utils/nodeTelemetry'
+import { ageText, isDim, niceMax, peakOf, readingOf, stateText, summarizeHistory } from '../../utils/readings'
+import { splitPath, workerPath } from '../../utils/workerPaths'
+import { splitStatusOf } from './splitStatus'
 import { cssVars } from '../../utils/modelLedger'
-import { Button, StatusChip } from '../ui'
-import { NO_VALUE, formatRate, formatWholeOrDash, hasSeries, readTelemetry, tempLevel } from '../../utils/nodeTelemetry'
-import ConnectionChips from './ConnectionChips'
-import Sparkline from '../Sparkline'
-import EvictionTag from '../nodes/EvictionTag'
+import { formatBytes } from '../nodes/nodeStatus'
+import { Button, Tag } from '../ui'
+import Figure from './Figure'
+import { MiniBars } from './MachineCharts'
 
-const TONE = { ok: 'ok', warn: 'warn', error: 'error', idle: 'idle' }
-
-function describe(node, models, t) {
-  const gpu = node.node_type === 'agent'
-    ? t('row.agent')
-    : node.total_vram > 0
-      ? [node.gpu_vendor, formatBytes(node.total_vram)].filter(Boolean).join(' ')
-      : t('row.cpuNode', { ram: node.total_ram > 0 ? formatBytes(node.total_ram) : '?' })
-  const loaded = node.node_type === 'agent' || !models ? null : models.length ? models.join(', ') : t('row.idle')
-  return [gpu, loaded].filter(Boolean).join(' · ')
-}
-
-function Usage({ node, down, t }) {
-  if (down) return <span className="wk-row__none">{t('row.noHeartbeat')}</span>
-  const memory = memoryOf(node)
-  if (!memory) return <span className="wk-row__none">{t('table.noReading')}</span>
-  const percent = Math.round(memory.usagePercent)
-  const level = percent >= 90 ? ' dk-meter-seg--error' : percent >= 75 ? ' dk-meter-seg--warn' : ''
-  return (
-    <>
-      <span className="wk-row__fig">{t(memory.kind === 'gpu' ? 'row.vram' : 'row.ram', { percent })}</span>
-      <span className="dk-meter wk-row__bar" role="img" aria-label={t('table.memoryAria', { used: formatBytes(memory.used), total: formatBytes(memory.total), percent })}>
-        <span className={`dk-meter-seg${level}`} style={cssVars({ '--dk-w': `${percent}%` })} />
-      </span>
-    </>
-  )
+const GB = 1024 ** 3
+const gb = bytes => {
+  const value = bytes / GB
+  return value >= 10 || value === 0 ? String(Math.round(value)) : String(Math.round(value * 10) / 10)
 }
 
 // The roster: every machine of the cluster in one list, whatever way it
-// connects. A row says who the worker is, its state, the connections it holds
-// (each with its own state), how full its memory is and when it last answered.
-// A model-split worker is a row too, marked as such, with its one P2P
-// connection. Choosing a row opens it in the inspector; the checkbox is for
-// bulk actions on nodes. The page owns selection, sorting and what the
-// inspector shows.
+// connects. A row is a link to the page of the worker: who it is, its state,
+// its models, what it generates, its GPU, its memory and its GPU power. A
+// model-split worker is a row too, marked as such. The checkbox is for bulk
+// actions on nodes. The page owns selection and sorting.
 //
-// `telemetry` is optional: { reports, histories, now }. `reports` says which of
-// the readings any worker reports (fleetReports), and only those columns are
-// drawn, so a cluster of older workers keeps the plain list. A worker that lacks
-// a reading shows a dash. `histories` maps a worker id to its last hour of
-// tokens per second.
+//   batch   the downsampled hour of every worker (useFleetHistory): undefined
+//           while it is not read, null when the server has none
+//   cluster the cluster unload setting, or null: a worker that differs is tagged
 export default function WorkerRoster({
-  rows, reasons, selectedIds, onSelectionChange, groupBy, onApprove, busyId, activeId, onInspect, modelsByNode, telemetry,
+  rows, reasons, selectedIds, onSelectionChange, groupBy, onApprove, busyId, modelsByNode, batch, cluster, now,
 }) {
   const { t } = useTranslation('swarm')
   const { t: tc } = useTranslation('cluster')
@@ -73,141 +51,135 @@ export default function WorkerRoster({
     ids.forEach(id => (selected ? next.add(id) : next.delete(id)))
     onSelectionChange(next)
   }
+  // One scale for every row, so the bars of two machines can be compared.
+  const scale = niceMax(peakOf(batch ? [...batch.byNode.values()] : [], 'tps'))
+  const age = ts => ageText(ts, tc, now)
 
-  const reports = telemetry?.reports
-  const columns = reports ? { tps: reports.tps, gpu: reports.gpuPercent, power: reports.power } : {}
-  const withTelemetry = Object.values(columns).some(Boolean)
-
-  // The columns of a row: its tokens per second with the last hour beside it,
-  // its GPU use and its power draw. Each is a dash when the worker lacks it.
-  const teleCells = (row, reading, history) => {
-    const dash = <span className="wk-row__none">{NO_VALUE}</span>
-    return (
-      <div className="wk-row__tele">
-        {columns.tps && (
-          <div className="wk-row__rate" data-testid="row-tps">
-            <span className="wk-row__lab">tok/s</span>
-            {reading.tps === null ? dash : <b>{formatRate(reading.tps)}</b>}
-            {reading.tps !== null && hasSeries(history || []) && <Sparkline points={history} className="spark--row" label={tc('telemetry.lastHourTps')} />}
-          </div>
-        )}
-        {columns.gpu && (
-          <div className="wk-row__gpu" data-testid="row-gpu">
-            <span className="wk-row__lab">GPU</span>
-            {reading.gpuPercent === null ? dash : <span>{Math.round(reading.gpuPercent)}%</span>}
-          </div>
-        )}
-        {columns.power && (
-          <div className="wk-row__power" data-testid="row-power">
-            <span className="wk-row__lab">{tc('telemetry.power')}</span>
-            {reading.watts === null ? dash : <span>{formatWholeOrDash(reading.watts)} W</span>}
-          </div>
-        )}
-      </div>
-    )
-  }
+  const status = ({ tone, word, reason, title }, extra) => (
+    <span className="wk-status" data-tone={tone} title={title || undefined} data-testid="row-status">
+      <span className="wk-status__word">{word}</span>
+      {extra || <span className="wk-status__reason">{reason || ' '}</span>}
+    </span>
+  )
 
   const nodeRow = node => {
-    const reading = readTelemetry(node, { down: isDown(node), now: telemetry?.now })
-    const state = nodeState(node)
     const down = isDown(node)
-    const why = reasons.get(node.id) || []
+    const agent = node.node_type === 'agent'
+    const telemetry = readTelemetry(node, { down, now })
+    const history = batch?.byNode.get(node.id)
+    // A worker that the answer leaves out has no point: it was read, and is empty.
+    const summary = batch === undefined ? undefined : summarizeHistory(history || null)
+    const lastSeen = Date.parse(node.last_heartbeat)
+    const of = (key, live) => readingOf({ key, live, summary, down, lastSeen, now })
+    const tps = of('tps', telemetry.tps)
+    const gpu = of('gpu', telemetry.gpuPercent)
+    const watts = of('watts', telemetry.watts)
+    const memory = memoryOf(node)
+    const percent = memory ? Math.round(memory.usagePercent) : null
     const models = modelsByNode ? modelsByNode.get(node.id) || [] : null
-    const sub = describe(node, models, t)
-    const active = activeId === node.id
+    const tag = evictionException(node, cluster)
+    const figure = (reading, format, unit) => (reading.value === null
+      ? { value: reading.state === 'loading' ? ' ' : NO_VALUE }
+      : { value: format(reading.value), unit })
+    const second = reading => (reading.state === 'unreported' || reading.value === null ? '' : stateText(reading, tc, { now }))
+    // A GPU that answers now says its temperature; an old value says its age.
+    const gpuSub = gpu.state === 'live' && telemetry.tempC !== null ? `${Math.round(telemetry.tempC)} °C` : second(gpu)
+
     return (
-      <li
-        key={node.id} className="wk-row" data-row data-entity={node.name}
-        data-selected={selectedIds.has(node.id) ? 'true' : undefined} data-active={active ? 'true' : undefined} data-down={down ? '' : undefined}
-      >
-        <input
-          className="dk-check wk-row__check" type="checkbox" aria-label={t('table.select', { name: node.name })}
-          checked={selectedIds.has(node.id)} onChange={event => setMany([node.id], event.target.checked)}
-        />
-        <button type="button" className="wk-row__main" aria-current={active ? 'true' : undefined} onClick={() => onInspect(node.id)}>
-          <b className="dk-mono wk-row__name">{node.name}</b>
-          <span className="wk-row__sub" title={sub}>{sub}</span>
-        </button>
-        <div className="wk-row__state">
-          <StatusChip tone={TONE[state.level]} dot title={t(`state.${state.key}`)}>{t(`state.${state.key}`)}</StatusChip>
-          {why.filter(reason => reason.startsWith('low')).map(reason => (
-            <StatusChip key={reason} tone="warn">{t(`attention.${reason}`)}</StatusChip>
-          ))}
-        </div>
-        {withTelemetry && teleCells(node, reading, telemetry.histories?.get(node.id))}
-        <div className="wk-row__conns"><ConnectionChips connections={nodeConnections(node)} label={tc('conn.of', { name: node.name })} /></div>
-        <div className="wk-row__evict">{node.node_type !== 'agent' && node.distributed_memory_eviction ? <><span className="wk-row__elab">{t('eviction.column')}</span><EvictionTag node={node} /></> : null}</div>
-        <div className="wk-row__use"><Usage node={node} down={down} t={t} /></div>
-        <div className="wk-row__seen" data-late={down ? '' : undefined}>
-          {nodeLifecycleAction(node.status) === 'approve'
-            ? (
-              <Button size="sm" aria-label={t('table.approve', { name: node.name })} disabled={busyId === node.id} onClick={() => onApprove(node.id)}>{t('actions.approve')}</Button>
-            )
-            : node.last_heartbeat ? timeAgo(node.last_heartbeat) : '—'}
-        </div>
-      </li>
+      <div key={node.id} className="wk-row" role="row" data-row data-entity={node.name} data-selected={selectedIds.has(node.id) ? 'true' : undefined} data-down={down ? '' : undefined}>
+        <span className="wk-c-check" role="cell">
+          <input className="dk-check" type="checkbox" aria-label={t('table.select', { name: node.name })} checked={selectedIds.has(node.id)} onChange={event => setMany([node.id], event.target.checked)} />
+        </span>
+        <span className="wk-c-name" role="cell">
+          <span className="wk-name">
+            <Link className="wk-row__main dk-mono" to={workerPath(node.id)}>{node.name}</Link>
+            {tag && <Tag icon={tag === 'keeps' ? 'lock' : 'swap'} title={t(`eviction.value.${tag === 'keeps' ? 'neverNode' : 'allowedNode'}`)} testId="row-eviction">{tc(`tag.${tag}`)}</Tag>}
+          </span>
+          <span className="wk-sub">{hardwareOf(node, t)}</span>
+        </span>
+        <span className="wk-c-status" role="cell">
+          {status(statusOf(node, reasons.get(node.id), t, { ageText: age, now }), nodeLifecycleAction(node.status) === 'approve'
+            ? <Button size="sm" className="wk-approve" aria-label={t('table.approve', { name: node.name })} disabled={busyId === node.id} onClick={() => onApprove(node.id)}>{t('actions.approve')}</Button>
+            : null)}
+        </span>
+        <span className="wk-c-models" role="cell" data-testid="row-models">
+          <Models agent={agent} models={models} count={node.model_count} t={t} />
+        </span>
+        <span className="wk-c-tps" role="cell" data-testid="row-tps">
+          <Figure
+            label={tc('telemetry.throughput')}
+            {...(agent ? { value: NO_VALUE } : figure(tps, formatRate, 'tok/s'))}
+            sub={agent || tps.state === 'unreported' ? '' : stateText(tps, tc, { now })}
+            dim={!agent && isDim(tps)} state={agent ? 'unreported' : tps.state}
+          />
+          <MiniBars history={agent ? null : history} max={scale} now={now} label={tc('telemetry.lastHourTpsOf', { name: node.name })} />
+        </span>
+        <span className="wk-c-gpu" role="cell" data-testid="row-gpu">
+          <Figure label="GPU" {...figure(gpu, v => String(Math.round(v)), '%')} sub={gpuSub} dim={isDim(gpu)} level={gpu.state === 'live' ? tempLevel(telemetry.tempC) : null} state={gpu.state} />
+        </span>
+        <span className="wk-c-mem" role="cell" data-testid="row-memory">
+          <Memory label={t('table.memoryShort')} memory={memory} percent={percent} dim={down} sub={down && node.last_heartbeat ? age(Date.parse(node.last_heartbeat)) : ''} t={t} />
+        </span>
+        <span className="wk-c-power" role="cell" data-testid="row-power">
+          <Figure label={tc('telemetry.power')} {...figure(watts, v => String(Math.round(v)), 'W')} sub={second(watts)} dim={isDim(watts)} state={watts.state} />
+        </span>
+      </div>
     )
   }
 
   const splitRow = row => {
     const worker = row._split
-    const state = row._splitState
-    const active = activeId === row.id
-    const sub = [
-      t(`split.engine.${worker.engine === 'mlx' ? 'mlx' : 'llama'}`),
-      worker.memory_bytes > 0 ? formatBytes(worker.memory_bytes) : null,
-      row.attached_to ? tc('roster.attachedTo', { node: row.attached_to }) : null,
-    ].filter(Boolean).join(' · ')
+    const offline = row._splitState.key === 'offline'
+    const engine = t(`split.engine.${worker.engine === 'mlx' ? 'mlx' : 'llama'}`)
     return (
-      <li
-        key={row.id} className="wk-row" data-row data-split data-entity={row.name} data-testid={`split-worker-${worker.id}`}
-        data-active={active ? 'true' : undefined} data-down={state.key === 'offline' ? '' : undefined}
-      >
-        <span className="wk-row__check" aria-hidden="true" />
-        <button type="button" className="wk-row__main" aria-current={active ? 'true' : undefined} onClick={() => onInspect(row.id)}>
-          <span className="wk-row__title">
-            <b className="dk-mono wk-row__name">{row.name}</b>
-            <StatusChip tone="accent" testId="split-mark">{tc('roster.splitMark')}</StatusChip>
+      <div key={row.id} className="wk-row" role="row" data-row data-split data-entity={row.name} data-testid={`split-worker-${worker.id}`} data-down={offline ? '' : undefined}>
+        <span className="wk-c-check" role="cell" />
+        <span className="wk-c-name" role="cell">
+          <span className="wk-name">
+            <Link className="wk-row__main dk-mono" to={splitPath(worker.id)}>{row.name}</Link>
+            <Tag tone="accent" testId="split-mark">{tc('tag.split')}</Tag>
           </span>
-          <span className="wk-row__sub" title={sub}>{sub}</span>
-        </button>
-        <div className="wk-row__state"><StatusChip tone={state.tone} dot>{t(`split.state.${state.key}`)}</StatusChip></div>
-        {withTelemetry && teleCells(row, readTelemetry(null), null)}
-        <div className="wk-row__conns"><ConnectionChips connections={splitConnections(worker)} label={tc('conn.of', { name: row.name })} /></div>
-        <div className="wk-row__evict" aria-hidden="true" />
-        <div className="wk-row__use">
-          <span className="wk-row__none">{worker.memory_bytes > 0 ? tc('roster.lends', { memory: formatBytes(worker.memory_bytes) }) : t('table.noReading')}</span>
-        </div>
-        <div className="wk-row__seen">—</div>
-      </li>
+          <span className="wk-sub">{[engine, worker.memory_bytes > 0 ? formatBytes(worker.memory_bytes) : null].filter(Boolean).join(' · ')}</span>
+        </span>
+        <span className="wk-c-status" role="cell">{status(splitStatusOf(worker, tc))}</span>
+        <span className="wk-c-models" role="cell" data-testid="row-models">
+          <span>{tc('roster.lendsTo')}</span>
+          <span className="wk-sub">{row.attached_to || t('split.thisServer')}</span>
+        </span>
+        <span className="wk-c-tps" role="cell" data-testid="row-tps"><Figure label={tc('telemetry.throughput')} value={NO_VALUE} /><MiniBars max={scale} now={now} label={tc('telemetry.lastHourTpsOf', { name: row.name })} /></span>
+        <span className="wk-c-gpu" role="cell" data-testid="row-gpu"><Figure label="GPU" value={NO_VALUE} /></span>
+        <span className="wk-c-mem" role="cell" data-testid="row-memory">
+          <Figure label={t('table.memoryShort')} value={worker.memory_bytes > 0 ? formatBytes(worker.memory_bytes) : NO_VALUE} dim={offline} />
+          <span className="dk-meter wk-meter" aria-hidden="true" />
+        </span>
+        <span className="wk-c-power" role="cell" data-testid="row-power"><Figure label={tc('telemetry.power')} value={NO_VALUE} /></span>
+      </div>
     )
   }
 
+  const head = (key, label) => <span className={`wk-c-${key}`} role="columnheader">{label}</span>
+
   return (
-    <div className="wk-list" data-testid="nodes-table" data-tele={withTelemetry ? '' : undefined} role="group" aria-label={t('table.caption')}>
-      <div className="wk-list__head">
-        <label>
-          <input
-            className="dk-check" type="checkbox" aria-label={t('table.selectPage')} title={t('table.selectPageTitle')}
-            checked={selectable.length > 0 && selectedVisible === selectable.length}
-            ref={input => { if (input) input.indeterminate = selectedVisible > 0 && selectedVisible < selectable.length }}
-            onChange={event => setMany(selectable, event.target.checked)}
-          />
-          <span className="wk-head__all">{t('row.selectAll')}</span>
-        </label>
-        <span className="wk-head__main">{tc('roster.worker')}</span>
-        <span className="wk-head__state">{tc('roster.state')}</span>
-        {withTelemetry && (
-          <span className="wk-head__tele">
-            {columns.tps && <span className="wk-head__rate">tok/s</span>}
-            {columns.gpu && <span className="wk-head__gpu">GPU</span>}
-            {columns.power && <span className="wk-head__power">{tc('telemetry.power')}</span>}
-          </span>
-        )}
-        <span className="wk-head__conns">{tc('roster.connections')}</span>
-        <span className="wk-head__evict">{t('eviction.column')}</span>
-        <span className="wk-head__use">{tc('roster.load')}</span>
-        <span className="wk-head__seen">{tc('roster.seen')}</span>
+    <div className="wk-list" data-testid="nodes-table" role="table" aria-label={t('table.caption')}>
+      <div className="wk-list__head" role="row">
+        <span className="wk-c-check" role="columnheader">
+          <label>
+            <input
+              className="dk-check" type="checkbox" aria-label={t('table.selectPage')} title={t('table.selectPageTitle')}
+              checked={selectable.length > 0 && selectedVisible === selectable.length}
+              ref={input => { if (input) input.indeterminate = selectedVisible > 0 && selectedVisible < selectable.length }}
+              onChange={event => setMany(selectable, event.target.checked)}
+            />
+            <span className="wk-head__all">{t('row.selectAll')}</span>
+          </label>
+        </span>
+        {head('name', tc('roster.worker'))}
+        {head('status', tc('roster.status'))}
+        {head('models', t('table.models'))}
+        {head('tps', tc('roster.throughput'))}
+        {head('gpu', 'GPU')}
+        {head('mem', t('table.memoryShort'))}
+        {head('power', tc('telemetry.power'))}
       </div>
       {rows.length === 0 && <p className="dk-empty-text wk-list__empty">{t('table.noMatch')}</p>}
       {groups.filter(group => group.nodes.length > 0).map(group => {
@@ -215,9 +187,9 @@ export default function WorkerRoster({
         const groupSelected = groupIds.filter(id => selectedIds.has(id)).length
         const attention = group.nodes.filter(node => reasons.has(node.id)).length
         return (
-          <section key={group.key} className="wk-group" aria-label={groupBy === 'none' ? undefined : group.label}>
+          <div key={group.key} className="wk-group" role="rowgroup" aria-label={groupBy === 'none' ? undefined : group.label}>
             {groupBy !== 'none' && (
-              <div className="wk-group__head">
+              <div className="wk-group__head" role="presentation">
                 <label>
                   <input
                     className="dk-check" type="checkbox" aria-label={t('table.selectGroup', { name: group.label })} disabled={groupIds.length === 0}
@@ -232,13 +204,43 @@ export default function WorkerRoster({
                   {attention > 0 && ` · ${t('row.groupAttention', { count: attention })}`}
                   {groupSelected > 0 && ` · ${t('row.groupSelected', { count: groupSelected })}`}
                 </span>
-                <span className="wk-group__rule" aria-hidden="true" />
               </div>
             )}
-            <ul className="wk-list__rows">{group.nodes.map(row => (isSplit(row) ? splitRow(row) : nodeRow(row)))}</ul>
-          </section>
+            {group.nodes.map(row => (isSplit(row) ? splitRow(row) : nodeRow(row)))}
+          </div>
         )
       })}
     </div>
+  )
+}
+
+// Two lines: the first model, then the second and how many more.
+function Models({ agent, models, count, t }) {
+  if (agent) return <span className="wk-sub">{t('map.agent')}</span>
+  if (!models) return <span className="wk-sub">{count > 0 ? t('row.modelCount', { count }) : ' '}</span>
+  if (models.length === 0) return <span className="wk-sub">{t('row.idle')}</span>
+  return (
+    <>
+      <span className="wk-model" title={models[0]}>{models[0]}</span>
+      <span className="wk-model wk-model--more" title={models.slice(1).join(', ') || undefined}>
+        <span>{models[1] || ' '}</span>{models.length > 2 && <b>+{models.length - 2}</b>}
+      </span>
+    </>
+  )
+}
+
+// Used of total, with a meter that is there with or without a reading.
+function Memory({ label, memory, percent, dim, sub, t }) {
+  const level = percent >= 90 ? ' dk-meter-seg--error' : percent >= 75 ? ' dk-meter-seg--warn' : ''
+  return (
+    <>
+      <Figure label={label} value={memory ? `${gb(memory.used)} / ${gb(memory.total)}` : NO_VALUE} unit={memory ? 'GB' : null} sub={sub} dim={dim} />
+      <span
+        className="dk-meter wk-meter" data-dim={dim || undefined}
+        {...(memory ? { role: 'img', 'aria-label': t('table.memoryAria', { used: formatBytes(memory.used), total: formatBytes(memory.total), percent }) } : { 'aria-hidden': true })}
+      >
+        {memory && <span className={`dk-meter-seg${level}`} style={cssVars({ '--dk-w': `${percent}%` })} />}
+      </span>
+    </>
   )
 }

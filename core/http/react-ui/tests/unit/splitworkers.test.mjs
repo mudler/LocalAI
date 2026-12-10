@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   arrivedSince, backendNodes, cutLimits, defaultSplitServer, limitsRelay, nodeChoices, pathOf, relayOf, slowAction, splitCommand,
-  stateOf, summarize, topCallout, unattached,
+  stateOf, summarize, topCallout, unattached, noticeSignature, readDismissed,
 } from '../../src/components/swarm/splitWorkersModel.js'
 
 const worker = (extra = {}) => ({ id: 'w', state: 'online', path: { kind: 'direct' }, allow_slow_path: false, ...extra })
@@ -125,4 +125,12 @@ test('split workers: the group shows one callout, the most important of those th
   assert.equal(topCallout({ offline: true, refused: true }), 'refused')
   assert.equal(topCallout({ cut: true, limited: true, slow: true }), 'limited')
   assert.equal(topCallout({ noServer: true, refused: true, slow: true }), 'noServer')
+})
+
+test('a dismissed notice is named by its kind and subjects', () => {
+  assert.equal(noticeSignature('slow', ['b', 'a', 'b']), 'slow:a,b')
+  assert.notEqual(noticeSignature('slow', ['a']), noticeSignature('slow', ['a', 'c']))
+  assert.deepEqual(readDismissed('["slow:a", 3]'), ['slow:a'])
+  assert.deepEqual(readDismissed(null), [])
+  assert.deepEqual(readDismissed('{'), [])
 })

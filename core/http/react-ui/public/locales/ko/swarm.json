@@ -123,7 +123,8 @@
       "refused": "릴레이: 거부됨",
       "pending": "릴레이: 대기 중",
       "notNeeded": "릴레이: 필요 없음"
-    }
+    },
+    "dismiss": "닫기"
   },
   "nodes": {
     "retry": "다시 시도",
@@ -133,9 +134,7 @@
     "run": {}
   },
   "inspector": {
-    "peer": "피어 ID",
-    "leaving": "아직 남은 모델",
-    "drainDeadline": "드레인 기한"
+    "peer": "피어 ID"
   },
   "splitServer": {
     "label": "분할 서버",
@@ -226,7 +225,11 @@
   "detail": {
     "vramBudgetOf": "예산, {{detected}} 감지됨",
     "drainingLeaving": "아직 남은 모델: {{count}}개. {{time}}에 남아 있는 것은 제거됩니다.",
-    "drainingEmpty": "남은 것이 없습니다. 이제 워커를 중지해도 됩니다."
+    "drainingEmpty": "남은 것이 없습니다. 이제 워커를 중지해도 됩니다.",
+    "tab": {
+      "settings": "설정"
+    },
+    "back": "모든 워커"
   },
   "leave": {
     "reloadDrain": "이 노드가 계속 제공하는 동안 조건에 맞는 다른 정상 노드에 로드된 뒤 이 노드를 떠납니다. 규칙이 없고 유휴 상태이면(고정되지 않았고 최근에 사용되지 않음) 대신 제거됩니다. 여기서는 여유 메모리를 비교하지 않습니다.",
@@ -295,5 +298,16 @@
       "never_other": "{{count}}개는 하지 않음",
       "review": "노드별로 검토"
     }
+  },
+  "attention": {
+    "connection": "연결 문제",
+    "connectionFilter": "연결 문제"
+  },
+  "table": {
+    "memoryShort": "메모리"
+  },
+  "row": {
+    "modelCount_one": "모델 {{count}}개",
+    "modelCount_other": "모델 {{count}}개"
   }
 }

@@ -103,7 +103,8 @@
       "model-split": "pemisahan model"
     },
     "reason": "Perlu perhatian karena",
-    "anyReason": "Alasan apa pun"
+    "anyReason": "Alasan apa pun",
+    "more": "Tindakan lain"
   },
   "pill": {
     "frontends_one": "{{count}} frontend",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "Worker",
-    "state": "Status",
-    "connections": "Koneksi",
-    "load": "Beban",
-    "seen": "Terakhir terlihat",
     "splitMark": "Pemisahan model",
     "splitGroup": "Worker pemisahan model",
-    "attachedTo": "terhubung ke {{node}}",
-    "lends": "meminjamkan {{memory}}"
+    "status": "Status",
+    "throughput": "Throughput · 1 jam",
+    "lendsTo": "meminjamkan memori ke"
   },
   "conn": {
     "label": "Koneksi",
@@ -165,8 +163,6 @@
     "limitedHint": "Relay membatasi data atau waktu koneksi ini. File model tidak melewati relay."
   },
   "inspector": {
-    "kicker": "Worker",
-    "splitKicker": "Worker pemisahan model",
     "connections": "Koneksi",
     "noConnections": "Worker ini belum melaporkan koneksi.",
     "weight": "Bobot {{weight}}",
@@ -323,25 +319,81 @@
   "telemetry": {
     "label": "Pembacaan langsung",
     "throughput": "Throughput",
-    "powerDraw": "Konsumsi daya GPU",
     "power": "Daya GPU",
-    "generated": "dihasilkan",
     "ownReading": "Pembacaan dari worker itu sendiri",
     "ownReadingHost": "Pembacaan dari mesin ini sendiri",
-    "prompt": "Prompt {{value}} tok/s",
-    "firstToken": "token pertama p50 {{value}} dtk",
     "wattsPerTps": "{{value}} W per tok/s",
-    "energy": "{{value}} Wh per 1k token, turunan",
-    "reporting": "{{reporting}} dari {{total}} melaporkan",
-    "lastHour": "Satu jam terakhir",
     "lastHourTps": "Token yang dihasilkan per detik",
-    "graphAltTps": "Satu jam terakhir token yang dihasilkan per detik, dari {{min}} hingga {{max}}",
-    "graphAltPower": "Satu jam terakhir daya GPU dalam watt, dari {{min}} hingga {{max}}",
-    "graphAltGpu": "Satu jam terakhir pemakaian GPU dalam persen, dari {{min}} hingga {{max}}",
-    "windows": "Laju: 10 dtk terakhir · token pertama: 5 mnt terakhir",
     "generatedWindow": "dihasilkan, 10 dtk terakhir",
     "hot": "Panas",
     "nearlyFull": "Hampir penuh",
-    "notReported": "Tidak dilaporkan"
+    "lastHourTpsOf": "Token per detik {{name}}, satu jam terakhir",
+    "fromMachines": "dari {{reporting}} dari {{total}} mesin",
+    "median": "median, 5 mnt terakhir",
+    "p95": "p95 {{value}} dtk · 5 mnt terakhir"
+  },
+  "age": {
+    "underMinute": "<1 mnt lalu",
+    "minutes": "{{n}} mnt lalu",
+    "hours": "{{n}} jam lalu",
+    "now": "sekarang"
+  },
+  "reading": {
+    "offline": "offline",
+    "quiet": "tidak ada dalam 1 jam",
+    "unreported": "tidak dilaporkan",
+    "idle": "menganggur, diukur {{age}}",
+    "idleWord": "menganggur",
+    "noneInFive": "tidak ada dalam 5 mnt",
+    "noneNow": "tidak ada yang dibuat",
+    "working": "bekerja",
+    "rateWhenDone": "laju setelah selesai",
+    "used": "dipakai {{age}}"
+  },
+  "status": {
+    "seen": "terlihat {{age}}",
+    "pending": "Menunggu",
+    "needsApproval": "perlu persetujuan",
+    "replicasLeft_one": "tersisa {{count}} replika",
+    "replicasLeft_other": "tersisa {{count}} replika",
+    "degraded": "Terganggu",
+    "retrying": "{{connection}} mencoba lagi",
+    "down": "{{connection}} terputus",
+    "split": {
+      "online": "Sehat",
+      "offline": "Offline",
+      "slow": "Lambat",
+      "notUsed": "Tidak dipakai",
+      "refused": "Ditolak",
+      "throughRelay": "lewat relay",
+      "publicRelay": "relay publik",
+      "nodeOffline": "node offline"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "{{count}} inti",
+    "cores_other": "{{count}} inti"
+  },
+  "tag": {
+    "keeps": "menyimpan",
+    "unloads": "melepas",
+    "split": "split"
+  },
+  "chart": {
+    "hourAgo": "60 mnt lalu",
+    "noReading": "tidak ada data",
+    "alt": "{{name}}, satu jam terakhir, dari {{min}} hingga {{max}}",
+    "altEmpty": "{{name}}, tidak ada data satu jam terakhir",
+    "vram": "VRAM",
+    "ram": "RAM"
+  },
+  "figure": {
+    "firstToken": "Token pertama",
+    "prompt": "Prompt",
+    "energy": "Energi per 1k token",
+    "of": "dari {{total}}",
+    "loaded": "Model dimuat"
   }
 }

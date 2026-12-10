@@ -72,8 +72,10 @@ with the same `--join` link uses the saved pairing, even after the link
 expired. The server knows the worker by this identity: if you delete the
 directory, the worker must pair again with a new invite.
 
-Workers that are in use show on the **Nodes** page under **Model-split
-workers**, with the engine, the path to the worker and the memory it adds.
+Workers that are in use show on a single server in **This machine** under
+**Model-split workers**, with the engine, the path to the worker and the memory
+it adds. In a cluster each one is a row of the **Workers** page, tagged
+**split**, and opens a page of its own.
 
 ## Use the workers
 
@@ -132,7 +134,8 @@ at the next connection.
 
 ## Revoke a worker
 
-Choose **Revoke** next to the worker on the **Nodes** page, or revoke its device
+Choose **Revoke** next to the worker in **This machine**, or on the page of the
+worker in a cluster, or revoke its device
 under **Cluster**, **Sharing**. The connection closes at once and the worker leaves
 the list that llama.cpp or MLX reads. A model that is loaded with the worker
 fails until you load it again. To join again, the worker needs a new invite.
@@ -204,9 +207,9 @@ One of these makes it one:
 
 - The operator of the node starts it with `--split-server`
   (`LOCALAI_SPLIT_SERVER=true`). The node sends the flag when it registers.
-- An administrator turns it on: on the **Nodes** page, select the node and
-  choose **Make split server**, or use **Set up a split server** under
-  **Model-split workers**. The dialog says what changes on the node and needs a
+- An administrator turns it on: on the **Workers** page, open the node and
+  choose **Make split server** in its **Settings** tab, or use **Set up a split
+  server** in the menu beside **Add worker**. The dialog says what changes on the node and needs a
   confirm click. The same change is `PUT /api/nodes/{id}/split-server` with
   `{"split_server": true}`, and the assistant tool `set_node_split_server`.
 
@@ -240,8 +243,8 @@ error that names the declare action. Nothing changes on the node.
 ### Attach a worker
 
 Attach a worker when you make its invite (step 3 of [Add a worker](#add-a-worker)),
-or later in the **Attached to** column of **Model-split workers** on the
-**Nodes** page. The list offers split servers only. When exactly one split
+or later on the page of the model-split worker (open its row on the
+**Workers** page), under **Attached to**. The list offers split servers only. When exactly one split
 server is online, a new worker goes there by default, also when the invite
 names no node; with two or more, choose one; with none, the page says so and
 offers **Set up a split server**. A worker that is attached to the frontend is
@@ -310,7 +313,7 @@ A node starts its host again, with the same identity, when that list changes.
 The paired devices come first on a relay. When the list does not fit in what
 the relay allows one admin (`--max-peers-per-admin`), nodes are left out in the
 order of their peer IDs, so every frontend leaves out the same ones. The
-**Model-split workers** group shows the relay state of the node of each worker:
+page of each worker shows the relay state of its node:
 
 | State | Meaning |
 |---|---|

@@ -93,17 +93,11 @@ test.describe('Swarm nodes: the roster', () => {
     await expect(page.getByTestId('nodes-table')).toBeVisible({ timeout: 15_000 })
     await expect(rows(page)).toHaveCount(3)
     await expect(rowOf(page, 'atlas')).toContainText('Healthy')
-    await expect(rowOf(page, 'borealis')).toContainText('Waiting for approval')
+    await expect(rowOf(page, 'borealis')).toContainText('Pending')
     await expect(rowOf(page, 'legacy')).toContainText('Offline')
 
-    // A row opens the inspector; the full page is one link from there.
-    await rowOf(page, 'borealis').getByRole('button', { name: /^borealis/ }).click()
-    const inspector = page.getByTestId('node-inspector')
-    await expect(inspector).toContainText('borealis')
-    await rowOf(page, 'atlas').getByRole('button', { name: /^atlas/ }).click()
-    await expect(inspector).toContainText('v3.9.0')
-    await expect(rowOf(page, 'atlas')).toHaveAttribute('data-active', 'true')
-    await inspector.getByRole('link', { name: 'Open full page' }).click()
+    // The whole row is the link of the node.
+    await rowOf(page, 'atlas').getByTestId('row-gpu').click({ force: true })
     await expect(page).toHaveURL(/\/app\/nodes\/n1$/)
   })
 
@@ -135,7 +129,7 @@ test.describe('Swarm nodes: the roster', () => {
   })
 
   test('says a low reading in the row and never flags a node that does not report', async ({ page }) => {
-    await mockNodes(page)
+    await mockNodes(page, baseNodes.map(node => (node.id === 'n2' ? { ...node, status: 'healthy' } : node)))
     await page.goto('/app/nodes')
     await expect(rowOf(page, 'borealis')).toContainText('Low GPU memory', { timeout: 15_000 })
     await expect(rowOf(page, 'atlas')).not.toContainText('Low')
@@ -195,7 +189,7 @@ test.describe('Swarm nodes: the roster', () => {
     }])
     await page.goto('/app/nodes')
     const row = rowOf(page, 'incomplete-capacity')
-    await expect(row.getByText('No reading')).toHaveCount(1, { timeout: 15_000 })
+    await expect(row.getByTestId('row-memory')).toContainText('–', { timeout: 15_000 })
     await expect(row).not.toContainText('Low')
   })
 
@@ -225,42 +219,6 @@ test.describe('Swarm nodes: the roster', () => {
 
     const selectPage = page.getByRole('checkbox', { name: 'Select page' })
     await expect.poll(() => selectPage.evaluate(input => input.indeterminate)).toBe(true)
-  })
-})
-
-test.describe('Swarm nodes: the inspector', () => {
-  test('shows the node in the inspector and drains it after a confirmation', async ({ page }) => {
-    await mockNodes(page, [baseNodes[0]])
-    const drains = []
-    await page.route('**/api/nodes/n1/drain', route => {
-      drains.push(route.request().method())
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
-    })
-    await page.goto('/app/nodes')
-    const inspector = page.getByTestId('node-inspector')
-    await expect(inspector).toContainText('atlas', { timeout: 15_000 })
-    await expect(inspector).toContainText('60%')
-    await inspector.getByRole('button', { name: /^Drain/ }).click()
-    await page.getByRole('button', { name: 'Drain node' }).click()
-    await expect.poll(() => drains).toEqual(['POST'])
-    await expect(page.getByText('Node set to draining')).toBeVisible()
-  })
-
-  test('removes a node from the inspector only after a confirmation', async ({ page }) => {
-    await mockNodes(page, [baseNodes[0]])
-    const deletes = []
-    await page.route('**/api/nodes/n1', route => {
-      if (route.request().method() !== 'DELETE') return route.fallback()
-      deletes.push('DELETE')
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
-    })
-    await page.goto('/app/nodes')
-    await page.getByTestId('node-inspector').getByRole('button', { name: /^Remove/ }).click()
-    await page.getByRole('button', { name: 'Cancel' }).click()
-    expect(deletes).toEqual([])
-    await page.getByTestId('node-inspector').getByRole('button', { name: /^Remove/ }).click()
-    await page.getByRole('button', { name: 'Remove node' }).click()
-    await expect.poll(() => deletes).toEqual(['DELETE'])
   })
 })
 
@@ -450,10 +408,8 @@ test.describe('Swarm nodes: first run, errors and a phone', () => {
     const box = await approve.boundingBox()
     expect(box.x + box.width).toBeLessThanOrEqual(390)
     await expect(page.getByRole('link', { name: 'Add worker' })).toBeVisible()
-    // The inspector is a sheet here, opened by a row.
-    await expect(page.getByTestId('node-inspector')).toHaveCount(0)
-    await rowOf(page, 'atlas').getByRole('button', { name: /^atlas/ }).click()
-    await expect(page.getByTestId('node-sheet').getByTestId('node-inspector')).toContainText('atlas')
+    await rowOf(page, 'atlas').getByRole('link', { name: 'atlas' }).click()
+    await expect(page).toHaveURL(/\/app\/nodes\/n1$/)
   })
 })
 
