@@ -298,6 +298,13 @@ definitions:
       name:
         example: Researcher
         type: string
+      runsAtOnce:
+        description: |-
+          RunsAtOnce is the limit of runs of the agent at once that its owner set
+          on the agent, omitted when it has none. The add-on setup shows it and
+          links to the agent, where it is changed.
+        example: 2
+        type: integer
     type: object
   addons.DelegationBindingOption:
     properties:
@@ -550,6 +557,13 @@ definitions:
         items:
           $ref: '#/definitions/addons.DelegationKeyView'
         type: array
+      serverRunsAtOnce:
+        description: |-
+          ServerRunsAtOnce is the most agent runs the server allows at once, for
+          the line "The server allows N" beside an agent that has no limit of its
+          own. Omitted when the host does not tell it.
+        example: 32
+        type: integer
       severalAgents:
         description: |-
           SeveralAgents says that the add-on may be given more than one agent:
@@ -2755,14 +2769,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
+    - drafting
     - command-line
     - tensor-placement
-    - drafting
     type: string
     x-enum-varnames:
+    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
-    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -10181,6 +10195,14 @@ definitions:
           checks it on every tool call that takes a resource, on top of what you
           may use yourself, and the resource list and the selection of a chat show
           the agent nothing outside it.
+      runs_at_once:
+        description: |-
+          RunsAtOnce is how many runs of this agent may go at the same time,
+          whatever starts them: a chat, a trigger or an add-on. A further run
+          waits its turn. Absent: no limit of its own (the server's limit
+          chats_agent_runs_at_once still holds).
+        example: 2
+        type: integer
       sandbox_profile:
         description: |-
           SandboxProfile is the sandbox profile of the agent's unattended runs and
@@ -10188,6 +10210,13 @@ definitions:
           them). Empty: the administrator's default. A profile the Sandbox does
           not have, or that you may not use, runs the default or base.
         type: string
+      server_runs_at_once:
+        description: |-
+          ServerRunsAtOnce is the most agent runs the server allows at once. Read
+          only: the editor shows it beside Runs at once. The server sets it when
+          it writes an agent of its owner; a write ignores it.
+        example: 32
+        type: integer
       skills:
         items:
           type: string
@@ -10753,6 +10782,37 @@ definitions:
         description: Name replaces the template's name.
         type: string
     type: object
+  schema.ChatsAgentWait:
+    properties:
+      agent_id:
+        type: string
+      agent_name:
+        type: string
+      going:
+        description: |-
+          Going of Limit runs hold a place now. Scope is "agent" when the limit is
+          the agent's own and "server" when it is the server's.
+        type: integer
+      limit:
+        type: integer
+      place:
+        description: Place is 1 for the next run to start. Zero when TimedOut.
+        type: integer
+      scope:
+        enum:
+        - agent
+        - server
+        type: string
+      since:
+        type: string
+      timed_out:
+        description: |-
+          TimedOut says the run waited longer than TimeoutSeconds and was given
+          up: it holds no place and does not start. Its message is kept.
+        type: boolean
+      timeout_seconds:
+        type: integer
+    type: object
   schema.ChatsAgentWrite:
     properties:
       addons:
@@ -10881,6 +10941,13 @@ definitions:
           stored list; an empty object clears it. Each mode is read or write (400
           otherwise). An export file never carries it and an import drops it, a
           resource ID belongs to one server.
+      runs_at_once:
+        description: |-
+          RunsAtOnce is the limit of runs at once (see ChatsAgent). A write
+          without it keeps the stored limit; 0 removes the limit; a number from 1
+          to the server limit chats_agent_runs_at_once sets it (400 above it).
+        example: 2
+        type: integer
       sandbox_profile:
         description: |-
           SandboxProfile is the sandbox profile of the agent (see ChatsAgent).
@@ -13290,6 +13357,12 @@ definitions:
         type: string
       updated:
         type: string
+      waiting:
+        allOf:
+        - $ref: '#/definitions/schema.ChatsAgentWait'
+        description: |-
+          Waiting is set while the chat waits for a free run of its agent (see
+          ChatsAgentWait); POST /api/chats/{id}/stop-waiting takes it out of the line.
       will_resume:
         description: |-
           WillResume is true while the chat is at an interrupted turn that the
@@ -15926,6 +15999,12 @@ definitions:
         type: string
       started:
         type: boolean
+      waiting:
+        description: |-
+          Waiting is true when the chat's agent runs as many runs at once as it
+          may: the message is kept under PendingID and the chat waits in line for
+          a free place (see ChatsConversationDetail.Waiting). It starts by itself.
+        type: boolean
     type: object
   schema.ChatsSender:
     properties:
@@ -17160,6 +17239,13 @@ definitions:
       tokens:
         description: Tokens is what the run's model requests used, when it is known.
         type: integer
+      waiting:
+        allOf:
+        - $ref: '#/definitions/schema.ChatsAgentWait'
+        description: |-
+          Waiting is set while the run waits for a free run of the trigger's agent
+          (see ChatsAgentWait). A run that waited too long ends as failed with the
+          reason.
     type: object
   schema.ChatsTriggerRunList:
     properties:
@@ -28952,6 +29038,32 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: Stop the running turn.
+      tags:
+      - chats
+  /api/chats/{id}/stop-waiting:
+    post:
+      description: When the chat's agent runs as many runs at once as it may, a message
+        waits in line (waiting in GET /api/chats/{id}). This takes the chat out of
+        the line. Its messages stay as waiting messages, as after a stop; POST /api/chats/{id}/send-now
+        puts them in line again. Nothing happens for a chat that is not in line.
+      parameters:
+      - description: conversation id
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: stopped
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "404":
+          description: No such conversation, or it is another user's
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Stop waiting for a free run of the agent.
       tags:
       - chats
   /api/chats/{id}/tools:

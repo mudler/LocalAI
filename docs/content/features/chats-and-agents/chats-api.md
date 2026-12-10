@@ -196,6 +196,11 @@ curl -X POST .../api/chats/3f1c.../stop       # end the running turn
 curl -X POST .../api/chats/3f1c.../send-now   # start a turn from the waiting messages
 ```
 
+When the chat's agent already has as many runs going as it may (see
+[Runs at once]({{% relref "/features/chats-and-agents/chats-agents#runs-at-once" %}})), a send answers
+`waiting: true` and the chat waits in line. `GET /api/chats/{id}` then has a
+`waiting` object, and `POST .../stop-waiting` leaves the line.
+
 ## Talk to a chat (Live)
 
 Live lets you talk to an open chat with your voice. You speak, the chat

@@ -17082,6 +17082,41 @@
                 }
             }
         },
+        "/api/chats/{id}/stop-waiting": {
+            "post": {
+                "description": "When the chat's agent runs as many runs at once as it may, a message waits in line (waiting in GET /api/chats/{id}). This takes the chat out of the line. Its messages stay as waiting messages, as after a stop; POST /api/chats/{id}/send-now puts them in line again. Nothing happens for a chat that is not in line.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Stop waiting for a free run of the agent.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "stopped",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/{id}/tools": {
             "get": {
                 "description": "The groups of built-in tools (shell, web, files, media, collections, subagents, triggers, memory, saved_agents and history; a group the server does not offer is absent, and shell is listed even when nothing can run commands, not usable with the reason), add-ons, the MCP servers of the chat's model and your MCP connectors, each with the chat's switch and whether it can be used now (with the reason when not). deferred is true on a group whose tools the chat loads on demand behind tool_search, tool_describe and tool_call (the localai_client and localai_admin groups, see the setting chats_tool_search). A chat with a saved agent lists only what the agent grants. memory says whether memory works in the chat and, when it does not, the level that turned it off (code, blocked_by) and where to turn it on (fix). fallbacks lists the built-in tools (bash, web_search, web_fetch) that an installed add-on replaces but that no add-on serves in this chat now, with the add-on and whether the built-in serves instead. tool_cap is present only when the server's limit on add-on tools (64 per chat) left tools out: it gives the limit, how many tools are offered, the total your add-ons declare, how many were cut and the add-ons that lost tools (id, title, cut). Switching add-ons off in one chat does not bring the cut tools back; stop or disable the add-ons you do not use.",
@@ -27997,6 +28032,11 @@
                 "name": {
                     "type": "string",
                     "example": "Researcher"
+                },
+                "runsAtOnce": {
+                    "description": "RunsAtOnce is the limit of runs of the agent at once that its owner set\non the agent, omitted when it has none. The add-on setup shows it and\nlinks to the agent, where it is changed.",
+                    "type": "integer",
+                    "example": 2
                 }
             }
         },
@@ -28258,6 +28298,11 @@
                     "items": {
                         "$ref": "#/definitions/addons.DelegationKeyView"
                     }
+                },
+                "serverRunsAtOnce": {
+                    "description": "ServerRunsAtOnce is the most agent runs the server allows at once, for\nthe line \"The server allows N\" beside an agent that has no limit of its\nown. Omitted when the host does not tell it.",
+                    "type": "integer",
+                    "example": 32
                 },
                 "severalAgents": {
                     "description": "SeveralAgents says that the add-on may be given more than one agent:\nit declares feature level 24.",
@@ -30841,14 +30886,14 @@
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
+                "drafting",
                 "command-line",
-                "tensor-placement",
-                "drafting"
+                "tensor-placement"
             ],
             "x-enum-varnames": [
+                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement",
-                "CapabilityDrafting"
+                "CapabilityTensorPlacement"
             ]
         },
         "enginesettings.Choice": {
@@ -40470,9 +40515,19 @@
                         }
                     ]
                 },
+                "runs_at_once": {
+                    "description": "RunsAtOnce is how many runs of this agent may go at the same time,\nwhatever starts them: a chat, a trigger or an add-on. A further run\nwaits its turn. Absent: no limit of its own (the server's limit\nchats_agent_runs_at_once still holds).",
+                    "type": "integer",
+                    "example": 2
+                },
                 "sandbox_profile": {
                     "description": "SandboxProfile is the sandbox profile of the agent's unattended runs and\nthe starting profile of its chats (GET /api/chats/sandbox-profiles lists\nthem). Empty: the administrator's default. A profile the Sandbox does\nnot have, or that you may not use, runs the default or base.",
                     "type": "string"
+                },
+                "server_runs_at_once": {
+                    "description": "ServerRunsAtOnce is the most agent runs the server allows at once. Read\nonly: the editor shows it beside Runs at once. The server sets it when\nit writes an agent of its owner; a write ignores it.",
+                    "type": "integer",
+                    "example": 32
                 },
                 "skills": {
                     "type": "array",
@@ -41189,6 +41244,45 @@
                 }
             }
         },
+        "schema.ChatsAgentWait": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "agent_name": {
+                    "type": "string"
+                },
+                "going": {
+                    "description": "Going of Limit runs hold a place now. Scope is \"agent\" when the limit is\nthe agent's own and \"server\" when it is the server's.",
+                    "type": "integer"
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "place": {
+                    "description": "Place is 1 for the next run to start. Zero when TimedOut.",
+                    "type": "integer"
+                },
+                "scope": {
+                    "type": "string",
+                    "enum": [
+                        "agent",
+                        "server"
+                    ]
+                },
+                "since": {
+                    "type": "string"
+                },
+                "timed_out": {
+                    "description": "TimedOut says the run waited longer than TimeoutSeconds and was given\nup: it holds no place and does not start. Its message is kept.",
+                    "type": "boolean"
+                },
+                "timeout_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
         "schema.ChatsAgentWrite": {
             "type": "object",
             "properties": {
@@ -41320,6 +41414,11 @@
                             "$ref": "#/definitions/resourcesets.Sets"
                         }
                     ]
+                },
+                "runs_at_once": {
+                    "description": "RunsAtOnce is the limit of runs at once (see ChatsAgent). A write\nwithout it keeps the stored limit; 0 removes the limit; a number from 1\nto the server limit chats_agent_runs_at_once sets it (400 above it).",
+                    "type": "integer",
+                    "example": 2
                 },
                 "sandbox_profile": {
                     "description": "SandboxProfile is the sandbox profile of the agent (see ChatsAgent).\nA profile ID, or empty for the default; a value that is not a profile ID\nis 400.",
@@ -44161,6 +44260,14 @@
                 },
                 "updated": {
                     "type": "string"
+                },
+                "waiting": {
+                    "description": "Waiting is set while the chat waits for a free run of its agent (see\nChatsAgentWait); POST /api/chats/{id}/stop-waiting takes it out of the line.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsAgentWait"
+                        }
+                    ]
                 },
                 "will_resume": {
                     "description": "WillResume is true while the chat is at an interrupted turn that the\nserver resumes by itself (LOCALAI_CHATS_AUTO_RESUME): a client waits and\ndoes not resume it too. ResumeAttempts counts the tries made so far.",
@@ -47600,6 +47707,10 @@
                 },
                 "started": {
                     "type": "boolean"
+                },
+                "waiting": {
+                    "description": "Waiting is true when the chat's agent runs as many runs at once as it\nmay: the message is kept under PendingID and the chat waits in line for\na free place (see ChatsConversationDetail.Waiting). It starts by itself.",
+                    "type": "boolean"
                 }
             }
         },
@@ -49188,6 +49299,14 @@
                 "tokens": {
                     "description": "Tokens is what the run's model requests used, when it is known.",
                     "type": "integer"
+                },
+                "waiting": {
+                    "description": "Waiting is set while the run waits for a free run of the trigger's agent\n(see ChatsAgentWait). A run that waited too long ends as failed with the\nreason.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsAgentWait"
+                        }
+                    ]
                 }
             }
         },
