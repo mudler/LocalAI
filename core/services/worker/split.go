@@ -375,7 +375,7 @@ func (c *Config) splitHost(ctx context.Context, gate *p2pnet.Allowlist, relays [
 	return p2pnet.New(ctx, p2pnet.Config{
 		IdentityPath:   c.identityPath(),
 		ListenAddrs:    c.P2PListen,
-		PublicDHT:      true,
+		PublicDHT:      !c.P2PNoPublicDHT,
 		BootstrapPeers: boot,
 		StaticRelays:   relays,
 		MDNS:           true,

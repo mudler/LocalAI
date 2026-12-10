@@ -170,6 +170,20 @@ var _ = Describe("The flags of the frontend of a worker", func() {
 			DeferCleanup(j.Close)
 		})
 
+		It("uses the public DHT by default, and not with --p2p-no-public-dht", func() {
+			Expect(writeJoinRecord(recPath, &joinRecord{ServerPeer: server.ID().String(), Invite: inviteHash(old)})).To(Succeed())
+			on, err := joinP2P(context.Background(), &Config{Join: old.String(), P2PIdentity: filepath.Join(dir, "id.key"), P2PBootstrap: bootstrapAt(server)})
+			Expect(err).ToNot(HaveOccurred())
+			DeferCleanup(on.Close)
+			Expect(usesPublicDHT(on.host)).To(BeTrue())
+			Expect(on.Close()).To(Succeed())
+
+			off, err := joinP2P(context.Background(), &Config{Join: old.String(), P2PIdentity: filepath.Join(dir, "id.key"), P2PNoPublicDHT: true})
+			Expect(err).ToNot(HaveOccurred())
+			DeferCleanup(off.Close)
+			Expect(usesPublicDHT(off.host)).To(BeFalse())
+		})
+
 		It("keeps using a record that has no invite hash", func() {
 			Expect(writeJoinRecord(recPath, &joinRecord{ServerPeer: server.ID().String()})).To(Succeed())
 			fresh := *old

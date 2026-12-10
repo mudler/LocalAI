@@ -218,7 +218,9 @@ the database, so every frontend sees the same value.
 When a node becomes a split server:
 
 - It starts a P2P host for its model-split workers and opens its ports. This
-  happens within one heartbeat interval, without a restart.
+  happens within one heartbeat interval, without a restart. The host uses the
+  public DHT to find public relays for hole punching, unless the node runs
+  with `--p2p-no-public-dht` (`LOCALAI_P2P_NO_PUBLIC_DHT=true`).
 - The frontends admit it on the gated relays that you run (see
   [Relays for the nodes](#relays-for-the-nodes)).
 - The workers attached to it are used from the **next** llama.cpp or MLX model

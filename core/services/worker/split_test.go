@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/libp2p/go-libp2p/core/peer"
+	"github.com/libp2p/go-libp2p/p2p/net/swarm"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -68,6 +70,28 @@ func splitTestHost(gate *p2pnet.Allowlist) *p2pnet.Host {
 	Expect(err).ToNot(HaveOccurred())
 	DeferCleanup(h.Close)
 	return h
+}
+
+// usesPublicDHT says whether h looks peers up in the public DHT. It asks h
+// to connect to a peer it has no address for: without the DHT the dial fails
+// at once for lack of addresses, with it the DHT looks for the peer first.
+func usesPublicDHT(h *p2pnet.Host) bool {
+	GinkgoHelper()
+	unknown, err := peer.Decode("12D3KooWQYhTNQdmr3ArTeUHRYzFg94BKyTkoWBDWez9kSCVe2Xo")
+	Expect(err).ToNot(HaveOccurred())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err = h.Libp2p().Connect(ctx, peer.AddrInfo{ID: unknown})
+	Expect(err).To(HaveOccurred(), "nothing knows an address of the peer")
+	return !errors.Is(err, swarm.ErrNoAddresses)
+}
+
+// bootstrapAt is a --p2p-bootstrap value that names h, so that a host with
+// the public DHT on bootstraps from it rather than from the public peers.
+func bootstrapAt(h *p2pnet.Host) []string {
+	GinkgoHelper()
+	Expect(h.Addrs()).ToNot(BeEmpty())
+	return []string{h.Addrs()[0].String()}
 }
 
 // rpcEcho answers every connection with "rpc:" and what it read.
@@ -216,5 +240,26 @@ var _ = Describe("Model-split workers attached to a backend node", func() {
 		d, _ := node.devices(context.Background())
 		Expect(d[0].Engine).To(Equal(p2psplit.EngineMLX))
 		Expect(d[0].AllowSlowPath).To(BeTrue())
+	})
+})
+
+var _ = Describe("The P2P host of a split server", func() {
+	start := func(c *Config) *p2pnet.Host {
+		GinkgoHelper()
+		c.P2PIdentity = filepath.Join(GinkgoT().TempDir(), "identity.key")
+		c.P2PListen = []string{"/ip4/127.0.0.1/tcp/0"}
+		h, err := c.splitHost(context.Background(), p2pnet.NewAllowlist(), nil)
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(h.Close)
+		return h
+	}
+
+	It("uses the public DHT by default", func() {
+		boot := splitTestHost(p2pnet.NewAllowlist())
+		Expect(usesPublicDHT(start(&Config{P2PBootstrap: bootstrapAt(boot)}))).To(BeTrue())
+	})
+
+	It("does not use the public DHT with --p2p-no-public-dht", func() {
+		Expect(usesPublicDHT(start(&Config{P2PNoPublicDHT: true}))).To(BeFalse())
 	})
 })
