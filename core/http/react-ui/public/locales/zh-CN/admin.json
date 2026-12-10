@@ -471,5 +471,213 @@
   "apiKeys": {
     "title": "API 密钥",
     "subtitle": "供调用本服务器的程序使用的个人密钥。"
+  },
+  "storage": {
+    "group": {
+      "label": "存储",
+      "hint": "磁盘上有什么，以及超过限制时删除什么"
+    },
+    "fields": {
+      "modelsEnabled": {
+        "label": "删除未使用的模型",
+        "desc": "超过限制时，删除最久未使用的模型。已加载、已固定和正在下载的模型永远不会被删除。"
+      },
+      "modelsMaxSize": {
+        "label": "模型最大占用",
+        "desc": "模型最多可占用的空间，例如 200GB 或 500GiB。留空表示不限制。"
+      },
+      "modelsMinFree": {
+        "label": "模型磁盘保留的可用空间",
+        "desc": "模型磁盘上要保留的可用空间：百分比或容量。留空为默认值 10%。0 表示关闭。"
+      },
+      "modelsTtl": {
+        "label": "删除超过以下时间未使用的模型",
+        "desc": "例如 30d。留空表示模型永不过期。最小值为 1h。"
+      },
+      "outputsEnabled": {
+        "label": "删除旧的生成文件",
+        "desc": "语音、图片、视频和 3D 文件。删除的文件无法恢复，其链接返回 404。最近 10 分钟内修改过的文件会保留。"
+      },
+      "outputsTtl": {
+        "label": "生成文件在以下时间后删除",
+        "desc": "应长于您最耗时的生成任务。留空为默认值 7d。0 表示关闭，最小值为 1h。"
+      },
+      "outputsMaxSize": {
+        "label": "生成文件最大占用",
+        "desc": "留空表示不限制。所有用户共享这部分空间。"
+      },
+      "outputsMinFree": {
+        "label": "生成文件磁盘保留的可用空间",
+        "desc": "百分比或容量。留空表示不设下限。"
+      },
+      "interval": {
+        "label": "存储限制检查间隔",
+        "desc": "限制的检查频率。至少 10s。"
+      }
+    },
+    "placeholder": {
+      "noLimit": "不限制",
+      "never": "从不",
+      "noFloor": "无下限"
+    },
+    "conversion": "按本页的计算方式，{{typed}} 即 {{shown}}。",
+    "checkOk": "{{label}}：{{value}} 有效。",
+    "errors": {
+      "size": "请填写容量（如 200GB、500GiB）或字节数。",
+      "percent": "百分比必须在 0% 到 100% 之间。",
+      "minFree": "请填写百分比（如 10%）或容量（如 50GB）。",
+      "ttl": "请填写时长，如 7d、36h 或 90m。",
+      "ttlShort": "最小值为 1h。填写 0 可关闭。",
+      "interval": "请填写时长，如 30s、10m 或 1h。",
+      "intervalShort": "最短间隔为 10s。"
+    },
+    "pendingNote": "“预览”和“立即回收”使用已应用的限制。",
+    "preview": "预览",
+    "reclaimNow": "立即回收",
+    "reclaimOff": "请先开启该类别并应用",
+    "retry": "重试",
+    "size": "大小",
+    "lastUsed": "上次使用",
+    "loadError": "无法读取存储状态。",
+    "category": {
+      "models": "模型",
+      "outputs": "生成文件",
+      "staging": "暂存文件"
+    },
+    "state": {
+      "off": "关闭",
+      "on": "开启",
+      "over": "超出限制",
+      "unavailable": "不可用",
+      "unreadable": "读取错误"
+    },
+    "readError": {
+      "models": "无法读取模型。",
+      "outputs": "无法读取生成文件。"
+    },
+    "unavailable": {
+      "models": "此服务器不回收模型。原因见服务器日志。",
+      "outputs": "此服务器不回收生成文件。当 --generated-content-path 与其他目录重叠时会出现这种情况，服务器日志会指出是哪个目录。"
+    },
+    "facts": {
+      "models_one": "{{n}} 个模型",
+      "models_other": "{{n}} 个模型",
+      "outputs_one": "{{n}} 个文件",
+      "outputs_other": "{{n}} 个文件",
+      "protected_one": "{{n}} 个受保护",
+      "protected_other": "{{n}} 个受保护",
+      "disk": "共 {{total}}，可用 {{free}}",
+      "off": "关闭时不删除任何内容",
+      "limit": "限制 {{limit}}",
+      "noLimit": "无大小限制",
+      "floor": "保留 {{floor}}",
+      "ttl_models": "{{span}} 未使用的模型会被删除",
+      "ttl_outputs": "超过 {{span}} 的文件会被删除"
+    },
+    "bar": {
+      "label": "{{name}}：占用 {{total}} 磁盘中的 {{used}}",
+      "legend": "横条表示磁盘（{{total}}），标记为大小限制。"
+    },
+    "off": {
+      "title": "回收已关闭。不会删除任何内容。",
+      "body": "开启类别之前，可先通过预览查看哪些内容会被删除。没有使用记录的模型从安装时间算起，请固定需要保留的模型。",
+      "bodyDistributed": "开启类别之前，可先通过预览查看哪些内容会被删除。"
+    },
+    "frontendOnly": {
+      "title": "这些设置仅适用于当前前端。",
+      "body": "每个前端只回收自己的磁盘。"
+    },
+    "distributedModels": {
+      "title": "分布式模式下，回收不会删除此服务器上的模型。",
+      "body": "在此删除模型也会从各 worker 上移除。每个 worker 限制自己的副本。请在“模型”页面手动删除模型。"
+    },
+    "workers": {
+      "open": "Worker",
+      "title": "Worker 上的暂存文件",
+      "state": "在各 worker 上设置",
+      "body": "这些文件位于 worker 磁盘上，本页无法修改其限制。Worker 在启动时读取命令行参数或环境变量，修改后需要重启。",
+      "models": "Worker 默认会回收自己的模型副本。如需关闭，请在启动 worker 时加上"
+    },
+    "noStaging": "暂存文件只存在于分布式 worker 上，此处无需设置。",
+    "events": {
+      "title": "最近删除",
+      "when": "时间",
+      "item": "项目",
+      "reason": "原因",
+      "hint": "本服务器启动以来的最近 100 次删除。"
+    },
+    "reason": {
+      "ttl": "超过 {{span}}",
+      "size_cap": "超过大小限制",
+      "free_space": "可用空间不足"
+    },
+    "reasonShort": {
+      "ttl": "已过期",
+      "size_cap": "大小限制",
+      "free_space": "可用空间不足"
+    },
+    "dialog": {
+      "title": {
+        "models": "将被删除的内容：模型",
+        "outputs": "将被删除的内容：生成文件"
+      },
+      "desc": {
+        "models": "最久未使用的排在最前。确认之前不会删除任何内容。",
+        "outputs": "最旧的排在最前。删除的文件无法恢复。"
+      },
+      "itemAndReason": "项目与原因",
+      "listed": "服务器仅列出 {{total}} 项中的前 {{shown}} 项。合计包含全部。",
+      "protected_one": "{{n}} 项受保护，不会处理",
+      "protected_other": "{{n}} 项受保护，不会处理",
+      "skipped_one": "跳过 {{n}} 项",
+      "skipped_other": "跳过 {{n}} 项",
+      "frees": "释放",
+      "modelsAfter": "回收后模型占用",
+      "files": "文件",
+      "freeAfter": "回收后可用空间",
+      "of": "{{part}} / {{whole}}",
+      "short": {
+        "title": "无法满足限制",
+        "desc": "现在执行不会删除任何内容。",
+        "body": "即使删除所有未受保护的内容，仍差 {{short}}。",
+        "hint_models": "请取消固定或停止某个模型，或修改限制。",
+        "hint_outputs": "请修改限制或稍后再试：最近的文件受保护。",
+        "max_size": "即使删除所有未受保护的内容，仍超出 {{limit}} 大小限制 {{short}}。",
+        "min_free": "即使删除所有未受保护的内容，距需保留的 {{limit}} 可用空间仍差 {{short}}。",
+        "disk_total": "请求的空间超过了整个磁盘（{{limit}}）。"
+      },
+      "done": {
+        "title": "回收完成",
+        "freed": "已释放 {{size}}。",
+        "button": "完成",
+        "deleted_models_one": "已删除 {{n}} 个模型。",
+        "deleted_models_other": "已删除 {{n}} 个模型。",
+        "deleted_outputs_one": "已删除 {{n}} 个文件。",
+        "deleted_outputs_other": "已删除 {{n}} 个文件。",
+        "skipped_one": "{{n}} 项开始被使用，已跳过。",
+        "skipped_other": "{{n}} 项开始被使用，已跳过。",
+        "failed": "部分删除失败。"
+      },
+      "close": "关闭",
+      "cancel": "取消",
+      "changeLimits": "修改限制",
+      "switchOn": "前往设置开启",
+      "delete_models_one": "删除 {{n}} 个模型",
+      "delete_models_other": "删除 {{n}} 个模型",
+      "delete_outputs_one": "删除 {{n}} 个文件",
+      "delete_outputs_other": "删除 {{n}} 个文件",
+      "disabledError": "该类别的回收现已关闭。未删除任何内容。",
+      "missingError": "此服务器不回收该类别。",
+      "error": "无法完成回收计划。",
+      "offNote": {
+        "models": "模型回收已关闭。此预览使用当前限制；关闭时不会删除任何内容。",
+        "outputs": "生成文件回收已关闭。此预览使用当前限制；关闭时不会删除任何内容。"
+      },
+      "nothing": "无需删除：所有限制均已满足。",
+      "recheck": {
+        "models": "执行时会再次检查。已开始使用的模型会跳过。",
+        "outputs": "执行时会再次检查。最近 10 分钟内修改的文件会保留。"
+      }
+    }
   }
 }

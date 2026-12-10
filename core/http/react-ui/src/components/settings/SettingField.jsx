@@ -40,7 +40,7 @@ function coerceInt(field, text) {
   return field.max !== undefined ? Math.min(field.max, n) : n
 }
 
-function Control({ field, settings, onChange, id, labelId, disabled, assets }) {
+function Control({ field, settings, onChange, id, labelId, disabled, assets, errorId }) {
   const value = getValue(field, settings)
   const set = (v) => onChange(setValue(field, settings, v))
 
@@ -72,6 +72,7 @@ function Control({ field, settings, onChange, id, labelId, disabled, assets }) {
         <input
           id={id} className="dk-input dk-input--mono st-short" value={value} placeholder={field.placeholder}
           disabled={disabled} spellCheck={false} autoComplete="off"
+          aria-invalid={errorId ? true : undefined} aria-describedby={errorId}
           onChange={(e) => set(e.target.value)}
         />
       )
@@ -153,8 +154,9 @@ function Control({ field, settings, onChange, id, labelId, disabled, assets }) {
     default:
       return (
         <input
-          id={id} className={`dk-input${field.key === 'vram_budget' ? ' dk-input--mono' : ''} st-text`} value={value}
-          placeholder={field.placeholder} disabled={disabled} autoComplete={field.sensitive ? 'off' : undefined}
+          id={id} className={`dk-input${field.mono || field.key === 'vram_budget' ? ' dk-input--mono' : ''} ${field.mono ? 'st-short' : 'st-text'}`} value={value}
+          placeholder={field.placeholder} disabled={disabled} autoComplete={field.sensitive || field.mono ? 'off' : undefined}
+          aria-invalid={errorId ? true : undefined} aria-describedby={errorId} spellCheck={field.mono ? false : undefined}
           onChange={(e) => set(e.target.value)}
         />
       )
@@ -171,7 +173,7 @@ const MODEL_CAPABILITY = {
 // One setting: its name and words on the left, its control on the right, and
 // under the words what is worth knowing (where it was, its key, when it
 // applies, whether it differs from the default and how to put that back).
-export default function SettingField({ field, settings, onChange, assets, showWhere, pending, showKey = true }) {
+export default function SettingField({ field, settings, onChange, assets, showWhere, pending, error, showKey = true }) {
   const id = `st-${field.key.replace(/[^a-z0-9_]/gi, '-')}`
   const labelId = `${id}-label`
   const needsOn = !field.needs || !!getValue(FIELD_BY_KEY[field.needs], settings)
@@ -179,7 +181,9 @@ export default function SettingField({ field, settings, onChange, assets, showWh
   const disabled = !needsOn || !needsValue
   const changed = isChanged(field, settings)
   const wide = field.kind === 'json' || field.kind === 'lines' || field.kind === 'hosts'
-  const where = groupOf(field.group)?.label
+  const where = field.where || groupOf(field.group)?.label
+  const extra = field.extra ? field.extra(settings) : null
+  const errorId = error ? `${id}-error` : undefined
   const was = OLD_SECTIONS[field.was]
 
   return (
@@ -192,7 +196,8 @@ export default function SettingField({ field, settings, onChange, assets, showWh
           {changed && <span className="st-tag" data-tone="changed">Changed</span>}
         </div>
         <p className="st-row__desc">{field.desc}</p>
-        {field.extra && <p className="st-row__desc st-row__extra" data-testid={`st-extra-${field.key}`}>{field.extra(settings)}</p>}
+        {extra && <p className="st-row__desc st-row__extra" data-testid={`st-extra-${field.key}`}>{extra}</p>}
+        {error && <p className="st-row__error" id={errorId} role="alert">{error}</p>}
         <div className="st-row__meta">
           {showWhere && <span className="st-where">{where}{was && was !== where ? <> · was {was}</> : null}</span>}
           {showKey && !field.asset && <code className="st-key">{field.key}</code>}
@@ -209,7 +214,7 @@ export default function SettingField({ field, settings, onChange, assets, showWh
         </div>
       </div>
       <div className="st-row__control" data-kind={field.kind}>
-        <Control field={field} settings={settings} onChange={onChange} id={id} labelId={labelId} disabled={disabled} assets={assets} />
+        <Control field={field} settings={settings} onChange={onChange} id={id} labelId={labelId} disabled={disabled} assets={assets} errorId={errorId} />
       </div>
     </div>
   )

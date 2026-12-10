@@ -471,5 +471,213 @@
   "apiKeys": {
     "title": "API anahtarları",
     "subtitle": "Bu sunucuyu çağıran programlar için kendi anahtarların."
+  },
+  "storage": {
+    "group": {
+      "label": "Depolama",
+      "hint": "Diskte ne var ve bir sınır aşıldığında ne silinir"
+    },
+    "fields": {
+      "modelsEnabled": {
+        "label": "Kullanılmayan modelleri sil",
+        "desc": "Bir sınır aşıldığında en uzun süredir kullanılmayan modelleri siler. Yüklü, sabitlenmiş ve indirilmekte olan modeller asla silinmez."
+      },
+      "modelsMaxSize": {
+        "label": "Modellerin en büyük boyutu",
+        "desc": "Modellerin kullanabileceği en fazla alan, örneğin 200GB veya 500GiB. Boş bırakılırsa sınır yoktur."
+      },
+      "modelsMinFree": {
+        "label": "Modeller için korunacak boş alan",
+        "desc": "Model diskinde korunacak boş alan: yüzde veya miktar. Boş bırakılırsa varsayılan %10 uygulanır. 0 kapatır."
+      },
+      "modelsTtl": {
+        "label": "Şu süredir kullanılmayan modelleri sil",
+        "desc": "Örneğin 30d. Boş bırakılırsa modellerin süresi dolmaz. En küçük değer 1h."
+      },
+      "outputsEnabled": {
+        "label": "Eski üretilen dosyaları sil",
+        "desc": "Konuşma sesi, görseller, video ve 3D dosyaları. Silinen dosya geri gelmez: adresi 404 döndürür. Son 10 dakikada değişen dosyalar korunur."
+      },
+      "outputsTtl": {
+        "label": "Üretilen dosyaları şu süre sonra sil",
+        "desc": "En uzun üretiminizden daha uzun ayarlayın. Boş bırakılırsa varsayılan 7d uygulanır. 0 kapatır, en küçük değer 1h."
+      },
+      "outputsMaxSize": {
+        "label": "Üretilen dosyaların en büyük boyutu",
+        "desc": "Boş bırakılırsa sınır yoktur. Bu alanı tüm kullanıcılar paylaşır."
+      },
+      "outputsMinFree": {
+        "label": "Üretilen dosyalar için korunacak boş alan",
+        "desc": "Yüzde veya miktar. Boş bırakılırsa alt sınır yoktur."
+      },
+      "interval": {
+        "label": "Depolama sınırlarını şu aralıkla denetle",
+        "desc": "Sınırların ne sıklıkta denetlendiği. En az 10s."
+      }
+    },
+    "placeholder": {
+      "noLimit": "Sınır yok",
+      "never": "Hiçbir zaman",
+      "noFloor": "Alt sınır yok"
+    },
+    "conversion": "{{typed}}, bu sayfanın hesabıyla {{shown}} eder.",
+    "checkOk": "{{label}}: {{value}} geçerli.",
+    "errors": {
+      "size": "200GB, 500GiB gibi bir miktar veya bayt sayısı kullanın.",
+      "percent": "Yüzde 0 ile 100 arasında olmalı.",
+      "minFree": "10% gibi bir yüzde veya 50GB gibi bir miktar kullanın.",
+      "ttl": "7d, 36h veya 90m gibi bir süre kullanın.",
+      "ttlShort": "En küçük değer 1h. Kapatmak için 0 yazın.",
+      "interval": "30s, 10m veya 1h gibi bir süre kullanın.",
+      "intervalShort": "En kısa aralık 10s."
+    },
+    "pendingNote": "Önizleme ve Şimdi temizle, uygulanmış sınırları kullanır.",
+    "preview": "Önizle",
+    "reclaimNow": "Şimdi temizle",
+    "reclaimOff": "Önce kategoriyi açıp uygulayın",
+    "retry": "Yeniden dene",
+    "size": "Boyut",
+    "lastUsed": "Son kullanım",
+    "loadError": "Depolama durumu okunamadı.",
+    "category": {
+      "models": "Modeller",
+      "outputs": "Üretilen dosyalar",
+      "staging": "Aktarılan dosyalar"
+    },
+    "state": {
+      "off": "Kapalı",
+      "on": "Açık",
+      "over": "Sınır aşıldı",
+      "unavailable": "Kullanılamıyor",
+      "unreadable": "Okuma hatası"
+    },
+    "readError": {
+      "models": "Modeller okunamadı.",
+      "outputs": "Üretilen dosyalar okunamadı."
+    },
+    "unavailable": {
+      "models": "Bu sunucu model alanını temizlemiyor. Nedeni sunucu günlüğünde.",
+      "outputs": "Bu sunucu üretilen dosyaları temizlemiyor. --generated-content-path başka bir dizinle çakışınca olur; hangisi olduğu sunucu günlüğünde."
+    },
+    "facts": {
+      "models_one": "{{n}} modelde",
+      "models_other": "{{n}} modelde",
+      "outputs_one": "{{n}} dosyada",
+      "outputs_other": "{{n}} dosyada",
+      "protected_one": "{{n}} korumalı",
+      "protected_other": "{{n}} korumalı",
+      "disk": "{{total}} alanın {{free}} kadarı boş",
+      "off": "kapalıyken hiçbir şey silinmez",
+      "limit": "sınır {{limit}}",
+      "noLimit": "boyut sınırı yok",
+      "floor": "{{floor}} boş tutulur",
+      "ttl_models": "{{span}} kullanılmayan modeller silinir",
+      "ttl_outputs": "{{span}} süresinden eski dosyalar silinir"
+    },
+    "bar": {
+      "label": "{{name}}: {{total}} diskin {{used}} kadarı kullanılıyor",
+      "legend": "Çubuk diski ({{total}}), işaret boyut sınırını gösterir."
+    },
+    "off": {
+      "title": "Temizleme kapalı. Hiçbir şey silinmez.",
+      "body": "Önizleme, bir kategoriyi açmadan önce nelerin gideceğini gösterir. Kullanım geçmişi olmayan model kurulum zamanından sayılır; saklamanız gerekenleri sabitleyin.",
+      "bodyDistributed": "Önizleme, bir kategoriyi açmadan önce nelerin gideceğini gösterir."
+    },
+    "frontendOnly": {
+      "title": "Bu ayarlar yalnızca bu ön yüz için geçerlidir.",
+      "body": "Her ön yüz kendi diskini temizler."
+    },
+    "distributedModels": {
+      "title": "Dağıtık modda bu sunucudaki modeller silinmez.",
+      "body": "Burada bir modeli silmek onu worker’lardan da kaldırır. Her worker kendi kopyalarını sınırlar. Modelleri Modeller sayfasından elle silin."
+    },
+    "workers": {
+      "open": "Worker’lar",
+      "title": "Worker’lardaki aktarılan dosyalar",
+      "state": "Her worker’da ayarlanır",
+      "body": "Bu dosyalar worker diskindedir ve bu sayfa sınırlarını değiştiremez. Worker, bayrakları veya ortam değişkenlerini başlarken okur; değişiklik yeniden başlatma gerektirir.",
+      "models": "Worker’lar kendi model kopyalarını varsayılan olarak temizler. Kapatmak için worker’ı şununla başlatın:"
+    },
+    "noStaging": "Aktarılan dosyalar yalnızca dağıtık worker’larda bulunur; burada ayarlanacak bir şey yok.",
+    "events": {
+      "title": "Son silinenler",
+      "when": "Zaman",
+      "item": "Öğe",
+      "reason": "Neden",
+      "hint": "Bu sunucuda başlatıldığından beri yapılan son 100 silme."
+    },
+    "reason": {
+      "ttl": "{{span}} süresinden eski",
+      "size_cap": "Boyut sınırı aşıldı",
+      "free_space": "Boş alan az"
+    },
+    "reasonShort": {
+      "ttl": "Süresi doldu",
+      "size_cap": "Boyut sınırı",
+      "free_space": "Boş alan az"
+    },
+    "dialog": {
+      "title": {
+        "models": "Neler silinecek: modeller",
+        "outputs": "Neler silinecek: üretilen dosyalar"
+      },
+      "desc": {
+        "models": "En uzun süredir kullanılmayanlar önce. Onaylamadan hiçbir şey silinmez.",
+        "outputs": "En eskiler önce. Silinen dosya geri getirilemez."
+      },
+      "itemAndReason": "Öğe ve neden",
+      "listed": "Sunucu {{total}} öğeden ilk {{shown}} tanesini listeler. Toplamlar hepsini kapsar.",
+      "protected_one": "{{n}} korumalı, dokunulmaz",
+      "protected_other": "{{n}} korumalı, dokunulmaz",
+      "skipped_one": "{{n}} atlandı",
+      "skipped_other": "{{n}} atlandı",
+      "frees": "Açılacak alan",
+      "modelsAfter": "Sonrasında modeller",
+      "files": "Dosyalar",
+      "freeAfter": "Sonrasında boş disk",
+      "of": "{{part}} / {{whole}}",
+      "short": {
+        "title": "Sınır karşılanamıyor",
+        "desc": "Şimdi çalıştırılırsa hiçbir şey silinmez.",
+        "body": "Korumasız her şey silinse de {{short}} eksik kalır.",
+        "hint_models": "Bir modelin sabitlemesini kaldırın veya durdurun ya da sınırları değiştirin.",
+        "hint_outputs": "Sınırları değiştirin veya sonra yeniden deneyin: yeni dosyalar korunur.",
+        "max_size": "Korumasız her şey silinse de {{limit}} boyut sınırının {{short}} üzerinde kalınır.",
+        "min_free": "Korumasız her şey silinse de boş tutulacak {{limit}} için {{short}} eksik kalır.",
+        "disk_total": "İstenen alan tüm diskten ({{limit}}) büyük."
+      },
+      "done": {
+        "title": "Temizleme bitti",
+        "freed": "{{size}} açıldı.",
+        "button": "Tamam",
+        "deleted_models_one": "{{n}} model silindi.",
+        "deleted_models_other": "{{n}} model silindi.",
+        "deleted_outputs_one": "{{n}} dosya silindi.",
+        "deleted_outputs_other": "{{n}} dosya silindi.",
+        "skipped_one": "{{n}} kullanıma girdiği için atlandı.",
+        "skipped_other": "{{n}} kullanıma girdiği için atlandı.",
+        "failed": "Bazı silmeler başarısız oldu."
+      },
+      "close": "Kapat",
+      "cancel": "Vazgeç",
+      "changeLimits": "Sınırları değiştir",
+      "switchOn": "Ayarlarda aç",
+      "delete_models_one": "{{n}} modeli sil",
+      "delete_models_other": "{{n}} modeli sil",
+      "delete_outputs_one": "{{n}} dosyayı sil",
+      "delete_outputs_other": "{{n}} dosyayı sil",
+      "disabledError": "Bu kategorinin temizlenmesi artık kapalı. Hiçbir şey silinmedi.",
+      "missingError": "Bu sunucu bu kategoriyi temizlemiyor.",
+      "error": "Temizleme planı tamamlanamadı.",
+      "offNote": {
+        "models": "Model temizleme kapalı. Önizleme geçerli sınırları kullanır; kapalıyken hiçbir şey silinmez.",
+        "outputs": "Üretilen dosyaların temizliği kapalı. Önizleme geçerli sınırları kullanır; kapalıyken hiçbir şey silinmez."
+      },
+      "nothing": "Silinecek bir şey yok: tüm sınırlar karşılanıyor.",
+      "recheck": {
+        "models": "Çalıştırırken yeniden denetlenir. Kullanıma giren model atlanır.",
+        "outputs": "Çalıştırırken yeniden denetlenir. Son 10 dakikada değişen dosyalar korunur."
+      }
+    }
   }
 }

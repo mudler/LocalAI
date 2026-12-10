@@ -58,6 +58,8 @@ export const API_CONFIG = {
 
     // Settings
     settings: '/api/settings',
+    storage: '/api/storage',
+    storageReclaim: '/api/storage/reclaim',
 
     // Disk prompt cache
     promptCache: '/api/prompt-cache',

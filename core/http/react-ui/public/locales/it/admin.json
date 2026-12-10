@@ -572,5 +572,213 @@
   "apiKeys": {
     "title": "Chiavi API",
     "subtitle": "Le tue chiavi per i programmi che chiamano questo server."
+  },
+  "storage": {
+    "group": {
+      "label": "Archiviazione",
+      "hint": "Cosa c’è su disco e cosa viene eliminato quando si supera un limite"
+    },
+    "fields": {
+      "modelsEnabled": {
+        "label": "Elimina i modelli inutilizzati",
+        "desc": "Quando si supera un limite, elimina i modelli usati meno di recente. I modelli caricati, fissati o in download non vengono mai eliminati."
+      },
+      "modelsMaxSize": {
+        "label": "Dimensione massima dei modelli",
+        "desc": "Lo spazio massimo che i modelli possono usare, per esempio 200GB o 500GiB. Vuoto significa nessun limite."
+      },
+      "modelsMinFree": {
+        "label": "Spazio libero da mantenere per i modelli",
+        "desc": "Spazio libero da mantenere sul disco dei modelli: una percentuale o una quantità. Vuoto è il predefinito, 10%. 0 lo disattiva."
+      },
+      "modelsTtl": {
+        "label": "Elimina i modelli inutilizzati da",
+        "desc": "Per esempio 30d. Vuoto significa che i modelli non scadono mai. Il valore minimo è 1h."
+      },
+      "outputsEnabled": {
+        "label": "Elimina i vecchi file generati",
+        "desc": "Audio, immagini, video e file 3D. Un file eliminato è perso: il suo URL risponde 404. I file modificati negli ultimi 10 minuti vengono conservati."
+      },
+      "outputsTtl": {
+        "label": "Elimina i file generati dopo",
+        "desc": "Impostalo più lungo della tua generazione più lunga. Vuoto è il predefinito, 7d. 0 lo disattiva e il valore minimo è 1h."
+      },
+      "outputsMaxSize": {
+        "label": "Dimensione massima dei file generati",
+        "desc": "Vuoto significa nessun limite. Tutti gli utenti condividono questo spazio."
+      },
+      "outputsMinFree": {
+        "label": "Spazio libero da mantenere per i file generati",
+        "desc": "Una percentuale o una quantità. Vuoto significa nessuna soglia."
+      },
+      "interval": {
+        "label": "Controlla i limiti di archiviazione ogni",
+        "desc": "Ogni quanto vengono controllati i limiti. Almeno 10s."
+      }
+    },
+    "placeholder": {
+      "noLimit": "Nessun limite",
+      "never": "Mai",
+      "noFloor": "Nessuna soglia"
+    },
+    "conversion": "{{typed}} corrisponde a {{shown}} nel conteggio di questa pagina.",
+    "checkOk": "{{label}}: {{value}} è valido.",
+    "errors": {
+      "size": "Usa una quantità come 200GB, 500GiB o un numero di byte.",
+      "percent": "Una percentuale deve essere tra 0% e 100%.",
+      "minFree": "Usa una percentuale come 10% o una quantità come 50GB.",
+      "ttl": "Usa una durata come 7d, 36h o 90m.",
+      "ttlShort": "Il valore minimo è 1h. Scrivi 0 per disattivarlo.",
+      "interval": "Usa una durata come 30s, 10m o 1h.",
+      "intervalShort": "L’intervallo minimo è 10s."
+    },
+    "pendingNote": "Anteprima ed Elimina ora usano i limiti già applicati.",
+    "preview": "Anteprima",
+    "reclaimNow": "Libera ora",
+    "reclaimOff": "Prima attiva la categoria e applica",
+    "retry": "Riprova",
+    "size": "Dimensione",
+    "lastUsed": "Ultimo uso",
+    "loadError": "Impossibile leggere lo stato dell’archiviazione.",
+    "category": {
+      "models": "Modelli",
+      "outputs": "File generati",
+      "staging": "File in staging"
+    },
+    "state": {
+      "off": "Disattivata",
+      "on": "Attiva",
+      "over": "Oltre il limite",
+      "unavailable": "Non disponibile",
+      "unreadable": "Errore di lettura"
+    },
+    "readError": {
+      "models": "Impossibile leggere i modelli.",
+      "outputs": "Impossibile leggere i file generati."
+    },
+    "unavailable": {
+      "models": "Questo server non libera spazio dai modelli. Il motivo è nel log del server.",
+      "outputs": "Questo server non elimina i file generati. Succede quando --generated-content-path si sovrappone a un’altra cartella; il log del server dice quale."
+    },
+    "facts": {
+      "models_one": "in {{n}} modello",
+      "models_other": "in {{n}} modelli",
+      "outputs_one": "in {{n}} file",
+      "outputs_other": "in {{n}} file",
+      "protected_one": "{{n}} protetto",
+      "protected_other": "{{n}} protetti",
+      "disk": "{{free}} liberi su {{total}}",
+      "off": "finché è disattivata non si elimina nulla",
+      "limit": "limite {{limit}}",
+      "noLimit": "nessun limite di dimensione",
+      "floor": "mantiene liberi {{floor}}",
+      "ttl_models": "i modelli inutilizzati da {{span}} vengono eliminati",
+      "ttl_outputs": "i file più vecchi di {{span}} vengono eliminati"
+    },
+    "bar": {
+      "label": "{{name}}: {{used}} usati su un disco da {{total}}",
+      "legend": "La barra è il disco ({{total}}). Il segno è il limite di dimensione."
+    },
+    "off": {
+      "title": "La liberazione dello spazio è disattivata. Nulla viene eliminato.",
+      "body": "L’anteprima mostra cosa verrebbe eliminato prima di attivare una categoria. Un modello senza cronologia d’uso conta dalla data di installazione, quindi fissa quelli da conservare.",
+      "bodyDistributed": "L’anteprima mostra cosa verrebbe eliminato prima di attivare una categoria."
+    },
+    "frontendOnly": {
+      "title": "Queste impostazioni valgono solo per questo frontend.",
+      "body": "Ogni frontend libera il proprio disco."
+    },
+    "distributedModels": {
+      "title": "In modalità distribuita la liberazione dello spazio non elimina modelli su questo server.",
+      "body": "Eliminare un modello qui lo rimuove anche dai worker. Ogni worker limita le proprie copie. Elimina i modelli a mano dalla pagina Modelli."
+    },
+    "workers": {
+      "open": "Worker",
+      "title": "File in staging sui worker",
+      "state": "Da impostare su ogni worker",
+      "body": "Questi file sono sul disco del worker e questa pagina non può cambiarne i limiti. Un worker legge flag o variabili d’ambiente all’avvio, quindi una modifica richiede un riavvio.",
+      "models": "Per impostazione predefinita i worker eliminano le proprie copie dei modelli quando serve spazio. Per disattivarlo, avvia il worker con"
+    },
+    "noStaging": "I file in staging esistono solo sui worker distribuiti, quindi qui non c’è nulla da impostare.",
+    "events": {
+      "title": "Eliminati di recente",
+      "when": "Quando",
+      "item": "Elemento",
+      "reason": "Motivo",
+      "hint": "Le ultime 100 eliminazioni su questo server dall’avvio."
+    },
+    "reason": {
+      "ttl": "Più vecchio di {{span}}",
+      "size_cap": "Oltre il limite di dimensione",
+      "free_space": "Poco spazio libero"
+    },
+    "reasonShort": {
+      "ttl": "Scaduto",
+      "size_cap": "Limite di dimensione",
+      "free_space": "Poco spazio libero"
+    },
+    "dialog": {
+      "title": {
+        "models": "Cosa verrebbe eliminato: modelli",
+        "outputs": "Cosa verrebbe eliminato: file generati"
+      },
+      "desc": {
+        "models": "Prima i meno usati di recente. Nulla viene eliminato finché non confermi.",
+        "outputs": "Prima i più vecchi. Un file eliminato è perso per sempre."
+      },
+      "itemAndReason": "Elemento e motivo",
+      "listed": "Il server elenca i primi {{shown}} di {{total}}. I totali li comprendono tutti.",
+      "protected_one": "{{n}} protetto, non toccato",
+      "protected_other": "{{n}} protetti, non toccati",
+      "skipped_one": "{{n}} saltato",
+      "skipped_other": "{{n}} saltati",
+      "frees": "Libera",
+      "modelsAfter": "Modelli dopo",
+      "files": "File",
+      "freeAfter": "Disco libero dopo",
+      "of": "{{part}} su {{whole}}",
+      "short": {
+        "title": "Impossibile rispettare il limite",
+        "desc": "Un’esecuzione ora non eliminerebbe nulla.",
+        "body": "Anche eliminando tutto ciò che non è protetto mancherebbero {{short}}.",
+        "hint_models": "Sblocca o arresta un modello, oppure cambia i limiti.",
+        "hint_outputs": "Cambia i limiti o riprova più tardi: i file recenti sono protetti.",
+        "max_size": "Anche eliminando tutto ciò che non è protetto, si resterebbe {{short}} oltre il limite di {{limit}}.",
+        "min_free": "Anche eliminando tutto ciò che non è protetto, mancherebbero {{short}} ai {{limit}} da mantenere liberi.",
+        "disk_total": "La richiesta è più grande dell’intero disco ({{limit}})."
+      },
+      "done": {
+        "title": "Liberazione completata",
+        "freed": "Liberati {{size}}.",
+        "button": "Fatto",
+        "deleted_models_one": "{{n}} modello eliminato.",
+        "deleted_models_other": "{{n}} modelli eliminati.",
+        "deleted_outputs_one": "{{n}} file eliminato.",
+        "deleted_outputs_other": "{{n}} file eliminati.",
+        "skipped_one": "{{n}} è entrato in uso ed è stato saltato.",
+        "skipped_other": "{{n}} sono entrati in uso e sono stati saltati.",
+        "failed": "Alcune eliminazioni non sono riuscite."
+      },
+      "close": "Chiudi",
+      "cancel": "Annulla",
+      "changeLimits": "Cambia i limiti",
+      "switchOn": "Attiva nelle impostazioni",
+      "delete_models_one": "Elimina {{n}} modello",
+      "delete_models_other": "Elimina {{n}} modelli",
+      "delete_outputs_one": "Elimina {{n}} file",
+      "delete_outputs_other": "Elimina {{n}} file",
+      "disabledError": "La liberazione di questa categoria ora è disattivata. Nulla è stato eliminato.",
+      "missingError": "Questo server non libera spazio per questa categoria.",
+      "error": "Impossibile completare il piano di liberazione.",
+      "offNote": {
+        "models": "La liberazione dei modelli è disattivata. L’anteprima usa i limiti in vigore; finché è disattivata non si elimina nulla.",
+        "outputs": "L’eliminazione dei file generati è disattivata. L’anteprima usa i limiti in vigore; finché è disattivata non si elimina nulla."
+      },
+      "nothing": "Niente da eliminare: tutti i limiti sono rispettati.",
+      "recheck": {
+        "models": "L’esecuzione ricontrolla. Un modello entrato in uso viene saltato.",
+        "outputs": "L’esecuzione ricontrolla. I file modificati negli ultimi 10 minuti vengono conservati."
+      }
+    }
   }
 }

@@ -15,6 +15,8 @@ import ConnectorFilesSettings from '../components/settings/ConnectorFilesSetting
 import OwnerBuiltinToolsSection from '../components/settings/OwnerBuiltinToolsSection'
 import PendingBar from '../components/settings/PendingBar'
 import PromptCacheStatus from '../components/settings/PromptCacheStatus'
+import StorageSection from '../components/settings/StorageSection'
+import { localizeField } from '../components/settings/localizeField'
 import ClusterSettings from '../components/cluster/ClusterSettings'
 import { useHubAuth } from '../components/hub/useHubAuth'
 import { matchSections } from '../utils/clusterSettings'
@@ -27,11 +29,12 @@ import { apiUrl } from '../utils/basePath'
 import { LEGACY_NETWORK_HASH, addonSettingsAddress, legacySectionTarget } from '../utils/addonSettings'
 import { NETWORK_POLICY, TOOL_PROVIDERS, hasControl, ownedByControl } from '../addons/hostControls'
 import { formatBytes } from '../utils/format'
+import { reclaimSaveError, storageFieldError } from '../utils/storageReclaim'
 import {
   FIELDS, GROUPS, OLD_SECTIONS, FIELD_BY_KEY, BLOCKS, getValue, setValue, isChanged, hasDefault, searchFields, normalizeLoaded, layoutFields,
 } from '../utils/settingsSchema'
 import {
-  pendingChanges, visibleChanges, runChecks, payloadFor, historyEntries,
+  pendingChanges, visibleChanges, runChecks, storageChecks, payloadFor, historyEntries,
   loadHistory, appendHistory, clearHistory, isMemoryConflict, withMemoryRevision,
 } from '../utils/settingsPending'
 import './settings.css'
@@ -174,6 +177,12 @@ export default function Settings() {
   const [undo, setUndo] = useState(null)
   const [busyAsset, setBusyAsset] = useState(null)
   const searchRef = useRef(null)
+  // The server's refusal of a storage setting, shown by the field and in the
+  // Apply bar until the person edits again. The version re-reads the storage
+  // figures after a save.
+  const [storageError, setStorageError] = useState(null)
+  const [storageVersion, setStorageVersion] = useState(0)
+  const localize = useCallback((f) => localizeField(f, t), [t])
 
   const fetchResources = useCallback(async () => {
     try { setResources(await resourcesApi.get()) } catch { /* the memory line says it is unavailable */ }
@@ -207,7 +216,7 @@ export default function Settings() {
 
   const changes = useMemo(() => pendingChanges(initial, settings), [initial, settings])
   const visible = useMemo(() => visibleChanges(changes), [changes])
-  const checks = useMemo(() => (settings ? runChecks(changes, initial, settings) : []), [changes, initial, settings])
+  const checks = useMemo(() => (settings ? [...runChecks(changes, initial, settings), ...storageChecks(changes, localize, t)] : []), [changes, initial, settings, localize, t])
   const pendingKeys = useMemo(() => new Set(visible.map(c => c.field.key)), [visible])
   const isDirty = visible.length > 0
 
@@ -246,6 +255,7 @@ export default function Settings() {
   const apply = async () => {
     if (!isDirty || saving) return
     setSaving(true)
+    setStorageError(null)
     try {
       const body = payloadFor(changes, settings)
       const reply = await settingsApi.save(body)
@@ -255,6 +265,7 @@ export default function Settings() {
       setSettings(saved)
       setInitial(structuredClone(saved))
       setHistory(appendHistory(historyEntries(changes)))
+      setStorageVersion(v => v + 1)
       // Name and tagline reach the sidebar, footer and tab title without a reload.
       branding.refresh()
       // The undo toast is the confirmation: a second toast would sit on it.
@@ -272,6 +283,11 @@ export default function Settings() {
     if (isMemoryConflict(err)) {
       addToast(t('settings.memoryConflict'), 'warning')
       loadSettings()
+      return
+    }
+    const refused = reclaimSaveError(err)
+    if (refused) {
+      setStorageError(refused)
       return
     }
     addToast(t('settings.saveFailed', { message: err.message }), 'error')
@@ -298,6 +314,7 @@ export default function Settings() {
       setSettings(prev => withMemoryRevision(restore(prev), reply))
       const reverted = entry.changes.map(c => ({ ...c, from: c.to, to: c.from }))
       setHistory(appendHistory(historyEntries(reverted)))
+      setStorageVersion(v => v + 1)
       branding.refresh()
       addToast('Previous values saved again', 'success')
     } catch (err) {
@@ -305,7 +322,7 @@ export default function Settings() {
     }
   }
 
-  const discard = () => { setSettings(structuredClone(initial)); setShowDiff(false) }
+  const discard = () => { setSettings(structuredClone(initial)); setShowDiff(false); setStorageError(null) }
 
   const revertEntry = (entry) => {
     const field = FIELD_BY_KEY[entry.key]
@@ -316,7 +333,16 @@ export default function Settings() {
     setGroup(field.group)
   }
 
-  const onChange = (next) => setSettings(next)
+  const onChange = (next) => { setSettings(next); setStorageError(null) }
+
+  const switchOnReclaim = (category) => {
+    // After the dialog has given the focus back to its opener.
+    requestAnimationFrame(() => {
+      const control = document.getElementById(`st-reclaim_${category}_enabled`)
+      control?.scrollIntoView({ block: 'center' })
+      control?.focus()
+    })
+  }
 
   // The sections of add-ons were at the end of this page, under the anchor
   // #ad-section-<addon>-<contribution>. That address opens the add-on's
@@ -346,9 +372,14 @@ export default function Settings() {
   }
 
   const searching = query.trim().length > 0
-  // A setting that a host control draws is on the add-on's page, not here.
-  const results = searching ? searchFields(query, settings).filter(f => !ownedByControl(f.key) && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons')) : []
-  const withDefaults = FIELDS.filter(f => hasDefault(f) && !ownedByControl(f.key) && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons'))
+  // A setting that a host control draws is on the add-on's page, not here. In
+  // distributed mode a frontend never reclaims models, so it has no settings
+  // for it.
+  const onPage = f => !ownedByControl(f.key)
+    && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons')
+    && !(clusterOn && f.category === 'models')
+  const results = searching ? searchFields(query, settings, localize).filter(onPage) : []
+  const withDefaults = FIELDS.filter(f => hasDefault(f) && onPage(f))
   const changedFromDefault = withDefaults.filter(f => isChanged(f, settings)).length
   // The Add-ons group always exists: it holds the add-on settings of the host
   // (updates, connector files) next to the list of add-ons with settings.
@@ -358,9 +389,9 @@ export default function Settings() {
   // The sections of the cluster form that a search finds.
   const clusterFound = searching && clusterOn ? matchSections(query, id => `${tc(`${id}.title`)} ${tc('group.title')}`) : []
   const shown = results.length + clusterFound.length
-  const pageFields = FIELDS.filter(f => !ownedByControl(f.key) && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons')).length
-  const addonFields = FIELDS.filter(f => f.group === ADDONS_GROUP && !ownedByControl(f.key) && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons'))
-  const groupFields = onAddons || onCluster ? [] : FIELDS.filter(f => f.group === group && !ownedByControl(f.key) && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons'))
+  const pageFields = FIELDS.filter(onPage).length
+  const addonFields = FIELDS.filter(f => f.group === ADDONS_GROUP && onPage(f))
+  const groupFields = onAddons || onCluster ? [] : FIELDS.filter(f => f.group === group && onPage(f))
   const active = GROUPS.find(g => g.id === group) || GROUPS[0]
   const clusterButton = clusterOn && (
     <button
@@ -373,15 +404,21 @@ export default function Settings() {
     </button>
   )
 
-  const countFor = (g) => FIELDS.filter(f => f.group === g.id && !ownedByControl(f.key) && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons') && isChanged(f, settings)).length
+  const countFor = (g) => FIELDS.filter(f => f.group === g.id && onPage(f) && isChanged(f, settings)).length
   const draftIn = (g) => FIELDS.some(f => f.group === g.id && pendingKeys.has(f.key))
 
-  const renderField = (field, showWhere) => (
-    <SettingField
-      key={field.key} field={field} settings={settings} onChange={onChange} assets={assets}
-      showWhere={showWhere} pending={pendingKeys.has(field.key)}
-    />
-  )
+  const renderField = (field, showWhere) => {
+    const problem = pendingKeys.has(field.key) ? storageFieldError(field, getValue(field, settings)) : ''
+    const refused = storageError?.key === field.key ? storageError.message : null
+    return (
+      <SettingField
+        key={field.key} field={localize(field)} settings={settings} onChange={onChange} assets={assets}
+        showWhere={showWhere} pending={pendingKeys.has(field.key)}
+        error={problem ? t(`storage.errors.${problem}`) : refused}
+      />
+    )
+  }
+  const groupText = (g) => (g.i18n ? { label: t(`${g.i18n}.label`), hint: t(`${g.i18n}.hint`) } : g)
 
   let lastWas = null
   let lastBlock = null
@@ -417,7 +454,7 @@ export default function Settings() {
                 data-group={g.id}
                 onClick={() => { setQuery(''); setGroup(g.id) }}
               >
-                <span className="st-group__label">{g.label}</span>
+                <span className="st-group__label">{groupText(g).label}</span>
                 {draftIn(g) && <span className="dk-dot dk-dot--warn" title="Has a draft" role="img" aria-label="Has a draft" />}
                 {n > 0 && <span className="st-group__count" title={`${n} changed from default`}>{n}<span className="dk-sr-only"> changed from default</span></span>}
               </button>
@@ -475,6 +512,14 @@ export default function Settings() {
               <h2 className="st-h2" id="st-group-title">{tc('group.title')}<span className="st-sub">{tc('group.hint')}</span></h2>
               <ClusterSettings />
             </section>
+          ) : group === 'storage' ? (
+            <section aria-labelledby="st-group-title">
+              <h2 className="st-h2" id="st-group-title">{groupText(active).label}<span className="st-sub">{groupText(active).hint}</span></h2>
+              <StorageSection
+                distributed={clusterOn} ready={featuresLoaded} version={storageVersion}
+                renderField={f => renderField(f, false)} onSwitchOn={switchOnReclaim}
+              />
+            </section>
           ) : (
             <section aria-labelledby="st-group-title">
               <h2 className="st-h2" id="st-group-title">{active.label}<span className="st-sub">{active.hint}</span></h2>
@@ -523,14 +568,16 @@ export default function Settings() {
 
       {isDirty && (
         <PendingBar
-          changes={visible} checks={checks} saving={saving} showDiff={showDiff}
+          changes={visible.map(c => ({ ...c, field: localize(c.field) }))} checks={checks} saving={saving} showDiff={showDiff}
           onToggleDiff={() => setShowDiff(v => !v)} onApply={apply} onDiscard={discard}
+          error={storageError?.message}
+          note={visible.some(c => c.field.group === 'storage') ? t('storage.pendingNote') : null}
         />
       )}
 
       {historyOpen && (
         <HistorySheet
-          entries={history} onRevert={revertEntry} onClose={() => setHistoryOpen(false)}
+          entries={history} onRevert={revertEntry} onClose={() => setHistoryOpen(false)} localize={localize}
           onClear={() => setHistory(clearHistory())}
         />
       )}

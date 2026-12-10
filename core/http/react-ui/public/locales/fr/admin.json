@@ -466,5 +466,213 @@
   "apiKeys": {
     "title": "Clés API",
     "subtitle": "Vos propres clés pour les programmes qui appellent ce serveur."
+  },
+  "storage": {
+    "group": {
+      "label": "Stockage",
+      "hint": "Ce qui est sur le disque et ce qui est supprimé quand une limite est dépassée"
+    },
+    "fields": {
+      "modelsEnabled": {
+        "label": "Supprimer les modèles inutilisés",
+        "desc": "Quand une limite est dépassée, supprime les modèles utilisés le moins récemment. Les modèles chargés, épinglés ou en cours de téléchargement ne sont jamais supprimés."
+      },
+      "modelsMaxSize": {
+        "label": "Taille maximale des modèles",
+        "desc": "L’espace maximal que les modèles peuvent occuper, par exemple 200GB ou 500GiB. Vide signifie aucune limite."
+      },
+      "modelsMinFree": {
+        "label": "Espace libre à conserver pour les modèles",
+        "desc": "Espace libre à conserver sur le disque des modèles : un pourcentage ou une quantité. Vide correspond à la valeur par défaut, 10%. 0 désactive."
+      },
+      "modelsTtl": {
+        "label": "Supprimer les modèles inutilisés depuis",
+        "desc": "Par exemple 30d. Vide signifie que les modèles n’expirent jamais. La valeur minimale est 1h."
+      },
+      "outputsEnabled": {
+        "label": "Supprimer les anciens fichiers générés",
+        "desc": "Audio vocal, images, vidéos et fichiers 3D. Un fichier supprimé est perdu : son URL renvoie 404. Les fichiers modifiés dans les 10 dernières minutes sont conservés."
+      },
+      "outputsTtl": {
+        "label": "Supprimer les fichiers générés après",
+        "desc": "Choisissez une durée plus longue que votre génération la plus longue. Vide correspond à 7d par défaut. 0 désactive, la valeur minimale est 1h."
+      },
+      "outputsMaxSize": {
+        "label": "Taille maximale des fichiers générés",
+        "desc": "Vide signifie aucune limite. Tous les utilisateurs partagent cet espace."
+      },
+      "outputsMinFree": {
+        "label": "Espace libre à conserver pour les fichiers générés",
+        "desc": "Un pourcentage ou une quantité. Vide signifie aucun seuil."
+      },
+      "interval": {
+        "label": "Vérifier les limites de stockage toutes les",
+        "desc": "Fréquence de vérification des limites. Au moins 10s."
+      }
+    },
+    "placeholder": {
+      "noLimit": "Aucune limite",
+      "never": "Jamais",
+      "noFloor": "Aucun seuil"
+    },
+    "conversion": "{{typed}} vaut {{shown}} selon le calcul de cette page.",
+    "checkOk": "{{label}} : {{value}} est valide.",
+    "errors": {
+      "size": "Utilisez une quantité comme 200GB, 500GiB ou un nombre d’octets.",
+      "percent": "Un pourcentage doit être compris entre 0% et 100%.",
+      "minFree": "Utilisez un pourcentage comme 10% ou une quantité comme 50GB.",
+      "ttl": "Utilisez une durée comme 7d, 36h ou 90m.",
+      "ttlShort": "La valeur minimale est 1h. Écrivez 0 pour désactiver.",
+      "interval": "Utilisez une durée comme 30s, 10m ou 1h.",
+      "intervalShort": "L’intervalle minimal est 10s."
+    },
+    "pendingNote": "L’aperçu et « Libérer maintenant » utilisent les limites déjà appliquées.",
+    "preview": "Aperçu",
+    "reclaimNow": "Libérer maintenant",
+    "reclaimOff": "Activez d’abord la catégorie et appliquez",
+    "retry": "Réessayer",
+    "size": "Taille",
+    "lastUsed": "Dernière utilisation",
+    "loadError": "Impossible de lire l’état du stockage.",
+    "category": {
+      "models": "Modèles",
+      "outputs": "Fichiers générés",
+      "staging": "Fichiers transférés"
+    },
+    "state": {
+      "off": "Désactivé",
+      "on": "Activé",
+      "over": "Limite dépassée",
+      "unavailable": "Indisponible",
+      "unreadable": "Erreur de lecture"
+    },
+    "readError": {
+      "models": "Impossible de lire les modèles.",
+      "outputs": "Impossible de lire les fichiers générés."
+    },
+    "unavailable": {
+      "models": "Ce serveur ne libère pas l’espace des modèles. Le journal du serveur en donne la raison.",
+      "outputs": "Ce serveur ne supprime pas les fichiers générés. Cela arrive quand --generated-content-path chevauche un autre répertoire ; le journal du serveur indique lequel."
+    },
+    "facts": {
+      "models_one": "dans {{n}} modèle",
+      "models_other": "dans {{n}} modèles",
+      "outputs_one": "dans {{n}} fichier",
+      "outputs_other": "dans {{n}} fichiers",
+      "protected_one": "{{n}} protégé",
+      "protected_other": "{{n}} protégés",
+      "disk": "{{free}} libres sur {{total}}",
+      "off": "rien n’est supprimé tant que c’est désactivé",
+      "limit": "limite {{limit}}",
+      "noLimit": "aucune limite de taille",
+      "floor": "garde {{floor}} libres",
+      "ttl_models": "les modèles inutilisés depuis {{span}} sont supprimés",
+      "ttl_outputs": "les fichiers de plus de {{span}} sont supprimés"
+    },
+    "bar": {
+      "label": "{{name}} : {{used}} utilisés sur le disque de {{total}}",
+      "legend": "La barre représente le disque ({{total}}). Le repère est la limite de taille."
+    },
+    "off": {
+      "title": "La libération d’espace est désactivée. Rien n’est supprimé.",
+      "body": "L’aperçu montre ce qui partirait avant d’activer une catégorie. Un modèle sans historique d’utilisation compte à partir de son installation : épinglez ceux à conserver.",
+      "bodyDistributed": "L’aperçu montre ce qui partirait avant d’activer une catégorie."
+    },
+    "frontendOnly": {
+      "title": "Ces réglages ne concernent que ce frontend.",
+      "body": "Chaque frontend libère son propre disque."
+    },
+    "distributedModels": {
+      "title": "En mode distribué, aucun modèle n’est supprimé de ce serveur.",
+      "body": "Supprimer un modèle ici le retire aussi des workers. Chaque worker limite ses propres copies. Supprimez les modèles à la main sur la page Modèles."
+    },
+    "workers": {
+      "open": "Workers",
+      "title": "Fichiers transférés sur les workers",
+      "state": "À régler sur chaque worker",
+      "body": "Ces fichiers sont sur le disque du worker et cette page ne peut pas changer leurs limites. Un worker lit ses options ou variables d’environnement au démarrage : tout changement demande un redémarrage.",
+      "models": "Les workers libèrent par défaut leurs copies de modèles. Pour désactiver cela, démarrez le worker avec"
+    },
+    "noStaging": "Les fichiers transférés n’existent que sur les workers distribués : rien à régler ici.",
+    "events": {
+      "title": "Supprimés récemment",
+      "when": "Quand",
+      "item": "Élément",
+      "reason": "Motif",
+      "hint": "Les 100 dernières suppressions sur ce serveur depuis son démarrage."
+    },
+    "reason": {
+      "ttl": "Plus de {{span}}",
+      "size_cap": "Limite de taille dépassée",
+      "free_space": "Espace libre insuffisant"
+    },
+    "reasonShort": {
+      "ttl": "Expiré",
+      "size_cap": "Limite de taille",
+      "free_space": "Peu d’espace libre"
+    },
+    "dialog": {
+      "title": {
+        "models": "Ce qui serait supprimé : modèles",
+        "outputs": "Ce qui serait supprimé : fichiers générés"
+      },
+      "desc": {
+        "models": "Les moins récemment utilisés d’abord. Rien n’est supprimé sans votre confirmation.",
+        "outputs": "Les plus anciens d’abord. Un fichier supprimé l’est définitivement."
+      },
+      "itemAndReason": "Élément et motif",
+      "listed": "Le serveur liste les {{shown}} premiers sur {{total}}. Les totaux les incluent tous.",
+      "protected_one": "{{n}} protégé, non touché",
+      "protected_other": "{{n}} protégés, non touchés",
+      "skipped_one": "{{n}} ignoré",
+      "skipped_other": "{{n}} ignorés",
+      "frees": "Libère",
+      "modelsAfter": "Modèles après",
+      "files": "Fichiers",
+      "freeAfter": "Disque libre après",
+      "of": "{{part}} sur {{whole}}",
+      "short": {
+        "title": "Impossible de respecter la limite",
+        "desc": "Une exécution maintenant ne supprimerait rien.",
+        "body": "Même en supprimant tout ce qui n’est pas protégé, il manquerait {{short}}.",
+        "hint_models": "Désépinglez ou arrêtez un modèle, ou changez les limites.",
+        "hint_outputs": "Changez les limites ou réessayez plus tard : les fichiers récents sont protégés.",
+        "max_size": "Même en supprimant tout ce qui n’est pas protégé, il resterait {{short}} au-dessus de la limite de {{limit}}.",
+        "min_free": "Même en supprimant tout ce qui n’est pas protégé, il manquerait {{short}} pour les {{limit}} à garder libres.",
+        "disk_total": "La demande dépasse la taille totale du disque ({{limit}})."
+      },
+      "done": {
+        "title": "Libération terminée",
+        "freed": "{{size}} libérés.",
+        "button": "Terminé",
+        "deleted_models_one": "{{n}} modèle supprimé.",
+        "deleted_models_other": "{{n}} modèles supprimés.",
+        "deleted_outputs_one": "{{n}} fichier supprimé.",
+        "deleted_outputs_other": "{{n}} fichiers supprimés.",
+        "skipped_one": "{{n}} est entré en service et a été ignoré.",
+        "skipped_other": "{{n}} sont entrés en service et ont été ignorés.",
+        "failed": "Certaines suppressions ont échoué."
+      },
+      "close": "Fermer",
+      "cancel": "Annuler",
+      "changeLimits": "Modifier les limites",
+      "switchOn": "Activer dans les réglages",
+      "delete_models_one": "Supprimer {{n}} modèle",
+      "delete_models_other": "Supprimer {{n}} modèles",
+      "delete_outputs_one": "Supprimer {{n}} fichier",
+      "delete_outputs_other": "Supprimer {{n}} fichiers",
+      "disabledError": "La libération de cette catégorie est désormais désactivée. Rien n’a été supprimé.",
+      "missingError": "Ce serveur ne libère pas cette catégorie.",
+      "error": "Le plan de libération n’a pas pu aboutir.",
+      "offNote": {
+        "models": "La libération des modèles est désactivée. Cet aperçu utilise les limites en vigueur ; rien n’est supprimé tant qu’elle l’est.",
+        "outputs": "Le nettoyage des fichiers générés est désactivé. Cet aperçu utilise les limites en vigueur ; rien n’est supprimé tant qu’il l’est."
+      },
+      "nothing": "Rien à supprimer : toutes les limites sont respectées.",
+      "recheck": {
+        "models": "L’exécution vérifie à nouveau. Un modèle entré en service est ignoré.",
+        "outputs": "L’exécution vérifie à nouveau. Les fichiers modifiés dans les 10 dernières minutes sont conservés."
+      }
+    }
   }
 }

@@ -216,6 +216,16 @@ local-ai worker --register-to http://frontend:8080 --reclaim-models-max-size=200
 local-ai worker --register-to http://frontend:8080 --reclaim-models-enabled=false
 ```
 
+## In the web UI
+
+Open **Administration**, **Settings**, **Storage**. For models and for generated files the page shows the space used, the number of items, the free space of the disk and, when something was deleted, the last deletions. Change the limits there and press **Apply**. A value that the server refuses is shown next to its field.
+
+**Preview** shows the dry run: what would be deleted, in order, and what is protected. Nothing is deleted. **Reclaim now** opens the same dialog, and only its **Delete** button deletes. Both use the limits that are already applied, not the changes you have not applied yet.
+
+The page counts 1 GB as 1024 MB. When you type a size such as `300GB` (powers of 1000), the page shows under the field what it reads as.
+
+The page does not offer the `staging` settings, which only a worker enforces, or the policy, which has one value. In distributed mode it shows the `models` category as not available, and shows how to set the limits of a worker.
+
 ## When a model is installed
 
 The check runs before the files of an install download, and only when the `models` category is switched on. When it is off, an install does not ask the sources for sizes and does not read the disk, so a failing disk query cannot fail an install.
@@ -304,6 +314,6 @@ Read this before you switch a category on. These are the limits of storage recla
 - **Several frontends on one models directory.** Outside distributed mode, two frontends that share one models directory each decide alone. One frontend can delete a model that the other frontend has loaded or pins, because it sees only its own loaded and pinned models. Do not switch on the `models` category in that setup.
 - **A library with no usage history.** LocalAI records the last use of a model when it serves a request. The first time you switch `models` on, a library that has no such record counts each model from its install time (the modification time of its YAML). A model that you use every day but that was installed long ago can then be the first to go. Pin the models you must keep, or let the library build up a history before you set a tight limit.
 - **Upgrades and artifact installs.** Only the install of a gallery model checks the space before it downloads. A model upgrade, and a model that is installed through an artifact such as a Hugging Face repository, are not checked before the download. The background check frees the space afterwards.
-- **Staging on the frontend.** The frontend accepts the `reclaim_staging_*` settings and shows the category, but it has nothing to delete there: only a worker has the files, and only a worker enforces `staging`. Set the staging limits on the workers.
+- **Staging on the frontend.** The frontend accepts the `reclaim_staging_*` settings, but it has nothing to delete there: only a worker has the files, and only a worker enforces `staging`. `GET /api/storage` on a frontend lists `staging` with `available` set to `false`, a reclaim request for it answers `404`, and the web UI does not show the settings. Set the staging limits on the workers.
 - **Files that a request is still using.** Only the grace period of 10 minutes and the `ttl` protect a generated or staged file. LocalAI does not know which files a running request will still read or write.
 - **Shared files are matched by path.** A file counts as used by another model when that model's YAML names the same path. A model that names a directory does not protect the files inside it.

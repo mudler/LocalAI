@@ -130,6 +130,10 @@
 .st-pending__count { margin: 0; font-size: var(--dk-text-15); color: var(--dk-muted); }
 .st-pending__count strong { color: var(--dk-text); }
 .st-pending__restart { color: var(--dk-warn-text); }
+.st-pending__error, .st-pending__note { margin: 0; padding: var(--dk-space-3) var(--dk-space-4) 0; font-size: var(--dk-text-13); line-height: 1.5; overflow-wrap: anywhere; }
+.st-pending__error { color: var(--dk-error-text); }
+.st-pending__note { color: var(--dk-muted); }
+.st-row__error { margin: var(--dk-space-1) 0 0; max-width: 72ch; font-size: var(--dk-text-13); line-height: 1.5; color: var(--dk-error-text); overflow-wrap: anywhere; }
 .st-pending__blocked { color: var(--dk-error-text); }
 .st-pending__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-2); margin-left: auto; }
 

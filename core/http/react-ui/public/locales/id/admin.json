@@ -595,5 +595,213 @@
   "apiKeys": {
     "title": "Kunci API",
     "subtitle": "Kunci pribadi Anda untuk program yang memanggil server ini."
+  },
+  "storage": {
+    "group": {
+      "label": "Penyimpanan",
+      "hint": "Apa yang ada di disk, dan apa yang dihapus saat batas terlampaui"
+    },
+    "fields": {
+      "modelsEnabled": {
+        "label": "Hapus model yang tidak dipakai",
+        "desc": "Saat batas terlampaui, hapus model yang paling lama tidak dipakai. Model yang dimuat, disematkan, atau sedang diunduh tidak pernah dihapus."
+      },
+      "modelsMaxSize": {
+        "label": "Ukuran maksimum model",
+        "desc": "Ruang terbanyak yang boleh dipakai model, misalnya 200GB atau 500GiB. Kosong berarti tanpa batas."
+      },
+      "modelsMinFree": {
+        "label": "Ruang kosong yang dijaga untuk model",
+        "desc": "Ruang kosong yang dijaga di disk model: persentase atau jumlah. Kosong memakai bawaan, 10%. 0 mematikannya."
+      },
+      "modelsTtl": {
+        "label": "Hapus model yang tidak dipakai selama",
+        "desc": "Misalnya 30d. Kosong berarti model tidak pernah kedaluwarsa. Nilai terkecil 1h."
+      },
+      "outputsEnabled": {
+        "label": "Hapus berkas hasil lama",
+        "desc": "Audio ucapan, gambar, video, dan berkas 3D. Berkas yang dihapus hilang: URL-nya menjawab 404. Berkas yang berubah dalam 10 menit terakhir disimpan."
+      },
+      "outputsTtl": {
+        "label": "Hapus berkas hasil setelah",
+        "desc": "Atur lebih lama dari proses pembuatan terlama Anda. Kosong memakai bawaan, 7d. 0 mematikannya, nilai terkecil 1h."
+      },
+      "outputsMaxSize": {
+        "label": "Ukuran maksimum berkas hasil",
+        "desc": "Kosong berarti tanpa batas. Semua pengguna berbagi ruang ini."
+      },
+      "outputsMinFree": {
+        "label": "Ruang kosong yang dijaga untuk berkas hasil",
+        "desc": "Persentase atau jumlah. Kosong berarti tanpa batas bawah."
+      },
+      "interval": {
+        "label": "Periksa batas penyimpanan setiap",
+        "desc": "Seberapa sering batas diperiksa. Minimal 10s."
+      }
+    },
+    "placeholder": {
+      "noLimit": "Tanpa batas",
+      "never": "Tidak pernah",
+      "noFloor": "Tanpa batas"
+    },
+    "conversion": "{{typed}} sama dengan {{shown}} menurut hitungan halaman ini.",
+    "checkOk": "{{label}}: {{value}} diterima.",
+    "errors": {
+      "size": "Gunakan jumlah seperti 200GB, 500GiB, atau jumlah byte.",
+      "percent": "Persentase harus antara 0% dan 100%.",
+      "minFree": "Gunakan persentase seperti 10% atau jumlah seperti 50GB.",
+      "ttl": "Gunakan durasi seperti 7d, 36h, atau 90m.",
+      "ttlShort": "Nilai terkecil 1h. Tulis 0 untuk mematikannya.",
+      "interval": "Gunakan durasi seperti 30s, 10m, atau 1h.",
+      "intervalShort": "Interval terkecil 10s."
+    },
+    "pendingNote": "Pratinjau dan Bersihkan sekarang memakai batas yang sudah diterapkan.",
+    "preview": "Pratinjau",
+    "reclaimNow": "Bersihkan sekarang",
+    "reclaimOff": "Aktifkan dan terapkan kategorinya dulu",
+    "retry": "Coba lagi",
+    "size": "Ukuran",
+    "lastUsed": "Terakhir dipakai",
+    "loadError": "Tidak dapat membaca status penyimpanan.",
+    "category": {
+      "models": "Model",
+      "outputs": "Berkas hasil",
+      "staging": "Berkas staging"
+    },
+    "state": {
+      "off": "Mati",
+      "on": "Aktif",
+      "over": "Melebihi batas",
+      "unavailable": "Tidak tersedia",
+      "unreadable": "Gagal dibaca"
+    },
+    "readError": {
+      "models": "Model tidak dapat dibaca.",
+      "outputs": "Berkas hasil tidak dapat dibaca."
+    },
+    "unavailable": {
+      "models": "Server ini tidak membersihkan model. Alasannya ada di log server.",
+      "outputs": "Server ini tidak membersihkan berkas hasil. Ini terjadi jika --generated-content-path bertumpuk dengan direktori lain; log server menyebutkan yang mana."
+    },
+    "facts": {
+      "models_one": "dalam {{n}} model",
+      "models_other": "dalam {{n}} model",
+      "outputs_one": "dalam {{n}} berkas",
+      "outputs_other": "dalam {{n}} berkas",
+      "protected_one": "{{n}} dilindungi",
+      "protected_other": "{{n}} dilindungi",
+      "disk": "{{free}} kosong dari {{total}}",
+      "off": "tidak ada yang dihapus selama mati",
+      "limit": "batas {{limit}}",
+      "noLimit": "tanpa batas ukuran",
+      "floor": "menjaga {{floor}} kosong",
+      "ttl_models": "model yang tidak dipakai selama {{span}} dihapus",
+      "ttl_outputs": "berkas yang lebih lama dari {{span}} dihapus"
+    },
+    "bar": {
+      "label": "{{name}} memakai {{used}} dari disk {{total}}",
+      "legend": "Batang adalah disk ({{total}}). Tandanya adalah batas ukuran."
+    },
+    "off": {
+      "title": "Pembersihan mati. Tidak ada yang dihapus.",
+      "body": "Pratinjau menunjukkan apa yang akan dihapus sebelum Anda mengaktifkan kategori. Model tanpa riwayat pemakaian dihitung sejak dipasang, jadi sematkan model yang harus disimpan.",
+      "bodyDistributed": "Pratinjau menunjukkan apa yang akan dihapus sebelum Anda mengaktifkan kategori."
+    },
+    "frontendOnly": {
+      "title": "Pengaturan ini hanya berlaku untuk frontend ini.",
+      "body": "Setiap frontend membersihkan disknya sendiri."
+    },
+    "distributedModels": {
+      "title": "Dalam mode terdistribusi, model di server ini tidak dihapus.",
+      "body": "Menghapus model di sini juga menghapusnya dari worker. Setiap worker membatasi salinannya sendiri. Hapus model secara manual di halaman Model."
+    },
+    "workers": {
+      "open": "Worker",
+      "title": "Berkas staging di worker",
+      "state": "Diatur di tiap worker",
+      "body": "Berkas ini ada di disk worker dan halaman ini tidak bisa mengubah batasnya. Worker membaca flag atau variabel lingkungan saat mulai, jadi perubahan perlu mulai ulang.",
+      "models": "Secara bawaan worker membersihkan salinan modelnya sendiri. Untuk mematikannya, jalankan worker dengan"
+    },
+    "noStaging": "Berkas staging hanya ada di worker terdistribusi, jadi tidak ada yang perlu diatur di sini.",
+    "events": {
+      "title": "Baru dihapus",
+      "when": "Waktu",
+      "item": "Item",
+      "reason": "Alasan",
+      "hint": "100 penghapusan terakhir di server ini sejak dijalankan."
+    },
+    "reason": {
+      "ttl": "Lebih lama dari {{span}}",
+      "size_cap": "Melebihi batas ukuran",
+      "free_space": "Ruang kosong menipis"
+    },
+    "reasonShort": {
+      "ttl": "Kedaluwarsa",
+      "size_cap": "Batas ukuran",
+      "free_space": "Ruang menipis"
+    },
+    "dialog": {
+      "title": {
+        "models": "Yang akan dihapus: model",
+        "outputs": "Yang akan dihapus: berkas hasil"
+      },
+      "desc": {
+        "models": "Yang paling lama tidak dipakai lebih dulu. Tidak ada yang dihapus sebelum Anda konfirmasi.",
+        "outputs": "Yang paling lama lebih dulu. Berkas yang dihapus hilang selamanya."
+      },
+      "itemAndReason": "Item dan alasan",
+      "listed": "Server menampilkan {{shown}} pertama dari {{total}}. Totalnya mencakup semuanya.",
+      "protected_one": "{{n}} dilindungi, tidak disentuh",
+      "protected_other": "{{n}} dilindungi, tidak disentuh",
+      "skipped_one": "{{n}} dilewati",
+      "skipped_other": "{{n}} dilewati",
+      "frees": "Membebaskan",
+      "modelsAfter": "Model sesudahnya",
+      "files": "Berkas",
+      "freeAfter": "Disk kosong sesudahnya",
+      "of": "{{part}} dari {{whole}}",
+      "short": {
+        "title": "Batas tidak bisa dipenuhi",
+        "desc": "Jika dijalankan sekarang, tidak ada yang dihapus.",
+        "body": "Menghapus semua yang tidak dilindungi masih kurang {{short}}.",
+        "hint_models": "Lepas sematan atau hentikan model, atau ubah batas.",
+        "hint_outputs": "Ubah batas atau coba lagi nanti: berkas baru dilindungi.",
+        "max_size": "Menghapus semua yang tidak dilindungi masih menyisakan {{short}} di atas batas ukuran {{limit}}.",
+        "min_free": "Menghapus semua yang tidak dilindungi masih kurang {{short}} dari {{limit}} yang harus kosong.",
+        "disk_total": "Yang diminta lebih besar dari seluruh disk ({{limit}})."
+      },
+      "done": {
+        "title": "Pembersihan selesai",
+        "freed": "{{size}} dibebaskan.",
+        "button": "Selesai",
+        "deleted_models_one": "{{n}} model dihapus.",
+        "deleted_models_other": "{{n}} model dihapus.",
+        "deleted_outputs_one": "{{n}} berkas dihapus.",
+        "deleted_outputs_other": "{{n}} berkas dihapus.",
+        "skipped_one": "{{n}} mulai dipakai dan dilewati.",
+        "skipped_other": "{{n}} mulai dipakai dan dilewati.",
+        "failed": "Sebagian penghapusan gagal."
+      },
+      "close": "Tutup",
+      "cancel": "Batal",
+      "changeLimits": "Ubah batas",
+      "switchOn": "Aktifkan di Pengaturan",
+      "delete_models_one": "Hapus {{n}} model",
+      "delete_models_other": "Hapus {{n}} model",
+      "delete_outputs_one": "Hapus {{n}} berkas",
+      "delete_outputs_other": "Hapus {{n}} berkas",
+      "disabledError": "Pembersihan kategori ini sekarang mati. Tidak ada yang dihapus.",
+      "missingError": "Server ini tidak membersihkan kategori ini.",
+      "error": "Rencana pembersihan tidak dapat diselesaikan.",
+      "offNote": {
+        "models": "Pembersihan model mati. Pratinjau ini memakai batas yang berlaku; tidak ada yang dihapus selama mati.",
+        "outputs": "Pembersihan berkas hasil mati. Pratinjau ini memakai batas yang berlaku; tidak ada yang dihapus selama mati."
+      },
+      "nothing": "Tidak ada yang perlu dihapus: semua batas terpenuhi.",
+      "recheck": {
+        "models": "Saat dijalankan diperiksa lagi. Model yang mulai dipakai dilewati.",
+        "outputs": "Saat dijalankan diperiksa lagi. Berkas yang berubah dalam 10 menit terakhir disimpan."
+      }
+    }
   }
 }

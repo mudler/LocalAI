@@ -25,6 +25,7 @@
 
 export const GROUPS = [
   { id: 'memory', label: 'Models in memory', hint: 'When models stop, what gets evicted, GPU budget', icon: 'memory' },
+  { id: 'storage', label: 'Storage', hint: 'What is on disk, and what is deleted when a limit is passed', icon: 'hard-drive', i18n: 'storage.group' },
   { id: 'speed', label: 'Speed and defaults', hint: 'Threads, context window, downloads', icon: 'gauge' },
   { id: 'backends', label: 'Backends and galleries', hint: 'Updates, gallery sources, start-up loading', icon: 'boxes' },
   { id: 'access', label: 'Access and security', hint: 'Cross-origin rules, CSRF, legacy API keys', icon: 'shield' },
@@ -141,6 +142,41 @@ export const FIELDS = [
   { key: 'prompt_cache_disk_critical_free_mib', group: 'memory', block: 'promptCache', advanced: true, kind: 'int', label: 'Critical free space (MiB)',
     desc: 'Under this free disk the cache turns off until the free space is above the low mark again. 0 is automatic: 5% of the disk.',
     placeholder: '0', default: 0, min: 0, ...PROMPT_CACHE_LIVE },
+
+  // ---- Storage --------------------------------------------------------------
+  // Storage reclaim (core/config/reclaim.go, docs/content/administration/
+  // storage-reclaim.md). The words are translated: `i18n` names the entry
+  // under admin:storage.fields, and label and desc are the English of it.
+  // `check` names the rule of utils/storageReclaim.js. The staging settings
+  // and the policy are not here: a frontend has no staged files to delete,
+  // and lru is the only policy.
+  { key: 'reclaim_models_enabled', group: 'storage', category: 'models', kind: 'bool', i18n: 'modelsEnabled', label: 'Delete unused models',
+    desc: 'Delete the least recently used models when a limit is passed. Loaded, pinned and downloading models are never deleted.',
+    default: false, apply: 'live' },
+  { key: 'reclaim_models_max_size', group: 'storage', category: 'models', kind: 'text', mono: true, check: 'size', i18n: 'modelsMaxSize', placeholderKey: 'noLimit', label: 'Maximum model size',
+    desc: 'The most space models may use, such as 200GB or 500GiB. Empty means no limit.',
+    default: '', apply: 'live', needs: 'reclaim_models_enabled' },
+  { key: 'reclaim_models_min_free', group: 'storage', category: 'models', kind: 'text', mono: true, check: 'minFree', i18n: 'modelsMinFree', label: 'Free space to keep for models',
+    desc: 'Free space to keep on the models disk: a percentage or an amount. Empty is the default, 10%. 0 switches it off.',
+    placeholder: '10%', default: '10%', emptyIsDefault: true, apply: 'live', needs: 'reclaim_models_enabled' },
+  { key: 'reclaim_models_ttl', group: 'storage', category: 'models', kind: 'text', mono: true, check: 'ttl', i18n: 'modelsTtl', placeholderKey: 'never', label: 'Delete models unused for',
+    desc: 'Such as 30d. Empty means models never expire. The shortest value is 1h.',
+    default: '', apply: 'live', needs: 'reclaim_models_enabled' },
+  { key: 'reclaim_outputs_enabled', group: 'storage', category: 'outputs', kind: 'bool', i18n: 'outputsEnabled', label: 'Delete old generated files',
+    desc: 'Speech audio, images, video and 3D files. A deleted file is gone: its URL returns 404. Files changed in the last 10 minutes are kept.',
+    default: false, apply: 'live' },
+  { key: 'reclaim_outputs_ttl', group: 'storage', category: 'outputs', kind: 'text', mono: true, check: 'ttl', i18n: 'outputsTtl', label: 'Delete generated files after',
+    desc: 'Set it longer than your longest generation. Empty is the default, 7d. 0 switches it off, and the shortest value is 1h.',
+    placeholder: '7d', default: '7d', emptyIsDefault: true, apply: 'live', needs: 'reclaim_outputs_enabled' },
+  { key: 'reclaim_outputs_max_size', group: 'storage', category: 'outputs', kind: 'text', mono: true, check: 'size', i18n: 'outputsMaxSize', placeholderKey: 'noLimit', label: 'Maximum size of generated files',
+    desc: 'Empty means no limit. All users share this space.',
+    default: '', apply: 'live', needs: 'reclaim_outputs_enabled' },
+  { key: 'reclaim_outputs_min_free', group: 'storage', category: 'outputs', kind: 'text', mono: true, check: 'minFree', i18n: 'outputsMinFree', placeholderKey: 'noFloor', label: 'Free space to keep for generated files',
+    desc: 'A percentage or an amount. Empty means no floor.',
+    default: '', apply: 'live', needs: 'reclaim_outputs_enabled' },
+  { key: 'reclaim_interval', group: 'storage', kind: 'duration', check: 'interval', i18n: 'interval', label: 'Check storage limits every',
+    desc: 'How often the limits are checked. At least 10s.',
+    placeholder: '10m', default: '10m', apply: 'live' },
 
   // ---- Speed and defaults --------------------------------------------------
   { key: 'threads', group: 'speed', was: 'performance', kind: 'int', label: 'Default threads',
@@ -686,15 +722,18 @@ export function layoutFields(fields) {
   return out
 }
 
-export function searchFields(query, settings) {
+// `localize` gives a translated field, so a search also finds a setting by the
+// words the person reads on screen.
+export function searchFields(query, settings, localize = f => f) {
   const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return []
   return FIELDS.filter(field => {
     const wire = field.asset ? `asset ${field.asset}` : field.key
     const value = field.kind === 'text' || field.kind === 'duration' || field.kind === 'int'
       ? String(getValue(field, settings) ?? '') : ''
+    const shown = localize(field)
     const hay = [
-      field.label, field.desc, wire, wire.replace(/_/g, ' '),
+      field.label, field.desc, shown.label, shown.desc, shown.where, wire, wire.replace(/_/g, ' '),
       groupOf(field.group)?.label, OLD_SECTIONS[field.was], value,
     ].join(' ').toLowerCase()
     return words.every(w => hay.includes(w))

@@ -7,7 +7,9 @@ import { displayValue, restartChanges } from '../../utils/settingsPending'
 //
 //   changes   visible changes (see settingsPending.visibleChanges)
 //   checks    [{ level, text }]; an 'error' disables Apply
-export default function PendingBar({ changes, checks, saving, showDiff, onToggleDiff, onApply, onDiscard }) {
+//   note      a sentence about what applying changes, under the bar
+//   error     what the server answered when it refused the last Apply
+export default function PendingBar({ changes, checks, saving, showDiff, onToggleDiff, onApply, onDiscard, note, error }) {
   const restart = restartChanges(changes).length
   const blocked = checks.some(c => c.level === 'error')
   return (
@@ -44,6 +46,8 @@ export default function PendingBar({ changes, checks, saving, showDiff, onToggle
           )}
         </div>
       )}
+      {error && <p className="st-pending__error" role="alert" data-testid="settings-pending-error">{error}</p>}
+      {note && <p className="st-pending__note">{note}</p>}
       <div className="st-pending__bar">
         <p className="st-pending__count">
           <strong>{changes.length} pending</strong>

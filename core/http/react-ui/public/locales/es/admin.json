@@ -572,5 +572,213 @@
   "apiKeys": {
     "title": "Claves API",
     "subtitle": "Tus propias claves para los programas que llaman a este servidor."
+  },
+  "storage": {
+    "group": {
+      "label": "Almacenamiento",
+      "hint": "Qué hay en disco y qué se elimina al superar un límite"
+    },
+    "fields": {
+      "modelsEnabled": {
+        "label": "Eliminar modelos sin usar",
+        "desc": "Al superar un límite, elimina los modelos usados hace más tiempo. Los modelos cargados, fijados o en descarga nunca se eliminan."
+      },
+      "modelsMaxSize": {
+        "label": "Tamaño máximo de los modelos",
+        "desc": "El máximo espacio que pueden ocupar los modelos, por ejemplo 200GB o 500GiB. Vacío significa sin límite."
+      },
+      "modelsMinFree": {
+        "label": "Espacio libre a conservar para modelos",
+        "desc": "Espacio libre a conservar en el disco de modelos: un porcentaje o una cantidad. Vacío es el valor predeterminado, 10%. 0 lo desactiva."
+      },
+      "modelsTtl": {
+        "label": "Eliminar modelos sin usar durante",
+        "desc": "Por ejemplo 30d. Vacío significa que los modelos no caducan. El valor mínimo es 1h."
+      },
+      "outputsEnabled": {
+        "label": "Eliminar archivos generados antiguos",
+        "desc": "Audio de voz, imágenes, vídeo y archivos 3D. Un archivo eliminado se pierde: su URL devuelve 404. Se conservan los archivos modificados en los últimos 10 minutos."
+      },
+      "outputsTtl": {
+        "label": "Eliminar archivos generados tras",
+        "desc": "Que sea mayor que tu generación más larga. Vacío es el valor predeterminado, 7d. 0 lo desactiva y el mínimo es 1h."
+      },
+      "outputsMaxSize": {
+        "label": "Tamaño máximo de archivos generados",
+        "desc": "Vacío significa sin límite. Todos los usuarios comparten este espacio."
+      },
+      "outputsMinFree": {
+        "label": "Espacio libre a conservar para archivos generados",
+        "desc": "Un porcentaje o una cantidad. Vacío significa sin mínimo."
+      },
+      "interval": {
+        "label": "Comprobar los límites de almacenamiento cada",
+        "desc": "Con qué frecuencia se comprueban los límites. Al menos 10s."
+      }
+    },
+    "placeholder": {
+      "noLimit": "Sin límite",
+      "never": "Nunca",
+      "noFloor": "Sin mínimo"
+    },
+    "conversion": "{{typed}} son {{shown}} según cuenta esta página.",
+    "checkOk": "{{label}}: {{value}} es válido.",
+    "errors": {
+      "size": "Usa una cantidad como 200GB, 500GiB o un número de bytes.",
+      "percent": "Un porcentaje debe estar entre 0% y 100%.",
+      "minFree": "Usa un porcentaje como 10% o una cantidad como 50GB.",
+      "ttl": "Usa una duración como 7d, 36h o 90m.",
+      "ttlShort": "El valor mínimo es 1h. Escribe 0 para desactivarlo.",
+      "interval": "Usa una duración como 30s, 10m o 1h.",
+      "intervalShort": "El intervalo mínimo es 10s."
+    },
+    "pendingNote": "La vista previa y «Liberar ahora» usan los límites ya aplicados.",
+    "preview": "Vista previa",
+    "reclaimNow": "Liberar ahora",
+    "reclaimOff": "Primero activa la categoría y aplica",
+    "retry": "Reintentar",
+    "size": "Tamaño",
+    "lastUsed": "Último uso",
+    "loadError": "No se pudo leer el estado del almacenamiento.",
+    "category": {
+      "models": "Modelos",
+      "outputs": "Archivos generados",
+      "staging": "Archivos preparados"
+    },
+    "state": {
+      "off": "Desactivado",
+      "on": "Activado",
+      "over": "Por encima del límite",
+      "unavailable": "No disponible",
+      "unreadable": "Error de lectura"
+    },
+    "readError": {
+      "models": "No se pudieron leer los modelos.",
+      "outputs": "No se pudieron leer los archivos generados."
+    },
+    "unavailable": {
+      "models": "Este servidor no libera espacio de modelos. El registro del servidor indica el motivo.",
+      "outputs": "Este servidor no elimina archivos generados. Ocurre cuando --generated-content-path se solapa con otro directorio; el registro del servidor indica cuál."
+    },
+    "facts": {
+      "models_one": "en {{n}} modelo",
+      "models_other": "en {{n}} modelos",
+      "outputs_one": "en {{n}} archivo",
+      "outputs_other": "en {{n}} archivos",
+      "protected_one": "{{n}} protegido",
+      "protected_other": "{{n}} protegidos",
+      "disk": "{{free}} libres de {{total}}",
+      "off": "no se elimina nada mientras esté desactivado",
+      "limit": "límite {{limit}}",
+      "noLimit": "sin límite de tamaño",
+      "floor": "mantiene {{floor}} libres",
+      "ttl_models": "se eliminan los modelos sin usar durante {{span}}",
+      "ttl_outputs": "se eliminan los archivos de más de {{span}}"
+    },
+    "bar": {
+      "label": "{{name}}: {{used}} usados del disco de {{total}}",
+      "legend": "La barra es el disco ({{total}}). La marca es el límite de tamaño."
+    },
+    "off": {
+      "title": "La liberación de espacio está desactivada. No se elimina nada.",
+      "body": "La vista previa muestra qué se eliminaría antes de activar una categoría. Un modelo sin historial de uso cuenta desde su instalación, así que fija los que debas conservar.",
+      "bodyDistributed": "La vista previa muestra qué se eliminaría antes de activar una categoría."
+    },
+    "frontendOnly": {
+      "title": "Estos ajustes solo se aplican a este frontend.",
+      "body": "Cada frontend libera su propio disco."
+    },
+    "distributedModels": {
+      "title": "En modo distribuido no se eliminan modelos de este servidor.",
+      "body": "Eliminar un modelo aquí también lo quita de los workers. Cada worker limita sus propias copias. Elimina modelos a mano en la página Modelos."
+    },
+    "workers": {
+      "open": "Workers",
+      "title": "Archivos preparados en los workers",
+      "state": "Se configura en cada worker",
+      "body": "Estos archivos están en el disco del worker y esta página no puede cambiar sus límites. Un worker lee flags o variables de entorno al arrancar, así que un cambio requiere reiniciarlo.",
+      "models": "Los workers liberan por defecto sus copias de modelos. Para desactivarlo, arranca el worker con"
+    },
+    "noStaging": "Los archivos preparados solo existen en workers distribuidos, así que aquí no hay nada que configurar.",
+    "events": {
+      "title": "Eliminados recientemente",
+      "when": "Cuándo",
+      "item": "Elemento",
+      "reason": "Motivo",
+      "hint": "Las últimas 100 eliminaciones en este servidor desde que arrancó."
+    },
+    "reason": {
+      "ttl": "Más de {{span}}",
+      "size_cap": "Supera el límite de tamaño",
+      "free_space": "Poco espacio libre"
+    },
+    "reasonShort": {
+      "ttl": "Caducado",
+      "size_cap": "Límite de tamaño",
+      "free_space": "Poco espacio libre"
+    },
+    "dialog": {
+      "title": {
+        "models": "Qué se eliminaría: modelos",
+        "outputs": "Qué se eliminaría: archivos generados"
+      },
+      "desc": {
+        "models": "Primero los usados hace más tiempo. No se elimina nada hasta que confirmes.",
+        "outputs": "Primero los más antiguos. Un archivo eliminado se pierde para siempre."
+      },
+      "itemAndReason": "Elemento y motivo",
+      "listed": "El servidor lista los primeros {{shown}} de {{total}}. Los totales incluyen todos.",
+      "protected_one": "{{n}} protegido, no se toca",
+      "protected_other": "{{n}} protegidos, no se tocan",
+      "skipped_one": "{{n}} omitido",
+      "skipped_other": "{{n}} omitidos",
+      "frees": "Libera",
+      "modelsAfter": "Modelos después",
+      "files": "Archivos",
+      "freeAfter": "Disco libre después",
+      "of": "{{part}} de {{whole}}",
+      "short": {
+        "title": "No se puede cumplir el límite",
+        "desc": "Una ejecución ahora no eliminaría nada.",
+        "body": "Aun eliminando todo lo no protegido faltarían {{short}}.",
+        "hint_models": "Desfija o detén un modelo, o cambia los límites.",
+        "hint_outputs": "Cambia los límites o inténtalo más tarde: los archivos recientes están protegidos.",
+        "max_size": "Aun eliminando todo lo no protegido, quedarían {{short}} por encima del límite de {{limit}}.",
+        "min_free": "Aun eliminando todo lo no protegido, faltarían {{short}} para los {{limit}} que deben quedar libres.",
+        "disk_total": "Lo solicitado es mayor que todo el disco ({{limit}})."
+      },
+      "done": {
+        "title": "Liberación terminada",
+        "freed": "Se liberaron {{size}}.",
+        "button": "Listo",
+        "deleted_models_one": "{{n}} modelo eliminado.",
+        "deleted_models_other": "{{n}} modelos eliminados.",
+        "deleted_outputs_one": "{{n}} archivo eliminado.",
+        "deleted_outputs_other": "{{n}} archivos eliminados.",
+        "skipped_one": "{{n}} pasó a usarse y se omitió.",
+        "skipped_other": "{{n}} pasaron a usarse y se omitieron.",
+        "failed": "Algunas eliminaciones fallaron."
+      },
+      "close": "Cerrar",
+      "cancel": "Cancelar",
+      "changeLimits": "Cambiar límites",
+      "switchOn": "Activar en Ajustes",
+      "delete_models_one": "Eliminar {{n}} modelo",
+      "delete_models_other": "Eliminar {{n}} modelos",
+      "delete_outputs_one": "Eliminar {{n}} archivo",
+      "delete_outputs_other": "Eliminar {{n}} archivos",
+      "disabledError": "La liberación de esta categoría está desactivada. No se eliminó nada.",
+      "missingError": "Este servidor no libera espacio de esta categoría.",
+      "error": "No se pudo completar el plan de liberación.",
+      "offNote": {
+        "models": "La liberación de modelos está desactivada. Esta vista previa usa los límites vigentes; no se elimina nada mientras tanto.",
+        "outputs": "La limpieza de archivos generados está desactivada. Esta vista previa usa los límites vigentes; no se elimina nada mientras tanto."
+      },
+      "nothing": "Nada que eliminar: se cumplen todos los límites.",
+      "recheck": {
+        "models": "La ejecución vuelve a comprobar. Un modelo que pasó a usarse se omite.",
+        "outputs": "La ejecución vuelve a comprobar. Se conservan los archivos modificados en los últimos 10 minutos."
+      }
+    }
   }
 }

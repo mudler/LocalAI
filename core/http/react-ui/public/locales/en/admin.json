@@ -471,5 +471,213 @@
   "apiKeys": {
     "title": "API keys",
     "subtitle": "Your own keys for programs that call this server."
+  },
+  "storage": {
+    "group": {
+      "label": "Storage",
+      "hint": "What is on disk, and what is deleted when a limit is passed"
+    },
+    "fields": {
+      "modelsEnabled": {
+        "label": "Delete unused models",
+        "desc": "Delete the least recently used models when a limit is passed. Loaded, pinned and downloading models are never deleted."
+      },
+      "modelsMaxSize": {
+        "label": "Maximum model size",
+        "desc": "The most space models may use, such as 200GB or 500GiB. Empty means no limit."
+      },
+      "modelsMinFree": {
+        "label": "Free space to keep for models",
+        "desc": "Free space to keep on the models disk: a percentage or an amount. Empty is the default, 10%. 0 switches it off."
+      },
+      "modelsTtl": {
+        "label": "Delete models unused for",
+        "desc": "Such as 30d. Empty means models never expire. The shortest value is 1h."
+      },
+      "outputsEnabled": {
+        "label": "Delete old generated files",
+        "desc": "Speech audio, images, video and 3D files. A deleted file is gone: its URL returns 404. Files changed in the last 10 minutes are kept."
+      },
+      "outputsTtl": {
+        "label": "Delete generated files after",
+        "desc": "Set it longer than your longest generation. Empty is the default, 7d. 0 switches it off, and the shortest value is 1h."
+      },
+      "outputsMaxSize": {
+        "label": "Maximum size of generated files",
+        "desc": "Empty means no limit. All users share this space."
+      },
+      "outputsMinFree": {
+        "label": "Free space to keep for generated files",
+        "desc": "A percentage or an amount. Empty means no floor."
+      },
+      "interval": {
+        "label": "Check storage limits every",
+        "desc": "How often the limits are checked. At least 10s."
+      }
+    },
+    "placeholder": {
+      "noLimit": "No limit",
+      "never": "Never",
+      "noFloor": "No floor"
+    },
+    "conversion": "{{typed}} is {{shown}} as this page counts it.",
+    "checkOk": "{{label}}: {{value}} is accepted.",
+    "errors": {
+      "size": "Use an amount such as 200GB, 500GiB or a number of bytes.",
+      "percent": "A percentage must be from 0% to 100%.",
+      "minFree": "Use a percentage such as 10% or an amount such as 50GB.",
+      "ttl": "Use a duration such as 7d, 36h or 90m.",
+      "ttlShort": "The shortest value is 1h. Write 0 to switch it off.",
+      "interval": "Use a duration such as 30s, 10m or 1h.",
+      "intervalShort": "The shortest interval is 10s."
+    },
+    "pendingNote": "Preview and Reclaim now use the applied limits.",
+    "preview": "Preview",
+    "reclaimNow": "Reclaim now",
+    "reclaimOff": "Switch the category on and apply first",
+    "retry": "Retry",
+    "size": "Size",
+    "lastUsed": "Last used",
+    "loadError": "Could not read the storage state.",
+    "category": {
+      "models": "Models",
+      "outputs": "Generated files",
+      "staging": "Staged files"
+    },
+    "state": {
+      "off": "Off",
+      "on": "On",
+      "over": "Over the limit",
+      "unavailable": "Not available",
+      "unreadable": "Read error"
+    },
+    "readError": {
+      "models": "Models could not be read.",
+      "outputs": "Generated files could not be read."
+    },
+    "unavailable": {
+      "models": "This server does not reclaim models. The server log says why.",
+      "outputs": "This server does not reclaim generated files. This happens when --generated-content-path overlaps another directory; the server log says which."
+    },
+    "facts": {
+      "models_one": "in {{n}} model",
+      "models_other": "in {{n}} models",
+      "outputs_one": "in {{n}} file",
+      "outputs_other": "in {{n}} files",
+      "protected_one": "{{n}} protected",
+      "protected_other": "{{n}} protected",
+      "disk": "{{free}} free of {{total}}",
+      "off": "nothing is deleted while this is off",
+      "limit": "limit {{limit}}",
+      "noLimit": "no size limit",
+      "floor": "keeps {{floor}} free",
+      "ttl_models": "models unused for {{span}} are deleted",
+      "ttl_outputs": "files older than {{span}} are deleted"
+    },
+    "bar": {
+      "label": "{{name}} use {{used}} of the {{total}} disk",
+      "legend": "The bar is the disk ({{total}}). The mark is the size limit."
+    },
+    "off": {
+      "title": "Reclaim is off. Nothing is deleted.",
+      "body": "Preview shows what would go before you switch a category on. A model with no usage history counts from its install time, so pin the models you must keep.",
+      "bodyDistributed": "Preview shows what would go before you switch a category on."
+    },
+    "frontendOnly": {
+      "title": "These settings apply to this frontend only.",
+      "body": "Each frontend reclaims its own disk."
+    },
+    "distributedModels": {
+      "title": "Reclaim does not delete models on this server in distributed mode.",
+      "body": "Deleting a model here also removes it from the workers. Each worker limits its own copies. Delete models by hand on the Models page."
+    },
+    "workers": {
+      "open": "Workers",
+      "title": "Staged files on workers",
+      "state": "Set on each worker",
+      "body": "These files are on the worker disk and this page cannot change their limits. A worker reads flags or environment variables when it starts, so a change needs a restart.",
+      "models": "Workers reclaim their staged model copies by default. To turn that off, start the worker with"
+    },
+    "noStaging": "Staged files exist only on distributed workers, so there is nothing to set for them here.",
+    "events": {
+      "title": "Recently deleted",
+      "when": "When",
+      "item": "Item",
+      "reason": "Reason",
+      "hint": "The last 100 deletions on this server since it started."
+    },
+    "reason": {
+      "ttl": "Older than {{span}}",
+      "size_cap": "Over the size limit",
+      "free_space": "Low free space"
+    },
+    "reasonShort": {
+      "ttl": "Expired",
+      "size_cap": "Size limit",
+      "free_space": "Low free space"
+    },
+    "dialog": {
+      "title": {
+        "models": "What reclaim would delete: models",
+        "outputs": "What reclaim would delete: generated files"
+      },
+      "desc": {
+        "models": "Least recently used first. Nothing is deleted until you confirm.",
+        "outputs": "Oldest first. A deleted file is gone for good."
+      },
+      "itemAndReason": "Item and reason",
+      "listed": "The server lists the first {{shown}} of {{total}}. The totals cover all of them.",
+      "protected_one": "{{n}} protected, not touched",
+      "protected_other": "{{n}} protected, not touched",
+      "skipped_one": "{{n}} skipped",
+      "skipped_other": "{{n}} skipped",
+      "frees": "Frees",
+      "modelsAfter": "Models after",
+      "files": "Files",
+      "freeAfter": "Free disk after",
+      "of": "{{part}} of {{whole}}",
+      "short": {
+        "title": "Reclaim cannot meet the limit",
+        "desc": "A run now would delete nothing.",
+        "body": "Deleting everything that is not protected would still leave you {{short}} short.",
+        "hint_models": "Unpin or stop a model, or change the limits.",
+        "hint_outputs": "Change the limits, or try again later: recent files are protected.",
+        "max_size": "Deleting everything that is not protected would still leave {{short}} over the {{limit}} size limit.",
+        "min_free": "Deleting everything that is not protected would still leave {{short}} less than the {{limit}} to keep free.",
+        "disk_total": "What is asked for is larger than the whole disk ({{limit}})."
+      },
+      "done": {
+        "title": "Reclaim finished",
+        "freed": "{{size}} freed.",
+        "button": "Done",
+        "deleted_models_one": "{{n}} model deleted.",
+        "deleted_models_other": "{{n}} models deleted.",
+        "deleted_outputs_one": "{{n}} file deleted.",
+        "deleted_outputs_other": "{{n}} files deleted.",
+        "skipped_one": "{{n}} came into use and was skipped.",
+        "skipped_other": "{{n}} came into use and were skipped.",
+        "failed": "Some deletes failed."
+      },
+      "close": "Close",
+      "cancel": "Cancel",
+      "changeLimits": "Change limits",
+      "switchOn": "Switch on in Settings",
+      "delete_models_one": "Delete {{n}} model",
+      "delete_models_other": "Delete {{n}} models",
+      "delete_outputs_one": "Delete {{n}} file",
+      "delete_outputs_other": "Delete {{n}} files",
+      "disabledError": "Reclaim of this category is off now. Nothing was deleted.",
+      "missingError": "This server does not reclaim this category.",
+      "error": "The storage plan could not be completed.",
+      "offNote": {
+        "models": "Reclaim of models is off. This preview uses the limits in force; nothing is deleted while it is off.",
+        "outputs": "Reclaim of generated files is off. This preview uses the limits in force; nothing is deleted while it is off."
+      },
+      "nothing": "Nothing to delete: every limit is met.",
+      "recheck": {
+        "models": "The run checks again. A model that came into use is skipped.",
+        "outputs": "The run checks again. Files changed in the last 10 minutes are kept."
+      }
+    }
   }
 }

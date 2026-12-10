@@ -572,5 +572,213 @@
   "apiKeys": {
     "title": "API-Schlüssel",
     "subtitle": "Deine eigenen Schlüssel für Programme, die diesen Server aufrufen."
+  },
+  "storage": {
+    "group": {
+      "label": "Speicherplatz",
+      "hint": "Was auf der Festplatte liegt und was beim Überschreiten eines Limits gelöscht wird"
+    },
+    "fields": {
+      "modelsEnabled": {
+        "label": "Ungenutzte Modelle löschen",
+        "desc": "Beim Überschreiten eines Limits die am längsten ungenutzten Modelle löschen. Geladene, angeheftete und gerade heruntergeladene Modelle werden nie gelöscht."
+      },
+      "modelsMaxSize": {
+        "label": "Maximale Größe der Modelle",
+        "desc": "So viel Platz dürfen die Modelle höchstens belegen, etwa 200GB oder 500GiB. Leer bedeutet kein Limit."
+      },
+      "modelsMinFree": {
+        "label": "Freizuhaltender Platz auf dem Modell-Datenträger",
+        "desc": "Freier Platz, der auf dem Modell-Datenträger bleiben soll: Prozentwert oder Menge. Leer ist der Standard, 10%. 0 schaltet es aus."
+      },
+      "modelsTtl": {
+        "label": "Modelle löschen, ungenutzt seit",
+        "desc": "Zum Beispiel 30d. Leer bedeutet, dass Modelle nie ablaufen. Der kleinste Wert ist 1h."
+      },
+      "outputsEnabled": {
+        "label": "Alte erzeugte Dateien löschen",
+        "desc": "Sprachaudio, Bilder, Videos und 3D-Dateien. Eine gelöschte Datei ist weg: ihre URL liefert 404. Dateien, die in den letzten 10 Minuten geändert wurden, bleiben erhalten."
+      },
+      "outputsTtl": {
+        "label": "Erzeugte Dateien löschen nach",
+        "desc": "Länger als Ihre längste Generierung wählen. Leer ist der Standard, 7d. 0 schaltet es aus, der kleinste Wert ist 1h."
+      },
+      "outputsMaxSize": {
+        "label": "Maximale Größe erzeugter Dateien",
+        "desc": "Leer bedeutet kein Limit. Alle Benutzer teilen sich diesen Platz."
+      },
+      "outputsMinFree": {
+        "label": "Freizuhaltender Platz für erzeugte Dateien",
+        "desc": "Prozentwert oder Menge. Leer bedeutet keine Untergrenze."
+      },
+      "interval": {
+        "label": "Speicherlimits prüfen alle",
+        "desc": "Wie oft die Limits geprüft werden. Mindestens 10s."
+      }
+    },
+    "placeholder": {
+      "noLimit": "Kein Limit",
+      "never": "Nie",
+      "noFloor": "Keine Grenze"
+    },
+    "conversion": "{{typed}} entspricht {{shown}} in der Zählweise dieser Seite.",
+    "checkOk": "{{label}}: {{value}} ist gültig.",
+    "errors": {
+      "size": "Geben Sie eine Menge wie 200GB, 500GiB oder eine Anzahl Bytes an.",
+      "percent": "Ein Prozentwert muss zwischen 0% und 100% liegen.",
+      "minFree": "Verwenden Sie einen Prozentwert wie 10% oder eine Menge wie 50GB.",
+      "ttl": "Verwenden Sie eine Dauer wie 7d, 36h oder 90m.",
+      "ttlShort": "Der kleinste Wert ist 1h. Mit 0 schalten Sie es aus.",
+      "interval": "Verwenden Sie eine Dauer wie 30s, 10m oder 1h.",
+      "intervalShort": "Das kleinste Intervall ist 10s."
+    },
+    "pendingNote": "Vorschau und „Jetzt freigeben“ verwenden die übernommenen Limits.",
+    "preview": "Vorschau",
+    "reclaimNow": "Jetzt freigeben",
+    "reclaimOff": "Erst die Kategorie einschalten und übernehmen",
+    "retry": "Erneut versuchen",
+    "size": "Größe",
+    "lastUsed": "Zuletzt verwendet",
+    "loadError": "Der Speicherstatus konnte nicht gelesen werden.",
+    "category": {
+      "models": "Modelle",
+      "outputs": "Erzeugte Dateien",
+      "staging": "Bereitgestellte Dateien"
+    },
+    "state": {
+      "off": "Aus",
+      "on": "Ein",
+      "over": "Über dem Limit",
+      "unavailable": "Nicht verfügbar",
+      "unreadable": "Lesefehler"
+    },
+    "readError": {
+      "models": "Modelle konnten nicht gelesen werden.",
+      "outputs": "Erzeugte Dateien konnten nicht gelesen werden."
+    },
+    "unavailable": {
+      "models": "Dieser Server gibt bei Modellen keinen Platz frei. Den Grund nennt das Serverprotokoll.",
+      "outputs": "Dieser Server löscht keine erzeugten Dateien. Das passiert, wenn sich --generated-content-path mit einem anderen Verzeichnis überschneidet; das Serverprotokoll nennt es."
+    },
+    "facts": {
+      "models_one": "in {{n}} Modell",
+      "models_other": "in {{n}} Modellen",
+      "outputs_one": "in {{n}} Datei",
+      "outputs_other": "in {{n}} Dateien",
+      "protected_one": "{{n}} geschützt",
+      "protected_other": "{{n}} geschützt",
+      "disk": "{{free}} von {{total}} frei",
+      "off": "solange es aus ist, wird nichts gelöscht",
+      "limit": "Limit {{limit}}",
+      "noLimit": "kein Größenlimit",
+      "floor": "hält {{floor}} frei",
+      "ttl_models": "Modelle, die {{span}} ungenutzt sind, werden gelöscht",
+      "ttl_outputs": "Dateien älter als {{span}} werden gelöscht"
+    },
+    "bar": {
+      "label": "{{name}}: {{used}} vom {{total}} großen Datenträger belegt",
+      "legend": "Der Balken ist der Datenträger ({{total}}). Die Markierung ist das Größenlimit."
+    },
+    "off": {
+      "title": "Das Freigeben ist aus. Nichts wird gelöscht.",
+      "body": "Die Vorschau zeigt, was wegfiele, bevor Sie eine Kategorie einschalten. Ein Modell ohne Nutzungsverlauf zählt ab der Installation, also heften Sie an, was bleiben muss.",
+      "bodyDistributed": "Die Vorschau zeigt, was wegfiele, bevor Sie eine Kategorie einschalten."
+    },
+    "frontendOnly": {
+      "title": "Diese Einstellungen gelten nur für dieses Frontend.",
+      "body": "Jedes Frontend räumt seinen eigenen Datenträger auf."
+    },
+    "distributedModels": {
+      "title": "Im verteilten Modus werden auf diesem Server keine Modelle gelöscht.",
+      "body": "Ein Modell hier zu löschen entfernt es auch von den Workern. Jeder Worker begrenzt seine eigenen Kopien. Löschen Sie Modelle von Hand auf der Modellseite."
+    },
+    "workers": {
+      "open": "Worker",
+      "title": "Bereitgestellte Dateien auf Workern",
+      "state": "Pro Worker einstellen",
+      "body": "Diese Dateien liegen auf dem Datenträger des Workers; diese Seite kann ihre Limits nicht ändern. Ein Worker liest Flags oder Umgebungsvariablen beim Start, eine Änderung braucht also einen Neustart.",
+      "models": "Worker geben ihre Modellkopien standardmäßig selbst frei. Zum Abschalten starten Sie den Worker mit"
+    },
+    "noStaging": "Bereitgestellte Dateien gibt es nur auf verteilten Workern, hier ist dafür nichts einzustellen.",
+    "events": {
+      "title": "Kürzlich gelöscht",
+      "when": "Wann",
+      "item": "Element",
+      "reason": "Grund",
+      "hint": "Die letzten 100 Löschungen auf diesem Server seit dem Start."
+    },
+    "reason": {
+      "ttl": "Älter als {{span}}",
+      "size_cap": "Über dem Größenlimit",
+      "free_space": "Wenig freier Speicher"
+    },
+    "reasonShort": {
+      "ttl": "Abgelaufen",
+      "size_cap": "Größenlimit",
+      "free_space": "Wenig Speicher"
+    },
+    "dialog": {
+      "title": {
+        "models": "Was gelöscht würde: Modelle",
+        "outputs": "Was gelöscht würde: erzeugte Dateien"
+      },
+      "desc": {
+        "models": "Die am längsten ungenutzten zuerst. Ohne Bestätigung wird nichts gelöscht.",
+        "outputs": "Die ältesten zuerst. Eine gelöschte Datei ist endgültig weg."
+      },
+      "itemAndReason": "Element und Grund",
+      "listed": "Der Server listet die ersten {{shown}} von {{total}}. Die Summen umfassen alle.",
+      "protected_one": "{{n}} geschützt, bleibt unberührt",
+      "protected_other": "{{n}} geschützt, bleiben unberührt",
+      "skipped_one": "{{n}} übersprungen",
+      "skipped_other": "{{n}} übersprungen",
+      "frees": "Gibt frei",
+      "modelsAfter": "Modelle danach",
+      "files": "Dateien",
+      "freeAfter": "Frei danach",
+      "of": "{{part}} von {{whole}}",
+      "short": {
+        "title": "Das Limit lässt sich nicht einhalten",
+        "desc": "Ein Lauf würde jetzt nichts löschen.",
+        "body": "Selbst ohne alles Ungeschützte fehlten noch {{short}}.",
+        "hint_models": "Lösen oder stoppen Sie ein Modell oder ändern Sie die Limits.",
+        "hint_outputs": "Ändern Sie die Limits oder versuchen Sie es später: neue Dateien sind geschützt.",
+        "max_size": "Selbst ohne alles Ungeschützte läge man noch {{short}} über dem Größenlimit von {{limit}}.",
+        "min_free": "Selbst ohne alles Ungeschützte fehlten noch {{short}} zu den freizuhaltenden {{limit}}.",
+        "disk_total": "Das Angeforderte ist größer als der ganze Datenträger ({{limit}})."
+      },
+      "done": {
+        "title": "Freigabe abgeschlossen",
+        "freed": "{{size}} freigegeben.",
+        "button": "Fertig",
+        "deleted_models_one": "{{n}} Modell gelöscht.",
+        "deleted_models_other": "{{n}} Modelle gelöscht.",
+        "deleted_outputs_one": "{{n}} Datei gelöscht.",
+        "deleted_outputs_other": "{{n}} Dateien gelöscht.",
+        "skipped_one": "{{n}} wurde inzwischen verwendet und übersprungen.",
+        "skipped_other": "{{n}} wurden inzwischen verwendet und übersprungen.",
+        "failed": "Einige Löschungen sind fehlgeschlagen."
+      },
+      "close": "Schließen",
+      "cancel": "Abbrechen",
+      "changeLimits": "Limits ändern",
+      "switchOn": "In den Einstellungen einschalten",
+      "delete_models_one": "{{n}} Modell löschen",
+      "delete_models_other": "{{n}} Modelle löschen",
+      "delete_outputs_one": "{{n}} Datei löschen",
+      "delete_outputs_other": "{{n}} Dateien löschen",
+      "disabledError": "Das Freigeben dieser Kategorie ist jetzt aus. Nichts wurde gelöscht.",
+      "missingError": "Dieser Server gibt in dieser Kategorie keinen Platz frei.",
+      "error": "Der Freigabeplan konnte nicht ausgeführt werden.",
+      "offNote": {
+        "models": "Das Freigeben von Modellen ist aus. Die Vorschau nutzt die geltenden Limits; solange es aus ist, wird nichts gelöscht.",
+        "outputs": "Das Löschen erzeugter Dateien ist aus. Die Vorschau nutzt die geltenden Limits; solange es aus ist, wird nichts gelöscht."
+      },
+      "nothing": "Nichts zu löschen: alle Limits sind eingehalten.",
+      "recheck": {
+        "models": "Beim Ausführen wird erneut geprüft. Ein inzwischen verwendetes Modell wird übersprungen.",
+        "outputs": "Beim Ausführen wird erneut geprüft. In den letzten 10 Minuten geänderte Dateien bleiben."
+      }
+    }
   }
 }

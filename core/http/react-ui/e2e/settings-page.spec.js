@@ -15,10 +15,10 @@ test.describe('Settings: groups and search', () => {
     await expect(page.getByTestId('settings-page')).toBeVisible()
   })
 
-  test('shows nine groups by intent, then Add-ons, and opens on memory and models', async ({ page }) => {
+  test('shows ten groups by intent, then Add-ons, and opens on memory and models', async ({ page }) => {
     const names = await page.locator('.st-group .st-group__label').allTextContents()
     expect(names).toEqual([
-      'Models in memory', 'Speed and defaults', 'Backends and galleries', 'Access and security',
+      'Models in memory', 'Storage', 'Speed and defaults', 'Backends and galleries', 'Access and security',
       'Debugging and traces', 'Chats and collections', 'Tools', 'Swarm and sharing', 'Look and feel', 'Add-ons',
     ])
     await expect(page.locator('.st-group[aria-current="true"]')).toHaveText(/Models in memory/)

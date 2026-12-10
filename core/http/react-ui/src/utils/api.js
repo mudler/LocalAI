@@ -976,6 +976,14 @@ export const settingsApi = {
   save: (body) => postJSON(API_CONFIG.endpoints.settings, body),
 }
 
+// Storage reclaim (admin).
+//   status()                  -> { categories: [...], recent_events: [...] }
+//   reclaim(category, dryRun) -> the plan; only dryRun false deletes
+export const storageApi = {
+  status: () => fetchJSON(API_CONFIG.endpoints.storage),
+  reclaim: (category, dryRun) => postJSON(API_CONFIG.endpoints.storageReclaim, { category, dry_run: dryRun }),
+}
+
 // The disk prompt cache of llama.cpp.
 //   status()        -> { enabled, shared, nodes: [{ node, bytes, files, namespaces, status, models }] }  (admin)
 //   clear(model)    -> { files, bytes }   one model, or every model when model is empty (admin)
