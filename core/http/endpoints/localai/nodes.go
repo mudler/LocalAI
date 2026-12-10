@@ -214,6 +214,7 @@ type registerOptions struct {
 	nats    NATSHandover
 	workers WorkerPeers
 	split   SplitNodes
+	staged  StagedModels
 	routes  NodeRouteStates
 	// joins and joinLimiter are the join tokens and the throttle of the callers
 	// that present a token that is not valid.
@@ -944,7 +945,7 @@ func HeartbeatEndpoint(registry *nodes.NodeRegistry, _ ...RegisterOption) echo.H
 
 		var updatePtr *nodes.HeartbeatUpdate
 		if update.AvailableVRAM != nil || update.TotalVRAM != nil || update.AvailableRAM != nil ||
-			update.AvailableDisk != nil || update.TotalDisk != nil || update.GPUVendor != "" ||
+			update.AvailableDisk != nil || update.TotalDisk != nil || update.ReclaimableDisk != nil || update.GPUVendor != "" ||
 			update.CPUUsagePercent != nil || update.CPULoad1 != nil || update.HasGPUTelemetry() {
 			updatePtr = &update.HeartbeatUpdate
 		}

@@ -731,6 +731,8 @@ func API(application *application.Application) (*echo.Echo, error) {
 		registerOpts = append(registerOpts, localai.WithWorkerPeers(application))
 		// Backend nodes learn the model-split workers attached to them.
 		registerOpts = append(registerOpts, localai.WithSplitNodes(application))
+		// The storage reclaim of a worker asks about its staged models.
+		registerOpts = append(registerOpts, localai.WithStagedModels(application))
 		// The node list shows the route state the health monitor judges by.
 		if d.Health != nil {
 			registerOpts = append(registerOpts, localai.WithRouteStates(d.Health.RouteJudge()))

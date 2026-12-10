@@ -22,3 +22,7 @@ func fsBytes(bsize, frsize int64, blocks, bavail uint64) (free, total int64, err
 	}
 	return int64(bavail * u), int64(blocks * u), nil
 }
+
+// DiskSpace returns the free and the total bytes of the file system that holds
+// path, or of its nearest parent that exists.
+func DiskSpace(path string) (free, total int64, err error) { return statDisk(path) }

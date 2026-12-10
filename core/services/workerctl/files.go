@@ -12,6 +12,8 @@ package workerctl
 type FileEnsureRequest struct {
 	Key    string `json:"key"`
 	SHA256 string `json:"sha256,omitempty"`
+	// Model is the model the file is staged for, empty for other files.
+	Model string `json:"model,omitempty"`
 }
 
 // FileEnsureReply carries the local path of the cached file, or an error.

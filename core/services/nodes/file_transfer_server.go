@@ -69,17 +69,23 @@ func StartFileTransferServerWithCapacity(addr, stagingDir, modelsDir, dataDir, t
 // so a worker can start the server before the supervisor that owns the verbs
 // exists.
 func StartFileTransferServerWithControl(addr, stagingDir, modelsDir, dataDir, token string, maxUploadSize int64, readiness *WorkerReadiness, capacity EphemeralCapacity, control http.Handler, logStore ...*model.BackendLogStore) (*http.Server, error) {
+	return StartFileTransferServerWithStagedModels(addr, stagingDir, modelsDir, dataDir, token, maxUploadSize, readiness, capacity, control, nil, logStore...)
+}
+
+// StartFileTransferServerWithStagedModels is StartFileTransferServerWithControl
+// plus a tracker of the model files the server receives.
+func StartFileTransferServerWithStagedModels(addr, stagingDir, modelsDir, dataDir, token string, maxUploadSize int64, readiness *WorkerReadiness, capacity EphemeralCapacity, control http.Handler, staged StagedModelTracker, logStore ...*model.BackendLogStore) (*http.Server, error) {
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, fmt.Errorf("listen %s: %w", addr, err)
 	}
-	return startFileTransferServer(listener, stagingDir, modelsDir, dataDir, token, maxUploadSize, readiness, capacity, control, logStore...)
+	return startFileTransferServer(listener, stagingDir, modelsDir, dataDir, token, maxUploadSize, readiness, capacity, control, staged, logStore...)
 }
 
 // StartFileTransferServerWithListener starts the server on an existing listener.
 // This avoids the TOCTOU race of closing a listener and re-binding to the same port.
 func StartFileTransferServerWithListener(lis net.Listener, stagingDir, modelsDir, dataDir, token string, maxUploadSize int64, logStore ...*model.BackendLogStore) (*http.Server, error) {
-	return startFileTransferServer(lis, stagingDir, modelsDir, dataDir, token, maxUploadSize, nil, nil, nil, logStore...)
+	return startFileTransferServer(lis, stagingDir, modelsDir, dataDir, token, maxUploadSize, nil, nil, nil, nil, logStore...)
 }
 
 // StartFileTransferServerWithReadiness is StartFileTransferServerWithListener
@@ -87,10 +93,10 @@ func StartFileTransferServerWithListener(lis net.Listener, stagingDir, modelsDir
 // the probe keeps its historical always-200 behaviour for callers that have no
 // meaningful readiness signal to report.
 func StartFileTransferServerWithReadiness(lis net.Listener, stagingDir, modelsDir, dataDir, token string, maxUploadSize int64, readiness *WorkerReadiness, logStore ...*model.BackendLogStore) (*http.Server, error) {
-	return startFileTransferServer(lis, stagingDir, modelsDir, dataDir, token, maxUploadSize, readiness, nil, nil, logStore...)
+	return startFileTransferServer(lis, stagingDir, modelsDir, dataDir, token, maxUploadSize, readiness, nil, nil, nil, logStore...)
 }
 
-func startFileTransferServer(lis net.Listener, stagingDir, modelsDir, dataDir, token string, maxUploadSize int64, readiness *WorkerReadiness, capacity EphemeralCapacity, control http.Handler, logStore ...*model.BackendLogStore) (*http.Server, error) {
+func startFileTransferServer(lis net.Listener, stagingDir, modelsDir, dataDir, token string, maxUploadSize int64, readiness *WorkerReadiness, capacity EphemeralCapacity, control http.Handler, staged StagedModelTracker, logStore ...*model.BackendLogStore) (*http.Server, error) {
 	if err := os.MkdirAll(stagingDir, 0750); err != nil {
 		return nil, fmt.Errorf("creating staging dir %s: %w", stagingDir, err)
 	}
@@ -155,8 +161,25 @@ func startFileTransferServer(lis net.Listener, stagingDir, modelsDir, dataDir, t
 
 		switch r.Method {
 		case http.MethodHead:
+			if path, ok := stagedModelPath(staged, r, modelsDir, key); ok {
+				// Before the stat: a model that reclaim is deleting now
+				// answers "not found" once the delete is done.
+				staged.Touch(requestStagingModel(r), path)
+			}
 			handleHead(w, r, stagingDir, modelsDir, dataDir, key)
 		case http.MethodPut:
+			if path, ok := stagedModelPath(staged, r, modelsDir, key); ok {
+				done, err := staged.Receive(r.Context(), requestStagingModel(r), path, incomingBytes(r, path))
+				if err != nil {
+					xlog.Warn("Refusing a model file upload", "key", key, "error", err)
+					http.Error(w, err.Error(), http.StatusInsufficientStorage)
+					return
+				}
+				status := &uploadStatusWriter{ResponseWriter: w}
+				defer func() { done(status.status == 0 || status.status == http.StatusOK) }()
+				handleUploadWithCapacity(status, r, stagingDir, modelsDir, dataDir, key, maxUploadSize, capacity)
+				return
+			}
 			handleUploadWithCapacity(w, r, stagingDir, modelsDir, dataDir, key, maxUploadSize, capacity)
 		case http.MethodGet:
 			handleDownload(w, r, stagingDir, modelsDir, dataDir, key)
@@ -421,6 +444,33 @@ func releaseEphemeralStagingKey(stagingDir, key string, capacity EphemeralCapaci
 		}
 	}
 	return nil
+}
+
+// stagedModelPath is the destination of a request for a model file that names
+// its model.
+func stagedModelPath(staged StagedModelTracker, r *http.Request, modelsDir, key string) (string, bool) {
+	rel, ok := strings.CutPrefix(key, storage.ModelKeyPrefix)
+	if staged == nil || !ok || modelsDir == "" || requestStagingModel(r) == "" {
+		return "", false
+	}
+	path := filepath.Join(modelsDir, rel)
+	if validatePathInDir(path, modelsDir) != nil {
+		return "", false
+	}
+	return path, true
+}
+
+// incomingBytes is the disk space an upload to path adds.
+func incomingBytes(r *http.Request, path string) int64 {
+	var have int64
+	if info, err := os.Stat(path); err == nil {
+		have = info.Size()
+	}
+	if cr, err := parseContentRange(r.Header.Get("Content-Range")); err == nil && cr != nil {
+		// A resumed upload appends the rest; one from the start replaces.
+		return max(cr.total-have, 0)
+	}
+	return max(r.ContentLength-have, 0)
 }
 
 func handleHead(w http.ResponseWriter, r *http.Request, stagingDir, modelsDir, dataDir, key string) {

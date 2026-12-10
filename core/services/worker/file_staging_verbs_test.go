@@ -28,7 +28,7 @@ func newFakeS3() *httptest.Server {
 }
 
 func registerFileVerbsForTest(cfg *Config, bus *recordingBus) error {
-	return cfg.registerFileStagingVerbs(newNATSControlServer(bus, "n1"), nil)
+	return cfg.registerFileStagingVerbs(newNATSControlServer(bus, "n1"), nil, nil)
 }
 
 var _ = Describe("Worker file staging verbs over NATS", func() {

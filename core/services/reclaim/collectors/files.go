@@ -16,7 +16,7 @@ import (
 // DefaultGracePeriod is how long after its last modification a file stays
 // protected. It keeps a file that is still being written, or that a response
 // is about to serve, out of every plan.
-const DefaultGracePeriod = 10 * time.Minute
+const DefaultGracePeriod = reclaim.DefaultGracePeriod
 
 // fileLister lists and deletes the regular files of a fixed set of
 // directories. The two collectors differ only in the category, the directory

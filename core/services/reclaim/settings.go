@@ -11,6 +11,9 @@ const (
 	DefaultInterval = 10 * time.Minute
 	// MinInterval is the shortest interval a setting may have.
 	MinInterval = 10 * time.Second
+	// DefaultGracePeriod protects an item that was written or asked for this
+	// short ago.
+	DefaultGracePeriod = 10 * time.Minute
 	// MinTTL is the shortest time to live a setting may have. A shorter one
 	// would delete a file that a request is still about to serve, and a
 	// generation that runs longer than the time to live can lose its output.

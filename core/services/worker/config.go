@@ -88,6 +88,14 @@ type Config struct {
 	ReclaimStagingTTL     string        `env:"LOCALAI_RECLAIM_STAGING_TTL" help:"Delete staged output files not used for this long, such as 1h or 90m. 0 is none. Empty is 6h. The sweep of stale output files uses the same time" group:"server"`
 	ReclaimStagingPolicy  string        `env:"LOCALAI_RECLAIM_STAGING_POLICY" help:"Order of deletion. Only lru is supported. Empty is lru" group:"server"`
 
+	// Storage reclaim of the models that frontends staged to this worker. It
+	// never touches a shared models directory (see stagedcollector).
+	ReclaimModelsEnabled bool   `env:"LOCALAI_RECLAIM_MODELS_ENABLED" default:"false" help:"Delete the least recently used staged models of this worker when a limit below is passed. The frontend sends a deleted model again at its next load. Off by default" group:"server"`
+	ReclaimModelsMaxSize string `env:"LOCALAI_RECLAIM_MODELS_MAX_SIZE" help:"Most space the staged models may use, such as 200GB or 500GiB. Empty is no cap" group:"server"`
+	ReclaimModelsMinFree string `env:"LOCALAI_RECLAIM_MODELS_MIN_FREE" help:"Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is 10%" group:"server"`
+	ReclaimModelsTTL     string `env:"LOCALAI_RECLAIM_MODELS_TTL" help:"Delete staged models not used for this long, such as 7d or 36h. 0 or empty is none" group:"server"`
+	ReclaimModelsPolicy  string `env:"LOCALAI_RECLAIM_MODELS_POLICY" help:"Order of deletion. Only lru is supported. Empty is lru" group:"server"`
+
 	// Registration (required)
 	AdvertiseAddr           string   `env:"LOCALAI_ADVERTISE_ADDR" help:"Address the frontend uses to reach this node (defaults to hostname:port from Addr)" group:"registration" hidden:""`
 	RegisterTo              string   `env:"LOCALAI_REGISTER_TO" help:"Frontend URL for registration. Required unless --join is given" group:"registration"`

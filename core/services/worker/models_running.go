@@ -60,6 +60,25 @@ func (s *backendSupervisor) runningModels() []workerctl.RunningModelInfo {
 	return running
 }
 
+// holdsModel reports that the worker has a backend process or a load for a
+// model, in any state. Its files must stay: the process may be loading them,
+// hold them, or serve a request from them.
+func (s *backendSupervisor) holdsModel(model string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key := range s.processes {
+		if id, _, ok := parseProcessKey(key); key == model || (ok && id == model) {
+			return true
+		}
+	}
+	for _, op := range s.operations {
+		if id, _, ok := parseProcessKey(op.processKey); op.processKey == model || (ok && id == model) {
+			return true
+		}
+	}
+	return false
+}
+
 // modelsRunning answers a models.running request with this worker's live
 // process set.
 func (s *backendSupervisor) modelsRunning(_ context.Context, _ workerctl.ModelsRunningRequest) workerctl.ModelsRunningReply {

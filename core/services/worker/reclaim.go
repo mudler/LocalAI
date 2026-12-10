@@ -3,10 +3,13 @@ package worker
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/reclaim/collectors"
+	"github.com/mudler/LocalAI/core/services/reclaim/stagedcollector"
+	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/xlog"
 )
 
@@ -21,6 +24,37 @@ func (c Config) reclaimSettings() reclaim.Settings {
 	}
 }
 
+// modelsReclaimSettings are the staged models settings as the operator wrote
+// them.
+func (c Config) modelsReclaimSettings() reclaim.Settings {
+	return reclaim.Settings{
+		Enabled: c.ReclaimModelsEnabled,
+		MaxSize: c.ReclaimModelsMaxSize,
+		MinFree: c.ReclaimModelsMinFree,
+		TTL:     c.ReclaimModelsTTL,
+		Policy:  c.ReclaimModelsPolicy,
+	}
+}
+
+// newStagedModels builds the record and the reclaim of the models staged to
+// this worker. The record is kept with the category off too, so that a worker
+// that switches it on knows the files it received before.
+func (c Config) newStagedModels(nodeID string, query func(context.Context, workerctl.StagedModelsQuery) (*workerctl.StagedModelsAnswer, error), busy func(string) bool) (*stagedcollector.Store, error) {
+	o := stagedcollector.Options{
+		ModelsRoot: c.ModelsPath,
+		StatePath:  filepath.Join(c.dataDir(), "staged-models.json"),
+		NodeID:     nodeID,
+		Query:      query,
+		Busy:       busy,
+		Settings:   c.modelsReclaimSettings(),
+		Interval:   c.ReclaimInterval,
+	}
+	if c.StorageURL != "" {
+		o.CacheRoot = filepath.Join(c.ModelsPath, "..", "cache")
+	}
+	return stagedcollector.New(o)
+}
+
 // validateReclaim refuses a bad storage reclaim value at start. The messages
 // come from the reclaim package, the same ones the frontend gives.
 func (c Config) validateReclaim() error {
@@ -30,6 +64,9 @@ func (c Config) validateReclaim() error {
 		}
 	}
 	if err := c.reclaimSettings().Validate(reclaim.CategoryStaging); err != nil {
+		return fmt.Errorf("invalid storage reclaim setting: %w", err)
+	}
+	if err := c.modelsReclaimSettings().Validate(reclaim.CategoryModels); err != nil {
 		return fmt.Errorf("invalid storage reclaim setting: %w", err)
 	}
 	return nil

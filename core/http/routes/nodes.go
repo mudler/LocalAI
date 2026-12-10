@@ -55,6 +55,7 @@ func RegisterNodeSelfServiceRoutes(e *echo.Echo, registry *nodes.NodeRegistry, r
 	node.POST("/:id/deregister", localai.DeactivateNodeEndpoint(registry))
 	node.GET("/:id/models", localai.GetNodeModelsEndpoint(registry))
 	node.POST("/:id/split", localai.NodeSplitEndpoint(registry, options...))
+	node.POST("/:id/staged-models", localai.NodeStagedModelsEndpoint(registry, options...))
 	node.DELETE("/:id", localai.DeactivateNodeEndpoint(registry))
 }
 

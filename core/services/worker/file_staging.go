@@ -48,7 +48,7 @@ const invalidFileRequest = "invalid request"
 
 // registerFileStagingVerbs serves the file staging verbs, backed by the
 // configured object storage.
-func (cfg *Config) registerFileStagingVerbs(srv controlServer, capacity *EphemeralCapacityGuard) error {
+func (cfg *Config) registerFileStagingVerbs(srv controlServer, capacity *EphemeralCapacityGuard, staged nodes.StagedModelTracker) error {
 	// Create FileManager with same S3 config as the frontend
 	// TODO: propagate a caller-provided context once Config carries one
 	s3Store, err := storage.NewS3Store(context.Background(), storage.S3Config{
@@ -72,7 +72,7 @@ func (cfg *Config) registerFileStagingVerbs(srv controlServer, capacity *Ephemer
 		return err
 	}
 
-	v := &fileStagingVerbs{cfg: cfg, fm: fm, cacheDir: cacheDir, capacity: capacity}
+	v := &fileStagingVerbs{cfg: cfg, fm: fm, cacheDir: cacheDir, capacity: capacity, staged: staged}
 	if err := srv.handle(verbFilesEnsure, unary(decodeJSON[workerctl.FileEnsureRequest], func(error) workerctl.FileEnsureReply {
 		return workerctl.FileEnsureReply{Error: invalidFileRequest}
 	}, v.ensure)); err != nil {
@@ -103,6 +103,8 @@ type fileStagingVerbs struct {
 	fm       *storage.FileManager
 	cacheDir string
 	capacity *EphemeralCapacityGuard
+	// staged records the model files this worker receives; nil in specs.
+	staged nodes.StagedModelTracker
 	// ensureGroup lives as long as the verbs so concurrent ensures of one key
 	// share a single download and a single capacity reservation.
 	ensureGroup singleflight.Group
@@ -124,7 +126,7 @@ func (v *fileStagingVerbs) ensure(ctx context.Context, req workerctl.FileEnsureR
 		// for the same result, and a carrier with a request context (HTTP)
 		// cancels that context when its caller leaves. The NATS server passes a
 		// context that never ends.
-		return ensureWorkerFile(context.WithoutCancel(ctx), v.fm, v.capacity, req.Key, req.SHA256)
+		return v.ensureStaged(context.WithoutCancel(ctx), req)
 	})
 	if err != nil {
 		xlog.Error("File ensure failed", "key", req.Key, "error", err)
@@ -137,6 +139,34 @@ func (v *fileStagingVerbs) ensure(ctx context.Context, req workerctl.FileEnsureR
 
 	xlog.Debug("File ensured locally", "key", req.Key, "path", localPath)
 	return workerctl.FileEnsureReply{LocalPath: localPath}
+}
+
+// ensureStaged downloads a key, and records it when it is a file of a model.
+func (v *fileStagingVerbs) ensureStaged(ctx context.Context, req workerctl.FileEnsureRequest) (path string, err error) {
+	if v.staged == nil || req.Model == "" || !strings.HasPrefix(req.Key, storage.ModelKeyPrefix) {
+		return ensureWorkerFile(ctx, v.fm, v.capacity, req.Key, req.SHA256)
+	}
+	cachePath, err := v.fm.CachePath(req.Key)
+	if err != nil {
+		return "", err
+	}
+	// Before the look at the cache: a model that reclaim is deleting now is
+	// downloaded again once the delete is done.
+	v.staged.Touch(req.Model, cachePath)
+	if !v.fm.CacheExists(req.Key) {
+		meta, err := v.fm.Head(ctx, req.Key)
+		if err != nil {
+			return "", fmt.Errorf("reading size for %s: %w", req.Key, err)
+		}
+		done, err := v.staged.Receive(ctx, req.Model, cachePath, meta.Size)
+		if err != nil {
+			return "", err
+		}
+		path, err = ensureWorkerFile(ctx, v.fm, v.capacity, req.Key, req.SHA256)
+		done(err == nil)
+		return path, err
+	}
+	return ensureWorkerFile(ctx, v.fm, v.capacity, req.Key, req.SHA256)
 }
 
 // stage uploads a local file to object storage.

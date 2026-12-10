@@ -96,7 +96,11 @@ type BackendNode struct {
 	// what a 100%-full node reports, and the case this pair exists to catch.
 	TotalDisk     uint64 `gorm:"column:total_disk;default:0" json:"total_disk"`
 	AvailableDisk uint64 `gorm:"column:available_disk;default:0" json:"available_disk"`
-	GPUVendor     string `gorm:"column:gpu_vendor;size:32" json:"gpu_vendor"` // nvidia, amd, intel, vulkan, unknown
+	// ReclaimableDisk is what the storage reclaim of the worker could free by
+	// deleting staged models that nothing uses. 0 when the worker has the
+	// category off.
+	ReclaimableDisk uint64 `gorm:"column:reclaimable_disk;default:0" json:"reclaimable_disk,omitempty"`
+	GPUVendor       string `gorm:"column:gpu_vendor;size:32" json:"gpu_vendor"` // nvidia, amd, intel, vulkan, unknown
 	// GPUComputeCapability is the worker GPU's compute capability as
 	// "major.minor" (e.g. "12.1" for GB10 / DGX Spark). Reported by the worker
 	// on registration; used by the router to pick per-arch options (e.g. a
@@ -222,6 +226,7 @@ const (
 	ColCPULoad1            = "cpu_load_1"
 	ColTotalDisk           = "total_disk"
 	ColAvailableDisk       = "available_disk"
+	ColReclaimableDisk     = "reclaimable_disk"
 	ColGPUVendor           = "gpu_vendor"
 	ColGPUComputeCap       = "gpu_compute_capability"
 	ColLastHeartbeat       = "last_heartbeat"
@@ -755,12 +760,13 @@ type heartbeatSnapshot struct {
 	availableVRAM uint64
 	vramCeiling   uint64
 	// vramTotal is the raw total the ceiling was applied against.
-	vramTotal     uint64
-	availableRAM  uint64
-	availableDisk uint64
-	totalVRAM     uint64
-	totalDisk     uint64
-	gpuVendor     string
+	vramTotal       uint64
+	availableRAM    uint64
+	availableDisk   uint64
+	reclaimableDisk uint64
+	totalVRAM       uint64
+	totalDisk       uint64
+	gpuVendor       string
 }
 
 // heartbeatMaterialDelta is how far a reading must move before it is worth a
@@ -1011,8 +1017,9 @@ func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoAppr
 		// and put the full node straight back into rotation.
 		if err := r.db.WithContext(ctx).Model(&BackendNode{}).Where("id = ?", node.ID).
 			Updates(map[string]any{
-				ColTotalDisk:     node.TotalDisk,
-				ColAvailableDisk: node.AvailableDisk,
+				ColTotalDisk:       node.TotalDisk,
+				ColAvailableDisk:   node.AvailableDisk,
+				ColReclaimableDisk: node.ReclaimableDisk,
 			}).Error; err != nil {
 			return fmt.Errorf("recording disk capacity for node %s: %w", node.Name, err)
 		}
@@ -1408,6 +1415,9 @@ func heartbeatMaterial(prev heartbeatSnapshot, update *HeartbeatUpdate) bool {
 	if update.AvailableDisk != nil && absDiff(*update.AvailableDisk, prev.availableDisk) > heartbeatMaterialDelta {
 		return true
 	}
+	if update.ReclaimableDisk != nil && absDiff(*update.ReclaimableDisk, prev.reclaimableDisk) > heartbeatMaterialDelta {
+		return true
+	}
 	return false
 }
 
@@ -1446,6 +1456,9 @@ func (r *NodeRegistry) recordHeartbeatWrite(nodeID string, update *HeartbeatUpda
 		if update.AvailableDisk != nil {
 			next.availableDisk = *update.AvailableDisk
 		}
+		if update.ReclaimableDisk != nil {
+			next.reclaimableDisk = *update.ReclaimableDisk
+		}
 	}
 	r.hbLastWrite[nodeID] = next
 }
@@ -1474,6 +1487,7 @@ type HeartbeatUpdate struct {
 	// Pointers so a worker that cannot read them omits the fields rather than
 	// reporting a zero the scheduler would act on.
 	AvailableDisk   *uint64  `json:"available_disk,omitempty"`
+	ReclaimableDisk *uint64  `json:"reclaimable_disk,omitempty"`
 	TotalDisk       *uint64  `json:"total_disk,omitempty"`
 	GPUVendor       string   `json:"gpu_vendor,omitempty"`
 	CPUUsagePercent *float64 `json:"cpu_usage_percent,omitempty"`
@@ -1593,6 +1607,9 @@ func (r *NodeRegistry) Heartbeat(ctx context.Context, nodeID string, update *Hea
 		// reports 0 free, and that is the reading the scheduler must act on.
 		if update.AvailableDisk != nil {
 			updates[ColAvailableDisk] = *update.AvailableDisk
+		}
+		if update.ReclaimableDisk != nil {
+			updates[ColReclaimableDisk] = *update.ReclaimableDisk
 		}
 		if update.TotalDisk != nil {
 			updates[ColTotalDisk] = *update.TotalDisk

@@ -82,6 +82,9 @@ func (s *S3FileStager) EnsureRemote(ctx context.Context, nodeID, localPath, key 
 				xlog.Info("The object in S3 is stale; uploading the file again", "nodeID", nodeID, "key", key)
 				continue
 			}
+			if strings.Contains(reply.Error, workerctl.StagedStorageLimitText) {
+				return "", fmt.Errorf("%w: backend ensure failed: %s", ErrWorkerStorageLimit, reply.Error)
+			}
 			return "", fmt.Errorf("backend ensure failed: %s", reply.Error)
 		}
 		xlog.Debug("File ensured on remote node", "nodeID", nodeID, "key", key, "remotePath", reply.LocalPath)
@@ -114,7 +117,7 @@ func (s *S3FileStager) upload(ctx context.Context, localPath, key string, replac
 
 // ensure sends the files.ensure verb that makes the node download the file.
 func (s *S3FileStager) ensure(ctx context.Context, nodeID, key, sha string) (*workerctl.FileEnsureReply, error) {
-	return fileVerb[workerctl.FileEnsureRequest, workerctl.FileEnsureReply](ctx, s, nodeID, workerctl.VerbFilesEnsure, workerctl.FileEnsureRequest{Key: key, SHA256: sha}, 10*time.Minute)
+	return fileVerb[workerctl.FileEnsureRequest, workerctl.FileEnsureReply](ctx, s, nodeID, workerctl.VerbFilesEnsure, workerctl.FileEnsureRequest{Key: key, SHA256: sha, Model: stagingModel(ctx)}, 10*time.Minute)
 }
 
 // fetchEphemeralKey returns a request-scoped key for a file a worker uploads so

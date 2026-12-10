@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -233,6 +234,21 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	// means the worker has already registered with the frontend, so it is
 	// mid-startup rather than broken.
 	readiness := &nodes.WorkerReadiness{}
+	// The models the frontends stage to this worker, and their storage
+	// reclaim. The supervisor that knows which models run comes later; until
+	// then every model counts as running.
+	var running atomic.Pointer[backendSupervisor]
+	stagedModels, err := cfg.newStagedModels(nodeID,
+		func(ctx context.Context, q workerctl.StagedModelsQuery) (*workerctl.StagedModelsAnswer, error) {
+			return regClient.StagedModels(ctx, nodeID, q)
+		},
+		func(model string) bool {
+			s := running.Load()
+			return s == nil || s.holdsModel(model)
+		})
+	if err != nil {
+		return fmt.Errorf("initializing the record of staged models: %w", err)
+	}
 	// The control verbs are served over HTTP on this server when the worker holds
 	// a tunnel, because the tunnel reaches it with the http stream tag. The
 	// control plane is a slot on the server, empty until the tunnel is attached.
@@ -244,7 +260,7 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 		return terr
 	}
 	controlMux := plane.Control()
-	httpServer, err := nodes.StartFileTransferServerWithControl(httpAddr, stagingDir, cfg.ModelsPath, dataDir, cfg.dataToken, config.DefaultMaxUploadSize, readiness, ephemeralCapacity, controlMux, ml.BackendLogs())
+	httpServer, err := nodes.StartFileTransferServerWithStagedModels(httpAddr, stagingDir, cfg.ModelsPath, dataDir, cfg.dataToken, config.DefaultMaxUploadSize, readiness, ephemeralCapacity, controlMux, stagedModels, ml.BackendLogs())
 	if err != nil {
 		return fmt.Errorf("starting HTTP file transfer server: %w", err)
 	}
@@ -280,6 +296,10 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 		bindHost:     bindHost,
 	}
 
+	running.Store(supervisor)
+	stopStagedModels := stagedModels.Start(shutdownCtx)
+	defer stopStagedModels()
+
 	// registerVerbs claims every verb of the worker on a control server: the
 	// NATS one, or the HTTP one behind the tunnel. It is called for each route
 	// the worker attaches.
@@ -298,7 +318,13 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 		Heartbeat: func(ctx context.Context, body map[string]any) error {
 			return regClient.SendHeartbeat(ctx, nodeID, body)
 		},
-		Body:     cfg.heartbeatBody,
+		Body: func() map[string]any {
+			body := cfg.heartbeatBody()
+			if cfg.ReclaimModelsEnabled {
+				body["reclaimable_disk"] = stagedModels.Reclaimable()
+			}
+			return body
+		},
 		Interval: heartbeatInterval,
 	})
 	defer held.Close()
@@ -347,7 +373,7 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 		}
 		// Serve the file staging verbs only when S3 is configured
 		if cfg.StorageURL != "" {
-			if err := cfg.registerFileStagingVerbs(control, ephemeralCapacity); err != nil {
+			if err := cfg.registerFileStagingVerbs(control, ephemeralCapacity, stagedModels); err != nil {
 				return fmt.Errorf("serving the file staging verbs: %w", err)
 			}
 		}

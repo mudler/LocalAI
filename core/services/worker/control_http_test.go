@@ -459,7 +459,7 @@ var _ = Describe("Worker file staging verbs over HTTP", func() {
 		Expect(os.MkdirAll(cfg.ModelsPath, 0750)).To(Succeed())
 		cacheDir = filepath.Join(root, "cache")
 		ctl := newHTTPControlServer()
-		Expect(cfg.registerFileStagingVerbs(ctl, nil)).To(Succeed())
+		Expect(cfg.registerFileStagingVerbs(ctl, nil, nil)).To(Succeed())
 		srv = httptest.NewServer(ctl)
 		DeferCleanup(srv.Close)
 	})

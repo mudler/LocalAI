@@ -241,6 +241,9 @@ type SmartRouter struct {
 	// per-request routing doesn't stall behind a busy backend's serialized
 	// HealthCheck/Predict. See probe_cache.go for the rationale.
 	probeCache *probeCache
+	// storageRefusals passes over a node that had no room for a model.
+	storageRefusals storageRefusals
+
 	// sharedModels skips file staging when all nodes mount the same models
 	// directory at the same path (see SmartRouterOptions.SharedModels).
 	sharedModels bool
@@ -1646,6 +1649,7 @@ func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, model
 	if candidateNodeIDs, err = r.narrowByRoutable(ctx, modelID, candidateNodeIDs); err != nil {
 		return nil, err
 	}
+	candidateNodeIDs = r.preferNodesWithRoom(ctx, modelID, candidateNodeIDs)
 
 	// Apply concurrency-group anti-affinity (#9659): prefer nodes that don't
 	// already host a model declared exclusive with this one. If every
@@ -1961,6 +1965,21 @@ func (r *SmartRouter) withoutLoadingNodes(ctx context.Context, modelID string, c
 	return kept, nil
 }
 
+// preferNodesWithRoom drops the nodes that lately refused the model for their
+// storage limits. When no other node is left it keeps them all: the limit may
+// have cleared, and a second refusal costs little.
+func (r *SmartRouter) preferNodesWithRoom(ctx context.Context, modelID string, candidates []string) []string {
+	refused := r.storageRefusals.nodes(modelID)
+	if len(refused) == 0 {
+		return candidates
+	}
+	kept, err := r.withoutLoadingNodes(ctx, modelID, candidates, refused)
+	if err != nil {
+		return candidates
+	}
+	return kept
+}
+
 // narrowByDiskHeadroom drops candidate nodes that cannot store the model and
 // returns the surviving set.
 //
@@ -2175,6 +2194,23 @@ func (r *SmartRouter) buildClientForAddr(node *BackendNode, addr string, paralle
 	return client
 }
 
+type storageRefusalKey struct{}
+
+// ensureStaged is EnsureRemote that keeps a storage refusal. Most files of a
+// model are optional and a failure only drops them, but a node that has no
+// room must not load the model without them.
+func (r *SmartRouter) ensureStaged(ctx context.Context, nodeID, localPath, key string) (string, error) {
+	refused, _ := ctx.Value(storageRefusalKey{}).(*error)
+	if refused != nil && *refused != nil {
+		return "", *refused
+	}
+	remote, err := r.fileStager.EnsureRemote(ctx, nodeID, localPath, key)
+	if refused != nil && errors.Is(err, ErrWorkerStorageLimit) {
+		*refused = err
+	}
+	return remote, err
+}
+
 // stageModelFiles uploads model files to the backend node via the FileStager.
 // Returns the ModelOptions with ModelFile and similar direct-path fields rewritten
 // to absolute remote paths. Generic options (vae_path, etc.) are left as relative
@@ -2182,7 +2218,15 @@ func (r *SmartRouter) buildClientForAddr(node *BackendNode, addr string, paralle
 //
 // All files are namespaced under trackingKey so that worker-side deletion can
 // simply remove the {ModelsPath}/{trackingKey}/ directory.
-func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, opts *pb.ModelOptions, trackingKey string) (*pb.ModelOptions, error) {
+func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, opts *pb.ModelOptions, trackingKey string) (out *pb.ModelOptions, err error) {
+	var refused error
+	ctx = context.WithValue(withStagingModel(ctx, trackingKey), storageRefusalKey{}, &refused)
+	defer func() {
+		if refused != nil {
+			r.storageRefusals.add(node.ID, trackingKey)
+			out, err = nil, fmt.Errorf("node %s has no room for model %s: %w", node.Name, trackingKey, refused)
+		}
+	}()
 	opts = proto.Clone(opts).(*pb.ModelOptions)
 
 	// Shared-models mode: every node mounts the same models directory at the
@@ -2324,7 +2368,7 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 
 		xlog.Info("Staging file", "model", trackingKey, "node", node.Name, "field", f.name, "file", fileName, "fileIndex", fileIdx, "totalFiles", totalFiles)
 
-		remotePath, err := r.fileStager.EnsureRemote(stageCtx, node.ID, localPath, key)
+		remotePath, err := r.ensureStaged(stageCtx, node.ID, localPath, key)
 		if err != nil {
 			// ModelFile is required — fail the whole operation
 			if f.name == "ModelFile" {
@@ -2369,7 +2413,7 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 		stageCtx := r.withStagingCallback(ctx, trackingKey, fileName, fileIdx, totalFiles)
 
 		key := keyMapper.Key(adapter)
-		remotePath, err := r.fileStager.EnsureRemote(stageCtx, node.ID, adapter, key)
+		remotePath, err := r.ensureStaged(stageCtx, node.ID, adapter, key)
 		if err != nil {
 			xlog.Warn("Failed to stage lora adapter, skipping", "path", adapter, "error", err)
 			continue
@@ -2387,7 +2431,7 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 			stageCtx := r.withStagingCallback(ctx, trackingKey, fileName, fileIdx, totalFiles)
 
 			key := keyMapper.Key(opts.LoraBase)
-			if remotePath, err := r.fileStager.EnsureRemote(stageCtx, node.ID, opts.LoraBase, key); err == nil {
+			if remotePath, err := r.ensureStaged(stageCtx, node.ID, opts.LoraBase, key); err == nil {
 				r.stagingTracker.FileComplete(trackingKey, fileIdx, totalFiles)
 				opts.LoraBase = remotePath
 			} else {
@@ -2403,7 +2447,7 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 		stageCtx := r.withStagingCallback(ctx, trackingKey, fileName, fileIdx, totalFiles)
 
 		xlog.Info("Staging declared model file", "model", trackingKey, "node", node.Name, "file", fileName, "fileIndex", fileIdx, "totalFiles", totalFiles)
-		if _, err := r.fileStager.EnsureRemote(stageCtx, node.ID, localPath, keyMapper.Key(localPath)); err != nil {
+		if _, err := r.ensureStaged(stageCtx, node.ID, localPath, keyMapper.Key(localPath)); err != nil {
 			// The install declared it, so the backend may read it: loading
 			// without it fails later with a less useful error.
 			xlog.Error("Failed to stage declared model file for remote node", "node", node.Name, "path", localPath, "error", err)
@@ -2655,7 +2699,7 @@ func (r *SmartRouter) stageDirectory(ctx context.Context, node *BackendNode, tra
 		stageCtx := r.withStagingCallback(ctx, trackingKey, fileName, *fileIdx, totalFiles)
 		xlog.Info("Staging file", "model", trackingKey, "node", node.Name, "field", "ModelDir", "file", fileName, "fileIndex", *fileIdx, "totalFiles", totalFiles)
 
-		remoteFile, err := r.fileStager.EnsureRemote(stageCtx, node.ID, path, keyMapper.Key(path))
+		remoteFile, err := r.ensureStaged(stageCtx, node.ID, path, keyMapper.Key(path))
 		if err != nil {
 			return fmt.Errorf("staging %s: %w", path, err)
 		}
@@ -2698,7 +2742,7 @@ func (r *SmartRouter) stageCompanionFiles(ctx context.Context, node *BackendNode
 			continue
 		}
 		key := keyFn(companion)
-		if _, err := r.fileStager.EnsureRemote(ctx, node.ID, companion, key); err != nil {
+		if _, err := r.ensureStaged(ctx, node.ID, companion, key); err != nil {
 			xlog.Warn("Failed to stage companion file", "path", companion, "error", err)
 		} else {
 			xlog.Debug("Staged companion file", "path", companion)
@@ -2745,7 +2789,7 @@ func (r *SmartRouter) stageGenericOptions(ctx context.Context, node *BackendNode
 		}
 
 		key := keyFn(absPath)
-		remotePath, err := r.fileStager.EnsureRemote(ctx, node.ID, absPath, key)
+		remotePath, err := r.ensureStaged(ctx, node.ID, absPath, key)
 		if err != nil {
 			xlog.Warn("Failed to stage option file, skipping", "option", opt, "path", absPath, "error", err)
 			continue
@@ -2799,7 +2843,7 @@ func (r *SmartRouter) stageOptionDir(ctx context.Context, node *BackendNode, dir
 		if isHashSidecar(path) {
 			return nil
 		}
-		remotePath, err := r.fileStager.EnsureRemote(ctx, node.ID, path, keyFn(path))
+		remotePath, err := r.ensureStaged(ctx, node.ID, path, keyFn(path))
 		if err != nil {
 			xlog.Warn("Failed to stage option directory file, skipping", "path", path, "error", err)
 			return nil

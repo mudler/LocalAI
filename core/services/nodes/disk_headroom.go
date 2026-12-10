@@ -73,7 +73,9 @@ func (n BackendNode) reportsDisk() bool { return n.TotalDisk > 0 }
 func nodesWithDiskHeadroom(candidates []BackendNode, required uint64) []BackendNode {
 	fit := make([]BackendNode, 0, len(candidates))
 	for _, n := range candidates {
-		if !n.reportsDisk() || n.AvailableDisk >= required {
+		// A worker with storage reclaim of its staged models frees space
+		// before it accepts a transfer, so that space counts too.
+		if !n.reportsDisk() || n.AvailableDisk+n.ReclaimableDisk >= required {
 			fit = append(fit, n)
 		}
 	}
