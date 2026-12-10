@@ -20,9 +20,10 @@ const VIEWS = new Map([
 ])
 
 // The extension of the host record's name picks the view. The media type of
-// the record is not used: it comes from the add-on.
+// the record is not used: it comes from the add-on. Dots and spaces at the end
+// are not part of the name: a browser drops them when it saves the file.
 export function viewKind(name) {
-  const ext = /\.([^.]+)$/.exec(typeof name === 'string' ? name : '')
+  const ext = /\.([^.]+)$/.exec(typeof name === 'string' ? name.replace(/[. ]+$/, '') : '')
   const view = ext && VIEWS.get(ext[1].toLowerCase())
   return view ? { ...view } : { kind: 'none', type: 'application/octet-stream' }
 }

@@ -1963,6 +1963,7 @@
       "exit": "Kode keluar {{code}}",
       "notApplied": "Tidak diterapkan",
       "previewStart": "Bagian awal berkas.",
+      "pageNoDownload": "Halaman web tidak disediakan untuk diunduh.",
       "downloadButton": "Unduh",
       "downloadFile": "Unduh {{name}}",
       "review": "Tinjau dan konfirmasi",

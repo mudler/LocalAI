@@ -106,6 +106,7 @@
       "exit": "退出代码 {{code}}",
       "notApplied": "未应用",
       "previewStart": "文件的开头部分。",
+      "pageNoDownload": "网页不提供下载。",
       "downloadButton": "下载",
       "downloadFile": "下载 {{name}}",
       "review": "检查并确认",

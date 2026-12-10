@@ -3,6 +3,8 @@
 // own authenticated route and draws name, size, expiry and the download. The
 // only link the card builds is the host route of that identifier.
 
+import { viewKind } from './artifactViewerModel.js'
+
 // The host's artifact identifiers: "a" and 32 hex digits, opaque and
 // generated on the owner. An identifier that does not have this shape is
 // never sent anywhere.
@@ -33,15 +35,18 @@ export function formatBytes(n) {
 
 // The facts the card draws from the host record. Only fields the host
 // documents are read; a download is offered only for a complete artifact that
-// has not expired.
+// has not expired and is not a page. A saved page opens with network access,
+// so it is only ever shown in the viewer. The view comes from the whole name:
+// the shortened one that is drawn can have lost the extension.
 export function artifactFacts(record, now = Date.now()) {
   if (!record || typeof record !== 'object' || !validArtifactId(record.id)) {
-    return { id: '', name: '', size: null, state: '', expiresAt: null, expired: false, downloadable: false }
+    return { id: '', name: '', size: null, state: '', expiresAt: null, expired: false, view: viewKind(''), downloadable: false }
   }
   const expiresAt = Date.parse(record.expiresAt)
   const expired = Number.isFinite(expiresAt) && expiresAt <= now
   const size = Number.isFinite(record.size) && record.size >= 0 ? record.size : null
   const state = typeof record.state === 'string' ? record.state : ''
+  const view = viewKind(record.name)
   return {
     id: record.id,
     name: typeof record.name === 'string' ? record.name.slice(0, 200) : '',
@@ -49,7 +54,8 @@ export function artifactFacts(record, now = Date.now()) {
     state,
     expiresAt: Number.isFinite(expiresAt) ? expiresAt : null,
     expired,
-    downloadable: state === 'complete' && !expired,
+    view,
+    downloadable: state === 'complete' && !expired && view.kind !== 'page',
   }
 }
 

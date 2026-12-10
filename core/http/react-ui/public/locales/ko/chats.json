@@ -1963,6 +1963,7 @@
       "exit": "종료 코드 {{code}}",
       "notApplied": "적용 안 됨",
       "previewStart": "파일의 앞부분입니다.",
+      "pageNoDownload": "웹 페이지는 다운로드할 수 없습니다.",
       "downloadButton": "다운로드",
       "downloadFile": "{{name}} 다운로드",
       "review": "검토하고 확인",

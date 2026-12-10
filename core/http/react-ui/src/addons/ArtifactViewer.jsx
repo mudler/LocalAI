@@ -6,7 +6,7 @@ import { AuthContext } from '../context/authState'
 import Button from '../components/ui/Button'
 import ArtifactCard from './ArtifactCard'
 import { artifactDownloadPath, artifactFacts, artifactStatusPath, validArtifactId } from './artifactFacts'
-import { AUTO_VIDEO, MAX_TEXT, leftMessage, mockDocument, viewKind } from './artifactViewerModel'
+import { AUTO_VIDEO, MAX_TEXT, leftMessage, mockDocument } from './artifactViewerModel'
 import './artifactViewer.css'
 
 const REFUSED = new Set([401, 403, 404, 410])
@@ -92,7 +92,7 @@ function Viewer({ artifactId, withheld, onGone }) {
           const facts = artifactFacts(r)
           if (facts.expired) { goneRef.current(); return }
           // The card says by itself how a transfer of another kind goes.
-          if (facts.state === 'complete' || viewKind(facts.name).kind === 'none') { setRecord(facts); setPhase('ready'); return }
+          if (facts.state === 'complete' || facts.view.kind === 'none') { setRecord(facts); setPhase('ready'); return }
           if (facts.state !== 'transferring') { setPhase('failed'); return }
         } catch (e) {
           if (signal.aborted) return
@@ -122,7 +122,7 @@ function Viewer({ artifactId, withheld, onGone }) {
     return () => clearTimeout(timer)
   }, [expiresAt])
 
-  const view = record ? viewKind(record.name) : null
+  const view = record ? record.view : null
   return (
     <div className="ao-viewer" data-testid="artifact-viewer" data-kind={view?.kind || ''} data-state={phase}>
       {phase === 'loading' && <p className="ao-viewer__note" role="status">{t('artifact.loading')}</p>}

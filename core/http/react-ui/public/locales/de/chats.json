@@ -1963,6 +1963,7 @@
       "exit": "Exit-Code {{code}}",
       "notApplied": "Nicht angewendet",
       "previewStart": "Der Anfang der Datei.",
+      "pageNoDownload": "Eine Webseite wird nicht zum Herunterladen angeboten.",
       "downloadButton": "Herunterladen",
       "downloadFile": "{{name}} herunterladen",
       "review": "Prüfen und bestätigen",

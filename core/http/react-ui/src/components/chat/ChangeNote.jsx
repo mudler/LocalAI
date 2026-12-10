@@ -1,6 +1,7 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NO_CHANGE_SET, groupAddonChanges, outputDownloadPath, toolRefusal } from '../../utils/addonChange'
+import { viewKind } from '../../addons/artifactViewerModel'
 import { SettledChangesContext } from './settledChangesContext'
 import { apiUrl } from '../../utils/basePath'
 import { addonsApi } from '../../utils/addonsClient'
@@ -91,7 +92,7 @@ function ChangeCard({ group, chatId }) {
   const single = group.undoable === 1 ? group.calls.find(c => c.change.undoable) : null
   // The same for one change that waits: its Review button stays in the header.
   const waiting = group.waiting === 1 ? group.calls.find(c => c.change.kind === 'proposed' && c.change.proposalId) : null
-  const truncated = group.calls.some(c => c.files.some(f => f.previewTruncated))
+  const truncated = group.calls.some(c => c.files.some(f => f.previewTruncated && !isPage(f)))
   return (
     <section className="cx-ccard" data-testid="addon-change-card" data-addon={group.addonId} data-open={open || undefined}>
       <div className="cx-ccard__head">
@@ -168,15 +169,21 @@ function Call({ call, chatId, withUndo, withReview }) {
   )
 }
 
+// A saved page opens with network access, so one is never offered for
+// download. The rule is the file viewer's.
+const isPage = (file) => viewKind(file.name).kind === 'page'
+
 // A file the call left in the chat. With the start of its text, the chip opens
 // it under the row (as text, never as markup) with a Download button; without
-// it, the chip downloads the file.
+// it, the chip downloads the file. A page has neither download, and says so.
 // eslint-disable-next-line no-unused-vars -- used as JSX above
 function OutputFile({ file, chatId }) {
   const { t } = useTranslation('chats')
   const [open, setOpen] = useState(false)
   const previewId = useId()
-  const href = chatId ? apiUrl(outputDownloadPath(chatId, file)) : ''
+  const page = isPage(file)
+  const href = chatId && !page ? apiUrl(outputDownloadPath(chatId, file)) : ''
+  const note = page && <span className="cx-ccard__meta" data-testid="addon-change-nodownload">{t('tool.card.pageNoDownload')}</span>
   const size = file.size >= 0 ? fileSize(file.size) : ''
   const face = (
     <>
@@ -186,7 +193,7 @@ function OutputFile({ file, chatId }) {
     </>
   )
   if (!file.preview) {
-    if (!href) return <span className="cx-ccard__file" data-testid="addon-change-file">{face}</span>
+    if (!href) return <><span className="cx-ccard__file" data-testid="addon-change-file">{face}</span>{note}</>
     return (
       <a className="cx-ccard__file" data-testid="addon-change-file" href={href} download={file.name} aria-label={t('tool.card.downloadFile', { name: file.name })}>
         {face}<Icon name="download" className="cx-ccard__file-icon" />
@@ -206,6 +213,7 @@ function OutputFile({ file, chatId }) {
           <pre className="cx-ccard__preview-text">{file.preview}</pre>
           <div className="cx-ccard__preview-foot">
             {file.previewTruncated && <span className="cx-ccard__meta">{t('tool.card.previewStart')}</span>}
+            {note}
             {href && <Button size="sm" variant="ghost" icon="download" href={href} download={file.name} data-testid="addon-change-download">{t('tool.card.downloadButton')}</Button>}
           </div>
         </div>

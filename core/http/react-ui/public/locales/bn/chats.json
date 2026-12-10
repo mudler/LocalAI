@@ -106,6 +106,7 @@
       "exit": "এক্সিট কোড {{code}}",
       "notApplied": "প্রয়োগ হয়নি",
       "previewStart": "ফাইলের প্রথম অংশ।",
+      "pageNoDownload": "ওয়েব পেজ ডাউনলোডের জন্য দেওয়া হয় না।",
       "downloadButton": "ডাউনলোড",
       "downloadFile": "{{name}} ডাউনলোড করুন",
       "review": "পর্যালোচনা করুন এবং নিশ্চিত করুন",

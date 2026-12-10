@@ -544,8 +544,10 @@ state and expiry from `GET /api/addons/artifacts/{id}` and offers the
 authenticated download of the host route. A chat tool result of kind
 `artifact` is drawn with the same card. The identifier is the only thing the
 chat stores. An add-on cannot supply a link, a name or a path that the card
-shows. Do not offer an HTML file through the card: a saved HTML file opens with
-network access. Show it with the viewer.
+shows. A saved HTML file opens with network access, so the card offers no
+download of one: it shows the file in the viewer's locked frame. The same
+applies to an output file of a tool in a chat: an HTML file has no
+**Download**.
 
 #### Show a file in the page
 
@@ -571,7 +573,8 @@ extension of the recorded name:
 | Any other, `svg` included | The `ArtifactCard` |
 
 Under a picture, a video or a text file the viewer draws "Private to you" and
-**Download**. A page has no **Download**. A host without the viewer has no
+**Download**. A page, a name that ends in `.html` or `.htm`, has no
+**Download**. Dots and spaces after the extension are ignored. A host without the viewer has no
 `sdk.ui.ArtifactViewer`: show the name of the file instead.
 
 **What an HTML file can do.** Write one self-contained file. Its inline CSS,

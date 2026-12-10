@@ -26,11 +26,13 @@ const MODULE = `export function createAddon(sdk) {
   const h = sdk.React.createElement
   window.__gone = []
   function Home(props) {
-    const id = new URLSearchParams(props.search).get('id')
+    const params = new URLSearchParams(props.search)
+    const id = params.get('id')
+    const card = params.has('card')
     const [shown, setShown] = sdk.React.useState(true)
     return h('section', null,
       h('button', { type: 'button', onClick: () => setShown(false) }, 'Hide the file'),
-      shown && h(sdk.ui.ArtifactViewer, { artifactId: id, onGone: () => window.__gone.push(id), name: 'x.html', type: 'text/html', url: '/api/features' }))
+      shown && h(card ? sdk.ui.ArtifactCard : sdk.ui.ArtifactViewer, { artifactId: id, onGone: () => window.__gone.push(id), name: 'x.html', type: 'text/html', url: '/api/features' }))
   }
   return { Component: Home, dispose() {} }
 }`
@@ -40,7 +42,7 @@ const record = (name, size, over = {}) => ({ id: ID, name, size, state: 'complet
 
 // Serves the add-on and one artifact, and opens the page that shows it.
 // `statuses` are the answers of the status route, the last one repeated.
-async function open(page, { name = 'a.txt', body = '', statuses, size, download } = {}) {
+async function open(page, { name = 'a.txt', body = '', statuses, size, download, card } = {}) {
   const bytes = Buffer.from(body)
   const answers = statuses || [{ json: record(name, size ?? bytes.length) }]
   const seen = { status: 0, download: 0 }
@@ -55,7 +57,7 @@ async function open(page, { name = 'a.txt', body = '', statuses, size, download 
     if (custom) return route.fulfill(custom)
     return route.fulfill({ status: 200, body: bytes, headers: { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${name}"`, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } })
   })
-  await page.goto(`/app/addons/viewer/home?id=${ID}`)
+  await page.goto(`/app/addons/viewer/home?id=${ID}${card ? '&card' : ''}`)
   return seen
 }
 
@@ -457,4 +459,54 @@ test.describe('An HTML file', () => {
       await expect(footer(page)).toHaveText('Private to you')
     })
   }
+})
+
+test.describe('The file card of an add-on page', () => {
+  const card = (page) => page.getByTestId('artifact-card')
+  const PAGE = '<p id="ran">no</p><script>document.getElementById("ran").textContent = "yes"</script>'
+
+  async function expectPreviewOnly(page) {
+    await expect(inside(page).locator('#ran')).toHaveText('yes')
+    await expect(frame(page)).toHaveAttribute('sandbox', 'allow-scripts')
+    await expect(footer(page)).toHaveText('Private to you')
+    await expect(page.getByTestId('artifact-download')).toHaveCount(0)
+    await expect(page.getByTestId('artifact-viewer-download')).toHaveCount(0)
+    await expect(page.locator('a[href*="/api/addons/artifacts/"]')).toHaveCount(0)
+  }
+
+  test('shows an HTML file in the locked frame and offers no download of it', async ({ page }) => {
+    await open(page, { card: true, name: 'report.html', body: PAGE })
+    await expect(card(page).getByTestId('artifact-name')).toHaveText('report.html')
+    await expectPreviewOnly(page)
+    await shoot(page, 'card-page')
+  })
+
+  test('offers no link while an HTML file is prepared, then shows it', async ({ page }) => {
+    await open(page, {
+      card: true, body: PAGE,
+      statuses: [
+        { json: record('report.htm', 90, { state: 'transferring' }) },
+        { json: record('report.htm', 90) },
+      ],
+    })
+    await expectPreviewOnly(page)
+  })
+
+  for (const [what, name] of [['a very long name', `${'x'.repeat(250)}.html`], ['a dot after the extension', 'report.html.']]) {
+    test(`treats ${what} as the HTML file it is`, async ({ page }) => {
+      await open(page, { card: true, name, body: PAGE })
+      await expectPreviewOnly(page)
+      await expect(card(page)).toHaveCount(1)
+    })
+  }
+
+  test('still downloads a file of another type', async ({ page }) => {
+    await open(page, { card: true, name: 'rows.csv', body: 'a,b\n' })
+    const link = page.getByTestId('artifact-download')
+    await expect(link).toHaveAttribute('href', `/api/addons/artifacts/${ID}/download`)
+    await expect(frame(page)).toHaveCount(0)
+    const saved = page.waitForEvent('download')
+    await link.click()
+    expect((await saved).suggestedFilename()).toBe('rows.csv')
+  })
 })

@@ -1,14 +1,14 @@
 import { test, expect } from './coverage-fixtures.js'
 import { mockChat } from './chat-fixtures.js'
-import { APPS, TABLES_RESOURCE, changeTurn } from './addon-change-fixtures.js'
+import { APPS, TABLES_RESOURCE, changeTurn, outputFile } from './addon-change-fixtures.js'
 
 // What add-on changes look like in a stored turn: one card per add-on, named
 // by its title, with one row per operation and each output file once.
-async function openTurn(page) {
+async function openTurn(page, options) {
   await mockChat(page)
   const detail = { id: 'c1', title: 'Web service check', model: 'qwen3-8b', kind: 'chat', created: '2026-12-01T10:00:00Z', updated: '2026-12-01T10:00:12Z', running: false, last_turn: '', pending: [] }
   await page.route('**/api/chats/c1/events', route => route.abort())
-  await page.route(/\/api\/chats\/c1\/messages(\?.*)?$/, route => route.fulfill({ json: { messages: changeTurn() } }))
+  await page.route(/\/api\/chats\/c1\/messages(\?.*)?$/, route => route.fulfill({ json: { messages: changeTurn(options) } }))
   await page.route('**/api/chats/c1', route => route.fulfill({ json: detail }))
   await page.route(/\/api\/chats(\?.*)?$/, route => route.fulfill({ json: { conversations: [detail], persistent: true, files: true, files_reason: '' } }))
   await page.route('**/api/addons/apps', route => route.fulfill({ json: { apps: APPS } }))
@@ -65,6 +65,26 @@ test.describe('Chat add-on change cards', () => {
     await expect(download).toHaveAttribute('download', 'stdout.txt')
     await file.click()
     await expect(preview).toHaveCount(0)
+  })
+
+  test('offers no download of an HTML output, only its text', async ({ page }) => {
+    await openTurn(page, { unameFiles: [
+      outputFile(7, 'report.html', 90, '', false),
+      outputFile(8, 'page.htm', 9000, '<script>window.__ran = 1</script>', true),
+    ] })
+    const ssh = page.locator('[data-testid="addon-change-card"][data-addon="ssh"]')
+    await ssh.getByTestId('addon-change-toggle').click()
+    const call = ssh.getByTestId('addon-change-call').nth(0)
+    const [bare, previewed] = [call.getByTestId('addon-change-file').nth(0), call.getByTestId('addon-change-file').nth(1)]
+    await expect(bare).toContainText('report.html')
+    await expect(call.getByTestId('addon-change-nodownload')).toContainText('not offered for download')
+    await previewed.click()
+    const preview = call.getByTestId('addon-change-preview')
+    await expect(preview.locator('pre')).toHaveText('<script>window.__ran = 1</script>')
+    await expect(preview).toContainText('not offered for download')
+    await expect(preview.getByTestId('addon-change-download')).toHaveCount(0)
+    await expect(call.locator('a, [download]')).toHaveCount(0)
+    expect(await page.evaluate(() => window.__ran)).toBeUndefined()
   })
 
   test('keeps Undo in the header of a card with one change that can be undone', async ({ page }) => {

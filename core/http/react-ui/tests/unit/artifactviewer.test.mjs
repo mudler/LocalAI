@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { viewKind, MOCK_CSP, MAX_TEXT, mockDocument } from '../../src/addons/artifactViewerModel.js'
+import { artifactFacts } from '../../src/addons/artifactFacts.js'
 
 test('artifactviewer: the extension picks the view and the type', () => {
   assert.deepEqual(viewKind('a.PNG'), { kind: 'image', type: 'image/png' })
@@ -22,6 +23,22 @@ test('artifactviewer: everything else is a download card', () => {
   for (const name of ['a.svg', 'a', 'a.html.png.exe', 'a.xhtml', 'png', 'a.constructor', 'a.__proto__', '', undefined, null]) {
     assert.deepEqual(viewKind(name), { kind: 'none', type: 'application/octet-stream' }, String(name))
   }
+})
+
+test('artifactviewer: dots and spaces after a name do not hide a page', () => {
+  // A browser drops them when it saves, so the saved file is the page.
+  for (const name of ['a.html.', 'a.htm ', 'a.HTML . .']) assert.equal(viewKind(name).kind, 'page', JSON.stringify(name))
+})
+
+test('artifactviewer: no page is downloadable, whatever the length of its name', () => {
+  const NOW = Date.parse('2026-10-14T12:00:00Z')
+  const record = (name) => ({ id: 'a' + '1'.repeat(32), name, state: 'complete' })
+  for (const name of ['a.html', 'a.HTM', 'a.html.', `${'x'.repeat(250)}.html`]) {
+    const facts = artifactFacts(record(name), NOW)
+    assert.equal(facts.view.kind, 'page', name)
+    assert.equal(facts.downloadable, false, name)
+  }
+  for (const name of ['a.csv', 'a.zip', 'a.svg', 'a.png']) assert.equal(artifactFacts(record(name), NOW).downloadable, true, name)
 })
 
 test('artifactviewer: the policy of a mock reaches no network', () => {

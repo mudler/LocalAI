@@ -106,6 +106,7 @@
       "exit": "Exit code {{code}}",
       "notApplied": "Not applied",
       "previewStart": "The first part of the file.",
+      "pageNoDownload": "A web page is not offered for download.",
       "downloadButton": "Download",
       "downloadFile": "Download {{name}}",
       "review": "Review and confirm",

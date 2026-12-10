@@ -1963,6 +1963,7 @@
       "exit": "Código de saída {{code}}",
       "notApplied": "Não aplicada",
       "previewStart": "A primeira parte do arquivo.",
+      "pageNoDownload": "Uma página da web não é oferecida para download.",
       "downloadButton": "Baixar",
       "downloadFile": "Baixar {{name}}",
       "review": "Revisar e confirmar",
