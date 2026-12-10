@@ -104,7 +104,9 @@ func ThingOf(addon string, d contract.EventDeclaration, payload []byte) (*trigge
 		}
 	}
 	if d.Link != "" {
-		th.Link = "/app/addons/" + url.PathEscape(addon) + "/" + strings.ReplaceAll(d.Link, "{key}", url.QueryEscape(id))
+		if route, ok := contract.ExpandEventLink(d.Link, id, func(p string) (string, bool) { return triggers.LookupPath(doc, p) }); ok {
+			th.Link = "/app/addons/" + url.PathEscape(addon) + "/" + route
+		}
 	}
 	th.Stamp = stampWithout(doc, drop)
 	return th, nil

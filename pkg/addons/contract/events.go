@@ -58,7 +58,8 @@ type EventDeclaration struct {
 	// Title is the path to a short human title of the thing.
 	Title string `json:"title"`
 	// Link is an optional route of the add-on's page that opens the thing.
-	// "{key}" in it stands for the ID of the thing.
+	// "{key}" in it stands for the ID of the thing, and "{a.dot.path}" for
+	// the text at that path of the payload (see ExpandEventLink).
 	Link string `json:"link,omitempty"`
 	// Label is the short translated name of the event for the watch form,
 	// such as "An event is added".
@@ -90,6 +91,17 @@ type EventDeclaration struct {
 	// MinIntervalSeconds is the shortest time between two polls of a
 	// watched event. The host never polls more often than its own floor.
 	MinIntervalSeconds int `json:"minIntervalSeconds,omitempty"`
+
+	// The fields below need RemindersFeatureLevel (see reminders.go).
+
+	// Recipients is a path to a list of user IDs: the people to remind of the
+	// time of the thing.
+	Recipients string `json:"recipients,omitempty"`
+	// Detail is a path to a second line of the reminder.
+	Detail string `json:"detail,omitempty"`
+	// Overdue says that the thing stays due after its time has passed, until
+	// the add-on reports otherwise.
+	Overdue bool `json:"overdue,omitempty"`
 }
 
 // EventAnchor points at the time of a thing. Time is the path to an RFC 3339
@@ -214,6 +226,9 @@ func validateEvents(id string, c Capabilities) error {
 			return bad("label must be short plain text")
 		}
 		if err := validateTypedEvent(d, c); err != nil {
+			return bad("%v", err)
+		}
+		if err := validateReminderEvent(d, c); err != nil {
 			return bad("%v", err)
 		}
 	}

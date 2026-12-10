@@ -343,3 +343,27 @@ var _ = Describe("the setup of a start that names a path", func() {
 		Expect(runs).To(BeEmpty())
 	})
 })
+
+var _ = Describe("ThingOf link", func() {
+	link := func(payload string) string {
+		d := notesDecl("updated")
+		d.Link = "list/{item.folder}?item={key}"
+		th, err := studio.ThingOf("notes", d, []byte(payload))
+		Expect(err).NotTo(HaveOccurred())
+		return th.Link
+	}
+	note := func(folder string) string {
+		return `{"item":{"id":"4 2","name":"X"` + folder + `}}`
+	}
+
+	It("fills the paths of the payload into the link", func() {
+		Expect(link(note(`,"folder":"in box"`))).To(Equal("/app/addons/notes/list/in%20box?item=4+2"))
+		Expect(link(note(`,"folder":7`))).To(Equal("/app/addons/notes/list/7?item=4+2"))
+	})
+
+	It("gives no link when a path is missing, not a scalar or a step out", func() {
+		for _, folder := range []string{"", `,"folder":{"a":1}`, `,"folder":[1]`, `,"folder":null`, `,"folder":".."`} {
+			Expect(link(note(folder))).To(BeEmpty(), folder)
+		}
+	})
+})

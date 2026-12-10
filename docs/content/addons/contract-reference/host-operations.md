@@ -818,7 +818,7 @@ shown as its own words, as plain text.
 | `agentSetup.instructions` | text to add at the end of the agent's instructions: 1 to 2000 characters, or a map by language. Line breaks (at most two in a row) and tabs are allowed; other control characters, format characters (zero-width, bidi overrides), line or paragraph separators, variation selectors, private-use characters and letters that draw nothing are not, so nothing is hidden from the person |
 | `agentSetup.acts` | act grants for the agent's unattended runs: `act.files`, `act.addons`, `act.send` or `act.spend`, each once, each with a `reason` of 1 to 200 characters. `act.addons` lets the agent's runs act with every add-on the agent has |
 | `agentRoles` | at most 8 roles that a delegated agent can have: `id` (1 to 32 lower-case letters, digits or `-`, starting with a letter), `title` (1 to 60 characters), optional `description` (1 to 200) and `required`. Needs `agent.run` in `hostOperations` |
-| `notifyPurposes` | at most 8 purposes of the add-on's messages, with the same `id`, `title` and `description`. Needs `connector.notify` in `hostOperations` |
+| `notifyPurposes` | at most 8 purposes of the add-on's messages, with the same `id`, `title` and `description`. Needs `connector.notify` in `hostOperations`, or a [reminder source](#reminder-sources-feature-level-30) |
 
 The block needs `featureLevel: 27`; a host below it does not install the
 add-on. At least one of the three parts must be there, and `agentSetup` must
@@ -1373,13 +1373,23 @@ it calls `events.emit` from the tool that made the change.
 | `key` | A dot path to the ID of the thing in the payload. The host makes the key `<add-on ID>:<id>`, and keeps one reminder per key per watch. |
 | `anchor` | Optional. `time` is a dot path to an RFC 3339 time of the thing (for a repeating thing, the next occurrence). `zone` is a path to its IANA zone, `allDay` a path to a boolean. `moves` lists the other paths that change when the thing moves (its end, its local start), so the host tells a move from any other change. `following` is an optional path to a list of RFC 3339 times: the starts of the occurrences after `time`, for a thing that repeats (the host reads at most 64). Once the time of the current occurrence has passed, the host moves the reminder to the next one by itself, with no model run, so the series goes on even when one reminder's task fails. Send the list again with each event of the thing. A thing with no time can still get reminders at a set time or after a delay. |
 | `title` | A dot path to a short title that the owner reads. |
-| `link` | Optional. A route of the add-on's page that opens the thing; `{key}` stands for the ID. |
+| `link` | Optional. A route of the add-on's page that opens the thing; `{key}` stands for the ID, and `{a.dot.path}` for the value at that path ([links](#links-of-a-thing)). |
 | `label` | The name of the event on the watch form, plain text or one entry per language. |
 
 The host reads only these paths. It never reads another field of the payload,
 so an add-on can send what it likes for the agent, and the host code stays the
 same for every source. The parser refuses an empty or malformed path, an unknown
 lifecycle, a type of another add-on and a type declared twice.
+
+#### Links of a thing
+
+`{key}` in `link` is the ID of the thing, escaped for a query. Any other
+`{a.dot.path}` is the text, number or yes/no value at that path of the payload,
+escaped for a path, such as `list/{item.folder}?item={key}`. The thing gets no
+link when a path is missing or empty, when its value is an object, a list or
+null, or when a value makes a `.` or `..` step in the route. A host below
+feature level 30 does not fill the paths and leaves them in the link as
+written, so declare `featureLevel: 30` when you use them.
 
 **Emit.** Ask for the operation in the manifest
 (`"hostOperations": {"optional": ["events.emit"]}`) and call it with the
@@ -1408,6 +1418,36 @@ operation ID of the live call that made the change:
 
 The operation runs under any live call, a page tool of the read class included,
 and a call of a paired client may make it too.
+
+#### Reminder sources (feature level 30)
+
+An event with `recipients` is a **reminder source**: it names the people to
+remind of the time of the thing. No agent and no model take part.
+
+```json
+{
+  "type": "notes.note.updated",
+  "lifecycle": "updated",
+  "key": "note.id",
+  "anchor": { "time": "note.due", "zone": "note.zone" },
+  "title": "note.title",
+  "link": "folders/{note.folder}?note={key}",
+  "label": "A note changes",
+  "recipients": "note.people",
+  "detail": "note.place",
+  "overdue": true
+}
+```
+
+The three fields and their rules are in
+[manifest extensions]({{% relref "/addons/contract-reference/manifest-extensions#reminder-sources-feature-level-30" %}}).
+
+The request of `events.emit` has one more field, and its answer one:
+
+| Field | Meaning |
+|---|---|
+| `state` (request) | `true` says that the payload is the current state of the thing, not a change: it updates the reminder records and starts nothing else. |
+| `reminders` (answer) | Absent when there is nothing to report. `skipped`: the reminder was not stored now, report the thing again later. `full`: the limit of stored things is reached, do not retry. |
 
 ### Typed events (feature level 19)
 

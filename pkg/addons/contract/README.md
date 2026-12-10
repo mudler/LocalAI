@@ -87,6 +87,12 @@ FLAG_UPSCALE FLAG_MOTION FLAG_FORECAST
 
 Every path lies under `Memory/`, ends in `.md` and holds no parent segment. An agent path holds `{agent}` once, a channel path holds `{channel}` once and a project path holds `{project}` once; the host fills them from the chat, never from the model. `cap` lowers the 2 KiB index cap; it cannot raise it. The add-on declares and the host reads: the add-on gains no access to the files.
 
+## Reminder sources
+
+At feature level 30 (`reminders.go`) an entry of `capabilities.events[]` may set `recipients` (a path to a list of user IDs), `detail` (a path to a second line) and `overdue`. `recipients` needs an `anchor`, the lifecycle `created` or `updated` and `capabilities.resources`; the other two need `recipients`. Such an add-on may declare `delegation.notifyPurposes` without `connector.notify`.
+`EventsEmitRequest` and `EventsEmitResult` are the wire types of `events.emit`. `ExpandEventLink` fills `{key}` and `{dot.path}` in the link of a declaration.
+See [the add-on guide](../../../docs/content/addons/contract-reference/host-operations.md#reminder-sources-feature-level-30).
+
 ## Typed events
 
 `capabilities.events[]` at feature level 19 (`eventfields.go`) adds the lifecycle `occurred`, typed `fields` (`text number yesno time list record`, with a label, a description and an example), `fieldsVersion`, `dynamicFields`, `setup`, `detect` (`emit` or `watch`), `minIntervalSeconds`, an `icon` and a `hint`.

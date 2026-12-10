@@ -158,6 +158,7 @@ contract: field Capabilities.CredentialHosts []string "json:\"credentialHosts,om
 contract: field Capabilities.Subscribes []contract.EventSubscription "json:\"subscribes,omitempty\""
 contract: field Capabilities.Delegation *contract.DelegationCapability "json:\"delegation,omitempty\""
 contract: method (Capabilities) FindEvent(typ string) (contract.EventDeclaration, bool)
+contract: method (Capabilities) HasReminderSources() bool
 contract: method (Capabilities) ProvidedSlots() []string
 contract: method (Capabilities) ProvidesSlot(slot string) bool
 contract: method (*Capabilities) UnmarshalJSON(b []byte) error
@@ -240,6 +241,9 @@ contract: field EventDeclaration.DynamicFields bool "json:\"dynamicFields,omitem
 contract: field EventDeclaration.Setup []contract.EventSetup "json:\"setup,omitempty\""
 contract: field EventDeclaration.Detect string "json:\"detect,omitempty\""
 contract: field EventDeclaration.MinIntervalSeconds int "json:\"minIntervalSeconds,omitempty\""
+contract: field EventDeclaration.Recipients string "json:\"recipients,omitempty\""
+contract: field EventDeclaration.Detail string "json:\"detail,omitempty\""
+contract: field EventDeclaration.Overdue bool "json:\"overdue,omitempty\""
 contract: method (EventDeclaration) Describes() bool
 contract: method (EventDeclaration) Detection() string
 contract: method (EventDeclaration) SetupMatches(setup map[string]string, lookup func(path string) (string, bool)) bool
