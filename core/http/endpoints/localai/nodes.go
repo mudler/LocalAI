@@ -151,6 +151,9 @@ type RegisterNodeRequest struct {
 	// Workers older than this field omit it; we coerce 0 → 1 below to preserve
 	// historical single-replica behavior.
 	MaxReplicasPerModel int `json:"max_replicas_per_model,omitempty"`
+	// NodeWeight is the operator-set routing weight of the node (priority).
+	// Workers older than this field omit it; Register coerces < 1 to the default.
+	NodeWeight int `json:"node_weight,omitempty"`
 	// VRAMBudget is the worker's operator-set VRAM cap ("80%" or "12GB"). The
 	// registry resolves and enforces it against the raw reported VRAM.
 	VRAMBudget string `json:"vram_budget,omitempty"`
@@ -480,6 +483,7 @@ func RegisterNodeEndpoint(registry *nodes.NodeRegistry, expectedToken string, au
 			GPUComputeCapability: req.GPUComputeCapability,
 			Capability:           req.Capability,
 			MaxReplicasPerModel:  maxReplicasPerModel,
+			Weight:               req.NodeWeight,
 			SplitServer:          req.SplitServer && nodeType != nodes.NodeTypeAgent,
 			VRAMBudget:           req.VRAMBudget,
 			UnifiedMemory:        req.UnifiedMemory,
@@ -1790,6 +1794,71 @@ func ResetVRAMBudgetEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
 			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to reset vram budget"))
 		}
 		return c.JSON(http.StatusOK, map[string]bool{"reset": true})
+	}
+}
+
+// UpdateNodeWeightRequest is the body for the per-node routing weight endpoint.
+type UpdateNodeWeightRequest struct {
+	// Weight is the relative routing weight, an integer >= 1 (default 100).
+	Weight *int `json:"weight"`
+}
+
+// UpdateNodeWeightEndpoint sets a node's routing weight as a sticky admin
+// override. It applies to the next routing decision: the weighted orderings read
+// the weight from the database on every pick.
+//
+// @Summary Update a node's routing weight
+// @Tags Nodes
+// @Param id path string true "Node ID"
+// @Param request body UpdateNodeWeightRequest true "New weight (integer >= 1)"
+// @Success 200 {object} map[string]int
+// @Failure 400 {object} map[string]any "invalid weight"
+// @Failure 404 {object} map[string]any "node not found"
+// @Router /api/nodes/{id}/weight [put]
+func UpdateNodeWeightEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		ctx := c.Request().Context()
+		nodeID := c.Param("id")
+		if _, err := registry.Get(ctx, nodeID); err != nil {
+			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "node not found"))
+		}
+		var req UpdateNodeWeightRequest
+		if err := c.Bind(&req); err != nil || req.Weight == nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, "invalid request body: weight must be an integer"))
+		}
+		if *req.Weight < 1 {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, "weight must be an integer >= 1"))
+		}
+		if err := registry.SetNodeWeight(ctx, nodeID, *req.Weight); err != nil {
+			xlog.Error("Failed to update node weight", "node", nodeID, "weight", *req.Weight, "error", err)
+			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to update node weight"))
+		}
+		return c.JSON(http.StatusOK, map[string]int{"weight": *req.Weight})
+	}
+}
+
+// ResetNodeWeightEndpoint drops the admin override and restores the default
+// weight (100); the worker's LOCALAI_NODE_WEIGHT applies again at its next
+// registration.
+//
+// @Summary Reset a node's routing weight to the default
+// @Tags Nodes
+// @Param id path string true "Node ID"
+// @Success 200 {object} map[string]int
+// @Failure 404 {object} map[string]any "node not found"
+// @Router /api/nodes/{id}/weight [delete]
+func ResetNodeWeightEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		ctx := c.Request().Context()
+		nodeID := c.Param("id")
+		if _, err := registry.Get(ctx, nodeID); err != nil {
+			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "node not found"))
+		}
+		if err := registry.ResetNodeWeight(ctx, nodeID); err != nil {
+			xlog.Error("Failed to reset node weight", "node", nodeID, "error", err)
+			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to reset node weight"))
+		}
+		return c.JSON(http.StatusOK, map[string]int{"weight": nodes.DefaultNodeWeight})
 	}
 }
 

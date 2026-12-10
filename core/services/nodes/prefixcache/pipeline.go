@@ -2,11 +2,20 @@ package prefixcache
 
 import "fmt"
 
-const ScorerPrefixCache = "prefix_cache"
+const (
+	ScorerPrefixCache = "prefix_cache"
+	// ScorerNodePriority orders candidates by the operator-set node weight.
+	ScorerNodePriority = "node_priority"
+
+	// DefaultPrefixCacheWeight and DefaultNodePriorityWeight keep a strong hot
+	// match above node priority (prefix_cache weight must stay >= node_priority).
+	DefaultPrefixCacheWeight  = 4
+	DefaultNodePriorityWeight = 1
+)
 
 func ValidateScorerWeights(weights map[string]float64) error {
 	for name, weight := range weights {
-		if name != ScorerPrefixCache {
+		if name != ScorerPrefixCache && name != ScorerNodePriority {
 			return fmt.Errorf("prefixcache: unknown routing scorer %q", name)
 		}
 		if weight < 0 {

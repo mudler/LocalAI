@@ -148,3 +148,78 @@ var _ = Describe("Select round-robin floor invariant", func() {
 		Expect(got).To(Equal(rk("hot", 0))) // within slack -> reuse
 	})
 })
+
+var _ = Describe("Select with node priority", func() {
+	cfg := prefixcache.DefaultConfig() // abs=2, rel=1.5, minMatch=0.3, prefix 4 : priority 1
+
+	cand := func(node string, inflight, weight int) prefixcache.Candidate {
+		return prefixcache.Candidate{Key: rk(node, 0), InFlight: inflight, Weight: weight}
+	}
+
+	It("keeps a strong hot match on the lowest-priority node", func() {
+		cands := []prefixcache.Candidate{cand("fast", 0, 300), cand("slow", 0, 100)}
+		got, ok := prefixcache.Select(cands, prefixcache.PrefixDecision{
+			Hot: rk("slow", 0), HasHot: true, MatchRatio: 0.8,
+			ColdOrder: []prefixcache.ReplicaKey{rk("fast", 0)},
+		}, cfg)
+		Expect(ok).To(BeTrue())
+		Expect(got).To(Equal(rk("slow", 0)))
+	})
+
+	It("prefers the highest-priority idle node when there is no hot match", func() {
+		cands := []prefixcache.Candidate{cand("slow", 0, 100), cand("mid", 0, 200), cand("fast", 0, 300)}
+		// Cold order would put "slow" first (least valuable cache); priority wins.
+		got, ok := prefixcache.Select(cands, prefixcache.PrefixDecision{
+			ColdOrder: []prefixcache.ReplicaKey{rk("slow", 0), rk("mid", 0), rk("fast", 0)},
+		}, cfg)
+		Expect(ok).To(BeTrue())
+		Expect(got).To(Equal(rk("fast", 0)))
+	})
+
+	It("a weak match below MinPrefixMatch does not beat priority", func() {
+		cands := []prefixcache.Candidate{cand("slow", 0, 100), cand("fast", 0, 300)}
+		got, _ := prefixcache.Select(cands, prefixcache.PrefixDecision{
+			Hot: rk("slow", 0), HasHot: true, MatchRatio: 0.1,
+			ColdOrder: []prefixcache.ReplicaKey{rk("slow", 0), rk("fast", 0)},
+		}, cfg)
+		Expect(got).To(Equal(rk("fast", 0)))
+	})
+
+	It("lets a loaded low-priority node not block an idle high-priority one", func() {
+		cands := []prefixcache.Candidate{cand("slow", 2, 100), cand("fast", 0, 300)}
+		got, _ := prefixcache.Select(cands, prefixcache.PrefixDecision{}, cfg)
+		Expect(got).To(Equal(rk("fast", 0)))
+	})
+
+	It("falls to an idle low-priority node when the high-priority one is past the load guard", func() {
+		cands := []prefixcache.Candidate{cand("fast", 5, 300), cand("slow", 0, 100)}
+		got, _ := prefixcache.Select(cands, prefixcache.PrefixDecision{}, cfg)
+		Expect(got).To(Equal(rk("slow", 0)))
+	})
+
+	It("uses the cache-weight cold order as tiebreak inside equal priority", func() {
+		cands := []prefixcache.Candidate{cand("a", 0, 300), cand("b", 0, 300), cand("slow", 0, 100)}
+		got, _ := prefixcache.Select(cands, prefixcache.PrefixDecision{
+			ColdOrder: []prefixcache.ReplicaKey{rk("b", 0), rk("a", 0), rk("slow", 0)},
+		}, cfg)
+		Expect(got).To(Equal(rk("b", 0)))
+	})
+
+	It("reproduces the unweighted order when all weights are equal or unset", func() {
+		d := prefixcache.PrefixDecision{ColdOrder: []prefixcache.ReplicaKey{rk("b", 0), rk("a", 0)}}
+		withDefault, _ := prefixcache.Select([]prefixcache.Candidate{cand("a", 0, 0), cand("b", 0, 0)}, d, cfg)
+		equal, _ := prefixcache.Select([]prefixcache.Candidate{cand("a", 0, 250), cand("b", 0, 250)}, d, cfg)
+		Expect(withDefault).To(Equal(rk("b", 0)))
+		Expect(equal).To(Equal(rk("b", 0)))
+	})
+
+	It("ignores priority when node_priority weight is 0", func() {
+		off := prefixcache.DefaultConfig()
+		off.ScorerWeights = map[string]float64{prefixcache.ScorerNodePriority: 0, prefixcache.ScorerPrefixCache: 1}
+		cands := []prefixcache.Candidate{cand("slow", 0, 100), cand("fast", 0, 300)}
+		got, _ := prefixcache.Select(cands, prefixcache.PrefixDecision{
+			ColdOrder: []prefixcache.ReplicaKey{rk("slow", 0), rk("fast", 0)},
+		}, off)
+		Expect(got).To(Equal(rk("slow", 0)))
+	})
+})

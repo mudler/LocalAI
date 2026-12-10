@@ -25,6 +25,20 @@ func (a ReplicaKey) less(b ReplicaKey) bool {
 type Candidate struct {
 	Key      ReplicaKey
 	InFlight int
+	// Weight is the operator-set weight of the node of this replica (priority).
+	// 0 means unset and counts as DefaultNodeWeight.
+	Weight int
+}
+
+// DefaultNodeWeight mirrors nodes.DefaultNodeWeight (the node weight when none
+// is set); the package cannot import nodes.
+const DefaultNodeWeight = 100
+
+func (c Candidate) weight() float64 {
+	if c.Weight < 1 {
+		return DefaultNodeWeight
+	}
+	return float64(c.Weight)
 }
 
 // PrefixDecision is computed from the in-memory tree before the DB transaction.
@@ -49,12 +63,22 @@ func Select(cands []Candidate, d PrefixDecision, cfg Config) (ReplicaKey, bool) 
 	if len(cands) == 0 {
 		return ReplicaKey{}, false
 	}
+	prefixWeight := scorerWeight(cfg.ScorerWeights, ScorerPrefixCache, DefaultPrefixCacheWeight)
+	priorityWeight := scorerWeight(cfg.ScorerWeights, ScorerNodePriority, DefaultNodePriorityWeight)
+	priority := newNodePriorityScorer(cands)
+	prefix := newPrefixPreferenceScorer(cands, d, cfg)
+	if priorityWeight > 0 && prefixWeight > 0 && priority.active {
+		// Nodes differ in priority: a non-hot candidate's prefix score only
+		// breaks ties inside one priority level, it never outranks a step of
+		// the priority scorer. A strong hot match keeps its full score.
+		prefix = prefix.withColdScale(0.5 * priorityWeight * priority.minStep / prefixWeight)
+	}
 	pipeline := RoutingPipeline{
 		Filters: []CandidateFilter{loadGuardFilter{cfg: cfg}},
-		Scorers: []WeightedScorer{{
-			Weight: scorerWeight(cfg.ScorerWeights, ScorerPrefixCache, 1),
-			Scorer: newPrefixPreferenceScorer(cands, d, cfg),
-		}},
+		Scorers: []WeightedScorer{
+			{Weight: prefixWeight, Scorer: prefix},
+			{Weight: priorityWeight, Scorer: priority},
+		},
 	}
 	return pipeline.Pick(cands)
 }
@@ -93,6 +117,17 @@ func (f loadGuardFilter) Filter(candidates []Candidate) []Candidate {
 
 type prefixPreferenceScorer struct {
 	scores map[ReplicaKey]float64
+	// hot is the strong hot-match replica (valid when hasHot); its score is
+	// never scaled.
+	hot       ReplicaKey
+	hasHot    bool
+	coldScale float64
+}
+
+// withColdScale scales the score of every replica except the strong hot match.
+func (s prefixPreferenceScorer) withColdScale(scale float64) prefixPreferenceScorer {
+	s.coldScale = scale
+	return s
 }
 
 func newPrefixPreferenceScorer(candidates []Candidate, decision PrefixDecision, cfg Config) prefixPreferenceScorer {
@@ -117,13 +152,60 @@ func newPrefixPreferenceScorer(candidates []Candidate, decision PrefixDecision, 
 	}
 
 	// A sufficiently strong hot match remains the highest-scoring signal.
+	s := prefixPreferenceScorer{scores: scores, coldScale: 1}
 	if decision.HasHot && decision.MatchRatio >= cfg.MinPrefixMatch {
 		scores[decision.Hot] = 1
+		s.hot, s.hasHot = decision.Hot, true
 	}
-	return prefixPreferenceScorer{scores: scores}
+	return s
 }
 
 func (s prefixPreferenceScorer) Score(candidate Candidate) (float64, bool) {
 	score, ok := s.scores[candidate.Key]
+	if ok && !(s.hasHot && candidate.Key == s.hot) {
+		score *= s.coldScale
+	}
 	return score, ok
+}
+
+// nodePriorityScorer scores a candidate by the weight of its node, min-max
+// normalized over the candidate set (heaviest = 1, lightest = 0). When every
+// candidate has the same weight (the default) it has no signal: active=false
+// and Score reports scored=false, so default clusters route as before.
+type nodePriorityScorer struct {
+	min, max float64
+	// minStep is the smallest gap between two distinct weights, normalized to
+	// [0,1] (0 when inactive).
+	minStep float64
+	active  bool
+}
+
+func newNodePriorityScorer(cands []Candidate) nodePriorityScorer {
+	if len(cands) == 0 {
+		return nodePriorityScorer{}
+	}
+	ws := make([]float64, 0, len(cands))
+	for _, c := range cands {
+		ws = append(ws, c.weight())
+	}
+	sort.Float64s(ws)
+	s := nodePriorityScorer{min: ws[0], max: ws[len(ws)-1]}
+	if s.max == s.min {
+		return s
+	}
+	s.active = true
+	s.minStep = 1
+	for i := 1; i < len(ws); i++ {
+		if gap := ws[i] - ws[i-1]; gap > 0 {
+			s.minStep = min(s.minStep, gap/(s.max-s.min))
+		}
+	}
+	return s
+}
+
+func (s nodePriorityScorer) Score(candidate Candidate) (float64, bool) {
+	if !s.active {
+		return 0, false
+	}
+	return (candidate.weight() - s.min) / (s.max - s.min), true
 }

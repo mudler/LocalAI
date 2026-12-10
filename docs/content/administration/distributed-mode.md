@@ -980,6 +980,35 @@ The system automatically applies hardware-detected labels on registration:
 - `gpu.vram` -- GPU VRAM bucket (8GB, 16GB, 24GB, 48GB, 80GB+)
 - `node.name` -- The node's registered name
 
+### Node Weight (Priority)
+
+By default every node matching a model's `node_selector` gets an equal share of
+the traffic. To prefer a faster node, give it a larger weight. The weight is
+optional, per node, and set by the operator on the worker:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `LOCALAI_NODE_WEIGHT` | Relative routing weight of this node (integer >= 1) | `100` |
+
+The weight is relative (`300` against `100` means about 3x the concurrent
+requests), not a percentage. It acts in three places:
+
+- **Warm replicas:** the replica with the lowest `(in_flight + 1) / weight` serves the request, so
+  a heavier node carries proportionally more in-flight work and a busy
+  heavy node does not starve an idle light one.
+- **Cold placement:** among idle nodes the heaviest gets the new replica first;
+  among loaded nodes the lowest `(in_flight + 1) / weight` wins. VRAM fit stays a hard constraint.
+- **Prefix-cache routing:** the `node_priority` scorer (see
+  [Routing pipeline](#routing-pipeline)) orders replicas with no
+  strong cache hit by weight. A strong prefix match (`min_prefix_match`) still wins
+  and stays on the warm replica even on a low-weight node.
+
+The load guard (`balance_abs_threshold`, `balance_rel_threshold`) remains the
+saturation backstop. When all nodes have the same weight (the default) routing
+is unchanged. Labels (`node_selector`) are not affected: they still decide which nodes may serve
+a model; the weight only orders the nodes they leave. This is unrelated to the
+carrier weights of the transports.
+
 ### How Workers Operate
 
 Workers start as generic processes with no backend installed. When the SmartRouter needs to load a model on a worker, it sends a `backend.install` request, over a route that the worker holds, with the backend name and model ID. The worker:
@@ -1054,6 +1083,8 @@ Used by the WebUI and admin API consumers. Requires admin authentication.
 | `POST` | `/api/nodes/:id/models/delete` | Delete model files from a worker |
 | `PUT` | `/api/nodes/:id/vram-budget` | Set a VRAM budget for a worker (`{"value":"80%"}`) |
 | `DELETE` | `/api/nodes/:id/vram-budget` | Clear the admin VRAM budget of a worker (the worker's own budget, else the cluster one, applies again) |
+| `PUT` | `/api/nodes/:id/weight` | Set the routing weight of a worker (`{"weight":300}`, integer >= 1, otherwise `400`). Sticky across worker restarts and applied to the next routing decision. Also editable on the node page in the UI. |
+| `DELETE` | `/api/nodes/:id/weight` | Drop the admin weight and restore the default `100`; the worker's `LOCALAI_NODE_WEIGHT` applies again at its next registration |
 | `GET` | `/api/nodes/:id/limits` | The memory limits a worker runs with, and the source of each (`override`, `worker`, `cluster` or `default`) |
 | `PUT` | `/api/nodes/:id/limits` | Override some memory limits of a worker (`max_active_backends`, `vram_budget`, `memory_reclaimer_threshold`, `model_swap`); a key left out keeps its value |
 | `DELETE` | `/api/nodes/:id/limits` | Clear every memory limit override of a worker |
@@ -2447,9 +2478,13 @@ Per-model scheduling fields configure the initial pipeline:
   eligibility filter.
 - `min_prefix_match` controls when prefix affinity contributes the highest
   score.
-- `scorer_weights` enables or weights named scorers. The initial scorer is
-  `prefix_cache`; set `scorer_weights: {prefix_cache: 0}` to disable its
-  contribution while retaining the load filter and deterministic picker.
+- `scorer_weights` enables or weights named scorers: `prefix_cache` (default
+  weight 4) and `node_priority` (default weight 1, see [Node Weight](#node-weight-priority)).
+  Set `scorer_weights: {prefix_cache: 0}` to disable the prefix signal, or
+  `{node_priority: 0}` to ignore node weights, while retaining the load filter
+  and deterministic picker. Keep the `prefix_cache` weight at or above the
+  `node_priority` weight so a strong cache hit outranks node priority.
+  `node_priority` has no effect while all candidate nodes have the same weight.
 
 The pipeline accepts additional independently weighted scorers and alternate
 pickers without coupling them to `SmartRouter`. This is the extension point for

@@ -138,6 +138,16 @@ var _ = Describe("ValidateScorerWeights", func() {
 		})).To(Succeed())
 	})
 
+	It("accepts the node_priority scorer", func() {
+		Expect(prefixcache.ValidateScorerWeights(map[string]float64{
+			prefixcache.ScorerPrefixCache:  4,
+			prefixcache.ScorerNodePriority: 1,
+		})).To(Succeed())
+		Expect(prefixcache.ValidateScorerWeights(map[string]float64{
+			prefixcache.ScorerNodePriority: -1,
+		})).To(MatchError(ContainSubstring("must be >= 0")))
+	})
+
 	It("rejects negative and unknown scorer weights", func() {
 		Expect(prefixcache.ValidateScorerWeights(map[string]float64{
 			prefixcache.ScorerPrefixCache: -1,

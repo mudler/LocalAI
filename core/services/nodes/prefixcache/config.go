@@ -42,7 +42,7 @@ func DefaultConfig() Config {
 		MaxDepth:               64,
 		PressureWindow:         time.Minute,
 		PressureScaleThreshold: 1,
-		ScorerWeights:          map[string]float64{ScorerPrefixCache: 1},
+		ScorerWeights:          map[string]float64{ScorerPrefixCache: DefaultPrefixCacheWeight, ScorerNodePriority: DefaultNodePriorityWeight},
 	}
 }
 

@@ -114,6 +114,17 @@ type BackendNode struct {
 	// (node, model)" assumption; set higher (via worker --max-replicas-per-model)
 	// to allow stacking replicas on a fat node.
 	MaxReplicasPerModel int `gorm:"column:max_replicas_per_model;default:1" json:"max_replicas_per_model"`
+	// Weight is the operator-set relative weight of this node (worker
+	// LOCALAI_NODE_WEIGHT, default 100). It is the node priority: a heavier node
+	// is preferred on a cold pick and carries proportionally more in-flight work
+	// (in_flight/weight is minimised). A strong prefix-cache hit still wins over
+	// it, and equal weights reproduce the plain least-in-flight order. Unrelated
+	// to the carrier weight of carrier_rank.go. Always >= 1.
+	Weight int `gorm:"column:weight;default:100" json:"node_weight"`
+	// WeightManuallySet marks Weight as an admin override set from the UI or
+	// API, which a worker re-registration does not overwrite (see
+	// MaxReplicasPerModelManuallySet). Cleared by ResetNodeWeight.
+	WeightManuallySet bool `gorm:"column:weight_manually_set;default:false" json:"node_weight_manually_set"`
 	// MaxReplicasPerModelManuallySet flags the value above as a UI-set
 	// admin override. When true, the worker's CLI value is ignored on
 	// re-registration so the override survives worker restarts. Cleared
@@ -890,6 +901,7 @@ func capAvailable(reported, ceilingBytes, totalBytes uint64) uint64 {
 // On re-registration (same name), previously approved nodes return to "healthy";
 // nodes that were never approved stay in "pending".
 func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoApprove bool) error {
+	node.Weight = NormalizeNodeWeight(node.Weight)
 	node.LastHeartbeat = time.Now()
 	hasCPUTelemetry := node.CPULogicalCores > 0 || node.CPUUsagePercent != 0 || node.CPULoad1 != 0
 	node.CPUUsagePercent = clampCPUUsage(node.CPUUsagePercent)
@@ -931,6 +943,11 @@ func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoAppr
 			// scheduler will actually use.
 			node.MaxReplicasPerModel = existing.MaxReplicasPerModel
 			node.MaxReplicasPerModelManuallySet = true
+		}
+		if existing.WeightManuallySet {
+			updateDB = updateDB.Omit("weight", "weight_manually_set")
+			node.Weight = existing.Weight
+			node.WeightManuallySet = true
 		}
 		if existing.SplitServerManuallySet {
 			updateDB = updateDB.Omit("split_server", "split_server_manually_set")
@@ -2417,6 +2434,7 @@ func (r *NodeRegistry) LoadedReplicaStats(ctx context.Context, modelName string,
 		InFlight      int
 		LastUsed      time.Time
 		AvailableVRAM uint64
+		Weight        int
 	}
 	q := currentModelRevision(r.db.WithContext(ctx).Model(&NodeModel{})).
 		Joins("JOIN backend_nodes ON backend_nodes.id = node_models.node_id").
@@ -2427,11 +2445,11 @@ func (r *NodeRegistry) LoadedReplicaStats(ctx context.Context, modelName string,
 	}
 
 	// Narrow to only the columns the sole consumer (router buildPreference)
-	// reads: NodeID and InFlight. The other ReplicaCandidate fields stay at
+	// reads: NodeID, InFlight and the node Weight. The other ReplicaCandidate fields stay at
 	// their zero value, which the consumer does not read. This avoids the
 	// JOIN-side available_vram fetch and the extra column transfer.
 	var rows []row
-	err := q.Select("node_models.node_id AS node_id, node_models.in_flight AS in_flight").
+	err := q.Select("node_models.node_id AS node_id, node_models.in_flight AS in_flight, backend_nodes.weight AS weight").
 		Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("loading replica stats for %s: %w", modelName, err)
@@ -2524,7 +2542,7 @@ func (r *NodeRegistry) FindLeastLoadedNode(ctx context.Context) (*BackendNode, e
 		Group("node_id")
 
 	err := query.Joins("LEFT JOIN (?) AS load ON load.node_id = backend_nodes.id", subquery).
-		Scopes(r.weightTail(ctx, "COALESCE(load.total_inflight, 0) ASC, backend_nodes.available_vram DESC")).
+		Scopes(r.weightTail(ctx, weightedLoadOrder)).
 		First(&node).Error
 	if err != nil {
 		return nil, fmt.Errorf("finding least loaded node: %w", err)
@@ -2543,7 +2561,7 @@ func (r *NodeRegistry) FindIdleNode(ctx context.Context) (*BackendNode, error) {
 		Where("node_models.state = ?", "loaded").
 		Group("node_id")
 	err := db.Where("status = ? AND node_type = ? AND id NOT IN (?)", StatusHealthy, NodeTypeBackend, loadedModels).
-		Scopes(r.weightTail(ctx, "available_vram DESC")).
+		Scopes(r.weightTail(ctx, "backend_nodes.weight DESC, available_vram DESC")).
 		First(&node).Error
 	if err != nil {
 		return nil, err
@@ -2814,7 +2832,7 @@ func (r *NodeRegistry) FindIdleNodeFromSet(ctx context.Context, nodeIDs []string
 		Where("node_models.state = ?", "loaded").
 		Group("node_id")
 	err := db.Where("status = ? AND node_type = ? AND id NOT IN (?) AND id IN ?", StatusHealthy, NodeTypeBackend, loadedModels, nodeIDs).
-		Scopes(r.weightTail(ctx, "available_vram DESC")).
+		Scopes(r.weightTail(ctx, "backend_nodes.weight DESC, available_vram DESC")).
 		First(&node).Error
 	if err != nil {
 		return nil, err
@@ -2835,7 +2853,7 @@ func (r *NodeRegistry) FindLeastLoadedNodeFromSet(ctx context.Context, nodeIDs [
 		Group("node_id")
 
 	err := query.Joins("LEFT JOIN (?) AS load ON load.node_id = backend_nodes.id", subquery).
-		Scopes(r.weightTail(ctx, "COALESCE(load.total_inflight, 0) ASC, backend_nodes.available_vram DESC")).
+		Scopes(r.weightTail(ctx, weightedLoadOrder)).
 		First(&node).Error
 	if err != nil {
 		return nil, fmt.Errorf("finding least loaded node in set: %w", err)
@@ -3136,6 +3154,38 @@ func (r *NodeRegistry) ResetMaxReplicasPerModel(ctx context.Context, nodeID stri
 		Update("max_replicas_per_model_manually_set", false)
 	if res.Error != nil {
 		return fmt.Errorf("clearing max_replicas_per_model override on %s: %w", nodeID, res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("node %s not found", nodeID)
+	}
+	return nil
+}
+
+// SetNodeWeight stores an admin-set routing weight (>= 1) as a sticky override.
+// It takes effect on the next routing decision: every weighted ordering reads
+// backend_nodes.weight from the database per pick. Re-registration keeps it.
+func (r *NodeRegistry) SetNodeWeight(ctx context.Context, nodeID string, weight int) error {
+	if weight < 1 {
+		return fmt.Errorf("node weight must be >= 1, got %d", weight)
+	}
+	res := r.db.WithContext(ctx).Model(&BackendNode{}).Where("id = ?", nodeID).
+		Updates(map[string]any{"weight": weight, "weight_manually_set": true})
+	if res.Error != nil {
+		return fmt.Errorf("updating weight on %s: %w", nodeID, res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("node %s not found", nodeID)
+	}
+	return nil
+}
+
+// ResetNodeWeight drops the admin override and restores the default weight
+// now; the worker's LOCALAI_NODE_WEIGHT applies again at its next registration.
+func (r *NodeRegistry) ResetNodeWeight(ctx context.Context, nodeID string) error {
+	res := r.db.WithContext(ctx).Model(&BackendNode{}).Where("id = ?", nodeID).
+		Updates(map[string]any{"weight": DefaultNodeWeight, "weight_manually_set": false})
+	if res.Error != nil {
+		return fmt.Errorf("resetting weight on %s: %w", nodeID, res.Error)
 	}
 	if res.RowsAffected == 0 {
 		return fmt.Errorf("node %s not found", nodeID)
@@ -3517,3 +3567,20 @@ func (r *NodeRegistry) CountPendingBackendOpsByBackend(ctx context.Context) (map
 	}
 	return out, nil
 }
+
+// DefaultNodeWeight is the weight of a node whose operator set none. Equal
+// weights reproduce the plain least-in-flight order.
+const DefaultNodeWeight = 100
+
+// NormalizeNodeWeight maps an unset or invalid weight (< 1) to the default.
+func NormalizeNodeWeight(w int) int {
+	if w < 1 {
+		return DefaultNodeWeight
+	}
+	return w
+}
+
+// weightedLoadOrder is the cold-placement order among loaded nodes: the node
+// with the lowest (total in-flight + 1) / weight first. The scale keeps the
+// integer division precise on SQLite and Postgres alike.
+const weightedLoadOrder = "(COALESCE(load.total_inflight, 0) + 1) * 1000000 / COALESCE(NULLIF(backend_nodes.weight, 0), 100) ASC, backend_nodes.available_vram DESC"
