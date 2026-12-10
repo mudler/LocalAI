@@ -1765,7 +1765,13 @@
     "roleOptional": "Opsional",
     "chooseFor": "Pilih agen untuk {{role}}",
     "chooseAgent": "Pilih agen",
-    "changedElsewhere": "Penyiapan Anda berubah di tempat lain saat halaman ini terbuka. Tidak ada yang disimpan. Periksa lalu simpan lagi."
+    "changedElsewhere": "Penyiapan Anda berubah di tempat lain saat halaman ini terbuka. Tidak ada yang disimpan. Periksa lalu simpan lagi.",
+    "runsLimit": {
+      "set": "<b>Eksekusi bersamaan:</b> {{count}}, diatur pada agen.",
+      "none": "<b>Eksekusi bersamaan:</b> tanpa batas tambahan. Server mengizinkan {{count}}.",
+      "change": "Ubah pada agen",
+      "add": "Atur batas pada agen"
+    }
   },
   "rail": {
     "title": "Yang boleh dilakukan untuk Anda",

@@ -1765,7 +1765,13 @@
     "roleOptional": "可选",
     "chooseFor": "为{{role}}选择一个代理",
     "chooseAgent": "选择代理",
-    "changedElsewhere": "此页面打开期间，你的设置在别处发生了变化。未保存任何内容。请检查后重新保存。"
+    "changedElsewhere": "此页面打开期间，你的设置在别处发生了变化。未保存任何内容。请检查后重新保存。",
+    "runsLimit": {
+      "set": "<b>同时运行数：</b>{{count}}，在智能体上设置。",
+      "none": "<b>同时运行数：</b>无额外限制。服务器允许 {{count}} 个。",
+      "change": "在智能体上更改",
+      "add": "在智能体上设置限制"
+    }
   },
   "rail": {
     "title": "它可以为你做什么",

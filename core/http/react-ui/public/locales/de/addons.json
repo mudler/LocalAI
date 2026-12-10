@@ -1765,7 +1765,13 @@
     "roleOptional": "Optional",
     "chooseFor": "Wähle einen Agenten für {{role}}",
     "chooseAgent": "Agenten wählen",
-    "changedElsewhere": "Deine Einrichtung wurde anderswo geändert, während diese Seite offen war. Nichts wurde gespeichert. Prüfe sie und speichere erneut."
+    "changedElsewhere": "Deine Einrichtung wurde anderswo geändert, während diese Seite offen war. Nichts wurde gespeichert. Prüfe sie und speichere erneut.",
+    "runsLimit": {
+      "set": "<b>Gleichzeitige Läufe:</b> {{count}}, am Agenten festgelegt.",
+      "none": "<b>Gleichzeitige Läufe:</b> kein zusätzliches Limit. Der Server erlaubt {{count}}.",
+      "change": "Am Agenten ändern",
+      "add": "Limit am Agenten festlegen"
+    }
   },
   "rail": {
     "title": "Was es für dich tun darf",

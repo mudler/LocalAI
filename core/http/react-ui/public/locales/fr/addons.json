@@ -1770,7 +1770,13 @@
     "roleOptional": "Facultatif",
     "chooseFor": "Choisir un agent pour {{role}}",
     "chooseAgent": "Choisir un agent",
-    "changedElsewhere": "Votre configuration a changé ailleurs pendant que cette page était ouverte. Rien n'a été enregistré. Vérifiez-la et enregistrez à nouveau."
+    "changedElsewhere": "Votre configuration a changé ailleurs pendant que cette page était ouverte. Rien n'a été enregistré. Vérifiez-la et enregistrez à nouveau.",
+    "runsLimit": {
+      "set": "<b>Exécutions simultanées :</b> {{count}}, défini sur l'agent.",
+      "none": "<b>Exécutions simultanées :</b> pas de limite supplémentaire. Le serveur en autorise {{count}}.",
+      "change": "Modifier sur l'agent",
+      "add": "Définir une limite sur l'agent"
+    }
   },
   "rail": {
     "title": "Ce qu’il peut faire pour vous",

@@ -1765,7 +1765,13 @@
     "roleOptional": "Opcional",
     "chooseFor": "Elige un agente para {{role}}",
     "chooseAgent": "Elegir un agente",
-    "changedElsewhere": "Tu configuración cambió en otro sitio mientras esta página estaba abierta. No se guardó nada. Revísala y guarda de nuevo."
+    "changedElsewhere": "Tu configuración cambió en otro sitio mientras esta página estaba abierta. No se guardó nada. Revísala y guarda de nuevo.",
+    "runsLimit": {
+      "set": "<b>Ejecuciones a la vez:</b> {{count}}, definido en el agente.",
+      "none": "<b>Ejecuciones a la vez:</b> sin límite adicional. El servidor permite {{count}}.",
+      "change": "Cambiar en el agente",
+      "add": "Definir un límite en el agente"
+    }
   },
   "rail": {
     "title": "Lo que puede hacer por ti",

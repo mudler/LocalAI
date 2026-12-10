@@ -121,5 +121,5 @@
 .ao-tool__private { color: var(--dk-text); }
 
 /* The limit of runs at once of an agent, read only; it is changed on the agent. */
-.ao-agent__limit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md, 8px); background: var(--dk-inset, transparent); font-size: var(--fs-small); color: var(--dk-text); }
+.ao-agent__limit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md); background: var(--dk-inset, transparent); font-size: var(--fs-small); color: var(--dk-text); }
 .ao-agent__limit > span { flex: 0 1 auto; }

@@ -1765,7 +1765,13 @@
     "roleOptional": "İsteğe bağlı",
     "chooseFor": "{{role}} için bir ajan seçin",
     "chooseAgent": "Bir ajan seçin",
-    "changedElsewhere": "Bu sayfa açıkken kurulumunuz başka bir yerde değişti. Hiçbir şey kaydedilmedi. Kontrol edip yeniden kaydedin."
+    "changedElsewhere": "Bu sayfa açıkken kurulumunuz başka bir yerde değişti. Hiçbir şey kaydedilmedi. Kontrol edip yeniden kaydedin.",
+    "runsLimit": {
+      "set": "<b>Aynı anda çalışma:</b> {{count}}, aracıda ayarlandı.",
+      "none": "<b>Aynı anda çalışma:</b> ek sınır yok. Sunucu {{count}} çalışmaya izin verir.",
+      "change": "Aracıda değiştir",
+      "add": "Aracıda sınır belirle"
+    }
   },
   "rail": {
     "title": "Sizin için neler yapabilir",

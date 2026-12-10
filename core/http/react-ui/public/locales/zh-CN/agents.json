@@ -212,7 +212,8 @@
       "Effective": "生效视图",
       "Uses": "可使用的内容",
       "Plugins": "插件",
-      "Ports": "接收与给出"
+      "Ports": "接收与给出",
+      "Runs": "同时运行数"
     },
     "grantsNoticeTitle": "部分消息功能将被关闭。",
     "grantsNotice": "此智能体原本没有权限列表，因此在消息连接中保留了这些权限：{{grants}}。在此勾选之前，这些功能将不可用。",
@@ -284,7 +285,8 @@
       "advanced": "高级",
       "connections": "连接",
       "effective": "生效视图",
-      "automation": "在自动化中"
+      "automation": "在自动化中",
+      "runs": "运行"
     },
     "lead": {
       "identity": "智能体是谁,以及它如何行事。",
@@ -293,7 +295,8 @@
       "advanced": "额外的服务器和导出。",
       "connections": "此代理可以使用哪些连接。",
       "effective": "这个智能体现在能做什么。",
-      "automation": "智能体作为自动化中的一个步骤时接收和给出的内容。"
+      "automation": "智能体作为自动化中的一个步骤时接收和给出的内容。",
+      "runs": "此智能体可以同时进行多少次运行。"
     },
     "header": {
       "unnamed": "未命名的智能体",
@@ -585,7 +588,28 @@
     "pluginsNone": "尚未安装插件。请在 Add-ons 页面的插件标签页中安装。",
     "pluginOffForYou": "{{plugin}}，你已关闭",
     "pluginGone": "此插件已不再安装。",
-    "pluginsLoadFailed": "无法加载插件。"
+    "pluginsLoadFailed": "无法加载插件。",
+    "runs": {
+      "label": "同时运行数",
+      "none": "无额外限制",
+      "max": "最多",
+      "unit": "个同时运行",
+      "fewer": "减少一个",
+      "more": "增加一个",
+      "help": "此智能体可以同时进行多少次运行。聊天、触发器和插件的运行都计算在内。",
+      "cap_one": "服务器最多允许 {{count}} 个智能体同时运行。",
+      "cap_other": "服务器最多允许 {{count}} 个智能体同时运行。",
+      "noneHelp": "此智能体可按服务器允许的数量同时运行：最多 {{count}} 个。",
+      "atMax": "{{count}} 是服务器允许的最大值。",
+      "over": "服务器最多允许 {{count}} 个。请选择不超过 {{count}} 的值，或请管理员在设置中提高限制。",
+      "loweredTitle": "服务器现在允许 {{count}} 个。",
+      "loweredBody": "此智能体设置为 {{saved}}，因此最多同时运行 {{count}} 个，直到管理员提高服务器限制或您降低此值。",
+      "setTo": "设为 {{count}}",
+      "waitHelp": "超出的运行会排队等待，有运行结束时开始。最多可有 {{count}} 个等待；超过后新的运行会被拒绝。",
+      "summaryNone": "无额外限制",
+      "summarySet_one": "最多同时 {{count}} 个",
+      "summarySet_other": "最多同时 {{count}} 个"
+    }
   },
   "status": {
     "title": "状态",
@@ -886,6 +910,12 @@
         "on_change": "仅在答案变化时",
         "on_problem": "仅在运行失败时"
       }
+    },
+    "wait": {
+      "agent": "等待中：此智能体有 {{going}}/{{limit}} 个运行在进行。有运行结束时开始您的运行。",
+      "server": "等待中：此服务器有 {{going}}/{{limit}} 个智能体运行在进行。有运行结束时开始您的运行。",
+      "next": "下一个。",
+      "place": "排队第 {{place}} 位。"
     }
   },
   "run": {
@@ -1955,7 +1985,8 @@
         "done": "已完成",
         "failed": "失败",
         "skipped": "已跳过",
-        "stopped": "已停止"
+        "stopped": "已停止",
+        "inline": "等待中"
       }
     },
     "sender": {
