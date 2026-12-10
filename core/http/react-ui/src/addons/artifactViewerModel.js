@@ -102,17 +102,21 @@ function clean(root) {
   return removed
 }
 
-// The srcdoc of an HTML file, or null when it cannot be made safe. The cleaned
-// text is parsed again until a pass finds nothing, because the text of a tree
-// does not always parse back to the same tree.
+// The srcdoc of an HTML file, or null when it cannot be made safe. The text of
+// a tree does not always parse back to the same tree, so a pass that removed
+// nothing proves nothing about its text. The text is read again, behind the
+// doctype the frame gets, and is used only when that reading holds nothing to
+// remove; otherwise it goes round again.
 // `token` is a string of hex digits of the host's own.
 export function mockDocument(html, token, Parser = globalThis.DOMParser) {
+  const parse = (text) => new Parser().parseFromString(text, 'text/html')
   let text = String(html)
   for (let pass = 0; pass < 4; pass++) {
-    const doc = new Parser().parseFromString(text, 'text/html')
-    const removed = clean(doc)
-    text = doc.documentElement.outerHTML
-    if (!removed) return withHead(text, head(token))
+    const doc = parse(text)
+    clean(doc)
+    const out = doc.documentElement.outerHTML
+    text = withHead(out, '')
+    if (!clean(parse(text))) return withHead(out, head(token))
   }
   return null
 }

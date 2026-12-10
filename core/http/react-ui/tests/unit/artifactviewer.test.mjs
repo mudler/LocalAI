@@ -70,3 +70,21 @@ test('artifactviewer: the content of templates, also declarative shadow roots, i
   assert.equal(inner.querySelector('link'), null)
   assert.equal(inner.querySelector('a').getAttribute('href'), null)
 })
+
+// Markup whose serialization parses into another tree: the first pass finds
+// nothing, and reading its text back makes a live meta refresh.
+const MUTATING = '<form><math><mtext></form><form><mglyph><style></math><meta http-equiv="refresh" content="9;url=https://x.invalid/">'
+
+test('artifactviewer: markup that changes when it is read again keeps no refresh', () => {
+  for (const html of [MUTATING, `<!doctype html>${MUTATING}`]) {
+    const doc = parsed(html)
+    assert.deepEqual([...doc.querySelectorAll('meta')].map(m => m.getAttribute('http-equiv')), ['x-dns-prefetch-control', 'Content-Security-Policy'])
+  }
+})
+
+test('artifactviewer: a document that never settles is refused', () => {
+  class Unsettled {
+    parseFromString() { return new DOMParser().parseFromString('<link>', 'text/html') }
+  }
+  assert.equal(mockDocument('x', 'ab12', Unsettled), null)
+})

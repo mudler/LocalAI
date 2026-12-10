@@ -107,6 +107,21 @@ function Viewer({ artifactId, withheld, onGone }) {
     return () => controller.abort()
   }, [artifactId, withheld])
 
+  // A file can run out while it is on the screen. A timer cannot wait longer
+  // than 2^31 ms, so a far expiry is taken in steps.
+  const expiresAt = record?.expiresAt
+  useEffect(() => {
+    if (!expiresAt) return undefined
+    let timer
+    const check = () => {
+      const left = expiresAt - Date.now()
+      if (left <= 0) goneRef.current()
+      else timer = setTimeout(check, Math.min(left, 2 ** 30))
+    }
+    check()
+    return () => clearTimeout(timer)
+  }, [expiresAt])
+
   const view = record ? viewKind(record.name) : null
   return (
     <div className="ao-viewer" data-testid="artifact-viewer" data-kind={view?.kind || ''} data-state={phase}>
@@ -138,12 +153,20 @@ function FileView({ record, view, onGone }) {
     return () => controller.abort()
   }, [])
 
-  // A refusal forgets what was loaded: the person may no longer read it.
-  const refused = () => {
+  // A refusal forgets what was loaded: the person may no longer read it. The
+  // route refuses a removed file like a forbidden one, so the record is asked
+  // for again to tell the two apart.
+  const refused = async () => {
     setWanted(false)
     setShown(null)
-    if (record.expiresAt && record.expiresAt <= Date.now()) onGone()
-    else setProblem('denied')
+    setProblem('denied')
+    const { signal } = lifetime.current
+    try {
+      const r = await addonsApi.call(artifactStatusPath(record.id), { signal })
+      if (!signal.aborted && r?.id === record.id && artifactFacts(r).expired) onGone()
+    } catch (e) {
+      if (!signal.aborted && e?.status !== 401 && REFUSED.has(e?.status)) onGone()
+    }
   }
   const refusedRef = useRef(refused)
   useEffect(() => { refusedRef.current = refused })

@@ -217,6 +217,34 @@ test.describe('The file viewer of an add-on page', () => {
     expect(await gone(page)).toEqual([])
   })
 
+  test('a file that expires while it is shown calls onGone once and takes the content away', async ({ page }) => {
+    await open(page, { statuses: [{ json: record('a.txt', 6, { expiresAt: new Date(Date.now() + 5000).toISOString() }) }], body: 'SECRET' })
+    await expect(page.getByTestId('artifact-viewer-text')).toHaveText('SECRET')
+    expect(await gone(page)).toEqual([])
+    await expect.poll(() => gone(page), { timeout: 10_000 }).toEqual([ID])
+    await expect(page.getByTestId('artifact-viewer-unavailable')).toBeVisible()
+    await expect(viewer(page)).not.toContainText('SECRET')
+    await page.waitForTimeout(700)
+    expect(await gone(page)).toEqual([ID])
+  })
+
+  const purged = { status: 403, json: { error: { type: 'addon_error', message: 'Addon request denied' } } }
+  for (const [when, refusedFrom] of [['as it loads', 1], ['on a later Download', 2]]) {
+    test(`a file removed before its time, refused ${when}, calls onGone once`, async ({ page }) => {
+      const seen = await open(page, { body: 'SECRET', statuses: [{ json: record('a.txt', 6) }, purged], download: (n) => (n >= refusedFrom ? { status: 403 } : null) })
+      if (refusedFrom > 1) {
+        await expect(page.getByTestId('artifact-viewer-text')).toHaveText('SECRET')
+        await footer(page).getByRole('button', { name: 'Download' }).click()
+      }
+      await expect.poll(() => gone(page)).toEqual([ID])
+      await expect(page.getByTestId('artifact-viewer-unavailable')).toBeVisible()
+      await expect(viewer(page)).not.toContainText('SECRET')
+      expect(seen.status).toBe(2)
+      await page.waitForTimeout(700)
+      expect(await gone(page)).toEqual([ID])
+    })
+  }
+
   test('a Download that is refused later takes the content away', async ({ page }) => {
     await open(page, { name: 'a.txt', body: 'SECRET', download: (n) => (n > 1 ? { status: 403 } : null) })
     await expect(page.getByTestId('artifact-viewer-text')).toHaveText('SECRET')
@@ -405,6 +433,14 @@ test.describe('An HTML file', () => {
       server.closeAllConnections()
       server.close()
     }
+  })
+
+  test('keeps no refresh that only appears when the cleaned text is read again', async ({ page }) => {
+    await open(page, { name: 'mutating.html', body: '<form><math><mtext></form><form><mglyph><style></math><meta http-equiv="refresh" content="1;url=/api/features">' })
+    await expect(frame(page)).toBeVisible()
+    await page.waitForTimeout(2500)
+    await expect(page.getByTestId('artifact-viewer-left')).toHaveCount(0)
+    await expect(inside(page).locator('meta[http-equiv="refresh"]')).toHaveCount(0)
   })
 
   for (const [when, body] of [
