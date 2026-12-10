@@ -173,6 +173,35 @@ var _ = Describe("the Bot API client", func() {
 		Expect(err).NotTo(HaveOccurred())
 	})
 
+	It("hands the quoted message of a reply to the model as a quote", func() {
+		f := newFakeBot()
+		f.reply["getUpdates"] = func(map[string]any) (int, string) {
+			long := strings.Repeat("x", 1500)
+			return 200, `{"ok":true,"result":[
+ {"update_id":30,"message":{"message_id":601,"chat":{"id":5,"type":"private"},"from":{"id":7,"first_name":"Bo"},"text":"why?","reply_to_message":{"message_id":600,"from":{"id":9,"first_name":"Ann","last_name":"Lee"},"text":"line one\nline two"}}},
+ {"update_id":31,"message":{"message_id":602,"chat":{"id":5,"type":"private"},"from":{"id":7},"text":"what is this?","reply_to_message":{"message_id":601,"from":{"id":9,"first_name":"Ann"},"photo":[{"file_id":"p"}],"caption":"a cat"}}},
+ {"update_id":32,"message":{"message_id":603,"chat":{"id":5,"type":"private"},"from":{"id":7},"text":"and this?","reply_to_message":{"message_id":602,"from":{"id":9,"first_name":"Ann"},"document":{"file_id":"d"}}}},
+ {"update_id":33,"message":{"message_id":604,"chat":{"id":5,"type":"private"},"from":{"id":7},"text":"deleted?","reply_to_message":{"message_id":1,"date":0}}},
+ {"update_id":34,"message":{"message_id":605,"chat":{"id":5,"type":"private"},"from":{"id":7},"text":"long","reply_to_message":{"message_id":2,"from":{"id":9,"first_name":"Ann"},"text":"` + long + `"}}},
+ {"update_id":35,"message":{"message_id":606,"chat":{"id":5,"type":"private"},"from":{"id":7},"text":"/new","reply_to_message":{"message_id":2,"from":{"id":9,"first_name":"Ann"},"text":"hello"}}},
+ {"update_id":36,"message":{"message_id":607,"chat":{"id":-300,"type":"supergroup"},"from":{"id":7},"text":"more","reply_to_message":{"message_id":3,"from":{"id":123456,"first_name":"Helper"},"text":"the answer"}}}]}`
+		}
+		ups, err := f.client().Updates(ctx, secretToken, 30, 0)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ups).To(HaveLen(7))
+		Expect(ups[0].Text).To(Equal("> Replying to Ann Lee:\n> line one\n> line two\n\nwhy?"))
+		Expect(ups[0].ReplyTo).To(Equal("600"))
+		Expect(ups[1].Text).To(Equal("> Replying to Ann:\n> [photo] a cat\n\nwhat is this?"))
+		Expect(ups[2].Text).To(Equal("> Replying to Ann:\n> [file]\n\nand this?"))
+		Expect(ups[3].Text).To(Equal("deleted?"), "a quote with no content is left out")
+		Expect(ups[3].ReplyTo).To(Equal("1"))
+		Expect(ups[4].Text).To(ContainSubstring("[quote truncated]"))
+		Expect(len([]rune(ups[4].Text))).To(BeNumerically("<", 1100))
+		Expect(ups[5].Text).To(Equal("/new"), "a command stays at the start")
+		Expect(ups[6].Mention).To(BeTrue(), "a reply to the bot still addresses it")
+		Expect(ups[6].Text).To(HavePrefix("> Replying to Helper:\n> the answer"))
+	})
+
 	It("sends into a topic, and types there", func() {
 		f := newFakeBot()
 		c := f.client()

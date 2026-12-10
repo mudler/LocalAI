@@ -237,12 +237,91 @@ type tgMessage struct {
 	Audio      *tgFile   `json:"audio"`
 	VideoNote  *tgFile   `json:"video_note"`
 	Document   *tgFile   `json:"document"`
-	ReplyTo    *struct {
-		ID   int64 `json:"message_id"`
-		From struct {
-			ID int64 `json:"id"`
-		} `json:"from"`
-	} `json:"reply_to_message"`
+	// ReplyTo is the message this one answers. Telegram leaves out most of
+	// it when that message was deleted, and has no text in it for a file.
+	ReplyTo *tgReply `json:"reply_to_message"`
+}
+
+// tgReply is the quoted message of a reply.
+type tgReply struct {
+	ID   int64 `json:"message_id"`
+	From struct {
+		ID        int64  `json:"id"`
+		FirstName string `json:"first_name"`
+		LastName  string `json:"last_name"`
+		Username  string `json:"username"`
+	} `json:"from"`
+	// SenderChat names a channel or an anonymous admin that wrote it.
+	SenderChat struct {
+		Title string `json:"title"`
+	} `json:"sender_chat"`
+	Text string `json:"text"`
+	// A quoted file has a caption (its entities add nothing to a quote: the
+	// quote is plain text, so they are not read).
+	Caption   string          `json:"caption"`
+	Photo     []tgPhoto       `json:"photo"`
+	Voice     *tgFile         `json:"voice"`
+	Audio     *tgFile         `json:"audio"`
+	VideoNote *tgFile         `json:"video_note"`
+	Document  *tgFile         `json:"document"`
+	Video     json.RawMessage `json:"video"`
+	Sticker   json.RawMessage `json:"sticker"`
+}
+
+// maxQuoteRunes caps the quoted text that goes to the model.
+const maxQuoteRunes = 1000
+
+// quote renders the quoted message as "> " lines, or "" when there is nothing
+// to show (the message was deleted or is too old: Telegram sends no content).
+func (r *tgReply) quote() string {
+	if r == nil {
+		return ""
+	}
+	body := strings.TrimSpace(r.Text)
+	if body == "" {
+		body = strings.TrimSpace(r.Caption)
+	}
+	label := ""
+	switch {
+	case len(r.Photo) > 0:
+		label = "[photo]"
+	case r.Voice != nil:
+		label = "[voice message]"
+	case r.Audio != nil:
+		label = "[audio]"
+	case r.VideoNote != nil:
+		label = "[video message]"
+	case r.Document != nil:
+		label = "[file]"
+	case len(r.Video) > 0:
+		label = "[video]"
+	case len(r.Sticker) > 0:
+		label = "[sticker]"
+	}
+	if body == "" && label == "" {
+		return ""
+	}
+	if body == "" {
+		body = label
+	} else if label != "" {
+		body = label + " " + body
+	}
+	if rs := []rune(body); len(rs) > maxQuoteRunes {
+		body = string(rs[:maxQuoteRunes]) + "… [quote truncated]"
+	}
+	who := strings.TrimSpace(r.From.FirstName + " " + r.From.LastName)
+	if who == "" {
+		who = r.From.Username
+	}
+	if who == "" {
+		who = r.SenderChat.Title
+	}
+	head := "> Replying to"
+	if who != "" {
+		head += " " + who
+	}
+	head += ":\n"
+	return head + "> " + strings.ReplaceAll(body, "\n", "\n> ") + "\n\n"
 }
 
 type tgEntity struct {
@@ -338,6 +417,11 @@ func (t *API) updates(ctx context.Context, token string, offset int64, timeoutSe
 		}
 		if !u.Direct {
 			u.Mention, u.Text = t.addressed(ctx, token, m)
+		}
+		// The quote goes in front of the text, but not in front of a command:
+		// the host reads "/new" at the start of the text.
+		if q := m.ReplyTo.quote(); q != "" && !strings.HasPrefix(u.Text, "/") {
+			u.Text = q + u.Text
 		}
 		out = append(out, update{ConnectorMessage: u, group: m.MediaGroup})
 	}
