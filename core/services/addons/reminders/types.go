@@ -18,6 +18,9 @@ type ThingID struct {
 	Key      string `json:"key"`
 }
 
+// ResourceRef names a resource of an add-on.
+type ResourceRef struct{ Addon, Resource string }
+
 // Thing is a timed thing as the add-on last reported it.
 type Thing struct {
 	ThingID
@@ -64,6 +67,9 @@ const (
 	MarkAgain   MarkKind = "again"
 	MarkSummary MarkKind = "summary"
 	MarkOverdue MarkKind = "overdue"
+	// MarkGroup remembers a grouped notice, so that it can be withdrawn. Like
+	// a summary mark it names no thing: its Key is empty.
+	MarkGroup MarkKind = "group"
 )
 
 // Mark records that one reminder was claimed, so that it is never sent twice.

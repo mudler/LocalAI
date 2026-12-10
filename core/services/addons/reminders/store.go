@@ -16,7 +16,10 @@ var ErrUnavailable = errors.New("reminders are unavailable")
 type Store interface {
 	// PutThing adds or replaces a thing. Since stays when At, AllDay, Zone,
 	// Following and Recipients are equal, and is now otherwise. moved is true
-	// when a known thing got a new Since; a new thing has not moved.
+	// when a known thing got a new Since; a new thing has not moved. In the
+	// same step it removes the marks that the change made wrong: all of them
+	// for a new time, else those of the people who are no longer recipients.
+	// A reminder asked for once more, and a button of it, go with its mark.
 	PutThing(ctx context.Context, t Thing, now time.Time) (moved bool, err error)
 	// Thing returns one thing.
 	Thing(ctx context.Context, id ThingID) (Thing, bool, error)
@@ -52,6 +55,10 @@ type Store interface {
 	// DeleteUser removes the settings and marks of a person. Things belong to
 	// their resource and stay.
 	DeleteUser(ctx context.Context, user string) error
+	// DeleteMarks removes the marks with these tokens.
+	DeleteMarks(ctx context.Context, tokens ...string) error
+	// Resources lists the resources that have a thing.
+	Resources(ctx context.Context) ([]ResourceRef, error)
 	// Addons lists the add-ons that have a record.
 	Addons(ctx context.Context) ([]string, error)
 }
@@ -78,6 +85,18 @@ func (t Thing) sameSchedule(old Thing) bool {
 	return t.At.Equal(old.At) && t.AllDay == old.AllDay && t.Zone == old.Zone &&
 		slices.EqualFunc(t.Following, old.Following, time.Time.Equal) &&
 		slices.Equal(sorted(t.Recipients), sorted(old.Recipients))
+}
+
+// retimed reports whether t is at another time than old, which makes every
+// reminder of old wrong. The zone of a timed thing does not move its instant.
+func (t Thing) retimed(old Thing) bool {
+	return !t.At.Equal(old.At) || t.AllDay != old.AllDay || (t.AllDay && t.Zone != old.Zone)
+}
+
+// outdated reports whether the change from old to t made the mark m wrong.
+// People who join, or new words, take nothing away from anybody.
+func (t Thing) outdated(old Thing, m Mark) bool {
+	return t.retimed(old) || (slices.Contains(old.Recipients, m.User) && !slices.Contains(t.Recipients, m.User))
 }
 
 // replacing prepares t, written at now, to take the place of old, which is nil

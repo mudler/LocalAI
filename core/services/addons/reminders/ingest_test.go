@@ -202,7 +202,7 @@ var _ = Describe("taking a report of an add-on", func() {
 		Expect(withdrawn[0].Token).To(Equal(mark.Token))
 		Expect(moved).To(Equal([]reminders.ThingID{mark.ThingID}))
 		Expect(only().Since).To(Equal(now))
-		Expect(marksOf("alice")).To(HaveLen(1), "the claim stays: the old reminder is never sent again")
+		Expect(marksOf("alice")).To(BeEmpty(), "nothing of the old time may act again")
 	})
 
 	It("withdraws the notice of a person who is no longer a recipient, and of nobody else", func() {

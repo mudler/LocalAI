@@ -111,6 +111,46 @@ func registerStoreContract(open func() (reminders.Store, func() reminders.Store)
 		Expect(list).To(HaveLen(2))
 	})
 
+	DescribeTable("drops the marks that a change of a thing made wrong",
+		func(change func(*reminders.Thing), kept ...string) {
+			a := id("notes", "r1", "1")
+			t := thing(a, "alice", "bob")
+			put(t, now)
+			claim(mark("alice", a, "alice"))
+			claim(mark("bob", a, "bob"))
+			claim(mark("owner", a, "owner"))
+			change(&t)
+			put(t, now.Add(time.Minute))
+			list, err := s.ThingMarks(ctx, a)
+			Expect(err).NotTo(HaveOccurred())
+			var tokens []string
+			for _, m := range list {
+				tokens = append(tokens, m.Token)
+			}
+			Expect(tokens).To(ConsistOf(kept))
+		},
+		Entry("a new time drops all", func(t *reminders.Thing) { t.At = t.At.Add(time.Hour) }),
+		Entry("all day drops all", func(t *reminders.Thing) { t.AllDay = true }),
+		Entry("a recipient who leaves loses theirs", func(t *reminders.Thing) { t.Recipients = []string{"bob"} }, "bob", "owner"),
+		Entry("a recipient who joins changes nothing", func(t *reminders.Thing) { t.Recipients = []string{"alice", "bob", "carol"} }, "alice", "bob", "owner"),
+		Entry("new words change nothing", func(t *reminders.Thing) { t.Title = "Other" }, "alice", "bob", "owner"),
+	)
+
+	It("deletes marks by token, and lists the resources that have things", func() {
+		a, b := id("notes", "r1", "1"), id("other", "r2", "1")
+		put(thing(a, "alice"), now)
+		put(thing(id("notes", "r1", "2"), "alice"), now)
+		put(thing(b, "alice"), now)
+		Expect(s.Resources(ctx)).To(ConsistOf(
+			reminders.ResourceRef{Addon: "notes", Resource: "r1"}, reminders.ResourceRef{Addon: "other", Resource: "r2"}))
+		claim(mark("t1", a, "alice"))
+		claim(mark("t2", b, "alice"))
+		Expect(s.DeleteMarks(ctx)).To(Succeed())
+		Expect(s.DeleteMarks(ctx, "t1", "gone")).To(Succeed())
+		Expect(marks("alice", "notes", "r1")).To(BeEmpty())
+		Expect(marks("alice", "other", "r2")).To(HaveLen(1))
+	})
+
 	It("keeps things apart by resource", func() {
 		a, b := id("notes", "r1", "1"), id("notes", "r2", "1")
 		put(thing(a, "u1"), now)
@@ -442,6 +482,9 @@ var _ = Describe("the SQLite store", func() {
 		Expect(s.DeleteUser(ctx, "u1")).To(MatchError(reminders.ErrUnavailable))
 		_, err = s.Addons(ctx)
 		Expect(err).To(MatchError(reminders.ErrUnavailable))
+		_, err = s.Resources(ctx)
+		Expect(err).To(MatchError(reminders.ErrUnavailable))
+		Expect(s.DeleteMarks(ctx, "t1")).To(MatchError(reminders.ErrUnavailable))
 	})
 })
 

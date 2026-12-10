@@ -242,6 +242,23 @@ func quiet(sends []Send, due time.Time, sum *Summary) {
 	}
 }
 
+const (
+	// keepAfter is how long a thing stays after its last occurrence ends.
+	keepAfter = 48 * time.Hour
+	// keepOverdue is the same for a thing that stays open until it is removed.
+	keepOverdue = 400 * 24 * time.Hour
+)
+
+// expired reports whether a thing is past keeping.
+func expired(now time.Time, t Thing) bool {
+	keep := keepAfter
+	if t.Overdue {
+		keep = keepOverdue
+	}
+	last := slices.MaxFunc(occurrences(Setting{}, t, time.UTC), func(a, b occurrence) int { return a.end.Compare(b.end) })
+	return now.After(last.end.Add(keep))
+}
+
 // summaryDue is the time of today's summary, when it has come.
 func summaryDue(now time.Time, s Setting, local *time.Location) (time.Time, bool) {
 	if !s.Summary {

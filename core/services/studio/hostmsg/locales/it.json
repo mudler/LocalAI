@@ -207,5 +207,18 @@
   "addon_action.sent": "Ricevuto: {label}.",
   "addon_post.from": "Dall'add-on {name}:",
   "addon_file.not_sent": "Non inviati qui: {names}",
-  "addon_action.gone": "Questa azione non è più disponibile."
+  "addon_action.gone": "Questa azione non è più disponibile.",
+  "thing.in_1h": "Tra 1 ora",
+  "thing.hint": "Rispondi \"1h\" per un nuovo promemoria tra 1 ora.",
+  "thing.late": "In ritardo",
+  "thing.missed": "Mancato",
+  "thing.overdue": "Scaduto",
+  "thing.date": "{weekday} {date}",
+  "thing.datetime": "{weekday} {date}, {time}",
+  "thing.today": "Oggi",
+  "thing.more": "e altri {n}",
+  "thing.group": "{n} promemoria",
+  "thing.untitled": "Promemoria",
+  "thing.test": "Promemoria di prova",
+  "thing.test_body": "I promemoria di {resource} arrivano qui."
 }

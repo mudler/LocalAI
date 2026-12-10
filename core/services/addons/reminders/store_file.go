@@ -108,13 +108,15 @@ func (s *FileStore) PutThing(_ context.Context, t Thing, now time.Time) (bool, e
 			st.Things = append(st.Things, next)
 			return true
 		}
-		next, m := t.replacing(&st.Things[i], now)
+		old := st.Things[i]
+		next, m := t.replacing(&old, now)
 		moved = m
 		// An add-on reports its state again and again.
 		if reflect.DeepEqual(next, st.Things[i]) {
 			return false
 		}
 		st.Things[i] = next
+		st.Marks = slices.DeleteFunc(st.Marks, func(m Mark) bool { return m.ThingID == t.ThingID && next.outdated(old, m) })
 		return true
 	})
 	if err != nil {
@@ -320,6 +322,22 @@ func (s *FileStore) DeleteUser(_ context.Context, user string) error {
 	return s.remove(nil,
 		func(v Setting) bool { return v.User == user },
 		func(m Mark) bool { return m.User == user })
+}
+
+func (s *FileStore) DeleteMarks(_ context.Context, tokens ...string) error {
+	return s.remove(nil, nil, func(m Mark) bool { return slices.Contains(tokens, m.Token) })
+}
+
+func (s *FileStore) Resources(context.Context) ([]ResourceRef, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []ResourceRef
+	for _, t := range s.st.Things {
+		if ref := (ResourceRef{t.Addon, t.Resource}); !slices.Contains(out, ref) {
+			out = append(out, ref)
+		}
+	}
+	return out, nil
 }
 
 func (s *FileStore) Addons(_ context.Context) ([]string, error) {

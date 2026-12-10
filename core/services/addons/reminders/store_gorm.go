@@ -140,6 +140,23 @@ func (s *GormStore) PutThing(ctx context.Context, t Thing, now time.Time) (bool,
 		}
 		next, m := t.replacing(old, now)
 		moved = m
+		if old != nil {
+			var marks []MarkRow
+			if err := tx.Where(whereThing, t.Addon, t.Resource, t.Key).Find(&marks).Error; err != nil {
+				return err
+			}
+			var stale []string
+			for _, r := range marks {
+				if next.outdated(*old, r.mark()) {
+					stale = append(stale, r.Token)
+				}
+			}
+			if len(stale) > 0 {
+				if err := tx.Where("token IN ?", stale).Delete(&MarkRow{}).Error; err != nil {
+					return err
+				}
+			}
+		}
 		return tx.Clauses(clause.OnConflict{UpdateAll: true}).
 			Create(&ThingRow{Addon: t.Addon, Resource: t.Resource, ThingKey: t.Key, Data: next}).Error
 	})
@@ -273,6 +290,22 @@ func (s *GormStore) DeleteAddon(ctx context.Context, addonID string) error {
 
 func (s *GormStore) DeleteUser(ctx context.Context, user string) error {
 	return s.remove(ctx, []any{&SettingRow{}, &MarkRow{}}, "user_id = ?", user)
+}
+
+func (s *GormStore) DeleteMarks(ctx context.Context, tokens ...string) error {
+	if len(tokens) == 0 {
+		return nil
+	}
+	return unavailable(s.db.WithContext(ctx).Where("token IN ?", tokens).Delete(&MarkRow{}).Error)
+}
+
+func (s *GormStore) Resources(ctx context.Context) ([]ResourceRef, error) {
+	var out []ResourceRef
+	err := s.db.WithContext(ctx).Model(&ThingRow{}).Distinct("addon", "resource").Scan(&out).Error
+	if err != nil {
+		return nil, unavailable(err)
+	}
+	return out, nil
 }
 
 func (s *GormStore) Addons(ctx context.Context) ([]string, error) {

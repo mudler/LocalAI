@@ -207,5 +207,18 @@
   "addon_action.sent": "Recebido: {label}.",
   "addon_post.from": "Do add-on {name}:",
   "addon_file.not_sent": "Não enviado aqui: {names}",
-  "addon_action.gone": "Esta ação não está mais disponível."
+  "addon_action.gone": "Esta ação não está mais disponível.",
+  "thing.in_1h": "Em 1 hora",
+  "thing.hint": "Responda \"1h\" para ser lembrado em 1 hora.",
+  "thing.late": "Atrasado",
+  "thing.missed": "Perdido",
+  "thing.overdue": "Vencido",
+  "thing.date": "{weekday} {date}",
+  "thing.datetime": "{weekday} {date}, {time}",
+  "thing.today": "Hoje",
+  "thing.more": "e mais {n}",
+  "thing.group": "{n} lembretes",
+  "thing.untitled": "Lembrete",
+  "thing.test": "Lembrete de teste",
+  "thing.test_body": "Os lembretes de {resource} chegam aqui."
 }

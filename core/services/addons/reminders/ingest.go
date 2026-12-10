@@ -141,15 +141,9 @@ func (in *Ingest) put(ctx context.Context, t Thing) (string, error) {
 	if !known {
 		return "", nil
 	}
-	// A new time makes every notice of the thing wrong. Otherwise only the
-	// people who are no longer recipients lose theirs: people who join, or new
-	// words, must not take a notice away from anybody.
+	// The store dropped these marks; their notices go too.
 	next := t.clean()
-	if next.At.Equal(old.At) && next.AllDay == old.AllDay && (!next.AllDay || next.Zone == old.Zone) {
-		marks = slices.DeleteFunc(marks, func(m Mark) bool {
-			return !slices.Contains(old.Recipients, m.User) || slices.Contains(next.Recipients, m.User)
-		})
-	}
+	marks = slices.DeleteFunc(marks, func(m Mark) bool { return !next.outdated(old, m) })
 	in.withdraw(ctx, t.ThingID, marks)
 	if moved && in.Moved != nil {
 		if err := in.Moved(ctx, t.ThingID); err != nil {

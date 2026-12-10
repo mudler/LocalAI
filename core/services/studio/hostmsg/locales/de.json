@@ -207,5 +207,18 @@
   "addon_action.sent": "Erhalten: {label}.",
   "addon_post.from": "Vom Add-on {name}:",
   "addon_file.not_sent": "Hier nicht gesendet: {names}",
-  "addon_action.gone": "Diese Aktion ist nicht mehr verfügbar."
+  "addon_action.gone": "Diese Aktion ist nicht mehr verfügbar.",
+  "thing.in_1h": "In 1 Stunde",
+  "thing.hint": "Antworte „1h“, um in 1 Stunde erneut erinnert zu werden.",
+  "thing.late": "Verspätet",
+  "thing.missed": "Verpasst",
+  "thing.overdue": "Überfällig",
+  "thing.date": "{weekday} {date}",
+  "thing.datetime": "{weekday} {date}, {time}",
+  "thing.today": "Heute",
+  "thing.more": "und {n} weitere",
+  "thing.group": "{n} Erinnerungen",
+  "thing.untitled": "Erinnerung",
+  "thing.test": "Test-Erinnerung",
+  "thing.test_body": "Erinnerungen für {resource} kommen hier an."
 }

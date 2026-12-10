@@ -207,5 +207,18 @@
   "addon_action.sent": "Bien reçu : {label}.",
   "addon_post.from": "De l'extension {name} :",
   "addon_file.not_sent": "Non envoyé ici : {names}",
-  "addon_action.gone": "Cette action n'est plus disponible."
+  "addon_action.gone": "Cette action n'est plus disponible.",
+  "thing.in_1h": "Dans 1 h",
+  "thing.hint": "Répondez « 1h » pour un nouveau rappel dans 1 heure.",
+  "thing.late": "En retard",
+  "thing.missed": "Manqué",
+  "thing.overdue": "Échu",
+  "thing.date": "{weekday} {date}",
+  "thing.datetime": "{weekday} {date}, {time}",
+  "thing.today": "Aujourd'hui",
+  "thing.more": "et {n} de plus",
+  "thing.group": "{n} rappels",
+  "thing.untitled": "Rappel",
+  "thing.test": "Rappel de test",
+  "thing.test_body": "Les rappels de {resource} arrivent ici."
 }

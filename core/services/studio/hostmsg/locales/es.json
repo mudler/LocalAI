@@ -207,5 +207,18 @@
   "addon_action.sent": "Recibido: {label}.",
   "addon_post.from": "Del complemento {name}:",
   "addon_file.not_sent": "No enviado aquí: {names}",
-  "addon_action.gone": "Esta acción ya no está disponible."
+  "addon_action.gone": "Esta acción ya no está disponible.",
+  "thing.in_1h": "En 1 hora",
+  "thing.hint": "Responde \"1h\" para que te lo recuerde en 1 hora.",
+  "thing.late": "Con retraso",
+  "thing.missed": "Perdido",
+  "thing.overdue": "Vencido",
+  "thing.date": "{weekday} {date}",
+  "thing.datetime": "{weekday} {date}, {time}",
+  "thing.today": "Hoy",
+  "thing.more": "y {n} más",
+  "thing.group": "{n} recordatorios",
+  "thing.untitled": "Recordatorio",
+  "thing.test": "Recordatorio de prueba",
+  "thing.test_body": "Los recordatorios de {resource} llegan aquí."
 }

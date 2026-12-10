@@ -207,5 +207,18 @@
   "addon_action.sent": "Got it: {label}.",
   "addon_post.from": "From the add-on {name}:",
   "addon_file.not_sent": "Not sent here: {names}",
-  "addon_action.gone": "This action is no longer available."
+  "addon_action.gone": "This action is no longer available.",
+  "thing.in_1h": "In 1 hour",
+  "thing.hint": "Reply \"1h\" to be reminded in 1 hour.",
+  "thing.late": "Late",
+  "thing.missed": "Missed",
+  "thing.overdue": "Overdue",
+  "thing.date": "{weekday} {date}",
+  "thing.datetime": "{weekday} {date}, {time}",
+  "thing.today": "Today",
+  "thing.more": "and {n} more",
+  "thing.group": "{n} reminders",
+  "thing.untitled": "Reminder",
+  "thing.test": "Test reminder",
+  "thing.test_body": "Reminders for {resource} arrive here."
 }
