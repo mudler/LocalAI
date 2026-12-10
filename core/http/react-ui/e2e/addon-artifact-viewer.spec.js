@@ -465,7 +465,15 @@ test.describe('The file card of an add-on page', () => {
   const card = (page) => page.getByTestId('artifact-card')
   const PAGE = '<p id="ran">no</p><script>document.getElementById("ran").textContent = "yes"</script>'
 
-  async function expectPreviewOnly(page) {
+  // Nothing of a page runs, and nothing of it is read, before the press.
+  async function expectPreviewOnly(page, seen) {
+    const press = card(page).getByRole('button', { name: 'Open preview' })
+    await expect(press).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(frame(page)).toHaveCount(0)
+    await expect(page.getByTestId('artifact-download')).toHaveCount(0)
+    expect(seen.download).toBe(0)
+    await press.click()
     await expect(inside(page).locator('#ran')).toHaveText('yes')
     await expect(frame(page)).toHaveAttribute('sandbox', 'allow-scripts')
     await expect(footer(page)).toHaveText('Private to you')
@@ -475,30 +483,54 @@ test.describe('The file card of an add-on page', () => {
   }
 
   test('shows an HTML file in the locked frame and offers no download of it', async ({ page }) => {
-    await open(page, { card: true, name: 'report.html', body: PAGE })
+    const seen = await open(page, { card: true, name: 'report.html', body: PAGE })
     await expect(card(page).getByTestId('artifact-name')).toHaveText('report.html')
-    await expectPreviewOnly(page)
+    await expectPreviewOnly(page, seen)
     await shoot(page, 'card-page')
   })
 
   test('offers no link while an HTML file is prepared, then shows it', async ({ page }) => {
-    await open(page, {
+    const seen = await open(page, {
       card: true, body: PAGE,
       statuses: [
         { json: record('report.htm', 90, { state: 'transferring' }) },
         { json: record('report.htm', 90) },
       ],
     })
-    await expectPreviewOnly(page)
+    await expectPreviewOnly(page, seen)
   })
 
   for (const [what, name] of [['a very long name', `${'x'.repeat(250)}.html`], ['a dot after the extension', 'report.html.']]) {
     test(`treats ${what} as the HTML file it is`, async ({ page }) => {
-      await open(page, { card: true, name, body: PAGE })
-      await expectPreviewOnly(page)
+      const seen = await open(page, { card: true, name, body: PAGE })
+      await expectPreviewOnly(page, seen)
       await expect(card(page)).toHaveCount(1)
     })
   }
+
+  const sealed = [
+    ...['xhtml', 'xht', 'shtml', 'mht', 'mhtml'].map(ext => [`a .${ext} file`, `report.${ext}`, 'application/octet-stream']),
+    ['a file the add-on calls HTML', 'report.bin', 'text/html; charset=utf-8'],
+  ]
+  for (const [what, name, mediaType] of sealed) {
+    for (const asCard of [true, false]) {
+      test(`says that ${what} cannot be downloaded or previewed, in the ${asCard ? 'card' : 'viewer'}`, async ({ page }) => {
+        const seen = await open(page, { card: asCard, statuses: [{ json: record(name, 90, { mediaType }) }], body: PAGE })
+        await expect(card(page)).toContainText('This file cannot be downloaded or previewed.')
+        await expect(page.getByTestId('artifact-download')).toHaveCount(0)
+        await expect(card(page).locator('a, button, iframe')).toHaveCount(0)
+        expect(seen.download).toBe(0)
+      })
+    }
+  }
+
+  test('previews a text file the add-on calls HTML as text, with no download', async ({ page }) => {
+    await open(page, { card: true, statuses: [{ json: record('page.txt', 90, { mediaType: 'text/html' }) }], body: PAGE })
+    await card(page).getByRole('button', { name: 'Open preview' }).click()
+    await expect(page.getByTestId('artifact-viewer-text')).toHaveText(PAGE)
+    await expect(footer(page)).toHaveText('Private to you')
+    await expect(page.getByTestId('artifact-download')).toHaveCount(0)
+  })
 
   test('still downloads a file of another type', async ({ page }) => {
     await open(page, { card: true, name: 'rows.csv', body: 'a,b\n' })

@@ -1964,6 +1964,7 @@
       "notApplied": "Non applicata",
       "previewStart": "La prima parte del file.",
       "pageNoDownload": "Una pagina web non viene offerta per il download.",
+"pageSealed": "Questo file non può essere scaricato né visualizzato in anteprima.",
       "downloadButton": "Scarica",
       "downloadFile": "Scarica {{name}}",
       "review": "Controlla e conferma",

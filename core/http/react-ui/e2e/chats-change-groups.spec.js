@@ -71,13 +71,15 @@ test.describe('Chat add-on change cards', () => {
     await openTurn(page, { unameFiles: [
       outputFile(7, 'report.html', 90, '', false),
       outputFile(8, 'page.htm', 9000, '<script>window.__ran = 1</script>', true),
+      outputFile(9, 'saved.mhtml', 90, '', false),
+      { ...outputFile(10, 'data.bin', 90, '', false), mediaType: 'application/xhtml+xml' },
     ] })
     const ssh = page.locator('[data-testid="addon-change-card"][data-addon="ssh"]')
     await ssh.getByTestId('addon-change-toggle').click()
     const call = ssh.getByTestId('addon-change-call').nth(0)
-    const [bare, previewed] = [call.getByTestId('addon-change-file').nth(0), call.getByTestId('addon-change-file').nth(1)]
-    await expect(bare).toContainText('report.html')
-    await expect(call.getByTestId('addon-change-nodownload')).toContainText('not offered for download')
+    const previewed = call.getByTestId('addon-change-file').nth(1)
+    await expect(call.getByTestId('addon-change-file')).toContainText(['report.html', 'page.htm', 'saved.mhtml', 'data.bin'])
+    await expect(call.getByTestId('addon-change-nodownload')).toHaveText(Array(3).fill('This file cannot be downloaded or previewed.'))
     await previewed.click()
     const preview = call.getByTestId('addon-change-preview')
     await expect(preview.locator('pre')).toHaveText('<script>window.__ran = 1</script>')

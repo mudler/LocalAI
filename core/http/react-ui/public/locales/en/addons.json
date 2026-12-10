@@ -496,6 +496,8 @@
     "failed": "The file could not be completed. Nothing can be downloaded. Export again.",
     "expired": "This file has expired and was removed. The data it came from is unchanged. Export again.",
     "download": "Download",
+    "sealed": "This file cannot be downloaded or previewed.",
+    "openPreview": "Open preview",
     "states": {
       "loading": "Loading",
       "withdrawn": "Unavailable",

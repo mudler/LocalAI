@@ -496,6 +496,8 @@
     "failed": "文件未能完成,无法下载。请重新导出。",
     "expired": "此文件已过期并被删除。来源数据未改变。请重新导出。",
     "download": "下载",
+    "sealed": "此文件无法下载或预览。",
+    "openPreview": "打开预览",
     "states": {
       "loading": "加载中",
       "withdrawn": "不可用",

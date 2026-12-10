@@ -282,7 +282,7 @@ function FileView({ record, view, onGone }) {
       <div className="ao-viewer__foot" data-testid="artifact-viewer-footer">
         <span>{t('artifactViewer.private')}</span>
         {/* A saved HTML file opens with network access, so a page has none. */}
-        {kind !== 'page' && (
+        {!record.page && (
           <Button variant="ghost" size="sm" icon="download" className="ao-viewer__download" busy={saving === 'busy'} data-testid="artifact-viewer-download" onClick={save}>
             {t('artifact.download')}
           </Button>

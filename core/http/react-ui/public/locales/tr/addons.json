@@ -496,6 +496,8 @@
     "failed": "Dosya tamamlanamadı. Hiçbir şey indirilemez. Yeniden dışa aktar.",
     "expired": "Bu dosyanın süresi doldu ve kaldırıldı. Kaynağı olan veri değişmedi. Yeniden dışa aktar.",
     "download": "İndir",
+    "sealed": "Bu dosya indirilemez ve önizlenemez.",
+    "openPreview": "Önizlemeyi aç",
     "states": {
       "loading": "Yükleniyor",
       "withdrawn": "Kullanılamıyor",

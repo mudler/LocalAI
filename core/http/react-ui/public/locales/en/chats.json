@@ -107,6 +107,7 @@
       "notApplied": "Not applied",
       "previewStart": "The first part of the file.",
       "pageNoDownload": "A web page is not offered for download.",
+"pageSealed": "This file cannot be downloaded or previewed.",
       "downloadButton": "Download",
       "downloadFile": "Download {{name}}",
       "review": "Review and confirm",

@@ -496,6 +496,8 @@
     "failed": "No se pudo completar el archivo. No se puede descargar nada. Exporta de nuevo.",
     "expired": "Este archivo ha caducado y se eliminó. Los datos de origen no han cambiado. Exporta de nuevo.",
     "download": "Descargar",
+    "sealed": "Este archivo no se puede descargar ni previsualizar.",
+    "openPreview": "Abrir vista previa",
     "states": {
       "loading": "Cargando",
       "withdrawn": "No disponible",

@@ -544,10 +544,8 @@ state and expiry from `GET /api/addons/artifacts/{id}` and offers the
 authenticated download of the host route. A chat tool result of kind
 `artifact` is drawn with the same card. The identifier is the only thing the
 chat stores. An add-on cannot supply a link, a name or a path that the card
-shows. A saved HTML file opens with network access, so the card offers no
-download of one: it shows the file in the viewer's locked frame. The same
-applies to an output file of a tool in a chat: an HTML file has no
-**Download**.
+shows. A saved page opens with network access, so neither the card nor the
+viewer offers a download of a file that [opens as a page](#files-that-open-as-a-page).
 
 #### Show a file in the page
 
@@ -573,9 +571,26 @@ extension of the recorded name:
 | Any other, `svg` included | The `ArtifactCard` |
 
 Under a picture, a video or a text file the viewer draws "Private to you" and
-**Download**. A page, a name that ends in `.html` or `.htm`, has no
-**Download**. Dots and spaces after the extension are ignored. A host without the viewer has no
+**Download**, except for a [file that opens as a
+page](#files-that-open-as-a-page). A page has no **Download**. A host without the viewer has no
 `sdk.ui.ArtifactViewer`: show the name of the file instead.
+
+#### Files that open as a page
+
+A file opens as a page when its name ends in `.html`, `.htm`, `.xhtml`, `.xht`,
+`.shtml`, `.mht` or `.mhtml`, or its recorded media type is `text/html`,
+`application/xhtml+xml`, `text/x-server-parsed-html`, `multipart/related` or
+`application/x-mimearchive`. Dots and spaces after the extension are ignored.
+Such a file has no **Download**:
+
+- The card shows **Open preview** when the viewer has a view for the extension.
+  Nothing of the file is loaded or run before the person presses it.
+- With no view, as for `.xhtml` or `.mhtml`, the card says that the file cannot
+  be downloaded or previewed.
+- An output file of a tool in a chat shows its first part as text when LocalAI
+  has it, and otherwise says the same.
+
+`sdk.ui.ArtifactViewer` itself shows a view as soon as the add-on page draws it.
 
 **What an HTML file can do.** Write one self-contained file. Its inline CSS,
 inline `<script>`, inline event handlers, `data:` URIs and `#` anchors work.

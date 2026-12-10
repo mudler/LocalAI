@@ -1,7 +1,7 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NO_CHANGE_SET, groupAddonChanges, outputDownloadPath, toolRefusal } from '../../utils/addonChange'
-import { viewKind } from '../../addons/artifactViewerModel'
+import { opensAsPage } from '../../addons/artifactViewerModel'
 import { SettledChangesContext } from './settledChangesContext'
 import { apiUrl } from '../../utils/basePath'
 import { addonsApi } from '../../utils/addonsClient'
@@ -171,11 +171,12 @@ function Call({ call, chatId, withUndo, withReview }) {
 
 // A saved page opens with network access, so one is never offered for
 // download. The rule is the file viewer's.
-const isPage = (file) => viewKind(file.name).kind === 'page'
+const isPage = (file) => opensAsPage(file.name, file.mediaType)
 
 // A file the call left in the chat. With the start of its text, the chip opens
 // it under the row (as text, never as markup) with a Download button; without
-// it, the chip downloads the file. A page has neither download, and says so.
+// it, the chip downloads the file. A page has neither download, and says so;
+// without the start of its text there is nothing of it to see here either.
 // eslint-disable-next-line no-unused-vars -- used as JSX above
 function OutputFile({ file, chatId }) {
   const { t } = useTranslation('chats')
@@ -183,7 +184,7 @@ function OutputFile({ file, chatId }) {
   const previewId = useId()
   const page = isPage(file)
   const href = chatId && !page ? apiUrl(outputDownloadPath(chatId, file)) : ''
-  const note = page && <span className="cx-ccard__meta" data-testid="addon-change-nodownload">{t('tool.card.pageNoDownload')}</span>
+  const note = page && <span className="cx-ccard__meta" data-testid="addon-change-nodownload">{t(file.preview ? 'tool.card.pageNoDownload' : 'tool.card.pageSealed')}</span>
   const size = file.size >= 0 ? fileSize(file.size) : ''
   const face = (
     <>

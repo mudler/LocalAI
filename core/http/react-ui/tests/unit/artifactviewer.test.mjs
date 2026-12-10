@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { viewKind, MOCK_CSP, MAX_TEXT, mockDocument } from '../../src/addons/artifactViewerModel.js'
+import { viewKind, opensAsPage, MOCK_CSP, MAX_TEXT, mockDocument } from '../../src/addons/artifactViewerModel.js'
 import { artifactFacts } from '../../src/addons/artifactFacts.js'
 
 test('artifactviewer: the extension picks the view and the type', () => {
@@ -39,6 +39,22 @@ test('artifactviewer: no page is downloadable, whatever the length of its name',
     assert.equal(facts.downloadable, false, name)
   }
   for (const name of ['a.csv', 'a.zip', 'a.svg', 'a.png']) assert.equal(artifactFacts(record(name), NOW).downloadable, true, name)
+})
+
+test('artifactviewer: what opens as a page when saved, by name or by media type', () => {
+  for (const ext of ['html', 'htm', 'xhtml', 'XHT', 'shtml', 'mht', 'mhtml', 'xhtml. ']) assert.equal(opensAsPage(`a.${ext}`), true, ext)
+  for (const type of ['text/html', 'Text/HTML; charset=utf-8', 'application/xhtml+xml', 'text/x-server-parsed-html', 'multipart/related', 'application/x-mimearchive']) {
+    assert.equal(opensAsPage('a.bin', type), true, type)
+  }
+  for (const [name, type] of [['a.svg', 'image/svg+xml'], ['a.csv', 'text/csv'], ['a.eml', 'message/rfc822'], ['a.xml', 'application/xml'], ['a', undefined]]) {
+    assert.equal(opensAsPage(name, type), false, name)
+  }
+  const NOW = Date.parse('2026-10-14T12:00:00Z')
+  for (const record of [{ name: 'a.xhtml' }, { name: 'a.mhtml' }, { name: 'a.bin', mediaType: 'text/html' }]) {
+    const facts = artifactFacts({ id: 'a' + '1'.repeat(32), state: 'complete', ...record }, NOW)
+    assert.equal(facts.page, true, record.name)
+    assert.equal(facts.downloadable, false, record.name)
+  }
 })
 
 test('artifactviewer: the policy of a mock reaches no network', () => {

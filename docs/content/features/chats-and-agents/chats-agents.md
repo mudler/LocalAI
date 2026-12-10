@@ -60,8 +60,9 @@ for each add-on, such as "Ran 5 commands on Devbox" with "SSH · 3 output files"
 Open the card to see one row for each call (the command or the tool, its time,
 the exit code of a command that failed) and the files that a call left in the
 chat. A file shows its first part in the card, and **Download** gets the whole
-file. An HTML file has no **Download**, because a saved web page opens with
-network access; the card shows its first part as text. A change the add-on kept a change set for can be undone from the chat with
+file. A file that opens as a web page, such as HTML, XHTML or MHTML, has no
+**Download**, because a saved web page opens with network access. The card shows
+its first part as text, or says that the file cannot be downloaded or previewed. A change the add-on kept a change set for can be undone from the chat with
 an Undo button (Tables rows, schema and databases, and Fine-tuning and
 Quantization job starts). When the changes of a card cannot be undone, the card
 says so once, with the reason. File changes of the Sandbox and Office add-ons are one change set in the

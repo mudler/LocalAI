@@ -496,6 +496,8 @@
     "failed": "Die Datei konnte nicht fertiggestellt werden. Es kann nichts heruntergeladen werden. Exportieren Sie erneut.",
     "expired": "Diese Datei ist abgelaufen und wurde entfernt. Die zugrunde liegenden Daten sind unverändert. Exportieren Sie erneut.",
     "download": "Herunterladen",
+    "sealed": "Diese Datei kann weder heruntergeladen noch in der Vorschau angezeigt werden.",
+    "openPreview": "Vorschau öffnen",
     "states": {
       "loading": "Wird geladen",
       "withdrawn": "Nicht verfügbar",

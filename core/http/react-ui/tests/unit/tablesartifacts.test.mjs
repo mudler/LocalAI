@@ -23,7 +23,7 @@ test('artifacts: only a host identifier names a file, and the only link is the h
 test('artifacts: the card offers a download only for a complete file that has not expired', () => {
   const rec = { id: ID, name: 'Orders.csv', size: 2048, state: 'complete', expiresAt: '2026-10-14T13:00:00Z', path: '/etc/passwd', url: 'https://evil.example/' }
   const ok = artifactFacts(rec, NOW)
-  assert.deepEqual({ ...ok }, { id: ID, name: 'Orders.csv', size: 2048, state: 'complete', expiresAt: Date.parse(rec.expiresAt), expired: false, view: { kind: 'text', type: 'text/plain' }, downloadable: true })
+  assert.deepEqual({ ...ok }, { id: ID, name: 'Orders.csv', size: 2048, state: 'complete', expiresAt: Date.parse(rec.expiresAt), expired: false, view: { kind: 'text', type: 'text/plain' }, page: false, downloadable: true })
   assert.equal(artifactFacts({ ...rec, state: 'transferring' }, NOW).downloadable, false)
   assert.equal(artifactFacts({ ...rec, state: 'failed' }, NOW).downloadable, false)
   assert.equal(artifactFacts({ ...rec, state: 'cancelled' }, NOW).downloadable, false)

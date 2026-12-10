@@ -1964,6 +1964,7 @@
       "notApplied": "Non appliquée",
       "previewStart": "Le début du fichier.",
       "pageNoDownload": "Une page web n’est pas proposée au téléchargement.",
+"pageSealed": "Ce fichier ne peut être ni téléchargé ni prévisualisé.",
       "downloadButton": "Télécharger",
       "downloadFile": "Télécharger {{name}}",
       "review": "Vérifier et confirmer",

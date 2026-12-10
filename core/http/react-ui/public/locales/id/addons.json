@@ -496,6 +496,8 @@
     "failed": "File tidak dapat diselesaikan. Tidak ada yang dapat diunduh. Ekspor lagi.",
     "expired": "File ini telah kedaluwarsa dan dihapus. Data sumbernya tidak berubah. Ekspor lagi.",
     "download": "Unduh",
+    "sealed": "File ini tidak dapat diunduh atau dipratinjau.",
+    "openPreview": "Buka pratinjau",
     "states": {
       "loading": "Memuat",
       "withdrawn": "Tidak tersedia",

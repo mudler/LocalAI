@@ -107,6 +107,7 @@
       "notApplied": "未应用",
       "previewStart": "文件的开头部分。",
       "pageNoDownload": "网页不提供下载。",
+"pageSealed": "此文件无法下载或预览。",
       "downloadButton": "下载",
       "downloadFile": "下载 {{name}}",
       "review": "检查并确认",

@@ -500,6 +500,8 @@
     "failed": "Le fichier n'a pas pu être finalisé. Rien ne peut être téléchargé. Exportez à nouveau.",
     "expired": "Ce fichier a expiré et a été supprimé. Les données dont il provient n'ont pas changé. Exportez à nouveau.",
     "download": "Télécharger",
+    "sealed": "Ce fichier ne peut être ni téléchargé ni prévisualisé.",
+    "openPreview": "Ouvrir l’aperçu",
     "states": {
       "loading": "Chargement",
       "withdrawn": "Indisponible",

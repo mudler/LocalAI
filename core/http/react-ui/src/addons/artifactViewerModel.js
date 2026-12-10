@@ -19,11 +19,23 @@ const VIEWS = new Map([
   ...['txt', 'log', 'md', 'json', 'csv', 'yaml', 'yml', 'diff', 'patch', 'xml'].map(ext => [ext, { kind: 'text', type: 'text/plain' }]),
 ])
 
+// What a browser opens as a page from a saved file. Such a file is never given
+// to the person. Unlike the view, the media type of the add-on counts here,
+// because it can only take a download away.
+const PAGE_NAMES = /\.(html?|xhtml|xht|shtml|mht|mhtml)$/i
+const PAGE_TYPES = new Set(['text/html', 'application/xhtml+xml', 'text/x-server-parsed-html', 'multipart/related', 'application/x-mimearchive'])
+const savedName = (name) => (typeof name === 'string' ? name.replace(/[. ]+$/, '') : '')
+
+export function opensAsPage(name, mediaType) {
+  const type = typeof mediaType === 'string' ? mediaType.split(';')[0].trim().toLowerCase() : ''
+  return PAGE_NAMES.test(savedName(name)) || PAGE_TYPES.has(type)
+}
+
 // The extension of the host record's name picks the view. The media type of
 // the record is not used: it comes from the add-on. Dots and spaces at the end
 // are not part of the name: a browser drops them when it saves the file.
 export function viewKind(name) {
-  const ext = /\.([^.]+)$/.exec(typeof name === 'string' ? name.replace(/[. ]+$/, '') : '')
+  const ext = /\.([^.]+)$/.exec(savedName(name))
   const view = ext && VIEWS.get(ext[1].toLowerCase())
   return view ? { ...view } : { kind: 'none', type: 'application/octet-stream' }
 }
