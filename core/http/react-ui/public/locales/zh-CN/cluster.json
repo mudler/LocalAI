@@ -387,7 +387,14 @@
     "alt": "{{name}}，过去一小时，{{min}} 到 {{max}}",
     "altEmpty": "{{name}}，过去一小时无读数",
     "vram": "VRAM",
-    "ram": "RAM"
+    "ram": "RAM",
+    "ago": {
+      "6h": "6 小时前",
+      "24h": "24 小时前",
+      "7d": "7 天前"
+    },
+    "altIn": "{{name}}，{{window}}，{{min}} 到 {{max}}",
+    "altEmptyIn": "{{name}}，{{window}}，无读数"
   },
   "figure": {
     "firstToken": "首个 token",
@@ -395,5 +402,60 @@
     "energy": "每 1k token 能耗",
     "of": "共 {{total}}",
     "loaded": "已加载模型"
+  },
+  "window": {
+    "label": "时间范围",
+    "hourOnly": "此服务器只保留最近一小时。",
+    "6h": "过去 6 小时",
+    "24h": "过去 24 小时",
+    "7d": "过去 7 天",
+    "short": {
+      "1h": "1 小时",
+      "6h": "6 小时",
+      "24h": "24 小时",
+      "7d": "7 天"
+    }
+  },
+  "stat": {
+    "average": "平均",
+    "peak": "峰值",
+    "beaten": "95% 的请求高于",
+    "tokens": "Token 数",
+    "firstToken": "首个 token，中位数",
+    "energy": "能耗"
+  },
+  "history": {
+    "tab": "历史",
+    "now": "当前",
+    "tabs": "本机视图",
+    "range": "显示天数",
+    "days_one": "{{count}} 天",
+    "days_other": "{{count}} 天",
+    "week": "最近 7 天",
+    "tokens": "生成的 token",
+    "speed": "生成时平均速度",
+    "firstToken": "首个 token，中位数",
+    "energy": "GPU 能耗",
+    "tokensPerDay": "每日 token",
+    "clusterTokens": "集群每日 token",
+    "charts": "每日历史",
+    "day": "日期",
+    "table": "以表格显示",
+    "perWorker": "按工作节点",
+    "removed": "已移除",
+    "daysWithData_one": "{{count}} 天有数据",
+    "daysWithData_other": "{{count}} 天有数据",
+    "noData": "无数据",
+    "partial": "不足一天",
+    "noPrevious": "之前 7 天没有可比较的数据",
+    "change": "较之前 7 天 {{change}}（{{before}}）",
+    "coverage": "有数据的天数：最近 7 天中 {{last}} 天，之前 7 天中 {{previous}} 天。按 UTC 日期计算。",
+    "empty": "尚无记录。从此服务器首次启用历史功能运行时开始统计。",
+    "legend": "浅色柱表示不足一天。没有数据的日期没有柱。",
+    "loadFailed": "无法加载历史。",
+    "notStored": "此服务器不保留超过最近一小时的历史。",
+    "alt": "{{name}}，每天一根柱，{{total}} 天中 {{n}} 天有数据",
+    "altEmpty": "{{name}}，此范围内无数据",
+    "speedShort": "平均速度"
   }
 }

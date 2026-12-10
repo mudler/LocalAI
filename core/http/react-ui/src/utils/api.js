@@ -1,5 +1,5 @@
 import { API_CONFIG } from './config'
-import { LOCAL_HISTORY_PATH, nodeHistoryPath, NODES_HISTORY_PATH } from './nodeTelemetry'
+import { localDailyPath, localHistoryPath, nodeDailyPath, nodeHistoryPath, nodesDailyPath, NODES_HISTORY_PATH } from './nodeTelemetry'
 import { apiUrl } from './basePath'
 import { chatsListPath } from './chatsQuery'
 import { addonsApi } from './addonsClient'
@@ -956,8 +956,9 @@ export const chatPushApi = {
 // Resources API
 export const resourcesApi = {
   get: () => fetchJSON(API_CONFIG.endpoints.resources),
-  // The last hour of this host's readings, in single mode (admin; see nodeTelemetry.js).
-  history: () => fetchJSON(LOCAL_HISTORY_PATH),
+  // This host's readings over a window, and day by day (admin; see nodeTelemetry.js).
+  history: (window) => fetchJSON(localHistoryPath(window)),
+  daily: (days) => fetchJSON(localDailyPath(days)),
 }
 
 // Operations API
@@ -1503,8 +1504,10 @@ export const nodesApi = {
   resume: (id) => postJSON(API_CONFIG.endpoints.nodeResume(id), {}),
   approve: (id) => postJSON(API_CONFIG.endpoints.nodeApprove(id), {}),
   getModels: (id) => fetchJSON(API_CONFIG.endpoints.nodeModels(id)),
-  // The last hour of one worker's readings (optional telemetry, see nodeTelemetry.js).
-  history: (id) => fetchJSON(nodeHistoryPath(id)),
+  // One worker's readings over a window, and day by day (optional telemetry, see nodeTelemetry.js).
+  history: (id, window) => fetchJSON(nodeHistoryPath(id, window)),
+  daily: (id, days) => fetchJSON(nodeDailyPath(id, days)),
+  dailyAll: (days) => fetchJSON(nodesDailyPath(days)),
   historyAll: () => fetchJSON(NODES_HISTORY_PATH),
   // The fleet totals of the readings (admin).
   summary: () => fetchJSON('/api/nodes/summary'),

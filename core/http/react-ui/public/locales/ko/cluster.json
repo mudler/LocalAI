@@ -387,7 +387,14 @@
     "alt": "{{name}}, 지난 1시간, {{min}}~{{max}}",
     "altEmpty": "{{name}}, 지난 1시간 측정값 없음",
     "vram": "VRAM",
-    "ram": "RAM"
+    "ram": "RAM",
+    "ago": {
+      "6h": "6시간 전",
+      "24h": "24시간 전",
+      "7d": "7일 전"
+    },
+    "altIn": "{{name}}, {{window}}, {{min}}에서 {{max}}까지",
+    "altEmptyIn": "{{name}}, {{window}}, 측정값 없음"
   },
   "figure": {
     "firstToken": "첫 토큰",
@@ -395,5 +402,60 @@
     "energy": "1k 토큰당 에너지",
     "of": "/ {{total}}",
     "loaded": "로드된 모델"
+  },
+  "window": {
+    "label": "기간",
+    "hourOnly": "이 서버는 최근 한 시간만 보관합니다.",
+    "6h": "최근 6시간",
+    "24h": "최근 24시간",
+    "7d": "최근 7일",
+    "short": {
+      "1h": "1시간",
+      "6h": "6시간",
+      "24h": "24시간",
+      "7d": "7일"
+    }
+  },
+  "stat": {
+    "average": "평균",
+    "peak": "최대",
+    "beaten": "요청의 95%가 이 이상",
+    "tokens": "토큰",
+    "firstToken": "첫 토큰, 중앙값",
+    "energy": "에너지"
+  },
+  "history": {
+    "tab": "기록",
+    "now": "현재",
+    "tabs": "이 머신의 보기",
+    "range": "표시할 일수",
+    "days_one": "{{count}}일",
+    "days_other": "{{count}}일",
+    "week": "최근 7일",
+    "tokens": "생성한 토큰",
+    "speed": "생성 중 평균 속도",
+    "firstToken": "첫 토큰, 중앙값",
+    "energy": "GPU 에너지",
+    "tokensPerDay": "일별 토큰",
+    "clusterTokens": "클러스터 일별 토큰",
+    "charts": "일별 기록",
+    "day": "날짜",
+    "table": "표로 보기",
+    "perWorker": "워커별",
+    "removed": "제거됨",
+    "daysWithData_one": "데이터 있는 날 {{count}}일",
+    "daysWithData_other": "데이터 있는 날 {{count}}일",
+    "noData": "데이터 없음",
+    "partial": "하루의 일부",
+    "noPrevious": "이전 7일에는 비교할 데이터가 없습니다",
+    "change": "이전 7일 대비 {{change}} ({{before}})",
+    "coverage": "데이터 있는 날: 최근 7일 중 {{last}}일, 이전 7일 중 {{previous}}일. 날짜는 UTC 기준입니다.",
+    "empty": "아직 기록이 없습니다. 이 서버가 기록 기능으로 처음 실행될 때부터 집계합니다.",
+    "legend": "옅은 막대는 하루의 일부입니다. 데이터가 없는 날에는 막대가 없습니다.",
+    "loadFailed": "기록을 불러오지 못했습니다.",
+    "notStored": "이 서버는 최근 한 시간보다 긴 기록을 보관하지 않습니다.",
+    "alt": "{{name}}, 하루에 막대 하나, {{total}}일 중 {{n}}일에 데이터 있음",
+    "altEmpty": "{{name}}, 이 기간에 데이터 없음",
+    "speedShort": "평균 속도"
   }
 }

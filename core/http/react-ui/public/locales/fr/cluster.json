@@ -387,7 +387,14 @@
     "alt": "{{name}}, dernière heure, de {{min}} à {{max}}",
     "altEmpty": "{{name}}, aucune mesure sur la dernière heure",
     "vram": "VRAM",
-    "ram": "RAM"
+    "ram": "RAM",
+    "ago": {
+      "6h": "il y a 6 h",
+      "24h": "il y a 24 h",
+      "7d": "il y a 7 jours"
+    },
+    "altIn": "{{name}}, {{window}}, de {{min}} à {{max}}",
+    "altEmptyIn": "{{name}}, {{window}}, aucune mesure"
   },
   "figure": {
     "firstToken": "Premier token",
@@ -395,5 +402,60 @@
     "energy": "Énergie par 1k tokens",
     "of": "sur {{total}}",
     "loaded": "Modèles chargés"
+  },
+  "window": {
+    "label": "Période",
+    "hourOnly": "Ce serveur ne conserve que la dernière heure.",
+    "6h": "6 dernières heures",
+    "24h": "24 dernières heures",
+    "7d": "7 derniers jours",
+    "short": {
+      "1h": "1h",
+      "6h": "6h",
+      "24h": "24h",
+      "7d": "7j"
+    }
+  },
+  "stat": {
+    "average": "Moyenne",
+    "peak": "Pic",
+    "beaten": "95 % des requêtes au-dessus",
+    "tokens": "Tokens",
+    "firstToken": "Premier token, médiane",
+    "energy": "Énergie"
+  },
+  "history": {
+    "tab": "Historique",
+    "now": "Maintenant",
+    "tabs": "Vues de cette machine",
+    "range": "Jours affichés",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "week": "7 derniers jours",
+    "tokens": "Tokens générés",
+    "speed": "Vitesse moyenne en génération",
+    "firstToken": "Premier token, médiane",
+    "energy": "Énergie GPU",
+    "tokensPerDay": "Tokens par jour",
+    "clusterTokens": "Tokens du cluster par jour",
+    "charts": "Historique quotidien",
+    "day": "Jour",
+    "table": "Afficher en tableau",
+    "perWorker": "Par worker",
+    "removed": "supprimé",
+    "daysWithData_one": "{{count}} jour avec données",
+    "daysWithData_other": "{{count}} jours avec données",
+    "noData": "aucune donnée",
+    "partial": "partie de la journée",
+    "noPrevious": "Rien à comparer sur les 7 jours précédents",
+    "change": "{{change}} par rapport aux 7 jours précédents ({{before}})",
+    "coverage": "Jours avec données : {{last}} des 7 derniers, {{previous}} des 7 précédents. Les jours sont en UTC.",
+    "empty": "Rien n’est encore enregistré. Le décompte commence au premier démarrage de ce serveur avec l’historique.",
+    "legend": "Une barre plus claire est une partie d’une journée. Un jour sans données n’a pas de barre.",
+    "loadFailed": "Impossible de charger l’historique.",
+    "notStored": "Ce serveur ne conserve aucun historique au-delà de la dernière heure.",
+    "alt": "{{name}}, une barre par jour, {{n}} jours sur {{total}} avec données",
+    "altEmpty": "{{name}}, aucune donnée sur cette période",
+    "speedShort": "Vitesse moyenne"
   }
 }

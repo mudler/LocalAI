@@ -3,21 +3,51 @@ import { useTranslation } from 'react-i18next'
 import {
   NO_VALUE, energyPerKTokens, formatCount, formatDecimal, formatRate, tempLevel, vramLevel, wattsPerTps,
 } from '../../utils/nodeTelemetry'
+import { formatEnergy, formatTokens } from '../../utils/history'
 import { isDim, niceMax, peakOf, readingOf, stateText, summarizeHistory } from '../../utils/readings'
 import { formatBytes } from '../nodes/nodeStatus'
 import { StatusChip } from '../ui'
 import Figure from './Figure'
-import { HourCharts } from './MachineCharts'
+import { WindowCharts } from './MachineCharts'
 
 // The band of charts and the row of figures of a machine: the page of a worker
 // and the This machine page both draw them, so the two never differ. All four
 // charts and every figure are always there; a reading that is missing says why
 // in its place.
 
-// The four charts over one hour. `reading` is readTelemetry(), `memory` is
-// memoryOf(), `history` is readHistory(): undefined until it is read.
-export function MachineBand({ reading, memory, history, down = false, lastSeen = null, now, host = false, memoryNote }) {
-  const { t } = useTranslation('cluster')
+// What the window adds up to, under each chart. Every row is always there: a
+// figure that is not known is a dash, and nothing before the answer is read.
+function windowStats(summary, loading, memoryField, t, language) {
+  const show = (value, format) => (loading ? '' : value === null || value === undefined ? NO_VALUE : format(value))
+  const rate = v => `${formatRate(v)} tok/s`
+  const percent = v => `${Math.round(v)}%`
+  const watts = v => `${Math.round(v)} W`
+  const seconds = v => `${formatDecimal(v / 1000, 2)} s`
+  const row = (id, value) => ({ id, label: t(`stat.${id}`), value })
+  const averagePeak = (figures, format) => [row('average', show(figures?.average, format)), row('peak', show(figures?.peak, format))]
+  const energy = formatEnergy(summary?.energy)
+  return {
+    throughput: [
+      row('average', show(summary?.speed, rate)),
+      row('beaten', show(summary?.p5, rate)),
+      row('tokens', show(summary?.tokens, v => formatTokens(v, language))),
+      row('firstToken', show(summary?.ttft50, v => `${seconds(v)} · p95 ${summary.ttft95 === null ? NO_VALUE : seconds(summary.ttft95)}`)),
+    ],
+    gpu: averagePeak(summary?.gpu, percent),
+    vram: averagePeak(summary?.[memoryField], percent),
+    power: [
+      row('average', show(summary?.watts?.average, watts)),
+      row('energy', show(summary?.energy, () => `${energy.value} ${energy.unit}`)),
+    ],
+  }
+}
+
+// The four charts over one window. `reading` is readTelemetry(), `memory` is
+// memoryOf(), `history` is the last hour as readHistory() gives it: undefined
+// until it is read. The values of now always come from it; the plots and their
+// summaries come from `plotted`, the history of `window`.
+export function MachineBand({ reading, memory, history, plotted = history, window = '1h', down = false, lastSeen = null, now, host = false, memoryNote }) {
+  const { t, i18n } = useTranslation('cluster')
   const summary = history === undefined ? undefined : summarizeHistory(history)
   const memoryField = memory?.kind === 'gpu' ? 'vram' : 'ram'
   const of = (key, live) => readingOf({ key, live, summary, down, lastSeen, now })
@@ -37,12 +67,15 @@ export function MachineBand({ reading, memory, history, down = false, lastSeen =
     state: r.state,
   })
   const percent = value => String(Math.round(value))
-  const peak = key => peakOf([history], key)
+  const peak = key => peakOf([plotted], key)
+  const stats = windowStats(plotted?.summary, plotted === undefined, memoryField, t, i18n.language)
   const alt = (name, key, format) => {
-    const values = (history?.points || []).map(p => p[key]).filter(v => v !== null && v !== undefined)
+    const values = (plotted?.points || []).map(p => p[key]).filter(v => v !== null && v !== undefined)
+    const hour = window === '1h'
+    const span = hour ? undefined : t(`window.${window}`)
     return values.length === 0
-      ? t('chart.altEmpty', { name })
-      : t('chart.alt', { name, min: format(Math.min(...values)), max: format(Math.max(...values)) })
+      ? t(hour ? 'chart.altEmpty' : 'chart.altEmptyIn', { name, window: span })
+      : t(hour ? 'chart.alt' : 'chart.altIn', { name, window: span, min: format(Math.min(...values)), max: format(Math.max(...values)) })
   }
   const memoryName = memory && memory.kind !== 'gpu' ? t('chart.ram') : t('chart.vram')
   const bytes = memory ? `${formatBytes(memory.used)} / ${formatBytes(memory.total)}` : ''
@@ -51,29 +84,29 @@ export function MachineBand({ reading, memory, history, down = false, lastSeen =
     {
       id: 'throughput', title: t('telemetry.throughput'), field: 'tps', kind: 'bars', max: niceMax(peak('tps')),
       ...shown(rate, formatRate, 'tok/s', t('telemetry.generatedWindow')),
-      format: formatRate, alt: alt(t('telemetry.throughput'), 'tps', formatRate),
+      format: formatRate, alt: alt(t('telemetry.throughput'), 'tps', formatRate), stats: stats.throughput,
     },
     {
       id: 'gpu', title: 'GPU', field: 'gpu', kind: 'area', max: 100,
       ...shown(gpu, percent, '%', reading.tempC === null ? null : `${Math.round(reading.tempC)} °C`),
       level: hot ? 'error' : null,
       flag: hot ? <StatusChip tone="error">{t('telemetry.hot')}</StatusChip> : null,
-      format: percent, alt: alt('GPU', 'gpu', percent),
+      format: percent, alt: alt('GPU', 'gpu', percent), stats: stats.gpu,
     },
     {
       id: 'vram', title: memoryName, field: memoryField, kind: 'area', max: 100,
       ...shown(used, percent, '%', [bytes, memoryNote].filter(Boolean).join(' · ')),
       level: full ? 'error' : null,
       flag: full ? <StatusChip tone="error">{t('telemetry.nearlyFull')}</StatusChip> : null,
-      format: percent, alt: alt(memoryName, memoryField, percent),
+      format: percent, alt: alt(memoryName, memoryField, percent), stats: stats.vram,
     },
     {
       id: 'power', title: t('telemetry.power'), field: 'watts', kind: 'area', max: niceMax(peak('watts'), 100),
       ...shown(watts, percent, 'W', host ? t('telemetry.ownReadingHost') : t('telemetry.ownReading')),
-      format: percent, alt: alt(t('telemetry.power'), 'watts', percent),
+      format: percent, alt: alt(t('telemetry.power'), 'watts', percent), stats: stats.power,
     },
   ]
-  return <HourCharts charts={charts} history={history} now={now} label={t('telemetry.label')} />
+  return <WindowCharts charts={charts} history={plotted} now={now} window={window} label={t('telemetry.label')} />
 }
 
 // The figures of the rates that have no chart: first token, prompt rate and

@@ -227,7 +227,8 @@
     "drainingLeaving": "아직 남은 모델: {{count}}개. {{time}}에 남아 있는 것은 제거됩니다.",
     "drainingEmpty": "남은 것이 없습니다. 이제 워커를 중지해도 됩니다.",
     "tab": {
-      "settings": "설정"
+      "settings": "설정",
+      "history": "기록"
     },
     "back": "모든 워커"
   },

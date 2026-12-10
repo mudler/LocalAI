@@ -1,10 +1,11 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { WINDOW_MS, barSlots, chartRuns, pointAt } from '../../utils/readings'
+import { axisMiddle, windowOf } from '../../utils/history'
+import { barSlots, chartRuns, pointAt } from '../../utils/readings'
 
 // The charts of the Workers pages: SVG, no chart library. Every one covers the
-// same last hour (x is time, not the index of a point), has a zero baseline
+// same window of time (x is time, not the index of a point), has a zero baseline
 // drawn only where the machine was watched, and no line across a gap. A rate
 // comes in bursts, so it is drawn as bars: one short generation stays visible.
 
@@ -12,10 +13,10 @@ const W = 1000
 const H = 100
 const round = value => Math.round(value * 100) / 100
 
-function Plot({ points, field, max, kind, now, cursor, interval }) {
-  const x = ts => round(Math.min(W, Math.max(0, ((ts - (now - WINDOW_MS)) / WINDOW_MS) * W)))
+function Plot({ points, field, max, kind, now, cursor, interval, windowMs }) {
+  const x = ts => round(Math.min(W, Math.max(0, ((ts - (now - windowMs)) / windowMs) * W)))
   const y = value => round(H - Math.min(1, value / max) * H)
-  const runs = chartRuns(points, field, now, interval)
+  const runs = chartRuns(points, field, now, interval, windowMs)
   return (
     <svg className="wk-chart__svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
       {runs.map(run => (
@@ -25,7 +26,7 @@ function Plot({ points, field, max, kind, now, cursor, interval }) {
         ? runs.flat().filter(point => point[field] > 0).map(point => {
           const left = x(point.ts - interval)
           const top = Math.min(H - 4, y(point[field]))
-          return <rect key={point.ts} className="wk-chart__bar" x={left} y={top} width={round(Math.max(6, x(point.ts) - left - 1))} height={round(H - top)} />
+          return <rect key={point.ts} className="wk-chart__bar" x={left} y={top} width={round(Math.max(Math.min(6, (interval / windowMs) * W * 0.8), x(point.ts) - left - 1))} height={round(H - top)} />
         })
         : runs.map(run => {
           // A step area: each reading holds for its interval.
@@ -42,25 +43,32 @@ function Plot({ points, field, max, kind, now, cursor, interval }) {
   )
 }
 
-// Several charts over one hour with one cursor: pointing at a time (or moving
+// Several charts over one window with one cursor: pointing at a time (or moving
 // with the arrow keys) reads every chart at that time.
 //
 //   charts  [{ id, title, field, kind: 'bars' | 'area', max, value, unit,
-//             sub, dim, level, state, flag, format(value), alt }]
-export function HourCharts({ charts, history, now, label }) {
+//             sub, dim, level, state, flag, format(value), alt, stats }]
+//   stats   [{ id, label, value }]: what the window adds up to, under the chart
+//   window  an id of WINDOWS (utils/history.js)
+export function WindowCharts({ charts, history, now, label, window = '1h' }) {
   const { t, i18n } = useTranslation('cluster')
   const [cursor, setCursor] = useState(null)
   const points = history?.points || []
   const interval = (history?.intervalSeconds || 30) * 1000
-  const at = cursor === null ? null : now - WINDOW_MS + cursor * WINDOW_MS
-  const time = at === null ? '' : new Date(at).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
+  const span = windowOf(window)
+  const windowMs = span.ms
+  const at = cursor === null ? null : now - windowMs + cursor * windowMs
+  const time = at === null ? '' : new Date(at).toLocaleString(i18n.language, {
+    // A week needs the day as well as the time.
+    ...(span.id === '7d' ? { weekday: 'short' } : {}), hour: '2-digit', minute: '2-digit',
+  })
 
   const move = event => {
     const box = event.currentTarget.getBoundingClientRect()
     setCursor(Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)))
   }
   const keys = event => {
-    const step = interval / WINDOW_MS
+    const step = interval / windowMs
     if (event.key === 'Escape') { setCursor(null); return }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
@@ -90,9 +98,18 @@ export function HourCharts({ charts, history, now, label }) {
               className="wk-chart__plot" tabIndex={0} role="img" aria-label={chart.alt}
               onPointerMove={move} onPointerDown={move} onPointerLeave={() => setCursor(null)} onKeyDown={keys} onBlur={() => setCursor(null)}
             >
-              <Plot points={points} field={chart.field} max={chart.max} kind={chart.kind} now={now} cursor={cursor} interval={interval} />
+              <Plot points={points} field={chart.field} max={chart.max} kind={chart.kind} now={now} cursor={cursor} interval={interval} windowMs={windowMs} />
             </div>
-            <p className="wk-chart__axis" aria-hidden="true"><span>{t('chart.hourAgo')}</span><span>30</span><span>{t('age.now')}</span></p>
+            <p className="wk-chart__axis" aria-hidden="true">
+              <span>{span.id === '1h' ? t('chart.hourAgo') : t(`chart.ago.${span.id}`)}</span><span>{axisMiddle(span)}</span><span>{t('age.now')}</span>
+            </p>
+            {chart.stats && (
+              <dl className="wk-chart__stats" data-testid={`tile-${chart.id}-summary`}>
+                {chart.stats.map(stat => (
+                  <div key={stat.id} data-stat={stat.id}><dt>{stat.label}</dt><dd>{stat.value || ' '}</dd></div>
+                ))}
+              </dl>
+            )}
           </div>
         )
       })}

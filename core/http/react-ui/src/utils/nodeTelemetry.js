@@ -1,3 +1,5 @@
+import { readSummary as readWindowSummary } from './history.js'
+
 // The one place that knows the shape of the optional telemetry a worker (or
 // the single-mode server) reports. Every reader returns null for a value that
 // is absent, never zero and never an estimate; the pages show an en dash for
@@ -5,7 +7,8 @@
 //
 // Sources:
 //   a worker   GET /api/nodes (and /api/nodes/{id}) carries node.telemetry
-//   a worker   GET /api/nodes/{id}/history?window=1h
+//   a worker   GET /api/nodes/{id}/history?window=1h|6h|24h|7d
+//   the days   GET .../history/daily?days=N (stored history, see history.js)
 //   the list   GET /api/nodes/history?window=1h&step=90s: every worker in one
 //              downsampled answer, with their sum (readBatch)
 //   a worker   GET /api/nodes/{id}/models and /api/nodes/models carry tokens_per_second per entry
@@ -14,11 +17,14 @@
 //   this host  GET /system loaded_models[].tokens_per_second
 //   this host  the local history path below (same point shape)
 // Every field but sampled_at is omitted when unknown, and the whole object when
-// nothing is known. Readings and history are the frontends' memory.
+// nothing is known. Readings and the last hour are the frontends' memory.
 
 export const NODE_HISTORY_WINDOW = '1h'
-export const LOCAL_HISTORY_PATH = `/api/resources/history?window=${NODE_HISTORY_WINDOW}`
-export const nodeHistoryPath = id => `/api/nodes/${encodeURIComponent(id)}/history?window=${NODE_HISTORY_WINDOW}`
+export const localHistoryPath = (window = NODE_HISTORY_WINDOW) => `/api/resources/history?window=${window}`
+export const nodeHistoryPath = (id, window = NODE_HISTORY_WINDOW) => `/api/nodes/${encodeURIComponent(id)}/history?window=${window}`
+export const localDailyPath = days => `/api/resources/history/daily?days=${days}`
+export const nodeDailyPath = (id, days) => `/api/nodes/${encodeURIComponent(id)}/history/daily?days=${days}`
+export const nodesDailyPath = days => `/api/nodes/history/daily?days=${days}`
 // The width of one bar of the list graphs: 40 bars for the hour.
 export const LIST_STEP_SECONDS = 90
 export const NODES_HISTORY_PATH = `/api/nodes/history?window=${NODE_HISTORY_WINDOW}&step=${LIST_STEP_SECONDS}s`
@@ -117,7 +123,13 @@ export function readHistory(answer) {
     .map(readPoint)
     .filter(point => Number.isFinite(point.ts))
     .sort((a, b) => a.ts - b.ts)
-  return { intervalSeconds: numberOrNull(answer.interval_seconds), points }
+  return {
+    intervalSeconds: numberOrNull(answer.interval_seconds),
+    points,
+    // Whether the server keeps more than the hour, and what the window adds up to.
+    ...(typeof answer.stored === 'boolean' ? { stored: answer.stored } : {}),
+    ...(answer.summary ? { summary: readWindowSummary(answer.summary) } : {}),
+  }
 }
 
 const LAST_KEYS = {

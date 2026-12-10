@@ -387,7 +387,14 @@
     "alt": "{{name}}, son bir saat, {{min}} ile {{max}} arası",
     "altEmpty": "{{name}}, son bir saatte ölçüm yok",
     "vram": "VRAM",
-    "ram": "RAM"
+    "ram": "RAM",
+    "ago": {
+      "6h": "6 sa önce",
+      "24h": "24 sa önce",
+      "7d": "7 gün önce"
+    },
+    "altIn": "{{name}}, {{window}}, {{min}} ile {{max}} arası",
+    "altEmptyIn": "{{name}}, {{window}}, okuma yok"
   },
   "figure": {
     "firstToken": "İlk token",
@@ -395,5 +402,60 @@
     "energy": "1k token başına enerji",
     "of": "/ {{total}}",
     "loaded": "Yüklü modeller"
+  },
+  "window": {
+    "label": "Zaman aralığı",
+    "hourOnly": "Bu sunucu yalnızca son bir saati tutar.",
+    "6h": "son 6 saat",
+    "24h": "son 24 saat",
+    "7d": "son 7 gün",
+    "short": {
+      "1h": "1sa",
+      "6h": "6sa",
+      "24h": "24sa",
+      "7d": "7g"
+    }
+  },
+  "stat": {
+    "average": "Ortalama",
+    "peak": "En yüksek",
+    "beaten": "İsteklerin %95’i üzerinde",
+    "tokens": "Token",
+    "firstToken": "İlk token, ortanca",
+    "energy": "Enerji"
+  },
+  "history": {
+    "tab": "Geçmiş",
+    "now": "Şimdi",
+    "tabs": "Bu makinenin görünümleri",
+    "range": "Gösterilen günler",
+    "days_one": "{{count}} gün",
+    "days_other": "{{count}} gün",
+    "week": "Son 7 gün",
+    "tokens": "Üretilen token",
+    "speed": "Üretim sırasında ortalama hız",
+    "firstToken": "İlk token, ortanca",
+    "energy": "GPU enerjisi",
+    "tokensPerDay": "Günlük token",
+    "clusterTokens": "Küme genelinde günlük token",
+    "charts": "Günlük geçmiş",
+    "day": "Gün",
+    "table": "Tablo olarak göster",
+    "perWorker": "Worker başına",
+    "removed": "kaldırıldı",
+    "daysWithData_one": "verisi olan {{count}} gün",
+    "daysWithData_other": "verisi olan {{count}} gün",
+    "noData": "veri yok",
+    "partial": "günün bir bölümü",
+    "noPrevious": "Önceki 7 günde karşılaştırılacak veri yok",
+    "change": "Önceki 7 güne göre {{change}} ({{before}})",
+    "coverage": "Verisi olan günler: son 7 günün {{last}} tanesi, önceki 7 günün {{previous}} tanesi. Günler UTC günüdür.",
+    "empty": "Henüz kayıt yok. Sayım, bu sunucu geçmiş özelliğiyle ilk çalıştığında başlar.",
+    "legend": "Açık renkli çubuk günün bir bölümüdür. Verisi olmayan günde çubuk yoktur.",
+    "loadFailed": "Geçmiş yüklenemedi.",
+    "notStored": "Bu sunucu son bir saatten fazlasını tutmaz.",
+    "alt": "{{name}}, her gün için bir çubuk, {{total}} günün {{n}} tanesinde veri var",
+    "altEmpty": "{{name}}, bu aralıkta veri yok",
+    "speedShort": "Ortalama hız"
   }
 }

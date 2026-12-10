@@ -125,14 +125,14 @@ export function barSlots(history, key, now = Date.now(), step = 90_000) {
   return slots
 }
 
-// The runs of a chart: points of the last hour with a value and no hole in
-// time between them. A line never crosses a hole.
-export function chartRuns(points, key, now = Date.now(), interval = 30_000) {
+// The runs of a chart: points of its window (the last hour by default) with a
+// value and no hole in time between them. A line never crosses a hole.
+export function chartRuns(points, key, now = Date.now(), interval = 30_000, windowMs = WINDOW_MS) {
   const runs = []
   let run = []
   let last = null
   for (const point of points || []) {
-    if (point.ts < now - WINDOW_MS) continue
+    if (point.ts < now - windowMs) continue
     const value = point[key]
     const missing = value === null || value === undefined
     if (run.length && (missing || point.ts - last > interval * 2.5)) { runs.push(run); run = [] }

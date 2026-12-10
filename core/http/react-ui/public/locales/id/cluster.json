@@ -387,7 +387,14 @@
     "alt": "{{name}}, satu jam terakhir, dari {{min}} hingga {{max}}",
     "altEmpty": "{{name}}, tidak ada data satu jam terakhir",
     "vram": "VRAM",
-    "ram": "RAM"
+    "ram": "RAM",
+    "ago": {
+      "6h": "6 jam lalu",
+      "24h": "24 jam lalu",
+      "7d": "7 hari lalu"
+    },
+    "altIn": "{{name}}, {{window}}, dari {{min}} sampai {{max}}",
+    "altEmptyIn": "{{name}}, {{window}}, tidak ada bacaan"
   },
   "figure": {
     "firstToken": "Token pertama",
@@ -395,5 +402,60 @@
     "energy": "Energi per 1k token",
     "of": "dari {{total}}",
     "loaded": "Model dimuat"
+  },
+  "window": {
+    "label": "Rentang waktu",
+    "hourOnly": "Server ini hanya menyimpan satu jam terakhir.",
+    "6h": "6 jam terakhir",
+    "24h": "24 jam terakhir",
+    "7d": "7 hari terakhir",
+    "short": {
+      "1h": "1j",
+      "6h": "6j",
+      "24h": "24j",
+      "7d": "7h"
+    }
+  },
+  "stat": {
+    "average": "Rata-rata",
+    "peak": "Puncak",
+    "beaten": "95% permintaan di atas",
+    "tokens": "Token",
+    "firstToken": "Token pertama, median",
+    "energy": "Energi"
+  },
+  "history": {
+    "tab": "Riwayat",
+    "now": "Sekarang",
+    "tabs": "Tampilan mesin ini",
+    "range": "Hari ditampilkan",
+    "days_one": "{{count}} hari",
+    "days_other": "{{count}} hari",
+    "week": "7 hari terakhir",
+    "tokens": "Token dihasilkan",
+    "speed": "Kecepatan rata-rata saat menghasilkan",
+    "firstToken": "Token pertama, median",
+    "energy": "Energi GPU",
+    "tokensPerDay": "Token per hari",
+    "clusterTokens": "Token klaster per hari",
+    "charts": "Riwayat harian",
+    "day": "Hari",
+    "table": "Tampilkan sebagai tabel",
+    "perWorker": "Per worker",
+    "removed": "dihapus",
+    "daysWithData_one": "{{count}} hari berisi data",
+    "daysWithData_other": "{{count}} hari berisi data",
+    "noData": "tidak ada data",
+    "partial": "sebagian hari",
+    "noPrevious": "Tidak ada pembanding pada 7 hari sebelumnya",
+    "change": "{{change}} dibanding 7 hari sebelumnya ({{before}})",
+    "coverage": "Hari berisi data: {{last}} dari 7 terakhir, {{previous}} dari 7 sebelumnya. Hari dihitung dalam UTC.",
+    "empty": "Belum ada yang tercatat. Penghitungan dimulai saat server ini pertama kali berjalan dengan riwayat.",
+    "legend": "Batang yang lebih terang adalah sebagian hari. Hari tanpa data tidak memiliki batang.",
+    "loadFailed": "Tidak dapat memuat riwayat.",
+    "notStored": "Server ini tidak menyimpan riwayat lebih dari satu jam terakhir.",
+    "alt": "{{name}}, satu batang per hari, {{n}} dari {{total}} hari berisi data",
+    "altEmpty": "{{name}}, tidak ada data pada rentang ini",
+    "speedShort": "Kecepatan rata-rata"
   }
 }

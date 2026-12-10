@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import HostOverview from './HostOverview'
 import LocalRunningModels from './LocalRunningModels'
@@ -9,6 +10,10 @@ import { readTelemetry } from '../../utils/nodeTelemetry'
 import { summarizeHistory } from '../../utils/readings'
 import { memoryOf } from '../../utils/swarm'
 import { useTelemetryHistory } from '../../hooks/useTelemetryHistory'
+import { useChartWindow } from '../../hooks/useChartWindow'
+import WindowPicker from '../swarm/WindowPicker'
+import DaysHistory from '../swarm/DaysHistory'
+import { Tabs, TabPanel } from '../ui'
 import { FigureRow, MachineBand, rateFigures } from '../swarm/MachineBand'
 import { summarizeFleet } from '../../utils/nodeFleet'
 import Icon from '../Icon'
@@ -35,6 +40,15 @@ export default function LocalMachineView({ addToast, scaleOut, extra }) {
   // The same readings as a worker page, from this server: the optional
   // telemetry of GET /api/resources and the last hour of it.
   const history = useTelemetryHistory('local')
+  const charts = useChartWindow('local', history)
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'history' ? 'history' : 'now'
+  const setTab = value => setParams(current => {
+    const next = new URLSearchParams(current)
+    if (value === 'now') next.delete('tab')
+    else next.set('tab', value)
+    return next
+  }, { replace: true })
   const now = Date.now()
   const reading = readTelemetry(machine.resources, { now })
   const memory = memoryOf(hostAsNode(machine.resources) || {})
@@ -62,11 +76,24 @@ export default function LocalMachineView({ addToast, scaleOut, extra }) {
         </button>
       </header>
       {showScaleOut && scaleOut}
-      <MachineBand reading={reading} memory={memory} history={history} now={now} host />
-      <FigureRow items={figures} label={tc('telemetry.label')} />
-      <LocalRunningModels machine={machine} addToast={addToast} untimed={untimed} />
-      <HostOverview summary={summary} models={machine.rows} ramTotal={machine.resources?.ram?.total} resources={machine.resources} />
-      {extra}
+      <Tabs
+        label={tc('history.tabs')} idPrefix="machine" value={tab} onChange={setTab}
+        items={[{ id: 'now', label: tc('history.now') }, { id: 'history', label: tc('history.tab') }]}
+      />
+      {tab === 'history' ? (
+        <TabPanel idPrefix="machine" value="history" flush>
+          <DaysHistory source="local" />
+        </TabPanel>
+      ) : (
+        <TabPanel idPrefix="machine" value="now" flush className="wk-section wk-machine__now">
+          <WindowPicker value={charts.window} onChange={charts.setWindow} stored={charts.stored} />
+          <MachineBand reading={reading} memory={memory} history={history} plotted={charts.plotted} window={charts.window} now={now} host />
+          <FigureRow items={figures} label={tc('telemetry.label')} />
+          <LocalRunningModels machine={machine} addToast={addToast} untimed={untimed} />
+          <HostOverview summary={summary} models={machine.rows} ramTotal={machine.resources?.ram?.total} resources={machine.resources} />
+          {extra}
+        </TabPanel>
+      )}
     </div>
   )
 }

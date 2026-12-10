@@ -387,7 +387,14 @@
     "alt": "{{name}}, última hora, de {{min}} a {{max}}",
     "altEmpty": "{{name}}, sem leituras na última hora",
     "vram": "VRAM",
-    "ram": "RAM"
+    "ram": "RAM",
+    "ago": {
+      "6h": "há 6 h",
+      "24h": "há 24 h",
+      "7d": "há 7 dias"
+    },
+    "altIn": "{{name}}, {{window}}, de {{min}} a {{max}}",
+    "altEmptyIn": "{{name}}, {{window}}, sem leituras"
   },
   "figure": {
     "firstToken": "Primeiro token",
@@ -395,5 +402,60 @@
     "energy": "Energia por 1k tokens",
     "of": "de {{total}}",
     "loaded": "Modelos carregados"
+  },
+  "window": {
+    "label": "Período",
+    "hourOnly": "Este servidor guarda apenas a última hora.",
+    "6h": "últimas 6 horas",
+    "24h": "últimas 24 horas",
+    "7d": "últimos 7 dias",
+    "short": {
+      "1h": "1h",
+      "6h": "6h",
+      "24h": "24h",
+      "7d": "7d"
+    }
+  },
+  "stat": {
+    "average": "Média",
+    "peak": "Pico",
+    "beaten": "95% das requisições acima",
+    "tokens": "Tokens",
+    "firstToken": "Primeiro token, mediana",
+    "energy": "Energia"
+  },
+  "history": {
+    "tab": "Histórico",
+    "now": "Agora",
+    "tabs": "Visões desta máquina",
+    "range": "Dias mostrados",
+    "days_one": "{{count}} dia",
+    "days_other": "{{count}} dias",
+    "week": "Últimos 7 dias",
+    "tokens": "Tokens gerados",
+    "speed": "Velocidade média ao gerar",
+    "firstToken": "Primeiro token, mediana",
+    "energy": "Energia da GPU",
+    "tokensPerDay": "Tokens por dia",
+    "clusterTokens": "Tokens do cluster por dia",
+    "charts": "Histórico diário",
+    "day": "Dia",
+    "table": "Mostrar como tabela",
+    "perWorker": "Por worker",
+    "removed": "removido",
+    "daysWithData_one": "{{count}} dia com dados",
+    "daysWithData_other": "{{count}} dias com dados",
+    "noData": "sem dados",
+    "partial": "parte do dia",
+    "noPrevious": "Nada para comparar nos 7 dias anteriores",
+    "change": "{{change}} sobre os 7 dias anteriores ({{before}})",
+    "coverage": "Dias com dados: {{last}} dos últimos 7, {{previous}} dos 7 anteriores. Os dias são em UTC.",
+    "empty": "Ainda não há nada registrado. A contagem começa quando este servidor roda pela primeira vez com histórico.",
+    "legend": "Uma barra mais clara é uma parte de um dia. Um dia sem dados não tem barra.",
+    "loadFailed": "Não foi possível carregar o histórico.",
+    "notStored": "Este servidor não guarda histórico além da última hora.",
+    "alt": "{{name}}, uma barra por dia, {{n}} de {{total}} dias com dados",
+    "altEmpty": "{{name}}, sem dados neste período",
+    "speedShort": "Velocidade média"
   }
 }

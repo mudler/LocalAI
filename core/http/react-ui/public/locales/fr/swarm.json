@@ -227,7 +227,8 @@
     "drainingLeaving": "Modèles encore ici : {{count}}. Ce qui reste à {{time}} est retiré.",
     "drainingEmpty": "Il n'y reste plus rien. Vous pouvez arrêter le worker.",
     "tab": {
-      "settings": "Réglages"
+      "settings": "Réglages",
+      "history": "Historique"
     },
     "back": "Tous les workers"
   },

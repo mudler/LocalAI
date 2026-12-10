@@ -369,7 +369,8 @@
     "tab": {
       "backends": "Backend'ler",
       "logs": "Günlükler",
-      "settings": "Ayarlar"
+      "settings": "Ayarlar",
+      "history": "Geçmiş"
     },
     "runningModels": "Çalışan modeller",
     "noModels": "Henüz yüklü model yok. Replikalar bu düğüme zamanlandığında burada görünür.",

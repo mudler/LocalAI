@@ -227,7 +227,8 @@
     "drainingLeaving": "Model yang masih di sini: {{count}}. Yang tersisa pada {{time}} akan dihapus.",
     "drainingEmpty": "Tidak ada lagi yang tersisa. Anda dapat menghentikan worker sekarang.",
     "tab": {
-      "settings": "Pengaturan"
+      "settings": "Pengaturan",
+      "history": "Riwayat"
     },
     "back": "Semua worker"
   },

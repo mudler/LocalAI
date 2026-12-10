@@ -29,6 +29,7 @@ import ConnectivityPill from '../components/swarm/ConnectivityPill'
 import FleetStrip from '../components/swarm/FleetStrip'
 import NodeMap from '../components/swarm/NodeMap'
 import RunningModels from '../components/swarm/RunningModels'
+import DaysHistory from '../components/swarm/DaysHistory'
 import WorkerRoster from '../components/swarm/WorkerRoster'
 import SplitWorkers from '../components/swarm/SplitWorkers'
 import { SplitCallout, SplitDialogs } from '../components/swarm/SplitParts'
@@ -323,6 +324,7 @@ export default function Nodes() {
                 { id: 'list', label: t('nodes.list') },
                 ...(phone ? [] : [{ id: 'map', label: t('nodes.map') }]),
                 { id: 'models', label: t('nodes.running'), count: runningCount },
+                { id: 'history', label: tc('history.tab') },
               ]}
             />
           </>
@@ -383,6 +385,8 @@ export default function Nodes() {
       )}
 
       {shownView === 'models' && <RunningModels nodes={nodes} replicas={replicas} addToast={addToast} />}
+
+      {shownView === 'history' && <DaysHistory source="cluster" />}
 
       <SplitDialogs m={m} addToast={addToast} />
       <ConfirmDialog

@@ -11,6 +11,9 @@ import { hardwareOf, statusOf } from '../utils/workerStatus'
 import { ageText, summarizeHistory } from '../utils/readings'
 import { usePolling } from '../hooks/usePolling'
 import { useTelemetryHistory } from '../hooks/useTelemetryHistory'
+import { useChartWindow } from '../hooks/useChartWindow'
+import WindowPicker from '../components/swarm/WindowPicker'
+import DaysHistory from '../components/swarm/DaysHistory'
 import { useClusterSettings } from '../hooks/useClusterSettings'
 import { useAuth } from '../context/AuthContext'
 import { useOperateSummary } from '../contexts/OperateSummaryContext'
@@ -38,7 +41,7 @@ import Icon from '../components/Icon'
 import './swarm.css'
 import './workers.css'
 
-const TABS = ['backends', 'logs', 'settings']
+const TABS = ['backends', 'history', 'logs', 'settings']
 const TONES = { ok: 'ok', warn: 'warn', error: 'error', idle: 'idle' }
 
 // One worker, as a page: whether it is well, the last hour of what it does,
@@ -111,8 +114,11 @@ export default function NodeDetail() {
   useEffect(() => { setModels([]); setBackends({ list: [], error: '' }); refresh() }, [refresh])
   usePolling(() => refresh({ quiet: true }), 10_000, { immediate: false, enabled: !!node })
 
-  // The last hour of this worker's readings, while the page is open.
-  const history = useTelemetryHistory(id, { enabled: Boolean(node) && node?.node_type !== 'agent' })
+  // The last hour of this worker's readings, while the page is open, and the
+  // window the charts show.
+  const measured = Boolean(node) && node?.node_type !== 'agent'
+  const history = useTelemetryHistory(id, { enabled: measured })
+  const charts = useChartWindow(id, history, { enabled: measured })
 
   // What a drain or a loss would change needs the other nodes, every loaded
   // replica and the rules. They are read once the node is known; if any read
@@ -324,11 +330,14 @@ export default function NodeDetail() {
       )}
 
       {!isAgent && (
-        <MachineBand
-          lastSeen={Date.parse(node.last_heartbeat)}
-          reading={telemetry} memory={memoryOf(node)} history={history} down={down} now={now}
-          memoryNote={vram?.detected ? t('detail.vramBudgetOf', { detected: formatVRAM(vram.detected) }) : null}
-        />
+        <div className="wk-section">
+          <WindowPicker value={charts.window} onChange={charts.setWindow} stored={charts.stored} />
+          <MachineBand
+            lastSeen={Date.parse(node.last_heartbeat)}
+            reading={telemetry} memory={memoryOf(node)} history={history} plotted={charts.plotted} window={charts.window} down={down} now={now}
+            memoryNote={vram?.detected ? t('detail.vramBudgetOf', { detected: formatVRAM(vram.detected) }) : null}
+          />
+        </div>
       )}
       <FigureRow items={figures} label={t('detail.resources')} />
 
@@ -408,6 +417,12 @@ export default function NodeDetail() {
               </div>
             )}
           </section>
+        </div>
+      )}
+
+      {tab === 'history' && !isAgent && (
+        <div className="dk-tabpanel" role="tabpanel" id="sw-panel-history" aria-labelledby="sw-tab-history" tabIndex={0}>
+          <DaysHistory source={id} />
         </div>
       )}
 

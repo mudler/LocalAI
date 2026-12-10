@@ -369,7 +369,8 @@
     "tab": {
       "backends": "Backends",
       "logs": "Logs",
-      "settings": "Settings"
+      "settings": "Settings",
+      "history": "History"
     },
     "runningModels": "Running models",
     "noModels": "No models loaded yet. Replicas appear here when they are scheduled to this node.",
