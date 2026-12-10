@@ -1070,7 +1070,10 @@
           "a role without a title",
           "a purpose with markup in the title",
           "validates the purpose of a message and the role of a run",
-          "tells an add-on whether the host routes by purpose"
+          "tells an add-on whether the host routes by purpose",
+          "is a feature level of this host that no manifest field needs",
+          "writes the limit of an agent only when it has one",
+          "writes the place of a waiting run"
         ]
       },
       {
@@ -8379,7 +8382,9 @@
       "tells the add-on the connections with their declared purposes, and the roles of its agents",
       "runs the agent that the person gave the role",
       "refuses a role the add-on does not declare, a role nobody fills, and a role with an agent ID",
-      "tells an outage of the runner from a deleted agent, in agent.run and delegation.get"
+      "tells an outage of the runner from a deleted agent, in agent.run and delegation.get",
+      "tells an add-on of level 28 that its run waits, and counts it against the hour only when it starts",
+      "does not tell an add-on without the level that runs wait"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
