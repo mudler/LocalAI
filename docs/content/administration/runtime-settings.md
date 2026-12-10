@@ -140,6 +140,7 @@ Each frontend keeps these settings for its own disk, in its own `runtime_setting
 ### Debug and Logging
 
 - **Debug Mode**: Enable debug logging (deprecated, use log-level instead)
+- **Worker history** (`worker_history_retention_days`, default 7, and `worker_history_daily_retention_days`, default 90, each 1 to 90, one value for the cluster): how long the 5-minute and the daily rows of the [stored history]({{% relref "/administration/distributed-mode#stored-history" %}}) are kept. The cleanup runs once an hour.
 
 ### API Security
 

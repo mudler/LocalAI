@@ -330,6 +330,27 @@ var _ = Describe("httpapi.Client against the LocalAI admin REST surface", func()
 		})
 	})
 
+	Describe("GetWorkerHistory", func() {
+		It("reads this machine when the server has no node routes", func() {
+			var asked []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				asked = append(asked, r.URL.RequestURI())
+				if r.URL.Path != "/api/resources/history/daily" {
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				_, _ = w.Write([]byte(`{"stored":true,"days":[{"date":"2026-03-09","partial":false,"summary":null},{"date":"2026-03-10","partial":true,"summary":{"tokens":12}}],"last_7_days":{"days_with_data":1,"summary":{"tokens":12}},"previous_7_days":{"days_with_data":0,"summary":null}}`))
+			}))
+			DeferCleanup(srv.Close)
+			got, err := New(srv.URL, "").GetWorkerHistory(ctx, localaitools.WorkerHistoryQuery{Days: 14})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(asked).To(Equal([]string{"/api/nodes/history/daily?days=14", "/api/resources/history/daily?days=14"}))
+			Expect(got.Days).To(HaveLen(1))
+			Expect(got.Days[0].Tokens).To(Equal(new(12.0)))
+			Expect(got.Last7Days.DaysWithData).To(Equal(1))
+		})
+	})
+
 	Describe("ListNodes", func() {
 		It("carries the live state of each route of a node", func() {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

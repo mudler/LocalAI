@@ -71,4 +71,8 @@ const (
 	// to date with the disk prompt cache: the settings, the purges they
 	// missed, and the pruning of the purge log. It is held for one pass.
 	KeyPromptCacheSync int64 = 123
+	// KeyWorkerHistory elects the one frontend that writes and cleans up the
+	// stored history of the workers. It is held for as long as the frontend
+	// lives.
+	KeyWorkerHistory int64 = 124
 )

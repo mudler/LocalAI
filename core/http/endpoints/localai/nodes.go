@@ -30,6 +30,7 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/hosthistory"
 	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/nodes/prefixcache"
@@ -984,21 +985,20 @@ func HeartbeatEndpoint(registry *nodes.NodeRegistry, _ ...RegisterOption) echo.H
 	}
 }
 
-// NodeHistoryEndpoint returns the recent history of one node: a point every 30
-// seconds for up to one hour.
+// NodeHistoryEndpoint returns the history of one node over a window.
 //
 // @Summary Read the telemetry history of a node
-// @Description Returns the last points of tokens per second, power draw, GPU utilisation and VRAM use of one node, oldest first. A point is kept every 30 seconds, for one hour at most. The frontend keeps them in memory: they are empty after a restart and are not shared between frontends. A value that was not known at that time is null. Admin only.
+// @Description Returns the points of tokens per second, power draw, GPU utilisation and memory use of one node, oldest first, with a summary of the window. Up to 1h the points are 30 seconds wide and in the memory of the frontend; a longer window reads the stored 5-minute history (steps of 5m up to 6h, 15m up to 24h, 1h beyond). Without a store the answer covers the last hour and says so in window_seconds. A value that was not known at that time is null. Admin only.
 // @Tags Nodes
 // @Param id path string true "Node ID"
-// @Param window query string false "How far back to read, as a duration such as 15m or 1h. A longer window is clamped to 1h." default(1h)
+// @Param window query string false "How far back to read, such as 15m, 1h, 6h, 24h or 7d. A longer window is clamped to 7d." default(1h)
 // @Success 200 {object} hosttelemetry.History
 // @Failure 400 {object} map[string]any "invalid window"
 // @Failure 404 {object} map[string]any "node not found"
 // @Router /api/nodes/{id}/history [get]
 func NodeHistoryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
 	return func(c echo.Context) error {
-		window, err := hosttelemetry.ParseWindow(c.QueryParam("window"))
+		window, err := hosthistory.ParseWindow(c.QueryParam("window"))
 		if err != nil {
 			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
 		}
@@ -1006,27 +1006,119 @@ func NodeHistoryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
 		if _, err := registry.Get(c.Request().Context(), id); err != nil {
 			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "node not found"))
 		}
-		return c.JSON(http.StatusOK, registry.Telemetry().History(id, window))
+		history, err := registry.History().History(c.Request().Context(), id, window)
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		return c.JSON(http.StatusOK, history)
 	}
 }
 
-// ResourcesHistoryEndpoint returns the recent history of the machine that runs
-// this server, in the shape of NodeHistoryEndpoint.
+func historyReadError(c echo.Context, err error) error {
+	xlog.Error("Failed to read the telemetry history", "error", err)
+	return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to read the history"))
+}
+
+// NodeDailyHistoryEndpoint returns one node day by day.
 //
-// @Summary Read the telemetry history of this machine
-// @Description Returns the last points of tokens per second, power draw, GPU utilisation and VRAM use of the machine that runs this server, oldest first. A point is kept every 30 seconds, for one hour at most, in memory. A value that was not known at that time is null. Admin only.
-// @Tags Monitoring
-// @Param window query string false "How far back to read, as a duration such as 15m or 1h. A longer window is clamped to 1h." default(1h)
-// @Success 200 {object} hosttelemetry.History
-// @Failure 400 {object} map[string]any "invalid window"
-// @Router /api/resources/history [get]
-func ResourcesHistoryEndpoint() echo.HandlerFunc {
+// @Summary Read the daily history of a node
+// @Description Returns one entry for each of the last UTC days, oldest first, with the totals of the last seven days and of the seven before. A day with no data has a null summary. stored is false, and days empty, when the server keeps no history. Admin only.
+// @Tags Nodes
+// @Param id path string true "Node ID"
+// @Param days query int false "How many days, 1 to 90." default(30)
+// @Success 200 {object} hosthistory.Daily
+// @Failure 400 {object} schema.ErrorResponse
+// @Failure 404 {object} schema.ErrorResponse
+// @Router /api/nodes/{id}/history/daily [get]
+func NodeDailyHistoryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
 	return func(c echo.Context) error {
-		window, err := hosttelemetry.ParseWindow(c.QueryParam("window"))
+		days, err := hosthistory.ParseDays(c.QueryParam("days"))
 		if err != nil {
 			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
 		}
-		return c.JSON(http.StatusOK, hosttelemetry.Local().History(hosttelemetry.LocalID, window))
+		id := c.Param("id")
+		if _, err := registry.Get(c.Request().Context(), id); err != nil {
+			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "node not found"))
+		}
+		daily, err := registry.History().Daily(c.Request().Context(), id, days)
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		return c.JSON(http.StatusOK, daily)
+	}
+}
+
+// NodesDailyHistoryEndpoint returns every node day by day, added up.
+//
+// @Summary Read the daily history of the cluster
+// @Description Returns the sum of all workers for each of the last UTC days, and the totals of each worker over the range. A worker that was removed keeps its history until it expires. Admin only.
+// @Tags Nodes
+// @Param days query int false "How many days, 1 to 90." default(30)
+// @Success 200 {object} hosthistory.Cluster
+// @Failure 400 {object} schema.ErrorResponse
+// @Router /api/nodes/history/daily [get]
+func NodesDailyHistoryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		days, err := hosthistory.ParseDays(c.QueryParam("days"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		workers, err := registry.HistoryWorkers(c.Request().Context())
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		cluster, err := registry.History().Cluster(c.Request().Context(), workers, days)
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		return c.JSON(http.StatusOK, cluster)
+	}
+}
+
+// ResourcesHistoryEndpoint returns the history of the machine that runs this
+// server, in the shape of NodeHistoryEndpoint.
+//
+// @Summary Read the telemetry history of this machine
+// @Description Returns the points of tokens per second, power draw, GPU utilisation and memory use of the machine that runs this server, oldest first, with a summary of the window. Up to 1h the points are 30 seconds wide and in memory; a longer window reads the stored 5-minute history (steps of 5m up to 6h, 15m up to 24h, 1h beyond). Without a store the answer covers the last hour and says so in window_seconds. A value that was not known at that time is null. Admin only.
+// @Tags Monitoring
+// @Param window query string false "How far back to read, such as 1h, 6h, 24h or 7d. A longer window is clamped to 7d." default(1h)
+// @Success 200 {object} hosttelemetry.History
+// @Failure 400 {object} map[string]any "invalid window"
+// @Router /api/resources/history [get]
+func ResourcesHistoryEndpoint(service func() *hosthistory.Service) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		window, err := hosthistory.ParseWindow(c.QueryParam("window"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		history, err := service().History(c.Request().Context(), hosttelemetry.LocalID, window)
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		return c.JSON(http.StatusOK, history)
+	}
+}
+
+// ResourcesDailyHistoryEndpoint returns this machine day by day.
+//
+// @Summary Read the daily history of this machine
+// @Description Returns one entry for each of the last UTC days, oldest first, with the totals of the last seven days and of the seven before. A day with no data has a null summary. stored is false, and days empty, when the server keeps no history. A frontend of a cluster does not store its own machine: read /api/nodes/history/daily there. Admin only.
+// @Tags Monitoring
+// @Param days query int false "How many days, 1 to 90." default(30)
+// @Success 200 {object} hosthistory.Daily
+// @Failure 400 {object} map[string]any "invalid days"
+// @Router /api/resources/history/daily [get]
+func ResourcesDailyHistoryEndpoint(service func() *hosthistory.Service) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		days, err := hosthistory.ParseDays(c.QueryParam("days"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		daily, err := service().Daily(c.Request().Context(), hosttelemetry.LocalID, days)
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		return c.JSON(http.StatusOK, daily)
 	}
 }
 

@@ -22,7 +22,8 @@ import (
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/backendupdates"
-	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
+	"github.com/mudler/LocalAI/core/services/hosthistory"
+	"github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
@@ -762,6 +763,31 @@ func capabilityLabels(flags []string) []string {
 		out = append(out, strings.TrimPrefix(f, "FLAG_"))
 	}
 	return out
+}
+
+func (c *Client) GetWorkerHistory(ctx context.Context, q localaitools.WorkerHistoryQuery) (*localaitools.WorkerHistory, error) {
+	query := "?days=" + strconv.Itoa(q.Days)
+	if q.NodeID != "" {
+		var daily hosthistory.Daily
+		if err := c.do(ctx, http.MethodGet, routeNodes+"/"+url.PathEscape(q.NodeID)+"/history/daily"+query, nil, &daily); err != nil {
+			return nil, err
+		}
+		return localaitools.NewWorkerHistory(daily, nil), nil
+	}
+	var cluster hosthistory.Cluster
+	err := c.do(ctx, http.MethodGet, routeNodesDailyHistory+query, nil, &cluster)
+	if err == nil {
+		return localaitools.NewWorkerHistory(cluster.Daily, cluster.Workers), nil
+	}
+	// A single machine has no node routes.
+	if !errors.Is(err, ErrHTTPNotFound) {
+		return nil, err
+	}
+	var daily hosthistory.Daily
+	if err := c.do(ctx, http.MethodGet, routeResourcesDailyHistory+query, nil, &daily); err != nil {
+		return nil, err
+	}
+	return localaitools.NewWorkerHistory(daily, nil), nil
 }
 
 func (c *Client) ListNodes(ctx context.Context) ([]localaitools.Node, error) {

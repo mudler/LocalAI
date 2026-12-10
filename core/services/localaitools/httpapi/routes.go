@@ -34,6 +34,8 @@ const (
 	routeModelsUpdates          = "/api/models/updates"
 	routeModelsUpdatesCheck     = "/api/models/updates/check"
 	routeNodes                  = "/api/nodes"
+	routeNodesDailyHistory      = "/api/nodes/history/daily"
+	routeResourcesDailyHistory  = "/api/resources/history/daily"
 	routeScheduling             = "/api/nodes/scheduling"
 	routeVRAMEstimate           = "/api/models/vram-estimate"
 	routeEngines                = "/api/engines"

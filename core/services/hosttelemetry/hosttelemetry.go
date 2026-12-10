@@ -7,8 +7,9 @@
 // Every value is optional. A reading that the platform or the backend did not
 // give is nil, and it is never estimated: the API leaves it out and the UI
 // shows a dash. The one zero that the hub states itself is in the history: the
-// machine was observed and generated nothing. The state lives in memory only and is empty after a restart. A
-// Hub does not talk to other processes: a distributed frontend feeds it what the
+// machine was observed and generated nothing. The state lives in memory only
+// and is empty after a restart; package hosthistory stores sums of it. A Hub
+// does not talk to other processes: a distributed frontend feeds it what the
 // other frontends observed (see the At variants of the writers).
 package hosttelemetry
 
@@ -75,6 +76,12 @@ type Point struct {
 type History struct {
 	IntervalSeconds int     `json:"interval_seconds"`
 	Points          []Point `json:"points"`
+	// WindowSeconds is the window the answer covers, which is shorter than
+	// the one asked when there is no stored history.
+	WindowSeconds int `json:"window_seconds,omitempty"`
+	// Stored says that the server keeps history beyond the last hour.
+	Stored  bool           `json:"stored"`
+	Summary *WindowSummary `json:"summary,omitempty"`
 }
 
 // Summary adds up the machines of a cluster. A total is nil when no machine
@@ -115,6 +122,9 @@ type Sample struct {
 	// instead of calling it idle.
 	Untimed bool
 	Span    time.Duration
+	// UntimedTokens are the tokens of an untimed request, when the backend
+	// counted them. They add to the totals of the history, not to a rate.
+	UntimedTokens int
 }
 
 // rolling keeps the recent samples of one scope.
@@ -249,12 +259,15 @@ type span struct{ a, b time.Time }
 
 // mean averages the readings of one history point.
 type mean struct {
-	sum float64
-	n   int
+	sum, max float64
+	n        int
 }
 
 func (m *mean) add(v *float64) {
 	if v != nil {
+		if m.n == 0 || *v > m.max {
+			m.max = *v
+		}
 		m.sum += *v
 		m.n++
 	}
@@ -282,6 +295,12 @@ type bucket struct {
 	busy   []span // sorted and disjoint
 
 	power, util, vram, ram mean
+
+	// untimedTokens, contributions (requests that generated in the interval)
+	// and requests are only read by the stored history (stats.go).
+	untimedTokens float64
+	contributions int64
+	requests      *requestStats
 }
 
 // addBusy merges one range into the busy time.
@@ -401,8 +420,11 @@ func (e *entry) spread(s Sample, now time.Time) {
 		case bk == nil:
 		case !timed:
 			bk.untimed = true
+			bk.contributions++
+			bk.untimedTokens += float64(s.UntimedTokens) * float64(b.Sub(a)) / float64(dur)
 		default:
 			bk.tokens += float64(s.CompletionTokens) * float64(b.Sub(a)) / float64(s.GenDuration)
+			bk.contributions++
 			bk.addBusy(span{a, b})
 		}
 	}
@@ -448,6 +470,10 @@ func (h *Hub) Record(id, model string, s Sample) {
 	}
 	e := h.entry(id)
 	e.spread(s, now)
+	current := bucketIndex(now)
+	if b := e.bucket(bucketIndex(s.At), current); b != nil {
+		b.finished(s)
+	}
 	// A sample with no figure only concerns the history.
 	if s.GenDuration <= 0 && s.PromptDuration <= 0 && s.TTFT <= 0 {
 		return

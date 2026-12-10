@@ -404,6 +404,8 @@ type NodeTelemetryRequest struct {
 	// Untimed and Span: output with no generation timing over the last Span.
 	Untimed bool          `json:"untimed,omitempty"`
 	Span    time.Duration `json:"span_ns,omitempty"`
+	// UntimedTokens are the generated tokens of an untimed request.
+	UntimedTokens int `json:"untimed_tokens,omitempty"`
 }
 
 // Prefix-Cache Routing Sync (Pub/Sub - broadcast to all frontends)

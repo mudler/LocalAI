@@ -546,6 +546,8 @@ export const S = {
     'enable-tracing': { label: 'Record API requests for inspection', help: 'May keep prompt text in memory.' },
     'tracing-max-items': { label: 'Requests kept', help: '' },
     'tracing-max-body-bytes': { label: 'Bytes kept per request', help: '0 keeps everything.', unit: 'bytes' },
+    'worker-history-retention-days': { label: 'Speed and GPU history kept', help: 'The 5-minute history, 1 to 90 days.', unit: 'days' },
+    'worker-history-daily-retention-days': { label: 'Daily history kept', help: '1 to 90 days.', unit: 'days' },
     'disable-metrics-endpoint': { label: 'Metrics for monitoring tools', help: 'The /metrics page.' },
     pprof: { label: 'Profiling listener', help: 'For developers. Local only.' },
     'pprof-address': { label: 'Profiler address', help: '' },

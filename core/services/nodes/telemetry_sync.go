@@ -146,6 +146,7 @@ func (r *NodeRegistry) applyTelemetry(ev messaging.NodeTelemetryEvent) {
 				TTFT:             q.TTFT,
 				Untimed:          q.Untimed,
 				Span:             q.Span,
+				UntimedTokens:    q.UntimedTokens,
 			})
 		}
 	}

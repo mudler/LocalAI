@@ -48,6 +48,7 @@ var toolToHTTPRoute = map[string]string{
 	ToolPreviewEngineCommand:      "POST /api/engines/:engine/command-preview",
 	ToolGetBranding:               "GET /api/branding",
 	ToolGetUsageStats:             "GET /api/usage (or /api/usage/all when all=true)",
+	ToolGetWorkerHistory:          "GET /api/nodes/history/daily, /api/nodes/:id/history/daily or /api/resources/history/daily",
 	ToolGetPIIEvents:              "GET /api/pii/events",
 	ToolGetMiddlewareStatus:       "GET /api/middleware/status",
 	ToolGetRouterDecisions:        "GET /api/router/decisions",
@@ -276,9 +277,10 @@ var adminRoutesWithoutTool = map[string]string{
 	"POST /api/settings (chats_vision_model)":         "the helper model of describe_image: set in Settings > Agents, with the model picker",
 	"POST /api/settings (chats_transcription_model)":  "the helper model of transcribe_audio: set in Settings > Agents, with the model picker",
 	"GET /api/nodes/:id/limits":                       "the effective limits of a node: set_node_limits returns them after a change; read on the Nodes page",
-	"GET /api/nodes/:id/history":                      "an in-memory chart series of one node (a point every 30 s for an hour): read on the Nodes page, of no use to a chat",
+	"GET /api/nodes/:id/history":                      "a chart series of one node (up to 7 days of points): read on the Nodes page; the daily figures are the get_worker_history tool",
 	"GET /api/nodes/summary":                          "cluster totals of the live telemetry: read on the Nodes page",
-	"GET /api/resources/history":                      "an in-memory chart series of this machine: read on the Operate page",
+	"POST /api/settings (worker_history_*)":           "how long the worker history is kept: a shorter value deletes data at the next cleanup; set in Settings > Debugging and traces",
+	"GET /api/resources/history":                      "a chart series of this machine: read on the Operate page; the daily figures are the get_worker_history tool",
 }
 
 // allKnownTools is the union of expectedFullCatalog (defined in

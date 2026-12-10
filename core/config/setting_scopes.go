@@ -66,6 +66,8 @@ var clusterSettingKeys = []string{
 	"galleries", "backend_galleries", "autoload_galleries", "autoload_backend_galleries",
 	"context_size", "f16", "open_responses_store_ttl",
 	"distributed_disk_headroom_check", "pii_default_detectors",
+	// The history of the workers is one for the cluster, and so is its cleanup.
+	"worker_history_retention_days", "worker_history_daily_retention_days",
 	// Collections.
 	"collections_enabled", "collections_default_model", "collections_embedding_model",
 	"collections_max_chunking_size", "collections_chunk_overlap",

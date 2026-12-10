@@ -29,6 +29,20 @@ func registerSystemTools(s *mcp.Server, client LocalAIClient, opts Options) {
 		return jsonResult(nodes), nil, nil
 	})
 
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        ToolGetWorkerHistory,
+		Description: "Daily history of the machines that serve models: tokens generated, average speed while generating, time to first token and GPU energy per UTC day, with the last 7 days against the 7 before. In distributed mode without node_id it adds up the workers and lists each one.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, args WorkerHistoryQuery) (*mcp.CallToolResult, any, error) {
+		if args.Days <= 0 {
+			args.Days = DefaultWorkerHistoryDays
+		}
+		history, err := client.GetWorkerHistory(ctx, args)
+		if err != nil {
+			return errorResult(err), nil, nil
+		}
+		return jsonResult(history), nil, nil
+	})
+
 	if opts.DisableMutating {
 		return
 	}

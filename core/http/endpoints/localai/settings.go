@@ -534,6 +534,14 @@ func validateEgressSettings(s config.RuntimeSettings, body []byte, privateOn boo
 	if s.ChatsEgressAuditDays != nil && (*s.ChatsEgressAuditDays < 1 || *s.ChatsEgressAuditDays > 365) {
 		return "Invalid chats_egress_audit_days: use 1 to 365"
 	}
+	for name, v := range map[string]*int{
+		"worker_history_retention_days":       s.WorkerHistoryRetentionDays,
+		"worker_history_daily_retention_days": s.WorkerHistoryDailyRetentionDays,
+	} {
+		if v != nil && (*v < 1 || *v > config.MaxWorkerHistoryDays) {
+			return fmt.Sprintf("Invalid %s: use 1 to %d", name, config.MaxWorkerHistoryDays)
+		}
+	}
 	if s.ChatsIndexMaxTextBytes != nil && (*s.ChatsIndexMaxTextBytes < config.MinChatsIndexMaxTextBytes || *s.ChatsIndexMaxTextBytes > config.MaxChatsIndexMaxTextBytes) {
 		return fmt.Sprintf("Invalid chats_index_max_text_bytes: use %d to %d", config.MinChatsIndexMaxTextBytes, config.MaxChatsIndexMaxTextBytes)
 	}

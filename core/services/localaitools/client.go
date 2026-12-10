@@ -230,6 +230,10 @@ type LocalAIClient interface {
 
 	// ---- Usage / billing ----
 
+	// GetWorkerHistory returns the stored daily history of one worker, of the
+	// cluster, or of this machine.
+	GetWorkerHistory(ctx context.Context, q WorkerHistoryQuery) (*WorkerHistory, error)
+
 	// GetUsageStats returns aggregated token usage. In single-user
 	// no-auth mode this reports the synthetic local user's usage. The
 	// implementation enforces "admin required to query other users".

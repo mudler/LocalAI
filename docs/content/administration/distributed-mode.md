@@ -92,9 +92,13 @@ The Workers page lists every machine of the cluster in one list. Each row opens 
 - **Throughput**: tokens per second now and a bar graph of the last hour. All rows use the same scale.
 - **GPU**, **Memory** and **GPU power**.
 
+Next to **List**, **Map** and **Running models**, the **History** view shows the
+tokens of the cluster for each day, the speed, the time to first token and the
+GPU energy, and a table of the workers over 7, 30 or 90 days.
+
 A value that is not of now is dimmed. When nothing is generating, the throughput is the last rate that was measured, with its age. A dash means that the worker does not report the value. The layout is the same with and without data.
 
-The page of a worker has its status, hardware and version with **Drain**, **Approve** or **Resume**, and **Remove**; four charts of the last hour (throughput, GPU, memory, GPU power) that share one cursor, which also moves with the arrow keys; the figures that have no chart (first token, prompt rate, energy, requests in flight, CPU, RAM, free models disk); and the running models with their rate and median time to first token. Its tabs are **Backends**, **Logs** and **Settings**. **Settings** shows the health of each connection (**NATS**, **WebSocket**, the tunnel over a websocket, or **P2P**, with the path, the round trip and *Limited* when the relay limits the connection), the labels, the capacity and limits, and the choice about unloading idle models. A model-split worker has a page of its own with its path, the node it is attached to and its actions.
+The page of a worker has its status, hardware and version with **Drain**, **Approve** or **Resume**, and **Remove**; four charts (throughput, GPU, memory, GPU power) of the last hour, 6 hours, 24 hours or 7 days, each with a summary of that time, that share one cursor, which also moves with the arrow keys; the figures that have no chart (first token, prompt rate, energy, requests in flight, CPU, RAM, free models disk); and the running models with their rate and median time to first token. Its tabs are **Backends**, **History** (the [stored history](#stored-history) day by day), **Logs** and **Settings**. **Settings** shows the health of each connection (**NATS**, **WebSocket**, the tunnel over a websocket, or **P2P**, with the path, the round trip and *Limited* when the relay limits the connection), the labels, the capacity and limits, and the choice about unloading idle models. A model-split worker has a page of its own with its path, the node it is attached to and its actions.
 
 ## Prerequisites
 
@@ -960,10 +964,40 @@ can tell it from a time in which nothing is known. The other values are the
 average of the readings of the 30 seconds. `ram_used_percent` is the system
 memory in use, for a machine whose GPU has no memory of its own.
 
-`window` is a duration such as `15m` or `1h`. A longer window is cut to one
-hour, and a value that is not a duration gives 400. A value that was not known
-at that time is `null`. An unknown node gives 404. The route needs admin
-authentication.
+`window` is a duration such as `15m`, `1h`, `6h`, `24h` or `7d`. Up to one hour
+the answer has the 30 second points. A longer window reads the
+[stored history](#stored-history) and its points are wider: 5 minutes up to 6
+hours, 15 minutes up to 24 hours, one hour beyond. A window longer than 7 days
+is cut to 7 days, and a value that is not a duration gives 400. A value that was
+not known at that time is `null`. An unknown node gives 404. The route needs
+admin authentication.
+
+Next to the points the answer has `window_seconds` (the time it covers),
+`stored` (whether the server keeps history beyond the last hour; without it a
+longer window answers the last hour) and `summary`:
+
+```json
+{
+  "observed_seconds": 86100,
+  "tokens": 1840000,
+  "average_tokens_per_second": 44.1,
+  "p5_tokens_per_second": 21.3,
+  "requests": 5210,
+  "ttft_p50_ms": 310,
+  "ttft_p95_ms": 1250,
+  "gpu_utilization_percent": { "average": 41, "peak": 100 },
+  "vram_used_percent": { "average": 63, "peak": 91 },
+  "ram_used_percent": { "average": 30, "peak": 44 },
+  "power_watts": { "average": 180, "peak": 412 },
+  "energy_wh": 4305
+}
+```
+
+`average_tokens_per_second` is the rate while generating. 95% of the requests
+were faster than `p5_tokens_per_second`. `energy_wh` is the power readings over
+the observed time. A figure that was not reported is left out. The percentiles
+are read from histograms of all requests of the window and are within 5% of the
+exact value; percentiles of shorter times are never averaged.
 
 **History of all nodes.** `GET /api/nodes/history?window=1h&step=90s` returns
 the history of every node in one answer, downsampled for list graphs, so a
@@ -1009,12 +1043,62 @@ array, so the totals have their own route:
 reports them. Compare `power_reporting_nodes` with `nodes` to see if a power
 total misses some nodes.
 
-**State and frontends.** The readings and the history live in the memory of the
-frontend, one point every 30 s for one hour for each node. They are not written
-to the database and are empty after a restart. They are per frontend: a
-heartbeat reaches one frontend, and each frontend measures the requests that it
-serves itself. With several frontends, a node shows what the frontend that you
-ask has seen. The data of a node is dropped when the node is removed.
+#### Stored history
+
+The server keeps a row for each worker and 5 minutes, and a row for each worker
+and day, so the history outlives the hour and a restart. A row has counters and
+machine readings only: token counts, generation time, histograms of rate and
+time to first token, GPU use, memory use and power. It has no model name and
+nothing of a request. The rows are in the database of the server: PostgreSQL in
+a cluster; on a single machine the account database when authentication is on,
+else the SQLite file `worker_history.db` under the data path.
+
+| Rows | Kept | Setting | Flag and environment |
+|------|------|---------|----------------------|
+| 5 minutes | 7 days | `worker_history_retention_days` | `--worker-history-retention-days`, `LOCALAI_WORKER_HISTORY_RETENTION_DAYS` |
+| Days | 90 days | `worker_history_daily_retention_days` | `--worker-history-daily-retention-days`, `LOCALAI_WORKER_HISTORY_DAILY_RETENTION_DAYS` |
+
+Each value is 1 to 90 days. A cleanup runs once an hour, so a shorter value
+removes rows within the hour. Days are UTC days. Counting starts when the server
+first runs with this feature; nothing is filled in from before. A restart can
+lose the 5 minutes that were still open. A database that fails costs history
+only: requests are served as before, and the rows are written when it is back,
+as far as the last hour in memory reaches.
+
+**Daily history.** `GET /api/nodes/:id/history/daily?days=30` returns one entry
+for each of the last days (1 to 90), oldest first, and the last 7 days against
+the 7 before:
+
+```json
+{
+  "stored": true,
+  "days": [
+    { "date": "2026-12-09", "partial": false, "summary": null },
+    { "date": "2026-12-10", "partial": true, "summary": { "tokens": 91000 } }
+  ],
+  "last_7_days": { "days_with_data": 1, "summary": { "tokens": 91000 } },
+  "previous_7_days": { "days_with_data": 0, "summary": null }
+}
+```
+
+A `summary` has the fields shown above. It is `null` for a day with no data,
+which is not a day of zeros. `partial` marks the day that is still running and a
+day that was observed for less than 95% of it. `last_7_days` is today and the six
+days before it. `GET /api/nodes/history/daily?days=30` returns the same for all
+workers added up, with `workers` on each day (how many have data) and a
+`workers` list of the totals of each over the range. A removed worker stays in
+these totals, marked `removed`, until its rows expire. The routes need admin
+authentication, and the same figures are the `get_worker_history` tool of the
+LocalAI assistant.
+
+**State and frontends.** The 30 second points live in the memory of the
+frontend, for one hour for each node, and are empty after a restart. Every
+frontend is given the observations of all of them over the broadcast bus, and
+one frontend (the holder of an advisory lock in PostgreSQL) writes the rows of
+the stored history. A write replaces the row of its worker and time, and only
+when it is based on more observations, so a second writer or a new one never
+counts anything twice. Because the bus does not replay, rows written for a time
+in which the writing frontend was not connected can be incomplete.
 
 ### Node Labels
 
@@ -1122,7 +1206,9 @@ Used by the WebUI and admin API consumers. Requires admin authentication.
 | `GET` | `/api/nodes/models` | List loaded model replicas on healthy workers |
 | `GET` | `/api/nodes/summary` | Cluster totals of the [telemetry](#throughput-latency-power-and-gpu-telemetry): tokens per second and power |
 | `GET` | `/api/nodes/history` | The downsampled telemetry history of every worker and their sum (`?window=1h&step=90s`) |
-| `GET` | `/api/nodes/:id/history` | The telemetry history of a worker: a point every 30 s, up to one hour (`?window=15m`) |
+| `GET` | `/api/nodes/:id/history` | The telemetry history of a worker and its summary (`?window=1h`, `6h`, `24h` or `7d`) |
+| `GET` | `/api/nodes/:id/history/daily` | The [stored history](#stored-history) of a worker, day by day (`?days=30`) |
+| `GET` | `/api/nodes/history/daily` | The stored history of all workers added up, with the totals of each (`?days=30`) |
 | `DELETE` | `/api/nodes/:id` | Admin-delete a worker |
 | `POST` | `/api/nodes/:id/drain` | [Drain](#draining-a-node) a worker. `?force=true` removes its models at once; `?timeout=15m` sets the deadline. Answers with `status`, `immediate`, `drain_deadline` and `leaving_replicas` |
 | `POST` | `/api/nodes/:id/resume` | Cancel the drain of a worker: it is `healthy` again and its models stay |

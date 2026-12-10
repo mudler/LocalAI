@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/hosthistory"
 	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
@@ -13,8 +14,9 @@ import (
 //
 // A heartbeat reaches one frontend, and a request is measured by the frontend
 // that serves it, so each frontend broadcasts what it observes and applies what
-// the others observed (see StartTelemetrySync). Nothing is written to the
-// database. After a restart the readings of a frontend start empty.
+// the others observed (see StartTelemetrySync). After a restart the readings of
+// a frontend start empty. The stored history is written from this Hub, see
+// History.
 func (r *NodeRegistry) Telemetry() *hosttelemetry.Hub {
 	r.telemetryOnce.Do(func() {
 		if r.telemetryHub == nil {
@@ -22,6 +24,34 @@ func (r *NodeRegistry) Telemetry() *hosttelemetry.Hub {
 		}
 	})
 	return r.telemetryHub
+}
+
+// History reads the history of the nodes: the stored one when SetHistory gave
+// it, else the last hour in memory.
+func (r *NodeRegistry) History() *hosthistory.Service {
+	if s := r.history.Load(); s != nil {
+		return s
+	}
+	return hosthistory.NewService(r.Telemetry(), nil, nil)
+}
+
+// SetHistory sets the reader of the stored history.
+func (r *NodeRegistry) SetHistory(s *hosthistory.Service) { r.history.Store(s) }
+
+// HistoryWorkers names the registered nodes for the cluster history. Agent
+// nodes serve no models and are left out.
+func (r *NodeRegistry) HistoryWorkers(ctx context.Context) ([]hosthistory.Worker, error) {
+	list, err := r.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	workers := make([]hosthistory.Worker, 0, len(list))
+	for _, n := range list {
+		if n.NodeType != NodeTypeAgent {
+			workers = append(workers, hosthistory.Worker{ID: n.ID, Name: n.Name})
+		}
+	}
+	return workers, nil
 }
 
 // recordTelemetry keeps the GPU reading of a heartbeat and marks the node as
@@ -66,6 +96,7 @@ func (r *NodeRegistry) RecordInference(nodeID, modelName string, s hosttelemetry
 		TTFT:             s.TTFT,
 		Untimed:          s.Untimed,
 		Span:             s.Span,
+		UntimedTokens:    s.UntimedTokens,
 	}}, s.At)
 }
 

@@ -32,6 +32,8 @@ import (
 	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/hosthistory"
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
@@ -72,6 +74,8 @@ type Client struct {
 	ModelLoader  *model.ModelLoader
 	Gallery      *galleryop.GalleryService
 	NodeRegistry *nodes.NodeRegistry
+	// WorkerHistory reads the history of this machine in single mode.
+	WorkerHistory func() *hosthistory.Service
 	// LoadStopper stops the remote work of a cancelled load. It is the same
 	// stopper the HTTP endpoint uses, so both paths stop work the same way.
 	LoadStopper nodes.LoadAttemptStopper
@@ -950,6 +954,42 @@ func (c *Client) SystemInfo(_ context.Context) (*localaitools.SystemInfo, error)
 // status and drain (deadline, leaving replicas) in both modes. The live
 // state of each route is filled by the HTTP endpoint only. Without a
 // registry (single-process mode) the list is empty.
+func (c *Client) GetWorkerHistory(ctx context.Context, q localaitools.WorkerHistoryQuery) (*localaitools.WorkerHistory, error) {
+	if c.NodeRegistry == nil {
+		if q.NodeID != "" {
+			return nil, errors.New("node_id applies to distributed mode only; leave it empty for this machine")
+		}
+		if c.WorkerHistory == nil {
+			return localaitools.NewWorkerHistory(hosthistory.Daily{}, nil), nil
+		}
+		daily, err := c.WorkerHistory().Daily(ctx, hosttelemetry.LocalID, q.Days)
+		if err != nil {
+			return nil, err
+		}
+		return localaitools.NewWorkerHistory(daily, nil), nil
+	}
+	history := c.NodeRegistry.History()
+	if q.NodeID != "" {
+		if _, err := c.NodeRegistry.Get(ctx, q.NodeID); err != nil {
+			return nil, fmt.Errorf("node %q: %w", q.NodeID, err)
+		}
+		daily, err := history.Daily(ctx, q.NodeID, q.Days)
+		if err != nil {
+			return nil, err
+		}
+		return localaitools.NewWorkerHistory(daily, nil), nil
+	}
+	workers, err := c.NodeRegistry.HistoryWorkers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cluster, err := history.Cluster(ctx, workers, q.Days)
+	if err != nil {
+		return nil, err
+	}
+	return localaitools.NewWorkerHistory(cluster.Daily, cluster.Workers), nil
+}
+
 func (c *Client) ListNodes(ctx context.Context) ([]localaitools.Node, error) {
 	if c.NodeRegistry == nil {
 		return []localaitools.Node{}, nil

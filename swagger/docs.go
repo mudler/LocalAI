@@ -19968,6 +19968,74 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/nodes/history": {
+            "get": {
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the downsampled telemetry history of every node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "How far back, such as 15m or 1h. Longer than 1h is clamped.",
+                        "name": "window",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "The width of one point, such as 90s. Rounded up to a multiple of 30s.",
+                        "name": "step",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosttelemetry.Batch"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/history/daily": {
+            "get": {
+                "description": "Returns the sum of all workers for each of the last UTC days, and the totals of each worker over the range. A worker that was removed keeps its history until it expires. Admin only.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the daily history of the cluster",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 30,
+                        "description": "How many days, 1 to 90.",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosthistory.Cluster"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/nodes/models": {
             "get": {
                 "tags": [
@@ -20064,7 +20132,7 @@ const docTemplate = `{
         },
         "/api/nodes/{id}/history": {
             "get": {
-                "description": "Returns the last points of tokens per second, power draw, GPU utilisation and VRAM use of one node, oldest first. A point is kept every 30 seconds, for one hour at most. The frontend keeps them in memory: they are empty after a restart and are not shared between frontends. A value that was not known at that time is null. Admin only.",
+                "description": "Returns the points of tokens per second, power draw, GPU utilisation and memory use of one node, oldest first, with a summary of the window. Up to 1h the points are 30 seconds wide and in the memory of the frontend; a longer window reads the stored 5-minute history (steps of 5m up to 6h, 15m up to 24h, 1h beyond). Without a store the answer covers the last hour and says so in window_seconds. A value that was not known at that time is null. Admin only.",
                 "tags": [
                     "Nodes"
                 ],
@@ -20080,7 +20148,7 @@ const docTemplate = `{
                     {
                         "type": "string",
                         "default": "1h",
-                        "description": "How far back to read, as a duration such as 15m or 1h. A longer window is clamped to 1h.",
+                        "description": "How far back to read, such as 15m, 1h, 6h, 24h or 7d. A longer window is clamped to 7d.",
                         "name": "window",
                         "in": "query"
                     }
@@ -20104,6 +20172,51 @@ const docTemplate = `{
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/history/daily": {
+            "get": {
+                "description": "Returns one entry for each of the last UTC days, oldest first, with the totals of the last seven days and of the seven before. A day with no data has a null summary. stored is false, and days empty, when the server keeps no history. Admin only.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the daily history of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "default": 30,
+                        "description": "How many days, 1 to 90.",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosthistory.Daily"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     }
                 }
@@ -20712,6 +20825,90 @@ const docTemplate = `{
                             "type": "object",
                             "additionalProperties": {
                                 "type": "boolean"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "node not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/weight": {
+            "put": {
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Update a node's routing weight",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New weight (integer \u003e= 1)",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.UpdateNodeWeightRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "integer"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid weight",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "node not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Reset a node's routing weight to the default",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "integer"
                             }
                         }
                     },
@@ -23786,7 +23983,7 @@ const docTemplate = `{
         },
         "/api/resources/history": {
             "get": {
-                "description": "Returns the last points of tokens per second, power draw, GPU utilisation and VRAM use of the machine that runs this server, oldest first. A point is kept every 30 seconds, for one hour at most, in memory. A value that was not known at that time is null. Admin only.",
+                "description": "Returns the points of tokens per second, power draw, GPU utilisation and memory use of the machine that runs this server, oldest first, with a summary of the window. Up to 1h the points are 30 seconds wide and in memory; a longer window reads the stored 5-minute history (steps of 5m up to 6h, 15m up to 24h, 1h beyond). Without a store the answer covers the last hour and says so in window_seconds. A value that was not known at that time is null. Admin only.",
                 "tags": [
                     "Monitoring"
                 ],
@@ -23795,7 +23992,7 @@ const docTemplate = `{
                     {
                         "type": "string",
                         "default": "1h",
-                        "description": "How far back to read, as a duration such as 15m or 1h. A longer window is clamped to 1h.",
+                        "description": "How far back to read, such as 1h, 6h, 24h or 7d. A longer window is clamped to 7d.",
                         "name": "window",
                         "in": "query"
                     }
@@ -23809,6 +24006,39 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "invalid window",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/resources/history/daily": {
+            "get": {
+                "description": "Returns one entry for each of the last UTC days, oldest first, with the totals of the last seven days and of the seven before. A day with no data has a null summary. stored is false, and days empty, when the server keeps no history. A frontend of a cluster does not store its own machine: read /api/nodes/history/daily there. Admin only.",
+                "tags": [
+                    "Monitoring"
+                ],
+                "summary": "Read the daily history of this machine",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 30,
+                        "description": "How many days, 1 to 90.",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosthistory.Daily"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid days",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -31191,14 +31421,14 @@ const docTemplate = `{
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
-                "drafting",
                 "command-line",
-                "tensor-placement"
+                "tensor-placement",
+                "drafting"
             ],
             "x-enum-varnames": [
-                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement"
+                "CapabilityTensorPlacement",
+                "CapabilityDrafting"
             ]
         },
         "enginesettings.Choice": {
@@ -34219,6 +34449,115 @@ const docTemplate = `{
                 }
             }
         },
+        "hosthistory.Cluster": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hosthistory.Day"
+                    }
+                },
+                "last_7_days": {
+                    "description": "Last7 is today and the six days before it, Previous7 the seven before\nthose, whatever the range of Days.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/hosthistory.Period"
+                        }
+                    ]
+                },
+                "previous_7_days": {
+                    "$ref": "#/definitions/hosthistory.Period"
+                },
+                "stored": {
+                    "description": "Stored is false when the server keeps no history beyond the last hour.\nDays is then empty.",
+                    "type": "boolean"
+                },
+                "workers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hosthistory.WorkerTotals"
+                    }
+                }
+            }
+        },
+        "hosthistory.Daily": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hosthistory.Day"
+                    }
+                },
+                "last_7_days": {
+                    "description": "Last7 is today and the six days before it, Previous7 the seven before\nthose, whatever the range of Days.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/hosthistory.Period"
+                        }
+                    ]
+                },
+                "previous_7_days": {
+                    "$ref": "#/definitions/hosthistory.Period"
+                },
+                "stored": {
+                    "description": "Stored is false when the server keeps no history beyond the last hour.\nDays is then empty.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "hosthistory.Day": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "partial": {
+                    "description": "Partial is a day that is still running or was observed for only a part.",
+                    "type": "boolean"
+                },
+                "summary": {
+                    "$ref": "#/definitions/hosttelemetry.WindowSummary"
+                },
+                "workers": {
+                    "description": "Workers is how many workers have data on the day, in a cluster answer.",
+                    "type": "integer"
+                }
+            }
+        },
+        "hosthistory.Period": {
+            "type": "object",
+            "properties": {
+                "days_with_data": {
+                    "type": "integer"
+                },
+                "summary": {
+                    "$ref": "#/definitions/hosttelemetry.WindowSummary"
+                }
+            }
+        },
+        "hosthistory.WorkerTotals": {
+            "type": "object",
+            "properties": {
+                "days_with_data": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "removed": {
+                    "description": "Removed is a worker that has history and is not registered any more.",
+                    "type": "boolean"
+                },
+                "summary": {
+                    "$ref": "#/definitions/hosttelemetry.WindowSummary"
+                }
+            }
+        },
         "hostops.RequestSummary": {
             "type": "object",
             "properties": {
@@ -34276,6 +34615,39 @@ const docTemplate = `{
                 }
             }
         },
+        "hosttelemetry.Batch": {
+            "type": "object",
+            "properties": {
+                "interval_seconds": {
+                    "type": "integer"
+                },
+                "nodes": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/hosttelemetry.Series"
+                    }
+                },
+                "total": {
+                    "description": "Total adds up the tokens per second of the machines. Its other values\nare null.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/hosttelemetry.Series"
+                        }
+                    ]
+                }
+            }
+        },
+        "hosttelemetry.Figures": {
+            "type": "object",
+            "properties": {
+                "average": {
+                    "type": "number"
+                },
+                "peak": {
+                    "type": "number"
+                }
+            }
+        },
         "hosttelemetry.History": {
             "type": "object",
             "properties": {
@@ -34287,6 +34659,37 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/hosttelemetry.Point"
                     }
+                },
+                "stored": {
+                    "description": "Stored says that the server keeps history beyond the last hour.",
+                    "type": "boolean"
+                },
+                "summary": {
+                    "$ref": "#/definitions/hosttelemetry.WindowSummary"
+                },
+                "window_seconds": {
+                    "description": "WindowSeconds is the window the answer covers, which is shorter than\nthe one asked when there is no stored history.",
+                    "type": "integer"
+                }
+            }
+        },
+        "hosttelemetry.Last": {
+            "type": "object",
+            "properties": {
+                "gpu_utilization_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Reading"
+                },
+                "power_watts": {
+                    "$ref": "#/definitions/hosttelemetry.Reading"
+                },
+                "ram_used_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Reading"
+                },
+                "tokens_per_second": {
+                    "$ref": "#/definitions/hosttelemetry.Reading"
+                },
+                "vram_used_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Reading"
                 }
             }
         },
@@ -34299,14 +34702,47 @@ const docTemplate = `{
                 "power_watts": {
                     "type": "number"
                 },
+                "ram_used_percent": {
+                    "description": "RAMUsedPercent is the used share of the system memory, for the machines\nwhose models do not run in a GPU memory of their own.",
+                    "type": "number"
+                },
                 "tokens_per_second": {
                     "type": "number"
                 },
                 "ts": {
                     "type": "string"
                 },
+                "untimed": {
+                    "description": "Untimed says why TokensPerSecond is null: something generated in the\ninterval and its backend gave no generation timing. It tells a machine\nthat cannot be rated from one that was not observed.",
+                    "type": "boolean"
+                },
                 "vram_used_percent": {
                     "type": "number"
+                }
+            }
+        },
+        "hosttelemetry.Reading": {
+            "type": "object",
+            "properties": {
+                "ts": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "number"
+                }
+            }
+        },
+        "hosttelemetry.Series": {
+            "type": "object",
+            "properties": {
+                "last": {
+                    "$ref": "#/definitions/hosttelemetry.Last"
+                },
+                "points": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hosttelemetry.Point"
+                    }
                 }
             }
         },
@@ -34326,6 +34762,52 @@ const docTemplate = `{
                 },
                 "total_tokens_per_second": {
                     "type": "number"
+                }
+            }
+        },
+        "hosttelemetry.WindowSummary": {
+            "type": "object",
+            "properties": {
+                "average_tokens_per_second": {
+                    "description": "AverageTokensPerSecond is the rate while generating.",
+                    "type": "number"
+                },
+                "energy_wh": {
+                    "description": "EnergyWh is the energy of the power readings over the observed time.",
+                    "type": "number"
+                },
+                "gpu_utilization_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Figures"
+                },
+                "observed_seconds": {
+                    "description": "ObservedSeconds is how long the machine was seen in the window.",
+                    "type": "integer"
+                },
+                "p5_tokens_per_second": {
+                    "description": "RateP5TokensPerSecond is the rate that 95% of the requests beat.",
+                    "type": "number"
+                },
+                "power_watts": {
+                    "$ref": "#/definitions/hosttelemetry.Figures"
+                },
+                "ram_used_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Figures"
+                },
+                "requests": {
+                    "type": "integer"
+                },
+                "tokens": {
+                    "description": "Tokens is the number of tokens generated.",
+                    "type": "number"
+                },
+                "ttft_p50_ms": {
+                    "type": "number"
+                },
+                "ttft_p95_ms": {
+                    "type": "number"
+                },
+                "vram_used_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Figures"
                 }
             }
         },
@@ -35492,6 +35974,15 @@ const docTemplate = `{
                 }
             }
         },
+        "localai.UpdateNodeWeightRequest": {
+            "type": "object",
+            "properties": {
+                "weight": {
+                    "description": "Weight is the relative routing weight, an integer \u003e= 1 (default 100).",
+                    "type": "integer"
+                }
+            }
+        },
         "localai.UpdateVRAMBudgetRequest": {
             "type": "object",
             "properties": {
@@ -36524,6 +37015,10 @@ const docTemplate = `{
                 },
                 "tokens_per_second": {
                     "description": "TokensPerSecond is the generation rate of the model on this node over\nthe last 10 s. It is not stored. Absent when the model did not generate.",
+                    "type": "number"
+                },
+                "ttft_p50_ms": {
+                    "description": "TTFTP50Ms is the median time to first token of the model on this node\nover the last 5 min. It is not stored. Absent when no request gave one.",
                     "type": "number"
                 },
                 "updated_at": {
@@ -55590,6 +56085,10 @@ const docTemplate = `{
                 },
                 "tokens_per_second": {
                     "description": "TokensPerSecond is the generation rate of the model on this machine\nover the last 10 s. Absent when the model did not generate.",
+                    "type": "number"
+                },
+                "ttft_p50_ms": {
+                    "description": "TTFTP50Ms is the median time to first token of the model on this\nmachine over the last 5 min. Absent when no request gave one.",
                     "type": "number"
                 }
             }

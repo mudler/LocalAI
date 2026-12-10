@@ -198,6 +198,8 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'enable-tracing', category: 'diagnostics', type: 'bool', section: 'traces-and-metrics' },
   { flag: 'tracing-max-items', category: 'diagnostics', type: 'int', section: 'traces-and-metrics', min: 1 },
   { flag: 'tracing-max-body-bytes', category: 'diagnostics', type: 'int', section: 'traces-and-metrics', min: 0 },
+  { flag: 'worker-history-retention-days', category: 'diagnostics', type: 'int', section: 'traces-and-metrics', min: 1, max: 90 },
+  { flag: 'worker-history-daily-retention-days', category: 'diagnostics', type: 'int', section: 'traces-and-metrics', min: 1, max: 90 },
   { flag: 'disable-metrics-endpoint', category: 'diagnostics', type: 'bool', section: 'traces-and-metrics', inverted: true },
   { flag: 'pprof', category: 'diagnostics', type: 'bool', section: 'profiling' },
   { flag: 'pprof-address', category: 'diagnostics', type: 'hostport', section: 'profiling', needs: 'pprof' },

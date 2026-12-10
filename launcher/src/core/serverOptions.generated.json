@@ -2886,5 +2886,25 @@
     "type": "list",
     "group": "api",
     "help": "IPs advertised as the host ICE candidates for /v1/realtime WebRTC instead of every local interface. Set to the reachable host/LAN IP when running under Docker host networking or NAT, where pion otherwise offers unreachable bridge addresses and the connection drops after ICE consent checks fail."
+  },
+  {
+    "flag": "worker-history-daily-retention-days",
+    "env": [
+      "LOCALAI_WORKER_HISTORY_DAILY_RETENTION_DAYS"
+    ],
+    "type": "int",
+    "group": "api",
+    "help": "Days to keep the daily worker history, 1 to 90 (default: 90)",
+    "runtimeKey": "worker_history_daily_retention_days"
+  },
+  {
+    "flag": "worker-history-retention-days",
+    "env": [
+      "LOCALAI_WORKER_HISTORY_RETENTION_DAYS"
+    ],
+    "type": "int",
+    "group": "api",
+    "help": "Days to keep the 5-minute worker history, 1 to 90 (default: 7)",
+    "runtimeKey": "worker_history_retention_days"
   }
 ]

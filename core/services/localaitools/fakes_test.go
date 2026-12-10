@@ -334,6 +334,11 @@ func (f *fakeClient) SystemInfo(_ context.Context) (*SystemInfo, error) {
 	return &SystemInfo{Version: "test"}, nil
 }
 
+func (f *fakeClient) GetWorkerHistory(_ context.Context, q WorkerHistoryQuery) (*WorkerHistory, error) {
+	f.record("GetWorkerHistory", q)
+	return &WorkerHistory{}, nil
+}
+
 func (f *fakeClient) ListNodes(_ context.Context) ([]Node, error) {
 	f.record("ListNodes", nil)
 	if f.listNodes != nil {

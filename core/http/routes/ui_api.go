@@ -2011,7 +2011,8 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 	// The history behind the telemetry of /api/resources: the same shape as
 	// GET /api/nodes/:id/history, for the machine that runs this server.
-	app.GET("/api/resources/history", localai.ResourcesHistoryEndpoint(), adminMiddleware)
+	app.GET("/api/resources/history", localai.ResourcesHistoryEndpoint(applicationInstance.WorkerHistory), adminMiddleware)
+	app.GET("/api/resources/history/daily", localai.ResourcesDailyHistoryEndpoint(applicationInstance.WorkerHistory), adminMiddleware)
 
 	if !appConfig.DisableRuntimeSettings {
 		// Settings API

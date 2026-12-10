@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
+	"github.com/mudler/LocalAI/core/services/hosthistory"
 	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/pkg/system"
@@ -687,6 +688,8 @@ type NodeRegistry struct {
 	telemetryOnce sync.Once
 	telemetryHub  *hosttelemetry.Hub
 	telemetrySync atomic.Pointer[telemetrySync]
+	// history reads the stored history of the nodes. See History.
+	history atomic.Pointer[hosthistory.Service]
 
 	// drainTimeout is the default deadline of a drain that names none. Zero
 	// means DefaultDrainTimeout. See drain.go.

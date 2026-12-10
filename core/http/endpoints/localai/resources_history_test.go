@@ -10,6 +10,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/services/hosthistory"
 	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 )
 
@@ -18,7 +19,8 @@ var _ = Describe("ResourcesHistoryEndpoint", func() {
 		e := echo.New()
 		rec := httptest.NewRecorder()
 		c := e.NewContext(httptest.NewRequest(http.MethodGet, "/api/resources/history"+query, nil), rec)
-		Expect(ResourcesHistoryEndpoint()(c)).To(Succeed())
+		bare := func() *hosthistory.Service { return hosthistory.NewService(hosttelemetry.Local(), nil, nil) }
+		Expect(ResourcesHistoryEndpoint(bare)(c)).To(Succeed())
 		return rec
 	}
 
@@ -30,7 +32,7 @@ var _ = Describe("ResourcesHistoryEndpoint", func() {
 	It("is empty before any point", func() {
 		rec := get("")
 		Expect(rec.Code).To(Equal(http.StatusOK))
-		Expect(rec.Body.String()).To(MatchJSON(`{"interval_seconds":30,"points":[]}`))
+		Expect(rec.Body.String()).To(MatchJSON(`{"interval_seconds":30,"points":[],"window_seconds":3600,"stored":false,"summary":{"observed_seconds":0,"requests":0}}`))
 	})
 
 	It("has the shape of the node history", func() {

@@ -30,6 +30,7 @@ const (
 	ToolPreviewEngineCommand      = "preview_engine_command"
 	ToolGetBranding               = "get_branding"
 	ToolGetUsageStats             = "get_usage_stats"
+	ToolGetWorkerHistory          = "get_worker_history"
 	ToolGetPIIEvents              = "get_pii_events"
 	ToolGetMiddlewareStatus       = "get_middleware_status"
 	ToolGetRouterDecisions        = "get_router_decisions"

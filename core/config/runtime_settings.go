@@ -169,6 +169,10 @@ type RuntimeSettings struct {
 	ChatsEgressExtraRegistries *string `json:"chats_egress_extra_registries,omitempty"` // host names added to the package registries, comma separated
 	ChatsEgressAllowedHosts    *string `json:"chats_egress_allowed_hosts,omitempty"`    // exact hosts (host or host:port) always allowed with the network on, comma separated
 	ChatsEgressAuditDays       *int    `json:"chats_egress_audit_days,omitempty"`       // days the network and host-command audits keep a line, 1 to 365 (default: 30)
+	// The retention of the worker history, 1 to 90 days: the 5-minute rows
+	// (default: 7) and the daily rows (default: 90). Read at each cleanup.
+	WorkerHistoryRetentionDays      *int `json:"worker_history_retention_days,omitempty"`
+	WorkerHistoryDailyRetentionDays *int `json:"worker_history_daily_retention_days,omitempty"`
 	// The step limit of the tool loop of one chat turn, 1 to 500 (default:
 	// 40). Read at each turn.
 	ChatsMaxIterations *int `json:"chats_max_iterations,omitempty"`

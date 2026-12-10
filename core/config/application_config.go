@@ -539,6 +539,14 @@ type ApplicationConfig struct {
 	ChatsEgressAllowedHosts    string
 	ChatsEgressAuditDays       int
 
+	// WorkerHistoryRetentionDays is how long the 5-minute rows of the worker
+	// history are kept (0: DefaultWorkerHistoryDays), and
+	// WorkerHistoryDailyRetentionDays how long the daily rows are
+	// (0: DefaultWorkerHistoryDailyDays). Runtime-settable via /api/settings
+	// and read at each cleanup. Guarded by chatsLimitsMu.
+	WorkerHistoryRetentionDays      int
+	WorkerHistoryDailyRetentionDays int
+
 	// chatsLimitsMu guards ChatsEgressAuditDays and the chats_loop_* limits.
 	// Background goroutines (the audit prune, the loop runner) read them
 	// while a settings POST rewrites them; use the Effective getters and the
@@ -2188,6 +2196,49 @@ func (o *ApplicationConfig) EffectiveChatsEgressAuditDays() int {
 		return DefaultChatsEgressAuditDays
 	}
 	return o.ChatsEgressAuditDays
+}
+
+// Defaults and bounds of worker_history_retention_days and
+// worker_history_daily_retention_days.
+const (
+	DefaultWorkerHistoryDays      = 7
+	DefaultWorkerHistoryDailyDays = 90
+	MaxWorkerHistoryDays          = 90
+)
+
+func (o *ApplicationConfig) setWorkerHistoryRetentionDays(v int) {
+	o.chatsLimitsMu.Lock()
+	o.WorkerHistoryRetentionDays = v
+	o.chatsLimitsMu.Unlock()
+}
+
+func (o *ApplicationConfig) setWorkerHistoryDailyRetentionDays(v int) {
+	o.chatsLimitsMu.Lock()
+	o.WorkerHistoryDailyRetentionDays = v
+	o.chatsLimitsMu.Unlock()
+}
+
+// EffectiveWorkerHistoryRetention is the days that the 5-minute and the daily
+// rows of the worker history are kept now.
+func (o *ApplicationConfig) EffectiveWorkerHistoryRetention() (intervalDays, dailyDays int) {
+	o.chatsLimitsMu.RLock()
+	defer o.chatsLimitsMu.RUnlock()
+	intervalDays, dailyDays = o.WorkerHistoryRetentionDays, o.WorkerHistoryDailyRetentionDays
+	if intervalDays < 1 || intervalDays > MaxWorkerHistoryDays {
+		intervalDays = DefaultWorkerHistoryDays
+	}
+	if dailyDays < 1 || dailyDays > MaxWorkerHistoryDays {
+		dailyDays = DefaultWorkerHistoryDailyDays
+	}
+	return intervalDays, dailyDays
+}
+
+// WithWorkerHistoryRetention sets the retention of the worker history in days.
+// 0 keeps the default.
+func WithWorkerHistoryRetention(intervalDays, dailyDays int) AppOption {
+	return func(o *ApplicationConfig) {
+		o.WorkerHistoryRetentionDays, o.WorkerHistoryDailyRetentionDays = intervalDays, dailyDays
+	}
 }
 
 // Defaults and bounds of chats_goal_max_turns and chats_goal_max_steps.

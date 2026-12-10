@@ -93,6 +93,7 @@ func (o *Observer) Finish(end time.Time) (Sample, bool) {
 	if s.GenDuration <= 0 && o.output {
 		s.Untimed = true
 		s.Span = end.Sub(o.start)
+		s.UntimedTokens = o.completion
 	}
 	if !s.Untimed && s.GenDuration <= 0 && s.PromptDuration <= 0 && s.TTFT <= 0 {
 		return Sample{}, false

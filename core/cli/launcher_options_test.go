@@ -154,6 +154,8 @@ var launcherRuntimeFlags = map[string]string{
 	"watchdog-busy-timeout":                "watchdog_busy_timeout",
 	"watchdog-idle-timeout":                "watchdog_idle_timeout",
 	"watchdog-interval":                    "watchdog_interval",
+	"worker-history-daily-retention-days":  "worker_history_daily_retention_days",
+	"worker-history-retention-days":        "worker_history_retention_days",
 }
 
 // Fields of runtime_settings.json that no flag sets: the web app owns them.

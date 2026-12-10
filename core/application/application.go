@@ -56,6 +56,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/failover/distsync"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/hosthistory"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	localaiInproc "github.com/mudler/LocalAI/core/services/localaitools/inproc"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
@@ -385,9 +386,14 @@ type Application struct {
 	// upgradeRuns owns the server-owned upgrade runs; nil when they could not
 	// start. upgradeRunsStop stops its sweep and runners and closes a
 	// database opened for it. See upgrade_runs.go.
-	upgradeRuns      atomic.Pointer[upgraderun.Service]
-	upgradeRunsStop  func()
-	addonRunUpgrader *addonendpoints.QueuedUpgrader
+	upgradeRuns     atomic.Pointer[upgraderun.Service]
+	upgradeRunsStop func()
+	// localHistory is the stored history of this machine in single mode, and
+	// workerHistoryStop writes what is left and closes the recorder. Both are
+	// set once at start (worker_history.go).
+	localHistory      *hosthistory.Service
+	workerHistoryStop func()
+	addonRunUpgrader  *addonendpoints.QueuedUpgrader
 	// upgradeRunTweak changes the options of the service before it starts;
 	// tests set it to hand in fake checks and job paths.
 	upgradeRunTweak func(*upgraderun.Options)
@@ -1021,6 +1027,8 @@ func (a *Application) Shutdown() error {
 		a.stopFailoverDistributed()
 		a.stopClusterSettings()
 		a.stopUpgradeRuns()
+		// Before the database of a cluster closes: it writes what is left.
+		a.stopWorkerHistory()
 		a.distributed.Shutdown()
 		if a.modelLoader != nil {
 			err = errors.Join(err, a.modelLoader.StopAllGRPC())
@@ -1119,6 +1127,8 @@ func (a *Application) start() (startErr error) {
 		a.galleryService,
 		nodeRegistry,
 	)
+	// Read at each call: the history starts after the assistant is built.
+	assistantClient.WorkerHistory = a.WorkerHistory
 	// Wire usage tracking so the assistant's get_usage_stats tool
 	// returns real data; nil values keep the tool returning a clear
 	// "unavailable" error if startup ran with --disable-stats.
