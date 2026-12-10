@@ -20340,7 +20340,7 @@ const docTemplate = `{
         },
         "/api/nodes/{id}/reclaim/run": {
             "post": {
-                "description": "dry_run defaults to true. A real run deletes the least recently used items of one category of one worker.",
+                "description": "dry_run defaults to true. A real run deletes the least recently used items of one category of one worker. It answers 409 storage_reclaim_disabled when the category is off, and 409 storage_reclaim_blocked, naming the reason, when the worker may not delete now.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20408,7 +20408,7 @@ const docTemplate = `{
         },
         "/api/nodes/{id}/reclaim/settings": {
             "put": {
-                "description": "Overrides the flags of one worker without a restart. The override is stored in the cluster and survives restarts.",
+                "description": "Overrides the flags of one worker without a restart. The override is stored in the cluster and survives restarts. The fields given are merged into the override: an absent category or field keeps what it had, and a field set to null is removed, so the flag of the worker applies again. A category with no field and an unknown field are refused with 400. DELETE clears a whole override.",
                 "consumes": [
                     "application/json"
                 ],
@@ -35100,10 +35100,10 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "models": {
-                    "$ref": "#/definitions/workerctl.ReclaimLimits"
+                    "$ref": "#/definitions/workerctl.ReclaimLimitsPatch"
                 },
                 "staging": {
-                    "$ref": "#/definitions/workerctl.ReclaimLimits"
+                    "$ref": "#/definitions/workerctl.ReclaimLimitsPatch"
                 }
             }
         },
@@ -57160,6 +57160,23 @@ const docTemplate = `{
             }
         },
         "workerctl.ReclaimLimits": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "max_size": {
+                    "type": "string"
+                },
+                "min_free": {
+                    "type": "string"
+                },
+                "ttl": {
+                    "type": "string"
+                }
+            }
+        },
+        "workerctl.ReclaimLimitsPatch": {
             "type": "object",
             "properties": {
                 "enabled": {

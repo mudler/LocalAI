@@ -21,6 +21,19 @@ import (
 // ErrInvalidStorageRequest reports a bad category or value.
 var ErrInvalidStorageRequest = errors.New("invalid worker storage request")
 
+// StorageBlockedError is a real run on a worker that may not delete now, for
+// example because its directory is shared. Nothing was deleted.
+type StorageBlockedError struct {
+	Category reclaim.Category
+	// Reason is a code as in NodeStorageRunView; Message says it in words.
+	Reason  string
+	Message string
+}
+
+func (e *StorageBlockedError) Error() string {
+	return fmt.Sprintf("storage reclaim of %s is not available on this node (%s): %s; nothing was deleted", e.Category, e.Reason, e.Message)
+}
+
 // Why a node has no storage state to show.
 const (
 	NodeStorageOlderWorker = "older_worker"
@@ -143,38 +156,36 @@ func storageCategory(category string) (reclaim.Category, error) {
 	return "", fmt.Errorf("%w: a worker has no storage category %q: use models or staging", ErrInvalidStorageRequest, category)
 }
 
-// SetSettings replaces the override of each category given. A nil category
-// keeps what it had. A worker that cannot be reached gets it when it is back.
-func (s *WorkerStorage) SetSettings(ctx context.Context, nodeID string, models, staging *workerctl.ReclaimLimits) (*NodeStorageView, error) {
+// SetSettings merges the fields given into the override of each category. A
+// nil category, and an absent field of one, keep what they had; a field in
+// Clear is removed. Only ClearSettings removes a whole category at once. A
+// worker that cannot be reached gets it when it is back.
+func (s *WorkerStorage) SetSettings(ctx context.Context, nodeID string, models, staging *workerctl.ReclaimLimitsPatch) (*NodeStorageView, error) {
 	if models == nil && staging == nil {
 		return nil, fmt.Errorf("%w: give models or staging settings", ErrInvalidStorageRequest)
 	}
-	for cat, l := range map[reclaim.Category]*workerctl.ReclaimLimits{reclaim.CategoryModels: models, reclaim.CategoryStaging: staging} {
-		if l == nil {
+	for cat, p := range map[reclaim.Category]*workerctl.ReclaimLimitsPatch{reclaim.CategoryModels: models, reclaim.CategoryStaging: staging} {
+		if p == nil {
 			continue
 		}
-		if err := l.Apply(reclaim.Settings{}).Validate(cat); err != nil {
+		if p.IsEmpty() {
+			return nil, fmt.Errorf("%w: the %s settings name no field; clearing an override is a DELETE", ErrInvalidStorageRequest, cat)
+		}
+		if err := p.Apply(reclaim.Settings{}).Validate(cat); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrInvalidStorageRequest, err)
 		}
 	}
 	if _, err := s.Registry.UpdateReclaimOverride(ctx, nodeID, func(o *workerctl.ReclaimOverride) {
 		if models != nil {
-			o.Models = nonEmpty(models)
+			o.Models = models.Merge(o.Models)
 		}
 		if staging != nil {
-			o.Staging = nonEmpty(staging)
+			o.Staging = staging.Merge(o.Staging)
 		}
 	}); err != nil {
 		return nil, err
 	}
 	return s.Status(ctx, nodeID)
-}
-
-func nonEmpty(l *workerctl.ReclaimLimits) *workerctl.ReclaimLimits {
-	if *l == (workerctl.ReclaimLimits{}) {
-		return nil
-	}
-	return l
 }
 
 // ClearSettings removes the override of one category, or of both when category
@@ -201,7 +212,8 @@ func (s *WorkerStorage) ClearSettings(ctx context.Context, nodeID, category stri
 }
 
 // Run asks the worker for the plan of a category, and with dryRun false to
-// carry it out. Like reclaim.Run it returns *reclaim.StorageLimitError when
+// carry it out. A real run on a worker that may not delete returns
+// *StorageBlockedError. Like reclaim.Run it returns *reclaim.StorageLimitError when
 // the limits cannot be met and reclaim.ErrCategoryDisabled for a real run of a
 // category that is off. A node that cannot be asked is reported in the view.
 func (s *WorkerStorage) Run(ctx context.Context, nodeID, category string, dryRun bool) (*NodeStorageRunView, error) {
@@ -232,6 +244,12 @@ func (s *WorkerStorage) Run(ctx context.Context, nodeID, category string, dryRun
 	}
 	out.Reachable = true
 	out.Reason, out.Message, out.Plan = reply.Reason, reply.Message, reply.Plan
+	// A blocked worker protects everything, so its plan also reports a limit
+	// that cannot be met. The block is the cause, and what the admin can act
+	// on.
+	if !dryRun && reply.Reason != "" && reply.Reason != workerctl.ReasonDisabled && (reply.Plan == nil || reply.Plan.DeletedTotal == 0) {
+		return nil, &StorageBlockedError{Category: cat, Reason: reply.Reason, Message: reply.Message}
+	}
 	if l := reply.Limit; l != nil {
 		return nil, &reclaim.StorageLimitError{Category: cat, Needed: l.Needed, Limit: l.Limit, LimitKind: l.LimitKind, Shortfall: l.Shortfall}
 	}

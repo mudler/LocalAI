@@ -1236,10 +1236,10 @@ type NodeStoragePlan = nodes.NodeStorageRunView
 
 // SetNodeStorageLimitsRequest is the input of set_node_storage_limits.
 type SetNodeStorageLimitsRequest struct {
-	NodeID  string                   `json:"node_id" jsonschema:"The node ID."`
-	Models  *workerctl.ReclaimLimits `json:"models,omitempty" jsonschema:"Override for staged models: enabled, max_size, min_free, ttl. Absent fields are not overridden."`
-	Staging *workerctl.ReclaimLimits `json:"staging,omitempty" jsonschema:"Override for staged output files, with the same fields."`
-	Reset   bool                     `json:"reset,omitempty" jsonschema:"Clear the override instead."`
+	NodeID  string                        `json:"node_id" jsonschema:"The node ID."`
+	Models  *workerctl.ReclaimLimitsPatch `json:"models,omitempty" jsonschema:"Changes to the override for staged models: enabled, max_size, min_free, ttl. Merged into the override: an omitted field keeps its value, null removes it."`
+	Staging *workerctl.ReclaimLimitsPatch `json:"staging,omitempty" jsonschema:"Changes to the override for staged output files, with the same fields."`
+	Reset   bool                          `json:"reset,omitempty" jsonschema:"Clear the override instead. Not together with models or staging."`
 	// Category limits a reset to one category.
 	Category string `json:"category,omitempty" jsonschema:"With reset: models or staging. Empty clears both."`
 }

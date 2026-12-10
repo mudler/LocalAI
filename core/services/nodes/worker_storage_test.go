@@ -41,6 +41,10 @@ func (f *fakeReclaimWorker) ReclaimRun(_ context.Context, _ string, req workerct
 	return &f.reply, nil
 }
 
+func patch(l workerctl.ReclaimLimits) *workerctl.ReclaimLimitsPatch {
+	return &workerctl.ReclaimLimitsPatch{ReclaimLimits: l}
+}
+
 var _ = Describe("The storage of a worker, shared by every frontend", func() {
 	var (
 		db       *gorm.DB
@@ -106,11 +110,11 @@ var _ = Describe("The storage of a worker, shared by every frontend", func() {
 
 	It("keeps an override for every frontend and over a re-registration", func() {
 		a := register("a", 1)
-		view, err := service(registry).SetSettings(ctx, a.ID, &workerctl.ReclaimLimits{Enabled: &off}, nil)
+		view, err := service(registry).SetSettings(ctx, a.ID, patch(workerctl.ReclaimLimits{Enabled: &off}), nil)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(view.Override.Revision).To(Equal(int64(1)))
 		Expect(view.OverrideApplied).To(BeTrue())
-		_, err = service(other).SetSettings(ctx, a.ID, nil, &workerctl.ReclaimLimits{MaxSize: &size})
+		_, err = service(other).SetSettings(ctx, a.ID, nil, patch(workerctl.ReclaimLimits{MaxSize: &size}))
 		Expect(err).ToNot(HaveOccurred())
 		register("a", 1)
 
@@ -133,7 +137,7 @@ var _ = Describe("The storage of a worker, shared by every frontend", func() {
 	It("refuses a bad value and an unknown node", func() {
 		a := register("a", 1)
 		bad := "soon"
-		_, err := service(registry).SetSettings(ctx, a.ID, &workerctl.ReclaimLimits{TTL: &bad}, nil)
+		_, err := service(registry).SetSettings(ctx, a.ID, patch(workerctl.ReclaimLimits{TTL: &bad}), nil)
 		Expect(err).To(MatchError(nodes.ErrInvalidStorageRequest))
 		_, err = service(registry).SetSettings(ctx, a.ID, nil, nil)
 		Expect(err).To(MatchError(nodes.ErrInvalidStorageRequest))
@@ -182,6 +186,15 @@ var _ = Describe("The storage of a worker, shared by every frontend", func() {
 		_, err = service(registry).Run(ctx, a.ID, "models", false)
 		var limit *reclaim.StorageLimitError
 		Expect(errors.As(err, &limit)).To(BeTrue())
+
+		// A dry run of a blocked worker is a view, not an error.
+		worker.reply = workerctl.ReclaimRunReply{Reason: workerctl.BlockedShared, Plan: &reclaim.PlanView{DryRun: true}}
+		run, err = service(registry).Run(ctx, a.ID, "models", true)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(run.Reason).To(Equal(workerctl.BlockedShared))
+		_, err = service(registry).Run(ctx, a.ID, "models", false)
+		var blocked *nodes.StorageBlockedError
+		Expect(errors.As(err, &blocked)).To(BeTrue())
 
 		_, err = service(registry).Run(ctx, a.ID, "outputs", true)
 		Expect(err).To(MatchError(nodes.ErrInvalidStorageRequest))

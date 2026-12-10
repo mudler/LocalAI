@@ -91,7 +91,7 @@ The override is stored with the node in the cluster database, so every frontend 
 | Route | Does |
 |---|---|
 | `GET /api/nodes/{id}/reclaim` | The settings in force and the source of each (`default`, `flag`, `override`), availability, disk usage, staged models with size, last use and why each is kept, and recent deletions |
-| `PUT /api/nodes/{id}/reclaim/settings` | Sets the override. Each category in the body replaces the override of that category |
+| `PUT /api/nodes/{id}/reclaim/settings` | Changes the override. The fields in the body are merged into it |
 | `DELETE /api/nodes/{id}/reclaim/settings` | Clears the override. `?category=models` or `staging` clears one |
 | `POST /api/nodes/{id}/reclaim/run` | Previews or runs a reclaim of one category. `dry_run` defaults to `true` |
 
@@ -105,9 +105,17 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json"
   -d '{"category": "models"}' http://localhost:8080/api/nodes/$NODE/reclaim/run
 ```
 
-In the body of a `PUT`, a field that you leave out is not overridden. An empty `max_size` is no cap, an empty `min_free` or `ttl` is the default of the category, and `0` switches a floor or a `ttl` off.
+A `PUT` changes only the fields in its body:
 
-A worker of an older version answers `200` with `"supported": false` and `"reason": "older_worker"`, and a worker that cannot be reached with `"reachable": false`. A real run answers `409` for a category that is off and `507` when the limits cannot be met, as `/api/storage/reclaim` does. The routes are for administrators. The LocalAI Assistant has the same operations as the `node_storage_status`, `set_node_storage_limits` and `reclaim_node_storage` tools.
+- A field with a value sets the override of that field.
+- A field or a category that you leave out keeps what it had. `{"models": {"max_size": "200GB"}}` does not touch an `enabled` of `false` that you set before.
+- A field set to `null` removes its override, so the flag of the worker applies again: `{"models": {"max_size": null}}`.
+- An unknown field, a category with no field (`{"models": {}}`) and an empty body answer `400` and change nothing.
+- To clear a whole category, or the whole override, use `DELETE`.
+
+An empty `max_size` is no cap, an empty `min_free` or `ttl` is the default of the category, and `0` switches a floor or a `ttl` off.
+
+A worker of an older version answers `200` with `"supported": false` and `"reason": "older_worker"`, and a worker that cannot be reached with `"reachable": false`. A real run answers `409` with `storage_reclaim_disabled` for a category that is off, `409` with `storage_reclaim_blocked` when the worker may not delete now (the message names the reason, such as `shared_directory`), and `507` when the limits cannot be met. A dry run answers `200` and gives the reason in `reason`. The routes are for administrators. The LocalAI Assistant has the same operations as the `node_storage_status`, `set_node_storage_limits` and `reclaim_node_storage` tools.
 
 ## Limits
 

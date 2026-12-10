@@ -212,6 +212,7 @@ var _ = Describe("Tool dispatch", func() {
 		{ToolNodeStorageStatus, map[string]any{"node_id": "n1"}, "NodeStorageStatus"},
 		{ToolNodeStorageStatus, map[string]any{"node_id": "n1", "action": "plan", "category": "models"}, "ReclaimNodeStorage"},
 		{ToolSetNodeStorageLimits, map[string]any{"node_id": "n1", "models": map[string]any{"enabled": false}}, "SetNodeStorageLimits"},
+		{ToolSetNodeStorageLimits, map[string]any{"node_id": "n1", "models": map[string]any{"max_size": nil}}, "SetNodeStorageLimits"},
 		{ToolSetNodeStorageLimits, map[string]any{"node_id": "n1", "reset": true}, "SetNodeStorageLimits"},
 		{ToolReclaimNodeStorage, ReclaimNodeStorageRequest{NodeID: "n1", Category: "models"}, "ReclaimNodeStorage"},
 		{ToolClearPromptCache, PromptCacheClearRequest{Model: "qwen"}, "ClearPromptCache"},

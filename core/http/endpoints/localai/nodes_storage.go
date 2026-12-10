@@ -3,7 +3,9 @@ package localai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/labstack/echo/v4"
@@ -18,7 +20,7 @@ import (
 // one.
 type NodeStorage interface {
 	Status(ctx context.Context, nodeID string) (*nodes.NodeStorageView, error)
-	SetSettings(ctx context.Context, nodeID string, models, staging *workerctl.ReclaimLimits) (*nodes.NodeStorageView, error)
+	SetSettings(ctx context.Context, nodeID string, models, staging *workerctl.ReclaimLimitsPatch) (*nodes.NodeStorageView, error)
 	ClearSettings(ctx context.Context, nodeID, category string) (*nodes.NodeStorageView, error)
 	Run(ctx context.Context, nodeID, category string, dryRun bool) (*nodes.NodeStorageRunView, error)
 }
@@ -28,14 +30,29 @@ func WithNodeStorage(s NodeStorage) RegisterOption {
 	return func(o *registerOptions) { o.storage = s }
 }
 
-// NodeStorageSettingsRequest sets the storage reclaim override of a node. Each
-// category given replaces the override of that category. Inside a category, an
-// absent field is not overridden. An empty max_size is no cap, an empty
-// min_free or ttl is the default of the category, and "0" switches a floor or
-// a time to live off.
+// NodeStorageSettingsRequest changes the storage reclaim override of a node.
+// The fields given are merged into the override: an absent category or field
+// keeps what it had, and a field set to null is removed, so the flag of the
+// worker applies again. A category with no field, and an unknown field, are
+// refused. DELETE clears a whole override. An empty max_size is no cap, an
+// empty min_free or ttl is the default of the category, and "0" switches a
+// floor or a time to live off.
 type NodeStorageSettingsRequest struct {
-	Models  *workerctl.ReclaimLimits `json:"models,omitempty"`
-	Staging *workerctl.ReclaimLimits `json:"staging,omitempty"`
+	Models  *workerctl.ReclaimLimitsPatch `json:"models,omitempty"`
+	Staging *workerctl.ReclaimLimitsPatch `json:"staging,omitempty"`
+}
+
+// decodeStrict reads one JSON object and nothing else.
+func decodeStrict(body io.Reader, into any) error {
+	d := json.NewDecoder(body)
+	d.DisallowUnknownFields()
+	if err := d.Decode(into); err != nil {
+		return err
+	}
+	if _, err := d.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("more than one JSON value")
+	}
+	return nil
 }
 
 // NodeStorageRunRequest asks for the plan of one category of a node.
@@ -58,7 +75,10 @@ func nodeStorage(options []RegisterOption, serve func(c echo.Context, s NodeStor
 
 func nodeStorageFailure(c echo.Context, category string, err error) error {
 	var limitErr *reclaim.StorageLimitError
+	var blocked *nodes.StorageBlockedError
 	switch {
+	case errors.As(err, &blocked):
+		return storageError(c, http.StatusConflict, "storage_reclaim_blocked", blocked.Error())
 	case errors.As(err, &limitErr):
 		return c.JSON(http.StatusInsufficientStorage, StorageLimitError{Error: StorageLimitDetail{
 			Type: "storage_limit", Message: limitErr.Error(), Category: string(limitErr.Category),
@@ -99,7 +119,7 @@ func GetNodeStorageEndpoint(options ...RegisterOption) echo.HandlerFunc {
 // SetNodeStorageSettingsEndpoint sets the storage reclaim override of a node.
 //
 // @Summary Set the storage reclaim override of a node
-// @Description Overrides the flags of one worker without a restart. The override is stored in the cluster and survives restarts.
+// @Description Overrides the flags of one worker without a restart. The override is stored in the cluster and survives restarts. The fields given are merged into the override: an absent category or field keeps what it had, and a field set to null is removed, so the flag of the worker applies again. A category with no field and an unknown field are refused with 400. DELETE clears a whole override.
 // @Tags storage
 // @Accept json
 // @Produce json
@@ -112,8 +132,8 @@ func GetNodeStorageEndpoint(options ...RegisterOption) echo.HandlerFunc {
 func SetNodeStorageSettingsEndpoint(options ...RegisterOption) echo.HandlerFunc {
 	return nodeStorage(options, func(c echo.Context, s NodeStorage) error {
 		var req NodeStorageSettingsRequest
-		if err := c.Bind(&req); err != nil {
-			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, "the body is not valid JSON"))
+		if err := decodeStrict(c.Request().Body, &req); err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, "invalid body: "+err.Error()))
 		}
 		view, err := s.SetSettings(c.Request().Context(), c.Param("id"), req.Models, req.Staging)
 		if err != nil {
@@ -147,7 +167,7 @@ func ClearNodeStorageSettingsEndpoint(options ...RegisterOption) echo.HandlerFun
 // RunNodeStorageEndpoint plans or runs the storage reclaim of a node.
 //
 // @Summary Preview or run the storage reclaim of a node
-// @Description dry_run defaults to true. A real run deletes the least recently used items of one category of one worker.
+// @Description dry_run defaults to true. A real run deletes the least recently used items of one category of one worker. It answers 409 storage_reclaim_disabled when the category is off, and 409 storage_reclaim_blocked, naming the reason, when the worker may not delete now.
 // @Tags storage
 // @Accept json
 // @Produce json

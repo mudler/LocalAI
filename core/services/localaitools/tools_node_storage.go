@@ -48,6 +48,7 @@ func registerNodeStorageTools(s *mcp.Server, client LocalAIClient, opts Options)
 	mcp.AddTool(s, &mcp.Tool{
 		Name: ToolSetNodeStorageLimits,
 		Description: "Distributed mode: override, for one worker node, whether storage reclaim is enabled and its limits for staged models and staged output files, without restarting the worker. An override beats the flags of the worker. " +
+			"The fields given are merged into the override: send only what changes. An omitted category or field keeps its value; a field set to null is removed, so the flag applies again; a category with no field and an unknown field are refused. " +
 			"With reset=true the override is cleared (of one category, or of both) and the flags apply again. Requires user confirmation per safety rule 1.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args SetNodeStorageLimitsRequest) (*mcp.CallToolResult, any, error) {
 		if args.NodeID == "" {
@@ -55,6 +56,9 @@ func registerNodeStorageTools(s *mcp.Server, client LocalAIClient, opts Options)
 		}
 		if !args.Reset && args.Models == nil && args.Staging == nil {
 			return errorResultf("give models or staging settings, or reset=true"), nil, nil
+		}
+		if args.Reset && (args.Models != nil || args.Staging != nil) {
+			return errorResultf("give either settings or reset=true, not both"), nil, nil
 		}
 		res, err := client.SetNodeStorageLimits(ctx, args)
 		if err != nil {
