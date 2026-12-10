@@ -29,12 +29,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	goruntime "runtime"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/addons/telegram/transport"
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/config"
 	httpapi "github.com/mudler/LocalAI/core/http"
@@ -45,6 +47,7 @@ import (
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/LocalAI/tests/addons/foundation/cluster"
+	"github.com/mudler/LocalAI/tests/studiobot"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -53,8 +56,14 @@ const (
 	ordersTool = "addon__" + addonID + "__orders"
 	markTool   = "addon__" + addonID + "__mark"
 	watchTool  = "addon__" + addonID + "__watch"
+	attachTool = "addon__" + addonID + "__attach"
 	hmacSecret = "delegated-flow-secret"
+	botToken   = "7001:files"
+	outside    = "path is outside the folder of this chat"
 )
+
+// chatWorkFolder is the work folder of a run, as the note of its chat names it.
+var chatWorkFolder = regexp.MustCompile(`/workspace/home/Chats/[^"\\\n]+/work/`)
 
 // scriptedModel asks for the add-on's read tool, then for its action, then
 // says what the tools answered. It records the tools it was offered.
@@ -62,6 +71,10 @@ type scriptedModel struct {
 	mu      sync.Mutex
 	offered []string
 	answers []string
+	// files makes the model hand files to the add-on; folder is the chat's
+	// work folder that it was told.
+	files  bool
+	folder string
 }
 
 func (m *scriptedModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +115,30 @@ func (m *scriptedModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		finish = "tool_calls"
 	}
 	// Only a turn of the run has the tools; a title or a summary has none.
-	if watch && slices.Contains(offered, watchTool) {
+	m.mu.Lock()
+	handFiles := m.files
+	m.mu.Unlock()
+	if handFiles && slices.Contains(offered, attachTool) {
+		m.mu.Lock()
+		m.offered, m.answers = offered, answers
+		if f := chatWorkFolder.FindString(string(raw)); f != "" && m.folder == "" {
+			m.folder = f
+		}
+		folder := m.folder
+		m.mu.Unlock()
+		args := func(v map[string]string) string { b, _ := json.Marshal(v); return string(b) }
+		// A file of the chat, then one of the home of the person.
+		switch len(answers) {
+		case 0:
+			call("write_file", args(map[string]string{"path": folder + "report.txt", "content": "the report of the day"}))
+		case 1:
+			call(attachTool, args(map[string]string{"path": folder + "report.txt"}))
+		case 2:
+			call("write_file", args(map[string]string{"path": "/workspace/home/private.txt", "content": "keep this"}))
+		case 3:
+			call(attachTool, args(map[string]string{"path": "/workspace/home/private.txt"}))
+		}
+	} else if watch && slices.Contains(offered, watchTool) {
 		m.mu.Lock()
 		m.offered, m.answers = offered, answers
 		m.mu.Unlock()
@@ -143,6 +179,70 @@ func (m *scriptedModel) seen() (offered, answers []string) {
 	return slices.Clone(m.offered), slices.Clone(m.answers)
 }
 
+// botUpload is one file the bot sent.
+type botUpload struct {
+	Chat, Name string
+	Data       []byte
+}
+
+// fakeBot is the platform side of the person's connection: the Bot API that the
+// real Telegram runtime talks to. Nothing leaves the machine.
+type fakeBot struct {
+	srv *httptest.Server
+
+	mu    sync.Mutex
+	texts []string
+	files []botUpload
+}
+
+func newFakeBot() *fakeBot {
+	b := &fakeBot{}
+	b.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+		w.Header().Set("Content-Type", "application/json")
+		answer := `{"ok":true,"result":true}`
+		switch method {
+		case "getMe":
+			answer = `{"ok":true,"result":{"id":777,"username":"helper_bot"}}`
+		case "getUpdates":
+			time.Sleep(50 * time.Millisecond)
+			answer = `{"ok":true,"result":[]}`
+		case "sendMessage":
+			var body struct {
+				Text string `json:"text"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			b.mu.Lock()
+			b.texts = append(b.texts, body.Text)
+			b.mu.Unlock()
+			answer = `{"ok":true,"result":{"message_id":1}}`
+		case "sendDocument", "sendPhoto":
+			if r.ParseMultipartForm(1<<20) == nil {
+				for _, headers := range r.MultipartForm.File {
+					f, err := headers[0].Open()
+					if err != nil {
+						continue
+					}
+					data, _ := io.ReadAll(f)
+					_ = f.Close()
+					b.mu.Lock()
+					b.files = append(b.files, botUpload{Chat: r.FormValue("chat_id"), Name: headers[0].Filename, Data: data})
+					b.mu.Unlock()
+				}
+			}
+			answer = `{"ok":true,"result":{"message_id":2}}`
+		}
+		_, _ = io.WriteString(w, answer)
+	}))
+	return b
+}
+
+func (b *fakeBot) sent() ([]string, []botUpload) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.texts), slices.Clone(b.files)
+}
+
 // ownerCarrier is the smallest real transport identity of an add-on owner.
 func ownerCarrier() *gateway.CarrierConfig {
 	GinkgoHelper()
@@ -176,6 +276,8 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 		app     *application.Application
 		web     http.Handler
 		model   *scriptedModel
+		bot     *fakeBot
+		root    string
 		session string
 		actor   contract.Actor
 		seq     int
@@ -200,6 +302,17 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 		out := map[string]any{}
 		_ = json.Unmarshal(w.Body.Bytes(), &out)
 		return w.Code, out
+	}
+	// download is what the browser of the person saves of an artifact.
+	download := func(id string) (int, []byte) {
+		r := httptest.NewRequest(http.MethodGet, "/api/addons/artifacts/"+id+"/download", nil)
+		r.AddCookie(&http.Cookie{Name: "session", Value: session})
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		r.Header.Set("Sec-Fetch-Mode", "cors")
+		r.Header.Set("Sec-Fetch-Dest", "empty")
+		w := httptest.NewRecorder()
+		web.ServeHTTP(w, r)
+		return w.Code, w.Body.Bytes()
 	}
 	// use is a live request of the person to the add-on's own page tools.
 	use := func(args map[string]any) status {
@@ -232,6 +345,12 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 
 	BeforeAll(func() {
 		dir := GinkgoT().TempDir()
+		root = filepath.Join(dir, "addons")
+		// The connection of the person is the real Telegram runtime over a
+		// Bot API of this process.
+		bot = newFakeBot()
+		DeferCleanup(bot.srv.Close)
+		DeferCleanup(application.UseConnectorTransportForTests(studiobot.NewBotTransport(&transport.API{BaseURL: bot.srv.URL, Client: bot.srv.Client()})))
 		// Package directories are read-only; restore permissions before removal.
 		DeferCleanup(func() {
 			_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -267,10 +386,10 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 			config.WithContext(ctx), config.WithSystemState(state), config.WithDataPath(dir),
 			config.WithDynamicConfigDir(filepath.Join(dir, "config")),
 			config.WithAuthEnabled(true), config.WithAuthDatabaseURL(filepath.Join(dir, "auth.db")), config.WithAuthAPIKeyHMACSecret(hmacSecret),
-			config.WithAddonHostOps(map[string][]string{addonID: {"delegation.", "connector.", "model.", "agent.", "conversation.", "tool."}}),
+			config.WithAddonHostOps(map[string][]string{addonID: {"delegation.", "connector.", "model.", "agent.", "conversation.", "tool.", contract.WorkspaceExportChatOp}}),
 			config.WithAddons(config.AddonConfig{
 				Enabled: true, InstanceID: "owner", OwnerID: "owner", OwnerAddress: "https://owner.example", StorageID: "local",
-				Root: filepath.Join(dir, "addons"), ListenAddress: "127.0.0.1:0", Transport: ownerCarrier(),
+				Root: root, ListenAddress: "127.0.0.1:0", Transport: ownerCarrier(),
 				Host: contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, FeatureLevel: contract.HostFeatureLevel, OS: goruntime.GOOS, Arch: goruntime.GOARCH},
 			}),
 		)
@@ -452,5 +571,72 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 		Expect(line["text"]).To(Equal("Order A-2 has shipped."))
 		Expect(line["addon"]).To(HaveKeyWithValue("id", addonID))
 		Expect(line["addon"]).To(HaveKeyWithValue("open", true))
+	})
+
+	It("hands a file of the run's chat to the add-on, which sends it and shows it", func() {
+		courier := agent("Courier", "act.addons", "act.files", "act.spend")
+		code, out := send(http.MethodPost, "/api/chats/connectors", map[string]any{
+			"kind": "telegram", "name": "Phone", "token": botToken, "agent_id": courier, "enabled": true, "reply_mode": "off", "allow": []string{"11"},
+		})
+		Expect(code).To(BeNumerically("<", 300), "%v", out)
+		phone := out["id"].(string)
+		code, out = send(http.MethodPut, "/api/chats/connectors/"+phone+"/notify", map[string]any{"chat": "11"})
+		Expect(code).To(Equal(200), "%v", out)
+		code, out = send(http.MethodPut, "/api/addons/"+addonID+"/delegation", map[string]any{"binding": phone, "delegatedAgents": []any{
+			choice(courier, attachTool, "write_file"),
+		}, "showToolNames": true})
+		Expect(code).To(Equal(200), "%v", out)
+		use(map[string]any{"tool": "link"})
+		model.mu.Lock()
+		model.files = true
+		model.mu.Unlock()
+
+		s, offered, answers := run(courier)
+		Expect(s.Refusals).To(BeEmpty())
+		Expect(s.Run.Status).To(Equal(contract.AgentRunDone), "%+v", s.Run)
+		Expect(offered).To(ContainElements(attachTool, "write_file"))
+		Expect(answers).To(HaveLen(4), "%q", answers)
+
+		By("a file of the chat folder: the add-on has the bytes")
+		Expect(answers[1]).To(ContainSubstring(`report.txt`), "%q", answers)
+		Expect(answers[1]).NotTo(ContainSubstring("refused"), "%q", answers)
+		var kept []string
+		Expect(filepath.WalkDir(filepath.Join(root, "data", addonID), func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				kept = append(kept, p)
+			}
+			return err
+		})).To(Succeed())
+		Expect(kept).To(HaveLen(1), "only the file of the chat")
+		Expect(os.ReadFile(kept[0])).To(Equal([]byte("the report of the day")))
+
+		By("and the notification carries them")
+		Eventually(func() []botUpload { _, files := bot.sent(); return files }, 20*time.Second, 100*time.Millisecond).Should(Equal([]botUpload{
+			{Chat: "11", Name: "report.txt", Data: []byte("the report of the day")},
+		}))
+
+		By("a file of the home: refused, and nothing is sent")
+		Expect(answers[3]).To(ContainSubstring(outside), "%q", answers)
+		Consistently(func() int { _, files := bot.sent(); return len(files) }, time.Second, 100*time.Millisecond).Should(Equal(1))
+		texts, _ := bot.sent()
+		Expect(texts).To(HaveLen(1), "one message, of the first file: %q", texts)
+		Expect(strings.Join(texts, " ")).NotTo(ContainSubstring("private"))
+
+		By("the person downloads the file that the page reads")
+		code, out = send(http.MethodPost, "/api/addons/dispatch", map[string]any{
+			"operationId": "op-file-1", "addonId": addonID, "generation": 1, "action": "read",
+			"arguments": map[string]any{"tool": "file", "name": "report.txt"},
+		})
+		Expect(code).To(Equal(200), "%v", out)
+		outputs, _ := out["outputs"].([]any)
+		Expect(outputs).To(HaveLen(1), "%v", out)
+		id := outputs[0].(map[string]any)["handle"].(string)
+		Eventually(func() any {
+			_, info := send(http.MethodGet, "/api/addons/artifacts/"+id, nil)
+			return info["state"]
+		}, 20*time.Second, 100*time.Millisecond).Should(Equal("complete"))
+		code, body := download(id)
+		Expect(code).To(Equal(200), "%s", body)
+		Expect(body).To(Equal([]byte("the report of the day")))
 	})
 })

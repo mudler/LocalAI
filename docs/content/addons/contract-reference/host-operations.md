@@ -943,7 +943,9 @@ gives `delegable`, the delegated operations that the manifest asks for, and
 `delegationSetup`, its `capabilities.delegation` as declared.
 
 The reference add-on `addons/internal/hostopsdemo` uses all ten operations
-and declares a read tool and an action for the agent runs, and
+and declares a read tool and an action for the agent runs. Its action `attach`
+takes a file of the calling chat and sends it with a message, and its read
+`file` returns that file to the page of the same person.
 `tests/addons/delegatedflow` runs it end to end.
 
 ### System operations

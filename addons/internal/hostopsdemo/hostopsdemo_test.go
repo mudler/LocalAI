@@ -4,7 +4,9 @@ package hostopsdemo_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -35,6 +37,11 @@ type fakeHost struct {
 	post     contract.ConversationPostRequest
 	call     contract.ToolCallRequest
 	told     []contract.InboxPostRequest
+	// data is the data directory of the add-on, where an export lands.
+	data     string
+	export   contract.ChatExportRequest
+	outside  bool
+	notified int
 }
 
 func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
@@ -50,6 +57,16 @@ func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
 	}
 	var res any
 	switch op {
+	case contract.WorkspaceExportChatOp:
+		b, _ := json.Marshal(args)
+		_ = json.Unmarshal(b, &h.export)
+		if h.outside {
+			return &contract.HostError{Code: contract.HostBadRequest, Message: "path is outside the folder of this chat; copy the file there first"}
+		}
+		to := filepath.Join(h.data, h.export.To)
+		Expect(os.MkdirAll(filepath.Dir(to), 0o700)).To(Succeed())
+		Expect(os.WriteFile(to, []byte("the bytes"), 0o600)).To(Succeed())
+		res = contract.ChatExportResult{Name: filepath.Base(h.export.Path), Size: 9, Version: 1}
 	case contract.ConversationGetOp:
 		res = contract.ConversationView{Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Conversation: "cnv_aaaaaaaaaaaaaaaaaaaa"}
 		if h.noHandle != "" {
@@ -83,7 +100,7 @@ func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
 		if !h.older {
 			on = new(true)
 		}
-		v := contract.DelegationView{ToolCalls: on, Conversations: on, Inbox: on, Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Binding: &contract.DelegationBinding{Kind: "chatapp", Name: "Phone"}, Model: "m1", Agents: h.agents}
+		v := contract.DelegationView{ChatExport: on, MessageFiles: on, ToolCalls: on, Conversations: on, Inbox: on, Delegation: "dlg_aaaaaaaaaaaaaaaaaaaa", Binding: &contract.DelegationBinding{Kind: "chatapp", Name: "Phone"}, Model: "m1", Agents: h.agents}
 		if h.purposes {
 			v.Connections = []contract.DelegationConnection{{Kind: "chatapp", Name: "Phone", Purposes: []string{"questions"}}}
 		}
@@ -91,6 +108,7 @@ func (h *fakeHost) Do(_ context.Context, opID, op string, args, out any) error {
 	case contract.ConnectorNotifyOp:
 		b, _ := json.Marshal(args)
 		_ = json.Unmarshal(b, &h.notify)
+		h.notified++
 		if err := h.notify.Validate(); err != nil {
 			return &contract.HostError{Code: contract.HostBadRequest, Message: err.Error()}
 		}
@@ -318,6 +336,72 @@ var _ = Describe("the reference add-on of the delegated host operations", func()
 		Expect(read(r, "status", nil)["marked"]).To(Equal([]any{"A-1"}))
 		_, err = r.Act(context.Background(), contract.Envelope{Request: contract.Request{Arguments: json.RawMessage(`{"tool":"orders","order":"A-1"}`)}})
 		Expect(err).To(HaveOccurred())
+	})
+
+	// attach and fileOf are the calls of one person.
+	attach := func(r *hostopsdemo.Runtime, user, path string) map[string]any {
+		GinkgoHelper()
+		raw, _ := json.Marshal(map[string]any{"tool": "attach", "path": path})
+		res, err := r.Act(context.Background(), contract.Envelope{
+			Request:   contract.Request{OperationID: "call-1", Arguments: raw},
+			Authority: contract.Authority{Actor: contract.Actor{UserID: user}},
+		})
+		Expect(err).NotTo(HaveOccurred())
+		var out map[string]any
+		Expect(json.Unmarshal(res.Payload, &out)).To(Succeed())
+		return out
+	}
+	fileOf := func(user, name string) contract.Envelope {
+		raw, _ := json.Marshal(map[string]any{"tool": "file", "name": name})
+		return contract.Envelope{
+			Request:   contract.Request{OperationID: "page-1", Arguments: raw},
+			Authority: contract.Authority{Actor: contract.Actor{UserID: user}},
+		}
+	}
+
+	It("takes a file of the chat, sends it, and gives it back to the same person only", func() {
+		h := &fakeHost{data: GinkgoT().TempDir()}
+		r := hostopsdemo.New(h).WithData(h.data)
+		out := attach(r, "u1", "/Chats/f/work/my report.txt")
+		Expect(out["name"]).To(Equal("my_report.txt"))
+		Expect(out["sent"]).To(Equal(true))
+		Expect(h.ops[contract.WorkspaceExportChatOp]).To(Equal("call-1"), "inside the call")
+		Expect(h.export.Path).To(Equal("/Chats/f/work/my report.txt"))
+		Expect(h.notify.Files).To(Equal([]contract.MessageFile{{From: h.export.To, Name: "my_report.txt"}}))
+
+		res, err := r.Read(context.Background(), fileOf("u1", "my_report.txt"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res.Outputs).To(HaveLen(1))
+		Expect(res.Outputs[0].Name).To(Equal("my_report.txt"))
+		Expect(res.Outputs[0].MediaType).To(Equal("text/plain"))
+		Expect(res.Outputs[0].Size).To(BeEquivalentTo(9))
+		body, err := r.OpenOutput(context.Background(), fileOf("u1", "my_report.txt"), res.Outputs[0].Handle)
+		Expect(err).NotTo(HaveOccurred())
+		defer func() { _ = body.Close() }()
+		Expect(io.ReadAll(body)).To(Equal([]byte("the bytes")))
+
+		for _, e := range []contract.Envelope{fileOf("u2", "my_report.txt"), fileOf("u1", "../my_report.txt"), fileOf("u1", "other.txt")} {
+			_, err = r.Read(context.Background(), e)
+			Expect(err).To(HaveOccurred())
+			_, err = r.OpenOutput(context.Background(), e, res.Outputs[0].Handle)
+			Expect(err).To(HaveOccurred())
+		}
+		_, err = r.OpenOutput(context.Background(), fileOf("u1", "my_report.txt"), "f0000")
+		Expect(err).To(HaveOccurred())
+	})
+
+	It("gives the host's refusal of a file to the model and sends nothing", func() {
+		h := &fakeHost{data: GinkgoT().TempDir(), outside: true}
+		out := attach(hostopsdemo.New(h).WithData(h.data), "u1", "/workspace/home/private.txt")
+		Expect(out["refused"]).To(ContainSubstring("outside the folder of this chat"))
+		Expect(h.notified).To(BeZero())
+	})
+
+	It("takes no file on a host that cannot hand one over", func() {
+		h := &fakeHost{older: true}
+		out := attach(hostopsdemo.New(h), "u1", "/Chats/f/work/a.txt")
+		Expect(out["refused"]).NotTo(BeEmpty())
+		Expect(h.calls).To(Equal([]string{contract.DelegationGetOp}))
 	})
 
 	It("ships a manifest the host accepts", func() {
