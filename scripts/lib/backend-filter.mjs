@@ -207,10 +207,11 @@ const DARWIN_BESPOKE_BUILDERS = new Set([
 const isDarwinGenericGo = item =>
   !!item.lang && !DARWIN_BESPOKE_BUILDERS.has(item.backend);
 
-// backend_build_windows.yml builds every Windows entry through
-// `make backends/llama-cpp-windows` -> scripts/build/llama-cpp-windows.sh; there
-// is no generic Go builder for Windows yet. Keep this set in sync with that
-// workflow.
+// backend_build_windows.yml builds llama-cpp through
+// `make backends/llama-cpp-windows` -> scripts/build/llama-cpp-windows.sh; every
+// other Windows entry is a pure-Go backend built by
+// scripts/build/golang-windows.sh (the backend's own run.ps1 is its launcher).
+// Keep this set, and the backends that workflow accepts, in sync.
 const WINDOWS_BESPOKE_BUILDERS = new Set(["llama-cpp"]);
 const isWindowsGenericGo = item =>
   !!item.lang && !WINDOWS_BESPOKE_BUILDERS.has(item.backend);
@@ -429,16 +430,14 @@ export const SHARED_BUILD_INPUTS = [
     // is for scripts/build/golang-darwin.sh.
     //
     // Windows: llama-cpp's launcher is the run.ps1 script (no Go, no compile)
-    // and local-ai.exe is rebuilt from the current checkout in the workflow
-    // itself, so a pkg/ change never invalidates a published Windows backend
-    // image. A future generic Go Windows builder would switch this to
-    // isWindowsGenericGo.
+    // so a pkg/ change never invalidates its image. The pure-Go entries
+    // (localai-proxy) compile pkg/ into their .exe, hence isWindowsGenericGo.
     matches: file =>
       GO_BACKEND_PKG_PREFIXES.some(prefix => file.startsWith(prefix)) &&
       !file.endsWith("_test.go"),
     linux: isLinuxGo,
     darwin: isDarwinGenericGo,
-    windows: never,
+    windows: isWindowsGenericGo,
   },
   {
     // The reusable build workflows own build-args, packaging and push for
@@ -536,6 +535,12 @@ export const SHARED_BUILD_INPUTS = [
     windows: item => item.backend === "llama-cpp",
   },
   {
+    matches: file => file === "scripts/build/golang-windows.sh",
+    linux: never,
+    darwin: never,
+    windows: isWindowsGenericGo,
+  },
+  {
     // Catch-all, deliberately last and deliberately broad: anything else under
     // scripts/build/ is an unclassified image-packaging input. Rebuild
     // everything until someone narrows it with a rule above. Erring toward an
@@ -582,7 +587,7 @@ export const BACKEND_MATRIX_FILE = ".github/backend-matrix.yml";
 
 // Identity of a matrix entry across revisions. tag-suffix names the image;
 // per-arch legs of the same image are distinguished by platform-tag. Verified
-// unique across all 432 Linux, 57 Darwin and 1 Windows entries.
+// unique across all 432 Linux, 57 Darwin and 2 Windows entries.
 export function matrixEntryKey(item) {
   return JSON.stringify([item["tag-suffix"] || "", item["platform-tag"] || ""]);
 }

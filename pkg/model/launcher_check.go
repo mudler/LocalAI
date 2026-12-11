@@ -22,5 +22,5 @@ func checkWindowsDirectLaunch(path string) error {
 	if ext == "" || windowsDirectLaunchExtensions[ext] {
 		return nil
 	}
-	return fmt.Errorf("the backend in %s has no Windows launcher (run.ps1) and %s is not a Windows executable: this backend has no Windows build. On Windows only the llama-cpp backend is available", filepath.Dir(path), filepath.Base(path))
+	return fmt.Errorf("the backend in %s has no Windows launcher (run.ps1) and %s is not a Windows executable: this backend has no Windows build. On Windows only the llama-cpp and localai-proxy backends are available", filepath.Dir(path), filepath.Base(path))
 }

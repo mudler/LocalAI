@@ -106,6 +106,7 @@ jobs:
             mingw-w64-ucrt-x86_64-vulkan-headers
             mingw-w64-ucrt-x86_64-vulkan-loader
             mingw-w64-ucrt-x86_64-spirv-headers
+            mingw-w64-ucrt-x86_64-protobuf
             mingw-w64-x86_64-shaderc
 
       # Run steps that need bash/msys2 tools (make, ccache, grep) declare
@@ -145,13 +146,14 @@ jobs:
           restore-keys: |
             ccache-llama-windows-amd64-${{ steps.llama-version.outputs.version }}-
 
-      # Only llama-cpp has a windows build path today - the matrix's
-      # includeWindows section lists exactly this backend. Fail loudly rather
-      # than upload an empty tar if a future entry dispatches here without a
-      # build step of its own. Keep in sync with WINDOWS_BESPOKE_BUILDERS in
-      # scripts/lib/backend-filter.mjs.
+      # Two windows build paths exist: llama-cpp (CMake, bespoke make target)
+      # and the pure-Go backends (localai-proxy) (CGO_ENABLED=0,
+      # scripts/build/golang-windows.sh). Fail loudly rather than upload an
+      # empty tar if an entry dispatches here without a build step of its own.
+      # Keep in sync with WINDOWS_BESPOKE_BUILDERS in
+      # scripts/lib/backend-filter.mjs and with the includeWindows matrix.
       - name: Check backend is supported
-        if: inputs.backend != 'llama-cpp'
+        if: inputs.backend != 'llama-cpp' && inputs.backend != 'localai-proxy'
         run: |
           echo "::error::no windows build path for backend '${{ inputs.backend }}'"
           exit 1
@@ -162,7 +164,7 @@ jobs:
       # `go` is reachable, and hand it to the script to prepend.
       - name: Resolve Go toolchain path
         id: go-toolchain
-        if: inputs.backend == 'llama-cpp'
+        if: inputs.backend == 'llama-cpp' || inputs.backend == 'localai-proxy'
         shell: bash
         run: echo "root=$(go env GOROOT)" >> "$GITHUB_OUTPUT"
 
@@ -196,6 +198,18 @@ jobs:
         run: |
           export PATH="$PATH:$(cygpath -u "$GO_TOOLCHAIN_ROOT")/bin"
           make backends/llama-cpp-windows-all
+
+      # Pure-Go backends: no CMake, no React UI dist (the script stubs it).
+      # Same PATH handling as the llama-cpp step above for the Go toolchain.
+      - name: Build ${{ inputs.backend }} (pure Go)
+        if: inputs.backend == 'localai-proxy'
+        shell: msys2 {0}
+        env:
+          GO_TOOLCHAIN_ROOT: ${{ steps.go-toolchain.outputs.root }}
+          BACKEND: ${{ inputs.backend }}
+        run: |
+          export PATH="$PATH:$(cygpath -u "$GO_TOOLCHAIN_ROOT")/bin"
+          bash scripts/build/golang-windows.sh
 
       - name: ccache stats
         if: inputs.backend == 'llama-cpp'

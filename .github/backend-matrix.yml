@@ -27,8 +27,10 @@
 # branch for C/C++ backends, and the inferBackendPathDarwin case in
 # scripts/lib/backend-filter.mjs so the path filter actually builds it).
 #
-# Windows builds are bespoke for now: every entry builds via a per-backend make
-# target + MSYS2 build script (see scripts/build/llama-cpp-windows.sh), the
+# Windows builds: llama-cpp builds via a bespoke make target + MSYS2 build script
+# (see scripts/build/llama-cpp-windows.sh); pure-Go backends (CGO_ENABLED=0, e.g.
+# localai-proxy) build via scripts/build/golang-windows.sh and need only a
+# run.ps1 launcher next to run.sh. Every entry also needs the
 # index.yaml `windows:` capability + `windows-<backend>` image entries, a
 # run-windows launcher next to run.sh, and the inferBackendPathWindows case in
 # scripts/lib/backend-filter.mjs.
@@ -7166,4 +7168,7 @@ includeDarwin:
 includeWindows:
   - backend: "llama-cpp"
     tag-suffix: "-windows-amd64-llama-cpp"
+    lang: "go"
+  - backend: "localai-proxy"
+    tag-suffix: "-windows-amd64-localai-proxy"
     lang: "go"
