@@ -44272,6 +44272,10 @@ paths:
         in: formData
         name: steps
         type: integer
+      - description: Output size as WIDTHxHEIGHT (default 512x512)
+        in: formData
+        name: size
+        type: string
       - description: Original image file
         in: formData
         name: image

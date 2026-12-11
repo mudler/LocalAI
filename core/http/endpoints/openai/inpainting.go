@@ -45,6 +45,7 @@ func enableParametersWithMask(existing, maskPath string) string {
 // @Param        model   formData  string  true   "Model identifier"
 // @Param        prompt  formData  string  true   "Text prompt guiding the generation"
 // @Param        steps   formData  int     false  "Number of inference steps (default 25)"
+// @Param        size    formData  string  false  "Output size as WIDTHxHEIGHT (default 512x512)"
 // @Param        image   formData  file    true   "Original image file"
 // @Param        mask    formData  file    true   "Mask image file (white = area to inpaint)"
 // @Success      200 {object} schema.OpenAIResponse
@@ -69,6 +70,13 @@ func InpaintingEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			if v, err := strconv.Atoi(stepsStr); err == nil {
 				steps = v
 			}
+		}
+
+		// An explicit but invalid size is an error, so a caller does not
+		// silently get 512x512.
+		width, height, ok := parseImageSize(c.FormValue("size"))
+		if !ok {
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'size', expected WIDTHxHEIGHT")
 		}
 
 		// Get uploaded files
@@ -186,10 +194,6 @@ func InpaintingEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		if err := os.Rename(outTmp.Name(), dst); err != nil {
 			return err
 		}
-
-		// Determine width/height default
-		width := 512
-		height := 512
 
 		// Call backend image generation via indirection so tests can stub it.
 		// The source is the plain image file: the backends load src as an

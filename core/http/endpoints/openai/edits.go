@@ -27,6 +27,27 @@ import (
 	model "github.com/mudler/LocalAI/pkg/model"
 )
 
+// parseImageSize reads a WIDTHxHEIGHT form value for the image routes that
+// take an upload. Empty and "auto" (what OpenAI clients send to leave the size
+// to the server) mean 512x512. Both sides must be positive and fit the int32
+// of the backend request, which would otherwise wrap them.
+func parseImageSize(raw string) (width, height int, ok bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "auto" {
+		return 512, 512, true
+	}
+	parts := strings.Split(raw, "x")
+	if len(parts) != 2 {
+		return 0, 0, false
+	}
+	w, werr := strconv.Atoi(parts[0])
+	h, herr := strconv.Atoi(parts[1])
+	if werr != nil || herr != nil || w <= 0 || h <= 0 || w > math.MaxInt32 || h > math.MaxInt32 {
+		return 0, 0, false
+	}
+	return w, h, true
+}
+
 func saveMultipartFileToTempPNG(dir, prefix string, fh *multipart.FileHeader) (string, error) {
 	src, err := fh.Open()
 	if err != nil {
@@ -96,24 +117,8 @@ func ImageEditsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			return echo.ErrBadRequest
 		}
 
-		sizeStr := strings.TrimSpace(c.FormValue("size"))
-		// OpenAI clients send "auto" to leave the size to the server.
-		if sizeStr == "" || sizeStr == "auto" {
-			sizeStr = "512x512"
-		}
-		sizeParts := strings.Split(sizeStr, "x")
-		if len(sizeParts) != 2 {
-			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'size'")
-		}
-		width, err := strconv.Atoi(sizeParts[0])
-		if err != nil || width <= 0 {
-			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'size'")
-		}
-		height, err := strconv.Atoi(sizeParts[1])
-		if err != nil || height <= 0 {
-			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'size'")
-		}
-		if width > math.MaxInt32 || height > math.MaxInt32 {
+		width, height, ok := parseImageSize(c.FormValue("size"))
+		if !ok {
 			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'size'")
 		}
 

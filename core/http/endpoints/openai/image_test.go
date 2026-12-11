@@ -2,7 +2,14 @@ package openai
 
 import (
 	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
 	"os"
+
+	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/http/middleware"
+	"github.com/mudler/LocalAI/core/schema"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -51,5 +58,40 @@ var _ = Describe("processImageFile", func() {
 	It("should return empty string for invalid base64", func() {
 		outPath := processImageFile("not-valid-base64!!!", tmpDir)
 		Expect(outPath).To(BeEmpty(), "should return empty string for invalid base64")
+	})
+})
+
+var _ = Describe("ImageEndpoint size handling", func() {
+	// An empty PromptStrings leaves the generation loop empty, so these cases
+	// exercise the shared size parser without loading a backend.
+	newContext := func(size string) (echo.Context, *httptest.ResponseRecorder) {
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodPost, "/v1/images/generations", nil)
+		rec := httptest.NewRecorder()
+		c := e.NewContext(req, rec)
+		input := &schema.OpenAIRequest{Size: size}
+		input.Model = "m"
+		c.Set(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST, input)
+		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{})
+		return c, rec
+	}
+
+	It("accepts an empty, auto or valid explicit size", func() {
+		for _, size := range []string{"", "auto", " 768x512 "} {
+			c, rec := newContext(size)
+			Expect(ImageEndpoint(nil, nil, config.NewApplicationConfig())(c)).To(Succeed(), size)
+			Expect(rec.Code).To(Equal(http.StatusOK), size)
+		}
+	})
+
+	It("rejects a malformed, non-positive or oversized size with 400", func() {
+		for _, size := range []string{"abc", "10x", "512x512x3", "0x100", "100x0", "2147483648x512"} {
+			c, _ := newContext(size)
+			err := ImageEndpoint(nil, nil, config.NewApplicationConfig())(c)
+			Expect(err).To(HaveOccurred(), size)
+			httpErr, ok := err.(*echo.HTTPError)
+			Expect(ok).To(BeTrue(), size)
+			Expect(httpErr.Code).To(Equal(http.StatusBadRequest), size)
+		}
 	})
 })
