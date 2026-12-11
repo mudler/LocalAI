@@ -199,7 +199,10 @@
       "waiting": "승인 대기",
       "waitingUnit": "가입 요청",
       "admins": "관리자",
-      "adminsUnit": "전체 {{count}}명 중"
+      "adminsUnit": "전체 {{count}}명 중",
+      "limit": "사용자 한도",
+      "limitUnit": "최대 {{max}}명 중",
+      "limitReached": "사용자 한도에 도달했습니다. 자리가 날 때까지 새 계정은 거부됩니다."
     },
     "filters": {
       "label": "사용자 필터",

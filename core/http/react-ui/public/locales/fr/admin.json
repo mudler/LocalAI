@@ -126,7 +126,10 @@
       "waiting": "En attente d'approbation",
       "waitingUnit": "inscriptions",
       "admins": "Administrateurs",
-      "adminsUnit": "sur {{count}}"
+      "adminsUnit": "sur {{count}}",
+      "limit": "Limite d'utilisateurs",
+      "limitUnit": "sur {{max}} utilisateurs",
+      "limitReached": "Limite d'utilisateurs atteinte. Les nouveaux comptes sont refusés tant qu'une place n'est pas libre."
     },
     "filters": {
       "label": "Filtrer les utilisateurs",

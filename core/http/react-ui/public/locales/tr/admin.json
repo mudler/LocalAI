@@ -126,7 +126,10 @@
       "waiting": "Onay bekleyen",
       "waitingUnit": "kayıt",
       "admins": "Yöneticiler",
-      "adminsUnit": "/ {{count}}"
+      "adminsUnit": "/ {{count}}",
+      "limit": "Kullanıcı sınırı",
+      "limitUnit": "/ {{max}} kullanıcı",
+      "limitReached": "Kullanıcı sınırına ulaşıldı. Bir yer boşalana kadar yeni hesaplar reddedilir."
     },
     "filters": {
       "label": "Kullanıcıları filtrele",

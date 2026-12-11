@@ -126,7 +126,10 @@
       "waiting": "Waiting approval",
       "waitingUnit": "sign-ups",
       "admins": "Admins",
-      "adminsUnit": "of {{count}}"
+      "adminsUnit": "of {{count}}",
+      "limit": "User limit",
+      "limitUnit": "of {{max}} users",
+      "limitReached": "User limit reached. New accounts are refused until a place is free."
     },
     "filters": {
       "label": "Filter users",

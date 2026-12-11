@@ -199,7 +199,10 @@
       "waiting": "Aguardando aprovação",
       "waitingUnit": "cadastros",
       "admins": "Admins",
-      "adminsUnit": "de {{count}}"
+      "adminsUnit": "de {{count}}",
+      "limit": "Limite de usuários",
+      "limitUnit": "de {{max}} usuários",
+      "limitReached": "Limite de usuários atingido. Novas contas são recusadas até haver uma vaga livre."
     },
     "filters": {
       "label": "Filtrar usuários",

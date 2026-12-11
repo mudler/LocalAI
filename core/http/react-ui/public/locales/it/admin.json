@@ -199,7 +199,10 @@
       "waiting": "In attesa di approvazione",
       "waitingUnit": "registrazioni",
       "admins": "Amministratori",
-      "adminsUnit": "su {{count}}"
+      "adminsUnit": "su {{count}}",
+      "limit": "Limite utenti",
+      "limitUnit": "su {{max}} utenti",
+      "limitReached": "Limite utenti raggiunto. I nuovi account vengono rifiutati finché non si libera un posto."
     },
     "filters": {
       "label": "Filtra utenti",

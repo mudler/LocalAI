@@ -199,7 +199,10 @@
       "waiting": "Wartet auf Freigabe",
       "waitingUnit": "Registrierungen",
       "admins": "Admins",
-      "adminsUnit": "von {{count}}"
+      "adminsUnit": "von {{count}}",
+      "limit": "Benutzerlimit",
+      "limitUnit": "von {{max}} Benutzern",
+      "limitReached": "Benutzerlimit erreicht. Neue Konten werden abgelehnt, bis ein Platz frei ist."
     },
     "filters": {
       "label": "Benutzer filtern",

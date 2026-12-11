@@ -126,7 +126,10 @@
       "waiting": "待审批",
       "waitingUnit": "注册",
       "admins": "管理员",
-      "adminsUnit": "共 {{count}} 位"
+      "adminsUnit": "共 {{count}} 位",
+      "limit": "用户上限",
+      "limitUnit": "共 {{max}} 位用户",
+      "limitReached": "已达到用户上限。在有空位之前，新账户将被拒绝。"
     },
     "filters": {
       "label": "筛选用户",

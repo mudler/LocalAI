@@ -1367,6 +1367,7 @@ export const usageApi = {
 // Admin Users API
 export const adminUsersApi = {
   list: () => fetchJSON('/api/auth/admin/users'),
+  getLimit: () => fetchJSON('/api/auth/user-limit'),
   setRole: (id, role) => fetchJSON(`/api/auth/admin/users/${encodeURIComponent(id)}/role`, {
     method: 'PUT', body: JSON.stringify({ role }), headers: { 'Content-Type': 'application/json' },
   }),

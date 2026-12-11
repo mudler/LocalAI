@@ -199,7 +199,10 @@
       "waiting": "Menunggu persetujuan",
       "waitingUnit": "pendaftaran",
       "admins": "Admin",
-      "adminsUnit": "dari {{count}}"
+      "adminsUnit": "dari {{count}}",
+      "limit": "Batas pengguna",
+      "limitUnit": "dari {{max}} pengguna",
+      "limitReached": "Batas pengguna tercapai. Akun baru ditolak sampai ada tempat kosong."
     },
     "filters": {
       "label": "Saring pengguna",
