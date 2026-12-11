@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/remote"
+	coresandbox "github.com/mudler/LocalAI/core/services/studio/sandbox"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -126,6 +127,7 @@ var _ = Describe("Remote workspace store", func() {
 		// A layer with content still needs a request.
 		_, _, err = s.CommitUpper(context.Background(), view(s), actor, 5, workspace.FixtureSource{workspace.FixtureFile("proj/a", "x")}, workspace.UpperOptions{})
 		Expect(err).To(HaveOccurred(), "a layer with content was committed without a request")
+		Expect(errors.Is(err, coresandbox.ErrNoActor)).To(BeTrue(), "a caller must be able to tell it from a failure: %v", err)
 	})
 
 	It("sends an upper layer as an archive the host reads back", func() {
@@ -190,6 +192,37 @@ var _ = Describe("Remote workspace store", func() {
 		h.err = errors.New("host said no")
 		_, err := s.Materialize(ctxOf("op1"), view(s), filepath.Join(dir, "s", "lower"))
 		Expect(err).To(MatchError(ContainSubstring("host said no")))
+	})
+
+	It("is a DeltaStore: it asks the host for the changes of the view and for the paths", func() {
+		s, h, dir := newStore()
+		var ds workspace.DeltaStore = s
+		h.answers["workspace.changes"] = map[string]any{"scoped": true, "truncated": false, "changes": []map[string]any{
+			{"revision": 11, "paths": []string{"proj/a.txt"}}, {"revision": 12, "paths": []string{"docs", "proj/b"}}}}
+		d, err := ds.ViewDelta(ctxOf("op3"), view(s), 10, 50)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Rev()).To(BeEquivalentTo(12))
+		Expect(d.Paths()).To(Equal([]string{"docs", "proj/a.txt", "proj/b"}))
+		c := h.calls[0]
+		Expect(c.op).To(Equal("workspace.changes"))
+		Expect(c.args["since"]).To(BeEquivalentTo(10))
+		Expect(c.args["mounts"]).To(HaveLen(2))
+
+		h.answers["workspace.materialize"] = map[string]int64{"revision": 13}
+		rev, err := ds.MaterializePaths(ctxOf("op3"), view(s), filepath.Join(dir, "s1", "scratch"), []string{"proj/a.txt"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rev).To(BeEquivalentTo(13))
+		c = h.calls[1]
+		Expect(c.op).To(Equal("workspace.materialize"))
+		Expect(c.args["paths"]).To(Equal([]any{"proj/a.txt"}))
+		Expect(c.args["dir"]).To(Equal("s1/scratch"))
+	})
+
+	It("does not take the answer of a host that ignored the mounts for a scoped one", func() {
+		s, h, _ := newStore()
+		h.answers["workspace.changes"] = map[string]any{"changes": []map[string]any{{"revision": 11, "title": "a"}}}
+		_, err := workspace.DeltaStore(s).ViewDelta(ctxOf("op3"), view(s), 10, 50)
+		Expect(err).To(HaveOccurred(), "an older host answers without paths, so the caller must read the whole view")
 	})
 
 	It("lists the revisions the host reports in ChangesSince", func() {

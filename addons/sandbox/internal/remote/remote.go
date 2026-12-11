@@ -25,6 +25,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	coresandbox "github.com/mudler/LocalAI/core/services/studio/sandbox"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/runner"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
@@ -41,12 +42,24 @@ type Store struct {
 	n       atomic.Uint64
 }
 
-var _ workspace.Store = (*Store)(nil)
+var (
+	_ workspace.Store      = (*Store)(nil)
+	_ workspace.DeltaStore = (*Store)(nil)
+)
 
 // New returns a store. dataDir is the data directory of the add-on: every
 // directory a call names must be inside it.
 func New(eng Engine, dataDir string) *Store {
 	return &Store{eng: eng, dataDir: filepath.Clean(dataDir)}
+}
+
+// do is one round trip to the host. It is timed as a stage, so a call to the
+// host that hangs shows in the log while it hangs.
+func (s *Store) do(ctx context.Context, opID, op string, args, out any) error {
+	st := coresandbox.StartStage("host operation", nil, "op", op)
+	err := s.eng.Do(ctx, opID, op, args, out)
+	st.End(err)
+	return err
 }
 
 type opKey struct{}
@@ -60,7 +73,7 @@ func WithOperation(ctx context.Context, id string) context.Context {
 func operation(ctx context.Context) (string, error) {
 	id, _ := ctx.Value(opKey{}).(string)
 	if id == "" {
-		return "", errors.New("remote: no request is being served, so there is no user to act for")
+		return "", fmt.Errorf("remote: %w", coresandbox.ErrNoActor)
 	}
 	return id, nil
 }
@@ -137,7 +150,7 @@ func (s *Store) Materialize(ctx context.Context, v workspace.View, dir string) (
 	var got struct {
 		Revision int64 `json:"revision"`
 	}
-	if err := s.eng.Do(ctx, op, "workspace.materialize", map[string]any{"mounts": mountsOf(v), "dir": rel}, &got); err != nil {
+	if err := s.do(ctx, op, "workspace.materialize", map[string]any{"mounts": mountsOf(v), "dir": rel}, &got); err != nil {
 		return 0, err
 	}
 	return got.Revision, nil
@@ -195,7 +208,7 @@ func (s *Store) CommitUpper(ctx context.Context, v workspace.View, _ workspace.A
 			Kept   string `json:"kept"`
 		} `json:"conflicts"`
 	}
-	if err := s.eng.Do(ctx, op, "workspace.commit", args, &got); err != nil {
+	if err := s.do(ctx, op, "workspace.commit", args, &got); err != nil {
 		return workspace.ChangeSet{}, nil, err
 	}
 	var conflicts []workspace.Conflict
@@ -217,7 +230,7 @@ func (s *Store) ChangesSince(ctx context.Context, _ workspace.Actor, rev int64, 
 			Title    string `json:"title"`
 		} `json:"changes"`
 	}
-	if err := s.eng.Do(ctx, op, "workspace.changes", map[string]any{"since": rev, "limit": limit}, &got); err != nil {
+	if err := s.do(ctx, op, "workspace.changes", map[string]any{"since": rev, "limit": limit}, &got); err != nil {
 		return nil, err
 	}
 	out := make([]workspace.ChangeSet, 0, len(got.Changes))
@@ -225,6 +238,56 @@ func (s *Store) ChangesSince(ctx context.Context, _ workspace.Actor, rev int64, 
 		out = append(out, workspace.ChangeSet{Rev: c.Revision, Title: c.Title})
 	}
 	return out, nil
+}
+
+// ViewDelta asks the host which change sets after since touch the view, with
+// their paths. A host that does not know the scoped form answers with change
+// sets that have no paths; that is an error here, so the caller reads the whole
+// view, which is always right.
+func (s *Store) ViewDelta(ctx context.Context, v workspace.View, since int64, limit int) (workspace.Delta, error) {
+	op, err := operation(ctx)
+	if err != nil {
+		return workspace.Delta{}, err
+	}
+	var got struct {
+		Scoped    bool `json:"scoped"`
+		Truncated bool `json:"truncated"`
+		Changes   []struct {
+			Revision int64    `json:"revision"`
+			Paths    []string `json:"paths"`
+		} `json:"changes"`
+	}
+	if err := s.do(ctx, op, "workspace.changes", map[string]any{"since": since, "limit": limit, "mounts": mountsOf(v)}, &got); err != nil {
+		return workspace.Delta{}, err
+	}
+	if !got.Scoped {
+		return workspace.Delta{}, errors.New("remote: the host does not list changes by path")
+	}
+	d := workspace.Delta{Truncated: got.Truncated}
+	for _, c := range got.Changes {
+		d.Sets = append(d.Sets, workspace.DeltaSet{Rev: c.Revision, Paths: c.Paths})
+	}
+	return d, nil
+}
+
+// MaterializePaths asks the host to build only the given paths of the view in
+// dir.
+func (s *Store) MaterializePaths(ctx context.Context, v workspace.View, dir string, paths []string) (int64, error) {
+	op, err := operation(ctx)
+	if err != nil {
+		return 0, err
+	}
+	rel, err := s.rel(dir)
+	if err != nil {
+		return 0, err
+	}
+	var got struct {
+		Revision int64 `json:"revision"`
+	}
+	if err := s.do(ctx, op, "workspace.materialize", map[string]any{"mounts": mountsOf(v), "dir": rel, "paths": paths}, &got); err != nil {
+		return 0, err
+	}
+	return got.Revision, nil
 }
 
 // writeArchive writes the layer in the form workspace.ArchiveSource reads: a
