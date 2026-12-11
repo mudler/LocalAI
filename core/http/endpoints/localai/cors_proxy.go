@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -26,6 +27,13 @@ import (
 // same IP is reused for the connection (DNS-rebinding mitigation).
 func CORSProxyEndpoint(appConfig *config.ApplicationConfig) echo.HandlerFunc {
 	return func(c echo.Context) error {
+		// Only script-initiated requests (fetch, XHR, EventSource) are served;
+		// those send Sec-Fetch-Dest "empty". Browsers that send no
+		// Sec-Fetch-Dest are left alone, same as the web session check.
+		if dest := c.Request().Header.Get("Sec-Fetch-Dest"); dest != "" && dest != "empty" {
+			return c.JSON(http.StatusForbidden, map[string]string{"error": "the proxy only serves fetch requests"})
+		}
+
 		targetURL := c.QueryParam("url")
 		if targetURL == "" {
 			return c.JSON(http.StatusBadRequest, map[string]string{"error": "missing 'url' query parameter"})
@@ -117,17 +125,7 @@ func CORSProxyEndpoint(appConfig *config.ApplicationConfig) echo.HandlerFunc {
 		}
 		defer resp.Body.Close()
 
-		// Copy response headers
-		for key, values := range resp.Header {
-			lower := strings.ToLower(key)
-			// Skip CORS headers — we'll set our own
-			if strings.HasPrefix(lower, "access-control-") {
-				continue
-			}
-			for _, v := range values {
-				c.Response().Header().Add(key, v)
-			}
-		}
+		copyProxyResponseHeaders(c.Response().Header(), resp.Header)
 
 		// Set CORS headers to allow browser access
 		c.Response().Header().Set("Access-Control-Allow-Origin", "*")
@@ -142,6 +140,42 @@ func CORSProxyEndpoint(appConfig *config.ApplicationConfig) echo.HandlerFunc {
 		_, err = io.Copy(c.Response().Writer, io.LimitReader(resp.Body, maxProxyResponseSize))
 		return err
 	}
+}
+
+// proxyRelayedTypes lists the media types relayed unchanged; MCP traffic is
+// JSON or server-sent events. Anything else is sent as application/octet-stream.
+var proxyRelayedTypes = map[string]bool{
+	"application/json":  true,
+	"text/event-stream": true,
+	"text/plain":        true,
+}
+
+// copyProxyResponseHeaders copies upstream headers to dst, then pins the
+// headers that control how a browser treats the body.
+func copyProxyResponseHeaders(dst, src http.Header) {
+	for key, values := range src {
+		lower := strings.ToLower(key)
+		// Skip CORS headers (we set our own) and the headers pinned below.
+		if strings.HasPrefix(lower, "access-control-") ||
+			lower == "content-type" || lower == "content-disposition" ||
+			lower == "content-security-policy" || lower == "x-content-type-options" {
+			continue
+		}
+		for _, v := range values {
+			dst.Add(key, v)
+		}
+	}
+
+	contentType := src.Get("Content-Type")
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err == nil && proxyRelayedTypes[strings.ToLower(mediaType)] {
+		dst.Set("Content-Type", contentType)
+	} else {
+		dst.Set("Content-Type", "application/octet-stream")
+	}
+	dst.Set("Content-Disposition", "attachment")
+	dst.Set("Content-Security-Policy", "sandbox")
+	dst.Set("X-Content-Type-Options", "nosniff")
 }
 
 // CORSProxyOptionsEndpoint handles CORS preflight requests for the proxy.
