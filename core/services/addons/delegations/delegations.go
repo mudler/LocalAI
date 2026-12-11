@@ -75,6 +75,12 @@ type MoreAgents struct {
 	// first, each with the purposes it carries. The first is also in Binding,
 	// so an older release sends every message there.
 	Connections []Connection `json:"connections,omitempty"`
+	// RemindInbox and RemindConnections are the consent that the person gave
+	// to the reminders only, which the host words and sends itself. They are
+	// kept apart from Inbox, Connections and Binding, so that no operation of
+	// the add-on reads them. See ForReminders.
+	RemindInbox       bool         `json:"remindInbox,omitempty"`
+	RemindConnections []Connection `json:"remindConnections,omitempty"`
 	// FirstRoles are the roles of the first agent; the others carry theirs.
 	FirstRoles []string `json:"firstRoles,omitempty"`
 }
@@ -117,10 +123,13 @@ type setOptions struct {
 	// connections replaces the connections when set is true.
 	connections []Connection
 	setConns    bool
+	// The consent to reminders only.
+	remindInbox bool
+	remind      []Connection
 }
 
 func (o setOptions) zero() bool {
-	return !o.toolNames && !o.toolCalls && !o.conversations && !o.inbox && len(o.connections) == 0
+	return !o.toolNames && !o.toolCalls && !o.conversations && !o.inbox && len(o.connections) == 0 && !o.remindInbox && len(o.remind) == 0
 }
 
 // WithConnections records the connections of the messages with their
@@ -146,6 +155,33 @@ func AllowConversations() SetOption { return func(o *setOptions) { o.conversatio
 // notifications to their inbox.
 func AllowInbox() SetOption { return func(o *setOptions) { o.inbox = true } }
 
+// RemindInbox records that the person agreed to get reminders in their inbox,
+// and to nothing that the add-on words itself.
+func RemindInbox() SetOption { return func(o *setOptions) { o.remindInbox = true } }
+
+// RemindThrough records the connections that the person chose for reminders
+// only, the first one first. The caller stores no binding with Put.
+func RemindThrough(list []Connection) SetOption {
+	return func(o *setOptions) { o.remind = slices.Clone(list) }
+}
+
+// ForReminders is the delegation as the host's own reminders and the person's
+// own pages read it: with the consent given to reminders only added. Never use
+// it for an operation of the add-on.
+func (d Delegation) ForReminders() Delegation {
+	m := d.current()
+	if m == nil || (!m.RemindInbox && len(m.RemindConnections) == 0) {
+		return d
+	}
+	c := *m
+	c.Inbox = c.Inbox || c.RemindInbox
+	if len(c.RemindConnections) > 0 {
+		d.Binding, c.Connections = c.RemindConnections[0].Binding, c.RemindConnections
+	}
+	d.More = &c
+	return d
+}
+
 // InboxAllowed reports whether the add-on may use inbox.post.
 func (d Delegation) InboxAllowed() bool {
 	m := d.current()
@@ -168,7 +204,7 @@ func (d Delegation) options() setOptions {
 	var o setOptions
 	if m := d.current(); m != nil {
 		o = setOptions{toolNames: m.ToolNames, toolCalls: m.ToolCalls, conversations: m.Conversations, inbox: m.Inbox,
-			connections: slices.Clone(m.Connections)}
+			connections: slices.Clone(m.Connections), remindInbox: m.RemindInbox, remind: slices.Clone(m.RemindConnections)}
 	}
 	return o
 }
@@ -265,7 +301,7 @@ func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time, o setOptions
 	// when the list is empty.
 	if len(rest) > 0 || len(firstRoles) > 0 || !o.zero() {
 		d.More = &MoreAgents{At: at.UnixMicro(), Agents: rest, ToolNames: o.toolNames, ToolCalls: o.toolCalls, Conversations: o.conversations, Inbox: o.inbox,
-			Connections: o.connections, FirstRoles: firstRoles}
+			Connections: o.connections, RemindInbox: o.remindInbox, RemindConnections: o.remind, FirstRoles: firstRoles}
 	}
 }
 

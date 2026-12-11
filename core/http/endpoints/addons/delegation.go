@@ -413,6 +413,8 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 	if err != nil {
 		return failure(c, 503, "Delegations unavailable")
 	}
+	// The person reads all that they chose, reminders included.
+	d = d.ForReminders()
 	opts := []DelegationBindingOption{}
 	if deps.Bindings != nil {
 		if opts, err = deps.Bindings(ctx, owner); err != nil {
@@ -569,8 +571,8 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 		if err != nil {
 			return failure(c, 503, "Delegations unavailable")
 		}
-		if req.Connections == nil && req.Binding != "" && req.Binding == stored.Binding {
-			if kept := stored.Connections(); len(kept) > 1 || (len(kept) == 1 && len(kept[0].Purposes) > 0) {
+		if chose := stored.ForReminders(); req.Connections == nil && req.Binding != "" && req.Binding == chose.Binding {
+			if kept := chose.Connections(); len(kept) > 1 || (len(kept) == 1 && len(kept[0].Purposes) > 0) {
 				req.Connections = keptConnections(kept, asks.Delegation.PurposeIDs())
 			}
 		}
@@ -687,7 +689,16 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 			}
 			return delegationView(c, deps, owner, id, asks)
 		}
-		if _, err := deps.Store.Put(ctx, owner, id, req.Binding, req.Model, time.Now()); err != nil {
+		// An add-on that asks for no operation which uses a choice, only for
+		// reminders, gets consent to reminders only: a later version that
+		// asks for such an operation does not inherit it.
+		binding := req.Binding
+		remindConnections := asks.Reminders && !slices.Contains(asks.Ops, contract.ConnectorNotifyOp) && !slices.Contains(asks.Ops, contract.ConnectorActionsOp)
+		remindInbox := asks.Reminders && !slices.Contains(asks.Ops, contract.ConnectorNotifyOp) && !slices.Contains(asks.Ops, contract.InboxPostOp)
+		if remindConnections {
+			binding = ""
+		}
+		if _, err := deps.Store.Put(ctx, owner, id, binding, req.Model, time.Now()); err != nil {
 			return failure(c, 503, "Delegations unavailable")
 		}
 		var opts []delegations.SetOption
@@ -700,10 +711,19 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 		if req.Conversations {
 			opts = append(opts, delegations.AllowConversations())
 		}
-		if req.Inbox {
+		switch {
+		case req.Inbox && remindInbox:
+			opts = append(opts, delegations.RemindInbox())
+		case req.Inbox:
 			opts = append(opts, delegations.AllowInbox())
 		}
-		if len(conns) > 0 {
+		switch {
+		case remindConnections && req.Binding != "":
+			if len(conns) == 0 {
+				conns = []delegations.Connection{{Binding: req.Binding}}
+			}
+			opts = append(opts, delegations.RemindThrough(conns))
+		case len(conns) > 0:
 			opts = append(opts, delegations.WithConnections(conns))
 		}
 		d, err := deps.Store.SetAgents(ctx, owner, id, chosen, time.Now(), opts...)

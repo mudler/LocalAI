@@ -1489,6 +1489,11 @@ host removes the records of a deleted resource, of an add-on that no longer
 declares a reminder source, of an uninstalled add-on, and a person's choices
 with their account.
 
+**Sign-in on with local-owner mode.** Every call of an add-on carries the one
+local owner, so an add-on can name no account in `recipients`. A reminder then
+goes to each account that saved reminders for the resource and allows them, as
+without that check every account is the owner of every resource there.
+
 **Answers in a chat.** A message about one thing has two buttons, **In 1 hour**
 and **Got it**. On a connection with no buttons, the reply `1h` in the same chat
 within 2 hours of that message does what the first one does. A reminder that the
@@ -1509,9 +1514,22 @@ empty, and `model`, agents, `toolCalls` and `conversations` are refused. The
 choice gives the add-on no way to write a message itself, so `connector.notify`
 stays refused. The apps list marks such an add-on with `reminders: true`.
 
+**Consent to reminders only.** A choice saved while the add-on asks for no
+operation that uses it is consent to reminders, which the host words itself. For
+connections these operations are `connector.notify` and `connector.actions`; for
+the inbox, `inbox.post` and `connector.notify`. A later version of the add-on
+that asks for one of them does not get the earlier choice: the operations ignore
+it, and `delegation.get` does not show it. Reminders still use it, and the
+person's own `GET` of the delegation still lists it. It becomes consent for the
+operations only when the person saves the choice again while the add-on asks for
+them.
+
 **Routes for each person.** They act on the caller's own setting for one
 resource. No field names a person. The caller must see the resource (any role),
-and the add-on must have a reminder source: anything else is `404`. All of them
+and the add-on must have a reminder source: anything else is `404`. A person can
+always turn off a setting they already have (`{"dismissed": true}`, or a save
+with `atTime` and `summary` off and no lead), also when the add-on is stopped or
+the resource list does not hold the resource. All of them
 need the `addons` feature. A change and a test also need the person's own
 browser session (`X-LocalAI-Confirm` set to the add-on ID); otherwise the answer
 is `403` with the type `not_human_surface`.
@@ -1524,7 +1542,9 @@ is `403` with the type `not_human_surface`.
 
 The add-on owner sends the test message and keeps the count, so a restart of the
 owner starts the hour again. A frontend forwards the request. It answers `503`
-when no process can send.
+when no process can send. With sign-in on and local-owner mode, the test goes to
+the signed-in account: a request with no account of its own (the server API key)
+gets `503`.
 
 ### Typed events (feature level 19)
 

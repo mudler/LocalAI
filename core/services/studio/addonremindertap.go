@@ -70,7 +70,7 @@ func (c *Connectors) takesThings(ctx context.Context, b connectors.Binding, chat
 		c.log.Warn("studio: could not read the delegation of a reminder", "binding", b.ID, "addon", addon, "error", err)
 		return false
 	}
-	return ok && slices.ContainsFunc(d.Connections(), func(cn delegations.Connection) bool {
+	return ok && slices.ContainsFunc(d.ForReminders().Connections(), func(cn delegations.Connection) bool {
 		return cn.Binding == b.ID && cn.Carries(thingPurpose)
 	}) && c.notifyTarget(ctx, b).Chat == chat
 }

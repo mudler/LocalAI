@@ -105,8 +105,11 @@ type ForwardVerifier struct {
 	// that is not an add-on. Without it such a call is checked with
 	// Revalidate, the add-ons feature included.
 	Account func(context.Context, contract.Actor) error
-	mu      sync.Mutex
-	seen    map[string]time.Time
+	// ReminderPerson checks the named account of a forwarded test reminder on
+	// a host with one local owner, see Gateway.ReminderPerson.
+	ReminderPerson func(context.Context, contract.Actor) error
+	mu             sync.Mutex
+	seen           map[string]time.Time
 }
 
 func (v *ForwardVerifier) Verify(ctx context.Context, peer PeerIdentity, message ForwardedRequest) (contract.Actor, error) {
@@ -142,6 +145,9 @@ func (v *ForwardVerifier) Verify(ctx context.Context, peer PeerIdentity, message
 	// other add-on actions use the synthetic local owner.
 	if v.PublisherAdmin != nil && forwardedPublisher(message.Body) {
 		check = v.PublisherAdmin
+	}
+	if v.ReminderPerson != nil && a.Mode == "named-user" && forwardedReminderTest(message.Body) {
+		check = v.ReminderPerson
 	}
 	if err := ClassifyCheck(check(ctx, a)); err != nil {
 		return contract.Actor{}, err
@@ -185,7 +191,8 @@ type VerifierConfig struct {
 	Revalidate     func(context.Context, contract.Actor) error
 	// Account is the account check of the sharing calls, see
 	// ForwardVerifier.Account.
-	Account func(context.Context, contract.Actor) error
+	Account        func(context.Context, contract.Actor) error
+	ReminderPerson func(context.Context, contract.Actor) error
 }
 
 func NewForwardVerifier(c VerifierConfig) (*ForwardVerifier, error) {
@@ -196,7 +203,7 @@ func NewForwardVerifier(c VerifierConfig) (*ForwardVerifier, error) {
 	if _, err := rand.Read(seed[:]); err != nil {
 		return nil, err
 	}
-	v := &ForwardVerifier{OwnerID: hex.EncodeToString(seed[:]), Keys: make(map[string]ed25519.PublicKey), Revalidate: c.Revalidate, Account: c.Account, PublisherAdmin: c.PublisherAdmin}
+	v := &ForwardVerifier{OwnerID: hex.EncodeToString(seed[:]), Keys: make(map[string]ed25519.PublicKey), Revalidate: c.Revalidate, Account: c.Account, ReminderPerson: c.ReminderPerson, PublisherAdmin: c.PublisherAdmin}
 	for id, key := range c.Keys {
 		if id == "" || len(key) != ed25519.PublicKeySize {
 			return nil, ErrForbidden

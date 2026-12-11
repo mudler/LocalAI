@@ -126,8 +126,10 @@ var actorMethods = map[string]string{
 	"accessRemovedLocal":      "exempt: as AccessRemoved",
 	"accessRemovedLocalReply": "exempt: as AccessRemoved; called by the owner's wire handler",
 	"oauthLocalReply":         "H3: as OAuth; also called by the owner's wire handler",
-	"reminderTestLocal":       "H3: allowAddon, then the actor's own saved setting",
+	"reminderTestLocal":       "H3: allowAddon, then the actor's own saved setting; a named person on a local-owner host is checked by the reminders",
 	"reminderTestReply":       "H3: as reminderTestLocal; called by the owner's wire handler",
+	"reminderPerson":          "exempt: reads the actor's mode only, to pick its account check",
+	"checkReminderPerson":     "exempt: account check; the add-on list is the reminders' access check before a send",
 	"libraryLocal":            "exempt: backend library, not an add-on; also called by the owner's wire handler",
 }
 

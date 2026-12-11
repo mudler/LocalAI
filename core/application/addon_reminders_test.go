@@ -263,6 +263,24 @@ var _ = Describe("add-on reminders on the owner", func() {
 		Expect(rows("bob")).To(BeEmpty())
 	})
 
+	It("reminds the signed-in people of a host with one local owner", func() {
+		app.addonPolicy = newPolicy(policy.ModeLocalOwner)
+		app.applicationConfig.Addons.OwnershipMode = auth.AddonModeLocalOwner
+		local := contract.Actor{UserID: auth.AddonLocalOwnerID, CredentialID: auth.AddonLocalOwnerID, Mode: auth.AddonModeLocalOwner}
+		key = create(local, "notes")
+		choose("bob", "notes", key.ResourceID)
+		start()
+		// Every call of the add-on carries the one local owner, so that is
+		// the person it can name.
+		note("a", auth.AddonLocalOwnerID)
+		pass(due)
+		Expect(rows("bob")).To(HaveLen(1))
+		app.addonReminderRunner = runner
+		got, err := addonReminderTester{app}.TestReminder(ctx, contract.Actor{UserID: "bob", CredentialID: "session:b", Mode: auth.AddonModeNamedUser}, "notes", key.ResourceID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Inbox).To(BeTrue())
+	})
+
 	It("sends a test for the caller on the owner only", func() {
 		bob := contract.Actor{UserID: "bob", CredentialID: "session:b", Mode: auth.AddonModeNamedUser}
 		tester := addonReminderTester{app}

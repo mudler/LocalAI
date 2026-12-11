@@ -127,6 +127,10 @@ type Gateway struct {
 	// ReminderTester sends the test reminder of a person (see TestReminder).
 	// Only the owner holds it; a frontend forwards.
 	ReminderTester ReminderTester
+	// ReminderPerson checks a named account for a test reminder only. A host
+	// with accounts and one local owner sets it; elsewhere it is nil and the
+	// test is checked like any other call.
+	ReminderPerson func(context.Context, contract.Actor) error
 }
 
 // ClassifyCheck maps an error from a host-supplied account or authority check

@@ -871,6 +871,20 @@ var _ = Describe("long lists in a chat", func() {
 	})
 })
 
+// stuckInbox removes no notice while stuck.
+type stuckInbox struct {
+	hostops.Inbox
+	stuck bool
+}
+
+func (i *stuckInbox) Upsert(ctx context.Context, n notify.Notification, mode notify.UpsertMode) (notify.Notification, notify.UpsertResult, error) {
+	if i.stuck && mode == notify.ModeRemove {
+		var none notify.UpsertResult
+		return n, none, errors.New("the inbox is down")
+	}
+	return i.Inbox.Upsert(ctx, n, mode)
+}
+
 func forAnn(t *reminders.Thing) { t.Recipients = []string{"ann"} }
 
 var _ = Describe("a person who turned reminders off", func() {
@@ -896,6 +910,24 @@ var _ = Describe("a person who turned reminders off", func() {
 		w.put(note("a", at(11, 8, 0), forAnn))
 		w.pass(at(11, 8, 0))
 		Expect(w.runner.WithdrawPerson(w.ctx, reminders.Setting{User: "ann", Addon: "notes", Resource: "r1"})).To(Succeed())
+		Expect(w.rows("ann")).To(BeEmpty())
+	})
+
+	It("keeps no test notice after a dismiss that could not remove it", func() {
+		w.setting("ann")
+		inbox := &stuckInbox{Inbox: w.inbox}
+		w.runner.Inbox = inbox
+		got, err := w.runner.TestFor(w.ctx, "ann", "notes", "r1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Inbox).To(BeTrue())
+		off := reminders.Setting{User: "ann", Addon: "notes", Resource: "r1", Dismissed: true}
+		Expect(w.store.PutSetting(w.ctx, off)).To(Succeed())
+		inbox.stuck = true
+		Expect(w.runner.WithdrawPerson(w.ctx, off)).NotTo(Succeed())
+		Expect(w.rows("ann")).To(HaveLen(1))
+
+		inbox.stuck = false
+		w.pass(at(11, 8, 1))
 		Expect(w.rows("ann")).To(BeEmpty())
 	})
 

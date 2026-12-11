@@ -2,6 +2,7 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 
@@ -10,6 +11,10 @@ import (
 
 // A test reminder is sent by the owner: only that process runs the reminders. A
 // frontend forwards it with the signed actor, whose own setting it is.
+//
+// With accounts and one local owner, the settings still belong to accounts. So
+// this one call carries the named credential of the person, which each side
+// checks against the account store, as publisher management does.
 
 // callReminderTest is the capability of an owner that sends test reminders, and
 // the action of the call.
@@ -60,7 +65,11 @@ func (g *Gateway) TestReminder(ctx context.Context, a contract.Actor, addonID, r
 	if !call.valid() {
 		return ReminderTestResult{}, ErrForbidden
 	}
-	if e := g.revalidate(ctx, a); e != nil {
+	check := g.revalidate
+	if g.reminderPerson(a) {
+		check = g.checkReminderPerson
+	}
+	if e := check(ctx, a); e != nil {
 		return ReminderTestResult{}, e
 	}
 	if g.Forward != nil {
@@ -71,13 +80,36 @@ func (g *Gateway) TestReminder(ctx context.Context, a contract.Actor, addonID, r
 }
 
 func (g *Gateway) reminderTestLocal(ctx context.Context, a contract.Actor, call ReminderTestCall) (ReminderTestResult, error) {
-	if e := g.allowAddon(ctx, a, call.AddonID); e != nil {
+	// The add-on list of a named person on a host with one local owner is
+	// checked by the reminders, which send nothing without it.
+	var e error
+	if g.reminderPerson(a) {
+		e = g.checkReminderPerson(ctx, a)
+	} else {
+		e = g.allowAddon(ctx, a, call.AddonID)
+	}
+	if e != nil {
 		return ReminderTestResult{}, e
 	}
 	if g.ReminderTester == nil {
 		return ReminderTestResult{}, ErrUnavailable
 	}
 	return g.ReminderTester.TestReminder(ctx, a, call.AddonID, call.Resource)
+}
+
+func (g *Gateway) reminderPerson(a contract.Actor) bool {
+	return g.ReminderPerson != nil && a.Mode == "named-user"
+}
+
+func (g *Gateway) checkReminderPerson(ctx context.Context, a contract.Actor) error {
+	return ClassifyCheck(g.ReminderPerson(ctx, a))
+}
+
+// forwardedReminderTest says whether a forwarded body is a test reminder and
+// nothing else, so the person's check covers nothing more.
+func forwardedReminderTest(body []byte) bool {
+	var w wireRequest
+	return decode(bytes.NewReader(body), &w) == nil && w.ReminderTest != nil && w.exclusive() && w.Request.Action == callReminderTest
 }
 
 // reminderTestReply runs a forwarded test on the owner and writes the reply.

@@ -468,6 +468,10 @@ func (a *Application) startAddonGateway() error {
 	g.PublisherAdmin = func(ctx context.Context, actor contract.Actor) error {
 		return auth.ValidateAddonActor(ctx, a.authDB, actor, true)
 	}
+	if mode == auth.AddonModeLocalOwner && a.authDB != nil {
+		// Reminders are set by each account, so a test names its person.
+		g.ReminderPerson = auth.AddonRevalidate(a.authDB, auth.AddonModeNamedUser)
+	}
 	if cfg.InstanceID != cfg.OwnerID {
 		g.Forward = carrier
 		a.addonGateway = g

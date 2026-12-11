@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 
 	"github.com/labstack/echo/v4"
@@ -31,6 +32,9 @@ var _ = Describe("the reminder routes", func() {
 		tested      []string
 		result      gateway.ReminderTestResult
 		testErr     error
+		ops         []string
+		listErr     error
+		gone        bool
 	)
 	ctx := context.Background()
 	owner := auth.AddonLocalOwnerID
@@ -42,10 +46,11 @@ var _ = Describe("the reminder routes", func() {
 		Expect(err).NotTo(HaveOccurred())
 		withdrawn, withdrawErr, tested, testErr = nil, nil, nil, nil
 		consent, result = reminders.Consent{}, gateway.ReminderTestResult{}
+		ops, listErr, gone = nil, nil, false
 		asks := func(_ context.Context, _ contract.Actor, id string) (DelegationAsks, bool, error) {
 			switch id {
 			case "notes":
-				return DelegationAsks{Reminders: true}, true, nil
+				return DelegationAsks{Ops: ops, Reminders: true}, !gone, nil
 			case "quiet":
 				return DelegationAsks{Ops: []string{contract.InboxPostOp}}, true, nil
 			}
@@ -58,7 +63,7 @@ var _ = Describe("the reminder routes", func() {
 			Asks: asks,
 			// The caller is a viewer of r1; r2 belongs to somebody else.
 			Resources: func(context.Context, contract.Actor, string) (gateway.ResourceList, error) {
-				return gateway.ResourceList{Resources: []gateway.ResourceInfo{{ID: "r1", Name: "Shopping", Role: "viewer"}}}, nil
+				return gateway.ResourceList{Resources: []gateway.ResourceInfo{{ID: "r1", Name: "Shopping", Role: "viewer"}}}, listErr
 			},
 			Store:    records,
 			Owner:    func(string) string { return owner },
@@ -208,8 +213,8 @@ var _ = Describe("the reminder routes", func() {
 		d, ok, err := consents.Get(ctx, owner, "notes")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ok).To(BeTrue())
-		Expect(d.InboxAllowed()).To(BeTrue())
-		Expect(d.Connections()).To(HaveLen(1))
+		Expect(d.ForReminders().InboxAllowed()).To(BeTrue())
+		Expect(d.ForReminders().Connections()).To(HaveLen(1))
 		// A single connection may also be named as the binding.
 		code, out = do(http.MethodPut, "/api/addons/notes/delegation", "notes", `{"binding":"mine"}`)
 		Expect(code).To(Equal(200), out)
@@ -218,6 +223,67 @@ var _ = Describe("the reminder routes", func() {
 			code, out = do(http.MethodPut, "/api/addons/notes/delegation", "notes", body)
 			Expect(code).To(Equal(400), body+" "+out)
 		}
+	})
+
+	It("keeps consent to reminders away from operations the add-on asks for later, until saved again", func() {
+		const delegation = "/api/addons/notes/delegation"
+		const choice = `{"inbox":true,"connections":[{"binding":"mine"}]}`
+		code, out := do(http.MethodPut, delegation, "notes", choice)
+		Expect(code).To(Equal(200), out)
+		stored := func() delegations.Delegation {
+			d, ok, err := consents.Get(ctx, owner, "notes")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ok).To(BeTrue())
+			return d
+		}
+		// The next version asks to send.
+		ops = []string{contract.ConnectorNotifyOp, contract.InboxPostOp}
+		for range 2 {
+			Expect(stored().InboxAllowed()).To(BeFalse())
+			Expect(stored().Binding).To(BeEmpty())
+			Expect(stored().Connections()).To(BeEmpty())
+			// The person still reads what they chose.
+			code, out = do(http.MethodGet, delegation, "notes", "")
+			Expect(code).To(Equal(200), out)
+			var view DelegationResponse
+			Expect(json.Unmarshal([]byte(out), &view)).To(Succeed())
+			Expect(view.Inbox).To(BeTrue())
+			Expect(view.Binding).To(Equal("mine"))
+			Expect(view.Connections).To(HaveLen(1))
+		}
+		code, out = do(http.MethodPut, delegation, "notes", choice)
+		Expect(code).To(Equal(200), out)
+		Expect(stored().InboxAllowed()).To(BeTrue())
+		Expect(stored().Binding).To(Equal("mine"))
+		Expect(stored().ForReminders().Connections()).To(HaveLen(1))
+	})
+
+	It("lets a person turn reminders off when the resource or the add-on cannot be listed", func() {
+		code, out := do(http.MethodPut, path, "notes", save)
+		Expect(code).To(Equal(200), out)
+		for _, broken := range []func(){
+			func() { listErr = gateway.ErrUnavailable },
+			func() { listErr = gateway.ErrForbidden },
+			func() { gone = true },
+		} {
+			listErr, gone = nil, false
+			broken()
+			code, out = do(http.MethodPut, path, "notes", `{"zone":"UTC"}`)
+			Expect(code).To(Equal(200), out)
+			s, _, _ := records.Setting(ctx, owner, "notes", "r1")
+			Expect(s.ResourceName).To(Equal("Shopping"))
+			Expect(s.AtTime).To(BeFalse())
+			code, out = do(http.MethodPut, path, "notes", `{"dismissed":true}`)
+			Expect(code).To(Equal(200), out)
+			Expect(view(out).Dismissed).To(BeTrue())
+			// Turning them on still needs the resource.
+			code, _ = do(http.MethodPut, path, "notes", save)
+			Expect(code).NotTo(Equal(200))
+		}
+		// With no setting of their own there is nothing to turn off.
+		gone, listErr = false, nil
+		code, _ = do(http.MethodPut, "/api/addons/notes/reminders/r2", "notes", `{"dismissed":true}`)
+		Expect(code).To(Equal(404))
 	})
 
 	It("test sends nowhere when nothing is allowed", func() {
@@ -237,5 +303,47 @@ var _ = Describe("the reminder routes", func() {
 		result, testErr = gateway.ReminderTestResult{}, gateway.ErrUnavailable
 		code, out = do(http.MethodPost, path+"/test", "notes", "")
 		Expect(code).To(Equal(503), out)
+	})
+})
+
+var _ = Describe("a test reminder with accounts and one local owner", func() {
+	It("names the signed-in person to the owner", func() {
+		db, err := auth.InitDB(filepath.Join(GinkgoT().TempDir(), "auth.db"))
+		Expect(err).NotTo(HaveOccurred())
+		records, err := reminders.NewFileStore("")
+		Expect(err).NotTo(HaveOccurred())
+		var asked []contract.Actor
+		deps := ReminderDeps{
+			Asks: func(context.Context, contract.Actor, string) (DelegationAsks, bool, error) {
+				return DelegationAsks{Reminders: true}, true, nil
+			},
+			Resources: func(context.Context, contract.Actor, string) (gateway.ResourceList, error) {
+				return gateway.ResourceList{Resources: []gateway.ResourceInfo{{ID: "r1"}}}, nil
+			},
+			Store: records,
+			Owner: func(user string) string { return user },
+			Test: func(_ context.Context, a contract.Actor, _, _ string) (gateway.ReminderTestResult, error) {
+				asked = append(asked, a)
+				return gateway.ReminderTestResult{}, nil
+			},
+		}
+		e := echo.New()
+		e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+			return func(c echo.Context) error {
+				c.Set("auth_user", &auth.User{ID: "ann"})
+				c.Set("_auth_session", &auth.Session{ID: "s1"})
+				return next(c)
+			}
+		})
+		e.POST("/api/addons/:id/reminders/:resource/test", TestReminders(deps, db, WithOwnership(auth.AddonModeLocalOwner)))
+		r := httptest.NewRequest(http.MethodPost, "/api/addons/notes/reminders/r1/test", nil)
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		r.Header.Set("Sec-Fetch-Mode", "cors")
+		r.Header.Set("Sec-Fetch-Dest", "empty")
+		r.Header.Set(ConfirmHeader, "notes")
+		rec := httptest.NewRecorder()
+		e.ServeHTTP(rec, r)
+		Expect(rec.Code).To(Equal(200), rec.Body.String())
+		Expect(asked).To(Equal([]contract.Actor{{UserID: "ann", CredentialID: "session:s1", Mode: auth.AddonModeNamedUser}}))
 	})
 })

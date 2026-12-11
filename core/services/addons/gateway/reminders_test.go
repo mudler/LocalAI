@@ -54,6 +54,48 @@ var _ = Describe("the test reminder, forwarded to the owner", func() {
 		Expect(tester.asked).To(BeEmpty())
 	})
 
+	It("takes the named person on a host with one local owner, for this call only", func() {
+		local := contract.Actor{UserID: "local-owner", CredentialID: "local-owner", Mode: "local-owner"}
+		onlyLocal := func(_ context.Context, a contract.Actor) error {
+			if a != local {
+				return ErrForbidden
+			}
+			return nil
+		}
+		person := func(_ context.Context, a contract.Actor) error {
+			if a != ann {
+				return ErrForbidden
+			}
+			return nil
+		}
+		owner.Revalidate, owner.Access, owner.ReminderPerson = onlyLocal, func(_ context.Context, a contract.Actor, _ string) error {
+			return onlyLocal(ctx, a)
+		}, person
+		_, cs := carrierFixture(func(c *Carrier) http.Handler {
+			h, e := c.OwnerHandler(owner)
+			Expect(e).NotTo(HaveOccurred())
+			return h
+		})
+		front = &Gateway{Forward: cs["front-a"], Revalidate: onlyLocal, ReminderPerson: person}
+		for _, g := range []*Gateway{owner, front} {
+			_, err := g.TestReminder(ctx, ann, "notes", "r1")
+			Expect(err).NotTo(HaveOccurred())
+			// A name that the account check does not know is refused.
+			mallory := ann
+			mallory.UserID = "mallory"
+			_, err = g.TestReminder(ctx, mallory, "notes", "r1")
+			Expect(err).To(HaveOccurred())
+			_, err = g.Apps(ctx, ann)
+			Expect(err).To(HaveOccurred())
+		}
+		Expect(tester.asked).To(Equal([]string{"ann notes/r1", "ann notes/r1"}))
+		// A frontend that skips its own check is still checked by the owner.
+		front.ReminderPerson = func(context.Context, contract.Actor) error { return nil }
+		_, err := front.TestReminder(ctx, contract.Actor{UserID: "mallory", CredentialID: "session:a", Mode: "named-user"}, "notes", "r1")
+		Expect(err).To(HaveOccurred())
+		Expect(tester.asked).To(HaveLen(2))
+	})
+
 	It("is unavailable where no process can send", func() {
 		owner.ReminderTester = nil
 		for _, g := range []*Gateway{owner, front} {

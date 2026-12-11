@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/reminders"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -103,7 +104,13 @@ type reminderTarget struct {
 // reminderCall resolves the target of a reminder route. It writes the failure
 // and reports false when the route cannot go on. A write also needs the
 // person's own browser session.
-func reminderCall(c echo.Context, deps ReminderDeps, db *gorm.DB, s settings, write bool) (t reminderTarget, ok bool) {
+func reminderCall(c echo.Context, deps ReminderDeps, db *gorm.DB, s settings, write bool) (reminderTarget, bool) {
+	t, ok := reminderCaller(c, deps, db, s, write)
+	return t, ok && reminderResource(c, deps, &t)
+}
+
+// reminderCaller is the part of reminderCall about the person and the request.
+func reminderCaller(c echo.Context, deps ReminderDeps, db *gorm.DB, s settings, write bool) (t reminderTarget, ok bool) {
 	privateHeaders(c)
 	user, ok := pinUser(c, db)
 	if !ok {
@@ -129,29 +136,36 @@ func reminderCall(c echo.Context, deps ReminderDeps, db *gorm.DB, s settings, wr
 		_ = failure(c, 503, "Reminders unavailable")
 		return t, false
 	}
+	return t, true
+}
+
+// reminderResource is the part of reminderCall about the add-on and the
+// resource: the add-on must report things to remind and the caller must see
+// the resource now.
+func reminderResource(c echo.Context, deps ReminderDeps, t *reminderTarget) bool {
 	ctx := c.Request().Context()
-	asks, found, err := deps.Asks(ctx, a, t.addon)
+	asks, found, err := deps.Asks(ctx, t.actor, t.addon)
 	if err != nil {
 		_ = failure(c, 503, "Add-ons unavailable")
-		return t, false
+		return false
 	}
 	if !found || !asks.Reminders {
 		_ = failure(c, 404, "No such add-on")
-		return t, false
+		return false
 	}
-	list, err := deps.Resources(ctx, a, t.addon)
+	list, err := deps.Resources(ctx, t.actor, t.addon)
 	if err != nil && gateway.StatusFor(err) != 403 {
 		_ = failure(c, 503, "Add-ons unavailable")
-		return t, false
+		return false
 	}
 	i := slices.IndexFunc(list.Resources, func(r gateway.ResourceInfo) bool { return r.ID == c.Param("resource") })
 	if err != nil || i < 0 {
 		// Somebody else's resource and a missing one read the same.
 		_ = failure(c, 404, "No such resource")
-		return t, false
+		return false
 	}
 	t.resource = list.Resources[i]
-	return t, true
+	return true
 }
 
 func reminderView(c echo.Context, deps ReminderDeps, t reminderTarget) error {
@@ -226,13 +240,29 @@ func GetReminders(deps ReminderDeps, db *gorm.DB, opts ...Option) echo.HandlerFu
 func PutReminders(deps ReminderDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 	s := resolve(opts)
 	return func(c echo.Context) error {
-		t, ok := reminderCall(c, deps, db, s, true)
+		t, ok := reminderCaller(c, deps, db, s, true)
 		if !ok {
 			return nil
 		}
 		var req ReminderRequest
 		if err := decode(c, &req); err != nil {
 			return failure(c, 400, "A reminder setting is expected")
+		}
+		ctx := c.Request().Context()
+		// Turning off one's own stored setting needs neither the add-on nor
+		// the resource list, which is bounded: it reveals nothing new.
+		stored := false
+		if req.Dismissed || (!req.AtTime && req.LeadMinutes == 0 && !req.Summary) {
+			was, found, err := deps.Store.Setting(ctx, t.owner, t.addon, c.Param("resource"))
+			if err != nil {
+				return failure(c, 503, "Reminders unavailable")
+			}
+			if stored = found; stored {
+				t.resource = gateway.ResourceInfo{ID: was.Resource}
+			}
+		}
+		if !stored && !reminderResource(c, deps, &t) {
+			return nil
 		}
 		set := reminders.Setting{User: t.owner, Addon: t.addon, Resource: t.resource.ID,
 			ResourceName: t.resource.Name, SavedAt: time.Now()}
@@ -248,9 +278,8 @@ func PutReminders(deps ReminderDeps, db *gorm.DB, opts ...Option) echo.HandlerFu
 			set.Saved, set.AtTime, set.LeadMinutes, set.Summary = true, req.AtTime, req.LeadMinutes, req.Summary
 			set.SummaryAt, set.Zone, set.Language = req.SummaryAt, req.Zone, req.Language
 		}
-		ctx := c.Request().Context()
 		if set.ResourceName == "" {
-			// The add-on did not answer with a name in time: keep the last.
+			// Nothing was listed, or without a name: keep the last.
 			was, _, err := deps.Store.Setting(ctx, t.owner, t.addon, t.resource.ID)
 			if err != nil {
 				return failure(c, 503, "Reminders unavailable")
@@ -322,7 +351,15 @@ func TestReminders(deps ReminderDeps, db *gorm.DB, opts ...Option) echo.HandlerF
 		if deps.Test == nil {
 			return failure(c, 503, "Reminders unavailable")
 		}
-		out, err := deps.Test(c.Request().Context(), t.actor, t.addon, t.resource.ID)
+		person := t.actor
+		if s.mode == auth.AddonModeLocalOwner && db != nil {
+			// The setting is the account's, so the owner must know who asks.
+			// It checks this credential; without one it refuses.
+			if named, err := auth.AddonActor(c); err == nil {
+				person = named
+			}
+		}
+		out, err := deps.Test(c.Request().Context(), person, t.addon, t.resource.ID)
 		switch {
 		case err != nil:
 			return failure(c, 503, "The test message could not be sent")

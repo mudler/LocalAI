@@ -212,21 +212,28 @@ func (r *Runner) forget(ctx context.Context, ref ResourceRef) error {
 }
 
 // turnedOff withdraws what is left for people who have no saved setting for a
-// resource. Their access is not checked any more, so no notice may stay. A mark
-// is left over when the setting was turned off while a pass was sending, or
-// when the inbox did not answer then.
+// resource. Their access is not checked any more, so no notice may stay. This
+// happens when the setting was turned off while a pass or a test was sending,
+// or when the inbox did not answer then. A test notice has no mark, so it is
+// removed by its key.
 func (r *Runner) turnedOff(ctx context.Context, ref ResourceRef) error {
-	marks, err := r.Store.ResourceMarks(ctx, ref.Addon, ref.Resource)
-	if err != nil || len(marks) == 0 {
+	settings, err := r.Store.ResourceSettings(ctx, ref.Addon, ref.Resource)
+	if err != nil {
 		return err
 	}
-	settings, err := r.Store.ResourceSettings(ctx, ref.Addon, ref.Resource)
+	marks, err := r.Store.ResourceMarks(ctx, ref.Addon, ref.Resource)
 	if err != nil {
 		return err
 	}
 	saved := map[string]bool{}
 	for _, s := range settings {
 		saved[s.User] = saved[s.User] || s.Saved
+	}
+	var errs []error
+	for _, s := range settings {
+		if !saved[s.User] {
+			errs = append(errs, r.removeRow(ctx, s.User, testRow(s.Addon, s.Resource, s.User)))
+		}
 	}
 	var stray []Mark
 	var tokens []string
@@ -236,13 +243,14 @@ func (r *Runner) turnedOff(ctx context.Context, ref ResourceRef) error {
 			tokens = append(tokens, m.Token)
 		}
 	}
-	if len(stray) == 0 {
-		return nil
+	if len(stray) > 0 {
+		if err := r.Withdraw(ctx, stray); err != nil {
+			errs = append(errs, err)
+		} else {
+			errs = append(errs, r.Store.DeleteMarks(ctx, tokens...))
+		}
 	}
-	if err := r.Withdraw(ctx, stray); err != nil {
-		return err
-	}
-	return r.Store.DeleteMarks(ctx, tokens...)
+	return errors.Join(errs...)
 }
 
 func (r *Runner) expire(ctx context.Context) error {

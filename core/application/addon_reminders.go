@@ -227,6 +227,7 @@ func (h addonReminderHost) Consent(ctx context.Context, user, addonID, purpose s
 	if err != nil || !ok {
 		return out, err
 	}
+	d = d.ForReminders()
 	out.Inbox = d.InboxAllowed()
 	if h.a.authDB != nil && !addonFeatureCheck(h.a.authDB)(user, auth.FeatureConnectors) {
 		return out, nil
@@ -292,7 +293,12 @@ func (h addonReminderHost) Send(ctx context.Context, binding, text string, actio
 	return nil
 }
 
-func (h addonReminderHost) EveryoneIsOwner() bool { return h.a.authDB == nil }
+// EveryoneIsOwner is true without accounts, and with one local owner: every
+// call of an add-on then carries that owner, so it can name no account, and a
+// thing is for each person who saved reminders for its resource.
+func (h addonReminderHost) EveryoneIsOwner() bool {
+	return h.a.authDB == nil || h.a.AddonOwnershipMode() == auth.AddonModeLocalOwner
+}
 
 func (h addonReminderHost) ResourceGone(_ context.Context, addonID, resource string) (bool, error) {
 	_, ok, err := h.a.addonPolicy.StoredRole("", policy.ResourceKey{AddonID: addonID, ResourceID: resource})
