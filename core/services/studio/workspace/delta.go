@@ -67,6 +67,27 @@ type DeltaStore interface {
 	MaterializePaths(ctx context.Context, v View, dir string, paths []string) (int64, error)
 }
 
+// RootPathStore is a RootStore that also builds only some paths, through the
+// open folder, as MaterializeRoot does. The stores of this package implement
+// it.
+type RootPathStore interface {
+	RootStore
+	// MaterializeRootPaths builds the given paths of v in dir, which must be
+	// empty, and returns the revision it read.
+	MaterializeRootPaths(ctx context.Context, v View, dir *os.Root, paths []string) (int64, error)
+}
+
+// CheckViewPaths validates paths that name parts of a materialized view: each
+// must be a clean relative slash path with no empty, dot or dot-dot segment.
+func CheckViewPaths(paths []string) error {
+	for _, p := range paths {
+		if _, err := mountPoint(p); err != nil {
+			return ErrInvalid
+		}
+	}
+	return nil
+}
+
 // ViewDeltaOf is the ViewDelta of a store that keeps a journal: it maps the
 // operations of ChangesSince into the terms of v.
 func ViewDeltaOf(ctx context.Context, s Store, v View, since int64, limit int) (Delta, error) {

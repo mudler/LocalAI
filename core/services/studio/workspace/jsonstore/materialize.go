@@ -97,6 +97,9 @@ func (s *Store) ViewDelta(ctx context.Context, v workspace.View, since int64, li
 // MaterializePaths builds only the given paths of v in the folder dir, which
 // is made when missing.
 func (s *Store) MaterializePaths(ctx context.Context, v workspace.View, dir string, paths []string) (int64, error) {
+	if err := workspace.CheckViewPaths(paths); err != nil {
+		return 0, err
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- the materialized tree is read by the sandbox process
 		return 0, err
 	}
@@ -106,4 +109,13 @@ func (s *Store) MaterializePaths(ctx context.Context, v workspace.View, dir stri
 	}
 	defer func() { _ = root.Close() }()
 	return s.materializeRoot(ctx, v, root, workspace.PathKeeper(paths))
+}
+
+// MaterializeRootPaths builds only the given paths of v in dir, through the
+// open folder. dir must be empty.
+func (s *Store) MaterializeRootPaths(ctx context.Context, v workspace.View, dir *os.Root, paths []string) (int64, error) {
+	if err := workspace.CheckViewPaths(paths); err != nil {
+		return 0, err
+	}
+	return s.materializeRoot(ctx, v, dir, workspace.PathKeeper(paths))
 }

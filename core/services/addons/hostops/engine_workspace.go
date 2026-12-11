@@ -28,6 +28,8 @@ const (
 	maxMounts    = 16
 	maxOwnRevs   = 4096
 	maxChangeSet = 200
+	// maxPaths bounds the paths of one partial materialize.
+	maxPaths = 2000
 	// maxCopyBytes bounds one file moved by export or import.
 	maxCopyBytes = 256 << 20
 )
@@ -260,9 +262,16 @@ func (h *WorkspaceHost) materialize(ctx context.Context, c Call) (json.RawMessag
 	var a struct {
 		Mounts []mountArg `json:"mounts"`
 		Dir    string     `json:"dir"`
+		// Paths, when set, are the only paths of the view to build, with the
+		// folders above them: the add-on keeps a tree it built before and
+		// asks for what changed.
+		Paths []string `json:"paths"`
 	}
 	if err := decodeArgs(c.Arguments, &a); err != nil {
 		return nil, err
+	}
+	if len(a.Paths) > maxPaths || workspace.CheckViewPaths(a.Paths) != nil {
+		return nil, fmt.Errorf("%w: paths must be clean relative paths, at most %d", ErrBadRequest, maxPaths)
 	}
 	dir, err := h.dataDir(c.AddonID, a.Dir, true)
 	if err != nil {
@@ -283,7 +292,16 @@ func (h *WorkspaceHost) materialize(ctx context.Context, c Call) (json.RawMessag
 	if !ok {
 		return nil, errors.New("workspace: the store cannot build a tree in an open folder")
 	}
-	rev, err := rs.MaterializeRoot(ctx, v, dir)
+	var rev int64
+	if a.Paths != nil {
+		ps, ok := h.Store.(workspace.RootPathStore)
+		if !ok {
+			return nil, errors.New("workspace: the store cannot build some paths of a tree")
+		}
+		rev, err = ps.MaterializeRootPaths(ctx, v, dir, a.Paths)
+	} else {
+		rev, err = rs.MaterializeRoot(ctx, v, dir)
+	}
 	if err != nil {
 		return nil, workspaceErr(err)
 	}
@@ -364,6 +382,10 @@ func (h *WorkspaceHost) changes(ctx context.Context, c Call) (json.RawMessage, e
 	var a struct {
 		Since int64 `json:"since"`
 		Limit int   `json:"limit"`
+		// Mounts, when set, scope the answer to a view: only the change sets
+		// that touch it are listed, each with the paths it touched in the
+		// terms of the view (see workspace.DeltaStore).
+		Mounts []mountArg `json:"mounts"`
 	}
 	if err := decodeArgs(c.Arguments, &a); err != nil {
 		return nil, err
@@ -374,6 +396,11 @@ func (h *WorkspaceHost) changes(ctx context.Context, c Call) (json.RawMessage, e
 	x, err := h.access(ctx, c)
 	if err != nil {
 		return nil, err
+	}
+	if len(a.Mounts) > 0 {
+		if ds, ok := h.Store.(workspace.DeltaStore); ok {
+			return h.changesOfView(ctx, ds, x, a.Mounts, a.Since, a.Limit)
+		}
 	}
 	// The store lists only the change sets the access's actor may read: for
 	// a scoped chat, none outside its folders.
@@ -390,6 +417,27 @@ func (h *WorkspaceHost) changes(ctx context.Context, c Call) (json.RawMessage, e
 		rows = append(rows, row{Revision: s.Rev, Title: s.Title})
 	}
 	return json.Marshal(map[string]any{"changes": rows})
+}
+
+// changesOfView answers workspace.changes for the view the mounts name.
+func (h *WorkspaceHost) changesOfView(ctx context.Context, ds workspace.DeltaStore, x session.Access, mounts []mountArg, since int64, limit int) (json.RawMessage, error) {
+	v, err := h.view(ctx, x, mounts)
+	if err != nil {
+		return nil, err
+	}
+	d, err := ds.ViewDelta(ctx, v, since, limit)
+	if err != nil {
+		return nil, workspaceErr(err)
+	}
+	type row struct {
+		Revision int64    `json:"revision"`
+		Paths    []string `json:"paths"`
+	}
+	rows := make([]row, 0, len(d.Sets))
+	for _, s := range d.Sets {
+		rows = append(rows, row{Revision: s.Rev, Paths: s.Paths})
+	}
+	return json.Marshal(map[string]any{"changes": rows, "truncated": d.Truncated, "scoped": true})
 }
 
 // export copies one file the access reaches to the data directory of the

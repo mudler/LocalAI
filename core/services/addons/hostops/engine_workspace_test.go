@@ -9,10 +9,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 
 	"github.com/mudler/LocalAI/core/services/studio/files"
@@ -22,6 +22,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/workspace/blob"
 	"github.com/mudler/LocalAI/core/services/studio/workspace/gormstore"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/sqlitedb"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -39,7 +40,7 @@ type wsFixture struct {
 
 func newWSFixture() *wsFixture {
 	tmp := GinkgoT().TempDir()
-	db, err := gorm.Open(sqlite.Open("file:"+filepath.Join(tmp, "ws.db")+"?_busy_timeout=5000&_txlock=immediate"), &gorm.Config{})
+	db, err := sqlitedb.Open("file:"+filepath.Join(tmp, "ws.db")+"?_busy_timeout=5000&_txlock=immediate", &gorm.Config{})
 	Expect(err).ToNot(HaveOccurred())
 	DeferCleanup(func() {
 		if raw, err := db.DB(); err == nil {
@@ -299,6 +300,62 @@ var _ = Describe("Workspace host operations", func() {
 		code, out := f.call("secret", "op1", "workspace.changes", `{"since":0}`)
 		Expect(code).To(Equal(http.StatusOK))
 		Expect(string(out.Result)).To(ContainSubstring(`"changes"`))
+	})
+
+	It("names the changed paths in the terms of the mounts, and leaves out what no mount reaches", func() {
+		f := newWSFixture()
+		f.put("alice", "/proj/a.txt", "x")
+		f.live("alice", "op1", "act")
+		code, out := f.call("secret", "op1", "workspace.changes", `{"since":0,`+mounts+`}`)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
+		var base struct {
+			Changes []struct {
+				Revision int64    `json:"revision"`
+				Paths    []string `json:"paths"`
+			} `json:"changes"`
+		}
+		Expect(json.Unmarshal(out.Result, &base)).To(Succeed())
+		Expect(base.Changes).ToNot(BeEmpty())
+		since := base.Changes[len(base.Changes)-1].Revision
+
+		f.put("alice", "/proj/sub/b.txt", "y")
+		f.put("alice", "/elsewhere/c.txt", "z") // outside every mount
+		code, out = f.call("secret", "op1", "workspace.changes", `{"since":`+strconv.FormatInt(since, 10)+`,`+mounts+`}`)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
+		var got struct {
+			Changes []struct {
+				Paths []string `json:"paths"`
+			} `json:"changes"`
+			Truncated bool `json:"truncated"`
+		}
+		Expect(json.Unmarshal(out.Result, &got)).To(Succeed())
+		Expect(got.Changes).To(HaveLen(1))
+		Expect(got.Changes[0].Paths).To(ConsistOf("proj/sub", "proj/sub/b.txt"), "the new folder and the file; nothing from outside the mount")
+		Expect(got.Truncated).To(BeFalse())
+	})
+
+	It("materializes only the paths it is given", func() {
+		f := newWSFixture()
+		f.put("alice", "/proj/a.txt", "x")
+		f.put("alice", "/proj/sub/b.txt", "y")
+		f.live("alice", "op1", "act")
+		code, out := f.call("secret", "op1", "workspace.materialize", `{`+mounts+`,"dir":"run1","paths":["proj/sub"]}`)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
+		got, err := os.ReadFile(filepath.Join(f.data, "sandbox", "run1", "proj", "sub", "b.txt"))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(got)).To(Equal("y"))
+		_, err = os.Stat(filepath.Join(f.data, "sandbox", "run1", "proj", "a.txt"))
+		Expect(os.IsNotExist(err)).To(BeTrue(), "a path that was not asked for is built: %v", err)
+	})
+
+	It("refuses paths that leave the tree", func() {
+		f := newWSFixture()
+		f.put("alice", "/proj/a.txt", "x")
+		f.live("alice", "op1", "act")
+		for _, bad := range []string{`"../x"`, `"/abs"`, `""`, `"a/../../x"`} {
+			code, _ := f.call("secret", "op1", "workspace.materialize", `{`+mounts+`,"dir":"run`+strconv.Itoa(len(bad))+`","paths":[`+bad+`]}`)
+			Expect(code).To(Equal(http.StatusBadRequest), bad)
+		}
 	})
 
 	It("exports a file of the user and never one of another user", func() {
