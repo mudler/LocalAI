@@ -121,3 +121,33 @@ var _ = Describe("the typed calls of the delegated agents", func() {
 		Expect(err).To(MatchError(ErrNoHostOps))
 	})
 })
+
+var _ = Describe("resource registration helpers", func() {
+	It("send the key and the ID on the two operations and read the results", func() {
+		var got []contract.HostRequest
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req contract.HostRequest
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			got = append(got, req)
+			body := `{"resourceId":"r0123456789abcdef0123456789abcdef","created":true}`
+			if req.Op == contract.ResourceReleaseOp {
+				body = `{"released":true}`
+			}
+			_ = json.NewEncoder(w).Encode(contract.HostResponse{Result: json.RawMessage(body)})
+		}))
+		DeferCleanup(srv.Close)
+		c := New(startupFor(srv.URL))
+		id, created, err := RegisterResource(context.Background(), c, "live-1", "board-1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(id).To(Equal("r0123456789abcdef0123456789abcdef"))
+		Expect(created).To(BeTrue())
+		ok, err := ReleaseResource(context.Background(), c, "live-1", id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeTrue())
+		Expect(got).To(HaveLen(2))
+		Expect(got[0].Op).To(Equal("resources.register"))
+		Expect(string(got[0].Arguments)).To(Equal(`{"key":"board-1"}`))
+		Expect(got[1].Op).To(Equal("resources.release"))
+		Expect(string(got[1].Arguments)).To(Equal(`{"resourceId":"` + id + `"}`))
+	})
+})

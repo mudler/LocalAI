@@ -91,3 +91,24 @@ func PostToInbox(ctx context.Context, h Doer, operationID string, req contract.I
 	err := h.Do(ctx, operationID, contract.InboxPostOp, req, &r)
 	return r, err
 }
+
+// RegisterResource makes the host know a resource that the add-on keeps
+// itself, for the person of the request that operationID names. key is the
+// add-on's own stable name for it. The returned ID is the one the person can
+// give to a saved agent and that the add-on then sees in Request.AgentLimit; a
+// repeat with the same key returns the same ID and created is false. It needs
+// a host of feature level 33 and a live request of a person.
+func RegisterResource(ctx context.Context, h Doer, operationID, key string) (id string, created bool, err error) {
+	var r contract.RegisterResourceResult
+	err = h.Do(ctx, operationID, contract.ResourceRegisterOp, contract.RegisterResourceRequest{Key: key}, &r)
+	return r.ResourceID, r.Created, err
+}
+
+// ReleaseResource removes the resource that RegisterResource returned for the
+// person of the request. released is false when the host has no such resource
+// of that person, so a retry is safe.
+func ReleaseResource(ctx context.Context, h Doer, operationID, resourceID string) (bool, error) {
+	var r contract.ReleaseResourceResult
+	err := h.Do(ctx, operationID, contract.ResourceReleaseOp, contract.ReleaseResourceRequest{ResourceID: resourceID}, &r)
+	return r.Released, err
+}

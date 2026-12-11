@@ -39,6 +39,9 @@ const (
 	AuditUserLimitClear = "user-limit-clear"
 	AuditSetupComplete  = "setup-complete"
 	AuditSetupReopen    = "setup-reopen"
+	// The resources an add-on registered for a person, or released.
+	AuditResourceRegister = "resource-register"
+	AuditResourceRelease  = "resource-release"
 	// AuditAcknowledgeUnsigned records who confirmed that they trust an
 	// unsigned package that asks for control of the instance.
 	AuditAcknowledgeUnsigned = "acknowledge-unsigned"

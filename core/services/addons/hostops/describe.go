@@ -77,6 +77,8 @@ var descriptions = map[string]description{
 	"conversation.get":       {"Know where you use it", "When you use one of its tools in a conversation, get a reference that lets it post back there later. The reference says nothing about the conversation.", RiskRead},
 	"conversation.post":      {"Post into your conversations", "Write messages into the conversations in which you used it, if you allow it, also on the connection they are on. It cannot read them.", RiskChangesData},
 	"inbox.post":             {"Notify you in LocalAI", "Add notifications to your LocalAI inbox, if you allow it, also when you are not using it. Browsers where you turned notifications on get them too.", RiskChangesData},
+	"resources.register":     {"Register its resources", "Make the host know a resource that the add-on keeps itself, so you can give it to a saved agent. It acts only for you and only while you use it.", RiskChangesData},
+	"resources.release":      {"Release its resources", "Remove a resource the add-on registered for you from the host's list. The add-on keeps its own data.", RiskChangesData},
 	"tool.call":              {"Read with your tools", "Run the reading tools you tick for your agents, without the model, and see what they return, also when you are not using it. It never runs a tool that writes, sends or spends.", RiskRead},
 }
 
