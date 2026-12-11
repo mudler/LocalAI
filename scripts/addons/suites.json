@@ -1083,7 +1083,30 @@
           "a name that hides its extension",
           "a name that is a parent",
           "a name that is too long",
-          "tells whether the host takes files"
+          "tells whether the host takes files",
+          "empty",
+          "needs level 30 for recipients, detail and overdue",
+          "no anchor",
+          "deleted",
+          "occurred",
+          "no resources",
+          "a bad recipients path",
+          "a bad detail path",
+          "refuses detail or overdue without recipients",
+          "needs level 30 for a link placeholder other than {key}",
+          "allows notifyPurposes without connector.notify when there is a reminder source",
+          "round-trips EventsEmitRequest with state=true",
+          "key",
+          "paths",
+          "a slash in a value stays in its segment",
+          "a value in a query keeps its + and &",
+          "traversal",
+          "a current-directory step",
+          "a step made with the text of the link",
+          "a key that is a step",
+          "missing",
+          "braces that are no path stay",
+          "a value is not expanded again"
         ]
       },
       {
@@ -2159,7 +2182,8 @@
       "blocks an unavailable required operation with a typed error before any blanket or grant",
       "takes the unavailable operations from the verified manifest, which may declare more than the index listed",
       "leaves an unavailable optional operation out of the blanket query",
-      "changes nothing when the deployment refuses nothing"
+      "changes nothing when the deployment refuses nothing",
+      "tells the reminder sources of an installed add-on, enabled or not"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2819,7 +2843,11 @@
           "still adds an available operation while another one is unavailable",
           "lets an operation that is held and now unavailable stay, or go",
           "is unchanged where the broker refuses nothing",
-          "stages the file of a page tool, and none of a read that used a credential"
+          "stages the file of a page tool, and none of a read that used a credential",
+          "runs on the owner for the caller, from either side",
+          "keeps the add-on check of the owner",
+          "takes the named person on a host with one local owner, for this call only",
+          "is unavailable where no process can send"
         ]
       },
       {
@@ -3140,7 +3168,19 @@
           "a role on an add-on without roles",
           "too many connections",
           "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest",
-          "gives the file of a read that names no resource to its requester only"
+          "gives the file of a read that names no resource to its requester only",
+          "lets a viewer read and save their own setting only",
+          "answers 404 for a resource not shared with the caller, and for an add-on with no reminder source",
+          "refuses a write without the browser confirmation",
+          "refuses leadMinutes 10081, summaryAt 24:00 and an unknown zone",
+          "takes the notices away when reminders are dismissed",
+          "offers inbox and connections for a reminder-source add-on with no delegated operation",
+          "keeps consent to reminders away from operations the add-on asks for later, until saved again",
+          "lets a person turn reminders off when the resource or the add-on cannot be listed",
+          "test sends nowhere when nothing is allowed",
+          "reports what the owner answers to a test",
+          "names the signed-in person to the owner",
+          "gates the reminder routes by authentication and feature"
         ]
       },
       {
@@ -4396,7 +4436,19 @@
           "a role on an add-on without roles",
           "too many connections",
           "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest",
-          "gives the file of a read that names no resource to its requester only"
+          "gives the file of a read that names no resource to its requester only",
+          "gates the reminder routes by authentication and feature",
+          "names the signed-in person to the owner",
+          "lets a viewer read and save their own setting only",
+          "answers 404 for a resource not shared with the caller, and for an add-on with no reminder source",
+          "refuses a write without the browser confirmation",
+          "refuses leadMinutes 10081, summaryAt 24:00 and an unknown zone",
+          "takes the notices away when reminders are dismissed",
+          "offers inbox and connections for a reminder-source add-on with no delegated operation",
+          "keeps consent to reminders away from operations the add-on asks for later, until saved again",
+          "lets a person turn reminders off when the resource or the add-on cannot be listed",
+          "test sends nowhere when nothing is allowed",
+          "reports what the owner answers to a test"
         ]
       },
       {
@@ -4404,7 +4456,8 @@
         "cases": [
           "leaves out of an add-on resource's picker the people who may not use the add-on",
           "is unavailable, and names nobody, when the access cannot be read",
-          "keeps them in the picker of a kind that is not an add-on"
+          "keeps them in the picker of a kind that is not an add-on",
+          "is read only for a person who may read the resource"
         ]
       }
     ]
@@ -4860,7 +4913,11 @@
           "still adds an available operation while another one is unavailable",
           "lets an operation that is held and now unavailable stay, or go",
           "is unchanged where the broker refuses nothing",
-          "stages the file of a page tool, and none of a read that used a credential"
+          "stages the file of a page tool, and none of a read that used a credential",
+          "runs on the owner for the caller, from either side",
+          "keeps the add-on check of the owner",
+          "takes the named person on a host with one local owner, for this call only",
+          "is unavailable where no process can send"
         ]
       },
       {
@@ -5181,7 +5238,19 @@
           "a role on an add-on without roles",
           "too many connections",
           "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest",
-          "gives the file of a read that names no resource to its requester only"
+          "gives the file of a read that names no resource to its requester only",
+          "gates the reminder routes by authentication and feature",
+          "lets a viewer read and save their own setting only",
+          "answers 404 for a resource not shared with the caller, and for an add-on with no reminder source",
+          "refuses a write without the browser confirmation",
+          "refuses leadMinutes 10081, summaryAt 24:00 and an unknown zone",
+          "takes the notices away when reminders are dismissed",
+          "offers inbox and connections for a reminder-source add-on with no delegated operation",
+          "keeps consent to reminders away from operations the add-on asks for later, until saved again",
+          "lets a person turn reminders off when the resource or the add-on cannot be listed",
+          "test sends nowhere when nothing is allowed",
+          "reports what the owner answers to a test",
+          "names the signed-in person to the owner"
         ]
       }
     ]
@@ -5280,7 +5349,8 @@
           "without a UI to load",
           "when the UI does not hold the page",
           "is not available when the holder is not listed",
-          "offers several delegated agents only to an add-on that declares their feature level"
+          "offers several delegated agents only to an add-on that declares their feature level",
+          "marks an add-on whose event names the people to remind"
         ]
       },
       {
@@ -5560,7 +5630,8 @@
           "blocks an unavailable required operation with a typed error before any blanket or grant",
           "takes the unavailable operations from the verified manifest, which may declare more than the index listed",
           "leaves an unavailable optional operation out of the blanket query",
-          "changes nothing when the deployment refuses nothing"
+          "changes nothing when the deployment refuses nothing",
+          "tells the reminder sources of an installed add-on, enabled or not"
         ]
       },
       {
@@ -6050,7 +6121,19 @@
           "a role on an add-on without roles",
           "too many connections",
           "previews the tools of an agent after a suggested change, and refuses one the add-on does not suggest",
-          "gives the file of a read that names no resource to its requester only"
+          "gives the file of a read that names no resource to its requester only",
+          "gates the reminder routes by authentication and feature",
+          "lets a viewer read and save their own setting only",
+          "answers 404 for a resource not shared with the caller, and for an add-on with no reminder source",
+          "refuses a write without the browser confirmation",
+          "refuses leadMinutes 10081, summaryAt 24:00 and an unknown zone",
+          "takes the notices away when reminders are dismissed",
+          "offers inbox and connections for a reminder-source add-on with no delegated operation",
+          "keeps consent to reminders away from operations the add-on asks for later, until saved again",
+          "lets a person turn reminders off when the resource or the add-on cannot be listed",
+          "test sends nowhere when nothing is allowed",
+          "reports what the owner answers to a test",
+          "names the signed-in person to the owner"
         ]
       }
     ]
@@ -8550,7 +8633,12 @@
       "granted, no delegation",
       "covered by workspace.export",
       "not granted",
-      "not granted, no delegation"
+      "not granted, no delegation",
+      "still refuses connector.notify for that add-on",
+      "takes the resource of the live call, and only from there",
+      "takes no resource from an action, whose key stands for its chat",
+      "answers what became of the reminder",
+      "is not used by any delegated operation and is not shown to the add-on"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
