@@ -14,6 +14,9 @@ import (
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
+// handoverFilesTimeout is how long the send of the files of one job may take.
+var handoverFilesTimeout = 2 * time.Minute
+
 // noticeFiles is the kind of the notice that sends the files of a job. It
 // follows the notice of the result.
 const noticeFiles = "files"
@@ -184,16 +187,15 @@ func (h *Handovers) sendJobFiles(ctx context.Context, j handover.Job) (done bool
 			return false, nil
 		}
 		// A chat that is gone or a folder that is missing will not come back
-		// by itself: the files stay in the files of the person.
-		h.log.Warn("studio: the files of a handover job are not sent", "job", j.ID, "error", err)
+		// by itself: the files stay in the files of the person. The error is
+		// not logged: it can hold a path.
+		h.log.Warn("studio: the files of a handover job are not sent: no access to the parent chat", "job", j.ID)
 		return true, nil
 	}
 	token, err := c.openToken(ctx, b)
 	if err != nil {
 		return false, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-	defer cancel()
 	v := c.voiceOf(ctx, j.Route.Binding, j.Sender.ID, j.Route.Chat)
 	limits := c.FileLimits(ctx, b)
 	var (
@@ -216,12 +218,28 @@ func (h *Handovers) sendJobFiles(ctx context.Context, j handover.Job) (done bool
 			files = append(files, outFile{path: abs, name: name})
 		}
 	}
+	if len(j.Files) > 0 && len(files) == 0 && len(notes) == 0 {
+		h.log.Info("studio: every file of a handover job was refused", "job", j.ID, "files", len(j.Files))
+	}
 	m := contract.ConnectorMessage{Chat: j.Route.Chat, Thread: j.Route.Thread, SenderID: j.Sender.ID}
-	more, _ := c.sendList(ctx, v, b, token, m, x, files)
+	// The send has its own limit. A stop of the server is told apart from it
+	// by the parent context: only a stop leaves the notice for a retry. A send
+	// that ran out of time may have sent some files, and sending them all again
+	// on every pass would never end, so the notice is done and the person is
+	// told which files may not have arrived.
+	sendCtx, cancel := context.WithTimeout(ctx, handoverFilesTimeout)
+	defer cancel()
+	more, _ := c.sendList(sendCtx, v, b, token, m, x, files)
 	notes = append(notes, more...)
 	if ctx.Err() != nil {
-		// A stop cut the send: the next pass sends the list again.
 		return false, nil
+	}
+	if sendCtx.Err() != nil && len(files) > 0 {
+		names := make([]string, len(files))
+		for i, f := range files {
+			names[i] = f.name
+		}
+		notes = append(notes, v.T("handover.files_unsure", "code", j.Code, "names", strings.Join(names, ", ")))
 	}
 	if len(notes) > 0 {
 		c.say(b, token, j.Route.Chat, j.Route.Thread, strings.Join(notes, "\n"))

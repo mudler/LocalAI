@@ -468,7 +468,13 @@ var _ = Describe("the files of a handover job", func() {
 	}
 	start := func() (*handoverRig, string) {
 		r := newHandoverRig(sh, st, hs, script)
-		return r, r.message(11, "go")
+		parent := r.message(11, "go")
+		// The reply of the parent turn ends a little after the turn does and
+		// sends the files that the turn made; let it end before the worker
+		// writes, or a file of the worker could go out with that reply.
+		waitFor("the answer of the bot", func() bool { return said(r, "handed") == 1 })
+		time.Sleep(300 * time.Millisecond)
+		return r, parent
 	}
 
 	It("sends a file that the worker wrote after the result message, and keeps the list in the job", func() {
@@ -617,6 +623,44 @@ var _ = Describe("the files of a handover job", func() {
 		Expect(r.bot.sentFiles()).To(HaveLen(1))
 		for _, f := range r.bot.sentFiles() {
 			Expect(string(f.Data)).NotTo(ContainSubstring("OUTSIDE-SECRET-MARKER"))
+		}
+	})
+
+	It("marks the files sent when the send runs out of time, and says once which may not have arrived", func() {
+		steps(put("/out/report.csv", "a,b"))
+		restore := studio.SetHandoverFilesTimeoutForTest(time.Nanosecond)
+		DeferCleanup(restore)
+		r, parent := start()
+		r.drive(parent)
+		settle(r, parent)
+		waitFor("the note", func() bool { return said(r, "may not have arrived") == 1 })
+		Expect(said(r, "report.csv")).To(BeNumerically(">=", 1))
+		restore()
+		for range 3 {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+		}
+		before := len(r.bot.sentFiles())
+		Consistently(func() int { return said(r, "may not have arrived") }, "200ms").Should(Equal(1), "a later pass does not send the files again")
+		Expect(r.bot.sentFiles()).To(HaveLen(before))
+	})
+
+	It("still sends the end notice of a job that was stopped with a question that nobody sent", func() {
+		r, parent := start()
+		j := r.job(parent)
+		_, err := hs.Update(ctx, j.ID, func(w *handover.Job) error {
+			w.Notices = append(w.Notices, handover.Notice{ID: "q1", Kind: "question", Request: "ABCD"})
+			return nil
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(r.handoff.StopWorker(ctx, alice, j.WorkerChat, "user")).To(Succeed())
+		waitFor("the stopped notice", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			return said(r, "(#"+j.Code+")") == 1
+		})
+		got := r.job(parent)
+		Expect(kinds(got)).To(Equal([]string{"question", "stopped"}))
+		for _, n := range got.Notices {
+			Expect(n.Sent).NotTo(BeZero(), n.Kind)
 		}
 	})
 

@@ -161,6 +161,15 @@ func (h *Handovers) finish(ctx context.Context, id string, state handover.State,
 		now := h.o.Clock().UTC()
 		cur.State, cur.Reason, cur.Result, cur.Input = state, reason, result, ""
 		cur.Updated, cur.Ended = now, now
+		// A notice that deliver does not send (a question that a later phase
+		// puts to the person) is moot once the job is over: nobody can answer
+		// it, and it must not hold the end notice or keep the job from being
+		// forgotten.
+		for i := range cur.Notices {
+			if cur.Notices[i].Sent.IsZero() && !handoverSends(cur.Notices[i].Kind) {
+				cur.Notices[i].Sent = now
+			}
+		}
 		cur.Notices = append(cur.Notices, handover.Notice{ID: newID(), Kind: string(state)})
 		// The files go after the result, and only a job that did its work
 		// has any to give.

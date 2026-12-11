@@ -88,3 +88,11 @@ func (s *Service) TurnContextForTest(ctx context.Context, user, conv string) (st
 	tt, err := s.chatToolsAll(ctx, x)
 	return tt.Context, err
 }
+
+// SetHandoverFilesTimeoutForTest changes how long the files of a job may take
+// to send, and returns a function that puts the old value back.
+func SetHandoverFilesTimeoutForTest(d time.Duration) func() {
+	old := handoverFilesTimeout
+	handoverFilesTimeout = d
+	return func() { handoverFilesTimeout = old }
+}

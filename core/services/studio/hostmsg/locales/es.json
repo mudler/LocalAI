@@ -223,6 +223,7 @@
   "thing.test_body": "Los recordatorios de {resource} llegan aquí.",
   "handover.done": "{agent} terminó (#{code}):\n{text}",
   "handover.done_empty": "{agent} terminó (#{code}) sin respuesta de texto.",
+  "handover.files_unsure": "Puede que los archivos de #{code} no hayan llegado: {names}",
   "handover.failed": "{agent} falló (#{code}): {reason}",
   "handover.stopped": "{agent} se detuvo (#{code}): {reason}",
   "handover.reason.interrupted": "el servidor se reinició demasiadas veces mientras trabajaba",
