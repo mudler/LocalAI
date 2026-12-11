@@ -306,6 +306,22 @@ test.describe('Worker storage tab', () => {
     await expect(table).not.toContainText('frees ')
   })
 
+  test('offers no preview while a save is on its way', async ({ page }) => {
+    const state = await open(page)
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await page.route(new RegExp(`/api/nodes/${NODE_ID}/reclaim/settings`), async r => {
+      await held
+      await r.fulfill({ json: state.view })
+    })
+    await field(page, 'models', 'max_size').fill('50GB')
+    await page.getByTestId('node-storage-savebar-models').getByRole('button', { name: 'Save for this worker' }).click()
+    await expect(models(page).getByRole('button', { name: 'Preview' })).toBeDisabled()
+    await expect(models(page).getByRole('button', { name: 'Reclaim now' })).toBeDisabled()
+    release()
+    await expect(models(page).getByRole('button', { name: 'Preview' })).toBeEnabled()
+  })
+
   test('has no Storage tab outside distributed mode', async ({ page }) => {
     await page.route('**/api/features', r => r.fulfill({ json: { distributed: false } }))
     await page.route(`**/api/nodes/${NODE_ID}`, r => r.fulfill({ status: 503, json: { error: 'distributed mode not enabled' } }))

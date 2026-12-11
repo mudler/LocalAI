@@ -217,10 +217,12 @@ function Category({ category, state, override, drafts, saving, error, open, onTo
           <h3 className="stg-cat__title" id={`node-storage-${category}-title`}>{title}</h3>
           <StatusChip tone={chip[0]} label={t(`storage.state.${chip[1]}`)} />
           {!state.error && (
+            // No preview while a change is on its way: its plan could show the
+            // old limits and the run that follows use the new ones.
             <div className="stg-cat__acts">
-              <Button size="sm" icon="eye" onClick={() => onPreview(category)}>{t('storage.preview')}</Button>
+              <Button size="sm" icon="eye" disabled={saving} onClick={() => onPreview(category)}>{t('storage.preview')}</Button>
               <Button
-                size="sm" icon="broom" disabled={Boolean(code)} onClick={() => onPreview(category)}
+                size="sm" icon="broom" disabled={saving || Boolean(code)} onClick={() => onPreview(category)}
                 title={code === 'disabled' ? t('storage.node.reclaimOff') : code ? t('storage.node.reclaimBlocked') : undefined}
               >
                 {t('storage.reclaimNow')}
@@ -325,7 +327,7 @@ function loadTitle(error) {
 export default function NodeStorage({ node, drafts, setDrafts, addToast }) {
   const { t } = useTranslation('admin')
   const { view, error, load, take } = useNodeStorage(node.id)
-  const [saving, setSaving] = useState(null)
+  const [saving, setSaving] = useState({})
   const [failed, setFailed] = useState({})
   const [open, setOpen] = useState(false)
   const [dialog, setDialog] = useState(null)
@@ -334,9 +336,9 @@ export default function NodeStorage({ node, drafts, setDrafts, addToast }) {
   // Read at once, and again as soon as the page sees the worker change state.
   useEffect(() => { load() }, [load, node.status])
 
-  // One change at a time of one category. The answer is the new state.
+  // The answer of a change is the new state.
   const change = async (category, call, success) => {
-    setSaving(category)
+    setSaving(current => ({ ...current, [category]: true }))
     setFailed(current => ({ ...current, [category]: '' }))
     try {
       take(await call())
@@ -346,7 +348,7 @@ export default function NodeStorage({ node, drafts, setDrafts, addToast }) {
       setFailed(current => ({ ...current, [category]: t('storage.node.saveFailed', { message: err.message }) }))
       return false
     } finally {
-      setSaving(null)
+      setSaving(current => ({ ...current, [category]: false }))
     }
   }
 
@@ -415,7 +417,7 @@ export default function NodeStorage({ node, drafts, setDrafts, addToast }) {
     )
   } else if (!view.reachable) {
     body = (
-      <Offline view={view} saving={Boolean(saving)} error={failed.models || failed.staging} onRemove={onUseWorker} onRetry={load} />
+      <Offline view={view} saving={Object.values(saving).some(Boolean)} error={failed.models || failed.staging} onRemove={onUseWorker} onRetry={load} />
     )
   } else {
     body = (
@@ -428,7 +430,7 @@ export default function NodeStorage({ node, drafts, setDrafts, addToast }) {
           return (
             <Category
               key={category} category={category} state={state} override={view.override} drafts={drafts[category]}
-              saving={saving === category} error={failed[category]} open={open} onToggle={() => setOpen(v => !v)}
+              saving={Boolean(saving[category])} error={failed[category]} open={open} onToggle={() => setOpen(v => !v)}
               onDraft={onDraft} onSave={onSave} onDiscard={onDiscard} onUseWorker={onUseWorker} onUseWorkerAll={onUseWorkerAll}
               onPreview={onPreview} onRetry={load}
             />
