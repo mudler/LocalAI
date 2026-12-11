@@ -67,6 +67,12 @@ func micros(t time.Time) int64 {
 	return t.UnixMicro()
 }
 
+func markRow(m Mark) MarkRow {
+	return MarkRow{Token: m.Token, Addon: m.Addon, Resource: m.Resource, ThingKey: m.Key, UserID: m.User,
+		Kind: string(m.Kind), Due: m.Due.UnixMicro(), Again: micros(m.Again),
+		Told: m.Told, ToldAt: micros(m.ToldAt)}
+}
+
 func (r MarkRow) mark() Mark {
 	m := Mark{Token: r.Token, ThingID: ThingID{Addon: r.Addon, Resource: r.Resource, Key: r.ThingKey},
 		User: r.UserID, Kind: MarkKind(r.Kind), Due: time.UnixMicro(r.Due).UTC()}
@@ -153,6 +159,7 @@ func (s *GormStore) PutThing(ctx context.Context, t Thing, now time.Time) (bool,
 				return err
 			}
 			var stale []string
+			mine := marksOf(marks)
 			for _, r := range marks {
 				if next.outdated(*old, r.mark()) {
 					stale = append(stale, r.Token)
@@ -160,6 +167,12 @@ func (s *GormStore) PutThing(ctx context.Context, t Thing, now time.Time) (bool,
 			}
 			if len(stale) > 0 {
 				if err := tx.Where("token IN ?", stale).Delete(&MarkRow{}).Error; err != nil {
+					return err
+				}
+			}
+			for _, p := range next.past(*old, mine, now) {
+				row := markRow(p)
+				if err := tx.Create(&row).Error; err != nil {
 					return err
 				}
 			}
@@ -261,9 +274,7 @@ func (s *GormStore) DeleteSetting(ctx context.Context, user, addon, resource str
 
 func (s *GormStore) Claim(ctx context.Context, m Mark) (bool, error) {
 	m = m.clean()
-	row := MarkRow{Token: m.Token, Addon: m.Addon, Resource: m.Resource, ThingKey: m.Key, UserID: m.User,
-		Kind: string(m.Kind), Due: m.Due.UnixMicro(), Again: micros(m.Again),
-		Told: m.Told, ToldAt: micros(m.ToldAt)}
+	row := markRow(m)
 	// One insert decides the race between two claims, also on two processes.
 	res := s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&row)
 	if res.Error != nil {

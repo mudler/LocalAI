@@ -134,16 +134,17 @@ func (in *Ingest) put(ctx context.Context, t Thing) (string, error) {
 	if in.Now != nil {
 		now = in.Now
 	}
-	moved, err := in.Store.PutThing(ctx, t, now())
+	at := now()
+	moved, err := in.Store.PutThing(ctx, t, at)
 	if err != nil {
 		return "", err
 	}
 	if !known {
 		return "", nil
 	}
-	// The store dropped these marks; their notices go too.
+	// The store dropped these marks; the notices that are now wrong go too.
 	next := t.clean()
-	marks = slices.DeleteFunc(marks, func(m Mark) bool { return !next.outdated(old, m) })
+	marks = slices.DeleteFunc(marks, func(m Mark) bool { return !next.withdrawn(old, m, at) })
 	in.withdraw(ctx, t.ThingID, marks)
 	if moved && in.Moved != nil {
 		if err := in.Moved(ctx, t.ThingID); err != nil {

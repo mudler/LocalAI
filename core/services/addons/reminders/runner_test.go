@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -36,6 +37,12 @@ type fakeHost struct {
 	goneErr   error
 	remindErr error
 	down      map[string]bool // chats that take no message
+	name      string          // of the resource, "" for none
+	named     int             // how often the name was asked for
+	// A hanging chat answers when its context ends, a deaf one when freed.
+	hang  map[string]bool
+	deaf  map[string]chan struct{}
+	asked atomic.Int32 // calls into deaf chats
 }
 
 func (h *fakeHost) Access(_ context.Context, user, _, _ string) (reminders.Access, error) {
@@ -51,10 +58,23 @@ func (h *fakeHost) Facts(context.Context, string) (hostops.AddonFacts, bool, err
 }
 
 func (h *fakeHost) ResourceName(context.Context, string, string, string) (string, error) {
+	h.named++
+	if h.name != "" {
+		return h.name, nil
+	}
 	return "", errors.New("no name")
 }
 
-func (h *fakeHost) Send(_ context.Context, binding, text string, actions []contract.MessageAction, hint string) error {
+func (h *fakeHost) Send(ctx context.Context, binding, text string, actions []contract.MessageAction, hint string) error {
+	if free := h.deaf[binding]; free != nil {
+		h.asked.Add(1)
+		<-free
+		return errors.New("too late")
+	}
+	if h.hang[binding] {
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	if h.down[binding] {
 		return errors.New("the chat is down")
 	}
@@ -527,10 +547,36 @@ var _ = Describe("sending the reminders", func() {
 			w.report(t, contract.EventUpdated)
 			w.pass(at(11, 11, 30))
 			Expect(w.host.sent).To(HaveLen(1))
+		})
+
+		It("keeps the notice of an occurrence that passed when the thing rolls forward", func() {
+			token := w.token("alice", "1", reminders.MarkAt)
+			for _, day := range []int{12, 13} {
+				w.now = at(day-1, 10, 40)
+				t.At = at(day, 10, 30)
+				w.report(t, contract.EventUpdated)
+				Expect(w.titles("alice")).To(Equal([]string{"10:30 · Title 1"}))
+				Expect(w.marks("alice")).To(HaveLen(1), "one mark finds the notice")
+				w.pass(at(day, 10, 30))
+			}
+			Expect(w.host.sent).To(HaveLen(3))
+			_, found, err := w.store.MarkByToken(w.ctx, token)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(found).To(BeFalse(), "an old button names nothing")
+			w.report(t, contract.EventDeleted)
 			Expect(w.rows("alice")).To(BeEmpty())
 		})
 
-		It("ignores a snooze on the withdrawn notice", func() {
+		It("withdraws the kept notice of a person who is no longer a recipient", func() {
+			w.now = at(11, 10, 40)
+			t.At = at(14, 10, 30)
+			w.report(t, contract.EventUpdated)
+			t.Recipients = []string{"bob"}
+			w.report(t, contract.EventUpdated)
+			Expect(w.rows("alice")).To(BeEmpty())
+		})
+
+		It("ignores a snooze on the notice of the old time", func() {
 			token := w.token("alice", "1", reminders.MarkAt)
 			w.now = at(11, 10, 40)
 			t.At = at(14, 10, 30)
@@ -572,6 +618,67 @@ var _ = Describe("sending the reminders", func() {
 			w.pass(at(11, 11, 30))
 			Expect(w.host.sent).To(HaveLen(2))
 		})
+	})
+
+	It("withdraws the notice sent ahead when a thing that is still to come moves", func() {
+		w.setting("alice", func(s *reminders.Setting) { s.LeadMinutes = 60 })
+		w.put(note("1", at(11, 10, 30)))
+		w.pass(at(11, 9, 30))
+		Expect(w.rows("alice")).To(HaveLen(1))
+		w.report(note("1", at(14, 10, 30)), contract.EventUpdated)
+		Expect(w.rows("alice")).To(BeEmpty())
+	})
+
+	It("asks for the name of the resource only when it writes", func() {
+		w.host.name = "Groceries"
+		w.setting("alice", withSummary, func(s *reminders.Setting) { s.AtTime = false })
+		w.put(note("1", at(11, 10, 0)))
+		w.put(note("2", at(11, 11, 0)))
+		w.pass(at(11, 7, 0))
+		Expect(w.host.named).To(BeZero())
+		w.pass(at(11, 8, 0))
+		Expect(w.host.named).To(Equal(1))
+		Expect(w.rows("alice")[0].Title).To(ContainSubstring("Groceries"))
+		w.pass(at(11, 8, 1))
+		w.runner = w.newRunner()
+		w.pass(at(11, 8, 2))
+		Expect(w.host.named).To(Equal(1))
+		w.report(note("1", at(11, 10, 0)), contract.EventDeleted)
+		w.pass(at(11, 8, 3))
+		Expect(w.host.named).To(Equal(2))
+		Expect(w.rows("alice")[0].Title).To(ContainSubstring("Groceries"))
+		Expect(w.rows("alice")[0].Body).NotTo(ContainSubstring("Title 1"))
+	})
+
+	It("does not let a chat that never answers hold up the others", func() {
+		w.runner.SendTimeout = 20 * time.Millisecond
+		w.host.consent["reminders"] = reminders.Consent{Chats: []string{"stuck", "chat1"}}
+		w.host.hang = map[string]bool{"stuck": true}
+		w.setting("alice")
+		w.put(note("1", at(11, 10, 30)))
+		w.now = at(11, 10, 30)
+		done := make(chan error, 1)
+		go func() { done <- w.runner.Pass(w.ctx) }()
+		Eventually(done, "5s").Should(Receive(BeNil()))
+		Expect(w.texts()).To(HaveLen(1))
+	})
+
+	It("waits no longer for a chat that ignores the end of its context, and does not call it again meanwhile", func() {
+		w.runner.SendTimeout = 20 * time.Millisecond
+		w.host.consent["reminders"] = reminders.Consent{Chats: []string{"stuck", "chat1"}}
+		free := make(chan struct{})
+		w.host.deaf = map[string]chan struct{}{"stuck": free}
+		DeferCleanup(func() { close(free) })
+		w.setting("alice")
+		for i, when := range []time.Time{at(11, 10, 30), at(11, 10, 31)} {
+			w.put(note(fmt.Sprint(i), when))
+			w.now = when
+			done := make(chan error, 1)
+			go func() { done <- w.runner.Pass(w.ctx) }()
+			Eventually(done, "5s").Should(Receive(BeNil()))
+		}
+		Expect(w.texts()).To(HaveLen(2))
+		Expect(w.host.asked.Load()).To(Equal(int32(1)))
 	})
 
 	Describe("the morning summary notice", func() {
@@ -873,7 +980,7 @@ var _ = Describe("long lists in a chat", func() {
 
 // stuckInbox removes no notice while stuck.
 type stuckInbox struct {
-	hostops.Inbox
+	reminders.Inbox
 	stuck bool
 }
 

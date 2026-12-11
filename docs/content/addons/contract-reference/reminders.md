@@ -70,6 +70,11 @@ includes an action tool, and for an incognito call with zero retention.
 - The limits are 5000 things for each resource and 20000 for each add-on. Past
   them a new thing gets `full`; changes of known things are still taken.
 
+A new time of a thing makes its reminders wrong, so the host takes back their
+notices. A thing that repeats is different: when its time has passed and the
+report gives a later one, the notice stays in the inbox. The buttons of the
+reminder for the earlier time then answer that it is no longer there.
+
 A thing is removed 48 hours after its last occurrence ends, or 400 days after
 for a thing with `overdue`.
 
@@ -134,6 +139,13 @@ reminders every 30 seconds.
   one message, with no buttons.
 - The host marks a reminder before it sends it. A message that then fails is not
   sent again.
+- A send to a connection has 15 seconds. After that it counts as failed, and the
+  host goes on. While a connection still has not returned from such a send, the
+  host sends it nothing else.
+- When the host cannot read what a person allowed, it sends nothing and tries
+  again at the next look.
+- A reminder uses the current name of the resource. A later change of the daily
+  list in the inbox reads the name again; a new name alone does not rewrite it.
 
 Reminders use the language the person saved.
 

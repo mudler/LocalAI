@@ -136,6 +136,33 @@ func registerStoreContract(open func() (reminders.Store, func() reminders.Store)
 		Entry("new words change nothing", func(t *reminders.Thing) { t.Title = "Other" }, "alice", "bob", "owner"),
 	)
 
+	It("keeps one past mark for each person when a thing rolls forward after its time", func() {
+		a := id("notes", "r1", "1")
+		t := thing(a, "alice", "bob")
+		put(t, now)
+		claim(mark("alice", a, "alice"))
+		claim(mark("bob", a, "bob"))
+		again := mark("again", a, "alice")
+		again.Kind = reminders.MarkAhead
+		claim(again)
+		for range 2 {
+			passed := t.At.Add(time.Minute)
+			t.At = t.At.Add(24 * time.Hour)
+			put(t, passed)
+			list, err := s.ThingMarks(ctx, a)
+			Expect(err).NotTo(HaveOccurred())
+			var users []string
+			for _, m := range list {
+				Expect(m.Kind).To(Equal(reminders.MarkPast))
+				users = append(users, m.User)
+			}
+			Expect(users).To(ConsistOf("alice", "bob"))
+		}
+		_, found, err := s.MarkByToken(ctx, "alice")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(found).To(BeFalse())
+	})
+
 	It("deletes marks by token, and lists the resources that have things", func() {
 		a, b := id("notes", "r1", "1"), id("other", "r2", "1")
 		put(thing(a, "alice"), now)

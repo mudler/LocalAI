@@ -116,7 +116,9 @@ func (s *FileStore) PutThing(_ context.Context, t Thing, now time.Time) (bool, e
 			return false
 		}
 		st.Things[i] = next
+		mine := slices.DeleteFunc(slices.Clone(st.Marks), func(m Mark) bool { return m.ThingID != t.ThingID })
 		st.Marks = slices.DeleteFunc(st.Marks, func(m Mark) bool { return m.ThingID == t.ThingID && next.outdated(old, m) })
+		st.Marks = append(st.Marks, next.past(old, mine, now)...)
 		return true
 	})
 	if err != nil {

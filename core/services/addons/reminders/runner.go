@@ -70,25 +70,83 @@ type Host interface {
 	Reminds(ctx context.Context, addon string) (bool, error)
 }
 
+// Inbox is the inbox of the host. A notice is read before a quiet rewrite, so
+// that it is written only when it changes.
+type Inbox interface {
+	hostops.Inbox
+	List(ctx context.Context, principal string, unreadOnly bool, limit int) ([]notify.Notification, error)
+}
+
 // Runner sends the reminders that are due. One process of a deployment runs
-// it. Its only state is the count of the test messages (see TestFor).
+// it. It keeps the count of the test messages (see TestFor) and the sends that
+// have not returned (see send), and nothing else.
 type Runner struct {
 	Store Store
 	Host  Host
-	Inbox hostops.Inbox
+	Inbox Inbox
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
+	// SendTimeout bounds one send to a chat; zero is 15 seconds.
+	SendTimeout time.Duration
 	// Tick is the time between two passes; zero is 30 seconds.
 	Tick time.Duration
 
 	mu     sync.Mutex
 	tested map[string][]time.Time // by person
+	stuck  map[string]int         // sends past their bound, by binding
 }
 
 const (
-	defaultTick = 30 * time.Second
-	tokenLength = 20
+	defaultTick        = 30 * time.Second
+	defaultSendTimeout = 15 * time.Second
+	tokenLength        = 20
 )
+
+var errNoAnswer = errors.New("the connection did not answer in time")
+
+// send is Host.Send with a bound, so that one chat holds up nobody else. A
+// call that goes on past the end of its context is left behind, and its
+// connection is refused until it returns, so such calls do not pile up.
+func (r *Runner) send(ctx context.Context, binding, text string, actions []contract.MessageAction, hintKey string) error {
+	r.mu.Lock()
+	stuck := r.stuck[binding] > 0
+	r.mu.Unlock()
+	if stuck {
+		return errNoAnswer
+	}
+	ctx, cancel := context.WithTimeout(ctx, cmp.Or(r.SendTimeout, defaultSendTimeout))
+	done := make(chan error, 1)
+	go func() {
+		defer cancel()
+		done <- r.Host.Send(ctx, binding, text, actions, hintKey)
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+	}
+	// The call may have returned and ended the context itself.
+	select {
+	case err := <-done:
+		return err
+	default:
+	}
+	r.mu.Lock()
+	if r.stuck == nil {
+		r.stuck = map[string]int{}
+	}
+	r.stuck[binding]++
+	r.mu.Unlock()
+	go func() {
+		<-done
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.stuck[binding]--; r.stuck[binding] == 0 {
+			delete(r.stuck, binding)
+		}
+	}()
+	return errNoAnswer
+}
 
 // ActionID is the ID of a chat button of a reminder; verb is "1h" or "ok".
 func ActionID(token, verb string) string { return "thing:" + token + ":" + verb }
@@ -296,6 +354,7 @@ type delivery struct {
 	page  string
 	pages []string
 	name  string // of the add-on
+	read  bool   // see readName
 }
 
 // delivery is false when the add-on has no record, so nothing can be sent.
@@ -304,16 +363,25 @@ func (r *Runner) delivery(ctx context.Context, s Setting, things []Thing) (deliv
 	if err != nil || !ok {
 		return delivery{}, false, err
 	}
-	resource, err := r.Host.ResourceName(ctx, s.User, s.Addon, s.Resource)
-	if err != nil || resource == "" {
-		resource = s.ResourceName
-	}
 	d := delivery{r: r, s: s, name: cmp.Or(facts.Name, s.Addon), pages: facts.Pages,
-		words: newWords(s, resource, things, r.now())}
+		words: newWords(s, s.ResourceName, things, r.now())}
 	if len(facts.Pages) > 0 {
 		d.page = d.link(facts.Pages[0])
 	}
 	return d, true, nil
+}
+
+// readName asks the add-on once for the name of the resource as it is now.
+// That is a call into the add-on, so it comes only before a text is written;
+// until then, and when it fails, the words have the saved name.
+func (d *delivery) readName(ctx context.Context) {
+	if d.read {
+		return
+	}
+	d.read = true
+	if name, err := d.r.Host.ResourceName(ctx, d.s.User, d.s.Addon, d.s.Resource); err == nil && name != "" {
+		d.words.resource = name
+	}
 }
 
 func (d delivery) link(route string) string {
@@ -485,12 +553,13 @@ func (d delivery) mark(send Send) Mark {
 	return Mark{ThingID: send.Thing.ThingID, Kind: send.Kind, Due: send.Due}
 }
 
-func (d delivery) single(ctx context.Context, send Send, consent Consent, covered []string) error {
+func (d *delivery) single(ctx context.Context, send Send, consent Consent, covered []string) error {
 	chats := chatsFor(send, consent)
 	token := newToken()
 	if won, err := d.claim(ctx, d.mark(send), token); err != nil || !won {
 		return err
 	}
+	d.readName(ctx)
 	var errs []error
 	if consent.Inbox {
 		title, body := d.words.notice(send)
@@ -512,7 +581,7 @@ func (d delivery) single(ctx context.Context, send Send, consent Consent, covere
 		if told(send, chat, covered) {
 			continue
 		}
-		if err := d.r.Host.Send(ctx, chat, text, actions, "thing.hint"); err != nil {
+		if err := d.r.send(ctx, chat, text, actions, "thing.hint"); err != nil {
 			errs = append(errs, err)
 			continue
 		}
@@ -525,7 +594,7 @@ func (d delivery) single(ctx context.Context, send Send, consent Consent, covere
 }
 
 // group tells many reminders as one notice and one message, with no buttons.
-func (d delivery) group(ctx context.Context, sends []Send, consent Consent, covered []string) error {
+func (d *delivery) group(ctx context.Context, sends []Send, consent Consent, covered []string) error {
 	var claimed []Send
 	var due time.Time
 	var errs []error
@@ -546,6 +615,7 @@ func (d delivery) group(ctx context.Context, sends []Send, consent Consent, cove
 	if len(claimed) == 0 {
 		return errors.Join(errs...)
 	}
+	d.readName(ctx)
 	if consent.Inbox {
 		// Without the mark the notice could not be withdrawn.
 		if _, err := d.claim(ctx, Mark{ThingID: d.resource(), Kind: MarkGroup, Due: due}, ""); err != nil {
@@ -558,14 +628,15 @@ func (d delivery) group(ctx context.Context, sends []Send, consent Consent, cove
 	for _, chat := range consent.Chats {
 		said := slices.DeleteFunc(slices.Clone(claimed), func(s Send) bool { return s.Missed || told(s, chat, covered) })
 		if len(said) > 0 {
-			errs = append(errs, d.r.Host.Send(ctx, chat, d.words.groupMessage(d.name, said), nil, ""))
+			errs = append(errs, d.r.send(ctx, chat, d.words.groupMessage(d.name, said), nil, ""))
 		}
 	}
 	return errors.Join(errs...)
 }
 
 // summary sends the morning list and returns the chats that got it.
-func (d delivery) summary(ctx context.Context, sum *Summary, consent Consent) ([]string, error) {
+func (d *delivery) summary(ctx context.Context, sum *Summary, consent Consent) ([]string, error) {
+	d.readName(ctx)
 	var errs []error
 	if consent.Inbox {
 		title, body := d.words.summaryNotice(sum)
@@ -574,7 +645,7 @@ func (d delivery) summary(ctx context.Context, sum *Summary, consent Consent) ([
 	text := d.words.summaryMessage(d.name, sum)
 	var reached []string
 	for _, chat := range consent.Chats {
-		if err := d.r.Host.Send(ctx, chat, text, nil, ""); err != nil {
+		if err := d.r.send(ctx, chat, text, nil, ""); err != nil {
 			errs = append(errs, err)
 			continue
 		}
@@ -597,7 +668,7 @@ func postedSummary(marks []Mark) (due time.Time) {
 // lists may be gone, moved or no longer for this person. A day with nothing
 // removes it. A plan with no summary does not say so by itself: it may also be
 // not due or already sent.
-func (d delivery) refreshSummary(ctx context.Context, things []Thing, posted time.Time, consent Consent) error {
+func (d *delivery) refreshSummary(ctx context.Context, things []Thing, posted time.Time, consent Consent) error {
 	local := resourceZone(d.s, things)
 	empty := func(s *Summary) bool { return len(s.Today)+len(s.Overdue) == 0 }
 	if due, ok := summaryDue(d.r.now(), d.s, local); ok {
@@ -615,8 +686,26 @@ func (d delivery) refreshSummary(ctx context.Context, things []Thing, posted tim
 	case !consent.Inbox:
 		return nil
 	}
+	_, body := d.words.summaryNotice(sum)
+	if stale, err := d.stale(ctx, d.summaryRow(), d.words.v.T("thing.today"), body); err != nil || !stale {
+		return err
+	}
+	d.readName(ctx)
 	title, body := d.words.summaryNotice(sum)
 	return d.post(ctx, d.summaryRow(), title, body, d.page, notify.ModeKeyedEdit)
+}
+
+// stale reports whether the person has a notice at key that no longer says
+// body under a title that starts with head. The name of the resource alone does
+// not make it stale: to learn it takes a call into the add-on.
+func (d delivery) stale(ctx context.Context, key, head, body string) (bool, error) {
+	rows, err := d.r.Inbox.List(ctx, d.s.User, false, 0)
+	if err != nil {
+		return false, err
+	}
+	i := slices.IndexFunc(rows, func(n notify.Notification) bool { return n.Key == key })
+	body = notify.Clean(notify.Notification{Body: body}).Body
+	return i >= 0 && (rows[i].Body != body || !strings.HasPrefix(rows[i].Title, head)), nil
 }
 
 func (d delivery) post(ctx context.Context, key, title, body, link string, mode notify.UpsertMode) error {
@@ -762,6 +851,7 @@ func (r *Runner) Test(ctx context.Context, s Setting) (inbox bool, chats int, er
 	if err != nil || !ok {
 		return false, 0, err
 	}
+	d.readName(ctx)
 	title, body := d.words.v.T("thing.test"), d.words.v.T("thing.test_body", "resource", d.words.resource)
 	var errs []error
 	if consent.Inbox {
@@ -771,7 +861,7 @@ func (r *Runner) Test(ctx context.Context, s Setting) (inbox bool, chats int, er
 	}
 	text := lines(d.words.header(d.name), title, body)
 	for _, chat := range consent.Chats {
-		if err := r.Host.Send(ctx, chat, text, nil, ""); err != nil {
+		if err := r.send(ctx, chat, text, nil, ""); err != nil {
 			errs = append(errs, err)
 			continue
 		}

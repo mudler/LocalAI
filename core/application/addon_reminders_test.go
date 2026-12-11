@@ -67,13 +67,18 @@ type reminderChats struct {
 	mu   sync.Mutex
 	sent []contract.ConnectorRequest
 	fail bool
+	hang bool // answers only when the context ends
 }
 
 func (t *reminderChats) Kinds(context.Context) ([]studio.ConnectorKind, error) {
 	return []studio.ConnectorKind{{AddonID: "chatty", ConnectorKind: contract.ConnectorKind{ID: "chatty", Title: "Chatty", Delivery: contract.DeliveryPush}}}, nil
 }
 
-func (t *reminderChats) Call(_ context.Context, _ studio.ConnectorCallScope, req contract.ConnectorRequest) (contract.ConnectorResponse, error) {
+func (t *reminderChats) Call(ctx context.Context, _ studio.ConnectorCallScope, req contract.ConnectorRequest) (contract.ConnectorResponse, error) {
+	if t.hang && req.Op == contract.ConnectorOpSend {
+		<-ctx.Done()
+		return contract.ConnectorResponse{}, ctx.Err()
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if req.Op != contract.ConnectorOpSend {
@@ -473,6 +478,18 @@ var _ = Describe("add-on reminders on the owner", func() {
 		Expect(found()).NotTo(BeEmpty())
 	})
 
+	It("leaves a person for later when their features cannot be read", func() {
+		note("a", "alice")
+		Expect(app.authDB.Migrator().RenameTable("user_permissions", "user_permissions_away")).To(Succeed())
+		// A broken table that GetUserPermissions cannot fill again.
+		Expect(app.authDB.Exec("CREATE VIEW user_permissions AS SELECT * FROM no_such_table").Error).To(Succeed())
+		_, err := runner.Host.Consent(ctx, "alice", "notes", "reminders")
+		Expect(err).To(HaveOccurred())
+		// A person with no account is refused, which is not a failure.
+		allow("ghost", "notes")
+		Expect(runner.Host.Consent(ctx, "ghost", "notes", "reminders")).To(Equal(reminders.Consent{Inbox: true}))
+	})
+
 	It("sends from a dedicated owner through the stored connection", func() {
 		chats := &reminderChats{}
 		DeferCleanup(UseConnectorTransportForTests(chats))
@@ -529,6 +546,14 @@ var _ = Describe("add-on reminders on the owner", func() {
 		Expect(err.Error()).NotTo(ContainSubstring("secret"))
 		err = host.Send(ctx, "missing", "Title secret", nil, "")
 		Expect(errors.Is(err, studio.ErrBindingOff)).To(BeTrue())
+
+		// The end of the context reaches the platform call.
+		chats.fail, chats.hang = false, true
+		bounded, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+		defer cancel()
+		began := time.Now()
+		Expect(host.Send(bounded, mine, "Title", nil, "")).To(HaveOccurred())
+		Expect(time.Since(began)).To(BeNumerically("<", 10*time.Second))
 
 		// Without the connectors feature no chat is allowed.
 		Expect(app.authDB.Model(&auth.UserPermission{}).Where("user_id = ?", "alice").

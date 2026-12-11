@@ -303,15 +303,26 @@ func addonWorkspacePrincipal(hasAccounts bool) func(contract.Actor) string {
 // an account that is not active, the answer is no.
 func addonFeatureCheck(db *gorm.DB) func(userID, feature string) bool {
 	return func(userID, feature string) bool {
-		if db == nil || userID == "" {
-			return false
-		}
-		var u auth.User
-		if db.Where("id = ? AND status = ?", userID, auth.StatusActive).First(&u).Error != nil {
-			return false
-		}
-		return auth.HasFeatureAccess(db, &u, feature)
+		ok, err := addonFeatureAccess(db, userID, feature)
+		return err == nil && ok
 	}
+}
+
+// addonFeatureAccess is addonFeatureCheck for a caller that must tell a refusal
+// from a database that could not answer.
+func addonFeatureAccess(db *gorm.DB, userID, feature string) (bool, error) {
+	if db == nil || userID == "" {
+		return false, nil
+	}
+	var u auth.User
+	err := db.Where("id = ? AND status = ?", userID, auth.StatusActive).First(&u).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return auth.FeatureAccess(db, &u, feature)
 }
 
 // addonAdminCheck answers whether an actor is an administrator. With an account

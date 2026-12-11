@@ -229,8 +229,15 @@ func (h addonReminderHost) Consent(ctx context.Context, user, addonID, purpose s
 	}
 	d = d.ForReminders()
 	out.Inbox = d.InboxAllowed()
-	if h.a.authDB != nil && !addonFeatureCheck(h.a.authDB)(user, auth.FeatureConnectors) {
-		return out, nil
+	if db := h.a.authDB; db != nil {
+		may, err := addonFeatureAccess(db.WithContext(ctx), user, auth.FeatureConnectors)
+		if err != nil {
+			// Not a refusal: the person is left for a later pass.
+			return reminders.Consent{}, fmt.Errorf("read the features of the account: %w", err)
+		}
+		if !may {
+			return out, nil
+		}
 	}
 	for _, c := range d.Connections() {
 		if !c.Carries(purpose) {

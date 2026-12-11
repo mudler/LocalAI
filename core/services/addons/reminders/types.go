@@ -70,6 +70,9 @@ const (
 	// MarkGroup remembers a grouped notice, so that it can be withdrawn. Like
 	// a summary mark it names no thing: its Key is empty.
 	MarkGroup MarkKind = "group"
+	// MarkPast stands for the notice of an occurrence that a thing has rolled
+	// past. It only serves to withdraw that notice.
+	MarkPast MarkKind = "past"
 )
 
 // Mark records that one reminder was claimed, so that it is never sent twice.

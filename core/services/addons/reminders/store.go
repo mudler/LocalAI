@@ -20,6 +20,8 @@ type Store interface {
 	// same step it removes the marks that the change made wrong: all of them
 	// for a new time, else those of the people who are no longer recipients.
 	// A reminder asked for once more, and a button of it, go with its mark.
+	// When the time of the old thing has passed and the new one is later, a
+	// MarkPast for each person who stays takes the place of theirs.
 	PutThing(ctx context.Context, t Thing, now time.Time) (moved bool, err error)
 	// Thing returns one thing.
 	Thing(ctx context.Context, id ThingID) (Thing, bool, error)
@@ -105,10 +107,45 @@ func (t Thing) retimed(old Thing) bool {
 	return !t.At.Equal(old.At) || t.AllDay != old.AllDay || (t.AllDay && t.Zone != old.Zone)
 }
 
-// outdated reports whether the change from old to t made the mark m wrong.
-// People who join, or new words, take nothing away from anybody.
+// left reports whether the change from old to t takes the thing away from user.
+func (t Thing) left(old Thing, user string) bool {
+	return slices.Contains(old.Recipients, user) && !slices.Contains(t.Recipients, user)
+}
+
+// rolled reports whether t, written at now, only goes on to a later time after
+// that of old has passed, as a repeating thing does. What was said of old
+// stays true.
+func (t Thing) rolled(old Thing, now time.Time) bool {
+	return old.At.Before(now) && t.At.After(old.At)
+}
+
+// outdated reports whether the change from old to t ends the mark m. People
+// who join, or new words, take nothing away from anybody.
 func (t Thing) outdated(old Thing, m Mark) bool {
-	return t.retimed(old) || (slices.Contains(old.Recipients, m.User) && !slices.Contains(t.Recipients, m.User))
+	return t.left(old, m.User) || (m.Kind != MarkPast && t.retimed(old))
+}
+
+// withdrawn reports whether the notice of an outdated mark is now wrong.
+func (t Thing) withdrawn(old Thing, m Mark, now time.Time) bool {
+	return t.outdated(old, m) && (t.left(old, m.User) || !t.rolled(old, now))
+}
+
+// past returns the marks that take the place of the outdated ones among marks
+// whose notices stay: one for each person, as a thing has one notice. Its new
+// token makes the buttons of the old reminder name nothing.
+func (t Thing) past(old Thing, marks []Mark, now time.Time) (out []Mark) {
+	has := map[string]bool{}
+	for _, m := range marks {
+		has[m.User] = has[m.User] || (m.Kind == MarkPast && !t.outdated(old, m))
+	}
+	for _, m := range marks {
+		if has[m.User] || !t.outdated(old, m) || t.withdrawn(old, m, now) {
+			continue
+		}
+		has[m.User] = true
+		out = append(out, Mark{Token: newToken(), ThingID: m.ThingID, User: m.User, Kind: MarkPast, Due: m.Due}.clean())
+	}
+	return out
 }
 
 // replacing prepares t, written at now, to take the place of old, which is nil
