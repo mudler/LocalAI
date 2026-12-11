@@ -2188,7 +2188,26 @@
       "takes the unavailable operations from the verified manifest, which may declare more than the index listed",
       "leaves an unavailable optional operation out of the blanket query",
       "changes nothing when the deployment refuses nothing",
-      "tells the reminder sources of an installed add-on, enabled or not"
+      "tells the reminder sources of an installed add-on, enabled or not",
+      "public trust, installed",
+      "public trust, retained data",
+      "scoped publisher, installed",
+      "scoped publisher, retained data",
+      "a release after a development prerelease",
+      "the same version",
+      "an older release",
+      "a development prerelease of an older release",
+      "a prerelease of the installed release",
+      "refuses an unsigned target, another add-on, a lower data format and a library that is off",
+      "refuses data that is not from a plain upload",
+      "never moves between two signed publishers, even through an upload in between",
+      "is a decision of an administrator, never of the owner, a queue or an update",
+      "keeps the refusals of the normal upgrade and reinstall",
+      "refuses a confirmation for a package that is no longer the installed one",
+      "refuses another package than the one that was reviewed",
+      "stops when the backup cannot be taken",
+      "with the same data format",
+      "with a newer data format"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2852,7 +2871,10 @@
           "runs on the owner for the caller, from either side",
           "keeps the add-on check of the owner",
           "takes the named person on a host with one local owner, for this call only",
-          "is unavailable where no process can send"
+          "is unavailable where no process can send",
+          "shows where the data comes from and binds the install to it and to the reviewed library",
+          "refuses a move without the person's confirmation, tab, matching preview or previous package",
+          "is refused while the host access is locked"
         ]
       },
       {
@@ -3187,7 +3209,8 @@
           "names the signed-in person to the owner",
           "gates the reminder routes by authentication and feature",
           "a real inbox grant stays one when sending is added",
-          "a real connection stays one when inbox posts are added"
+          "a real connection stays one when inbox posts are added",
+          "takes a move only from the person's tab, confirmed for both packages"
         ]
       },
       {
@@ -4457,7 +4480,8 @@
           "test sends nowhere when nothing is allowed",
           "reports what the owner answers to a test",
           "a real inbox grant stays one when sending is added",
-          "a real connection stays one when inbox posts are added"
+          "a real connection stays one when inbox posts are added",
+          "takes a move only from the person's tab, confirmed for both packages"
         ]
       },
       {
@@ -4926,7 +4950,10 @@
           "runs on the owner for the caller, from either side",
           "keeps the add-on check of the owner",
           "takes the named person on a host with one local owner, for this call only",
-          "is unavailable where no process can send"
+          "is unavailable where no process can send",
+          "shows where the data comes from and binds the install to it and to the reviewed library",
+          "refuses a move without the person's confirmation, tab, matching preview or previous package",
+          "is refused while the host access is locked"
         ]
       },
       {
@@ -5261,7 +5288,8 @@
           "reports what the owner answers to a test",
           "names the signed-in person to the owner",
           "a real inbox grant stays one when sending is added",
-          "a real connection stays one when inbox posts are added"
+          "a real connection stays one when inbox posts are added",
+          "takes a move only from the person's tab, confirmed for both packages"
         ]
       }
     ]
@@ -5644,7 +5672,26 @@
           "takes the unavailable operations from the verified manifest, which may declare more than the index listed",
           "leaves an unavailable optional operation out of the blanket query",
           "changes nothing when the deployment refuses nothing",
-          "tells the reminder sources of an installed add-on, enabled or not"
+          "tells the reminder sources of an installed add-on, enabled or not",
+          "public trust, installed",
+          "public trust, retained data",
+          "scoped publisher, installed",
+          "scoped publisher, retained data",
+          "a release after a development prerelease",
+          "the same version",
+          "an older release",
+          "a development prerelease of an older release",
+          "a prerelease of the installed release",
+          "refuses an unsigned target, another add-on, a lower data format and a library that is off",
+          "refuses data that is not from a plain upload",
+          "never moves between two signed publishers, even through an upload in between",
+          "is a decision of an administrator, never of the owner, a queue or an update",
+          "keeps the refusals of the normal upgrade and reinstall",
+          "refuses a confirmation for a package that is no longer the installed one",
+          "refuses another package than the one that was reviewed",
+          "stops when the backup cannot be taken",
+          "with the same data format",
+          "with a newer data format"
         ]
       },
       {
@@ -6148,7 +6195,8 @@
           "reports what the owner answers to a test",
           "names the signed-in person to the owner",
           "a real inbox grant stays one when sending is added",
-          "a real connection stays one when inbox posts are added"
+          "a real connection stays one when inbox posts are added",
+          "takes a move only from the person's tab, confirmed for both packages"
         ]
       }
     ]
@@ -7443,6 +7491,21 @@
       "go: gives empty cache folders back on an administrator's restore",
       "go: does not follow a cache folder that is a symbolic link, and gives back a real empty folder",
       "go: refuses a backup whose recorded cache folder climbs out of the data",
+      "go: the plain case",
+      "go: a scoped publisher",
+      "go: an incomplete scoped publisher",
+      "go: a signed file as the source",
+      "go: a manually approved file as the source",
+      "go: an unsigned library as the source",
+      "go: a signed library as the source",
+      "go: an unsigned target",
+      "go: a signed file as the target",
+      "go: another add-on",
+      "go: an older version",
+      "go: 0.4.0 after 0.3.6-dev.4",
+      "go: 0.3.6-dev.4 after 0.4.0",
+      "go: a lower data format",
+      "go: puts the backup back after a crash in the middle of a migration to a new format",
       "recovery: an administrator backs up from the manage sheet and the backup is listed as verified",
       "recovery: a person and a key cannot back up, restore or purge, and only the owner session of an administrator can",
       "recovery: the restore dialog warns, asks for the typed ID and a restore does not give back a revoked share",
