@@ -1,0 +1,345 @@
+{
+  "_comment": "Index of the backends the CI builds. Consumed by scripts/changed-backends.js (via scripts/lib/backend-filter.mjs). For each backend: `path` is the source tree whose changes retrigger its builds, `os` lists the matrices in .github/backend-matrix.yml it appears in (linux = include, darwin = includeDarwin, windows = includeWindows). Adding a backend means one entry here plus its matrix entries; scripts/lib/backend-filter_test.mjs checks the two files agree.",
+  "backends": {
+    "ace-step": {
+      "path": "backend/python/ace-step/",
+      "os": ["linux", "darwin"]
+    },
+    "acestep-cpp": {
+      "path": "backend/go/acestep-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "audio-cpp": {
+      "path": "backend/cpp/audio-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "bonsai": {
+      "path": "backend/cpp/bonsai/",
+      "os": ["linux"]
+    },
+    "ced": {
+      "path": "backend/go/ced/",
+      "os": ["linux", "darwin"]
+    },
+    "chatterbox": {
+      "path": "backend/python/chatterbox/",
+      "os": ["linux", "darwin"]
+    },
+    "cloud-proxy": {
+      "path": "backend/go/cloud-proxy/",
+      "os": ["linux", "darwin"]
+    },
+    "colibri": {
+      "path": "backend/go/colibri/",
+      "os": ["linux", "darwin"]
+    },
+    "coqui": {
+      "path": "backend/python/coqui/",
+      "os": ["linux", "darwin"]
+    },
+    "crispasr": {
+      "path": "backend/go/crispasr/",
+      "os": ["linux", "darwin"]
+    },
+    "depth-anything-cpp": {
+      "path": "backend/go/depth-anything-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "diffusers": {
+      "path": "backend/python/diffusers/",
+      "os": ["linux", "darwin"]
+    },
+    "ds4": {
+      "path": "backend/cpp/ds4/",
+      "os": ["linux", "darwin"]
+    },
+    "face-detect": {
+      "path": "backend/go/face-detect/",
+      "os": ["linux", "darwin"]
+    },
+    "faster-qwen3-tts": {
+      "path": "backend/python/faster-qwen3-tts/",
+      "os": ["linux"]
+    },
+    "faster-whisper": {
+      "path": "backend/python/faster-whisper/",
+      "os": ["linux", "darwin"]
+    },
+    "fish-speech": {
+      "path": "backend/python/fish-speech/",
+      "os": ["linux"]
+    },
+    "funasr": {
+      "path": "backend/python/funasr/",
+      "os": ["linux", "darwin"]
+    },
+    "gemxcpp": {
+      "path": "backend/go/gemxcpp/",
+      "os": ["linux", "darwin"]
+    },
+    "ik-llama-cpp": {
+      "path": "backend/cpp/ik-llama-cpp/",
+      "os": ["linux"]
+    },
+    "insightface": {
+      "path": "backend/python/insightface/",
+      "os": ["linux"]
+    },
+    "kimodocpp": {
+      "path": "backend/go/kimodocpp/",
+      "os": ["linux", "darwin"]
+    },
+    "kitten-tts": {
+      "path": "backend/python/kitten-tts/",
+      "os": ["linux", "darwin"]
+    },
+    "kokoro": {
+      "path": "backend/python/kokoro/",
+      "os": ["linux", "darwin"]
+    },
+    "kokoros": {
+      "path": "backend/rust/kokoros/",
+      "os": ["linux"]
+    },
+    "llama-cpp": {
+      "path": "backend/cpp/llama-cpp/",
+      "os": ["linux", "darwin", "windows"]
+    },
+    "llama-cpp-quantization": {
+      "path": "backend/python/llama-cpp-quantization/",
+      "os": ["linux", "darwin"]
+    },
+    "local-store": {
+      "path": "backend/go/local-store/",
+      "os": ["linux", "darwin"]
+    },
+    "localai-proxy": {
+      "path": "backend/go/localai-proxy/",
+      "os": ["linux", "darwin", "windows"]
+    },
+    "localvqe": {
+      "path": "backend/go/localvqe/",
+      "os": ["linux", "darwin"]
+    },
+    "locate-anything-cpp": {
+      "path": "backend/go/locate-anything-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "longcat-video": {
+      "path": "backend/python/longcat-video/",
+      "os": ["linux"]
+    },
+    "magpie-tts-cpp": {
+      "path": "backend/go/magpie-tts-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "mlx": {
+      "path": "backend/python/mlx/",
+      "os": ["linux", "darwin"]
+    },
+    "mlx-audio": {
+      "path": "backend/python/mlx-audio/",
+      "os": ["linux", "darwin"]
+    },
+    "mlx-distributed": {
+      "path": "backend/python/mlx-distributed/",
+      "os": ["linux", "darwin"]
+    },
+    "mlx-video": {
+      "path": "backend/python/mlx-video/",
+      "os": ["darwin"]
+    },
+    "mlx-vlm": {
+      "path": "backend/python/mlx-vlm/",
+      "os": ["linux", "darwin"]
+    },
+    "moonshine": {
+      "path": "backend/python/moonshine/",
+      "os": ["linux", "darwin"]
+    },
+    "moss-transcribe-cpp": {
+      "path": "backend/go/moss-transcribe-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "moss-tts-cpp": {
+      "path": "backend/go/moss-tts-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "nemo": {
+      "path": "backend/python/nemo/",
+      "os": ["linux", "darwin"]
+    },
+    "nemo-speech-cpp": {
+      "path": "backend/go/nemo-speech-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "neutts": {
+      "path": "backend/python/neutts/",
+      "os": ["linux"]
+    },
+    "olala": {
+      "path": "backend/cpp/olala/",
+      "os": ["linux"]
+    },
+    "omnivoice-cpp": {
+      "path": "backend/go/omnivoice-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "opus": {
+      "path": "backend/go/opus/",
+      "os": ["linux", "darwin"]
+    },
+    "outetts": {
+      "path": "backend/python/outetts/",
+      "os": ["linux"]
+    },
+    "parakeet-cpp": {
+      "path": "backend/go/parakeet-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "piper": {
+      "path": "backend/go/piper/",
+      "os": ["linux", "darwin"]
+    },
+    "pocket-tts": {
+      "path": "backend/python/pocket-tts/",
+      "os": ["linux", "darwin"]
+    },
+    "privacy-filter": {
+      "path": "backend/cpp/privacy-filter/",
+      "os": ["linux", "darwin"]
+    },
+    "qdrant-store": {
+      "path": "backend/go/qdrant-store/",
+      "os": ["linux", "darwin"]
+    },
+    "qwen-asr": {
+      "path": "backend/python/qwen-asr/",
+      "os": ["linux", "darwin"]
+    },
+    "qwen-tts": {
+      "path": "backend/python/qwen-tts/",
+      "os": ["linux", "darwin"]
+    },
+    "qwen3-tts-cpp": {
+      "path": "backend/go/qwen3-tts-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "rerankers": {
+      "path": "backend/python/rerankers/",
+      "os": ["linux", "darwin"]
+    },
+    "rfdetr": {
+      "path": "backend/python/rfdetr/",
+      "os": ["linux", "darwin"]
+    },
+    "rfdetr-cpp": {
+      "path": "backend/go/rfdetr-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "sam3-cpp": {
+      "path": "backend/go/sam3-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "sglang": {
+      "path": "backend/python/sglang/",
+      "os": ["linux"]
+    },
+    "sherpa-onnx": {
+      "path": "backend/go/sherpa-onnx/",
+      "os": ["linux", "darwin"]
+    },
+    "silero-vad": {
+      "path": "backend/go/silero-vad/",
+      "os": ["linux", "darwin"]
+    },
+    "speaker-recognition": {
+      "path": "backend/python/speaker-recognition/",
+      "os": ["linux", "darwin"]
+    },
+    "stablediffusion-ggml": {
+      "path": "backend/go/stablediffusion-ggml/",
+      "os": ["linux", "darwin"]
+    },
+    "strata": {
+      "path": "backend/go/strata/",
+      "os": ["linux", "darwin"]
+    },
+    "supertonic": {
+      "path": "backend/go/supertonic/",
+      "os": ["linux", "darwin"]
+    },
+    "timestral-cpp": {
+      "path": "backend/go/timestral-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "tinygrad": {
+      "path": "backend/python/tinygrad/",
+      "os": ["linux"]
+    },
+    "transformers": {
+      "path": "backend/python/transformers/",
+      "os": ["linux", "darwin"]
+    },
+    "trellis2cpp": {
+      "path": "backend/go/trellis2cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "trl": {
+      "path": "backend/python/trl/",
+      "os": ["linux", "darwin"]
+    },
+    "turboquant": {
+      "path": "backend/cpp/turboquant/",
+      "os": ["linux"]
+    },
+    "valkey-store": {
+      "path": "backend/go/valkey-store/",
+      "os": ["linux", "darwin"]
+    },
+    "vibevoice": {
+      "path": "backend/python/vibevoice/",
+      "os": ["linux", "darwin"]
+    },
+    "vibevoice-cpp": {
+      "path": "backend/go/vibevoice-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "vllm": {
+      "path": "backend/python/vllm/",
+      "os": ["linux", "darwin"]
+    },
+    "vllm-cpp": {
+      "path": "backend/go/vllm-cpp/",
+      "os": ["linux", "darwin"]
+    },
+    "vllm-omni": {
+      "path": "backend/python/vllm-omni/",
+      "os": ["linux"]
+    },
+    "voice-detect": {
+      "path": "backend/go/voice-detect/",
+      "os": ["linux", "darwin"]
+    },
+    "voxcpm": {
+      "path": "backend/python/voxcpm/",
+      "os": ["linux", "darwin"]
+    },
+    "voxtral": {
+      "path": "backend/go/voxtral/",
+      "os": ["linux", "darwin"]
+    },
+    "whisper": {
+      "path": "backend/go/whisper/",
+      "os": ["linux", "darwin"]
+    },
+    "whisper-medusa": {
+      "path": "backend/python/whisper-medusa/",
+      "os": ["linux"]
+    },
+    "whisperx": {
+      "path": "backend/python/whisperx/",
+      "os": ["linux", "darwin"]
+    }
+  }
+}

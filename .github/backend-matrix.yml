@@ -1,6 +1,7 @@
 ---
 # Matrix data for backend container image builds.
 # Consumed by scripts/changed-backends.js for both backend.yml and backend_pr.yml.
+# Every backend named here must also be listed in .github/backend-index.json.
 # This file is NOT a workflow — it has no top-level 'on:' or 'jobs:'.
 #
 # OS / platform coverage — READ THIS WHEN ADDING A BACKEND
@@ -24,16 +25,16 @@
 # Adding a backend to `includeDarwin:` is more than one line — see the darwin
 # checklist in .agents/adding-backends.md (includeDarwin entry, the index.yaml
 # `metal:` capability + `metal-<backend>` image entries, a `run.sh` Darwin/DYLD
-# branch for C/C++ backends, and the inferBackendPathDarwin case in
-# scripts/lib/backend-filter.mjs so the path filter actually builds it).
+# branch for C/C++ backends, and the "darwin" entry in os of
+# .github/backend-index.json so the path filter actually builds it).
 #
 # Windows builds: llama-cpp builds via a bespoke make target + MSYS2 build script
 # (see scripts/build/llama-cpp-windows.sh); pure-Go backends (CGO_ENABLED=0, e.g.
 # localai-proxy) build via scripts/build/golang-windows.sh and need only a
 # run.ps1 launcher next to run.sh. Every entry also needs the
 # index.yaml `windows:` capability + `windows-<backend>` image entries, a
-# run-windows launcher next to run.sh, and the inferBackendPathWindows case in
-# scripts/lib/backend-filter.mjs.
+# run-windows launcher next to run.sh, and the "windows" entry in os of
+# .github/backend-index.json.
 
 # Linux matrix (consumed by backend-jobs).
 include:
