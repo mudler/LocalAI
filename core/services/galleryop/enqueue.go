@@ -48,6 +48,7 @@ func (g *GalleryService) EnqueueModelOp(op ManagementOp[gallery.GalleryModel, ga
 		g.requested[op.ID] = op.Req.Name
 		g.Unlock()
 	}
+	g.rememberInstallRequest(op)
 	g.markQueued(op.ID, op.GalleryElementName, op.Delete, op.Upgrade)
 	go func() {
 		select {
@@ -152,4 +153,39 @@ func (g *GalleryService) EnqueueModelUpgrade(name string, opts ModelUpgradeOptio
 		ModelUpgrade: &opts,
 	})
 	return uid, nil
+}
+
+// rememberInstallRequest keeps what an install asked for, so RetryRequest can
+// replay it. Deletes and upgrades have their own retry paths and are not kept.
+// The cancellation context belongs to the run, not the request, and is dropped.
+func (g *GalleryService) rememberInstallRequest(op ManagementOp[gallery.GalleryModel, gallery.ModelConfig]) {
+	if op.ID == "" || op.Delete || op.Upgrade {
+		return
+	}
+	op.Context, op.CancelFunc, op.PauseFunc = nil, nil, nil
+	g.Lock()
+	g.installRequests[op.ID] = op
+	g.Unlock()
+}
+
+// RetryRequest returns the install request stored for a failed model
+// operation, ready to enqueue under a new ID: the gallery element or name, the
+// variant, the overrides and, for a URL or URI import, the config it resolved
+// with the URLs it downloads from. ok is false when nothing is stored (the
+// operation is not a model install, has not failed, or predates the request).
+func (g *GalleryService) RetryRequest(jobID string) (op ManagementOp[gallery.GalleryModel, gallery.ModelConfig], ok bool) {
+	g.Lock()
+	defer g.Unlock()
+	if s := g.statuses[jobID]; s == nil || !s.Processed || s.Error == nil {
+		return op, false
+	}
+	op, ok = g.installRequests[jobID]
+	return op, ok
+}
+
+// ForgetInstallRequest drops the request stored for jobID.
+func (g *GalleryService) ForgetInstallRequest(jobID string) {
+	g.Lock()
+	delete(g.installRequests, jobID)
+	g.Unlock()
 }

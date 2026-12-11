@@ -31,8 +31,12 @@ type GalleryService struct {
 	statuses       map[string]*OpStatus
 	// requested is the install name a model operation asks for, by ID, when
 	// it is not the element: HasUnfinished reads it.
-	requested     map[string]string
-	cancellations map[string]cancellationActions
+	requested map[string]string
+	// installRequests is the model install request of each operation, by ID,
+	// kept so a failed install can be replayed as it was asked: a URL or URI
+	// import has no gallery entry to look up again. DeleteUUID forgets it.
+	installRequests map[string]ManagementOp[gallery.GalleryModel, gallery.ModelConfig]
+	cancellations   map[string]cancellationActions
 	// modelUpgrader runs model upgrade operations; nil until wired.
 	modelUpgrader ModelUpgrader
 	// modelLock is the cluster-wide lock of one model, taken around the
@@ -111,6 +115,7 @@ func NewGalleryService(appConfig *config.ApplicationConfig, ml *model.ModelLoade
 		backendManager:        NewLocalBackendManager(appConfig, ml),
 		statuses:              make(map[string]*OpStatus),
 		requested:             make(map[string]string),
+		installRequests:       make(map[string]ManagementOp[gallery.GalleryModel, gallery.ModelConfig]),
 		cancellations:         make(map[string]cancellationActions),
 	}
 }
@@ -255,6 +260,11 @@ func (g *GalleryService) UpdateStatus(s string, op *OpStatus) {
 		}
 	}
 	g.statuses[s] = op
+	// Only a failure can be retried; an op that ended any other way needs its
+	// request no longer.
+	if op != nil && op.Processed && op.Error == nil {
+		delete(g.installRequests, s)
+	}
 	store := g.galleryStore
 	nc := g.natsClient
 	g.Unlock()
