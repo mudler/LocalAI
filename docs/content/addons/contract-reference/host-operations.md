@@ -722,8 +722,10 @@ needs `resources.register` (and `resources.release` to remove) under `hostOperat
 - `resources.release` removes the record of a resource the person owns. `released` is false
   when the person owns no such resource of this add-on. It does not say whether another
   person has it. A release never deletes the add-on's own data.
-- A person has at most 256 resources per add-on and 8 deletions pending; the host as a whole
-  keeps at most 4096. Past a limit, the call is refused with a plain reason.
+- A person has at most 256 resources in all, counted over every add-on, and 8 deletions
+  pending; the host as a whole keeps at most 4096. A resource you register uses the room of
+  the person like one made through the create tool, so register what the person uses and
+  release what they drop. Past a limit, the call is refused with a plain reason.
 - Both operations are audited as changes. Distributed mode needs nothing extra: the call
   runs on the owner of the add-on.
 - **Go SDK:** `hostclient.RegisterResource` and `hostclient.ReleaseResource`.
