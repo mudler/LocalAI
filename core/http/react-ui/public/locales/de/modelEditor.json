@@ -380,9 +380,9 @@
             "draftOff": {
                 "name": "Aus",
                 "short": "Aus",
-                "text": "Keine Entwürfe: Jedes Token kommt nur vom Modell.",
+                "text": "Keine Entwürfe von einem Modell oder MTP-Kopf. LocalAI kann trotzdem aus dem Text vorschlagen; spec_type: none schaltet auch das ab.",
                 "bestFor": "Viele parallele Anfragen und Geschwindigkeitsvergleiche.",
-                "line": "Keine Entwürfe."
+                "line": "Kein Entwurfsmodell und kein MTP."
             },
             "draftChat": {
                 "name": "Chat: Entwurfsmodell",
@@ -452,7 +452,7 @@
             "modes": {
                 "off": {
                     "label": "Aus",
-                    "doc": "Keine Entwürfe. Jedes Token kommt allein vom Modell."
+                    "doc": "Keine Entwürfe von einem Modell oder MTP-Kopf. LocalAI kann trotzdem aus dem Text vorschlagen; spec_type: none schaltet auch das ab."
                 },
                 "ngram": {
                     "label": "N-Gramm",
@@ -633,7 +633,7 @@
             "options_localai_moe_cache_preload": "Wenn ein Modell einen MoE-Cache nutzt, zählt beim Laden ein Batch in Promptgröße die Experten, die jede Schicht nutzt, und kopiert die meistgenutzten in den Cache auf dem Gerät, damit die ersten Prompts sie nicht aus der Modelldatei lesen. Auf GB10, mit einem 47-GB-MoE-Modell im Streaming unter einem Budget von 31 GiB, antwortete der erste kurze Prompt in 0,72 s statt 2,15 s und der erste Prompt mit 6K Tokens in 6,6 s statt 7,8 s, bei 3 s mehr Ladezeit und gleicher Ausgabe. Spätere Prompts und die Generierung blieben gleich. Aus lässt den Cache beim Laden leer.",
             "options_localai_mmq_fused_iq": "Prompt-Verarbeitung von Mixture-of-Experts-Modellen mit Experten in IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS oder IQ3_S: Die Gate- und Up-Matmuls und das GLU einer Schicht laufen als ein Kernel, was llama.cpp upstream nur für Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS und NVFP4 macht. Die Aktivierungen werden einmal statt zweimal quantisiert und die Experten einmal statt zweimal sortiert, und der GLU-Kernel entfällt. Auf GB10 las Qwen3.8 Flash-Next IQ3_XXS Prompts mit 3,9K und 5,8K Tokens bei einem Ubatch von 2048 um 2,5 % bis 2,8 % schneller und bei 4096 um 4,0 % bis 4,8 % schneller; die Generierung und Prompts eines von der Festplatte gestreamten Modells blieben gleich. Jeder Wert wird in einem Block summiert, wie im fusionierten Kernel von upstream, daher können die letzten Stellen vom nicht fusionierten Pfad abweichen (so viel wie bei einer anderen Ubatch-Größe). Aus nutzt den Pfad von upstream.",
             "options_localai_fa_q4_0_rows": "Decodieren von Modellen, die in einem langen Kontext nur einige Zellen lesen (die Sparse-Attention-Schichten von Qwen4), mit einem q4_0-K/V-Cache: nur die benötigten Zellen werden nach f16 umgewandelt und der Sparse-MMA-Kernel läuft, wo der dichte Kernel jede Zelle las. Backport eines offenen llama.cpp-Pull-Requests. Auf GB10 decodierte Qwen3.8 Flash-Next IQ3_XXS bei 32K Kontext 10% schneller und bei 64K 21% schneller; kurze Kontexte änderten sich nicht. Es ist ein anderer Kernel als der dichte, daher kann eine lange Greedy-Antwort nach einigen Dutzend Wörtern abweichen. Aus führt den Upstream-Pfad aus.",
-            "options_localai_ngram_auto": "Ohne Entwurfsmodell und ohne MTP schlägt der Server aus dem Text selbst Tokens vor: Er kopiert, was beim letzten Auftreten der aktuellen Wörter folgte, und das Modell prüft jedes vorgeschlagene Token, sodass die Ausgabe gleich bleibt. Er misst, was das Vorschlagen kostet, und hört auf, wo es sich nicht lohnt; Modelle, die teils von der Festplatte laufen, verlieren nichts. Auf GB10 mit Qwen3-8B bei 1 Stream waren Antworten, die ihre Eingabe wiederholen (Code-Änderungen, Zitate), 2,7- bis 5,4-mal schneller; anderer Text lag innerhalb von 1 % der Geschwindigkeit ohne. Aus behält das Verhalten von llama.cpp: ohne Entwurfsmodell kein Vorschlagen."
+            "options_localai_ngram_auto": "Ohne Entwurfsmodell und ohne MTP schlägt der Server aus dem Text selbst Tokens vor: Er kopiert, was beim letzten Auftreten der aktuellen Wörter folgte, und das Modell prüft jedes vorgeschlagene Token, sodass die Ausgabe gleich bleibt. Er misst, was das Vorschlagen kostet, und hört auf, wo es sich nicht lohnt; Modelle, die teils von der Festplatte laufen, verlieren nichts. Auf GB10 mit Qwen3-8B bei 1 Stream waren Antworten, die ihre Eingabe wiederholen (Code-Änderungen, Zitate), 2,7- bis 5,4-mal schneller; anderer Text lag innerhalb von 1 % der Geschwindigkeit ohne. Ein Modell mit spec_type: none bekommt dieses Vorschlagen nie, auch wenn dieser Schalter an ist. Aus behält das Verhalten von llama.cpp: ohne Entwurfsmodell kein Vorschlagen."
         },
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Bei langen Prompts beginnt die Antwort etwas früher; Automatisch nutzt dies nur auf NVIDIA GB10 (DGX Spark). Ausschalten, wenn die Ergebnisse genau wie ohne sein müssen, denn sie können minimal abweichen.",

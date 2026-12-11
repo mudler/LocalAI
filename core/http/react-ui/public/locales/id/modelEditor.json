@@ -416,9 +416,9 @@
             "draftOff": {
                 "name": "Mati",
                 "short": "Mati",
-                "text": "Tanpa draf: setiap token hanya berasal dari model.",
+                "text": "Tanpa draf dari model atau head MTP. LocalAI masih bisa mengusulkan dari teks; spec_type: none juga menghentikannya.",
                 "bestFor": "Banyak permintaan paralel, dan perbandingan kecepatan.",
-                "line": "Tanpa draf."
+                "line": "Tanpa model draf dan tanpa MTP."
             },
             "draftChat": {
                 "name": "Obrolan: model draf",
@@ -488,7 +488,7 @@
             "modes": {
                 "off": {
                     "label": "Mati",
-                    "doc": "Tanpa draf. Setiap token hanya berasal dari model."
+                    "doc": "Tanpa draf dari model atau head MTP. LocalAI masih bisa mengusulkan dari teks; spec_type: none juga menghentikannya."
                 },
                 "ngram": {
                     "label": "N-gram",
@@ -669,7 +669,7 @@
             "options_localai_moe_cache_preload": "Saat model memakai cache MoE, ketika dimuat, satu batch seukuran prompt menghitung ahli yang dipakai tiap lapisan dan menyalin yang paling sering dipakai ke cache di perangkat, sehingga prompt pertama tidak membacanya dari file model. Di GB10, dengan model MoE 47 GB yang di-streaming dengan anggaran 31 GiB, prompt pendek pertama dijawab dalam 0,72 dtk, bukan 2,15 dtk, dan prompt 6K token pertama dalam 6,6 dtk, bukan 7,8 dtk, dengan waktu muat 3 dtk lebih lama dan keluaran yang sama. Prompt berikutnya dan generasi tidak berubah. Mati membiarkan cache kosong saat dimuat.",
             "options_localai_mmq_fused_iq": "Pemrosesan prompt model mixture-of-experts dengan pakar IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, atau IQ3_S: matmul gate dan up serta GLU satu lapisan berjalan sebagai satu kernel, yang di llama.cpp upstream hanya dilakukan untuk Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS, dan NVFP4. Aktivasi dikuantisasi dan pakar diurutkan sekali, bukan dua kali, dan kernel GLU tidak diperlukan lagi. Di GB10, Qwen3.8 Flash-Next IQ3_XXS membaca prompt 3,9K dan 5,8K token 2,5% sampai 2,8% lebih cepat pada ubatch 2048 dan 4,0% sampai 4,8% lebih cepat pada 4096; decode dan prompt model yang di-stream dari disk tidak berubah. Setiap nilai dijumlahkan dalam satu blok, seperti pada kernel gabungan upstream, sehingga digit terakhir dapat berbeda dari jalur tanpa penggabungan (selisihnya sebesar mengubah ubatch). Mati menjalankan jalur upstream.",
             "options_localai_fa_q4_0_rows": "Dekode model yang hanya membaca sebagian sel dari konteks panjang (lapisan atensi jarang Qwen4) dengan cache K/V q4_0: hanya sel yang dibutuhkan dikonversi ke f16 dan kernel MMA jarang dijalankan, sedangkan kernel padat membaca setiap sel. Backport dari pull request llama.cpp yang masih terbuka. Di GB10, Qwen3.8 Flash-Next IQ3_XXS mendekode 10% lebih cepat pada konteks 32K dan 21% lebih cepat pada 64K; konteks pendek tidak berubah. Ini kernel yang berbeda dari kernel padat, sehingga jawaban greedy yang panjang bisa menyimpang setelah beberapa puluh kata. Nonaktif menjalankan jalur upstream.",
-            "options_localai_ngram_auto": "Tanpa model draf dan tanpa MTP, server mengusulkan token dari teks itu sendiri: ia menyalin apa yang mengikuti kemunculan terakhir kata-kata saat ini, dan model memeriksa setiap token usulan, jadi hasilnya sama. Server mengukur biaya pengusulan dan menghentikannya di tempat yang tidak menguntungkan, sehingga model yang sebagian berjalan dari disk tidak rugi. Di GB10 dengan Qwen3-8B pada 1 aliran, jawaban yang mengulang masukannya (suntingan kode, kutipan) berjalan 2,7 hingga 5,4 kali lebih cepat; teks lain berada dalam 1% dari kecepatan tanpa fitur ini. Mati mempertahankan perilaku llama.cpp: tanpa model draf tidak ada pengusulan."
+            "options_localai_ngram_auto": "Tanpa model draf dan tanpa MTP, server mengusulkan token dari teks itu sendiri: ia menyalin apa yang mengikuti kemunculan terakhir kata-kata saat ini, dan model memeriksa setiap token usulan, jadi hasilnya sama. Server mengukur biaya pengusulan dan menghentikannya di tempat yang tidak menguntungkan, sehingga model yang sebagian berjalan dari disk tidak rugi. Di GB10 dengan Qwen3-8B pada 1 aliran, jawaban yang mengulang masukannya (suntingan kode, kutipan) berjalan 2,7 hingga 5,4 kali lebih cepat; teks lain berada dalam 1% dari kecepatan tanpa fitur ini. Model dengan spec_type: none tidak pernah mendapat pengusulan ini, juga saat sakelar ini menyala. Mati mempertahankan perilaku llama.cpp: tanpa model draf tidak ada pengusulan."
         },
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Model mulai menjawab prompt panjang sedikit lebih awal; Otomatis hanya memakainya di NVIDIA GB10 (DGX Spark). Matikan jika hasil harus persis sama seperti tanpanya, karena bisa sedikit berbeda.",

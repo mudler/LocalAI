@@ -490,7 +490,7 @@ var flags = []es.Flag{
 	},
 	{
 		Key: "spec_type", Target: es.TargetOption, Path: "options", Option: "spec_type",
-		CLI: []string{"--spec-type"}, Type: es.TypeString, Default: "none, or draft-simple with a draft model", Group: GroupSpeculative,
+		CLI: []string{"--spec-type"}, Type: es.TypeString, Default: "unset: draft-simple with a draft model, else text drafting; none turns drafting off", Group: GroupSpeculative,
 		OptionAliases: []string{"speculative_type"},
 		Doc:           "Kind of speculative decoding, or several comma-separated: draft-simple, draft-mtp, draft-eagle3, ngram-simple, ngram-mod and others.",
 	},

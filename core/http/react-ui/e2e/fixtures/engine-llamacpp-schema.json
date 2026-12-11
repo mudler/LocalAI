@@ -1224,7 +1224,7 @@
         "--spec-type"
       ],
       "type": "string",
-      "default": "none, or draft-simple with a draft model",
+      "default": "unset: draft-simple with a draft model, else text drafting; none turns drafting off",
       "doc": "Kind of speculative decoding, or several comma-separated: draft-simple, draft-mtp, draft-eagle3, ngram-simple, ngram-mod and others.",
       "group": "speculative"
     },
@@ -2173,7 +2173,7 @@
       "option": "localai_ngram_auto",
       "type": "bool",
       "default": "on",
-      "doc": "With no draft model and no MTP, the server drafts from the text itself: it copies what followed the last time the current words appeared, and the model checks every drafted token, so the output is the same. It times what drafting costs and stops it where it does not pay, so models that run partly from disk lose nothing. On GB10 with Qwen3-8B at 1 stream, answers that repeat their input (code edits, quotes) ran 2.7x to 5.4x faster; other text ran within 1% of the speed without it. Mixture-of-experts models are left alone, except one that streams its experts from disk with a single slot. Off keeps upstream behaviour: no drafting without a draft model.",
+      "doc": "With no draft model and no MTP, the server drafts from the text itself: it copies what followed the last time the current words appeared, and the model checks every drafted token, so the output is the same. It times what drafting costs and stops it where it does not pay, so models that run partly from disk lose nothing. On GB10 with Qwen3-8B at 1 stream, answers that repeat their input (code edits, quotes) ran 2.7x to 5.4x faster; other text ran within 1% of the speed without it. Mixture-of-experts models are left alone, except one that streams its experts from disk with a single slot. A model with spec_type: none never gets this drafter, also with this switch on. Off keeps upstream behaviour: no drafting without a draft model.",
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_NGRAM_AUTO",
@@ -2491,7 +2491,7 @@
     {
       "id": "draftOff",
       "name": "Off",
-      "description": "No drafting: every token comes from the model alone.",
+      "description": "No drafting from a model or an MTP head. LocalAI can still draft from the text; spec_type: none stops that too.",
       "settings": null,
       "profile": true,
       "set": "drafting",
@@ -2696,7 +2696,7 @@
       {
         "id": "off",
         "label": "Off",
-        "doc": "No drafting. Every token comes from the model alone."
+        "doc": "No drafting from a model or an MTP head. LocalAI can still draft from the text; spec_type: none stops that too."
       },
       {
         "id": "ngram",

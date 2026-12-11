@@ -380,9 +380,9 @@
             "draftOff": {
                 "name": "Désactivé",
                 "short": "Non",
-                "text": "Pas de brouillon : chaque jeton vient du modèle seul.",
+                "text": "Pas de brouillon d'un modèle ni d'une tête MTP. LocalAI peut encore proposer à partir du texte ; spec_type: none l'arrête aussi.",
                 "bestFor": "Beaucoup de requêtes en parallèle, et les comparaisons de vitesse.",
-                "line": "Pas de brouillon."
+                "line": "Ni modèle brouillon ni MTP."
             },
             "draftChat": {
                 "name": "Chat : modèle brouillon",
@@ -452,7 +452,7 @@
             "modes": {
                 "off": {
                     "label": "Désactivé",
-                    "doc": "Pas de brouillon. Chaque token vient du modèle seul."
+                    "doc": "Pas de brouillon d'un modèle ni d'une tête MTP. LocalAI peut encore proposer à partir du texte ; spec_type: none l'arrête aussi."
                 },
                 "ngram": {
                     "label": "N-gramme",
@@ -633,7 +633,7 @@
             "options_localai_moe_cache_preload": "Quand un modèle utilise un cache MoE, au chargement, un lot de la taille d'un prompt compte les experts utilisés par chaque couche et copie les plus utilisés dans le cache sur l'appareil, pour que les premiers prompts ne les lisent pas depuis le fichier du modèle. Sur GB10, avec un modèle MoE de 47 Go en streaming sous un budget de 31 Gio, le premier prompt court a répondu en 0,72 s au lieu de 2,15 s et le premier prompt de 6K tokens en 6,6 s au lieu de 7,8 s, pour 3 s de chargement en plus, avec la même sortie. Les prompts suivants et la génération n'ont pas changé. Désactivé laisse le cache vide au chargement.",
             "options_localai_mmq_fused_iq": "Traitement du prompt des modèles à mélange d'experts avec des experts IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS ou IQ3_S : les matmuls gate et up et le GLU d'une couche s'exécutent comme un seul noyau, ce que llama.cpp upstream ne fait que pour Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS et NVFP4. Les activations sont quantifiées et les experts triés une fois au lieu de deux, et le noyau du GLU disparaît. Sur GB10, Qwen3.8 Flash-Next IQ3_XXS a lu des prompts de 3,9K et 5,8K tokens de 2,5 % à 2,8 % plus vite avec un ubatch de 2048 et de 4,0 % à 4,8 % plus vite avec 4096 ; la génération et les prompts d'un modèle diffusé depuis le disque n'ont pas changé. Chaque valeur est sommée dans un seul bloc, comme dans le noyau fusionné d'upstream, donc les derniers chiffres peuvent différer du chemin non fusionné (autant qu'en changeant l'ubatch). Désactivé exécute le chemin d'upstream.",
             "options_localai_fa_q4_0_rows": "Décodage des modèles qui ne lisent que certaines cellules d'un long contexte (les couches d'attention parcimonieuse de Qwen4) avec un cache K/V q4_0 : seules les cellules nécessaires sont converties en f16 et le noyau MMA parcimonieux s'exécute, là où le noyau dense lisait chaque cellule. Rétroportage d'une pull request ouverte de llama.cpp. Sur GB10, Qwen3.8 Flash-Next IQ3_XXS a décodé 10 % plus vite avec un contexte de 32K et 21 % plus vite à 64K ; les contextes courts n'ont pas changé. C'est un noyau différent du noyau dense, donc une longue réponse gloutonne peut diverger après quelques dizaines de mots. Désactivé exécute le chemin upstream.",
-            "options_localai_ngram_auto": "Sans modèle brouillon ni MTP, le serveur propose des tokens à partir du texte lui-même : il copie ce qui a suivi la dernière apparition des mots actuels, et le modèle vérifie chaque token proposé, donc la sortie est identique. Il mesure ce que coûte la proposition et l'arrête là où elle ne rapporte pas, si bien que les modèles exécutés en partie depuis le disque ne perdent rien. Sur GB10 avec Qwen3-8B à 1 flux, les réponses qui répètent leur entrée (modifications de code, citations) ont été de 2,7 à 5,4 fois plus rapides ; les autres textes sont restés à moins de 1 % de la vitesse sans. Désactivé garde le comportement de llama.cpp : pas de proposition sans modèle brouillon."
+            "options_localai_ngram_auto": "Sans modèle brouillon ni MTP, le serveur propose des tokens à partir du texte lui-même : il copie ce qui a suivi la dernière apparition des mots actuels, et le modèle vérifie chaque token proposé, donc la sortie est identique. Il mesure ce que coûte la proposition et l'arrête là où elle ne rapporte pas, si bien que les modèles exécutés en partie depuis le disque ne perdent rien. Sur GB10 avec Qwen3-8B à 1 flux, les réponses qui répètent leur entrée (modifications de code, citations) ont été de 2,7 à 5,4 fois plus rapides ; les autres textes sont restés à moins de 1 % de la vitesse sans. Un modèle avec spec_type: none ne reçoit jamais ces propositions, même avec cet interrupteur activé. Désactivé garde le comportement de llama.cpp : pas de proposition sans modèle brouillon."
         },
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Le modèle commence à répondre un peu plus tôt aux longs prompts ; en Automatique, uniquement sur NVIDIA GB10 (DGX Spark). Désactivez-le s'il vous faut des résultats identiques à ceux sans lui, car ils peuvent différer très légèrement.",

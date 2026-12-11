@@ -416,9 +416,9 @@
       "draftOff": {
         "name": "Desligado",
         "short": "Não",
-        "text": "Sem rascunho: cada token vem só do modelo.",
+        "text": "Sem rascunho de um modelo ou de uma cabeça MTP. O LocalAI ainda pode propor a partir do texto; spec_type: none também impede isso.",
         "bestFor": "Muitas requisições em paralelo e comparações de velocidade.",
-        "line": "Sem rascunho."
+        "line": "Sem modelo rascunho e sem MTP."
       },
       "draftChat": {
         "name": "Chat: modelo de rascunho",
@@ -488,7 +488,7 @@
       "modes": {
         "off": {
           "label": "Desligado",
-          "doc": "Sem rascunho. Cada token vem só do modelo."
+          "doc": "Sem rascunho de um modelo ou de uma cabeça MTP. O LocalAI ainda pode propor a partir do texto; spec_type: none também impede isso."
         },
         "ngram": {
           "label": "N-grama",
@@ -669,7 +669,7 @@
       "options_localai_moe_cache_preload": "Quando um modelo usa um cache MoE, ao carregar, um lote do tamanho de um prompt conta os especialistas que cada camada usa e copia os mais usados para o cache no dispositivo, assim os primeiros prompts não os leem do arquivo do modelo. No GB10, com um modelo MoE de 47 GB em streaming com um orçamento de 31 GiB, o primeiro prompt curto respondeu em 0,72 s em vez de 2,15 s e o primeiro prompt de 6K tokens em 6,6 s em vez de 7,8 s, com 3 s a mais de carregamento e a mesma saída. Os prompts seguintes e a geração não mudaram. Desligado deixa o cache vazio ao carregar.",
       "options_localai_mmq_fused_iq": "Processamento do prompt de modelos de mistura de especialistas com especialistas IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS ou IQ3_S: as matmuls gate e up e o GLU de uma camada rodam como um único kernel, o que o llama.cpp upstream só faz para Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS e NVFP4. As ativações são quantizadas e os especialistas ordenados uma vez em vez de duas, e o kernel do GLU some. No GB10, o Qwen3.8 Flash-Next IQ3_XXS leu prompts de 3,9K e 5,8K tokens de 2,5% a 2,8% mais rápido com ubatch de 2048 e de 4,0% a 4,8% mais rápido com 4096; a geração e os prompts de um modelo transmitido do disco não mudaram. Cada valor é somado em um único bloco, como no kernel fundido do upstream, então os últimos dígitos podem diferir do caminho sem fusão (do tamanho de uma mudança do ubatch). Desligado executa o caminho do upstream.",
       "options_localai_fa_q4_0_rows": "Decodificação de modelos que leem só algumas células de um contexto longo (as camadas de atenção esparsa do Qwen4) com um cache K/V q4_0: só as células necessárias são convertidas para f16 e roda o kernel MMA esparso, onde o kernel denso lia todas as células. Backport de um pull request aberto do llama.cpp. No GB10, o Qwen3.8 Flash-Next IQ3_XXS decodificou 10% mais rápido com contexto de 32K e 21% mais rápido em 64K; contextos curtos não mudaram. É um kernel diferente do denso, então uma resposta greedy longa pode divergir após algumas dezenas de palavras. Desligado executa o caminho upstream.",
-      "options_localai_ngram_auto": "Sem modelo rascunho e sem MTP, o servidor propõe tokens a partir do próprio texto: copia o que veio depois da última vez que as palavras atuais apareceram, e o modelo confere cada token proposto, então a saída é a mesma. Ele mede quanto custa propor e para onde não compensa, e por isso modelos que rodam em parte do disco não perdem nada. No GB10 com Qwen3-8B e 1 fluxo, respostas que repetem a entrada (edições de código, citações) ficaram de 2,7 a 5,4 vezes mais rápidas; o resto do texto ficou a menos de 1% da velocidade sem isso. Desativado mantém o comportamento do llama.cpp: sem modelo rascunho, nada é proposto."
+      "options_localai_ngram_auto": "Sem modelo rascunho e sem MTP, o servidor propõe tokens a partir do próprio texto: copia o que veio depois da última vez que as palavras atuais apareceram, e o modelo confere cada token proposto, então a saída é a mesma. Ele mede quanto custa propor e para onde não compensa, e por isso modelos que rodam em parte do disco não perdem nada. No GB10 com Qwen3-8B e 1 fluxo, respostas que repetem a entrada (edições de código, citações) ficaram de 2,7 a 5,4 vezes mais rápidas; o resto do texto ficou a menos de 1% da velocidade sem isso. Um modelo com spec_type: none nunca recebe essas propostas, mesmo com esta chave ligada. Desativado mantém o comportamento do llama.cpp: sem modelo rascunho, nada é proposto."
     },
     "fieldHints": {
       "options_localai_mmq_stream_k_order": "O modelo começa a responder um pouco antes em prompts longos; no Automático, só na NVIDIA GB10 (DGX Spark). Desative se precisar de resultados idênticos aos de sem ela, pois podem diferir muito pouco.",

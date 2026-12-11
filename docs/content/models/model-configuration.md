@@ -589,7 +589,7 @@ These are set via the `options:` array in the model configuration (format: `key:
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `spec_type` / `speculative_type` | string | `none` | Speculative decoding type, or comma-separated list to chain multiple (see table below) |
+| `spec_type` / `speculative_type` | string | unset | Speculative decoding type, or comma-separated list to chain multiple (see table below). Unset, a model with no draft model and no MTP drafts from the text by itself ([`localai_ngram_auto`]({{%relref "/models/engine-settings#drafting" %}})). `none` turns that off: no drafting at all. |
 | `spec_n_max` / `draft_max` | int | 3 | Maximum number of tokens to draft per step |
 | `spec_n_min` / `draft_min` | int | 0 | Minimum draft tokens required to use speculation |
 | `spec_p_min` / `draft_p_min` | float | 0 | Minimum probability threshold for greedy acceptance |

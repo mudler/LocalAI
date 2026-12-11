@@ -933,6 +933,9 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // model did not say: decided after the passthrough flags, from the
     // drafter types (serving_policy::resolve_spec_adaptive).
     std::optional<bool> spec_adaptive;
+    // Set when the model asks for spec_type:none. The unset type has the same
+    // value, so this is the only way to tell them apart.
+    bool spec_type_none = false;
     // Draft mode (spec_mode: auto, adaptive, fixed, off; patches/0017). Unset
     // means automatic, decided in llama.cpp while it serves
     // (serving_policy::resolve_spec_mode).
@@ -1607,6 +1610,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             auto parsed = common_speculative_types_from_names(names);
             if (!parsed.empty()) {
                 params.speculative.types = parsed;
+                spec_type_none = parsed.front() == COMMON_SPECULATIVE_TYPE_NONE;
             }
         } else if (!strcmp(optname, "spec_n_max") || !strcmp(optname, "draft_max")) {
             if (optval != NULL) {
@@ -2510,6 +2514,10 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             if (f[0] == "--spec-draft-p-min" || f[0] == "--draft-p-min") {
                 spec_p_min_set = true;
             }
+            // upstream's parser reads --spec_type as --spec-type
+            if ((f[0] == "--spec-type" || f[0] == "--spec_type") && f.size() == 2 && f[1] == "none") {
+                spec_type_none = true;
+            }
             if (f[0] == "--spec-adaptive" || f[0] == "--no-spec-adaptive") {
                 spec_mode_flag = params.spec_adaptive ? serving_policy::spec_mode::adaptive : serving_policy::spec_mode::fixed;
             }
@@ -2563,6 +2571,15 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         params.spec_adaptive = mode == serving_policy::spec_mode::adaptive;
 #if LOCALAI_HAS_SPEC_AUTO
         params.spec_auto = mode == serving_policy::spec_mode::automatic;
+        // spec_type:none means no drafting: without this, automatic mode would
+        // add the default n-gram drafter (patches/0093). A draft model keeps
+        // its behaviour, and a later --spec-type flag can name a drafter.
+        if (spec_type_none && !params.speculative.has_dft() &&
+            std::all_of(params.speculative.types.begin(), params.speculative.types.end(),
+                        [](common_speculative_type t) { return t == COMMON_SPECULATIVE_TYPE_NONE; })) {
+            params.spec_auto = false;
+            SRV_INF("%s", "spec_type: none, no drafting\n");
+        }
 #endif
         const bool by_default = !spec_mode_opt && !spec_adaptive && !spec_mode_flag;
         bool ceiling = false;

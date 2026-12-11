@@ -349,7 +349,7 @@
             "modes": {
                 "off": {
                     "label": "Kapalı",
-                    "doc": "Taslak yok. Her token yalnızca modelden gelir."
+                    "doc": "Bir modelden veya MTP başlığından taslak yok. LocalAI yine de metinden öneri yapabilir; spec_type: none bunu da durdurur."
                 },
                 "ngram": {
                     "label": "N-gram",
@@ -554,9 +554,9 @@
             "draftOff": {
                 "name": "Kapalı",
                 "short": "Kapalı",
-                "text": "Taslak yok: her token yalnızca modelden gelir.",
+                "text": "Bir modelden veya MTP başlığından taslak yok. LocalAI yine de metinden öneri yapabilir; spec_type: none bunu da durdurur.",
                 "bestFor": "Çok sayıda paralel istek ve hız karşılaştırmaları.",
-                "line": "Taslak yok."
+                "line": "Taslak model ve MTP yok."
             },
             "draftChat": {
                 "name": "Sohbet: taslak model",
@@ -669,7 +669,7 @@
             "options_localai_moe_cache_preload": "Bir model MoE önbelleği kullandığında, yükleme sırasında istem boyutunda bir toplu iş her katmanın kullandığı uzmanları sayar ve en çok kullanılanları cihazdaki önbelleğe kopyalar; böylece ilk istemler bunları model dosyasından okumaz. GB10'da, 31 GiB bütçeyle akışla çalışan 47 GB'lık bir MoE modelinde ilk kısa istem 2,15 sn yerine 0,72 sn'de, ilk 6K belirteçlik istem 7,8 sn yerine 6,6 sn'de yanıtlandı; yükleme 3 sn uzadı, çıktı aynı kaldı. Sonraki istemler ve üretim değişmedi. Kapalı, önbelleği yüklemede boş bırakır.",
             "options_localai_mmq_fused_iq": "IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS veya IQ3_S uzmanlı uzman karışımı modellerde istem işleme: bir katmanın gate ve up matmul'ları ile GLU'su tek bir çekirdek olarak çalışır; upstream llama.cpp bunu yalnızca Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS ve NVFP4 için yapar. Etkinleştirmeler iki kez değil bir kez nicemlenir, uzmanlar bir kez sıralanır ve GLU çekirdeği ortadan kalkar. GB10'da Qwen3.8 Flash-Next IQ3_XXS, 3,9K ve 5,8K token'lık istemleri ubatch 2048'de %2,5 ile %2,8, 4096'da %4,0 ile %4,8 daha hızlı okudu; üretim ve diskten akıtılan bir modelin istemleri değişmedi. Her değer upstream'in birleşik çekirdeğindeki gibi tek blokta toplanır, bu yüzden son basamaklar birleştirilmemiş yoldan farklı olabilir (ubatch'i değiştirmekle aynı büyüklükte). Kapalı, upstream yolunu çalıştırır.",
             "options_localai_fa_q4_0_rows": "Uzun bir bağlamda yalnızca bazı hücreleri okuyan modellerin (Qwen4'ün seyrek dikkat katmanları) q4_0 K/V önbelleğiyle çözülmesi: yalnızca gereken hücreler f16'ya çevrilir ve yoğun çekirdeğin her hücreyi okuduğu yerde seyrek MMA çekirdeği çalışır. llama.cpp'nin açık bir çekme isteğinin geri taşınmasıdır. GB10'da Qwen3.8 Flash-Next IQ3_XXS 32K bağlamda %10, 64K'da %21 daha hızlı çözdü; kısa bağlamlar değişmedi. Yoğun çekirdekten farklı bir çekirdek olduğu için uzun bir greedy yanıt birkaç düzine kelimeden sonra ayrışabilir. Kapalı, upstream yolunu çalıştırır.",
-            "options_localai_ngram_auto": "Taslak model ve MTP yokken sunucu belirteçleri metnin kendisinden önerir: şu anki sözcüklerin son görüldüğü yerden sonra gelenleri kopyalar ve model önerilen her belirteci doğrular, bu yüzden çıktı aynı kalır. Önermenin maliyetini ölçer ve karşılığını vermediği yerde durdurur; bu yüzden kısmen diskten çalışan modeller kaybetmez. GB10'da Qwen3-8B ile 1 akışta girdisini tekrarlayan yanıtlar (kod düzenlemeleri, alıntılar) 2,7 ila 5,4 kat hızlı çalıştı; diğer metinler onsuz hızın %1'i içinde kaldı. Kapalı, llama.cpp davranışını korur: taslak model yoksa öneri yapılmaz."
+            "options_localai_ngram_auto": "Taslak model ve MTP yokken sunucu belirteçleri metnin kendisinden önerir: şu anki sözcüklerin son görüldüğü yerden sonra gelenleri kopyalar ve model önerilen her belirteci doğrular, bu yüzden çıktı aynı kalır. Önermenin maliyetini ölçer ve karşılığını vermediği yerde durdurur; bu yüzden kısmen diskten çalışan modeller kaybetmez. GB10'da Qwen3-8B ile 1 akışta girdisini tekrarlayan yanıtlar (kod düzenlemeleri, alıntılar) 2,7 ila 5,4 kat hızlı çalıştı; diğer metinler onsuz hızın %1'i içinde kaldı. spec_type: none olan bir model, bu anahtar açık olsa da bu önerileri hiç almaz. Kapalı, llama.cpp davranışını korur: taslak model yoksa öneri yapılmaz."
         },
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Model uzun istemlere biraz daha erken yanıt vermeye başlar; Otomatik bunu yalnızca NVIDIA GB10 (DGX Spark) üzerinde kullanır. Sonuçlar çok az değişebildiği için, onsuz halle birebir aynı olmaları gerekiyorsa kapatın.",

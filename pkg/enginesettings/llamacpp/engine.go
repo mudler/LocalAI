@@ -196,7 +196,7 @@ var drafting = &es.Drafting{
 	Modes: []es.DraftMode{
 		{
 			ID: "off", Label: "Off",
-			Doc: "No drafting. Every token comes from the model alone.",
+			Doc: "No drafting from a model or an MTP head. LocalAI can still draft from the text; spec_type: none stops that too.",
 		},
 		{
 			ID: "ngram", Label: "N-gram",
@@ -252,7 +252,7 @@ var placementProfiles = []es.Preset{
 var draftProfiles = []es.Preset{
 	{
 		ID: "draftOff", Name: "Off", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "off",
-		Description: "No drafting: every token comes from the model alone.",
+		Description: "No drafting from a model or an MTP head. LocalAI can still draft from the text; spec_type: none stops that too.",
 		BestFor:     "Many parallel requests, and speed comparisons.",
 	},
 	{

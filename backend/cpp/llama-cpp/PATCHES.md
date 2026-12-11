@@ -3277,6 +3277,15 @@ batch and on some engines that cost is large.
    defaults (lookup 12, draft up to 48). With a draft model, MTP, any
    configured type or `spec_mode:off`, nothing changes. `LLAMA_LOCALAI_NGRAM_AUTO=0`
    adds nothing.
+
+   **An explicit `none` adds nothing either.** `spec_type:none` (or
+   `speculative_type:none`, or the passthrough flag `--spec-type:none`) means
+   no drafting. An unset type has the same value in `common_params`, so
+   `grpc-server.cpp` records that the model asked for it and turns
+   `spec_auto` off (a log line says so). It wins over `spec_mode:auto`,
+   `--spec-auto`, `localai_ngram_auto:true` and `LLAMA_LOCALAI_NGRAM_AUTO`:
+   those only say how a drafter runs, `spec_type` says which one. With a draft
+   model nothing changes. `LLAMA_ARG_SPEC_TYPE` is not read by this backend.
 2. **No hand-over.** The server called `yield_to_queue` around
    `common_speculative_draft` and `common_speculative_process` on every step,
    so the queue worker took the step for a lookup that takes microseconds.
@@ -3358,8 +3367,6 @@ resume and the RAM stash drop the pending draft and give the drafter the tokens
 again. A draft model and MTP keep the behaviour of 0002. With the switch off,
 `spec_ngram_only` is false and a configured n-gram drafter does too.
 
-`spec_type:none` does not turn the default drafter off: `none` is no drafter
-type. Use `spec_mode:off` or `localai_ngram_auto:false`.
 
 ### Variables
 
@@ -3457,8 +3464,12 @@ drafts; their gaps were not measured.
 
 ### Rules
 
-- The patch must not change a request that sets a draft model, MTP or
-  `spec_mode:off`. A configured n-gram type gets no default drafter, but it
+- The patch must not change a request that sets a draft model, MTP,
+  `spec_type:none` or `spec_mode:off`.
+- LocalAI itself must not write `spec_type:none` into a model that did not ask
+  for it, or the default drafter is gone without a word. Today only the editor
+  writes it: the 16 and 32 stream profiles, and Off on a model with an MTP
+  head. A configured n-gram type gets no default drafter, but it
   does run in the decode thread, under the rule and with the paged serving
   behaviour above.
 - A paged serving hook that tests `can_speculate()` must be checked for an
