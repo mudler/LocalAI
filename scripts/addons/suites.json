@@ -1111,7 +1111,8 @@
           "refuses a widget that breaks a rule",
           "needs featureLevel 31, and a level 30 host refuses it",
           "reads the exact keys of a widget and keeps them through a round trip",
-          "accepts the example widgets of the UI fixture add-on"
+          "accepts the example widgets of the UI fixture add-on",
+          "is level 32, and the host has it"
         ]
       },
       {

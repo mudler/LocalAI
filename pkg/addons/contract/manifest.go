@@ -190,7 +190,9 @@ func (r VersionRange) isHostAPI() bool {
 // RemindersFeatureLevel.
 // Level 31: capabilities.ui.widgets (components a person may add to Home), see
 // WidgetsFeatureLevel.
-const HostFeatureLevel uint64 = 31
+// Level 32: users.limit.set, users.limit.clear and users.limit.status. Not a
+// manifest field, see UserLimitFeatureLevel.
+const HostFeatureLevel uint64 = 32
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22

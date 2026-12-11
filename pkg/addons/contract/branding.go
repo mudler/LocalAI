@@ -18,6 +18,12 @@ func HostRequestLimit(op string, payload int64) int64 {
 	return payload
 }
 
+// UserLimitFeatureLevel is the feature level of the operations that set the
+// most accounts the server allows. It adds no manifest field. An add-on that
+// cannot work without them declares the level, so an older host refuses to
+// install it.
+const UserLimitFeatureLevel uint64 = 32
+
 // The operations that set the most accounts the server allows.
 const (
 	OpUsersLimitSet    = "users.limit.set"
