@@ -23,6 +23,7 @@ import (
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/policy"
 	"github.com/mudler/LocalAI/core/services/addons/reminders"
@@ -247,6 +248,34 @@ var _ = Describe("add-on reminders on the owner", func() {
 			return err
 		}),
 	)
+
+	It("keeps no title of a person who turned reminders off before losing access", func() {
+		note("a", "alice", "bob")
+		pass(due)
+		Expect(rows("bob")).To(HaveLen(1))
+		off := reminders.Setting{User: "bob", Addon: "notes", Resource: key.ResourceID, Dismissed: true}
+		Expect(records().PutSetting(ctx, off)).To(Succeed())
+		Expect(app.WithdrawAddonReminders(ctx, off)).To(Succeed())
+		Expect(rows("bob")).To(BeEmpty())
+		Expect(app.addonPolicy.Revoke(ctx, alice, key, "bob")).To(Succeed())
+		note("b", "alice", "bob")
+		pass(due.Add(time.Minute))
+		Expect(rows("bob")).To(BeEmpty())
+	})
+
+	It("sends a test for the caller on the owner only", func() {
+		bob := contract.Actor{UserID: "bob", CredentialID: "session:b", Mode: auth.AddonModeNamedUser}
+		tester := addonReminderTester{app}
+		_, err := tester.TestReminder(ctx, bob, "notes", key.ResourceID)
+		Expect(err).To(MatchError(gateway.ErrUnavailable))
+		app.addonReminderRunner = runner
+		got, err := tester.TestReminder(ctx, bob, "notes", key.ResourceID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(Equal(gateway.ReminderTestResult{Inbox: true}))
+		Expect(rows("bob")).To(HaveLen(1))
+		Expect(rows("alice")).To(BeEmpty())
+		Expect(app.AddonReminderConsent(ctx, "bob", "notes")).To(Equal(reminders.Consent{Inbox: true}))
+	})
 
 	It("gives a person nothing after they stop allowing the add-on to notify", func() {
 		note("a", "alice", "bob")

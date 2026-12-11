@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
 
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/apps"
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/policy"
 	"github.com/mudler/LocalAI/core/services/addons/reminders"
@@ -120,6 +122,45 @@ func (a *Application) stopAddonReminders() {
 	if stop != nil {
 		stop()
 	}
+}
+
+// AddonReminderConsent is where a person allows an add-on to remind them, as
+// the runner will read it.
+func (a *Application) AddonReminderConsent(ctx context.Context, user, addonID string) (reminders.Consent, error) {
+	return addonReminderHost{a}.Consent(ctx, user, addonID, reminders.PurposeReminders)
+}
+
+// WithdrawAddonReminders removes the notices of a person about one resource.
+// Every process with accounts reaches the inbox, so it needs no runner.
+func (a *Application) WithdrawAddonReminders(ctx context.Context, s reminders.Setting) error {
+	store, err := a.AddonReminderStore()
+	if err != nil {
+		return err
+	}
+	if a.notifier == nil {
+		return nil
+	}
+	return (&reminders.Runner{Store: store, Inbox: a.notifier}).WithdrawPerson(ctx, s)
+}
+
+// addonReminderTester sends the test reminders on the owner, which alone has
+// the runner.
+type addonReminderTester struct{ a *Application }
+
+func (t addonReminderTester) TestReminder(ctx context.Context, actor contract.Actor, addonID, resource string) (gateway.ReminderTestResult, error) {
+	r := t.a.AddonReminderRunner()
+	// The person is the caller of the signed request, never an argument.
+	user := addonWorkspacePrincipal(t.a.authDB != nil)(actor)
+	if r == nil || user == "" {
+		return gateway.ReminderTestResult{}, gateway.ErrUnavailable
+	}
+	got, err := r.TestFor(ctx, user, addonID, resource)
+	if err != nil {
+		xlog.Warn("The test reminder was not sent", "addon", addonID, "error", err)
+		return gateway.ReminderTestResult{}, gateway.ErrUnavailable
+	}
+	return gateway.ReminderTestResult{Inbox: got.Inbox, Connections: got.Chats, NotSaved: got.NotSaved,
+		RetryAfterSeconds: int(math.Ceil(got.RetryAfter.Seconds()))}, nil
 }
 
 // reminderAddons and reminderNames are what reminders need of the add-on

@@ -230,6 +230,9 @@ func (g *Gateway) capabilities() Capabilities {
 	if g.AccessRevoker != nil {
 		c.Calls = append(c.Calls, callAccessRemoved)
 	}
+	if g.ReminderTester != nil {
+		c.Calls = append(c.Calls, callReminderTest)
+	}
 	return c
 }
 

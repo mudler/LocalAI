@@ -124,6 +124,9 @@ type Gateway struct {
 	// AccessRevoker stops the work of a user who lost add-ons (see
 	// AccessRemoved). Only the owner holds it; a frontend forwards.
 	AccessRevoker AccessRevoker
+	// ReminderTester sends the test reminder of a person (see TestReminder).
+	// Only the owner holds it; a frontend forwards.
+	ReminderTester ReminderTester
 }
 
 // ClassifyCheck maps an error from a host-supplied account or authority check

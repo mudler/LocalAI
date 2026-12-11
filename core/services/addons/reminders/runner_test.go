@@ -870,3 +870,73 @@ var _ = Describe("long lists in a chat", func() {
 		}
 	})
 })
+
+func forAnn(t *reminders.Thing) { t.Recipients = []string{"ann"} }
+
+var _ = Describe("a person who turned reminders off", func() {
+	var w *world
+	BeforeEach(func() { w = newWorld() })
+
+	It("is left no notice by a pass that ran across the change", func() {
+		w.setting("ann")
+		w.put(note("a", at(11, 8, 0), forAnn))
+		w.pass(at(11, 8, 0))
+		Expect(w.rows("ann")).To(HaveLen(1))
+
+		// The setting is off but the notice is still there: no access check
+		// reads it again, so the pass removes the notice and its marks.
+		Expect(w.store.PutSetting(w.ctx, reminders.Setting{User: "ann", Addon: "notes", Resource: "r1", Dismissed: true})).To(Succeed())
+		w.pass(at(11, 8, 1))
+		Expect(w.rows("ann")).To(BeEmpty())
+		Expect(w.marks("ann")).To(BeEmpty())
+	})
+
+	It("loses the notices at once when asked", func() {
+		w.setting("ann")
+		w.put(note("a", at(11, 8, 0), forAnn))
+		w.pass(at(11, 8, 0))
+		Expect(w.runner.WithdrawPerson(w.ctx, reminders.Setting{User: "ann", Addon: "notes", Resource: "r1"})).To(Succeed())
+		Expect(w.rows("ann")).To(BeEmpty())
+	})
+
+	It("gets no test message", func() {
+		for _, s := range []reminders.Setting{{}, {User: "ann", Addon: "notes", Resource: "r1", Dismissed: true}} {
+			if s.User != "" {
+				Expect(w.store.PutSetting(w.ctx, s)).To(Succeed())
+			}
+			got, err := w.runner.TestFor(w.ctx, "ann", "notes", "r1")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got.NotSaved).To(BeTrue())
+		}
+		Expect(w.rows("ann")).To(BeEmpty())
+		Expect(w.host.sent).To(BeEmpty())
+	})
+
+	It("limits the test messages of one person to five an hour", func() {
+		w.setting("ann")
+		w.setting("ann", func(s *reminders.Setting) { s.Resource = "r2" })
+		w.setting("bob")
+		w.put(note("a", at(12, 8, 0), forAnn))
+		for i := range reminders.TestsPerHour {
+			got, err := w.runner.TestFor(w.ctx, "ann", "notes", []string{"r1", "r2"}[i%2])
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got).To(Equal(reminders.TestResult{Inbox: true, Chats: 1}))
+		}
+		// A test message carries nothing of a thing.
+		for _, m := range w.host.sent {
+			Expect(m.text).NotTo(ContainSubstring("Title"))
+		}
+		got, err := w.runner.TestFor(w.ctx, "ann", "notes", "r1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.RetryAfter).To(BeNumerically("~", time.Hour, time.Second))
+		Expect(w.host.sent).To(HaveLen(reminders.TestsPerHour))
+
+		got, err = w.runner.TestFor(w.ctx, "bob", "notes", "r1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Inbox).To(BeTrue())
+		w.now = w.now.Add(time.Hour + time.Second)
+		got, err = w.runner.TestFor(w.ctx, "ann", "notes", "r1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Inbox).To(BeTrue())
+	})
+})

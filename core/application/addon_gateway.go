@@ -490,6 +490,7 @@ func (a *Application) startAddonGateway() error {
 	// every frontend: a frontend forwards and never asks it.
 	access := auth.NewAddonAccess(a.authDB, mode)
 	g.Access = access
+	g.ReminderTester = addonReminderTester{a}
 	// A change of a user's add-ons, saved on any frontend, stops the user's
 	// work here, where it runs. Only named accounts have such a list.
 	if a.authDB != nil && mode == auth.AddonModeNamedUser {

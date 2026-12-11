@@ -17,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/xlog"
 	"gorm.io/gorm"
 )
 
@@ -163,7 +164,39 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 	}
 	RegisterAddonDelegationRoutes(e, deps, db, a.AddonOwnershipMode(), gate...)
 	RegisterAgentSetupRoutes(e, agentSetupDeps(a, deps), db, a.AddonOwnershipMode(), gate...)
+	RegisterAddonReminderRoutes(e, reminderDeps(a, deps), db, a.AddonOwnershipMode(), gate...)
 	return nil
+}
+
+// reminderDeps wires the reminder routes. The records and the inbox are shared
+// by every frontend; only the test message needs the add-on owner.
+func reminderDeps(a *application.Application, d endpoints.DelegationDeps) endpoints.ReminderDeps {
+	deps := endpoints.ReminderDeps{Asks: d.Asks, Owner: d.Owner, Bindings: d.Bindings,
+		Consent: a.AddonReminderConsent, Withdraw: a.WithdrawAddonReminders}
+	// A store that does not open answers 503; it does not stop the server.
+	if store, err := a.AddonReminderStore(); err != nil {
+		xlog.Warn("The add-on reminder settings are unavailable", "error", err)
+	} else {
+		deps.Store = store
+	}
+	if gw := a.AddonGateway(); gw != nil {
+		deps.Resources, deps.Test = gw.ListResources, gw.TestReminder
+	}
+	return deps
+}
+
+// RegisterAddonReminderRoutes registers the routes with which a person reads
+// and saves their own reminders for one resource of an add-on, and asks for a
+// test message. A read needs the addons feature; a change or a test also needs
+// the person's own browser session, which the handler checks. No MCP tool maps
+// to them: a model or an add-on must not choose where a person is reached.
+func RegisterAddonReminderRoutes(e *echo.Echo, deps endpoints.ReminderDeps, db *gorm.DB, ownership string, gate ...echo.MiddlewareFunc) {
+	mode := endpoints.WithOwnership(ownership)
+	read := append(append([]echo.MiddlewareFunc{}, gate...), auth.RequireFeature(db, auth.FeatureAddons))
+	write := append(append([]echo.MiddlewareFunc{}, read...), auth.CSRFMiddleware(), endpoints.BrowserProtection())
+	e.GET("/api/addons/:id/reminders/:resource", endpoints.GetReminders(deps, db, mode), read...)
+	e.PUT("/api/addons/:id/reminders/:resource", endpoints.PutReminders(deps, db, mode), write...)
+	e.POST("/api/addons/:id/reminders/:resource/test", endpoints.TestReminders(deps, db, mode), write...)
 }
 
 func setupChanges(changes []endpoints.AgentSetupChange) []studio.AgentSetupChange {

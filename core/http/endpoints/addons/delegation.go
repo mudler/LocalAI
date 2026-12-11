@@ -268,6 +268,10 @@ type DelegationAsks struct {
 	// Delegation is what the manifest declares in capabilities.delegation:
 	// the suggested agent setup, the agent roles and the notify purposes.
 	Delegation *contract.DelegationCapability
+	// Reminders says that the host reminds people of what the add-on reports.
+	// A person then chooses the inbox, connections and purposes for it; it
+	// grants the add-on no operation.
+	Reminders bool `json:"reminders,omitempty"`
 }
 
 // DelegationDeps is what the delegation routes need.
@@ -316,7 +320,7 @@ func GatewayDelegationAsks(gw *gateway.Gateway) func(ctx context.Context, a cont
 		}
 		for _, app := range list.Apps {
 			if app.ID == addonID {
-				return DelegationAsks{Ops: app.Delegable, SeveralAgents: app.SeveralAgents, Delegation: app.Delegation}, true, nil
+				return DelegationAsks{Ops: app.Delegable, SeveralAgents: app.SeveralAgents, Delegation: app.Delegation, Reminders: app.Reminders}, true, nil
 			}
 		}
 		return none, false, nil
@@ -347,7 +351,7 @@ func delegationCall(c echo.Context, deps DelegationDeps, db *gorm.DB, s settings
 		_ = failure(c, 503, "Add-ons unavailable")
 		return "", "", "", a, asks, false
 	}
-	if !found || len(asked.Ops) == 0 {
+	if !found || (len(asked.Ops) == 0 && !asked.Reminders) {
 		// An add-on that asks for nothing has nothing to delegate.
 		_ = failure(c, 404, "No such add-on")
 		return "", "", "", a, asks, false
@@ -415,7 +419,7 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 			return failure(c, 503, "Connections unavailable")
 		}
 	}
-	out := DelegationResponse{Asks: asks, Delegation: d.ID, Binding: d.Binding, Model: d.Model, Bindings: opts,
+	out := DelegationResponse{Asks: append([]string{}, asks...), Delegation: d.ID, Binding: d.Binding, Model: d.Model, Bindings: opts,
 		Agent: d.Agent, AgentTools: []string{}, ToolsChanged: []string{}, Agents: []DelegationAgentOption{}, ToolChoices: []DelegationToolOption{}, ToolActs: []string{},
 		DelegatedAgents: []DelegatedAgentState{}, ToolNamesShown: d.ToolNamesShown(), SeveralAgents: asked.SeveralAgents,
 		ToolCalls: d.ToolCallsAllowed(), Conversations: d.ConversationsAllowed(), Inbox: d.InboxAllowed(),
@@ -501,7 +505,7 @@ func previewChanges(c echo.Context, id string) []AgentSetupChange {
 
 // GetDelegation returns what the caller delegated to one add-on.
 // @Summary Read what you delegated to an add-on
-// @Description Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the "agent" query parameter, else of the delegated agent). An agent whose tools cannot be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does not fail the read. severalAgents says that more than one agent may be chosen. With withAddon, withSkill or withGrant the tools and grants listed are those the agent would have after that change (the changes of the agent setup routes), so a person can tick tools before anything is saved; nothing is written, and a change the add-on does not suggest is 400. The other fields describe what is stored. An add-on that asks for none, or that the caller cannot see, is 404.
+// @Description Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the "agent" query parameter, else of the delegated agent). An agent whose tools cannot be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does not fail the read. severalAgents says that more than one agent may be chosen. With withAddon, withSkill or withGrant the tools and grants listed are those the agent would have after that change (the changes of the agent setup routes), so a person can tick tools before anything is saved; nothing is written, and a change the add-on does not suggest is 400. The other fields describe what is stored. An add-on whose events name people to remind may be given the inbox, connections and their purposes with no delegated operation (asks is then empty). An add-on that asks for none and reminds nobody, or that the caller cannot see, is 404.
 // @Tags AddonNavigation
 // @Produce json
 // @Param id path string true "Add-on ID"
@@ -572,7 +576,7 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 		}
 		var conns []delegations.Connection
 		if len(req.Connections) > 0 {
-			if !slices.Contains(asks.Ops, contract.ConnectorNotifyOp) {
+			if !slices.Contains(asks.Ops, contract.ConnectorNotifyOp) && !asks.Reminders {
 				return failure(c, 400, "This add-on does not send messages")
 			}
 			if req.Binding != "" && req.Binding != req.Connections[0].Binding {
@@ -584,7 +588,7 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 			}
 		}
 		if req.Binding != "" {
-			if !slices.Contains(asks.Ops, contract.ConnectorNotifyOp) && !slices.Contains(asks.Ops, contract.ConnectorActionsOp) {
+			if !slices.Contains(asks.Ops, contract.ConnectorNotifyOp) && !slices.Contains(asks.Ops, contract.ConnectorActionsOp) && !asks.Reminders {
 				return failure(c, 400, "This add-on does not ask for a connection")
 			}
 			if deps.Bindings == nil {
@@ -674,7 +678,7 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 		if req.Conversations && !slices.Contains(asks.Ops, contract.ConversationPostOp) {
 			return failure(c, 400, "This add-on does not ask to write in your conversations")
 		}
-		if req.Inbox && !slices.Contains(asks.Ops, contract.InboxPostOp) && !slices.Contains(asks.Ops, contract.ConnectorNotifyOp) {
+		if req.Inbox && !slices.Contains(asks.Ops, contract.InboxPostOp) && !slices.Contains(asks.Ops, contract.ConnectorNotifyOp) && !asks.Reminders {
 			return failure(c, 400, "This add-on does not ask to notify you")
 		}
 		if req.Binding == "" && req.Model == "" && len(chosen) == 0 && !req.Conversations && !req.Inbox {

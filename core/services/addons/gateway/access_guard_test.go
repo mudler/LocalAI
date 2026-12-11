@@ -85,6 +85,7 @@ var actorMethods = map[string]string{
 	"DropFile":             "exempt: package upload for installation, administrators only (host grants)",
 	"AccessRemoved":        "exempt: administrators only (HostSettingsAdmin on the owner); it stops a user's work and reaches no add-on",
 	"OAuth":                "H3: allowAddon in oauthLocal for a call that names an add-on; the connector service checks the add-on of a binding or login",
+	"TestReminder":         "H3: allowAddon in reminderTestLocal on the owner",
 
 	// Unexported. The owner's wire handler calls the *Local methods
 	// directly for a forwarded call, so each needs its own answer.
@@ -125,6 +126,8 @@ var actorMethods = map[string]string{
 	"accessRemovedLocal":      "exempt: as AccessRemoved",
 	"accessRemovedLocalReply": "exempt: as AccessRemoved; called by the owner's wire handler",
 	"oauthLocalReply":         "H3: as OAuth; also called by the owner's wire handler",
+	"reminderTestLocal":       "H3: allowAddon, then the actor's own saved setting",
+	"reminderTestReply":       "H3: as reminderTestLocal; called by the owner's wire handler",
 	"libraryLocal":            "exempt: backend library, not an add-on; also called by the owner's wire handler",
 }
 

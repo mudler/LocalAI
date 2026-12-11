@@ -1502,6 +1502,30 @@ The add-on owner sends the reminders, so a deployment with several frontends
 has one sender. The records are in the account database, or without accounts in
 `addon-reminders.json` in the data folder.
 
+**Where a person allows it.** An add-on with a reminder source gets the inbox,
+connection and purpose choices of the delegation routes
+(`PUT /api/addons/{id}/delegation`) with no delegated operation: `asks` is then
+empty, and `model`, agents, `toolCalls` and `conversations` are refused. The
+choice gives the add-on no way to write a message itself, so `connector.notify`
+stays refused. The apps list marks such an add-on with `reminders: true`.
+
+**Routes for each person.** They act on the caller's own setting for one
+resource. No field names a person. The caller must see the resource (any role),
+and the add-on must have a reminder source: anything else is `404`. All of them
+need the `addons` feature. A change and a test also need the person's own
+browser session (`X-LocalAI-Confirm` set to the add-on ID); otherwise the answer
+is `403` with the type `not_human_surface`.
+
+| Route | Does |
+|---|---|
+| `GET /api/addons/{id}/reminders/{resource}` | `{saved, dismissed, atTime, leadMinutes, summary, summaryAt, inbox, connections: [{kind, name}]}`. With no saved setting: at the time on, no lead, summary off at `08:00`. `inbox` and `connections` say where a reminder arrives now. |
+| `PUT /api/addons/{id}/reminders/{resource}` | Saves `{atTime, leadMinutes, summary, summaryAt, zone, language}`: `leadMinutes` 0 to 10080, `summaryAt` as `HH:MM` (`08:00` when empty), `zone` an IANA time zone (required). Or `{"dismissed": true}` alone: reminders off, and the notices about the resource leave the inbox. |
+| `POST /api/addons/{id}/reminders/{resource}/test` | Sends a message with no title or detail of a thing and answers `{inbox, connections}`, where `connections` is a count. `409` with no saved setting, `429` with `Retry-After` after 5 tests in an hour. |
+
+The add-on owner sends the test message and keeps the count, so a restart of the
+owner starts the hour again. A frontend forwards the request. It answers `503`
+when no process can send.
+
 ### Typed events (feature level 19)
 
 With `featureLevel: 19` a declaration also says what its payload holds, so

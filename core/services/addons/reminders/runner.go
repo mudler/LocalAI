@@ -10,6 +10,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
@@ -43,7 +44,7 @@ func (c Consent) none() bool { return !c.Inbox && len(c.Chats) == 0 }
 
 // The purposes of the add-on contract that reminders use.
 const (
-	purposeReminders = "reminders"
+	PurposeReminders = "reminders"
 	purposeSummaries = "summaries"
 )
 
@@ -70,7 +71,7 @@ type Host interface {
 }
 
 // Runner sends the reminders that are due. One process of a deployment runs
-// it; it keeps no state of its own.
+// it. Its only state is the count of the test messages (see TestFor).
 type Runner struct {
 	Store Store
 	Host  Host
@@ -79,6 +80,9 @@ type Runner struct {
 	Now func() time.Time
 	// Tick is the time between two passes; zero is 30 seconds.
 	Tick time.Duration
+
+	mu     sync.Mutex
+	tested map[string][]time.Time // by person
 }
 
 const (
@@ -166,7 +170,7 @@ func (r *Runner) cleanup(ctx context.Context) error {
 		if !silent[ref.Addon] {
 			gone, err := r.Host.ResourceGone(ctx, ref.Addon, ref.Resource)
 			if err != nil || !gone {
-				errs = append(errs, err)
+				errs = append(errs, err, r.turnedOff(ctx, ref))
 				continue
 			}
 		}
@@ -205,6 +209,40 @@ func (r *Runner) forget(ctx context.Context, ref ResourceRef) error {
 		return err
 	}
 	return r.Store.DeleteResource(ctx, ref.Addon, ref.Resource)
+}
+
+// turnedOff withdraws what is left for people who have no saved setting for a
+// resource. Their access is not checked any more, so no notice may stay. A mark
+// is left over when the setting was turned off while a pass was sending, or
+// when the inbox did not answer then.
+func (r *Runner) turnedOff(ctx context.Context, ref ResourceRef) error {
+	marks, err := r.Store.ResourceMarks(ctx, ref.Addon, ref.Resource)
+	if err != nil || len(marks) == 0 {
+		return err
+	}
+	settings, err := r.Store.ResourceSettings(ctx, ref.Addon, ref.Resource)
+	if err != nil {
+		return err
+	}
+	saved := map[string]bool{}
+	for _, s := range settings {
+		saved[s.User] = saved[s.User] || s.Saved
+	}
+	var stray []Mark
+	var tokens []string
+	for _, m := range marks {
+		if !saved[m.User] {
+			stray = append(stray, m)
+			tokens = append(tokens, m.Token)
+		}
+	}
+	if len(stray) == 0 {
+		return nil
+	}
+	if err := r.Withdraw(ctx, stray); err != nil {
+		return err
+	}
+	return r.Store.DeleteMarks(ctx, tokens...)
 }
 
 func (r *Runner) expire(ctx context.Context) error {
@@ -287,10 +325,10 @@ func (r *Runner) person(ctx context.Context, s Setting) error {
 	switch access {
 	case AccessOK:
 	case AccessWithheld:
-		return r.withdrawPerson(ctx, s)
+		return r.WithdrawPerson(ctx, s)
 	case AccessGone:
 		// The marks name the notices, so they go only after the notices.
-		if err := r.withdrawPerson(ctx, s); err != nil {
+		if err := r.WithdrawPerson(ctx, s); err != nil {
 			return err
 		}
 		return r.Store.DeleteSetting(ctx, s.User, s.Addon, s.Resource)
@@ -340,7 +378,7 @@ func (r *Runner) person(ctx context.Context, s Setting) error {
 	if len(sends) == 0 {
 		return errors.Join(errs...)
 	}
-	consent, err := r.Host.Consent(ctx, s.User, s.Addon, purposeReminders)
+	consent, err := r.Host.Consent(ctx, s.User, s.Addon, PurposeReminders)
 	if err != nil {
 		return errors.Join(append(errs, err)...)
 	}
@@ -635,8 +673,9 @@ func (r *Runner) Withdraw(ctx context.Context, marks []Mark) error {
 	return errors.Join(errs...)
 }
 
-// withdrawPerson removes every notice of a person about a resource.
-func (r *Runner) withdrawPerson(ctx context.Context, s Setting) error {
+// WithdrawPerson removes every notice of a person about a resource. It changes
+// no record and needs only the Store and the Inbox.
+func (r *Runner) WithdrawPerson(ctx context.Context, s Setting) error {
 	marks, err := r.Store.Marks(ctx, s.User, s.Addon, s.Resource)
 	if err != nil {
 		return err
@@ -646,6 +685,60 @@ func (r *Runner) withdrawPerson(ctx context.Context, s Setting) error {
 		r.removeRow(ctx, s.User, testRow(s.Addon, s.Resource, s.User)))
 }
 
+// TestsPerHour is how many test messages a person may ask for in an hour.
+const TestsPerHour = 5
+
+// TestResult is the answer to a person who asked for a test message.
+type TestResult struct {
+	Inbox bool
+	Chats int
+	// NotSaved means the person has no saved setting for the resource, so
+	// nothing was sent: only a saved setting has its access checked later.
+	NotSaved bool
+	// RetryAfter is set when the person asked too often; nothing was sent.
+	RetryAfter time.Duration
+}
+
+// TestFor sends the test message that a person asked for. The count is kept in
+// this process: only the add-on owner sends, so every request passes here, and
+// a restart starts the hour again.
+func (r *Runner) TestFor(ctx context.Context, user, addon, resource string) (TestResult, error) {
+	s, ok, err := r.Store.Setting(ctx, user, addon, resource)
+	if err != nil || !ok || !s.Saved {
+		return TestResult{NotSaved: err == nil}, err
+	}
+	if wait := r.countTest(user); wait > 0 {
+		return TestResult{RetryAfter: wait}, nil
+	}
+	inbox, chats, err := r.Test(ctx, s)
+	// Turned off while the message went out: take it back.
+	if now, ok, e := r.Store.Setting(ctx, user, addon, resource); e == nil && (!ok || !now.Saved) {
+		err = errors.Join(err, r.removeRow(ctx, user, testRow(addon, resource, user)))
+	}
+	if err != nil && (inbox || chats > 0) {
+		xlog.Warn("add-on reminders: part of a test was not sent", "addon", addon, "error", err)
+		err = nil
+	}
+	return TestResult{Inbox: inbox, Chats: chats}, err
+}
+
+// countTest counts one test of the person, or says how long to wait.
+func (r *Runner) countTest(user string) time.Duration {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := r.now()
+	recent := slices.DeleteFunc(r.tested[user], func(t time.Time) bool { return now.Sub(t) >= time.Hour })
+	if len(recent) >= TestsPerHour {
+		r.tested[user] = recent
+		return time.Hour - now.Sub(recent[0])
+	}
+	if r.tested == nil {
+		r.tested = map[string][]time.Time{}
+	}
+	r.tested[user] = append(recent, now)
+	return 0
+}
+
 // Test sends a message that shows the person where reminders arrive. It
 // reports whether the inbox got it and how many chats did.
 func (r *Runner) Test(ctx context.Context, s Setting) (inbox bool, chats int, err error) {
@@ -653,7 +746,7 @@ func (r *Runner) Test(ctx context.Context, s Setting) (inbox bool, chats int, er
 	if err != nil || access != AccessOK {
 		return false, 0, err
 	}
-	consent, err := r.Host.Consent(ctx, s.User, s.Addon, purposeReminders)
+	consent, err := r.Host.Consent(ctx, s.User, s.Addon, PurposeReminders)
 	if err != nil || consent.none() {
 		return false, 0, err
 	}

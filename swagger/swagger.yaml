@@ -892,6 +892,78 @@ definitions:
       operationId:
         type: string
     type: object
+  addons.ReminderConnection:
+    properties:
+      kind:
+        example: telegram
+        type: string
+      name:
+        example: My bot
+        type: string
+    type: object
+  addons.ReminderRequest:
+    properties:
+      atTime:
+        type: boolean
+      dismissed:
+        type: boolean
+      language:
+        example: en
+        type: string
+      leadMinutes:
+        example: 30
+        type: integer
+      summary:
+        type: boolean
+      summaryAt:
+        example: "08:00"
+        type: string
+      zone:
+        description: Zone is the caller's IANA time zone.
+        example: Europe/Rome
+        type: string
+    type: object
+  addons.ReminderResponse:
+    properties:
+      atTime:
+        description: AtTime reminds at the time of a thing.
+        type: boolean
+      connections:
+        items:
+          $ref: '#/definitions/addons.ReminderConnection'
+        type: array
+      dismissed:
+        description: Dismissed says that the caller does not want to be asked again.
+        type: boolean
+      inbox:
+        description: |-
+          Inbox and Connections are where reminders reach the caller now, as
+          chosen with the delegation routes.
+        type: boolean
+      leadMinutes:
+        description: LeadMinutes also reminds this long ahead, 0 for not.
+        example: 30
+        type: integer
+      saved:
+        description: |-
+          Saved says that the host reminds the caller. Without it the other
+          choices are the ones a first save would start from.
+        type: boolean
+      summary:
+        description: Summary sends a daily list at SummaryAt ("HH:MM").
+        type: boolean
+      summaryAt:
+        example: "08:00"
+        type: string
+    type: object
+  addons.ReminderTestResponse:
+    properties:
+      connections:
+        example: 1
+        type: integer
+      inbox:
+        type: boolean
+    type: object
   addons.ResolveRequest:
     properties:
       digest:
@@ -1156,6 +1228,12 @@ definitions:
           OwnerData is true when the manifest says the tools keep the owner's own
           data (capabilities.ownerData). Its writes need tools.write in a
           connector chat, like the writes of a credentialed add-on.
+        type: boolean
+      reminders:
+        description: |-
+          Reminders is true when an event of the verified manifest names the
+          people to remind: each of them may then choose, with no delegated host
+          operation, whether and where the host reminds them.
         type: boolean
       setup:
         description: |-
@@ -2145,7 +2223,8 @@ definitions:
       notifyPurposes:
         description: |-
           NotifyPurposes are what the add-on's messages are for. They need
-          connector.notify among the host operations.
+          connector.notify among the host operations, or an event with recipients
+          (the host then writes the messages).
         items:
           $ref: '#/definitions/contract.NotifyPurpose'
         type: array
@@ -23460,8 +23539,10 @@ paths:
         the agent would have after that change (the changes of the agent setup routes),
         so a person can tick tools before anything is saved; nothing is written, and
         a change the add-on does not suggest is 400. The other fields describe what
-        is stored. An add-on that asks for none, or that the caller cannot see, is
-        404.'
+        is stored. An add-on whose events name people to remind may be given the inbox,
+        connections and their purposes with no delegated operation (asks is then empty).
+        An add-on that asks for none and reminds nobody, or that the caller cannot
+        see, is 404.'
       parameters:
       - description: Add-on ID
         in: path
@@ -23961,6 +24042,157 @@ paths:
       summary: Verify a backup of an add-on (administrators, browser session)
       tags:
       - Addons
+  /api/addons/{id}/reminders/{resource}:
+    get:
+      description: 'Returns the signed-in person''s own reminder setting for a resource
+        that they can see (any role), and where reminders reach them now: the inbox
+        and the connections they chose for the add-on. Without a saved setting the
+        choices are the defaults (at the time on, no lead, summary off at 08:00).
+        An add-on whose events name nobody to remind, and a resource that the caller
+        cannot see, are 404.'
+      parameters:
+      - description: Add-on ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Resource ID
+        in: path
+        name: resource
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The caller's reminders
+          schema:
+            $ref: '#/definitions/addons.ReminderResponse'
+        "401":
+          description: Authentication required
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "404":
+          description: No such add-on or resource
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: The store or the add-on owner is unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Read your reminders for a resource of an add-on
+      tags:
+      - AddonNavigation
+    put:
+      consumes:
+      - application/json
+      description: 'Saves the signed-in person''s own reminder setting for a resource
+        that they can see: atTime, leadMinutes (0 to 10080), summary, summaryAt (HH:MM,
+        08:00 when empty), zone (an IANA time zone, required) and language. With {"dismissed":
+        true} and nothing else the reminders are turned off, the question is not asked
+        again and the notices about the resource leave the inbox. Where reminders
+        arrive is chosen with the delegation routes. The write needs the person''s
+        own browser session (same-origin fetch with X-LocalAI-Confirm equal to the
+        add-on ID).'
+      parameters:
+      - description: Add-on ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Resource ID
+        in: path
+        name: resource
+        required: true
+        type: string
+      - description: The setting
+        in: body
+        name: setting
+        required: true
+        schema:
+          $ref: '#/definitions/addons.ReminderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The caller's reminders after the write
+          schema:
+            $ref: '#/definitions/addons.ReminderResponse'
+        "400":
+          description: A value out of range
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "401":
+          description: Authentication required
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Not the person's own browser session
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "404":
+          description: No such add-on or resource
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: The store, the inbox or the add-on owner is unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Save or dismiss your reminders for a resource of an add-on
+      tags:
+      - AddonNavigation
+  /api/addons/{id}/reminders/{resource}/test:
+    post:
+      description: Sends a message that carries no thing's title or detail to the
+        inbox and the connections where the signed-in person lets the add-on remind
+        them, and says what it reached. It needs a saved setting for the resource
+        (409 otherwise), the person's own browser session, and is limited to 5 an
+        hour per person. The add-on owner sends it; a frontend forwards the request.
+      parameters:
+      - description: Add-on ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Resource ID
+        in: path
+        name: resource
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: What the message reached
+          schema:
+            $ref: '#/definitions/addons.ReminderTestResponse'
+        "401":
+          description: Authentication required
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Not the person's own browser session
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "404":
+          description: No such add-on or resource
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "409":
+          description: No saved reminders for the resource
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "429":
+          description: Too many tests; Retry-After says when
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: The store or the add-on owner is unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Send yourself a test reminder
+      tags:
+      - AddonNavigation
   /api/addons/{id}/update:
     get:
       description: 'Returns the owner''s update check for an installed add-on, for

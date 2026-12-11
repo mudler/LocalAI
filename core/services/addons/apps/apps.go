@@ -326,6 +326,10 @@ type App struct {
 	// commands (capabilities.executionProvider.jobs), or empty: the add-on
 	// cannot run them. Not part of the apps API.
 	JobsTool string `json:"-"`
+	// Reminders is true when an event of the verified manifest names the
+	// people to remind: each of them may then choose, with no delegated host
+	// operation, whether and where the host reminds them.
+	Reminders bool `json:"reminders,omitempty"`
 	// UI describes what the shell loads for this app. It is present only for
 	// an enabled addon with a UI whose installed package has a sha256 digest.
 	UI *UIView `json:"ui,omitempty"`
@@ -524,6 +528,7 @@ func build(s Snapshot, admin bool) App {
 	usesAgents := slices.Contains(a.Delegable, contract.AgentRunOp) || slices.Contains(a.Delegable, contract.ToolCallOp)
 	a.FeatureLevel = m.RequiredFeatureLevel()
 	a.SeveralAgents = usesAgents && m.RequiredFeatureLevel() >= contract.DelegatedAgentsFeatureLevel
+	a.Reminders = m.Capabilities.HasReminderSources()
 	if d := m.Capabilities.Delegation; d != nil {
 		a.Delegation = d.Clone()
 	}

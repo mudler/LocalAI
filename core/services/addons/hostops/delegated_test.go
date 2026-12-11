@@ -430,3 +430,17 @@ var _ = Describe("Delegated host operations", func() {
 		wg.Wait()
 	})
 })
+
+var _ = Describe("an add-on that only reports things to remind", func() {
+	It("still refuses connector.notify for that add-on", func() {
+		f := newDelegatedFixture()
+		// The person allowed the inbox and a connection for its reminders.
+		id := f.delegate("ann", "nogrant", "b-ann", "")
+		_, err := f.store.SetAgents(context.Background(), "ann", "nogrant", nil, time.Now(), delegations.AllowInbox())
+		Expect(err).NotTo(HaveOccurred())
+		f.live("nogrant", "bg1", "ann")
+		code, out := f.call("nogrant", "bg1", contract.ConnectorNotifyOp, map[string]any{"delegation": id, "text": "hi"})
+		refusedWith(code, out, http.StatusForbidden, contract.HostUnknownOp)
+		Expect(f.posts).To(BeEmpty())
+	})
+})

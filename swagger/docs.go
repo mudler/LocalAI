@@ -3379,7 +3379,7 @@ const docTemplate = `{
         },
         "/api/addons/{id}/delegation": {
             "get": {
-                "description": "Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the \"agent\" query parameter, else of the delegated agent). An agent whose tools cannot be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does not fail the read. severalAgents says that more than one agent may be chosen. With withAddon, withSkill or withGrant the tools and grants listed are those the agent would have after that change (the changes of the agent setup routes), so a person can tick tools before anything is saved; nothing is written, and a change the add-on does not suggest is 400. The other fields describe what is stored. An add-on that asks for none, or that the caller cannot see, is 404.",
+                "description": "Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the \"agent\" query parameter, else of the delegated agent). An agent whose tools cannot be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does not fail the read. severalAgents says that more than one agent may be chosen. With withAddon, withSkill or withGrant the tools and grants listed are those the agent would have after that change (the changes of the agent setup routes), so a person can tick tools before anything is saved; nothing is written, and a change the add-on does not suggest is 400. The other fields describe what is stored. An add-on whose events name people to remind may be given the inbox, connections and their purposes with no delegated operation (asks is then empty). An add-on that asks for none and reminds nobody, or that the caller cannot see, is 404.",
                 "produces": [
                     "application/json"
                 ],
@@ -4048,6 +4048,208 @@ const docTemplate = `{
                     },
                     "503": {
                         "description": "Unavailable, or outcome_unknown (with operationId)",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/reminders/{resource}": {
+            "get": {
+                "description": "Returns the signed-in person's own reminder setting for a resource that they can see (any role), and where reminders reach them now: the inbox and the connections they chose for the add-on. Without a saved setting the choices are the defaults (at the time on, no lead, summary off at 08:00). An add-on whose events name nobody to remind, and a resource that the caller cannot see, are 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Read your reminders for a resource of an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Resource ID",
+                        "name": "resource",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The caller's reminders",
+                        "schema": {
+                            "$ref": "#/definitions/addons.ReminderResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or resource",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Saves the signed-in person's own reminder setting for a resource that they can see: atTime, leadMinutes (0 to 10080), summary, summaryAt (HH:MM, 08:00 when empty), zone (an IANA time zone, required) and language. With {\"dismissed\": true} and nothing else the reminders are turned off, the question is not asked again and the notices about the resource leave the inbox. Where reminders arrive is chosen with the delegation routes. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Save or dismiss your reminders for a resource of an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Resource ID",
+                        "name": "resource",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The setting",
+                        "name": "setting",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/addons.ReminderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The caller's reminders after the write",
+                        "schema": {
+                            "$ref": "#/definitions/addons.ReminderResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "A value out of range",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or resource",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the inbox or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/reminders/{resource}/test": {
+            "post": {
+                "description": "Sends a message that carries no thing's title or detail to the inbox and the connections where the signed-in person lets the add-on remind them, and says what it reached. It needs a saved setting for the resource (409 otherwise), the person's own browser session, and is limited to 5 an hour per person. The add-on owner sends it; a frontend forwards the request.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Send yourself a test reminder",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Resource ID",
+                        "name": "resource",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "What the message reached",
+                        "schema": {
+                            "$ref": "#/definitions/addons.ReminderTestResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or resource",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "No saved reminders for the resource",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many tests; Retry-After says when",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store or the add-on owner is unavailable",
                         "schema": {
                             "$ref": "#/definitions/addons.AddonErrorResponse"
                         }
@@ -29253,6 +29455,102 @@ const docTemplate = `{
                 }
             }
         },
+        "addons.ReminderConnection": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "example": "telegram"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "My bot"
+                }
+            }
+        },
+        "addons.ReminderRequest": {
+            "type": "object",
+            "properties": {
+                "atTime": {
+                    "type": "boolean"
+                },
+                "dismissed": {
+                    "type": "boolean"
+                },
+                "language": {
+                    "type": "string",
+                    "example": "en"
+                },
+                "leadMinutes": {
+                    "type": "integer",
+                    "example": 30
+                },
+                "summary": {
+                    "type": "boolean"
+                },
+                "summaryAt": {
+                    "type": "string",
+                    "example": "08:00"
+                },
+                "zone": {
+                    "description": "Zone is the caller's IANA time zone.",
+                    "type": "string",
+                    "example": "Europe/Rome"
+                }
+            }
+        },
+        "addons.ReminderResponse": {
+            "type": "object",
+            "properties": {
+                "atTime": {
+                    "description": "AtTime reminds at the time of a thing.",
+                    "type": "boolean"
+                },
+                "connections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.ReminderConnection"
+                    }
+                },
+                "dismissed": {
+                    "description": "Dismissed says that the caller does not want to be asked again.",
+                    "type": "boolean"
+                },
+                "inbox": {
+                    "description": "Inbox and Connections are where reminders reach the caller now, as\nchosen with the delegation routes.",
+                    "type": "boolean"
+                },
+                "leadMinutes": {
+                    "description": "LeadMinutes also reminds this long ahead, 0 for not.",
+                    "type": "integer",
+                    "example": 30
+                },
+                "saved": {
+                    "description": "Saved says that the host reminds the caller. Without it the other\nchoices are the ones a first save would start from.",
+                    "type": "boolean"
+                },
+                "summary": {
+                    "description": "Summary sends a daily list at SummaryAt (\"HH:MM\").",
+                    "type": "boolean"
+                },
+                "summaryAt": {
+                    "type": "string",
+                    "example": "08:00"
+                }
+            }
+        },
+        "addons.ReminderTestResponse": {
+            "type": "object",
+            "properties": {
+                "connections": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "inbox": {
+                    "type": "boolean"
+                }
+            }
+        },
         "addons.ResolveRequest": {
             "type": "object",
             "properties": {
@@ -29532,6 +29830,10 @@ const docTemplate = `{
                 },
                 "ownerData": {
                     "description": "OwnerData is true when the manifest says the tools keep the owner's own\ndata (capabilities.ownerData). Its writes need tools.write in a\nconnector chat, like the writes of a credentialed add-on.",
+                    "type": "boolean"
+                },
+                "reminders": {
+                    "description": "Reminders is true when an event of the verified manifest names the\npeople to remind: each of them may then choose, with no delegated host\noperation, whether and where the host reminds them.",
                     "type": "boolean"
                 },
                 "setup": {
@@ -30704,7 +31006,7 @@ const docTemplate = `{
                     ]
                 },
                 "notifyPurposes": {
-                    "description": "NotifyPurposes are what the add-on's messages are for. They need\nconnector.notify among the host operations.",
+                    "description": "NotifyPurposes are what the add-on's messages are for. They need\nconnector.notify among the host operations, or an event with recipients\n(the host then writes the messages).",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/contract.NotifyPurpose"

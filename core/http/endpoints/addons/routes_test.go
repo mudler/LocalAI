@@ -17,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
+	endpoints "github.com/mudler/LocalAI/core/http/endpoints/addons"
 	"github.com/mudler/LocalAI/core/http/routes"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/system"
@@ -55,6 +56,8 @@ var _ = Describe("registered addon routes with real authentication", func() {
 		e = echo.New()
 		e.Use(auth.Middleware(gdb, app.ApplicationConfig()))
 		routes.RegisterAddonRoutes(e, app, nil)
+		// The reminder routes have registry rows as well as their own gate.
+		routes.RegisterAddonReminderRoutes(e, endpoints.ReminderDeps{}, gdb, auth.AddonModeNamedUser)
 	})
 	call := func(path, action string, mutate func(*http.Request)) *httptest.ResponseRecorder {
 		body := `{"addonId":"sample","operationId":"op","generation":1,"action":"` + action + `","arguments":{}}`
@@ -134,6 +137,8 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			"POST /api/addons/proposals/:id/resolve":   true,
 			"POST /api/addons/apps/:id/start":          true,
 			"POST /api/addons/apps/:id/stop":           true,
+			// A test message to the caller: a browser session only.
+			"POST /api/addons/:id/reminders/:resource/test": true,
 			// The UI-only resource management: creation, rename and deletion.
 			"POST /api/addons/resources":                    true,
 			"POST /api/addons/resources/:resourceId/rename": true,
@@ -178,7 +183,9 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			"PUT /api/addons/conversations/:conversationId/selection/:addonId":    true,
 			"DELETE /api/addons/conversations/:conversationId/selection/:addonId": true,
 			// Host access: the edit, the blanket switch and the deny rules.
-			"PUT /api/addons/host-grants/blanket":     true,
+			"PUT /api/addons/host-grants/blanket": true,
+			// A person's own reminders of a resource: a browser session only.
+			"PUT /api/addons/:id/reminders/:resource": true,
 			"PUT /api/addons/host-grants/deny":        true,
 			"PUT /api/addons/host-grants/:addonId":    true,
 			"DELETE /api/addons/host-grants/:addonId": true,
@@ -196,12 +203,13 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			}
 		}
 		Expect(reads).To(Equal(map[string]bool{"/api/addons/proposals": true, "/api/addons/proposals/:id": true, "/api/addons/resources/:resourceId/proposals": true, "/api/addons/artifacts/:id": true, "/api/addons/artifacts/:id/download": true, "/api/addons/apps": true, "/api/addons/apps/:id/icon": true, "/api/addons/apps/:id/glyph": true, "/api/addons/:id/assets/:digest/*": true,
-			"/api/addons/trusted-publishers": true,
-			"/api/addons/:id/recovery":       true,
-			"/api/addons/:id/update":         true,
-			"/api/addons/host-grants":        true,
-			"/api/addons/files/:fileId":      true,
-			"/api/addons/resources":          true, "/api/addons/resources/:resourceId/grants": true, "/api/addons/resources/:resourceId/users": true,
+			"/api/addons/trusted-publishers":      true,
+			"/api/addons/:id/recovery":            true,
+			"/api/addons/:id/update":              true,
+			"/api/addons/:id/reminders/:resource": true,
+			"/api/addons/host-grants":             true,
+			"/api/addons/files/:fileId":           true,
+			"/api/addons/resources":               true, "/api/addons/resources/:resourceId/grants": true, "/api/addons/resources/:resourceId/users": true,
 			"/api/addons/resources/:resourceId/operations/:operationId": true, "/api/addons/conversations/:conversationId/selection/:addonId": true}))
 	})
 	It("reserves every first path segment the host registers under /api/addons", func() {
@@ -239,6 +247,20 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			Expect(get(path, bearer("plain"))).To(Equal(http.StatusForbidden), path)
 			// Administration is not access to another user's file.
 			Expect(get(path, bearer("granted"))).To(Equal(reached), path)
+		}
+	})
+	It("gates the reminder routes by authentication and feature", func() {
+		for _, route := range [][2]string{{http.MethodGet, ""}, {http.MethodPut, ""}, {http.MethodPost, "/test"}} {
+			for want, mutate := range map[int]func(*http.Request){
+				http.StatusUnauthorized: forged,
+				http.StatusForbidden:    bearer("plain"),
+			} {
+				r := httptest.NewRequest(route[0], "/api/addons/notes/reminders/r1"+route[1], nil)
+				mutate(r)
+				w := httptest.NewRecorder()
+				e.ServeHTTP(w, r)
+				Expect(w.Code).To(Equal(want), route[0]+route[1])
+			}
 		}
 	})
 	// registryMatches checks that the registry rows of the feature under a

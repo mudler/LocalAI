@@ -162,6 +162,9 @@ type wireRequest struct {
 	// AccessRemoved marks the revocation of a user's add-ons (see
 	// Gateway.AccessRemoved). Such a call is never a typed dispatch.
 	AccessRemoved *AccessRemovedCall `json:"accessRemoved,omitempty"`
+	// ReminderTest marks a test reminder, which only the owner can send. Such
+	// a call is never a typed dispatch.
+	ReminderTest *ReminderTestCall `json:"reminderTest,omitempty"`
 }
 
 // exclusive reports whether exactly one routing payload is set. Each branch of
@@ -170,7 +173,7 @@ type wireRequest struct {
 // claims.
 func (w wireRequest) exclusive() bool {
 	set := 0
-	for _, present := range []bool{w.Publishers != nil, w.ExecutionBinding != nil, w.Observation != nil, w.Relay != nil, w.Proposal != nil, w.Artifact != nil, w.Apps != nil, w.Resource != nil, w.Library != nil, w.HostGrants != nil, w.OAuth != nil, w.AccessRemoved != nil} {
+	for _, present := range []bool{w.Publishers != nil, w.ExecutionBinding != nil, w.Observation != nil, w.Relay != nil, w.Proposal != nil, w.Artifact != nil, w.Apps != nil, w.Resource != nil, w.Library != nil, w.HostGrants != nil, w.OAuth != nil, w.AccessRemoved != nil, w.ReminderTest != nil} {
 		if present {
 			set++
 		}
@@ -424,6 +427,16 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 				return
 			}
 			g.accessRemovedLocalReply(r.Context(), w, actor, call)
+			return
+		}
+		if wire.ReminderTest != nil {
+			call := *wire.ReminderTest
+			// The owner classifies by the call, not by the action the peer wrote.
+			if !wire.exclusive() || !call.valid() || wire.Request.Action != callReminderTest {
+				http.Error(w, "invalid binding", 400)
+				return
+			}
+			g.reminderTestReply(r.Context(), w, actor, call)
 			return
 		}
 		if wire.Library != nil {

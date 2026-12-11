@@ -39,6 +39,15 @@ so upgrade the owner before the frontends. The carrier never forwards browser au
 cookies, or actor headers. It has no proxy discovery, redirects, affinity, fan-out,
 owner election, or failover. An absent owner returns unavailable.
 
+### Test reminders
+
+The owner sends the [reminders of add-ons]({{% relref "/addons/contract-reference/host-operations#reminder-sources-feature-level-30" %}}), so a frontend
+forwards a person's request for a test message with the signed actor. The owner
+takes the person from the actor, checks that the actor may use the add-on and
+lists `reminder-test` in its capabilities. A frontend answers `503` to an owner
+that does not list it: upgrade the owner before the frontends. The other
+reminder routes use the account database and the inbox that all processes share.
+
 ### The branding route
 
 A frontend shows the branding layer that an add-on set on the owner. It asks the
