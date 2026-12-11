@@ -88,6 +88,115 @@ var _ = Describe("the resource limit of a delegated agent", func() {
 	})
 })
 
+var _ = Describe("connections chosen by the resource of a notification", func() {
+	var f *delegatedFixture
+	ctx := context.Background()
+	BeforeEach(func() {
+		f = newDelegatedFixture()
+		f.host.Addon = func(_ context.Context, addonID string) (AddonFacts, bool, error) {
+			return AddonFacts{Name: "Helper", Purposes: []string{"questions"}}, addonID == "notes", nil
+		}
+		for id, agent := range map[string]string{"b-ann": "agA", "b-sms": "agB", "b-down2": "agC", "b-none": ""} {
+			f.bindings[id] = NotifyBinding{ID: id, Owner: "ann", Kind: "telegram", Name: id, NotifyChat: "1", Enabled: true, AgentID: agent}
+		}
+		f.bindings["b-ann"] = NotifyBinding{ID: "b-ann", Owner: "ann", Kind: "telegram", Name: "A", NotifyChat: "100", Enabled: true, Buttons: true, AgentID: "agA"}
+		f.bindings["b-sms"] = NotifyBinding{ID: "b-sms", Owner: "ann", Kind: "sms", Name: "B", NotifyChat: "+1", Enabled: true, AgentID: "agB"}
+		f.host.Agents = scopingRunner{&fakeRunner{states: map[string]fakeState{}}, map[string]map[string]*contract.AgentLimit{
+			"agA": {"notes": limitOf("r1", "write")},
+			"agB": {"notes": limitOf("r2", "read")},
+			"agC": {"notes": limitOf("r1", "read")},
+			"agD": {"notes": limitOf("r1", "write"), "other": limitOf("r5", "write")},
+		}}
+	})
+	choose := func(conns ...delegations.Connection) string {
+		d, err := f.store.Put(ctx, "ann", "notes", conns[0].Binding, "", time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		_, err = f.store.SetAgents(ctx, "ann", "notes", nil, time.Now(), delegations.WithConnections(conns))
+		Expect(err).NotTo(HaveOccurred())
+		return d.ID
+	}
+	three := func() string {
+		return choose(
+			delegations.Connection{Binding: "b-none", Purposes: []string{"questions"}},
+			delegations.Connection{Binding: "b-ann", Purposes: []string{"questions"}},
+			delegations.Connection{Binding: "b-sms", Purposes: []string{"questions"}},
+		)
+	}
+	send := func(id string, extra map[string]any) []string {
+		GinkgoHelper()
+		f.posts = nil
+		args := map[string]any{"delegation": id, "text": "hi"}
+		for k, v := range extra {
+			args[k] = v
+		}
+		code, out := f.call("notes", "bg", contract.ConnectorNotifyOp, args)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		var got []string
+		for _, p := range f.posts {
+			got = append(got, p.Binding.ID)
+		}
+		return got
+	}
+
+	It("reaches only the connection whose agent lists the resource", func() {
+		id := three()
+		Expect(send(id, map[string]any{"purpose": "questions", "resourceId": "r1"})).To(Equal([]string{"b-ann"}))
+		Expect(send(id, map[string]any{"purpose": "questions", "resourceId": "r2"})).To(Equal([]string{"b-sms"}))
+	})
+	It("picks a connection that is not the first when no purpose is given", func() {
+		id := three()
+		Expect(send(id, map[string]any{"resourceId": "r2"})).To(Equal([]string{"b-sms"}))
+	})
+	It("falls back to the choice without a resource when no agent lists it", func() {
+		id := three()
+		Expect(send(id, map[string]any{"purpose": "questions", "resourceId": "r3"})).To(Equal([]string{"b-none", "b-ann", "b-sms"}))
+		Expect(send(id, map[string]any{"resourceId": "r3"})).To(Equal([]string{"b-none"}))
+	})
+	It("behaves as before without a resource", func() {
+		id := three()
+		Expect(send(id, map[string]any{"purpose": "questions"})).To(HaveLen(3))
+		Expect(send(id, nil)).To(Equal([]string{"b-none"}))
+	})
+	It("reaches every connection whose agent lists the resource", func() {
+		f.bindings["b-down2"] = NotifyBinding{ID: "b-down2", Owner: "ann", Kind: "telegram", Name: "C", NotifyChat: "1", Enabled: true, AgentID: "agC"}
+		id := choose(
+			delegations.Connection{Binding: "b-ann", Purposes: []string{"questions"}},
+			delegations.Connection{Binding: "b-down2", Purposes: []string{"questions"}},
+			delegations.Connection{Binding: "b-sms", Purposes: []string{"questions"}},
+		)
+		Expect(send(id, map[string]any{"purpose": "questions", "resourceId": "r1"})).To(Equal([]string{"b-ann", "b-down2"}))
+	})
+	It("skips a connection that is turned off and falls back when it was the only one listing", func() {
+		f.bindings["b-ann"] = NotifyBinding{ID: "b-ann", Owner: "ann", Kind: "telegram", Name: "A", NotifyChat: "100", AgentID: "agA"} // not enabled
+		id := three()
+		Expect(send(id, map[string]any{"purpose": "questions", "resourceId": "r1"})).To(Equal([]string{"b-none", "b-sms"}))
+	})
+	It("counts the copies that were sent against the hourly limit", func() {
+		id := three()
+		for range NotifyPerHour {
+			Expect(send(id, map[string]any{"purpose": "questions", "resourceId": "r1"})).To(HaveLen(1))
+		}
+		code, _ := f.call("notes", "bg", contract.ConnectorNotifyOp, map[string]any{"delegation": id, "text": "hi", "purpose": "questions", "resourceId": "r1"})
+		Expect(code).NotTo(Equal(http.StatusOK))
+	})
+	It("refuses text that is not a resource ID", func() {
+		id := three()
+		code, out := f.call("notes", "bg", contract.ConnectorNotifyOp, map[string]any{"delegation": id, "text": "hi", "resourceId": "x y"})
+		refusedWith(code, out, http.StatusBadRequest, contract.HostBadRequest)
+	})
+	It("ignores the resource when the runner cannot say what an agent may use", func() {
+		f.host.Agents = &fakeRunner{states: map[string]fakeState{}}
+		id := three()
+		Expect(send(id, map[string]any{"purpose": "questions", "resourceId": "r1"})).To(HaveLen(3))
+	})
+	It("does not count an agent with no limit, or the limit of another add-on, as listing", func() {
+		f.bindings["b-sms"] = NotifyBinding{ID: "b-sms", Owner: "ann", Kind: "sms", Name: "B", NotifyChat: "+1", Enabled: true, AgentID: "agNone"}
+		id := three()
+		Expect(send(id, map[string]any{"purpose": "questions", "resourceId": "r1"})).To(Equal([]string{"b-ann"}))
+		Expect(send(id, map[string]any{"purpose": "questions", "resourceId": "r5"})).To(HaveLen(3), "r5 is listed only for another add-on")
+	})
+})
+
 func mustJSON(m map[string]json.RawMessage) json.RawMessage {
 	b, _ := json.Marshal(m)
 	return b

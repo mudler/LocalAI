@@ -47,6 +47,9 @@ type NotifyBinding struct {
 	Enabled                  bool
 	// Buttons is set when the kind shows actions as buttons.
 	Buttons bool
+	// AgentID is the saved agent that answers on the connection. Empty when
+	// the connection has none.
+	AgentID string
 }
 
 // NoNotifyChatText is the refusal of a connection that has no chat for
@@ -352,9 +355,6 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 					ref.RunsAtOnce = n
 				}
 			}
-			if roles := declaredOnly(a.Roles, facts.Roles); len(roles) > 0 {
-				ref.Roles = roles
-			}
 			if sc, ok := h.Agents.(AgentScoper); ok {
 				// Only the limit of the calling add-on, never of another.
 				// A failure to ask is not "no limit": it is told as it is.
@@ -363,6 +363,9 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 					return nil, err
 				}
 				ref.Limit = lim
+			}
+			if roles := declaredOnly(a.Roles, facts.Roles); len(roles) > 0 {
+				ref.Roles = roles
 			}
 			view.Agents = append(view.Agents, ref)
 		}
@@ -485,7 +488,7 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 	}
 	defer files.close()
 	now := h.now()
-	targets, why := h.notifyTargets(ctx, d, req.Purpose)
+	targets, why := h.notifyTargets(ctx, c.AddonID, d, req.Purpose, req.ResourceID)
 	if len(targets) == 0 {
 		// Nothing can carry the message: the person's inbox takes it when
 		// they allowed it, else the add-on hears why.
@@ -569,19 +572,51 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 // notifyTargets are the connections that can take a message of the purpose
 // now. Without a purpose it is the first connection, as before purposes
 // existed. why says why there is none.
-func (h *DelegatedHost) notifyTargets(ctx context.Context, d delegations.Delegation, purpose string) ([]NotifyBinding, error) {
-	conns := d.Connections()
-	if purpose == "" && len(conns) > 1 {
-		conns = conns[:1]
-	}
-	var why error = &refusal{"the person chose no connection for this add-on"}
-	if purpose != "" && len(conns) > 0 {
-		why = &refusal{"the person chose no connection for this purpose"}
-	}
-	if len(conns) > 0 {
+//
+// A resource narrows the choice: when the host can say what each agent may
+// use, and at least one connection that is ready has an agent that lists the
+// resource, only those take the message. It never adds a connection and never
+// leaves the message without one: when no ready connection qualifies, the
+// choice is the one made without a resource. An agent with no limit does not
+// count as listing it, because it did not choose the resource.
+func (h *DelegatedHost) notifyTargets(ctx context.Context, addonID string, d delegations.Delegation, purpose, resource string) ([]NotifyBinding, error) {
+	all := d.Connections()
+	if len(all) > 0 {
 		if err := h.owner(ctx, d, featureConnectors); err != nil {
 			return nil, err
 		}
+	}
+	if sc, ok := h.Agents.(AgentScoper); ok && resource != "" {
+		if ready, _ := h.readyTargets(ctx, d, all, purpose); len(ready) > 0 {
+			var listing []NotifyBinding
+			for _, b := range ready {
+				if b.AgentID == "" {
+					continue
+				}
+				lim, err := sc.AgentLimit(ctx, d.UserID, b.AgentID, addonID)
+				if err == nil && lim != nil && slices.ContainsFunc(lim.Resources, func(e contract.AgentLimitEntry) bool { return e.ResourceID == resource }) {
+					listing = append(listing, b)
+				}
+			}
+			if len(listing) > 0 {
+				return listing, nil
+			}
+		}
+	}
+	conns := all
+	if purpose == "" && len(conns) > 1 {
+		conns = conns[:1]
+	}
+	return h.readyTargets(ctx, d, conns, purpose)
+}
+
+// readyTargets loads the connections that carry the purpose and can take a
+// message now, in order. why says why a connection that was left out could
+// not, or that there is none.
+func (h *DelegatedHost) readyTargets(ctx context.Context, d delegations.Delegation, conns []delegations.Connection, purpose string) ([]NotifyBinding, error) {
+	var why error = &refusal{"the person chose no connection for this add-on"}
+	if purpose != "" && len(conns) > 0 {
+		why = &refusal{"the person chose no connection for this purpose"}
 	}
 	var out []NotifyBinding
 	for _, conn := range conns {
