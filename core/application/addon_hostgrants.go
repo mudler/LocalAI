@@ -341,6 +341,9 @@ func (a *Application) AddonHostGrantsAfterChange(addonIDs []string) {
 	if a.addonSetup != nil {
 		a.addonSetup.Prune()
 	}
+	if a.addonUserLimit != nil {
+		a.addonUserLimit.Prune()
+	}
 	if g := a.addonGrants; g != nil {
 		g.refreshSoon(a.applicationConfig.Context, addonIDs)
 	}

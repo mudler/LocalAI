@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/gallery"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/library"
 	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
@@ -18,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/managedcreds"
 	"github.com/mudler/LocalAI/core/services/addons/setupstate"
+	"github.com/mudler/LocalAI/core/services/addons/userlimit"
 	"github.com/mudler/LocalAI/pkg/credentials"
 	"github.com/mudler/xlog"
 )
@@ -29,6 +31,9 @@ const addonCredentialsFile = "addon-credentials.yaml"
 
 // addonSetupFile holds which add-ons said that their setup is done.
 const addonSetupFile = "addon-setup.json"
+
+// addonUserLimitFile holds the most accounts that add-ons asked for.
+const addonUserLimitFile = "addon-user-limit.json"
 
 // addonCredentialOwner is what the managed credentials ask of the add-on
 // manager.
@@ -88,13 +93,40 @@ func (a *Application) openAddonCredentials(m addonCredentialOwner, sources *cata
 	a.addonCredentials = store
 	a.openAddonBranding(m, dir)
 	a.openAddonSetup(m, dir)
+	a.openAddonUserLimit(m, dir)
 	m.SetCredentialSync(func(installed map[string]managedcreds.Installed) {
 		store.Sync(installed)
 		if a.addonBranding != nil {
 			a.addonBranding.Sync(installed)
 		}
 		a.addonSetup.Sync(installed)
+		a.addonUserLimit.Sync(installed)
 	})
+}
+
+// openAddonUserLimit reads the limits that add-ons set and makes the lowest the
+// maximum number of accounts. The auth code asks for it at each sign-up, so it
+// needs no step after the auth database opens.
+func (a *Application) openAddonUserLimit(m addonCredentialOwner, dir string) {
+	a.addonUserLimit = userlimit.Open(filepath.Join(dir, addonUserLimitFile), a.addonUserLimitKey(m), func(addonID string) bool {
+		return a.addonOpsRevoked(addonID, hostops.OpUsersLimitSet)
+	})
+	auth.SetUserLimitSource(a.addonUserLimit.Max)
+}
+
+// addonUserLimitKey answers the key of the package of an add-on that is on and
+// holds users.limit.set now, or "".
+func (a *Application) addonUserLimitKey(m addonCredentialOwner) func(string) string {
+	return func(addonID string) string {
+		pkg, enabled := m.CredentialPackage(addonID)
+		if !enabled || pkg.Key == "" {
+			return ""
+		}
+		if ok, _ := hostops.ForPackage(a.addonAuthority(), pkg).Allows(addonID, hostops.OpUsersLimitSet); !ok {
+			return ""
+		}
+		return pkg.Key
+	}
 }
 
 // openAddonSetup reads which setups are done and gives the manager the holder

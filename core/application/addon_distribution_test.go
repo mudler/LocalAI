@@ -310,6 +310,46 @@ var _ = Describe("registry credentials set by an add-on", func() {
 		Expect(filepath.Join(a.applicationConfig.DynamicConfigsDir, "branding", "addon", "layer.json")).NotTo(BeAnExistingFile())
 	})
 
+	It("limits the accounts for a granted add-on, keeps it after a restart and removes it on uninstall", func() {
+		DeferCleanup(func() { auth.SetUserLimitSource(nil) })
+		a.applicationConfig.AddonHostOps = map[string][]string{id: {"users.limit."}}
+		floor := a.addonGrants.floor
+		floor.Grants = a.applicationConfig.AddonHostOps
+		a.addonGrants.floor = floor
+		a.openAddonCredentials(owner, nil)
+		owner.sync(map[string]managedcreds.Installed{id: {Key: owner.pkg.Key, Enabled: true}})
+		broker := hostops.New(hostops.NewInFlight(), nil, contract.DefaultLimits())
+		Expect(a.registerAddonInstanceOps(broker)).To(Succeed())
+		h := broker.HandlerForRuntime(id, "secret", hostops.ForPackage(a.addonAuthority(), owner.pkg), 1, "inc")
+		call := func(op, args string) (int, string) {
+			req := httptest.NewRequest(http.MethodPost, "/host", strings.NewReader(`{"operationId":"background","op":"`+op+`","arguments":`+args+`}`))
+			req.Header.Set(contract.HostCredentialHeader, "secret")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			return rec.Code, rec.Body.String()
+		}
+		Expect(auth.UserLimit()).To(BeZero())
+		status, body := call("users.limit.set", `{"max":7}`)
+		Expect(status).To(Equal(http.StatusOK), body)
+		Expect(auth.UserLimit()).To(Equal(7))
+		status, body = call("users.limit.status", `{}`)
+		Expect(status).To(Equal(http.StatusOK), body)
+		Expect(body).To(ContainSubstring(`"max":7`))
+		audit, err := os.ReadFile(filepath.Join(data, "addons", addonHostGrantsAudit))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(audit)).To(ContainSubstring("user-limit-set"))
+
+		// A restart reads the limit from disk.
+		auth.SetUserLimitSource(nil)
+		a.openAddonCredentials(owner, nil)
+		owner.sync(map[string]managedcreds.Installed{id: {Key: owner.pkg.Key, Enabled: true}})
+		Expect(auth.UserLimit()).To(Equal(7))
+
+		owner.off = true
+		owner.sync(map[string]managedcreds.Installed{})
+		Expect(auth.UserLimit()).To(BeZero())
+	})
+
 	Describe("the setup page of an add-on", func() {
 		installed := func() map[string]managedcreds.Installed {
 			return map[string]managedcreds.Installed{id: {Key: owner.pkg.Key, Enabled: true}}

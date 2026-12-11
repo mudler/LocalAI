@@ -60,11 +60,11 @@ type Call struct {
 	// comes from a background job after the turn that started it ended, so
 	// no person can be asked anything (see InFlight.Lease).
 	Lease bool
-	// Credential is set for the credentials., branding. and setup. operations alone:
+	// Credential is set for the credentials., branding., setup. and users.limit. operations alone:
 	// the grant key of the package that calls and, for credentials., what it
 	// may write.
 	Credential CredentialScope
-	// Uncommitted is set for the credentials., branding., setup. and instance operations
+	// Uncommitted is set for the credentials., branding., setup., users.limit. and instance operations
 	// (answersCandidate), when the caller is the process of an upgrade that
 	// has not committed. Nothing may then be changed. For credentials.,
 	// Credential holds what it will be allowed.
@@ -449,7 +449,7 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 		// request that expired, or that two actors share, is still a request.
 		var credential CredentialScope
 		// Both families bind what they store to the package that calls.
-		if strings.HasPrefix(req.Op, "credentials.") || strings.HasPrefix(req.Op, "branding.") || strings.HasPrefix(req.Op, "setup.") {
+		if strings.HasPrefix(req.Op, "credentials.") || strings.HasPrefix(req.Op, "branding.") || strings.HasPrefix(req.Op, "setup.") || strings.HasPrefix(req.Op, "users.limit.") {
 			credential = CredentialScopeOf(auth, addonID)
 		}
 		if !live && spec.System && !got.known {

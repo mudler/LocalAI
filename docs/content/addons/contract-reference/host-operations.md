@@ -1342,6 +1342,23 @@ callers get no `setup` field.
 distributed mode, or with separate owner and frontend roles, the operations are
 refused and there is no setup page.
 
+### Account limit
+
+An add-on can set the most user accounts this server allows. New sign-ups are
+refused above it. Request the operations, which need an approval by an
+administrator.
+
+| Operation | Arguments | Result |
+|---|---|---|
+| `users.limit.set` | `max`: a whole number from 1 to 1000000 | `max` |
+| `users.limit.clear` | none | `max: 0` |
+| `users.limit.status` | none | `max`: the value this add-on set, 0 if none |
+
+Any other value of `max` is a `bad_request`. Each add-on holds its own value,
+bound to the package that set it. The limit in force is the lowest value that any
+add-on set. An add-on cannot read or change the value of another. The value is
+removed when the add-on is uninstalled or turned off, or when its grant is revoked.
+
 ### Events
 
 An add-on that keeps the owner's own data (a calendar, a task list, a table)

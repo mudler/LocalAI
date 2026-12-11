@@ -48,6 +48,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/setupstate"
 	"github.com/mudler/LocalAI/core/services/addons/updates"
 	"github.com/mudler/LocalAI/core/services/addons/uploads"
+	"github.com/mudler/LocalAI/core/services/addons/userlimit"
 	"github.com/mudler/LocalAI/core/services/addons/usersettings"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/backendupdates"
@@ -171,9 +172,11 @@ type Application struct {
 	// addonBranding is nil where add-ons cannot brand.
 	addonBranding *brandlayer.Manager
 	// addonSetup is nil where no add-on can hold the setup page.
-	addonSetup   *setupstate.Manager
-	addonManager *addons.Manager
-	addonHostOps *addonruntime.HostOps
+	addonSetup *setupstate.Manager
+	// addonUserLimit is nil where no add-on can limit the accounts.
+	addonUserLimit *userlimit.Manager
+	addonManager   *addons.Manager
+	addonHostOps   *addonruntime.HostOps
 	// installedAddons lists the installed add-ons for the revocation of a
 	// user's access; nil reads the manager (see listInstalledAddons).
 	installedAddons func(context.Context) ([]string, error)

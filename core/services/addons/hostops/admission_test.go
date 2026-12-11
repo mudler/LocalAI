@@ -55,6 +55,7 @@ func registeredBuiltinOperations() []string {
 	Expect(RegisterUpdateSettings(b, nil, nil)).To(Succeed())
 	Expect(RegisterBranding(b, nil, nil)).To(Succeed())
 	Expect(RegisterSetup(b, nil, nil)).To(Succeed())
+	Expect(RegisterUserLimit(b, nil, nil)).To(Succeed())
 	store, err := delegations.NewFileStore("")
 	Expect(err).NotTo(HaveOccurred())
 	Expect(RegisterDelegated(b, &DelegatedHost{Store: store,

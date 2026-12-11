@@ -9,7 +9,7 @@ import (
 // privilegedPrefixes name the operations that control the instance itself.
 // They need more than an add-on ID to be granted: see hostgrants.Floor.Decide.
 var privilegedPrefixes = []string{"system.", "models.recommend", "models.install", "models.status", "backends.",
-	"settings.updates.", "credentials.", "branding.", "setup."}
+	"settings.updates.", "credentials.", "branding.", "setup.", "users.limit."}
 
 // Privileged reports whether op, an operation name or a grant prefix, falls
 // wholly under the privileged names.

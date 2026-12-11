@@ -35,6 +35,8 @@ const (
 	AuditUpdateSettings = "update-settings"
 	AuditBrandingSet    = "branding-set"
 	AuditBrandingClear  = "branding-clear"
+	AuditUserLimitSet   = "user-limit-set"
+	AuditUserLimitClear = "user-limit-clear"
 	AuditSetupComplete  = "setup-complete"
 	AuditSetupReopen    = "setup-reopen"
 	// AuditAcknowledgeUnsigned records who confirmed that they trust an

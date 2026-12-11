@@ -20,13 +20,13 @@ const (
 
 var _ = ginkgo.It("names the privileged operations", func() {
 	for _, op := range []string{"system.info", "models.recommend", "models.install", "models.status", "backends.list",
-		"settings.updates.get", "credentials.set", "branding.set", "setup.complete"} {
+		"settings.updates.get", "credentials.set", "branding.set", "setup.complete", "users.limit.set"} {
 		Expect(Privileged(op)).To(BeTrue(), "%s must be privileged", op)
 	}
 	// Apart from the System operations made for it, no registered operation
 	// changes its rules.
 	for _, op := range hostops.SupportedOperations() {
-		madeForIt := slices.ContainsFunc([]string{"credentials.", "system.", "models.recommend", "models.install", "models.status", "backends.", "settings.updates.", "branding.", "setup."},
+		madeForIt := slices.ContainsFunc([]string{"credentials.", "system.", "models.recommend", "models.install", "models.status", "backends.", "settings.updates.", "branding.", "setup.", "users.limit."},
 			func(p string) bool { return strings.HasPrefix(op, p) })
 		if !madeForIt {
 			Expect(Privileged(op)).To(BeFalse(), "%s exists already and must not be privileged", op)

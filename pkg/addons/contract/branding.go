@@ -17,3 +17,10 @@ func HostRequestLimit(op string, payload int64) int64 {
 	}
 	return payload
 }
+
+// The operations that set the most accounts the server allows.
+const (
+	OpUsersLimitSet    = "users.limit.set"
+	OpUsersLimitClear  = "users.limit.clear"
+	OpUsersLimitStatus = "users.limit.status"
+)
