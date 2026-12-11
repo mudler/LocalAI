@@ -62,6 +62,11 @@ type Request struct {
 	// that declares PrivacyFeatureLevel or higher. An add-on asks
 	// KeepsContent before it keeps anything of the call.
 	Privacy string `json:"privacy,omitempty" swaggerignore:"true"`
+	// AgentLimit is the resources of this add-on that the agent of the call
+	// may use. The host sets it alone, from the saved agent, and only for an
+	// add-on that declares AgentScopeFeatureLevel or higher; it is dropped
+	// from any request a caller sends. Absent means no limit.
+	AgentLimit *AgentLimit `json:"agentLimit,omitempty" swaggerignore:"true"`
 	// IdempotencyKey is the same on every attempt of one call, such as a
 	// step of an automation that the host retries, or a call a person
 	// approved. A tool that declares idempotent acts once per key. The host
@@ -166,6 +171,9 @@ func (v Envelope) Validate(now time.Time, l Limits) error {
 	}
 	if !ValidPrivacy(r.Privacy) {
 		return errors.New("invalid privacy level")
+	}
+	if !ValidAgentLimit(r.AgentLimit) {
+		return errors.New("invalid agent limit")
 	}
 	if !ValidIdempotencyKey(r.IdempotencyKey) {
 		return errors.New("invalid idempotency key")

@@ -211,6 +211,10 @@ type DelegationAgentRef struct {
 	// The host applies it to every run of the agent, whoever starts it; the
 	// server's own limit may be lower.
 	RunsAtOnce int `json:"runsAtOnce,omitempty"`
+	// Limit is the resources of the calling add-on that this agent may use
+	// (AgentScopeFeatureLevel). Nil means the agent has no limit for it. The
+	// limit of another add-on is never shown.
+	Limit *AgentLimit `json:"limit,omitempty"`
 }
 
 // ToolsKnown reports whether the host says which tools the agent has.
@@ -270,6 +274,10 @@ type NotifyRequest struct {
 	ExpiresInSeconds int             `json:"expiresInSeconds,omitempty"`
 	// Files are sent after the text (FileHandoffFeatureLevel).
 	Files []MessageFile `json:"files,omitempty"`
+	// ResourceID narrows the choice of connections to the ones whose agent
+	// lists this resource (AgentScopeFeatureLevel). It never adds a
+	// connection: when none lists it, the message goes as without it.
+	ResourceID string `json:"resourceId,omitempty"`
 }
 
 // NotifyResult is the result of ConnectorNotifyOp. Queued says that the
@@ -294,6 +302,9 @@ func (r *NotifyRequest) Validate() error {
 	}
 	if r.Purpose != "" && !ValidDelegationKey(r.Purpose) {
 		return errors.New("purpose must be the id of one of the add-on's notifyPurposes")
+	}
+	if r.ResourceID != "" && !namespace.MatchString(r.ResourceID) {
+		return errors.New("resourceId must be a resource id")
 	}
 	if !notifyText(r.Text) {
 		return fmt.Errorf("text must be 1 to %d characters without control characters", MaxNotifyText)

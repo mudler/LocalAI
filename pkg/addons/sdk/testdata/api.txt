@@ -316,6 +316,7 @@ contract: field NotifyRequest.Text string "json:\"text\""
 contract: field NotifyRequest.Actions []contract.MessageAction "json:\"actions,omitempty\""
 contract: field NotifyRequest.ExpiresInSeconds int "json:\"expiresInSeconds,omitempty\""
 contract: field NotifyRequest.Files []contract.MessageFile "json:\"files,omitempty\""
+contract: field NotifyRequest.ResourceID string "json:\"resourceId,omitempty\""
 contract: method (*NotifyRequest) Validate() error
 contract: type NotifyResult struct
 contract: field NotifyResult.Delegation string "json:\"delegation\""
@@ -404,6 +405,7 @@ contract: field DelegationAgentRef.Name string "json:\"name\""
 contract: field DelegationAgentRef.Tools []contract.DelegationTool "json:\"tools\""
 contract: field DelegationAgentRef.Roles []string "json:\"roles,omitempty\""
 contract: field DelegationAgentRef.RunsAtOnce int "json:\"runsAtOnce,omitempty\""
+contract: field DelegationAgentRef.Limit *contract.AgentLimit "json:\"limit,omitempty\""
 contract: method (DelegationAgentRef) ToolsKnown() bool
 contract: type DelegationBinding struct
 contract: field DelegationBinding.ID string "json:\"id,omitempty\""
@@ -542,12 +544,14 @@ contract: field Request.ResourceKey string "json:\"resourceKey,omitempty\""
 contract: field Request.Credential string "json:\"credential,omitempty\" swaggerignore:\"true\""
 contract: field Request.GrantedScopes []string "json:\"grantedScopes,omitempty\" swaggerignore:\"true\""
 contract: field Request.Privacy string "json:\"privacy,omitempty\" swaggerignore:\"true\""
+contract: field Request.AgentLimit *contract.AgentLimit "json:\"agentLimit,omitempty\" swaggerignore:\"true\""
 contract: field Request.IdempotencyKey string "json:\"idempotencyKey,omitempty\" swaggerignore:\"true\""
 contract: method (Request) KeepsContent() bool
 contract: type ResourceTools struct
 contract: field ResourceTools.Noun string "json:\"noun,omitempty\""
 contract: field ResourceTools.NounPlural string "json:\"nounPlural,omitempty\""
 contract: field ResourceTools.AgentScoped bool "json:\"agentScoped,omitempty\""
+contract: field ResourceTools.AgentDefault string "json:\"agentDefault,omitempty\""
 contract: field ResourceTools.Create string "json:\"create,omitempty\""
 contract: field ResourceTools.Rename string "json:\"rename,omitempty\""
 contract: field ResourceTools.Inspect string "json:\"inspect,omitempty\""
@@ -613,6 +617,10 @@ contract: type Actor struct
 contract: field Actor.UserID string "json:\"userId\""
 contract: field Actor.CredentialID string "json:\"credentialId\""
 contract: field Actor.Mode string "json:\"mode\""
+contract: type AgentLimit struct
+contract: field AgentLimit.Resources []contract.AgentLimitEntry "json:\"resources\""
+contract: method (*AgentLimit) Allows(resourceID string, write bool) bool
+contract: method (*AgentLimit) Clone() *contract.AgentLimit
 contract: type AgentRole struct
 contract: field AgentRole.ID string "json:\"id\""
 contract: field AgentRole.Title *contract.Localized "json:\"title\""
@@ -783,6 +791,9 @@ contract: field Widget.Description *contract.Localized "json:\"description\""
 contract: field Widget.Sizes []string "json:\"sizes\""
 contract: field Widget.DefaultSize string "json:\"defaultSize\""
 contract: method (*Widget) UnmarshalJSON(b []byte) error
+contract: type AgentLimitEntry struct
+contract: field AgentLimitEntry.ResourceID string "json:\"resourceId\""
+contract: field AgentLimitEntry.Mode string "json:\"mode\""
 contract: type ChatTarget struct
 contract: field ChatTarget.Tool string "json:\"tool,omitempty\""
 contract: field ChatTarget.Component string "json:\"component,omitempty\""

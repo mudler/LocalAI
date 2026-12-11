@@ -192,7 +192,11 @@ func (r VersionRange) isHostAPI() bool {
 // WidgetsFeatureLevel.
 // Level 32: users.limit.set, users.limit.clear and users.limit.status. Not a
 // manifest field, see UserLimitFeatureLevel.
-const HostFeatureLevel uint64 = 32
+// Level 33: capabilities.resources.agentDefault (an agent with no list may use
+// every resource), and, not manifest fields, Request.AgentLimit,
+// DelegationAgentRef.Limit, resources.register and resources.release, and
+// NotifyRequest.ResourceID, see AgentScopeFeatureLevel.
+const HostFeatureLevel uint64 = 33
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22
@@ -237,6 +241,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if r := m.Capabilities.Resources; r != nil && r.AgentDefault != "" {
+		return AgentScopeFeatureLevel
+	}
 	if u := m.Capabilities.UI; u != nil && u.Widgets != nil {
 		return WidgetsFeatureLevel
 	}
@@ -505,6 +512,11 @@ type ResourceTools struct {
 	// needs feature level 2 and a List mapping, because the host builds the
 	// choices from the list tool.
 	AgentScoped bool `json:"agentScoped,omitempty"`
+	// AgentDefault says what an agent with no list of this add-on gets. The
+	// only value is "all": the agent may then use every resource. Empty keeps
+	// the rule that no list means no resource. A list always limits. It needs
+	// AgentScoped and feature level 33.
+	AgentDefault string `json:"agentDefault,omitempty"`
 	// Create is a tool of Tools whose definition has the kind create.
 	Create string `json:"create,omitempty"`
 	// Rename is a tool of Tools whose definition has the kind schema and takes
@@ -566,6 +578,9 @@ func validateResourceTools(c Capabilities) error {
 	}
 	if r.AgentScoped && r.List == nil {
 		return fmt.Errorf("agentScoped resources need a list mapping")
+	}
+	if r.AgentDefault != "" && (r.AgentDefault != AgentDefaultAll || !r.AgentScoped) {
+		return fmt.Errorf("agentDefault must be %q and needs agentScoped", AgentDefaultAll)
 	}
 	for _, want := range []struct{ name, kind, label string }{
 		{r.Create, ToolKindCreate, "create"}, {r.Rename, ToolKindSchema, "rename"}, {r.Inspect, ToolKindRead, "inspect"},
