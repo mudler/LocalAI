@@ -121,6 +121,9 @@ reminders every 30 seconds.
 | Late | After the host was down, when the thing has not begun. The reminder says that it is late. | Inbox and connections |
 | Missed | After the host was down, when the thing has begun. A missed reminder ahead is dropped when `atTime` is also on. | Inbox only |
 
+- For Late and Missed, a timed thing has begun at its time. An all-day thing
+  counts as begun only when its day has ended, so a reminder sent late during
+  that day is Late and also goes to connections.
 - Clock times are in the zone of the thing. Without one, the host takes the zone
   of the most recently changed thing of the resource, then the zone the person
   saved; an all-day thing takes the saved zone.
