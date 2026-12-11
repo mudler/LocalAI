@@ -82,6 +82,19 @@ test.describe('Moving an uploaded add-on to a library', () => {
     await expect.poll(() => sent.previews.length).toBe(2)
   })
 
+  test('a package that does not start is not reported as a missing permission', async ({ page }) => {
+    // What the server answers when the new package does not start.
+    await open(page, {
+      install: () => ({ status: 403, json: { error: { type: 'addon_error', message: 'Addon request denied', code: 403 } } }),
+    })
+    await page.getByTestId('pane-move').getByRole('button').click()
+    const dialog = page.getByTestId('move-dialog')
+    await dialog.getByTestId('move-ack').check()
+    await dialog.getByTestId('move-confirm').click()
+    await expect(dialog.getByTestId('move-failed')).toContainText('The version you had stays installed')
+    await expect(dialog.getByTestId('move-failed')).not.toContainText('denied')
+  })
+
   test('a library that cannot take the data is explained before anything can be confirmed', async ({ page }) => {
     await open(page, { preview: () => ({ status: 409, json: { error: { type: 'move_version_older', message: 'refused', code: 409 } } }) })
     await page.getByTestId('pane-move').getByRole('button').click()

@@ -35,6 +35,9 @@ export default function MoveSourceDialog({ addon, title, target, actions, api, o
   const acked = needsAck && ackedFor === preview.nonce
   const block = ready ? installBlock(preview) : null
   const failed = ready && sentFor === preview.nonce && state?.outcome && state.outcome !== 'completed'
+  // A package that did not start is answered as a plain 403 (addon_error), which
+  // is not a matter of permission: say what became of the version and its data.
+  const rolledBack = failed && ((state.outcome === 'failed' && !state.error?.type) || (state.outcome === 'denied' && state.error?.type === 'addon_error'))
   const names = { name: title, library: target.sourceName }
 
   const move = async () => {
@@ -104,7 +107,7 @@ export default function MoveSourceDialog({ addon, title, target, actions, api, o
       {running && <Callout tone="info" role="status" testId="move-running">{t('move.running')}</Callout>}
       {failed && (
         <Callout tone="error" role="alert" testId="move-failed" actions={<Button size="sm" icon="refresh" onClick={again}>{t('move.reviewAgain')}</Button>}>
-          {state.outcome === 'failed' && !state.error?.type ? t('move.failed') : describeOutcome(state.outcome, t, state.error)}
+          {rolledBack ? t('move.failed') : describeOutcome(state.outcome, t, state.error)}
         </Callout>
       )}
     </HostDialog>
