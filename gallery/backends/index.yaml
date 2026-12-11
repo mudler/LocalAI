@@ -3829,6 +3829,7 @@
   capabilities:
     default: cpu-localai-proxy
     metal: metal-localai-proxy
+    windows: windows-localai-proxy
   channel: latest
   description: |
     Serve a model from another LocalAI instance: text, embeddings, rerank, audio, image and video requests are forwarded to its REST API.
@@ -6763,6 +6764,7 @@
   capabilities:
     default: cpu-localai-proxy-development
     metal: metal-localai-proxy-development
+    windows: windows-localai-proxy-development
   channel: development
   description: |
     Serve a model from another LocalAI instance: text, embeddings, rerank, audio, image and video requests are forwarded to its REST API.
@@ -6820,6 +6822,56 @@
   mutable: true
   name: metal-localai-proxy-development
   os: darwin
+  schemaVersion: 1
+  tags:
+    - text-to-text
+    - proxy
+    - CPU
+  urls:
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/localai-proxy
+  version: 0.0.0-development
+- alias: localai-proxy
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:latest-windows-amd64-localai-proxy
+  capabilities:
+    default: cpu-localai-proxy
+  channel: latest
+  description: |
+    Serve a model from another LocalAI instance: text, embeddings, rerank, audio, image and video requests are forwarded to its REST API.
+  id: windows-localai-proxy
+  kind: backend
+  license: MIT
+  mirrors:
+    - oci://localai/localai-backends:latest-windows-amd64-localai-proxy
+  # Unpinned until backend-jobs-windows pushes the image once; pin it with
+  # backendcatalog --repin afterwards.
+  mutable: true
+  name: windows-localai-proxy
+  os: windows
+  schemaVersion: 1
+  tags:
+    - text-to-text
+    - proxy
+    - CPU
+  urls:
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/localai-proxy
+  version: 0.0.0-latest
+- alias: localai-proxy
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:master-windows-amd64-localai-proxy
+  capabilities:
+    default: cpu-localai-proxy
+  channel: development
+  description: |
+    Serve a model from another LocalAI instance: text, embeddings, rerank, audio, image and video requests are forwarded to its REST API.
+  id: windows-localai-proxy-development
+  kind: backend
+  license: MIT
+  mirrors:
+    - oci://localai/localai-backends:master-windows-amd64-localai-proxy
+  mutable: true
+  name: windows-localai-proxy-development
+  os: windows
   schemaVersion: 1
   tags:
     - text-to-text
