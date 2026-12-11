@@ -117,6 +117,7 @@
     "editMessage": "Edit message",
     "editHelp": "Sending the edit removes everything after this message and runs the chat again.",
     "editSend": "Send edit",
+    "editResend": "Resend",
     "editCancel": "Cancel",
     "branch": "Branch from here"
   },

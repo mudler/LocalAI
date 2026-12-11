@@ -166,10 +166,14 @@ function ChatMessage({
   }, [msg.failed])
   // The draft of an edit of your message, or null.
   const [draft, setDraft] = useState(null)
+  // Always post when there is text: both Send edit and Resend re-run from
+  // here (see actions.editHelp). Skipping an unchanged draft made the button
+  // look dead, especially on a last user message that never got a reply.
+  const draftTrimmed = draft === null ? '' : draft.trim()
+  const editUnchanged = draft !== null && draftTrimmed === text.trim()
   const saveEdit = () => {
-    const next = (draft || '').trim()
     setDraft(null)
-    if (next && next !== text.trim()) actions.edit(index, next)
+    if (draftTrimmed) actions.edit(index, draftTrimmed)
   }
 
   const html = useMemo(() => {
@@ -232,7 +236,9 @@ function ChatMessage({
           />
           <p className="cx-help">{t('actions.editHelp')}</p>
           <span className="cx-pending__acts">
-            <button type="button" className="cx-btn cx-btn--primary" onClick={saveEdit} disabled={!draft.trim()}>{t('actions.editSend')}</button>
+            <button type="button" className="cx-btn cx-btn--primary" onClick={saveEdit} disabled={!draftTrimmed}>
+              {t(editUnchanged ? 'actions.editResend' : 'actions.editSend')}
+            </button>
             <button type="button" className="cx-btn" onClick={() => setDraft(null)}>{t('actions.editCancel')}</button>
           </span>
         </div>
