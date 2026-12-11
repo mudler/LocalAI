@@ -42,6 +42,7 @@ type scriptedBot struct {
 	updates  []map[string]any // pending, by update_id
 	sent     []string         // sendMessage texts
 	sentTo   []int64
+	sentIn   []string   // the topic of each sendMessage, "" for none
 	sentIDs  []int64    // the message ID of each sendMessage
 	sentThr  []int64    // the message_thread_id of each sendMessage, 0 when none
 	edits    []botEdit  // editMessageText calls
@@ -148,6 +149,11 @@ func newScriptedBot() *scriptedBot {
 			mode, _ := body["parse_mode"].(string)
 			b.modes = append(b.modes, mode)
 			b.sentTo = append(b.sentTo, int64(body["chat_id"].(float64)))
+			topic := ""
+			if t, ok := body["message_thread_id"].(float64); ok {
+				topic = fmt.Sprint(int(t))
+			}
+			b.sentIn = append(b.sentIn, topic)
 			b.sentIDs = append(b.sentIDs, b.nextID)
 			thr, _ := body["message_thread_id"].(float64)
 			b.sentThr = append(b.sentThr, int64(thr))
@@ -257,6 +263,14 @@ func (b *scriptedBot) answers() []string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return append([]string(nil), b.sent...)
+}
+
+// topics are the topics of the messages the bot sent, "" for a message outside
+// a topic.
+func (b *scriptedBot) topics() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]string(nil), b.sentIn...)
 }
 
 func (b *scriptedBot) pollCount() int { b.mu.Lock(); defer b.mu.Unlock(); return b.polls }

@@ -434,6 +434,9 @@ const (
 	HostNoteHoldCancelled = "hold_cancelled"
 	HostNoteHoldExpired   = "hold_expired"
 	HostNoteHoldFailed    = "hold_failed"
+	// HostNoteHandover is the end of a handover job, written in the chat that
+	// started it.
+	HostNoteHandover = "handover"
 )
 
 // MaxReasoningBytes is the size limit of a stored reasoning entry, including

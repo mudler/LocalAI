@@ -47,6 +47,11 @@ type Post struct {
 	// Sent is called with the platform's ID of a sent message, when it gives
 	// one.
 	Sent func(messageID string)
+	// Delivered is called, from the goroutine that sent the message, after
+	// each successful send, with "" when the platform gives no ID. It is the
+	// only sign of success: Done also fires for a message that was dropped.
+	// A post that waits when the process stops gets none.
+	Delivered func(messageID string)
 	// File, when set, makes the post a file and not a text: a staged copy to
 	// send. A file never goes inside Connectors.Post.
 	File *connectors.OutboundFile
@@ -186,6 +191,9 @@ func (c *Connectors) sendPost(ctx context.Context, b connectors.Binding, it outI
 	}
 	if err == nil && it.Sent != nil && resp.MessageID != "" {
 		it.Sent(resp.MessageID)
+	}
+	if err == nil && it.Delivered != nil {
+		it.Delivered(resp.MessageID)
 	}
 	return err
 }

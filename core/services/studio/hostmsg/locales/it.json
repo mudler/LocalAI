@@ -220,5 +220,16 @@
   "thing.group": "{n} promemoria",
   "thing.untitled": "Promemoria",
   "thing.test": "Promemoria di prova",
-  "thing.test_body": "I promemoria di {resource} arrivano qui."
+  "thing.test_body": "I promemoria di {resource} arrivano qui.",
+  "handover.done": "{agent} ha finito (#{code}):\n{text}",
+  "handover.done_empty": "{agent} ha finito (#{code}) senza una risposta in testo.",
+  "handover.failed": "{agent} non è riuscito (#{code}): {reason}",
+  "handover.stopped": "{agent} è stato fermato (#{code}): {reason}",
+  "handover.reason.interrupted": "il server si è riavviato troppe volte mentre lavorava",
+  "handover.reason.error": "è finito con un errore",
+  "handover.reason.user": "lo hai fermato tu",
+  "handover.reason.binding": "la connessione a questa chat è spenta o è cambiata",
+  "handover.reason.agent_gone": "l'agente non esiste più",
+  "handover.reason.parent_deleted": "la chat che lo ha avviato è stata eliminata",
+  "handover.reason.sender": "la persona che lo ha avviato non può più usare questa connessione"
 }

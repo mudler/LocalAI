@@ -220,5 +220,16 @@
   "thing.group": "{n} rappels",
   "thing.untitled": "Rappel",
   "thing.test": "Rappel de test",
-  "thing.test_body": "Les rappels de {resource} arrivent ici."
+  "thing.test_body": "Les rappels de {resource} arrivent ici.",
+  "handover.done": "{agent} a terminé (#{code}) :\n{text}",
+  "handover.done_empty": "{agent} a terminé (#{code}) sans réponse en texte.",
+  "handover.failed": "{agent} a échoué (#{code}) : {reason}",
+  "handover.stopped": "{agent} a été arrêté (#{code}) : {reason}",
+  "handover.reason.interrupted": "le serveur a redémarré trop de fois pendant le travail",
+  "handover.reason.error": "il s’est terminé par une erreur",
+  "handover.reason.user": "vous l’avez arrêté",
+  "handover.reason.binding": "la connexion à cette discussion est coupée ou a changé",
+  "handover.reason.agent_gone": "l’agent n’existe plus",
+  "handover.reason.parent_deleted": "la discussion qui l’a lancé a été supprimée",
+  "handover.reason.sender": "la personne qui l’a lancé ne peut plus utiliser cette connexion"
 }

@@ -220,5 +220,16 @@
   "thing.group": "{n} lembretes",
   "thing.untitled": "Lembrete",
   "thing.test": "Lembrete de teste",
-  "thing.test_body": "Os lembretes de {resource} chegam aqui."
+  "thing.test_body": "Os lembretes de {resource} chegam aqui.",
+  "handover.done": "{agent} terminou (#{code}):\n{text}",
+  "handover.done_empty": "{agent} terminou (#{code}) sem resposta em texto.",
+  "handover.failed": "{agent} falhou (#{code}): {reason}",
+  "handover.stopped": "{agent} foi parado (#{code}): {reason}",
+  "handover.reason.interrupted": "o servidor reiniciou vezes demais enquanto trabalhava",
+  "handover.reason.error": "terminou com um erro",
+  "handover.reason.user": "você o parou",
+  "handover.reason.binding": "a conexão com este chat está desligada ou mudou",
+  "handover.reason.agent_gone": "o agente não existe mais",
+  "handover.reason.parent_deleted": "o chat que o iniciou foi apagado",
+  "handover.reason.sender": "a pessoa que o iniciou não pode mais usar esta conexão"
 }

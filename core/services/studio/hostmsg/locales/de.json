@@ -220,5 +220,16 @@
   "thing.group": "{n} Erinnerungen",
   "thing.untitled": "Erinnerung",
   "thing.test": "Test-Erinnerung",
-  "thing.test_body": "Erinnerungen für {resource} kommen hier an."
+  "thing.test_body": "Erinnerungen für {resource} kommen hier an.",
+  "handover.done": "{agent} ist fertig (#{code}):\n{text}",
+  "handover.done_empty": "{agent} ist fertig (#{code}), ohne Textantwort.",
+  "handover.failed": "{agent} ist fehlgeschlagen (#{code}): {reason}",
+  "handover.stopped": "{agent} wurde gestoppt (#{code}): {reason}",
+  "handover.reason.interrupted": "der Server wurde zu oft neu gestartet, während er arbeitete",
+  "handover.reason.error": "es endete mit einem Fehler",
+  "handover.reason.user": "du hast es gestoppt",
+  "handover.reason.binding": "die Verbindung zu diesem Chat ist aus oder wurde geändert",
+  "handover.reason.agent_gone": "der Agent existiert nicht mehr",
+  "handover.reason.parent_deleted": "der Chat, der es gestartet hat, wurde gelöscht",
+  "handover.reason.sender": "die Person, die es gestartet hat, darf diese Verbindung nicht mehr nutzen"
 }

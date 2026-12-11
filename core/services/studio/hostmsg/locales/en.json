@@ -220,5 +220,16 @@
   "thing.group": "{n} reminders",
   "thing.untitled": "Reminder",
   "thing.test": "Test reminder",
-  "thing.test_body": "Reminders for {resource} arrive here."
+  "thing.test_body": "Reminders for {resource} arrive here.",
+  "handover.done": "{agent} finished (#{code}):\n{text}",
+  "handover.done_empty": "{agent} finished (#{code}) with no text answer.",
+  "handover.failed": "{agent} failed (#{code}): {reason}",
+  "handover.stopped": "{agent} was stopped (#{code}): {reason}",
+  "handover.reason.interrupted": "the server restarted too many times while it worked",
+  "handover.reason.error": "it ended with an error",
+  "handover.reason.user": "you stopped it",
+  "handover.reason.binding": "the connection to this chat is off or was changed",
+  "handover.reason.agent_gone": "the agent no longer exists",
+  "handover.reason.parent_deleted": "the chat that started it was deleted",
+  "handover.reason.sender": "the person who started it may no longer use this connection"
 }

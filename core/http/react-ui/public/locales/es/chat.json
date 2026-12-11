@@ -831,6 +831,7 @@
       "hold_cancelled": "Cancelada en el chat",
       "hold_expired": "No se confirmó a tiempo",
       "hold_failed": "No se pudo realizar",
+      "handover": "El trabajo delegado terminó",
       "other": "Nota",
       "why": "Por qué"
     }

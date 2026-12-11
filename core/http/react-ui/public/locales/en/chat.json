@@ -988,6 +988,7 @@
       "hold_cancelled": "Cancelled in the chat",
       "hold_expired": "Not confirmed in time",
       "hold_failed": "Could not be done",
+      "handover": "Handed-over work ended",
       "other": "Note",
       "why": "Why"
     }

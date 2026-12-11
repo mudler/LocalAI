@@ -143,6 +143,17 @@ agent works**, **Conversations** and **Send the files the agent makes**. The two
 people change least, the reply language and the file size limits, sit in a closed group named
 **File sizes and reply language**. It opens by itself when one of them is set.
 
+### Work handed over to a saved agent
+
+When the bot hands work to another saved agent (see
+[Handover from a messaging app]({{% relref "/features/chats-and-agents/chats-sub-agents#handover-from-a-messaging-app" %}})),
+the server writes the result to the chat and thread where you asked for it, in
+the language of the chat: "Researcher finished (#K7QF):" and the answer, or "failed" or
+"was stopped" with the reason. It is sent like any message the server writes on its own, so the
+limit of 20 messages a minute for the binding holds, and the text is cut to 4000
+characters with `@everyone` and `@here` broken. A result that cannot be sent goes to the
+Inbox of the owner.
+
 ### While the agent works (`reply_mode`)
 
 The bot shows "typing" as soon as it takes a message, and again every 4 seconds

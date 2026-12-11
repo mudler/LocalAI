@@ -829,6 +829,7 @@
       "hold_cancelled": "Annulée dans le chat",
       "hold_expired": "Non confirmée à temps",
       "hold_failed": "N'a pas pu être effectuée",
+      "handover": "Le travail confié est terminé",
       "other": "Note",
       "why": "Pourquoi"
     }

@@ -49,10 +49,14 @@ func (h *Handovers) Pass(ctx context.Context) error {
 		if ctx.Err() != nil || h.svc.isClosed() {
 			break
 		}
-		if j.State.Final() {
-			continue
+		if !j.State.Final() {
+			if err := h.step(ctx, j); err != nil {
+				errs = append(errs, fmt.Errorf("studio: handover job %s: %w", j.ID, err))
+			}
 		}
-		if err := h.step(ctx, j); err != nil {
+		// A job that just ended owes its notice at once, and a job that ended
+		// before a restart still owes it.
+		if err := h.deliver(ctx, j); err != nil {
 			errs = append(errs, fmt.Errorf("studio: handover job %s: %w", j.ID, err))
 		}
 	}

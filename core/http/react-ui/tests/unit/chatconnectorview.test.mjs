@@ -87,6 +87,8 @@ test('connector chat: a host note has words for the codes the server writes and 
   assert.deepEqual(['hold_waiting', 'hold_confirmed', 'hold_cancelled', 'hold_expired', 'hold_failed'].map(noteTone), ['info', 'ok', 'info', 'info', 'warn'])
   assert.equal(noteCode('hold_waiting'), 'hold_waiting')
   assert.equal(noteTone('no_upload'), 'warn')
+  assert.equal(noteCode('handover'), 'handover')
+  assert.equal(noteTone('handover'), 'info')
 })
 
 test('connector chat: the place keeps only an https link and reads direct and thread', () => {

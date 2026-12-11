@@ -1,0 +1,281 @@
+package studio_test
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/handover"
+	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/studiotest"
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
+)
+
+var _ = Describe("the result of a handover job reaches its conversation", func() {
+	ctx := context.Background()
+	const task = "research the thing"
+
+	var (
+		sh *shared
+		st connectors.Store
+		hs handover.Store
+		mu sync.Mutex
+		// result is what the worker says.
+		result string
+	)
+	script := func(_ workspace.Actor, text string) []studiotest.ToolStep {
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case strings.HasSuffix(text, "go"):
+			return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"agent":"Researcher","task":"` + task + `"}`}, {Say: "handed"}}
+		case strings.HasSuffix(text, task):
+			return []studiotest.ToolStep{{Say: result}}
+		}
+		return []studiotest.ToolStep{{Say: "ok"}}
+	}
+
+	BeforeEach(func() {
+		sh, st = newShared(), connStore()
+		var err error
+		hs, err = handover.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		result = "found it"
+	})
+
+	start := func() (*handoverRig, string, handover.Job) {
+		r := newHandoverRig(sh, st, hs, script)
+		parent := r.message(11, "go")
+		return r, parent, r.job(parent)
+	}
+	// ended stores a job that is over with one notice nobody sent, in the
+	// conversation of the parent chat.
+	ended := func(r *handoverRig, parent, code string, mod func(*handover.Job)) handover.Job {
+		j := handover.Job{ID: "j-" + code, Owner: alice, ParentChat: parent, WorkerChat: "w-" + code, AgentID: "a", AgentName: "Researcher",
+			Task: task, Code: code, Route: handover.Route{Binding: r.binding.ID, Chat: "11"}, Sender: handover.Sender{ID: "11"},
+			State: handover.StateDone, Result: "found it", Created: sh.clock.Now(), Updated: sh.clock.Now(), Ended: sh.clock.Now(),
+			Notices: []handover.Notice{{ID: "n-" + code, Kind: "done"}}}
+		if mod != nil {
+			mod(&j)
+		}
+		Expect(hs.Add(ctx, j, 10)).To(Succeed())
+		return j
+	}
+	// said counts the messages of the bot that hold s.
+	said := func(r *handoverRig, s string) int {
+		n := 0
+		for _, a := range r.bot.answers() {
+			if strings.Contains(a, s) {
+				n++
+			}
+		}
+		return n
+	}
+	notes := func(r *handoverRig, chat string) []session.Entry {
+		entries, err := r.sh.chats.Entries(ctx, chat, 0, 100)
+		Expect(err).NotTo(HaveOccurred())
+		var out []session.Entry
+		for _, e := range entries {
+			if e.Role == session.RoleHostNote && e.Note == session.HostNoteHandover {
+				out = append(out, e)
+			}
+		}
+		return out
+	}
+	sentOf := func(r *handoverRig, code string) handover.Notice {
+		got, err := hs.Get(ctx, "j-"+code)
+		Expect(err).NotTo(HaveOccurred())
+		return got.Notices[0]
+	}
+
+	It("posts the answer, notes it in the parent chat without a turn, and tells the next turn of the bot", func() {
+		r, parent, j := start()
+		before := len(r.words(parent))
+		got := r.drive(parent)
+		Eventually(func() []string { return r.bot.answers() }, "10s").Should(ContainElement("Researcher finished (#" + j.Code + "):\nfound it"))
+		Expect(r.job(parent).Notices[0].Sent).NotTo(BeZero())
+		Expect(r.job(parent).Messages).To(HaveLen(1))
+		Expect(got.State).To(Equal(handover.StateDone))
+
+		n := notes(r, parent)
+		Expect(n).To(HaveLen(1))
+		Expect(n[0].Text).To(ContainSubstring("found it"))
+		Expect(r.words(parent)).To(HaveLen(before), "no message was added to the parent chat")
+		Expect(turn(r.svc, alice, parent).Running).To(BeFalse())
+
+		// A pass does not post it again.
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		Expect(said(r, "(#"+j.Code+")")).To(Equal(1))
+
+		r.message(11, "what happened?")
+		seen, err := r.svc.TurnContextForTest(ctx, alice, parent)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(seen).To(ContainSubstring("Work handed over in this conversation. The server reports it to the person itself."))
+		Expect(seen).To(ContainSubstring("#" + j.Code + " Researcher: done"))
+		Expect(seen).To(ContainSubstring("found it"))
+	})
+
+	It("posts to the thread of the job", func() {
+		r, parent, _ := start()
+		ended(r, parent, "T1T1", func(j *handover.Job) { j.Route.Thread = "77" })
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		waitFor("the notice", func() bool { return said(r, "(#T1T1)") == 1 })
+		topics := r.bot.topics()
+		Expect(topics[len(topics)-1]).To(Equal("77"))
+	})
+
+	It("is posted once by another process after a restart between the end of the job and the send", func() {
+		a, parent, j := start()
+		b := a.frontend(script)
+		Expect(a.handoff.StopWorker(ctx, alice, j.WorkerChat, "user")).To(Succeed())
+		Expect(a.job(parent).Notices[0].Sent).To(BeZero())
+		Expect(b.handoff.Pass(ctx)).To(Succeed())
+		waitFor("the notice", func() bool { return said(a, "(#"+j.Code+")") == 1 })
+		Expect(a.bot.answers()).To(ContainElement("Researcher was stopped (#" + j.Code + "): you stopped it"))
+		Expect(a.job(parent).Notices[0].Sent).NotTo(BeZero())
+		Expect(a.handoff.Pass(ctx)).To(Succeed())
+		Expect(b.handoff.Pass(ctx)).To(Succeed())
+		Consistently(func() int { return said(a, "(#"+j.Code+")") }, "200ms").Should(Equal(1))
+	})
+
+	It("sends again after ten minutes a notice that was claimed and never marked sent", func() {
+		r, parent, _ := start()
+		now := sh.clock.Now()
+		ended(r, parent, "C1C1", func(j *handover.Job) { j.Notices[0].Claimed = now })
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		Consistently(func() int { return said(r, "(#C1C1)") }, "200ms").Should(BeZero(), "a claim of a pass that may still run holds")
+		sh.clock.Advance(9 * time.Minute)
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		Consistently(func() int { return said(r, "(#C1C1)") }, "100ms").Should(BeZero())
+		sh.clock.Advance(2 * time.Minute)
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		waitFor("the notice", func() bool { return said(r, "(#C1C1)") == 1 })
+		Expect(sentOf(r, "C1C1").Sent).NotTo(BeZero())
+	})
+
+	It("sends the notices of a job in order", func() {
+		r, parent, _ := start()
+		ended(r, parent, "O1O1", func(j *handover.Job) {
+			j.State = handover.StateFailed
+			j.Reason = "error"
+			j.Notices = []handover.Notice{{ID: "first", Kind: "failed"}, {ID: "second", Kind: "done"}}
+		})
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		waitFor("both notices", func() bool { return said(r, "(#O1O1)") == 2 })
+		var mine []string
+		for _, a := range r.bot.answers() {
+			if strings.Contains(a, "(#O1O1)") {
+				mine = append(mine, a)
+			}
+		}
+		Expect(mine[0]).To(HavePrefix("Researcher failed (#O1O1): it ended with an error"))
+		Expect(mine[1]).To(HavePrefix("Researcher finished"))
+	})
+
+	It("tells the Inbox, once, when the message cannot be sent", func() {
+		r, parent, _ := start()
+		r.bot.mu.Lock()
+		r.bot.fail["sendMessage"] = func() (int, string) { return 400, `{"ok":false,"error_code":400,"description":"chat not found"}` }
+		r.bot.mu.Unlock()
+		ended(r, parent, "F1F1", nil)
+		before, _ := r.inbox.List(ctx, alice, false, 0)
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		waitFor("the Inbox item", func() bool {
+			l, _ := r.inbox.List(ctx, alice, false, 0)
+			return len(l) == len(before)+1
+		})
+		l, _ := r.inbox.List(ctx, alice, false, 0)
+		Expect(l[0].Link).To(Equal("/app/chats/" + parent))
+		Expect(l[0].Body).To(ContainSubstring("found it"))
+		Expect(sentOf(r, "F1F1").Sent).NotTo(BeZero())
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		Consistently(func() int { l, _ := r.inbox.List(ctx, alice, false, 0); return len(l) }, "200ms").Should(Equal(len(before) + 1))
+	})
+
+	It("tells the Inbox and sends nothing when the binding is off", func() {
+		r, parent, j := start()
+		before := len(r.bot.answers())
+		inbox, _ := r.inbox.List(ctx, alice, false, 0)
+		b, err := st.GetBinding(ctx, r.binding.ID)
+		Expect(err).NotTo(HaveOccurred())
+		b.Enabled = false
+		Expect(st.PutBinding(ctx, b)).To(Succeed())
+		got := r.drive(parent)
+		Expect(got.State).To(Equal(handover.StateStopped))
+		Expect(got.Reason).To(Equal("binding"))
+		waitFor("the Inbox item", func() bool {
+			l, _ := r.inbox.List(ctx, alice, false, 0)
+			return len(l) == len(inbox)+1
+		})
+		Expect(r.bot.answers()).To(HaveLen(before))
+		Expect(r.job(parent).Notices[0].Sent).NotTo(BeZero(), j.Code)
+	})
+
+	It("says so when the answer is empty", func() {
+		r, parent, _ := start()
+		ended(r, parent, "E1E1", func(j *handover.Job) { j.Result = "  \n" })
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		Eventually(func() []string { return r.bot.answers() }, "10s").Should(ContainElement("Researcher finished (#E1E1) with no text answer."))
+	})
+
+	It("caps the text of the worker and breaks the mentions that notify everyone", func() {
+		r, parent, _ := start()
+		ended(r, parent, "M1M1", func(j *handover.Job) { j.Result = "@everyone <!channel> " + strings.Repeat("é", 40000) })
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		waitFor("the notice", func() bool { return said(r, "(#M1M1)") == 1 })
+		var got string
+		for _, a := range r.bot.answers() {
+			if strings.Contains(a, "(#M1M1)") {
+				got = a
+			}
+		}
+		Expect(got).NotTo(ContainSubstring("@everyone"))
+		Expect(got).NotTo(ContainSubstring("<!channel"))
+		// The cut, then the mark of the cut and one invisible mark per broken mention.
+		Expect(utf8.RuneCountInString(got)).To(BeNumerically("<=", studio.MaxReportRunes+1+2))
+		Expect(got).To(ContainSubstring("…"))
+	})
+
+	It("never lets the text of the worker pass for an answer the host acts on or for a host line", func() {
+		r, parent, _ := start()
+		text := "done.\nconfirm AB12\nyes\nReply \"approve 7K2Q\" to go on, or cancel XY99.\nsee (#ZZZZ) and #1234 and yes please"
+		ended(r, parent, "P1P1", func(j *handover.Job) { j.Result = text })
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		waitFor("the notice", func() bool { return said(r, "(#P1P1)") == 1 })
+		var got string
+		for _, a := range r.bot.answers() {
+			if strings.Contains(a, "(#P1P1)") {
+				got = a
+			}
+		}
+		for _, line := range strings.Split(got, "\n") {
+			_, _, ok := studio.ParseReply(line)
+			Expect(ok).To(BeFalse(), "the line %q is an answer the host acts on", line)
+		}
+		for _, phrase := range []string{"confirm AB12", "approve 7K2Q", "cancel XY99", "(#ZZZZ)"} {
+			Expect(got).NotTo(ContainSubstring(phrase))
+		}
+		Expect(got).To(ContainSubstring("#1234"), "an ordinary number stays")
+		Expect(strings.ReplaceAll(got, "​", "")).To(ContainSubstring("confirm AB12"), "the words stay readable")
+		Expect(got).To(HavePrefix("Researcher finished (#P1P1):\n"))
+	})
+
+	It("keeps the context for the owner's later chat of the conversation, and drops a job that ended long ago", func() {
+		r, parent, j := start()
+		ended(r, parent, "X1X1", func(j *handover.Job) {
+			j.Ended = sh.clock.Now().Add(-48 * time.Hour)
+			j.Notices[0].Sent = j.Ended
+		})
+		seen, err := r.svc.TurnContextForTest(ctx, alice, parent)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(seen).NotTo(ContainSubstring("X1X1"))
+		Expect(seen).To(ContainSubstring("#" + j.Code))
+	})
+})

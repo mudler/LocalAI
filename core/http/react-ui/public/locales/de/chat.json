@@ -831,6 +831,7 @@
       "hold_cancelled": "Im Chat abgebrochen",
       "hold_expired": "Nicht rechtzeitig bestätigt",
       "hold_failed": "Konnte nicht ausgeführt werden",
+      "handover": "Übergebene Arbeit beendet",
       "other": "Hinweis",
       "why": "Warum"
     }

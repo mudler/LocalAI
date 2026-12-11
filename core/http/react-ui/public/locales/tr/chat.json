@@ -988,6 +988,7 @@
       "hold_cancelled": "Sohbette iptal edildi",
       "hold_expired": "Zamanında onaylanmadı",
       "hold_failed": "Yapılamadı",
+      "handover": "Devredilen iş bitti",
       "other": "Not",
       "why": "Neden"
     }

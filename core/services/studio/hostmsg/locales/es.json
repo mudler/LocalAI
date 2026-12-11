@@ -220,5 +220,16 @@
   "thing.group": "{n} recordatorios",
   "thing.untitled": "Recordatorio",
   "thing.test": "Recordatorio de prueba",
-  "thing.test_body": "Los recordatorios de {resource} llegan aquí."
+  "thing.test_body": "Los recordatorios de {resource} llegan aquí.",
+  "handover.done": "{agent} terminó (#{code}):\n{text}",
+  "handover.done_empty": "{agent} terminó (#{code}) sin respuesta de texto.",
+  "handover.failed": "{agent} falló (#{code}): {reason}",
+  "handover.stopped": "{agent} se detuvo (#{code}): {reason}",
+  "handover.reason.interrupted": "el servidor se reinició demasiadas veces mientras trabajaba",
+  "handover.reason.error": "terminó con un error",
+  "handover.reason.user": "lo detuviste tú",
+  "handover.reason.binding": "la conexión con este chat está apagada o cambió",
+  "handover.reason.agent_gone": "el agente ya no existe",
+  "handover.reason.parent_deleted": "se eliminó el chat que lo inició",
+  "handover.reason.sender": "la persona que lo inició ya no puede usar esta conexión"
 }

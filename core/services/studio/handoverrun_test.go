@@ -527,10 +527,18 @@ var _ = Describe("handover jobs that the server drives", func() {
 	It("forgets a finished job after 30 days, once its notices are sent", func() {
 		r, parent, _ := start()
 		done := r.drive(parent)
+		// The pass that ended the job sent its notice. Put it back as a notice
+		// that another pass is sending now: it is claimed and not marked.
 		sh.clock.Advance(31 * 24 * time.Hour)
+		_, err := hs.Update(ctx, done.ID, func(j *handover.Job) error {
+			j.Notices[0].Sent = time.Time{}
+			j.Notices[0].Claimed = sh.clock.Now()
+			return nil
+		})
+		Expect(err).NotTo(HaveOccurred())
 		Expect(r.handoff.Pass(ctx)).To(Succeed())
 		Expect(r.jobs(parent)).To(HaveLen(1), "a notice is not sent yet")
-		_, err := hs.Update(ctx, done.ID, func(j *handover.Job) error {
+		_, err = hs.Update(ctx, done.ID, func(j *handover.Job) error {
 			j.Notices[0].Sent = j.Ended
 			return nil
 		})

@@ -649,6 +649,45 @@ var _ = Describe("triggers proposed from a connector chat", func() {
 			Expect(r.conns.Queued(b.ID)).To(Equal(0))
 		})
 
+		It("calls Delivered for a message sent at once and for one that waited, never for one that was dropped", func() {
+			setup()
+			var mu sync.Mutex
+			var ids []string
+			var done, failed int
+			post := func(text string) {
+				_, err := r.conns.Post(ctx, studio.Post{Binding: b.ID, Chat: "Q", Text: text,
+					Delivered: func(id string) { mu.Lock(); ids = append(ids, id); mu.Unlock() },
+					OnFail:    func(error) { mu.Lock(); failed++; mu.Unlock() },
+					Done:      func() { mu.Lock(); done++; mu.Unlock() }})
+				Expect(err).NotTo(HaveOccurred())
+			}
+			count := func() int { mu.Lock(); defer mu.Unlock(); return len(ids) }
+			for i := 0; i < 21; i++ {
+				post("m")
+			}
+			Expect(count()).To(Equal(20), "the 21st message waits for the limit")
+			Expect(r.conns.Queued(b.ID)).To(Equal(1))
+			r.sh.clock.Advance(61 * time.Second)
+			waitFor("the queued message", func() bool { return count() == 21 })
+			mu.Lock()
+			Expect(ids).To(HaveEach("out"), "the ID of the platform is passed on")
+			Expect(failed).To(BeZero())
+			mu.Unlock()
+
+			// A binding that is off drops the message: Done fires, Delivered does not.
+			_, err := r.conns.SetConnectorEnabled(ctx, alice, b.ID, false)
+			Expect(err).NotTo(HaveOccurred())
+			mu.Lock()
+			before := done
+			mu.Unlock()
+			_, err = r.conns.Post(ctx, studio.Post{Binding: b.ID, Chat: "Q", Text: "x",
+				Delivered: func(string) { Fail("Delivered ran for a dropped message") }, Done: func() { mu.Lock(); done++; mu.Unlock() }})
+			Expect(err).To(MatchError(studio.ErrBindingOff))
+			mu.Lock()
+			Expect(done).To(Equal(before + 1))
+			mu.Unlock()
+		})
+
 		It("refuses a binding that is off", func() {
 			setup()
 			_, err := r.conns.SetConnectorEnabled(ctx, alice, b.ID, false)

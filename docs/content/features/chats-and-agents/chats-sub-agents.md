@@ -181,6 +181,32 @@ A worker asks for nothing on screen: a command that needs your yes is not
 offered to it, as for every sub-agent. An incognito chat never makes a stored
 job.
 
+**How the result reaches you.** When a handover ends, the server writes one
+message to the conversation that started it, in the same chat and thread, in
+your language: "Researcher finished (#K7QF):" and the worker's last answer, or
+that it failed or was stopped, with the reason. The message goes through the
+normal send path of the connection, so its limit of 20 messages a minute and
+its queue hold. The parent chat gets a note that shows the same sentence in the
+web UI; the note starts no turn. The next turn of the bot is told which
+handovers of the conversation are unfinished or ended in the last 24 hours, with
+up to 600 characters of each result, so it can answer "what happened?".
+
+What the worker wrote is untrusted text. The server cuts it to 4000 characters,
+breaks the forms that notify a whole channel (`@everyone`, `@here`), and breaks
+a line that is a whole answer to a proposal ("yes", "confirm 7K2Q") or such an
+answer with a code inside a line, so a worker cannot make a person confirm
+something by quoting the words that the server acts on. The sentence of the
+server comes first and stays in your language; the worker's text only follows
+it.
+
+The server sends each message at least once. A pass claims it, sends it, and
+marks it sent when the platform took it. A server that stops with the message
+still queued loses nothing: another pass sends it after the claim, 10 minutes
+old, has no mark. The one case that posts a message twice is a stop between the
+platform's reply and the mark. When the message cannot be sent (the connection
+is off or the platform refuses it), the server adds an item to your Inbox with
+the same sentence and a link to the chat, and does not try again.
+
 State mode: single-runner (advisory lock); tools on any process only write the
 job. The frontend that leads runs the passes over the jobs and starts the
 worker's turn on a chat worker when there is one. Only one thing lives in the

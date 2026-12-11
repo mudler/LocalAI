@@ -206,6 +206,7 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 		// goes in front of the message, not in the prompt, so a text that
 		// changes with each message does not restart the harness.
 		turnContext, providerNote = s.providerContext(ctx, rec, sc, legacy)
+		turnContext = joinBlocks(turnContext, s.handoverContext(ctx, rec))
 		if st := s.memoryState(ctx, rec, legacy); !st.On && st.Code != MemoryOffFiles {
 			// Off: the model hears it in one line, and has no note and no tool.
 			line := memoryOffLine(st)
