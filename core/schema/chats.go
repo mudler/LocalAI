@@ -1573,6 +1573,9 @@ type ChatsAddonResources struct {
 	Noun       string `json:"noun,omitempty" example:"database"`
 	NounPlural string `json:"noun_plural,omitempty" example:"databases"`
 	Language   string `json:"language,omitempty" example:"it"`
+	// AgentDefault is "all" when an agent with no list of this add-on may use
+	// every resource; empty when no list means no resource.
+	AgentDefault string `json:"agent_default,omitempty" enums:"all" example:"all"`
 }
 
 // ChatsAgentResourceChoice is one resource you can give an agent.

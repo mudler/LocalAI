@@ -10270,6 +10270,14 @@ definitions:
     type: object
   schema.ChatsAddonResources:
     properties:
+      agent_default:
+        description: |-
+          AgentDefault is "all" when an agent with no list of this add-on may use
+          every resource; empty when no list means no resource.
+        enum:
+        - all
+        example: all
+        type: string
       language:
         example: it
         type: string

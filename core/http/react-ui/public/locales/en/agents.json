@@ -445,7 +445,8 @@
         "resourcesNone": "{{name}} is on but cannot work now: no {{noun}} is ticked.",
         "account": "{{name}} uses {{names}}.",
         "resources": "{{name}} may use {{n}} {{plural}} and change {{w}}.",
-        "resourcesRead": "{{name}} may read {{n}} {{plural}} and change none."
+        "resourcesRead": "{{name}} may read {{n}} {{plural}} and change none.",
+        "resourcesAll": "{{name}} may use all {{plural}}."
       },
       "mcp": {
         "ignored": "{{name}} is in the agent's MCP servers, but nothing by that name is defined, so it is ignored. Remove it."
@@ -537,7 +538,8 @@
         "stale": "On, but the accounts saved for it are gone, so none of its tools are offered. Tick an account, above.",
         "resourcesNone": "On, but no {{noun}} is ticked, so it can use none. Tick one, above.",
         "resourcesRead": "On. Offered: {{tools}}, on {{n}} ticked {{plural}}, read only. Tools that change data cannot run.",
-        "resources": "On. Offered: {{tools}}, on {{n}} ticked {{plural}}; it may change {{w}}."
+        "resources": "On. Offered: {{tools}}, on {{n}} ticked {{plural}}; it may change {{w}}.",
+        "resourcesAll": "On. Offered: {{tools}}, on all {{plural}}. Tick some to limit it."
       },
       "res": {
         "heading": "Which <n>{{plural}}</n> it may use",
@@ -551,7 +553,8 @@
         "read": "Read",
         "write": "Read and change",
         "none": "None ticked: it can use no <n>{{noun}}</n>.",
-        "some": "Only the ticked ones. You still need your own access to each."
+        "some": "Only the ticked ones. You still need your own access to each.",
+        "noneAll": "None ticked: it can use all <n>{{plural}}</n>. Tick some to limit it."
       },
       "skills": {
         "summaryOff_one": "{{count}} skill turns on with it",

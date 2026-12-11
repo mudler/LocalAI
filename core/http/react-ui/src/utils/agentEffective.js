@@ -124,7 +124,8 @@ export function effectiveLines({ form, rows, skills, memory, access, isEdit, add
       const picked = list(a.agent_resources)
       const w = picked.filter((r) => r.mode === 'write').length
       const vars = { name, plural: a.resources.noun_plural || a.resources.noun || '', n: picked.length, w }
-      if (n.code === 'agent_resources_read_only') add({ id: `addon-resources-${a.id}`, state: 'info', text: 'addons.resourcesRead', vars, section: 'capabilities', code: n.code })
+      if (n.key === 'resourcesAll') add({ id: `addon-resources-${a.id}`, state: 'allowed', text: 'addons.resourcesAll', vars, section: 'capabilities' })
+      else if (n.code === 'agent_resources_read_only') add({ id: `addon-resources-${a.id}`, state: 'info', text: 'addons.resourcesRead', vars, section: 'capabilities', code: n.code })
       else add({ id: `addon-resources-${a.id}`, state: 'allowed', text: 'addons.resources', vars, section: 'capabilities' })
     }
   }

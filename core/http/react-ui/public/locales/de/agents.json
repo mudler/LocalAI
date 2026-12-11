@@ -335,7 +335,8 @@
         "resourcesNone": "{{name}} ist an, kann aber jetzt nicht arbeiten: Es ist nichts angekreuzt ({{noun}}).",
         "account": "{{name}} nutzt {{names}}.",
         "resources": "{{name}} darf {{n}} nutzen ({{plural}}) und {{w}} ändern.",
-        "resourcesRead": "{{name}} darf {{n}} lesen ({{plural}}) und keines ändern."
+        "resourcesRead": "{{name}} darf {{n}} lesen ({{plural}}) und keines ändern.",
+        "resourcesAll": "{{name}} darf alle {{plural}} verwenden."
       },
       "mcp": {
         "ignored": "{{name}} steht bei den MCP-Servern des Agenten, aber unter diesem Namen ist nichts definiert, daher wird es ignoriert. Entferne es."
@@ -427,7 +428,8 @@
         "stale": "An, aber die gespeicherten Konten gibt es nicht mehr, daher wird keines seiner Werkzeuge angeboten. Wähle ein Konto. Hake oben ein Konto an.",
         "resourcesNone": "An, aber es ist nichts angekreuzt ({{noun}}), daher kann es keines verwenden. Hake oben eines an.",
         "resourcesRead": "An. Angeboten: {{tools}}, für {{n}} angekreuzte ({{plural}}), nur Lesen. Werkzeuge, die Daten ändern, laufen nicht.",
-        "resources": "An. Angeboten: {{tools}}, für {{n}} angekreuzte ({{plural}}); {{w}} darf es ändern."
+        "resources": "An. Angeboten: {{tools}}, für {{n}} angekreuzte ({{plural}}); {{w}} darf es ändern.",
+        "resourcesAll": "An. Angeboten: {{tools}}, für alle {{plural}}. Hake einige an, um es zu begrenzen."
       },
       "res": {
         "heading": "Welche <n>{{plural}}</n> es nutzen darf",
@@ -441,7 +443,8 @@
         "read": "Lesen",
         "write": "Lesen und ändern",
         "none": "Nichts angekreuzt: es kann kein Element nutzen (<n>{{noun}}</n>).",
-        "some": "Nur die angekreuzten. Du brauchst weiterhin deinen eigenen Zugriff auf jedes."
+        "some": "Nur die angekreuzten. Du brauchst weiterhin deinen eigenen Zugriff auf jedes.",
+        "noneAll": "Nichts angekreuzt: es kann alle <n>{{plural}}</n> nutzen. Hake einige an, um es zu begrenzen."
       },
       "skills": {
         "summaryOff_one": "{{count}} Skill wird mit ihm eingeschaltet",

@@ -335,7 +335,8 @@
         "resourcesNone": "{{name}} está activo pero ahora no puede funcionar: no hay ningún elemento ({{noun}}) marcado.",
         "account": "{{name}} usa {{names}}.",
         "resources": "{{name}} puede usar {{n}} ({{plural}}) y cambiar {{w}}.",
-        "resourcesRead": "{{name}} puede leer {{n}} ({{plural}}) y no cambiar ninguno."
+        "resourcesRead": "{{name}} puede leer {{n}} ({{plural}}) y no cambiar ninguno.",
+        "resourcesAll": "{{name}} puede usar todos los elementos ({{plural}})."
       },
       "mcp": {
         "ignored": "{{name}} está en los servidores MCP del agente, pero no existe nada con ese nombre, así que se ignora. Quítalo."
@@ -427,7 +428,8 @@
         "stale": "Activo, pero las cuentas guardadas ya no existen, así que no se ofrece ninguna de sus herramientas. Elige una cuenta. Marca una cuenta, arriba.",
         "resourcesNone": "Activo, pero no hay ningún elemento ({{noun}}) marcado, así que no puede usar ninguno. Marca uno, arriba.",
         "resourcesRead": "Activo. Ofrece: {{tools}}, sobre {{n}} marcados ({{plural}}), solo lectura. Las herramientas que cambian datos no pueden ejecutarse.",
-        "resources": "Activo. Ofrece: {{tools}}, sobre {{n}} marcados ({{plural}}); puede cambiar {{w}}."
+        "resources": "Activo. Ofrece: {{tools}}, sobre {{n}} marcados ({{plural}}); puede cambiar {{w}}.",
+        "resourcesAll": "Activo. Ofrece: {{tools}}, sobre todos los elementos ({{plural}}). Marca algunos para limitarlo."
       },
       "res": {
         "heading": "Cuáles <n>{{plural}}</n> puede usar",
@@ -441,7 +443,8 @@
         "read": "Lectura",
         "write": "Leer y cambiar",
         "none": "Ninguno marcado: no puede usar ningún elemento (<n>{{noun}}</n>).",
-        "some": "Solo los marcados. Aun así necesitas tu propio acceso a cada uno."
+        "some": "Solo los marcados. Aun así necesitas tu propio acceso a cada uno.",
+        "noneAll": "Ninguno marcado: puede usar todos los elementos (<n>{{plural}}</n>). Marca algunos para limitarlo."
       },
       "skills": {
         "summaryOff_one": "{{count}} habilidad se activa con él",

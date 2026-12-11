@@ -335,7 +335,8 @@
         "resourcesNone": "{{name}} è attivo ma ora non può funzionare: nessun elemento ({{noun}}) è selezionato.",
         "account": "{{name}} usa {{names}}.",
         "resources": "{{name}} può usare {{n}} ({{plural}}) e modificarne {{w}}.",
-        "resourcesRead": "{{name}} può leggere {{n}} ({{plural}}) e non modificarne nessuno."
+        "resourcesRead": "{{name}} può leggere {{n}} ({{plural}}) e non modificarne nessuno.",
+        "resourcesAll": "{{name}} può usare tutti gli elementi ({{plural}})."
       },
       "mcp": {
         "ignored": "{{name}} è tra i server MCP dell'agente, ma non esiste nulla con questo nome, quindi è ignorato. Rimuovilo."
@@ -427,7 +428,8 @@
         "stale": "Attivo, ma gli account salvati non esistono più, quindi nessuno dei suoi strumenti è offerto. Scegli un account. Seleziona un account, qui sopra.",
         "resourcesNone": "Attivo, ma nessun elemento ({{noun}}) è selezionato, quindi non può usarne nessuno. Selezionane uno, qui sopra.",
         "resourcesRead": "Attivo. Offre: {{tools}}, su {{n}} elementi selezionati ({{plural}}), solo lettura. Gli strumenti che modificano dati non possono girare.",
-        "resources": "Attivo. Offre: {{tools}}, su {{n}} elementi selezionati ({{plural}}); può modificarne {{w}}."
+        "resources": "Attivo. Offre: {{tools}}, su {{n}} elementi selezionati ({{plural}}); può modificarne {{w}}.",
+        "resourcesAll": "Attivo. Offre: {{tools}}, su tutti gli elementi ({{plural}}). Selezionane alcuni per limitarlo."
       },
       "res": {
         "heading": "Quali <n>{{plural}}</n> può usare",
@@ -441,7 +443,8 @@
         "read": "Lettura",
         "write": "Lettura e modifica",
         "none": "Nessuno selezionato: non può usare alcun elemento (<n>{{noun}}</n>).",
-        "some": "Solo quelli selezionati. Ti serve comunque il tuo accesso a ciascuno."
+        "some": "Solo quelli selezionati. Ti serve comunque il tuo accesso a ciascuno.",
+        "noneAll": "Nessuno selezionato: può usare tutti gli elementi (<n>{{plural}}</n>). Selezionane alcuni per limitarlo."
       },
       "skills": {
         "summaryOff_one": "{{count}} skill si attiva con esso",

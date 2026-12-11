@@ -169,7 +169,9 @@ type AddonListing struct {
 // singular, the plural, and the translations by language tag.
 type ResourceLabel struct {
 	Noun, NounPlural string
-	Translations     map[string]contract.ResourceText
+	// DefaultAll is true when an agent with no list may use every resource.
+	DefaultAll   bool
+	Translations map[string]contract.ResourceText
 }
 
 // AddonResourceChooser is implemented by a broker that can list the resources

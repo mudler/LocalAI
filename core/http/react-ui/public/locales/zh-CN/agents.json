@@ -445,7 +445,8 @@
         "resourcesNone": "{{name}} 已开启但目前无法工作：没有勾选任何{{noun}}。",
         "account": "{{name}} 使用 {{names}}。",
         "resources": "{{name}} 可使用 {{n}} 个{{plural}}，其中可修改 {{w}} 个。",
-        "resourcesRead": "{{name}} 可读取 {{n}} 个{{plural}}，但不能修改任何一个。"
+        "resourcesRead": "{{name}} 可读取 {{n}} 个{{plural}}，但不能修改任何一个。",
+        "resourcesAll": "{{name}} 可以使用所有项目（{{plural}}）。"
       },
       "mcp": {
         "ignored": "{{name}} 在代理的 MCP 服务器中，但不存在此名称的内容，因此被忽略。请移除它。"
@@ -537,7 +538,8 @@
         "stale": "已开启，但保存的账户已不存在，因此不提供它的任何工具。请选择一个账户。请在上方勾选一个账户。",
         "resourcesNone": "已开启，但没有勾选任何{{noun}}，因此无法使用任何一个。请在上方勾选一个。",
         "resourcesRead": "已开启。提供：{{tools}}，针对 {{n}} 个已勾选的{{plural}}，只读。修改数据的工具无法运行。",
-        "resources": "已开启。提供：{{tools}}，针对 {{n}} 个已勾选的{{plural}}；可修改其中 {{w}} 个。"
+        "resources": "已开启。提供：{{tools}}，针对 {{n}} 个已勾选的{{plural}}；可修改其中 {{w}} 个。",
+        "resourcesAll": "已开启。提供：{{tools}}，作用于所有项目（{{plural}}）。勾选部分项目即可限制。"
       },
       "res": {
         "heading": "可使用哪些<n>{{plural}}</n>",
@@ -551,7 +553,8 @@
         "read": "读取",
         "write": "读取和修改",
         "none": "未勾选：无法使用任何<n>{{noun}}</n>。",
-        "some": "仅限已勾选的。你仍需对每一项拥有自己的权限。"
+        "some": "仅限已勾选的。你仍需对每一项拥有自己的权限。",
+        "noneAll": "未勾选任何项目：可以使用所有项目（<n>{{plural}}</n>）。勾选部分项目即可限制。"
       },
       "skills": {
         "summaryOff_one": "{{count}} 个技能随之开启",

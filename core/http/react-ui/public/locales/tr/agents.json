@@ -442,7 +442,8 @@
         "resourcesNone": "{{name}} açık ama şu anda çalışamıyor: hiçbir {{noun}} işaretli değil.",
         "account": "{{name}}, {{names}} kullanıyor.",
         "resources": "{{name}}, {{n}} {{plural}} kullanabilir ve {{w}} değiştirebilir.",
-        "resourcesRead": "{{name}}, {{n}} {{plural}} okuyabilir ve hiçbirini değiştiremez."
+        "resourcesRead": "{{name}}, {{n}} {{plural}} okuyabilir ve hiçbirini değiştiremez.",
+        "resourcesAll": "{{name}} tüm öğeleri ({{plural}}) kullanabilir."
       },
       "mcp": {
         "ignored": "{{name}} ajanın MCP sunucuları arasında, ancak bu adla tanımlı bir şey yok, bu yüzden yok sayılıyor. Kaldır."
@@ -534,7 +535,8 @@
         "stale": "Açık, ancak onun için kaydedilen hesaplar kayboldu, bu yüzden araçlarının hiçbiri sunulmuyor. Yukarıdan bir hesap işaretle.",
         "resourcesNone": "Açık, ancak hiçbir {{noun}} işaretli değil, bu yüzden hiçbirini kullanamaz. Yukarıdan birini işaretle.",
         "resourcesRead": "Açık. Sunulanlar: {{tools}}, işaretli {{n}} {{plural}} üzerinde, yalnızca okuma. Veri değiştiren araçlar çalışamaz.",
-        "resources": "Açık. Sunulanlar: {{tools}}, işaretli {{n}} {{plural}} üzerinde; {{w}} değiştirebilir."
+        "resources": "Açık. Sunulanlar: {{tools}}, işaretli {{n}} {{plural}} üzerinde; {{w}} değiştirebilir.",
+        "resourcesAll": "Açık. Sunulan: {{tools}}, tüm öğelerde ({{plural}}). Sınırlamak için bazılarını işaretleyin."
       },
       "res": {
         "heading": "Kullanabileceği <n>{{plural}}</n>",
@@ -548,7 +550,8 @@
         "read": "Okuma",
         "write": "Okuma ve değiştirme",
         "none": "Hiçbiri işaretli değil: hiçbir <n>{{noun}}</n> kullanamaz.",
-        "some": "Yalnızca işaretliler. Her biri için yine de kendi erişimine ihtiyacın var."
+        "some": "Yalnızca işaretliler. Her biri için yine de kendi erişimine ihtiyacın var.",
+        "noneAll": "Hiçbiri işaretli değil: tüm öğeleri (<n>{{plural}}</n>) kullanabilir. Sınırlamak için bazılarını işaretleyin."
       },
       "skills": {
         "summaryOff_one": "{{count}} yetenek onunla birlikte açılır",

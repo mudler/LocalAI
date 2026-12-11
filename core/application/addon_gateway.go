@@ -1371,7 +1371,7 @@ func (s *studioAddons) AddonListings(ctx context.Context, user string) ([]studio
 	for _, a := range list {
 		l := studio.AddonListing{AddonID: a.AddonID, Title: a.Title, Description: a.Description}
 		if r := a.Resources; r != nil {
-			l.Resources = &studio.ResourceLabel{Noun: r.Noun, NounPlural: r.NounPlural, Translations: r.Translations}
+			l.Resources = &studio.ResourceLabel{Noun: r.Noun, NounPlural: r.NounPlural, DefaultAll: r.DefaultAll, Translations: r.Translations}
 		}
 		out = append(out, l)
 	}

@@ -211,6 +211,20 @@ test.describe('Resources it may use', () => {
     await expect(now(row(page, 'Tables'))).toContainText('it may change 1')
   })
 
+  test('an add-on that defaults to every resource says so when nothing is ticked, and a tick limits it', async ({ page }) => {
+    const every = { id: 'notes', tools: 2, off: false, title: 'Notebook', description: 'Keep notes.', resources: { noun: 'note', noun_plural: 'notes', agent_default: 'all' }, tool_list: [{ name: 'notes-list', kind: 'read' }, { name: 'notes-add', kind: 'write' }] }
+    const items = { addon_id: 'notes', noun: 'note', noun_plural: 'notes', items: [{ id: 'n1', name: 'Ideas', role: 'owner' }, { id: 'n2', name: 'Trips', role: 'owner' }] }
+    const agents = [{ ...AGENTS[1], id: 'a9', addons: ['notes'] }]
+    await open(page, '/app/agents/a9/edit', { agents, addons: [every], databases: items })
+    const notes = row(page, 'Notebook')
+    await expect(notes.getByTestId('agent-addon-resources-help')).toContainText('None ticked: it can use all notes')
+    await expect(now(notes)).toHaveAttribute('data-tone', 'ok')
+    await expect(now(notes)).toContainText('all notes')
+    await expect(page.locator('[data-testid=agent-effective-line][data-code=agent_resources_none]')).toHaveCount(0)
+    await notes.getByTestId('agent-addon-resources').getByRole('checkbox', { name: 'Ideas' }).check()
+    await expect(now(notes)).toContainText('on 1 ticked notes, read only')
+  })
+
   test('a list that cannot be read is an error in the row, not an empty list', async ({ page }) => {
     await open(page, '/app/agents/a2/edit', { resourcesStatus: 500 })
     await expect(row(page, 'Tables').getByTestId('agent-addon-resources-error')).toContainText('could not be read')

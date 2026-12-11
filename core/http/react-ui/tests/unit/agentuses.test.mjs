@@ -62,6 +62,19 @@ test('right now: an add-on with resources per agent and an empty list can use no
   assert.equal(n.vars.noun, 'thing')
 })
 
+const everyThing = (over = {}) => scoped({ resources: { noun: 'thing', noun_plural: 'things', agent_default: 'all' }, ...over })
+
+test('right now: an add-on that defaults to every resource gives an agent with no list all of them', () => {
+  const n = addonNow(row(everyThing(), { addons: ['res'] }))
+  assert.deepEqual([n.tone, n.key, n.code], ['ok', 'resourcesAll', undefined])
+  assert.deepEqual([n.vars.noun, n.vars.plural], ['thing', 'things'])
+  // A list still limits, and a read only list still cannot change data.
+  const some = addonNow(row(everyThing(), { addons: ['res'], resources: { res: [{ id: 'r1', mode: 'write' }] } }))
+  assert.equal(some.key, 'resources')
+  const ro = addonNow(row(everyThing(), { addons: ['res'], resources: { res: [{ id: 'r1', mode: 'read' }] } }))
+  assert.deepEqual([ro.key, ro.code], ['resourcesRead', 'agent_resources_read_only'])
+})
+
 test('right now: resources that are all read only cannot run a tool that changes data', () => {
   const form = { addons: ['res'], resources: { res: [{ id: 'r1', mode: 'read' }, { id: 'r2', mode: 'read' }] } }
   const n = addonNow(row(scoped(), form))
@@ -202,6 +215,12 @@ test('effective: resources with no entry are blocked, all read only is a note wi
   assert.equal(line(eff({ addons: ['res'] }, [scoped()]), 'addon-res').code, 'agent_resources_none')
   const ro = line(eff({ addons: ['res'], resources: { res: [{ id: 'r1', mode: 'read' }] } }, [scoped()]), 'addon-resources-res')
   assert.deepEqual([ro.state, ro.code], ['info', 'agent_resources_read_only'])
+})
+
+test('effective: an add-on that defaults to every resource is allowed with no list', () => {
+  const l = line(eff({ addons: ['res'] }, [everyThing()]), 'addon-resources-res')
+  assert.deepEqual([l.state, l.text, l.code], ['allowed', 'addons.resourcesAll', undefined])
+  assert.equal(line(eff({ addons: ['res'] }, [everyThing()]), 'addon-res'), undefined)
 })
 
 test('effective: an add-on that is off adds no line, and a skill of one that is off is blocked', () => {

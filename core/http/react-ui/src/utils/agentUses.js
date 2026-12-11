@@ -29,7 +29,9 @@ export const RESOURCE_MODES = ['read', 'write']
 //   the agent names none, two or more       warn: a chat asks, a run gets none
 //
 // Then, for an add-on that scopes its resources per agent, the list decides:
-// empty is none (warn), only read entries cannot run a tool that changes data.
+// empty is none (warn) unless the add-on defaults to every resource
+// (resources.agent_default 'all'), only read entries cannot run a tool that
+// changes data.
 //
 // Returns { tone: off|ok|warn, key, vars, code? }. `key` names the sentence
 // (create.uses.now.<key>); `code` is the reason code of a warn.
@@ -55,7 +57,11 @@ export function addonNow(a, { total = null } = {}) {
     const picked = list(a.agent_resources)
     const noun = a.resources.noun || ''
     const plural = a.resources.noun_plural || noun
-    if (picked.length === 0) return { tone: 'warn', key: 'resourcesNone', vars: { ...vars, noun, plural }, code: 'agent_resources_none' }
+    if (picked.length === 0) {
+      // An add-on that defaults to every resource gives an agent with no list all of them.
+      if (a.resources.agent_default === 'all') return { tone: 'ok', key: 'resourcesAll', vars: { ...vars, noun, plural } }
+      return { tone: 'warn', key: 'resourcesNone', vars: { ...vars, noun, plural }, code: 'agent_resources_none' }
+    }
     const changes = picked.filter((r) => r.mode === 'write').length
     const rv = { ...vars, noun, plural, n: picked.length, total, w: changes }
     if (changes === 0 && writes > 0) return { tone: 'ok', key: 'resourcesRead', vars: rv, code: 'agent_resources_read_only' }

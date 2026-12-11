@@ -116,7 +116,7 @@ function Resources({ a, choice, onResource }) {
       <span className="au-field__none" data-testid="agent-addon-resources-help">
         {picked.length
           ? t('create.uses.res.some')
-          : <Trans t={t} i18nKey="create.uses.res.none" values={{ noun }} components={{ n: <Noun language={r.language} /> }} />}
+          : <Trans t={t} i18nKey={r.agent_default === 'all' ? 'create.uses.res.noneAll' : 'create.uses.res.none'} values={{ noun, plural }} components={{ n: <Noun language={r.language} /> }} />}
       </span>
     </div>
   )

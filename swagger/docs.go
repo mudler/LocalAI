@@ -41387,6 +41387,14 @@ const docTemplate = `{
         "schema.ChatsAddonResources": {
             "type": "object",
             "properties": {
+                "agent_default": {
+                    "description": "AgentDefault is \"all\" when an agent with no list of this add-on may use\nevery resource; empty when no list means no resource.",
+                    "type": "string",
+                    "enum": [
+                        "all"
+                    ],
+                    "example": "all"
+                },
                 "language": {
                     "type": "string",
                     "example": "it"

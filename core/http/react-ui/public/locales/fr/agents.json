@@ -335,7 +335,8 @@
         "resourcesNone": "{{name}} est activé mais ne peut pas fonctionner : aucun élément ({{noun}}) n'est coché.",
         "account": "{{name}} utilise {{names}}.",
         "resources": "{{name}} peut utiliser {{n}} ({{plural}}) et en modifier {{w}}.",
-        "resourcesRead": "{{name}} peut lire {{n}} ({{plural}}) et n'en modifier aucun."
+        "resourcesRead": "{{name}} peut lire {{n}} ({{plural}}) et n'en modifier aucun.",
+        "resourcesAll": "{{name}} peut utiliser tous les éléments ({{plural}})."
       },
       "mcp": {
         "ignored": "{{name}} figure dans les serveurs MCP de l'agent, mais rien ne porte ce nom : il est ignoré. Retirez-le."
@@ -427,7 +428,8 @@
         "stale": "Activé, mais les comptes enregistrés n'existent plus : aucun de ses outils n'est proposé. Choisissez un compte. Cochez un compte, ci-dessus.",
         "resourcesNone": "Activé, mais aucun élément ({{noun}}) n'est coché : il ne peut en utiliser aucun. Cochez-en un, ci-dessus.",
         "resourcesRead": "Activé. Proposé : {{tools}}, sur {{n}} éléments cochés ({{plural}}), lecture seule. Les outils qui modifient des données ne peuvent pas s'exécuter.",
-        "resources": "Activé. Proposé : {{tools}}, sur {{n}} éléments cochés ({{plural}}) ; il peut en modifier {{w}}."
+        "resources": "Activé. Proposé : {{tools}}, sur {{n}} éléments cochés ({{plural}}) ; il peut en modifier {{w}}.",
+        "resourcesAll": "Activé. Proposé : {{tools}}, sur tous les éléments ({{plural}}). Cochez-en quelques-uns pour le limiter."
       },
       "res": {
         "heading": "Quels <n>{{plural}}</n> il peut utiliser",
@@ -441,7 +443,8 @@
         "read": "Lecture",
         "write": "Lire et modifier",
         "none": "Aucun coché : il ne peut utiliser aucun élément (<n>{{noun}}</n>).",
-        "some": "Seulement ceux cochés. Vous devez toujours avoir votre propre accès à chacun."
+        "some": "Seulement ceux cochés. Vous devez toujours avoir votre propre accès à chacun.",
+        "noneAll": "Aucun coché : il peut utiliser tous les éléments (<n>{{plural}}</n>). Cochez-en quelques-uns pour le limiter."
       },
       "skills": {
         "summaryOff_one": "{{count}} compétence s'active avec lui",

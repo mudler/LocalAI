@@ -335,7 +335,8 @@
         "resourcesNone": "{{name}} aktif tetapi tidak bisa bekerja sekarang: tidak ada {{noun}} yang dicentang.",
         "account": "{{name}} memakai {{names}}.",
         "resources": "{{name}} boleh memakai {{n}} {{plural}} dan mengubah {{w}}.",
-        "resourcesRead": "{{name}} boleh membaca {{n}} {{plural}} dan tidak mengubah satu pun."
+        "resourcesRead": "{{name}} boleh membaca {{n}} {{plural}} dan tidak mengubah satu pun.",
+        "resourcesAll": "{{name}} boleh memakai semua item ({{plural}})."
       },
       "mcp": {
         "ignored": "{{name}} ada di server MCP agen, tetapi tidak ada yang bernama itu, sehingga diabaikan. Hapus."
@@ -427,7 +428,8 @@
         "stale": "Aktif, tetapi akun yang disimpan sudah tidak ada, sehingga tidak ada alatnya yang ditawarkan. Pilih akun. Centang akun di atas.",
         "resourcesNone": "Aktif, tetapi tidak ada {{noun}} yang dicentang, sehingga tidak bisa memakai satu pun. Centang satu di atas.",
         "resourcesRead": "Aktif. Ditawarkan: {{tools}}, pada {{n}} {{plural}} yang dicentang, hanya baca. Alat yang mengubah data tidak bisa berjalan.",
-        "resources": "Aktif. Ditawarkan: {{tools}}, pada {{n}} {{plural}} yang dicentang; boleh mengubah {{w}}."
+        "resources": "Aktif. Ditawarkan: {{tools}}, pada {{n}} {{plural}} yang dicentang; boleh mengubah {{w}}.",
+        "resourcesAll": "Aktif. Tersedia: {{tools}}, pada semua item ({{plural}}). Centang beberapa untuk membatasinya."
       },
       "res": {
         "heading": "<n>{{plural}}</n> mana yang boleh dipakai",
@@ -441,7 +443,8 @@
         "read": "Baca",
         "write": "Baca dan ubah",
         "none": "Tidak ada yang dicentang: tidak bisa memakai <n>{{noun}}</n> apa pun.",
-        "some": "Hanya yang dicentang. Anda tetap perlu akses sendiri ke masing-masing."
+        "some": "Hanya yang dicentang. Anda tetap perlu akses sendiri ke masing-masing.",
+        "noneAll": "Tidak ada yang dicentang: ia dapat memakai semua item (<n>{{plural}}</n>). Centang beberapa untuk membatasinya."
       },
       "skills": {
         "summaryOff_one": "{{count}} skill ikut aktif bersamanya",

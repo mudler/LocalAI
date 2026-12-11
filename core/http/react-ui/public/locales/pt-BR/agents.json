@@ -335,7 +335,8 @@
         "resourcesNone": "{{name}} está ligado mas não pode funcionar agora: nenhum item ({{noun}}) está marcado.",
         "account": "{{name}} usa {{names}}.",
         "resources": "{{name}} pode usar {{n}} ({{plural}}) e alterar {{w}}.",
-        "resourcesRead": "{{name}} pode ler {{n}} ({{plural}}) e não alterar nenhum."
+        "resourcesRead": "{{name}} pode ler {{n}} ({{plural}}) e não alterar nenhum.",
+        "resourcesAll": "{{name}} pode usar todos os itens ({{plural}})."
       },
       "mcp": {
         "ignored": "{{name}} está nos servidores MCP do agente, mas nada existe com esse nome, então é ignorado. Remova-o."
@@ -427,7 +428,8 @@
         "stale": "Ligado, mas as contas salvas não existem mais, então nenhuma ferramenta é oferecida. Escolha uma conta. Marque uma conta, acima.",
         "resourcesNone": "Ligado, mas nenhum item ({{noun}}) está marcado, então ele não pode usar nenhum. Marque um, acima.",
         "resourcesRead": "Ligado. Oferece: {{tools}}, em {{n}} marcados ({{plural}}), somente leitura. Ferramentas que alteram dados não podem rodar.",
-        "resources": "Ligado. Oferece: {{tools}}, em {{n}} marcados ({{plural}}); pode alterar {{w}}."
+        "resources": "Ligado. Oferece: {{tools}}, em {{n}} marcados ({{plural}}); pode alterar {{w}}.",
+        "resourcesAll": "Ativo. Oferece: {{tools}}, em todos os itens ({{plural}}). Marque alguns para limitar."
       },
       "res": {
         "heading": "Quais <n>{{plural}}</n> pode usar",
@@ -441,7 +443,8 @@
         "read": "Leitura",
         "write": "Ler e alterar",
         "none": "Nenhum marcado: não pode usar nenhum item (<n>{{noun}}</n>).",
-        "some": "Somente os marcados. Você ainda precisa do seu próprio acesso a cada um."
+        "some": "Somente os marcados. Você ainda precisa do seu próprio acesso a cada um.",
+        "noneAll": "Nenhum marcado: pode usar todos os itens (<n>{{plural}}</n>). Marque alguns para limitar."
       },
       "skills": {
         "summaryOff_one": "{{count}} skill é ligada com ele",

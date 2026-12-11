@@ -442,7 +442,8 @@
         "resourcesNone": "{{name}} is on but cannot work now: no {{noun}} is ticked.",
         "account": "{{name}} uses {{names}}.",
         "resources": "{{name}} may use {{n}} {{plural}} and change {{w}}.",
-        "resourcesRead": "{{name}} may read {{n}} {{plural}} and change none."
+        "resourcesRead": "{{name}} may read {{n}} {{plural}} and change none.",
+        "resourcesAll": "{{name}} সব আইটেম ({{plural}}) ব্যবহার করতে পারে।"
       },
       "mcp": {
         "ignored": "{{name}} is in the agent's MCP servers, but nothing by that name is defined, so it is ignored. Remove it."
@@ -534,7 +535,8 @@
         "stale": "চালু আছে, কিন্তু এর জন্য সংরক্ষিত অ্যাকাউন্টগুলো চলে গেছে, তাই এর কোনো সরঞ্জামই অফার করা হচ্ছে না। উপরের কোনো অ্যাকাউন্টে টিক দিন।",
         "resourcesNone": "চালু আছে, কিন্তু কোনো {{noun}} টিক করা নেই, তাই এটি কোনোটিই ব্যবহার করতে পারবে না। উপরের একটি টিক করুন।",
         "resourcesRead": "অবস্থা: {{tools}}; প্রস্তাবিত: {{n}} (টিক করা আছে) {{plural}}(শুধুমাত্র পড়ার জন্য)। ডেটা পরিবর্তন করে এমন টুলগুলি চালানো যাবে না।",
-        "resources": "চালু। প্রস্তাবিত: {{tools}}, {{n}}-এ চিহ্নিত {{plural}}; এটি পরিবর্তন হতে পারে {{w}}।"
+        "resources": "চালু। প্রস্তাবিত: {{tools}}, {{n}}-এ চিহ্নিত {{plural}}; এটি পরিবর্তন হতে পারে {{w}}।",
+        "resourcesAll": "চালু। দেওয়া আছে: {{tools}}, সব আইটেমে ({{plural}})। সীমিত করতে কিছু নির্বাচন করুন।"
       },
       "res": {
         "heading": "Which <n>{{plural}}</n> it may use",
@@ -548,7 +550,8 @@
         "read": "পড়ুন",
         "write": "পড়ুন এবং পরিবর্তন করুন",
         "none": "কোনওটিই চিহ্নিত নয়: এটি কোনো <n>,{{noun}}বা</n>ব্যবহার করতে পারে না।",
-        "some": "শুধুমাত্র টিক দেওয়াগুলো। প্রত্যেকটিতে আপনার নিজস্ব অ্যাক্সেস থাকা এখনও প্রয়োজন।"
+        "some": "শুধুমাত্র টিক দেওয়াগুলো। প্রত্যেকটিতে আপনার নিজস্ব অ্যাক্সেস থাকা এখনও প্রয়োজন।",
+        "noneAll": "কিছুই নির্বাচিত নয়: এটি সব আইটেম (<n>{{plural}}</n>) ব্যবহার করতে পারে। সীমিত করতে কিছু নির্বাচন করুন।"
       },
       "skills": {
         "summaryOff_one": "{{count}} দক্ষতা এর সাথে সক্রিয় হয়।",

@@ -781,6 +781,9 @@ type AddonListing struct {
 // manifest declares it.
 type ResourceLabel struct {
 	Noun, NounPlural string
+	// DefaultAll is true when an agent with no list may use every resource
+	// (capabilities.resources.agentDefault).
+	DefaultAll bool
 	// Translations are the translated nouns by language tag.
 	Translations map[string]contract.ResourceText
 }
@@ -799,7 +802,7 @@ func (t *ToolAdapter) Listings(ctx context.Context, actor contract.Actor) ([]Add
 	for _, a := range list.Apps {
 		l := AddonListing{AddonID: a.ID, Title: a.Title, Description: a.Description}
 		if r := a.Resources; r != nil && r.AgentScoped {
-			l.Resources = &ResourceLabel{Noun: r.Noun, NounPlural: r.NounPlural, Translations: maps.Clone(a.ResourceTexts)}
+			l.Resources = &ResourceLabel{Noun: r.Noun, NounPlural: r.NounPlural, DefaultAll: r.AgentDefault == contract.AgentDefaultAll, Translations: maps.Clone(a.ResourceTexts)}
 		}
 		out = append(out, l)
 	}

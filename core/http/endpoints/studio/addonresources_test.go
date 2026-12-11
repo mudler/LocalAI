@@ -48,6 +48,14 @@ var _ = Describe("the add-on row an agent form reads", func() {
 		r, _ := row("/?lang=ko", "")
 		Expect(r).To(Equal(struct{ Noun, Plural, Lang string }{"database", "databases", ""}))
 	})
+	It("says that an agent with no list may use every resource, only when the add-on says so", func() {
+		e := echo.New()
+		c := e.NewContext(httptest.NewRequest(http.MethodGet, "/", nil), httptest.NewRecorder())
+		open := addonOut(c, studiosvc.AddonInfo{ID: "notes", Tools: 1, Resources: &studiosvc.ResourceLabel{Noun: "note", NounPlural: "notes", DefaultAll: true}})
+		Expect(open.Resources.AgentDefault).To(Equal("all"))
+		limited := addonOut(c, studiosvc.AddonInfo{ID: "tables", Tools: 1, Resources: &studiosvc.ResourceLabel{Noun: "database", NounPlural: "databases"}})
+		Expect(limited.Resources.AgentDefault).To(BeEmpty())
+	})
 	It("shows no resource label for an add-on that does not opt in", func() {
 		e := echo.New()
 		c := e.NewContext(httptest.NewRequest(http.MethodGet, "/", nil), httptest.NewRecorder())
