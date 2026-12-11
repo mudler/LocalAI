@@ -263,7 +263,7 @@ type connRig struct {
 	bot   *scriptedBot
 	tr    *studiobot.BotTransport
 	conns *studio.Connectors
-	logs  *bytes.Buffer
+	logs  *syncBuffer
 	agent agents.Agent
 	store connectors.Store
 	// untrusted keeps bind from enabling every capability and pairing the
@@ -306,7 +306,7 @@ func newConnRigWith(sh *shared, store connectors.Store, tr *studiobot.BotTranspo
 // newConnRigOpts is newConnRigWith with options that a spec changes last.
 func newConnRigOpts(sh *shared, store connectors.Store, tr *studiobot.BotTransport, script func(workspace.Actor, string) []studiotest.ToolStep, lead func(context.Context) bool, opt func(*studio.ConnectorOptions)) *connRig {
 	r := sh.rig(script, studio.TriggerOptions{})
-	logs := &bytes.Buffer{}
+	logs := &syncBuffer{}
 	o := studio.ConnectorOptions{
 		Store: store, Transport: tr,
 		Clock: sh.clock.Now, Tick: 20 * time.Millisecond, Poll: 0, Backoff: 10 * time.Millisecond, ConflictWait: 10 * time.Millisecond, RatePerMinute: 5, Lead: lead,
