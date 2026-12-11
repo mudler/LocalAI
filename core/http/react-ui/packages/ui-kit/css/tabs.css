@@ -9,6 +9,16 @@
 .ui-tabs::-webkit-scrollbar { height: 8px; }
 .ui-tabs::-webkit-scrollbar-track { background: transparent; }
 .ui-tabs::-webkit-scrollbar-thumb { background: var(--dk-control-edge); border-radius: var(--dk-radius-pill); }
+/* A strip is a scroll container: overflow-x makes overflow-y auto too, so
+   nothing in it may reach outside its box. The vendor file puts the underline
+   1px below a tab, which draws a vertical scrollbar, and the focus ring
+   outside it, which the strip then clips. Keep both inside. */
+.dk-tabs > .dk-tab::after { bottom: 0; }
+.dk-tabs > .dk-tab:focus-visible { outline-offset: -2px; }
+/* The pill tray and the hub tab bar scroll too, with 3px of padding: a 2px
+   ring fits with a 1px offset. */
+.dk-segmented > .dk-seg:focus-visible,
+.dk-hubtabs > .dk-hubtab:focus-visible { outline-offset: 1px; }
 .ui-tabs__icon { width: 16px; height: 16px; flex: none; }
 .ui-tabs__count { flex: none; }
 .ui-tabs[aria-orientation="vertical"] { flex-direction: column; align-items: stretch; border-bottom: 0; }

@@ -71,7 +71,8 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -1px;
+  /* Inside the tab: the strip scrolls, so 1px below it would scroll too. */
+  bottom: 0;
   height: 2px;
   border-radius: var(--r-xs);
   background: var(--dk-text);
@@ -79,6 +80,7 @@
   transition: transform var(--dur-base) var(--ease-out);
 }
 .ag-view.active::after { transform: scaleX(1); }
+.ag-view:focus-visible { outline-offset: -2px; }
 
 /* The run strip: round finished, square failed, hollow stopped */
 .ag-strip { display: inline-flex; align-items: center; gap: 4px; height: 12px; }
