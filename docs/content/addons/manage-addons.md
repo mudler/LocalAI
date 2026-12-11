@@ -430,6 +430,9 @@ recorded before it runs:
    same add-on from the same source and channel with the same verification level. A
    different one is refused before anything stops. The same rule holds for a reinstall of
    retained data. A package that declares an older data format than the data is refused.
+   The one exception is an administrator's [move of an uploaded add-on to a
+   library]({{% relref "/addons/install-and-update" %}}#move-an-uploaded-add-on-to-a-library),
+   which also puts the backup back after a candidate that fails with a new data format.
 2. Admission is blocked, proposals are invalidated, admitted work drains and the add-on
    stops.
 3. A verified backup is made.
