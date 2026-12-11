@@ -442,8 +442,14 @@ var _ = Describe("add-on reminders on the owner", func() {
 			StateDir: GinkgoT().TempDir(), Users: func(_ context.Context, id string) (*auth.User, error) { return &auth.User{ID: id}, nil }})
 		Expect(err).NotTo(HaveOccurred())
 		DeferCleanup(func() { Expect(svc.Close(ctx)).To(Succeed()) })
+		var wired reminders.Store
+		DeferCleanup(func(old func(*studio.ConnectorOptions)) { connectorOptionsForTests = old }, connectorOptionsForTests)
+		connectorOptionsForTests = func(o *studio.ConnectorOptions) { wired = o.Reminders }
 		app.startStudioConnectors(svc)
 		Expect(app.studioConnectors).NotTo(BeNil())
+		// The buttons are answered from the records that the runner writes.
+		Expect(wired).NotTo(BeNil())
+		Expect(wired).To(BeIdenticalTo(runner.Store))
 		DeferCleanup(app.studioConnectors.Close)
 		connect := func(user string) string {
 			ag, err := svc.SaveAgent(ctx, user, agents.Agent{Name: "Helper", Model: "fake"})

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/addons/reminders"
 	"io"
 	"log/slog"
 	"slices"
@@ -126,7 +127,11 @@ type ConnectorOptions struct {
 	// a delegation (connector.notify). A tap or a reply word on one of them is
 	// handed to that add-on. Nil: such actions are answered as unknown.
 	AddonActions delegations.Store
-	Logger       *slog.Logger
+	// Reminders keeps the reminders of the things that add-ons report; the
+	// buttons of their messages are answered from it. Nil: they are answered
+	// as gone.
+	Reminders reminders.Store
+	Logger    *slog.Logger
 }
 
 // Connectors runs the bindings of the chats. A message becomes a chat of the

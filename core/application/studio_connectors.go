@@ -179,6 +179,11 @@ func (a *Application) startStudioConnectors(svc *studio.Service) {
 	} else {
 		xlog.Warn("Connectors: the actions of add-on messages are unavailable", "error", err)
 	}
+	if store, err := a.AddonReminderStore(); err == nil {
+		opts.Reminders = store
+	} else {
+		xlog.Warn("Connectors: the buttons of add-on reminders are unavailable", "error", err)
+	}
 	if a.Distributed() != nil && a.authDB != nil {
 		opts.Lead = a.studioLeader(advisorylock.KeyChatsConnectors, "Connectors")
 	}

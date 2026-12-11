@@ -88,6 +88,12 @@ func ownZone(s Setting, t Thing, local *time.Location) *time.Location {
 	return zone(t.Zone, local)
 }
 
+// ZoneOf is the zone in whose clock a person reads a time of a thing; things
+// are those of its resource.
+func ZoneOf(s Setting, t Thing, things []Thing) *time.Location {
+	return ownZone(s, t, resourceZone(s, things))
+}
+
 // occurrences lists At and then Following. local is the zone of the resource,
 // for a timed thing with none of its own.
 func occurrences(s Setting, t Thing, local *time.Location) []occurrence {

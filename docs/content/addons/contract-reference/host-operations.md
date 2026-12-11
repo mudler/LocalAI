@@ -1489,6 +1489,14 @@ host removes the records of a deleted resource, of an add-on that no longer
 declares a reminder source, of an uninstalled add-on, and a person's choices
 with their account.
 
+**Answers in a chat.** A message about one thing has two buttons, **In 1 hour**
+and **Got it**. On a connection with no buttons, the reply `1h` in the same chat
+within 2 hours of the reminder does what the first one does. The host answers
+with no model, in the language the person saved, and repeats no title. **In 1
+hour** answers that the reminder is no longer there when the thing is gone, the
+person lost the add-on, or this chat no longer gets its reminders. A message
+that lists several things has no buttons.
+
 The add-on owner sends the reminders, so a deployment with several frontends
 has one sender. The records are in the account database, or without accounts in
 `addon-reminders.json` in the data folder.

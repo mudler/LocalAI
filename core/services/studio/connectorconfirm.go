@@ -33,6 +33,12 @@ func (c *Connectors) answerPhrase(ctx context.Context, b connectors.Binding, m c
 
 // answerHostPhrase answers the words and buttons of the host itself.
 func (c *Connectors) answerHostPhrase(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, say func(string), v hostmsg.Voice) bool {
+	// The reminders of add-on things go first: their buttons are unknown ones
+	// to the next rule.
+	if reply, handled := c.answerThing(ctx, b, m, v); handled {
+		say(reply)
+		return true
+	}
 	// A button of a reminder, or the words that stand for one, is answered
 	// by the host with no model.
 	if reply, handled := c.answerReminder(ctx, b, m, v); handled {
