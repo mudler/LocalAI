@@ -56,3 +56,19 @@ export function planLimit(plan) {
     storage_limit: { category: plan.category, needed: plan.incoming_bytes, limit: plan.limit_bytes, limit_kind: plan.limit_kind },
   })
 }
+
+// When a model was last used, in milliseconds, or null when the server cannot
+// say.
+export function lastUsedAt(item) {
+  const at = Date.parse(item?.last_used)
+  return Number.isFinite(at) && at > 0 ? at : null
+}
+
+// Where one model stands, in a sentence. `t` is bound to the models strings.
+export function reclaimStatus(item, { pinned, running }, t) {
+  if (!item) return ''
+  if (item.due_reason) return t('reclaim.detail.due', { position: item.position, reason: t(`reclaim.reason.${item.due_reason}`) })
+  if (item.protected) return t(pinned ? 'reclaim.detail.pinned' : running ? 'reclaim.detail.loaded' : 'reclaim.detail.busy')
+  if (item.position) return t('reclaim.detail.order', { position: item.position })
+  return t(item.size_bytes > 0 ? 'reclaim.detail.noLimit' : 'reclaim.detail.noSpace')
+}

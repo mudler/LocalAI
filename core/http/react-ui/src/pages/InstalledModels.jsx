@@ -40,6 +40,7 @@ import ModelUpdateCard from '../components/updates/ModelUpdateCard'
 import { useAuth } from '../context/AuthContext'
 import { useModelReclaim } from '../hooks/useModelReclaim'
 import { agoText } from '../utils/storageReclaim'
+import { lastUsedAt, reclaimStatus } from '../utils/installStorage'
 import { ModelActionDialogs } from '../components/updates/ModelUpgradeDialog'
 
 const USE_CASES = [
@@ -125,15 +126,6 @@ function ReclaimMark({ item, t }) {
   if (item.protected) return <span>{t('reclaim.mark.protected')}</span>
   if (item.position) return <span>{t('reclaim.mark.order', { position: item.position })}</span>
   return null
-}
-
-// The same, in a sentence, for the detail of one model.
-function reclaimStatus(item, { pinned, running }, t) {
-  if (!item) return ''
-  if (item.due_reason) return t('reclaim.detail.due', { position: item.position, reason: t(`reclaim.reason.${item.due_reason}`) })
-  if (item.protected) return t(pinned ? 'reclaim.detail.pinned' : running ? 'reclaim.detail.loaded' : 'reclaim.detail.busy')
-  if (item.position) return t('reclaim.detail.order', { position: item.position })
-  return t(item.size_bytes > 0 ? 'reclaim.detail.noLimit' : 'reclaim.detail.noSpace')
 }
 
 // How many rows the loading state draws.
@@ -265,10 +257,7 @@ export default function InstalledModels({
   const reclaimOn = showUsed && reclaim.enabled
   // A link to the At risk filter on a server that reclaims no model shows all.
   const filter = state === 'atrisk' && reclaim.status !== 'loading' && !reclaimOn ? 'all' : state
-  const lastUsedOf = id => {
-    const at = Date.parse(reclaim.byId.get(id)?.last_used)
-    return Number.isFinite(at) && at > 0 ? at : null
-  }
+  const lastUsedOf = id => lastUsedAt(reclaim.byId.get(id))
   const usedText = id => (lastUsedOf(id) ? agoText(reclaim.byId.get(id).last_used, i18n.language) : '\u2014')
 
   const matchesStateKey = (model, key) => {

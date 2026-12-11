@@ -27,7 +27,9 @@ import Icon from '../components/Icon'
 import { Button, EmptyState, Tabs } from '../components/ui'
 import { modelUseCases } from './InstalledModels'
 import { useInstallGuard, useInstallPlan } from '../hooks/useInstallStorage'
-import { galleryInstallSize, knownDownloadSize, storageLimitOf } from '../utils/installStorage'
+import { galleryInstallSize, knownDownloadSize, lastUsedAt, reclaimStatus, storageLimitOf } from '../utils/installStorage'
+import { useModelReclaim } from '../hooks/useModelReclaim'
+import { agoText } from '../utils/storageReclaim'
 import { InstallGuardDialog, InstallHeadsUp, StorageLimitFailure } from '../components/models/StorageNotices'
 import { useAuth } from '../context/AuthContext'
 // eslint-disable-next-line no-unused-vars
@@ -64,7 +66,7 @@ function buildLabel(variant) {
 // still gets one, from the other two.
 export default function ModelPage() {
   const { id } = useParams()
-  const { t } = useTranslation('models')
+  const { t, i18n } = useTranslation('models')
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -156,6 +158,9 @@ export default function ModelPage() {
   const askInstall = (variant) => installGuard.guard(variant || id, () => galleryInstallSize(modelsApi, {
     name: id, variant, hasVariants: !!entry?.has_variants,
   }), () => install(variant))
+  // Last use and reclaim state of an installed model, as the server plans it.
+  const reclaim = useModelReclaim(isAdmin && !!installed, `${id}|${running}|${profile?.pinned}|${profile?.disabled}`)
+  const reclaimItem = reclaim.byId.get(id)
   const retryInstall = async () => {
     if (failedOp?.jobID) await dismissFailedOp(failedOp.jobID)
     askInstall(build && build !== id ? build : undefined)
@@ -374,6 +379,8 @@ export default function ModelPage() {
     installing, installOp, progress, failedOp, install: askInstall, retryInstall, leaves,
     galleryStatus: gallery.status, location, goTab,
     storage,
+    lastUsed: lastUsedAt(reclaimItem) ? agoText(reclaimItem.last_used, i18n.language) : '',
+    reclaimText: reclaim.enabled ? reclaimStatus(reclaimItem, { pinned: profile?.pinned, running }, t) : '',
     installedIds: new Set(installedList.map(m => m.id)),
     toast: addToast,
   }
