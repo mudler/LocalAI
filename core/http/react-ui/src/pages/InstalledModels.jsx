@@ -755,7 +755,7 @@ export default function InstalledModels({
                               {phone && showUsed && lastUsedOf(model.id) && (
                                 <span className="dk-table-sub ledger-used" data-testid="row-used-phone">
                                   {t('reclaim.usedAgo', { when: usedText(model.id) })}
-                                  {reclaimOn && <> <ReclaimMark item={reclaim.byId.get(model.id)} t={t} /></>}
+                                  {reclaimOn && <span className="ledger-used__mark"><ReclaimMark item={reclaim.byId.get(model.id)} t={t} /></span>}
                                 </span>
                               )}
                             </td>

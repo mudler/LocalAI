@@ -986,3 +986,4 @@ body:has(.ledger-veil) .dk-toast-region { left: calc((100% - min(480px, 100%)) /
 /* ---- Storage reclaim ----------------------------------------------------- */
 .ledger-used { white-space: nowrap; }
 .ledger-used .ui-tag { margin-top: 2px; }
+.ledger-used__mark { display: block; }
