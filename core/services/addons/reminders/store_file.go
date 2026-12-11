@@ -238,13 +238,7 @@ func (s *FileStore) Setting(_ context.Context, user, addon, resource string) (Se
 func (s *FileStore) Settings(_ context.Context) ([]Setting, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []Setting
-	for _, v := range s.st.Settings {
-		if v.Saved {
-			out = append(out, v)
-		}
-	}
-	return out, nil
+	return slices.Clone(s.st.Settings), nil
 }
 
 func (s *FileStore) DeleteSetting(_ context.Context, user, addon, resource string) error {
@@ -284,6 +278,12 @@ func (s *FileStore) Marks(_ context.Context, user, addon, resource string) ([]Ma
 		}
 	}
 	return out, nil
+}
+
+func (s *FileStore) AllMarks(context.Context) ([]Mark, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.st.Marks), nil
 }
 
 func (s *FileStore) MarkByToken(_ context.Context, token string) (Mark, bool, error) {

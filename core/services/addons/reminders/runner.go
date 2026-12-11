@@ -70,6 +70,13 @@ type Host interface {
 	Reminds(ctx context.Context, addon string) (bool, error)
 }
 
+// PassHost is a Host that can answer for one pass: what ForPass returns may
+// remember what it read, and is dropped at the end of the pass.
+type PassHost interface {
+	Host
+	ForPass() Host
+}
+
 // Inbox is the inbox of the host. A notice is read before a quiet rewrite, so
 // that it is written only when it changes.
 type Inbox interface {
@@ -78,8 +85,9 @@ type Inbox interface {
 }
 
 // Runner sends the reminders that are due. One process of a deployment runs
-// it. It keeps the count of the test messages (see TestFor) and the sends that
-// have not returned (see send), and nothing else.
+// it. It keeps the count of the test messages (see TestFor), the sends that
+// have not returned (see send) and the time of its last sweep (see Pass), and
+// nothing else.
 type Runner struct {
 	Store Store
 	Host  Host
@@ -94,12 +102,15 @@ type Runner struct {
 	mu     sync.Mutex
 	tested map[string][]time.Time // by person
 	stuck  map[string]int         // sends past their bound, by binding
+	swept  time.Time
 }
 
 const (
 	defaultTick        = 30 * time.Second
 	defaultSendTimeout = 15 * time.Second
 	tokenLength        = 20
+	// sweepEvery is the time between two looks at every resource.
+	sweepEvery = 10 * time.Minute
 )
 
 var errNoAnswer = errors.New("the connection did not answer in time")
@@ -178,71 +189,185 @@ func (r *Runner) now() time.Time {
 	return time.Now()
 }
 
-// Pass removes what belongs to nothing any more, sends what is due for every
-// saved setting, then drops the things that are past keeping. A person who
-// fails does not stop the others.
-func (r *Runner) Pass(ctx context.Context) error {
-	// What could not be removed now must not stop the reminders of others.
-	if err := r.cleanup(ctx); err != nil && ctx.Err() == nil {
-		xlog.Warn("add-on reminders: old records not removed", "error", err)
+// pass is what one pass read once and uses for all.
+type pass struct {
+	host     Host
+	settings []Setting
+	marks    map[personKey][]Mark
+	things   map[ResourceRef][]Thing // see resourceThings
+}
+
+type personKey struct{ user, addon, resource string }
+
+func (r *Runner) newPass(ctx context.Context) (*pass, error) {
+	p := &pass{host: r.Host, marks: map[personKey][]Mark{}, things: map[ResourceRef][]Thing{}}
+	if h, ok := r.Host.(PassHost); ok {
+		p.host = h.ForPass()
 	}
-	settings, err := r.Store.Settings(ctx)
+	// Settings first: a person who saves in between has no mark yet.
+	var err error
+	if p.settings, err = r.Store.Settings(ctx); err != nil {
+		return nil, err
+	}
+	marks, err := r.Store.AllMarks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range marks {
+		k := personKey{m.User, m.Addon, m.Resource}
+		p.marks[k] = append(p.marks[k], m)
+	}
+	return p, nil
+}
+
+// resourceThings reads the things of a resource once in a pass. They may be
+// old by the time they are used, so they only tell whether there is anything to
+// do; the caller must not change the list.
+func (r *Runner) resourceThings(ctx context.Context, p *pass, ref ResourceRef) ([]Thing, error) {
+	if things, ok := p.things[ref]; ok {
+		return things, nil
+	}
+	things, err := r.Store.Things(ctx, ref.Addon, ref.Resource)
+	if err != nil {
+		return nil, err
+	}
+	p.things[ref] = things
+	return things, nil
+}
+
+// Pass removes what belongs to nothing any more and sends what is due for every
+// saved setting. Its cost follows the settings and marks. A resource that has
+// only things is looked at by a sweep, every sweepEvery, which also drops the
+// things that are past keeping. A person who fails does not stop the others.
+func (r *Runner) Pass(ctx context.Context) error {
+	p, err := r.newPass(ctx)
 	if err != nil {
 		return err
 	}
-	for _, s := range settings {
+	now := r.now()
+	r.mu.Lock()
+	sweep := r.swept.IsZero() || now.Sub(r.swept).Abs() >= sweepEvery
+	r.mu.Unlock()
+	// A sweep looks at every resource that has a record.
+	var all []ResourceRef
+	var listErr error
+	if sweep {
+		all, listErr = r.Store.Resources(ctx)
+	}
+	// What could not be removed now must not stop the reminders of others.
+	removed, cleanupErr := r.cleanup(ctx, p, all)
+	cleanupErr = errors.Join(listErr, cleanupErr)
+	if cleanupErr != nil && ctx.Err() == nil {
+		xlog.Warn("add-on reminders: old records not removed", "error", cleanupErr)
+	}
+	for _, s := range p.settings {
+		if !s.Saved || removed[ResourceRef{s.Addon, s.Resource}] {
+			continue
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := r.person(ctx, s); err != nil {
+		if err := r.person(ctx, p, s); err != nil {
 			xlog.Warn("add-on reminders not handled", "addon", s.Addon, "resource", s.Resource, "error", err)
 		}
 	}
-	return r.expire(ctx)
+	if !sweep {
+		return nil
+	}
+	if err := r.expire(ctx, all); err != nil {
+		return err
+	}
+	// A sweep that could not finish is made again at the next pass.
+	if cleanupErr == nil {
+		r.mu.Lock()
+		r.swept = now
+		r.mu.Unlock()
+	}
+	return nil
 }
 
 // cleanup removes the records of resources that are gone and of add-ons that
-// no longer declare a reminder source, notices first.
-func (r *Runner) cleanup(ctx context.Context) error {
-	resources, err := r.Store.Resources(ctx)
-	if err != nil {
-		return err
+// no longer declare a reminder source, notices first, and returns the
+// resources it removed. It looks at those with a setting or a mark, and at
+// swept.
+func (r *Runner) cleanup(ctx context.Context, p *pass, swept []ResourceRef) (map[ResourceRef]bool, error) {
+	var resources []ResourceRef
+	seen := map[ResourceRef]bool{}
+	add := func(ref ResourceRef) {
+		if !seen[ref] {
+			seen[ref] = true
+			resources = append(resources, ref)
+		}
 	}
-	addons, err := r.Store.Addons(ctx)
-	if err != nil {
-		return err
+	settings := map[ResourceRef][]Setting{}
+	saved := map[personKey]bool{}
+	for _, s := range p.settings {
+		ref := ResourceRef{s.Addon, s.Resource}
+		add(ref)
+		settings[ref] = append(settings[ref], s)
+		if s.Saved {
+			saved[personKey{s.User, s.Addon, s.Resource}] = true
+		}
+	}
+	// stray marks a resource with marks of a person who has no saved setting.
+	stray := map[ResourceRef]bool{}
+	for k := range p.marks {
+		ref := ResourceRef{k.addon, k.resource}
+		add(ref)
+		stray[ref] = stray[ref] || !saved[k]
+	}
+	for _, ref := range swept {
+		add(ref)
 	}
 	var errs []error
 	silent := map[string]bool{}
-	for _, addon := range addons {
-		reminds, err := r.Host.Reminds(ctx, addon)
+	asked := map[string]bool{}
+	for _, ref := range resources {
+		if asked[ref.Addon] {
+			continue
+		}
+		asked[ref.Addon] = true
+		reminds, err := p.host.Reminds(ctx, ref.Addon)
 		if err != nil {
 			errs = append(errs, err)
 			continue
 		}
-		silent[addon] = !reminds
+		silent[ref.Addon] = !reminds
 	}
 	// An add-on keeps its records until every notice of it is withdrawn.
 	failed := map[string]bool{}
+	removed := map[ResourceRef]bool{}
 	for _, ref := range resources {
 		if !silent[ref.Addon] {
-			gone, err := r.Host.ResourceGone(ctx, ref.Addon, ref.Resource)
+			gone, err := p.host.ResourceGone(ctx, ref.Addon, ref.Resource)
 			if err != nil || !gone {
-				errs = append(errs, err, r.turnedOff(ctx, ref))
+				errs = append(errs, err)
+				// Strays are few: they are read again before they go.
+				if stray[ref] {
+					errs = append(errs, r.turnedOff(ctx, ref))
+					continue
+				}
+				for _, s := range settings[ref] {
+					if !s.Saved {
+						errs = append(errs, r.removeRow(ctx, s.User, testRow(s.Addon, s.Resource, s.User)))
+					}
+				}
 				continue
 			}
 		}
 		if err := r.forget(ctx, ref); err != nil {
 			errs = append(errs, err)
 			failed[ref.Addon] = true
+			continue
 		}
+		removed[ref] = true
 	}
 	for addon, drop := range silent {
 		if drop && !failed[addon] {
 			errs = append(errs, r.Store.DeleteAddon(ctx, addon))
 		}
 	}
-	return errors.Join(errs...)
+	return removed, errors.Join(errs...)
 }
 
 // forget withdraws every notice about a resource, whoever got it, and removes
@@ -311,11 +436,7 @@ func (r *Runner) turnedOff(ctx context.Context, ref ResourceRef) error {
 	return errors.Join(errs...)
 }
 
-func (r *Runner) expire(ctx context.Context) error {
-	resources, err := r.Store.Resources(ctx)
-	if err != nil {
-		return err
-	}
+func (r *Runner) expire(ctx context.Context, resources []ResourceRef) error {
 	now := r.now()
 	for _, ref := range resources {
 		things, err := r.Store.Things(ctx, ref.Addon, ref.Resource)
@@ -336,13 +457,22 @@ func (r *Runner) expire(ctx context.Context) error {
 	return nil
 }
 
-// things lists the things of a resource that are for this person.
-func (r *Runner) things(ctx context.Context, s Setting) ([]Thing, error) {
-	things, err := r.Store.Things(ctx, s.Addon, s.Resource)
-	if err != nil || r.Host.EveryoneIsOwner() {
-		return things, err
+// own keeps, of the things of a resource, those that are for this person. It
+// changes the list.
+func (r *Runner) own(s Setting, things []Thing) []Thing {
+	if r.Host.EveryoneIsOwner() {
+		return things
 	}
-	return slices.DeleteFunc(things, func(t Thing) bool { return !slices.Contains(t.Recipients, s.User) }), nil
+	return slices.DeleteFunc(things, func(t Thing) bool { return !slices.Contains(t.Recipients, s.User) })
+}
+
+// idle reports whether there is nothing to send, rewrite or prune.
+func (r *Runner) idle(s Setting, things []Thing, marks []Mark) bool {
+	if s.Summary || !postedSummary(marks).IsZero() || len(staleMarks(marks, things)) > 0 {
+		return false
+	}
+	sends, summary := Plan(r.now(), s, things, marks)
+	return len(sends) == 0 && summary == nil
 }
 
 // delivery is what the messages of one person for one resource need.
@@ -358,8 +488,8 @@ type delivery struct {
 }
 
 // delivery is false when the add-on has no record, so nothing can be sent.
-func (r *Runner) delivery(ctx context.Context, s Setting, things []Thing) (delivery, bool, error) {
-	facts, ok, err := r.Host.Facts(ctx, s.Addon)
+func (r *Runner) delivery(ctx context.Context, host Host, s Setting, things []Thing) (delivery, bool, error) {
+	facts, ok, err := host.Facts(ctx, s.Addon)
 	if err != nil || !ok {
 		return delivery{}, false, err
 	}
@@ -392,9 +522,9 @@ func (d delivery) link(route string) string {
 	return link
 }
 
-func (r *Runner) person(ctx context.Context, s Setting) error {
+func (r *Runner) person(ctx context.Context, p *pass, s Setting) error {
 	// Nothing of a thing is read for a person who may not see it.
-	access, err := r.Host.Access(ctx, s.User, s.Addon, s.Resource)
+	access, err := p.host.Access(ctx, s.User, s.Addon, s.Resource)
 	if err != nil {
 		return err
 	}
@@ -411,16 +541,27 @@ func (r *Runner) person(ctx context.Context, s Setting) error {
 	default:
 		return nil
 	}
-	things, err := r.things(ctx, s)
+	all, err := r.resourceThings(ctx, p, ResourceRef{s.Addon, s.Resource})
 	if err != nil {
 		return err
 	}
+	if r.idle(s, r.own(s, slices.Clone(all)), p.marks[personKey{s.User, s.Addon, s.Resource}]) {
+		return nil
+	}
+	// There is something to do, so it is decided on what is stored now.
+	things, err := r.Store.Things(ctx, s.Addon, s.Resource)
+	if err != nil {
+		return err
+	}
+	things = r.own(s, things)
 	marks, err := r.Store.Marks(ctx, s.User, s.Addon, s.Resource)
 	if err != nil {
 		return err
 	}
-	if err := r.prune(ctx, marks, things); err != nil {
-		return err
+	if stale := staleMarks(marks, things); len(stale) > 0 {
+		if err := r.Store.DeleteMarks(ctx, stale...); err != nil {
+			return err
+		}
 	}
 	sends, summary := Plan(r.now(), s, things, marks)
 	posted := postedSummary(marks)
@@ -431,7 +572,7 @@ func (r *Runner) person(ctx context.Context, s Setting) error {
 	if err != nil {
 		return err
 	}
-	d, ok, err := r.delivery(ctx, s, things)
+	d, ok, err := r.delivery(ctx, p.host, s, things)
 	if err != nil || !ok {
 		return err
 	}
@@ -479,11 +620,12 @@ func (r *Runner) person(ctx context.Context, s Setting) error {
 // resource is the ID of the marks that name no thing.
 func (d delivery) resource() ThingID { return ThingID{Addon: d.s.Addon, Resource: d.s.Resource} }
 
-// prune bounds the marks that no stored thing accounts for. It keeps the newest
+// staleMarks bounds the marks that no stored thing accounts for: it returns the
+// tokens of those that go. It keeps the newest
 // summary mark, which says what the summary notice lists, the marks of as many
 // grouped notices as an inbox keeps, and one mark for as many things that are
 // gone, to find their notices.
-func (r *Runner) prune(ctx context.Context, marks []Mark, things []Thing) error {
+func staleMarks(marks []Mark, things []Thing) []string {
 	stored := map[ThingID]bool{}
 	for _, t := range things {
 		stored[t.ThingID] = true
@@ -518,10 +660,7 @@ func (r *Runner) prune(ctx context.Context, marks []Mark, things []Thing) error 
 			stale = append(stale, m.Token)
 		}
 	}
-	if len(stale) == 0 {
-		return nil
-	}
-	return r.Store.DeleteMarks(ctx, stale...)
+	return stale
 }
 
 // claim adds the mark of this person. Only the caller that wins may deliver.
@@ -847,7 +986,7 @@ func (r *Runner) Test(ctx context.Context, s Setting) (inbox bool, chats int, er
 	if err != nil || consent.none() {
 		return false, 0, err
 	}
-	d, ok, err := r.delivery(ctx, s, nil)
+	d, ok, err := r.delivery(ctx, r.Host, s, nil)
 	if err != nil || !ok {
 		return false, 0, err
 	}

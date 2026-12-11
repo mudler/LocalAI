@@ -954,7 +954,8 @@ var _ = Describe("records that no longer belong to anything", func() {
 	It("removes a resource with things that nobody chose to be reminded of", func() {
 		w.put(note("b", at(20, 9, 0), func(t *reminders.Thing) { t.Resource = "r2" }))
 		w.host.gone["r2"] = true
-		w.pass(at(11, 9, 1))
+		// Only a sweep looks at a resource that has nothing but things.
+		w.pass(at(11, 9, 10))
 		Expect(w.store.Things(w.ctx, "notes", "r2")).To(BeEmpty())
 		Expect(w.store.Things(w.ctx, "notes", "r1")).To(HaveLen(1))
 	})

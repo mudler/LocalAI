@@ -190,6 +190,11 @@ func registerStoreContract(open func() (reminders.Store, func() reminders.Store)
 		list, err := s.ResourceMarks(ctx, "notes", "r1")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(list).To(HaveLen(2))
+		claim(mark("t3", id("other", "r3", "1"), "dan"))
+		all, err := s.AllMarks(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(all).To(ConsistOf(HaveField("Token", "t1"), HaveField("Token", "t2"), HaveField("Token", "t3")))
+		Expect(s.DeleteMarks(ctx, "t3")).To(Succeed())
 		settings, err := s.ResourceSettings(ctx, "notes", "r2")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(settings).To(HaveLen(1))
@@ -378,7 +383,7 @@ func registerStoreContract(open func() (reminders.Store, func() reminders.Store)
 		}
 	})
 
-	It("keeps one setting per person and resource, and lists the saved ones", func() {
+	It("keeps one setting per person and resource, and lists them all", func() {
 		_, ok, err := s.Setting(ctx, "u1", "notes", "r1")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ok).To(BeFalse())
@@ -396,11 +401,11 @@ func registerStoreContract(open func() (reminders.Store, func() reminders.Store)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ok).To(BeTrue())
 		Expect(dismissed.Dismissed).To(BeTrue())
-		Expect(s.Settings(ctx)).To(ConsistOf(HaveField("User", "u1")))
+		Expect(s.Settings(ctx)).To(ConsistOf(HaveField("User", "u1"), HaveField("User", "u2")))
 
 		want.LeadMinutes, want.AtTime, want.Summary = 0, false, false
 		saved(want)
-		Expect(s.Settings(ctx)).To(Equal([]reminders.Setting{want}))
+		Expect(s.Settings(ctx)).To(ConsistOf(Equal(want), HaveField("User", "u2")))
 	})
 
 	It("removes the person's marks of a resource with their setting", func() {
@@ -585,6 +590,8 @@ var _ = Describe("the SQLite store", func() {
 		_, err = s.Marks(ctx, "u1", "notes", "r1")
 		Expect(err).To(MatchError(reminders.ErrUnavailable))
 		_, _, err = s.MarkByToken(ctx, "t1")
+		Expect(err).To(MatchError(reminders.ErrUnavailable))
+		_, err = s.AllMarks(ctx)
 		Expect(err).To(MatchError(reminders.ErrUnavailable))
 		Expect(s.SetAgain(ctx, "t1", time.Now())).To(MatchError(reminders.ErrUnavailable))
 		Expect(s.SetTold(ctx, "t1", []string{"c1"}, time.Now())).To(MatchError(reminders.ErrUnavailable))

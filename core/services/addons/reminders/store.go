@@ -40,7 +40,7 @@ type Store interface {
 	PutSetting(ctx context.Context, s Setting) error
 	// Setting returns the setting of a person for a resource.
 	Setting(ctx context.Context, user, addon, resource string) (Setting, bool, error)
-	// Settings lists the saved settings.
+	// Settings lists every setting, saved or not.
 	Settings(ctx context.Context) ([]Setting, error)
 	// DeleteSetting removes a setting and the person's marks in that resource.
 	DeleteSetting(ctx context.Context, user, addon, resource string) error
@@ -49,6 +49,8 @@ type Store interface {
 	Claim(ctx context.Context, m Mark) (bool, error)
 	// Marks lists the marks of a person in a resource.
 	Marks(ctx context.Context, user, addon, resource string) ([]Mark, error)
+	// AllMarks lists every mark. The runner reads them once for a pass.
+	AllMarks(ctx context.Context) ([]Mark, error)
 	// MarkByToken returns one mark.
 	MarkByToken(ctx context.Context, token string) (Mark, bool, error)
 	// SetAgain sets when to remind once more. A mark that is gone stays gone.

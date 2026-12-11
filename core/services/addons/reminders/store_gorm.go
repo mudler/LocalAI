@@ -258,7 +258,7 @@ func (s *GormStore) Setting(ctx context.Context, user, addon, resource string) (
 
 func (s *GormStore) Settings(ctx context.Context) ([]Setting, error) {
 	var rows []SettingRow
-	if err := s.db.WithContext(ctx).Where("saved = ?", true).Find(&rows).Error; err != nil {
+	if err := s.db.WithContext(ctx).Find(&rows).Error; err != nil {
 		return nil, unavailable(err)
 	}
 	var out []Setting
@@ -286,6 +286,14 @@ func (s *GormStore) Claim(ctx context.Context, m Mark) (bool, error) {
 func (s *GormStore) Marks(ctx context.Context, user, addon, resource string) ([]Mark, error) {
 	var rows []MarkRow
 	if err := s.db.WithContext(ctx).Where(whereOwn, user, addon, resource).Find(&rows).Error; err != nil {
+		return nil, unavailable(err)
+	}
+	return marksOf(rows), nil
+}
+
+func (s *GormStore) AllMarks(ctx context.Context) ([]Mark, error) {
+	var rows []MarkRow
+	if err := s.db.WithContext(ctx).Find(&rows).Error; err != nil {
 		return nil, unavailable(err)
 	}
 	return marksOf(rows), nil

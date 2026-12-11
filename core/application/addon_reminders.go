@@ -85,7 +85,7 @@ func (a *Application) newAddonReminderRunner() *reminders.Runner {
 		xlog.Warn("The add-on reminders are not sent: their store is unavailable", "error", err)
 		return nil
 	}
-	return &reminders.Runner{Store: store, Host: addonReminderHost{a}, Inbox: a.notifier}
+	return &reminders.Runner{Store: store, Host: addonReminderHost{a: a}, Inbox: a.notifier}
 }
 
 // StartAddonReminders starts the runner. Call it once the notification center
@@ -127,7 +127,7 @@ func (a *Application) stopAddonReminders() {
 // AddonReminderConsent is where a person allows an add-on to remind them, as
 // the runner will read it.
 func (a *Application) AddonReminderConsent(ctx context.Context, user, addonID string) (reminders.Consent, error) {
-	return addonReminderHost{a}.Consent(ctx, user, addonID, reminders.PurposeReminders)
+	return addonReminderHost{a: a}.Consent(ctx, user, addonID, reminders.PurposeReminders)
 }
 
 // WithdrawAddonReminders removes the notices of a person about one resource.
@@ -178,8 +178,58 @@ type (
 var errNoAddonManager = errors.New("add-ons are off")
 
 // addonReminderHost answers the runner from the records of this server, read
-// again at each question: nothing a person lost is remembered.
-type addonReminderHost struct{ a *Application }
+// again at each question: nothing a person lost is remembered. The host of one
+// pass (see ForPass) asks once for the enabled add-ons and once for each person
+// and add-on whether they may use it, and is dropped with the pass.
+type addonReminderHost struct {
+	a    *Application
+	pass *reminderPass
+}
+
+// reminderPass is what one pass has read. Only the goroutine of the pass uses
+// it. A question that failed is asked again.
+type reminderPass struct {
+	apps   []apps.App
+	listed bool
+	mayUse map[[2]string]error // by person and add-on: nil or a refusal
+}
+
+var _ reminders.PassHost = addonReminderHost{}
+
+func (h addonReminderHost) ForPass() reminders.Host {
+	h.pass = &reminderPass{mayUse: map[[2]string]error{}}
+	return h
+}
+
+func (h addonReminderHost) enabledApps(ctx context.Context) ([]apps.App, error) {
+	if h.pass != nil && h.pass.listed {
+		return h.pass.apps, nil
+	}
+	m, err := h.addons()
+	if err != nil {
+		return nil, err
+	}
+	list, err := m.EnabledApps(ctx)
+	if err == nil && h.pass != nil {
+		h.pass.apps, h.pass.listed = list, true
+	}
+	return list, err
+}
+
+func (h addonReminderHost) mayUse(ctx context.Context, user, addonID string) error {
+	if h.pass == nil {
+		return h.a.addonOwnerMayUse(ctx, user, addonID)
+	}
+	key := [2]string{user, addonID}
+	if err, ok := h.pass.mayUse[key]; ok {
+		return err
+	}
+	err := h.a.addonOwnerMayUse(ctx, user, addonID)
+	if err == nil || errors.Is(err, connectors.ErrForbidden) {
+		h.pass.mayUse[key] = err
+	}
+	return err
+}
 
 func (h addonReminderHost) addons() (reminderAddons, error) {
 	if h.a.addonReminderAddons != nil {
@@ -199,7 +249,7 @@ func (h addonReminderHost) Access(ctx context.Context, user, addonID, resource s
 	case !ok || role == "":
 		return reminders.AccessGone, nil
 	}
-	switch err := h.a.addonOwnerMayUse(ctx, user, addonID); {
+	switch err := h.mayUse(ctx, user, addonID); {
 	case errors.Is(err, connectors.ErrForbidden):
 		return reminders.AccessWithheld, nil
 	case err != nil:
@@ -257,11 +307,7 @@ func (h addonReminderHost) Consent(ctx context.Context, user, addonID, purpose s
 }
 
 func (h addonReminderHost) Facts(ctx context.Context, addonID string) (hostops.AddonFacts, bool, error) {
-	m, err := h.addons()
-	if err != nil {
-		return hostops.AddonFacts{}, false, err
-	}
-	list, err := m.EnabledApps(ctx)
+	list, err := h.enabledApps(ctx)
 	if err != nil {
 		return hostops.AddonFacts{}, false, err
 	}

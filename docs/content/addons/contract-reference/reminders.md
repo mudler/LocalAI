@@ -76,7 +76,7 @@ report gives a later one, the notice stays in the inbox. The buttons of the
 reminder for the earlier time then answer that it is no longer there.
 
 A thing is removed 48 hours after its last occurrence ends, or 400 days after
-for a thing with `overdue`.
+for a thing with `overdue`. The host does this every 10 minutes.
 
 ## Who gets a reminder
 
@@ -101,7 +101,9 @@ back the notices where the access to the add-on or the resource is gone. While
 the add-on is disabled the host sends nothing and keeps the records. The host
 removes the records of a deleted resource, of an add-on that no longer declares
 a reminder source, of an uninstalled add-on, and a person's choices with their
-account.
+account. A deleted resource or a dropped reminder source is seen within 30
+seconds where a person has a setting or got a reminder, and within 10 minutes
+where there are only things.
 
 ### Accounts with local-owner ownership
 

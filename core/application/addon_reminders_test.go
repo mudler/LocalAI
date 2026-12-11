@@ -41,9 +41,11 @@ import (
 type reminderAddonsFake struct {
 	disabled map[string]bool
 	silent   map[string]bool // installed with no reminder source
+	listed   int             // reads of the enabled add-ons
 }
 
 func (f *reminderAddonsFake) EnabledApps(context.Context) ([]apps.App, error) {
+	f.listed++
 	var out []apps.App
 	for _, id := range []string{"notes", "other"} {
 		out = append(out, apps.App{ID: id, Title: "Notes", Enabled: !f.disabled[id]})
@@ -339,6 +341,21 @@ var _ = Describe("add-on reminders on the owner", func() {
 		pass(due)
 		Expect(rows("alice")).To(BeEmpty())
 		Expect(records().Things(ctx, "other", key.ResourceID)).To(BeEmpty())
+	})
+
+	It("reads the enabled add-ons once in a pass, and again in the next", func() {
+		note("a", "alice", "bob")
+		addons.listed = 0
+		pass(due)
+		Expect(rows("alice")).NotTo(BeEmpty())
+		Expect(rows("bob")).NotTo(BeEmpty())
+		Expect(addons.listed).To(Equal(1))
+		addons.disabled["notes"] = true
+		note("b", "alice")
+		before := len(rows("alice"))
+		pass(due.Add(time.Minute))
+		Expect(addons.listed).To(Equal(2))
+		Expect(rows("alice")).To(HaveLen(before))
 	})
 
 	It("removes the records of a deleted resource at the next pass", func() {
