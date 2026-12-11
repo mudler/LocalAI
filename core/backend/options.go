@@ -815,6 +815,15 @@ func gRPCPredictOpts(c config.ModelConfig, modelPath string) *pb.PredictOptions 
 		delete(blob, "reasoning_effort")
 		delete(metadata, "reasoning_effort")
 	}
+	// Translate the effort into the chat template's own vocabulary only now:
+	// enable_thinking above was derived from the requested level, so e.g.
+	// none->off still yields enable_thinking=false next to reasoning_effort=off.
+	if effort, ok := metadata["reasoning_effort"]; ok {
+		metadata["reasoning_effort"] = c.MapReasoningEffort(effort)
+	}
+	if effort, ok := blob["reasoning_effort"].(string); ok {
+		blob["reasoning_effort"] = c.MapReasoningEffort(effort)
+	}
 	if len(blob) > 0 {
 		b, err := json.Marshal(blob)
 		if err != nil {
