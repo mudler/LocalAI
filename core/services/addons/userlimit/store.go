@@ -46,7 +46,9 @@ type document struct {
 	Limits  map[string]entry `json:"limits"`
 }
 
-// Manager owns the limits of one process.
+// Manager owns the limits of one process. A stored limit applies from Open on,
+// before the add-on journal is known; the first Sync removes the stale ones.
+// So it fails closed: a limit is never lifted for lack of information.
 type Manager struct {
 	path string
 	// holds answers the key of the package of an add-on that may set the

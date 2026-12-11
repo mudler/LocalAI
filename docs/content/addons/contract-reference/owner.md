@@ -180,14 +180,19 @@ run several frontend replicas.
 
 ### Add-on state of the owner
 
-The owner holds the state that the registry credential, branding, setup and
-account limit operations write, in every topology. A frontend holds none of it. Where the files
+The owner holds the state that the registry credential, branding and setup
+operations write, in every topology. A frontend holds none of it. Where the files
 live depends on how the owner runs:
 
 | Owner | Credentials | Setup state | Branding layer | Account limit |
 |---|---|---|---|---|
 | A dedicated owner (`owner` role with its own add-on root) | `<add-on root>/instance/addon-credentials.yaml` | `<add-on root>/instance/addon-setup.json` | `<add-on root>/instance/branding/layer.json` | `<add-on root>/instance/addon-user-limit.json` |
 | Any other owner, including a combined process in distributed mode | `addon-credentials.yaml` in the data folder | `addon-setup.json` in the data folder | `branding/addon/layer.json` in the dynamic configuration folder | `addon-user-limit.json` in the data folder |
+
+The account limit (`users.limit.set`) is kept in the same place, but the process
+that runs the add-ons is the one that enforces it. In a deployment where
+separate frontend processes serve the sign-ups, the limit is not enforced on
+those frontends yet. Carrying the value from the owner to them is not built.
 
 A dedicated owner never falls back to the data or configuration folder, because
 they can be disks that are thrown away. Without an add-on root, it logs one

@@ -1345,8 +1345,12 @@ refused and there is no setup page.
 ### Account limit
 
 An add-on can set the most user accounts this server allows. New sign-ups are
-refused above it. Request the operations, which need an approval by an
-administrator.
+refused above it. Request the operations. They are privileged: the deployment
+grants them, or an administrator grants them for the package. A blanket
+approval never covers them.
+
+The limit is enforced by the process that runs the add-ons. Where separate
+frontend processes serve the sign-ups, the limit is not enforced on them yet.
 
 | Operation | Arguments | Result |
 |---|---|---|
@@ -1358,6 +1362,8 @@ Any other value of `max` is a `bad_request`. Each add-on holds its own value,
 bound to the package that set it. The limit in force is the lowest value that any
 add-on set. An add-on cannot read or change the value of another. The value is
 removed when the add-on is uninstalled or turned off, or when its grant is revoked.
+A stored value applies from the start of the server, before the add-on journal is
+read. The first add-on sync then removes the values that are stale.
 
 ### Events
 
