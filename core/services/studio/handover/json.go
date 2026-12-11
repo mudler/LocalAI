@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/pkg/atomicfile"
+	"github.com/mudler/xlog"
 )
 
 // jsonStore keeps the jobs in memory and, with a directory, in the file
@@ -46,6 +47,10 @@ func NewJSON(dir string) (Store, error) {
 	if err := json.Unmarshal(raw, &s.jobs); err != nil {
 		return nil, fmt.Errorf("handover: read %s: %w", s.path, err)
 	}
+	// A file that holds null leaves the map nil, and a write to it panics.
+	if s.jobs == nil {
+		s.jobs = map[string]json.RawMessage{}
+	}
 	return s, nil
 }
 
@@ -76,10 +81,13 @@ func (s *jsonStore) put(id string, raw json.RawMessage) error {
 // lock.
 func (s *jsonStore) list(keep func(Job) bool) ([]Job, error) {
 	out := []Job{}
-	for _, raw := range s.jobs {
+	for id, raw := range s.jobs {
 		j, err := decode(raw)
 		if err != nil {
-			return nil, err
+			// One record that cannot be read must not stop the server from
+			// running the others.
+			xlog.Warn("handover: skipping a job that cannot be read", "id", id)
+			continue
 		}
 		if keep(j) {
 			out = append(out, j)

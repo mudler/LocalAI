@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mudler/xlog"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -187,13 +188,16 @@ func list(q *gorm.DB) ([]Job, error) {
 	if err := q.Order("created, id").Find(&rows).Error; err != nil {
 		return nil, err
 	}
-	out := make([]Job, len(rows))
-	for i, r := range rows {
+	out := make([]Job, 0, len(rows))
+	for _, r := range rows {
 		j, err := r.job()
 		if err != nil {
-			return nil, err
+			// One record that cannot be read must not stop the server from
+			// running the others.
+			xlog.Warn("handover: skipping a job that cannot be read", "id", r.ID)
+			continue
 		}
-		out[i] = j
+		out = append(out, j)
 	}
 	return out, nil
 }

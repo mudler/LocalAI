@@ -1,6 +1,7 @@
 package handover_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -65,11 +66,60 @@ var _ = Describe("Handover stores", func() {
 			Expect(got).To(Equal(j))
 		})
 
+		It("starts empty from a file that holds null", func() {
+			ctx := GinkgoT().Context()
+			dir := GinkgoT().TempDir()
+			Expect(os.WriteFile(filepath.Join(dir, "handovers.json"), []byte("null"), 0o600)).To(Succeed())
+			s, err := handover.NewJSON(dir)
+			Expect(err).NotTo(HaveOccurred())
+			j := handover.Job{ID: "a", Owner: "u1", ParentChat: "p1", State: handover.StateRunning,
+				Created: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
+			Expect(s.Add(ctx, j, 4)).To(Succeed())
+			got, err := s.Get(ctx, "a")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got.ID).To(Equal("a"))
+		})
+
 		It("refuses a file it cannot read", func() {
 			dir := GinkgoT().TempDir()
 			Expect(os.WriteFile(filepath.Join(dir, "handovers.json"), []byte("{"), 0o600)).To(Succeed())
 			_, err := handover.NewJSON(dir)
 			Expect(err).To(HaveOccurred())
+		})
+	})
+
+	Describe("JSON on disk with a record that cannot be read", func() {
+		handovertest.RunUnreadableSuite(func(good handover.Job) handover.Store {
+			ctx := GinkgoT().Context()
+			dir := GinkgoT().TempDir()
+			s, err := handover.NewJSON(dir)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(s.Add(ctx, good, 4)).To(Succeed())
+			path := filepath.Join(dir, "handovers.json")
+			raw, err := os.ReadFile(path)
+			Expect(err).NotTo(HaveOccurred())
+			var all map[string]json.RawMessage
+			Expect(json.Unmarshal(raw, &all)).To(Succeed())
+			all["b"] = json.RawMessage(`"not a job"`)
+			raw, err = json.Marshal(all)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(os.WriteFile(path, raw, 0o600)).To(Succeed())
+			again, err := handover.NewJSON(dir)
+			Expect(err).NotTo(HaveOccurred())
+			return again
+		})
+	})
+
+	Describe("GORM on SQLite with a record that cannot be read", func() {
+		handovertest.RunUnreadableSuite(func(good handover.Job) handover.Store {
+			db := openSQLiteFile(filepath.Join(GinkgoT().TempDir(), "h.db"))
+			s, err := handover.NewGORM(db)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(s.Add(GinkgoT().Context(), good, 4)).To(Succeed())
+			bad := handovertest.BrokenJob()
+			Expect(db.Exec("INSERT INTO studio_handovers (id, owner, parent_chat, worker_chat, binding, chat, open, created, data, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+				bad.ID, bad.Owner, bad.ParentChat, bad.WorkerChat, bad.Route.Binding, bad.Route.Chat, true, bad.Created, "not json").Error).To(Succeed())
+			return s
 		})
 	})
 

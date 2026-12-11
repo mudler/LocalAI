@@ -332,3 +332,31 @@ func RunStoreSuite(newStore NewStore) {
 		}
 	})
 }
+
+// RunUnreadableSuite checks that a record the store cannot decode is skipped,
+// with the others still read, as a restart after a bad write must not stop the
+// server from running every other job. open returns a store that holds the job
+// given and one more open record that no Job can be read from.
+func RunUnreadableSuite(open func(good handover.Job) handover.Store) {
+	It("skips a record it cannot read in the lists, and reads the others", func() {
+		ctx := context.Background()
+		good := job("a", route, "AAAA")
+		s := open(good)
+		working, err := s.Working(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ids(working)).To(Equal([]string{"a"}))
+		byParent, err := s.ListParent(ctx, "u1", "parent")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ids(byParent)).To(Equal([]string{"a"}))
+		byRoute, err := s.ListRoute(ctx, "u1", route)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ids(byRoute)).To(Equal([]string{"a"}))
+	})
+}
+
+// BrokenJob is the job that RunUnreadableSuite stores unreadable: it has the
+// owner, the parent chat and the route of the good job.
+func BrokenJob() handover.Job {
+	j := job("b", route, "BBBB")
+	return j
+}
