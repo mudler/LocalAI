@@ -70,7 +70,7 @@ description. `patch` ignores all of it.
 | `0094-cuda-fa-q4-0-sparse-rows.patch` | Backport of ggml-org/llama.cpp#34075 (open): `ggml_get_to_fp16_rows_cuda` gets a q4_0 row converter, the contract of the q8_0 one of #33682 (in the pin). The sparse flash attention decode of the qwen4exp layers (the `n_kv_max` hint) then converts only the listed rows of a q4_0 K/V cache to f16 and takes the sparse MMA kernel, where it took the dense vec kernel that reads every cell. Test cases of the pull request left out. On GB10, Qwen3.8 Flash-Next IQ3_XXS with q4_0 K/V decoded 10% faster at a 32K context and 21% faster at 64K; short contexts did not change. The kernel is not bit-identical to the dense one: a long greedy answer can diverge after a few dozen tokens. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_FA_Q4_0_ROWS=0`, or the model option `localai_fa_q4_0_rows:false`, runs the upstream path. Drop it when the pin contains #34075. Rules below. |
 | `0093-spec-ngram-auto.patch` | N-gram drafting by default, with a self-off rule: with automatic drafting on (`spec_auto`), no draft model and no MTP, the server drafts from the text itself (ngram-simple, upstream limits). A drafter that reads only the token history runs in the decode thread (the hand-over to the queue worker cost 1% to 3% of a step where nothing was drafted). `ngram_gate.h` times decode steps by streams and batch size, charges each drafting slot its share of what a verify costs all streams, cuts drafts to the length that pays, stops a slot whose drafts do not pay (probes of 4 tokens, one slot per step, after 8 to 64 steps), and tests the whole mode against plain steps for each number of streams from two. Not added for a mixture-of-experts model, except one that streams its experts (a MoE cache) with a single slot. Same output: the target verifies every token. On by default; no effect with a draft model, MTP or `spec_mode:off`. `LLAMA_LOCALAI_NGRAM_AUTO=0`, or the model option `localai_ngram_auto:false`, restores upstream behaviour. Rules below. |
 | `0095-dflash2-attn-mix-tap.patch` | DFlash2 drafter for Qwen4-35B-A3B: the target layers it reads are tapped at the gated attention pre-mix (`attn_mix.cur`), the tensor the drafter was trained on, instead of the plain mean of the hyper-connection streams. Same layers, same extraction path; about 15 lines in `src/models/qwen4exp.cpp`. Ideas of ggml-org/llama.cpp#33695 and #33879 (both open), without their other parts. On Thor, code drafts of 7 were accepted at a mean length of 5.0 instead of 3.5, and 92 instead of 65 tokens per second. On by default; `LLAMA_LOCALAI_DFLASH_TAP=mean` taps the stream mean as upstream (no model option). Drop it when the pin contains #33695 or #33879. Rules below. |
-| `0096-cuda-lightning-indexer-small-tile.patch` | Backport of ggml-org/llama.cpp#33993 (open): for 2 to 7 tokens (a speculative verify window, several decoding sequences) the 4-head lightning indexer of the qwen4exp layers runs the tile kernel, which reads the keys once for several tokens. The prompt path does not change. On Thor, Qwen4-35B-A3B decoding 4 or 6 sequences at a 32K context was 2.6% to 4.8% faster, and 4 sequences at 100K 11% faster; with MTP, one stream, 0% to 1.6%. Runs by default on NVIDIA Thor only; `LLAMA_LOCALAI_LI_SMALL_TILE=0` or the model option `localai_li_small_tile:false` turns it off, `LLAMA_LOCALAI_LI_SMALL_TILE=1` or `localai_li_small_tile:true` turns it on for every GPU. Thor-measured, GB10 check pending. Drop it when the pin contains #33993. Rules below. |
+| `0096-cuda-lightning-indexer-small-tile.patch` | Backport of ggml-org/llama.cpp#33993 (open): for 2 to 7 tokens (a speculative verify window, several decoding sequences) the 4-head lightning indexer of the qwen4exp layers runs the tile kernel, which reads the keys once for several tokens. The prompt path does not change. On Thor, Qwen4-35B-A3B decoding 4 or 6 sequences at a 32K context was 2.6% to 4.8% faster, and 4 sequences at 100K 11% faster; with MTP, one stream, 0% to 1.6%. Runs by default on NVIDIA Thor only; `LLAMA_LOCALAI_LI_SMALL_TILE=0` or the model option `localai_li_small_tile:false` turns it off, `LLAMA_LOCALAI_LI_SMALL_TILE=1` or `localai_li_small_tile:true` turns it on for every GPU. On GB10 (forced on), 6 sequences decoded 5% faster at 32K and 34% faster at 100K, 4 sequences 18% faster at 100K; greedy output with MTP was not identical to upstream at two of three prompt lengths. Drop it when the pin contains #33993. Rules below. |
 
 ## Runtime switches
 
@@ -3141,7 +3141,8 @@ the only part that differs from the pull request. `localai-patch-report.cu`
 
 `LLAMA_LOCALAI_LI_SMALL_TILE`, set by the model option `localai_li_small_tile`.
 Unset = on for NVIDIA Thor only (compute capability 11.0, shared memory), `0` =
-the upstream kernels, `1` = on for every GPU. GB10 is not measured; discrete
+the upstream kernels, `1` = on for every GPU. GB10 is measured (below) and the
+default there is still off; discrete
 cards are not measured by LocalAI (the pull request reports the op 1.85 to 3.65
 times faster on a desktop NVIDIA card).
 
@@ -3189,6 +3190,48 @@ unset (+2.8%) and 105.31 with `1`; 6 sequences 115.94, 122.09 (+5.3%) and
   logprobs identical in all 6 runs (3 off, 3 on).
 - Four concurrent greedy requests without drafting did not repeat their own
   text from run to run with the patch off, so they show nothing either way.
+
+### Measurements (GB10, our runs)
+
+The series with 0096 at the pin, one binary, `LLAMA_LOCALAI_LI_SMALL_TILE=0`
+(off) against `1` (on), the same model and commands as on Thor, three
+alternated runs, median (min to max). `llama-batched-bench` decode in tokens
+per second over all sequences:
+
+| Context | Sequences | off | on | on/off |
+|---|---|---|---|---|
+| 8K | 1 | 61.45 (61.45 to 61.65) | 61.66 (61.28 to 61.93) | +0.3% |
+| 8K | 2 | 102.18 (102.03 to 102.46) | 102.33 (101.84 to 102.60) | +0.1% |
+| 8K | 4 | 158.43 (158.19 to 158.84) | 159.88 (158.39 to 159.94) | +0.9% |
+| 8K | 6 | 204.51 (204.09 to 204.57) | 205.41 (204.83 to 205.74) | +0.4% |
+| 32K | 1 | 59.09 (58.75 to 59.17) | 58.91 (58.77 to 59.14) | -0.3% |
+| 32K | 2 | 97.30 (97.22 to 97.50) | 97.37 (97.36 to 97.43) | +0.1% |
+| 32K | 4 | 149.71 (149.70 to 149.91) | 151.73 (151.28 to 151.73) | +1.3% |
+| 32K | 6 | 174.56 (174.30 to 175.07) | 183.96 (183.47 to 184.19) | +5.4% |
+| 100K | 1 | 53.95 (53.66 to 53.95) | 53.88 (53.79 to 54.05) | -0.1% |
+| 100K | 2 | 81.29 (80.56 to 81.61) | 83.01 (82.93 to 83.11) | +2.1% |
+| 100K | 4 | 101.43 (101.36 to 101.64) | 119.58 (119.49 to 119.65) | +17.9% |
+| 100K | 6 | 102.90 (102.53 to 103.01) | 137.87 (137.53 to 138.02) | +34.0% |
+
+Prompt processing was within 0.5% in every cell. The op alone (F32 keys, 65536
+keys): 2, 3, 4 and 6 tokens ran 1.9, 2.7, 3.7 and 4.8 times faster; one token
+did not change. Unset ran like `0`.
+
+`llama-server` with MTP, one stream, as on Thor: decode 83.04 to 83.07 tokens
+per second at 8K, 86.38 to 86.44 at 32K, 58.50 to 61.65 at 100K. The 100K cell
+is not a clean comparison: the two settings drafted differently (see below)
+and each had one slow run (49.84 off, 55.18 on).
+
+Exactness on GB10:
+
+- `test-backend-ops test -o LIGHTNING_INDEXER`: 328 of 328 with `0` and with `1`.
+- Greedy MTP: each setting repeated its own tokens and logprobs in 3 of 3 runs
+  at all three lengths. Off and on agree at 32K. They do not at 8K and 100K:
+  the first logprob difference is at token 140 and 57 (about 3e-6 and 1e-4),
+  the first different token at 230 and 222, and the drafted token counts
+  differ (210 and 213, 290 and 279). The tile kernel rounds the F32 keys to
+  half precision, as the pull request says, so a near tie can resolve the
+  other way. Thor gave identical output in the same test.
 
 ## Measured and not carried (small upstream pull requests, December 2026)
 
