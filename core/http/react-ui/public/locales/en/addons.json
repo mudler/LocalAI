@@ -1690,7 +1690,9 @@
       "open": "Open connections",
       "noneTitle": "You have no connections yet",
       "noneBody": "A connection is a messaging account you linked. The add-on can message you there.",
+      "noneBodyReminders": "A connection is a messaging account you linked. LocalAI can send your reminders there.",
       "notChosen": "None chosen: it cannot message you.",
+      "notChosenReminders": "None chosen: LocalAI sends no reminders to a connection.",
       "gone": "A connection that no longer exists",
       "remove": "Remove {{name}}"
     },
@@ -1808,16 +1810,19 @@
     "writes_one": "{{count}} changes things: {{names}}",
     "writes_other": "{{count}} change things: {{names}}",
     "messages": "Messages you",
+    "reminders": "LocalAI sends you reminders",
     "model": "Runs a model for you",
     "toolCalls": "Uses your ticked tools that only read, also when you are away",
     "conversations": "Writes in your chats",
     "conversationsNote": "Only where you used one of its tools",
     "inbox": "Sends you notifications",
+    "inboxReminders": "LocalAI sends reminders to your notifications",
     "inboxNote": "In your LocalAI notifications",
     "sees": "It sees the names of what you choose.",
     "seesTools": "It sees the names of what you choose and of the tools you tick.",
     "stop": "Stop everything",
-    "route": "{{purposes}} on {{name}}"
+    "route": "{{purposes}} on {{name}}",
+    "remindersOnly": "Chosen for reminders only. Save your setup again to let the add-on use it."
   },
   "picker": {
     "title": "Tools for {{name}}",
@@ -1864,9 +1869,11 @@
     "youNote": "What you allow it to do in your name.",
     "change": "Change your setup",
     "allowed": "Allowed",
+    "remindersOnly": "Reminders only",
     "runAgents": "Run your agents",
     "useAgents": "Use the tools of your agents",
     "message": "Message you",
+    "reminders": "LocalAI sends you reminders",
     "server": "On this server",
     "serverNote": "For administrators. A switch here applies at once, for everyone."
   },

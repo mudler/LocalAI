@@ -1690,7 +1690,9 @@
       "open": "Buka koneksi",
       "noneTitle": "Anda belum punya koneksi",
       "noneBody": "Koneksi adalah akun pesan yang Anda tautkan agar add-on bisa menulis kepada Anda di sana.",
+      "noneBodyReminders": "Koneksi adalah akun pesan yang Anda tautkan. LocalAI bisa mengirim pengingat Anda ke sana.",
       "notChosen": "Belum dipilih: ia tidak bisa mengirimi Anda pesan.",
+      "notChosenReminders": "Belum dipilih: LocalAI tidak mengirim pengingat ke koneksi mana pun.",
       "gone": "Koneksi yang sudah tidak ada",
       "remove": "Hapus {{name}}"
     },
@@ -1808,16 +1810,19 @@
     "writes_one": "{{count}} mengubah sesuatu: {{names}}",
     "writes_other": "{{count}} mengubah sesuatu: {{names}}",
     "messages": "Mengirimi Anda pesan",
+    "reminders": "LocalAI mengirimi Anda pengingat",
     "model": "Menjalankan model untuk Anda",
     "toolCalls": "Tanpa model, juga saat Anda tidak ada",
     "conversations": "Menulis di obrolan Anda",
     "conversationsNote": "Hanya di tempat Anda memakai alatnya",
     "inbox": "Mengirimi Anda notifikasi",
+    "inboxReminders": "LocalAI mengirim pengingat ke notifikasi Anda",
     "inboxNote": "Di notifikasi LocalAI Anda",
     "sees": "Ia melihat nama pilihan Anda.",
     "seesTools": "Ia melihat nama pilihan Anda dan alat yang Anda centang.",
     "stop": "Hentikan semua",
-    "route": "{{purposes}} di {{name}}"
+    "route": "{{purposes}} di {{name}}",
+    "remindersOnly": "Dipilih hanya untuk pengingat. Simpan lagi penyiapan Anda agar add-on boleh memakainya."
   },
   "picker": {
     "title": "Alat untuk {{name}}",
@@ -1864,9 +1869,11 @@
     "youNote": "Yang Anda izinkan atas nama Anda.",
     "change": "Ubah penyiapan",
     "allowed": "Diizinkan",
+    "remindersOnly": "Hanya pengingat",
     "runAgents": "Menjalankan agen Anda",
     "useAgents": "Memakai alat agen Anda",
     "message": "Mengirimi Anda pesan",
+    "reminders": "LocalAI mengirimi Anda pengingat",
     "server": "Di server ini",
     "serverNote": "Untuk administrator. Sakelar di sini langsung berlaku untuk semua."
   },

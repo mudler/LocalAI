@@ -1690,7 +1690,9 @@
       "open": "Apri le connessioni",
       "noneTitle": "Non hai ancora connessioni",
       "noneBody": "Una connessione è un account di messaggistica che hai collegato, così il componente aggiuntivo può scriverti lì.",
+      "noneBodyReminders": "Una connessione è un account di messaggistica che hai collegato. LocalAI può inviarti lì i promemoria.",
       "notChosen": "Nessuna scelta: non può scriverti.",
+      "notChosenReminders": "Nessuna scelta: LocalAI non invia promemoria a nessuna connessione.",
       "gone": "Una connessione che non esiste più",
       "remove": "Rimuovi {{name}}"
     },
@@ -1808,16 +1810,19 @@
     "writes_one": "{{count}} modifica qualcosa: {{names}}",
     "writes_other": "{{count}} modificano qualcosa: {{names}}",
     "messages": "Ti scrive",
+    "reminders": "LocalAI ti invia promemoria",
     "model": "Esegue un modello per te",
     "toolCalls": "Senza modello, anche quando non ci sei",
     "conversations": "Scrive nelle tue chat",
     "conversationsNote": "Solo dove hai usato un suo strumento",
     "inbox": "Ti invia notifiche",
+    "inboxReminders": "LocalAI invia promemoria nelle tue notifiche",
     "inboxNote": "Nelle tue notifiche di LocalAI",
     "sees": "Vede i nomi di ciò che scegli.",
     "seesTools": "Vede i nomi di ciò che scegli e degli strumenti che spunti.",
     "stop": "Ferma tutto",
-    "route": "{{purposes}} su {{name}}"
+    "route": "{{purposes}} su {{name}}",
+    "remindersOnly": "Scelto solo per i promemoria. Salva di nuovo la configurazione perché il componente aggiuntivo possa usarlo."
   },
   "picker": {
     "title": "Strumenti per {{name}}",
@@ -1864,9 +1869,11 @@
     "youNote": "Ciò che gli consenti di fare a tuo nome.",
     "change": "Modifica la configurazione",
     "allowed": "Consentito",
+    "remindersOnly": "Solo promemoria",
     "runAgents": "Eseguire i tuoi agenti",
     "useAgents": "Usare gli strumenti dei tuoi agenti",
     "message": "Scriverti",
+    "reminders": "LocalAI ti invia promemoria",
     "server": "Su questo server",
     "serverNote": "Per amministratori. Un interruttore qui vale subito, per tutti."
   },

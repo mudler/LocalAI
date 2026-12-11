@@ -197,8 +197,9 @@ operations only when the person saves the choice again while the add-on asks for
 them.
 
 The read of the delegation then has `remindersOnly: true`, and **Your setup**
-says that a save allows more than reminders. No Undo restores a choice for
-reminders only.
+says that a save allows more than reminders. Until then, the summary of what the
+add-on can do and **What it may do** show the choice as one for reminders, not as
+allowed to the add-on. No Undo restores a choice for reminders only.
 
 ## Routes for each person
 

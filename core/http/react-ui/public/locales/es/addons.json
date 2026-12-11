@@ -1690,7 +1690,9 @@
       "open": "Abrir conexiones",
       "noneTitle": "Todavía no tienes conexiones",
       "noneBody": "Una conexión es una cuenta de mensajería que has enlazado, para que el complemento pueda escribirte allí.",
+      "noneBodyReminders": "Una conexión es una cuenta de mensajería que has enlazado. LocalAI puede enviarte allí tus recordatorios.",
       "notChosen": "Ninguna elegida: no puede escribirte.",
+      "notChosenReminders": "Ninguna elegida: LocalAI no envía recordatorios a ninguna conexión.",
       "gone": "Una conexión que ya no existe",
       "remove": "Quitar {{name}}"
     },
@@ -1808,16 +1810,19 @@
     "writes_one": "{{count}} cambia cosas: {{names}}",
     "writes_other": "{{count}} cambian cosas: {{names}}",
     "messages": "Te escribe",
+    "reminders": "LocalAI te envía recordatorios",
     "model": "Ejecuta un modelo por ti",
     "toolCalls": "Sin modelo, también cuando no estás",
     "conversations": "Escribe en tus chats",
     "conversationsNote": "Solo donde usaste una de sus herramientas",
     "inbox": "Te envía notificaciones",
+    "inboxReminders": "LocalAI envía recordatorios a tus notificaciones",
     "inboxNote": "En tus notificaciones de LocalAI",
     "sees": "Ve los nombres de lo que eliges.",
     "seesTools": "Ve los nombres de lo que eliges y de las herramientas que marcas.",
     "stop": "Detener todo",
-    "route": "{{purposes}} en {{name}}"
+    "route": "{{purposes}} en {{name}}",
+    "remindersOnly": "Elegido solo para recordatorios. Vuelve a guardar tu configuración para que el complemento pueda usarlo."
   },
   "picker": {
     "title": "Herramientas de {{name}}",
@@ -1864,9 +1869,11 @@
     "youNote": "Lo que le permites hacer en tu nombre.",
     "change": "Cambiar tu configuración",
     "allowed": "Permitido",
+    "remindersOnly": "Solo recordatorios",
     "runAgents": "Ejecutar tus agentes",
     "useAgents": "Usar las herramientas de tus agentes",
     "message": "Escribirte",
+    "reminders": "LocalAI te envía recordatorios",
     "server": "En este servidor",
     "serverNote": "Para administradores. Un interruptor aquí se aplica al instante y a todos."
   },

@@ -6,7 +6,7 @@ import { hostGrantsApi } from '../../../utils/addonsClient'
 import { agentName, bindingName } from '../../../addons/delegationModel'
 import HostAccessCard from '../HostAccessCard'
 import { describeError, lockWords } from '../errors'
-import { bindingOf, list } from './words'
+import { bindingOf, list, reminderChoice } from './words'
 
 // "What it may do": what the person allowed it in their name, beside what the
 // server lets it do at all (for administrators). The person's own choices are
@@ -31,12 +31,14 @@ function ForYou({ app, setup, onSetup }) {
   if (status === 'error') return <LoadError title={t('setup.loadFailed')} error={setup.loadError} onRetry={setup.retry} />
   const kept = (view.delegatedAgents || []).filter(a => !a.agentGone)
   const agents = list(kept.map(a => agentName(view, a.agent)), i18n.language)
+  const connection = reminderChoice(view, asks.reminderConnection)
+  const inbox = reminderChoice(view, asks.reminderInbox)
   const rows = [
     asks.agent && { id: 'agents', title: t(asks.run ? 'permissions.runAgents' : 'permissions.useAgents'), text: agents, on: kept.length > 0 },
-    asks.connection && { id: 'binding', title: t('permissions.message'), text: bindingName(bindingOf(view, view.binding)), on: Boolean(view.binding) },
+    asks.connection && { id: 'binding', title: t(connection ? 'permissions.reminders' : 'permissions.message'), text: bindingName(bindingOf(view, view.binding)), on: Boolean(view.binding), resave: connection === 'resave' },
     asks.model && { id: 'model', title: t('delegation.model'), text: view.model, on: Boolean(view.model) },
     asks.conversations && { id: 'conversations', title: t('rail.conversations'), text: t('rail.conversationsNote'), on: view.conversations },
-    asks.inbox && { id: 'inbox', title: t('rail.inbox'), text: t('rail.inboxNote'), on: view.inbox },
+    asks.inbox && { id: 'inbox', title: t(inbox ? 'rail.inboxReminders' : 'rail.inbox'), text: t('rail.inboxNote'), on: view.inbox, resave: inbox === 'resave' },
     asks.toolCalls && { id: 'toolCalls', title: t('setup.toolCalls'), text: t('rail.toolCalls'), on: view.toolCalls, widens: true },
   ].filter(Boolean)
   return (
@@ -49,15 +51,20 @@ function ForYou({ app, setup, onSetup }) {
         <Button size="sm" icon="sliders" onClick={onSetup}>{t('permissions.change')}</Button>
       </header>
       <ul className="ao-rows">
-        {rows.map(r => (
-          <li key={r.id} className="ao-row" data-permission={r.id} data-on={r.on ? 'true' : 'false'}>
-            <span className="ao-row__text">
-              <span className="ao-row__name">{r.title}{r.widens && <Tag tone="warn" icon="shield">{t('setup.widens')}</Tag>}</span>
-              {r.on && r.text && <span className="ao-note">{r.text}</span>}
-            </span>
-            <StatusChip tone={r.on ? 'ok' : 'idle'} label={t(r.on ? 'permissions.allowed' : 'setup.off')} />
-          </li>
-        ))}
+        {rows.map(r => {
+          // A choice made for reminders only is not one for the add-on.
+          const resave = r.on && r.resave
+          return (
+            <li key={r.id} className="ao-row" data-permission={r.id} data-on={r.on && !resave ? 'true' : 'false'}>
+              <span className="ao-row__text">
+                <span className="ao-row__name">{r.title}{r.widens && <Tag tone="warn" icon="shield">{t('setup.widens')}</Tag>}</span>
+                {r.on && r.text && <span className="ao-note">{r.text}</span>}
+                {resave && <span className="ao-note ao-warn-text">{t('rail.remindersOnly')}</span>}
+              </span>
+              <StatusChip tone={resave ? 'warn' : r.on ? 'ok' : 'idle'} label={t(resave ? 'permissions.remindersOnly' : r.on ? 'permissions.allowed' : 'setup.off')} />
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

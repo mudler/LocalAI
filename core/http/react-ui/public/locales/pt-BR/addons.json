@@ -1690,7 +1690,9 @@
       "open": "Abrir conexões",
       "noneTitle": "Você ainda não tem conexões",
       "noneBody": "Uma conexão é uma conta de mensagens vinculada, para o complemento escrever para você por lá.",
+      "noneBodyReminders": "Uma conexão é uma conta de mensagens vinculada. O LocalAI pode enviar seus lembretes por lá.",
       "notChosen": "Nenhuma escolhida: ele não pode lhe escrever.",
+      "notChosenReminders": "Nenhuma escolhida: o LocalAI não envia lembretes a nenhuma conexão.",
       "gone": "Uma conexão que não existe mais",
       "remove": "Remover {{name}}"
     },
@@ -1808,16 +1810,19 @@
     "writes_one": "{{count}} altera coisas: {{names}}",
     "writes_other": "{{count}} alteram coisas: {{names}}",
     "messages": "Escreve para você",
+    "reminders": "O LocalAI envia lembretes para você",
     "model": "Executa um modelo para você",
     "toolCalls": "Sem modelo, mesmo quando você está ausente",
     "conversations": "Escreve nas suas conversas",
     "conversationsNote": "Só onde você usou uma ferramenta dele",
     "inbox": "Envia notificações para você",
+    "inboxReminders": "O LocalAI envia lembretes às suas notificações",
     "inboxNote": "Nas suas notificações do LocalAI",
     "sees": "Ele vê os nomes do que você escolhe.",
     "seesTools": "Ele vê os nomes do que você escolhe e das ferramentas que marca.",
     "stop": "Parar tudo",
-    "route": "{{purposes}} em {{name}}"
+    "route": "{{purposes}} em {{name}}",
+    "remindersOnly": "Escolhido apenas para lembretes. Salve sua configuração novamente para que o complemento possa usar."
   },
   "picker": {
     "title": "Ferramentas de {{name}}",
@@ -1864,9 +1869,11 @@
     "youNote": "O que você permite que ele faça em seu nome.",
     "change": "Alterar sua configuração",
     "allowed": "Permitido",
+    "remindersOnly": "Apenas lembretes",
     "runAgents": "Executar seus agentes",
     "useAgents": "Usar as ferramentas dos seus agentes",
     "message": "Escrever para você",
+    "reminders": "O LocalAI envia lembretes para você",
     "server": "Neste servidor",
     "serverNote": "Para administradores. Um interruptor aqui vale na hora, para todos."
   },

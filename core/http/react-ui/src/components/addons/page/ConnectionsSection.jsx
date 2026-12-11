@@ -50,11 +50,11 @@ export default function ConnectionsSection({ setup, inbox }) {
         <EmptyState
           variant="unavailable"
           title={t('setup.connection.noneTitle')}
-          body={t('setup.connection.noneBody')}
+          body={t(setup.asks.reminderConnection ? 'setup.connection.noneBodyReminders' : 'setup.connection.noneBody')}
           actions={<Button size="sm" icon="plus" to={NEW_CONNECTION}>{t('setup.connection.new')}</Button>}
         />
       )}
-      {bindings.length > 0 && chosen.length === 0 && <p className="ao-note">{t('setup.connection.notChosen')}</p>}
+      {bindings.length > 0 && chosen.length === 0 && <p className="ao-note">{t(setup.asks.reminderConnection ? 'setup.connection.notChosenReminders' : 'setup.connection.notChosen')}</p>}
       <ul className="ao-rows">
         {chosen.map(c => {
           const b = bindingOf(view, c.binding)

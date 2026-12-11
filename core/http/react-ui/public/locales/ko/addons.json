@@ -1690,7 +1690,9 @@
       "open": "연결 열기",
       "noneTitle": "아직 연결이 없습니다",
       "noneBody": "연결은 애드온이 메시지를 보낼 수 있도록 연동한 메신저 계정입니다.",
+      "noneBodyReminders": "연결은 연동한 메신저 계정입니다. LocalAI가 그곳으로 리마인더를 보낼 수 있습니다.",
       "notChosen": "선택하지 않음: 메시지를 보낼 수 없습니다.",
+      "notChosenReminders": "선택하지 않음: LocalAI가 어떤 연결로도 리마인더를 보내지 않습니다.",
       "gone": "더 이상 없는 연결",
       "remove": "{{name}} 제거"
     },
@@ -1808,16 +1810,19 @@
     "writes_one": "{{count}}개는 변경 작업: {{names}}",
     "writes_other": "{{count}}개는 변경 작업: {{names}}",
     "messages": "나에게 메시지 보내기",
+    "reminders": "LocalAI가 리마인더를 보냅니다",
     "model": "나를 위해 모델 실행",
     "toolCalls": "모델 없이, 자리를 비운 동안에도",
     "conversations": "내 채팅에 쓰기",
     "conversationsNote": "해당 도구를 사용한 대화에서만",
     "inbox": "나에게 알림 보내기",
+    "inboxReminders": "LocalAI가 알림으로 리마인더를 보냅니다",
     "inboxNote": "LocalAI 알림에서",
     "sees": "선택한 항목의 이름을 볼 수 있습니다.",
     "seesTools": "선택한 항목과 체크한 도구의 이름을 볼 수 있습니다.",
     "stop": "모두 중지",
-    "route": "{{name}}에서 {{purposes}}"
+    "route": "{{name}}에서 {{purposes}}",
+    "remindersOnly": "리마인더 용도로만 선택했습니다. 애드온이 사용할 수 있게 하려면 설정을 다시 저장하세요."
   },
   "picker": {
     "title": "{{name}}의 도구",
@@ -1864,9 +1869,11 @@
     "youNote": "내 이름으로 허용한 작업입니다.",
     "change": "설정 변경",
     "allowed": "허용됨",
+    "remindersOnly": "리마인더 전용",
     "runAgents": "내 에이전트 실행",
     "useAgents": "내 에이전트의 도구 사용",
     "message": "나에게 메시지 보내기",
+    "reminders": "LocalAI가 리마인더를 보냅니다",
     "server": "이 서버에서",
     "serverNote": "관리자용. 여기의 스위치는 모두에게 즉시 적용됩니다."
   },

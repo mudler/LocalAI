@@ -1690,7 +1690,9 @@
       "open": "Bağlantıları aç",
       "noneTitle": "Henüz bağlantınız yok",
       "noneBody": "Bağlantı, eklentinin size yazabilmesi için bağladığınız bir mesajlaşma hesabıdır.",
+      "noneBodyReminders": "Bağlantı, bağladığınız bir mesajlaşma hesabıdır. LocalAI hatırlatmalarınızı oraya gönderebilir.",
       "notChosen": "Seçilmedi: size mesaj gönderemez.",
+      "notChosenReminders": "Seçilmedi: LocalAI hiçbir bağlantıya hatırlatma göndermez.",
       "gone": "Artık var olmayan bir bağlantı",
       "remove": "{{name}} öğesini kaldır"
     },
@@ -1808,16 +1810,19 @@
     "writes_one": "{{count}} tanesi değişiklik yapar: {{names}}",
     "writes_other": "{{count}} tanesi değişiklik yapar: {{names}}",
     "messages": "Size mesaj gönderir",
+    "reminders": "LocalAI size hatırlatma gönderir",
     "model": "Sizin için model çalıştırır",
     "toolCalls": "Model olmadan, siz yokken de",
     "conversations": "Sohbetlerinize yazar",
     "conversationsNote": "Yalnızca araçlarından birini kullandığınız yerlerde",
     "inbox": "Size bildirim gönderir",
+    "inboxReminders": "LocalAI hatırlatmaları bildirimlerinize gönderir",
     "inboxNote": "LocalAI bildirimlerinizde",
     "sees": "Seçtiklerinizin adlarını görür.",
     "seesTools": "Seçtiklerinizin ve işaretlediğiniz araçların adlarını görür.",
     "stop": "Her şeyi durdur",
-    "route": "{{name}} üzerinde {{purposes}}"
+    "route": "{{name}} üzerinde {{purposes}}",
+    "remindersOnly": "Yalnızca hatırlatmalar için seçildi. Eklentinin kullanabilmesi için kurulumunuzu yeniden kaydedin."
   },
   "picker": {
     "title": "{{name}} için araçlar",
@@ -1864,9 +1869,11 @@
     "youNote": "Adınıza yapmasına izin verdikleriniz.",
     "change": "Kurulumu değiştir",
     "allowed": "İzinli",
+    "remindersOnly": "Yalnızca hatırlatmalar",
     "runAgents": "Ajanlarınızı çalıştırmak",
     "useAgents": "Ajanlarınızın araçlarını kullanmak",
     "message": "Size mesaj göndermek",
+    "reminders": "LocalAI size hatırlatma gönderir",
     "server": "Bu sunucuda",
     "serverNote": "Yöneticiler için. Buradaki anahtar hemen ve herkes için geçerlidir."
   },

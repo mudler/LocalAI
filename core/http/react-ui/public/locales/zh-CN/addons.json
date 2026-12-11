@@ -1690,7 +1690,9 @@
       "open": "打开连接",
       "noneTitle": "你还没有连接",
       "noneBody": "连接是你关联的即时通讯账号，附加组件可以通过它给你发消息。",
+      "noneBodyReminders": "连接是你关联的即时通讯账号。LocalAI 可以通过它向你发送提醒。",
       "notChosen": "未选择：它无法给你发消息。",
+      "notChosenReminders": "未选择：LocalAI 不会向任何连接发送提醒。",
       "gone": "已不存在的连接",
       "remove": "移除 {{name}}"
     },
@@ -1808,16 +1810,19 @@
     "writes_one": "{{count}} 个会更改内容：{{names}}",
     "writes_other": "{{count}} 个会更改内容：{{names}}",
     "messages": "给你发消息",
+    "reminders": "LocalAI 向你发送提醒",
     "model": "为你运行模型",
     "toolCalls": "无需模型，你离开时也可以",
     "conversations": "在你的聊天中写入",
     "conversationsNote": "仅限你用过其工具的会话",
     "inbox": "向你发送通知",
+    "inboxReminders": "LocalAI 将提醒发送到你的通知",
     "inboxNote": "在你的 LocalAI 通知中",
     "sees": "它能看到你所选内容的名称。",
     "seesTools": "它能看到你所选内容和已勾选工具的名称。",
     "stop": "全部停止",
-    "route": "{{name}} 上的{{purposes}}"
+    "route": "{{name}} 上的{{purposes}}",
+    "remindersOnly": "仅为提醒而选择。请再次保存你的设置，插件才能使用它。"
   },
   "picker": {
     "title": "{{name}} 的工具",
@@ -1864,9 +1869,11 @@
     "youNote": "你允许它以你的名义做的事。",
     "change": "更改你的设置",
     "allowed": "已允许",
+    "remindersOnly": "仅提醒",
     "runAgents": "运行你的代理",
     "useAgents": "使用你代理的工具",
     "message": "给你发消息",
+    "reminders": "LocalAI 向你发送提醒",
     "server": "在此服务器上",
     "serverNote": "供管理员使用。此处的开关立即对所有人生效。"
   },

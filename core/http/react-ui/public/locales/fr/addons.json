@@ -1695,7 +1695,9 @@
       "open": "Ouvrir les connexions",
       "noneTitle": "Vous n’avez pas encore de connexion",
       "noneBody": "Une connexion est un compte de messagerie que vous avez relié, pour que le module puisse vous y écrire.",
+      "noneBodyReminders": "Une connexion est un compte de messagerie que vous avez relié. LocalAI peut y envoyer vos rappels.",
       "notChosen": "Aucune choisie : il ne peut pas vous écrire.",
+      "notChosenReminders": "Aucune choisie : LocalAI n’envoie de rappels à aucune connexion.",
       "gone": "Une connexion qui n’existe plus",
       "remove": "Retirer {{name}}"
     },
@@ -1813,16 +1815,19 @@
     "writes_one": "{{count}} modifie des choses : {{names}}",
     "writes_other": "{{count}} modifient des choses : {{names}}",
     "messages": "Vous écrit",
+    "reminders": "LocalAI vous envoie des rappels",
     "model": "Exécute un modèle pour vous",
     "toolCalls": "Sans modèle, même en votre absence",
     "conversations": "Écrit dans vos discussions",
     "conversationsNote": "Seulement là où vous avez utilisé un de ses outils",
     "inbox": "Vous envoie des notifications",
+    "inboxReminders": "LocalAI envoie des rappels dans vos notifications",
     "inboxNote": "Dans vos notifications LocalAI",
     "sees": "Il voit les noms de ce que vous choisissez.",
     "seesTools": "Il voit les noms de ce que vous choisissez et des outils que vous cochez.",
     "stop": "Tout arrêter",
-    "route": "{{purposes}} sur {{name}}"
+    "route": "{{purposes}} sur {{name}}",
+    "remindersOnly": "Choisi pour les rappels uniquement. Enregistrez à nouveau votre configuration pour que le module puisse l’utiliser."
   },
   "picker": {
     "title": "Outils de {{name}}",
@@ -1869,9 +1874,11 @@
     "youNote": "Ce que vous l’autorisez à faire en votre nom.",
     "change": "Modifier votre configuration",
     "allowed": "Autorisé",
+    "remindersOnly": "Rappels uniquement",
     "runAgents": "Exécuter vos agents",
     "useAgents": "Utiliser les outils de vos agents",
     "message": "Vous écrire",
+    "reminders": "LocalAI vous envoie des rappels",
     "server": "Sur ce serveur",
     "serverNote": "Pour les administrateurs. Un interrupteur ici s’applique aussitôt, pour tous."
   },

@@ -44,6 +44,13 @@ export const toolTitle = (read, name, app) => {
   return tool ? toolFacts(tool, { addonId: app.id }).title : name
 }
 
+// How to word the connections or the inbox. `only` says that the add-on has no
+// use of its own for them (asks.reminderConnection, asks.reminderInbox): 'only',
+// LocalAI sends reminders there. Else 'resave' when the view says that the
+// choice was made for reminders only: the add-on gets nothing until the person
+// saves again. Else '', the add-on's own.
+export const reminderChoice = (view, only) => (only ? 'only' : view?.remindersOnly ? 'resave' : '')
+
 // What an add-on may do for the person now, as stored: one line each.
 export function allowedLines({ view, choices, asks }, app, t, language) {
   if (!view?.delegation) return []
@@ -66,16 +73,21 @@ export function allowedLines({ view, choices, asks }, app, t, language) {
   const connections = storedConnections(view)
   if (connections.length) {
     const nameOf = (c) => bindingName(bindingOf(view, c.binding)) || t('setup.connection.gone')
+    const reminds = reminderChoice(view, asks.reminderConnection)
+    const where = view.purposes?.length
+      ? connections.map(c => t('rail.route', { purposes: connectionWords(view, c, t, language), name: nameOf(c) })).join('; ')
+      : nameOf(connections[0])
     out.push({
-      id: 'binding', icon: 'send', title: t('rail.messages'),
-      text: view.purposes?.length
-        ? connections.map(c => t('rail.route', { purposes: connectionWords(view, c, t, language), name: nameOf(c) })).join('; ')
-        : nameOf(connections[0]),
+      id: 'binding', icon: 'send', title: t(reminds ? 'rail.reminders' : 'rail.messages'),
+      text: reminds === 'resave' ? `${where}. ${t('rail.remindersOnly')}` : where,
     })
   }
   if (view.model) out.push({ id: 'model', icon: 'cpu', title: t('rail.model'), text: view.model })
   if (view.toolCalls) out.push({ id: 'toolCalls', icon: 'book', title: t('setup.toolCalls'), text: t('rail.toolCalls') })
   if (view.conversations) out.push({ id: 'conversations', icon: 'chat', title: t('rail.conversations'), text: t('rail.conversationsNote') })
-  if (view.inbox) out.push({ id: 'inbox', icon: 'inbox', title: t('rail.inbox'), text: t('rail.inboxNote') })
+  if (view.inbox) {
+    const reminds = reminderChoice(view, asks.reminderInbox)
+    out.push({ id: 'inbox', icon: 'inbox', title: t(reminds ? 'rail.inboxReminders' : 'rail.inbox'), text: t(reminds === 'resave' ? 'rail.remindersOnly' : 'rail.inboxNote') })
+  }
   return out
 }

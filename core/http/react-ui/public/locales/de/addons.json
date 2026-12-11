@@ -1690,7 +1690,9 @@
       "open": "Verbindungen öffnen",
       "noneTitle": "Du hast noch keine Verbindungen",
       "noneBody": "Eine Verbindung ist ein verknüpftes Messaging-Konto, über das dir das Add-on schreiben kann.",
+      "noneBodyReminders": "Eine Verbindung ist ein verknüpftes Messaging-Konto. LocalAI kann dir deine Erinnerungen dorthin senden.",
       "notChosen": "Keine gewählt: Es kann dir nicht schreiben.",
+      "notChosenReminders": "Keine gewählt: LocalAI sendet keine Erinnerungen an eine Verbindung.",
       "gone": "Eine Verbindung, die es nicht mehr gibt",
       "remove": "{{name}} entfernen"
     },
@@ -1808,16 +1810,19 @@
     "writes_one": "{{count}} ändert etwas: {{names}}",
     "writes_other": "{{count}} ändern etwas: {{names}}",
     "messages": "Schreibt dir",
+    "reminders": "LocalAI sendet dir Erinnerungen",
     "model": "Führt ein Modell für dich aus",
     "toolCalls": "Ohne Modell, auch wenn du weg bist",
     "conversations": "Schreibt in deine Chats",
     "conversationsNote": "Nur wo du eines seiner Werkzeuge genutzt hast",
     "inbox": "Sendet dir Benachrichtigungen",
+    "inboxReminders": "LocalAI sendet Erinnerungen an deine Benachrichtigungen",
     "inboxNote": "In deinen LocalAI-Benachrichtigungen",
     "sees": "Es sieht die Namen deiner Auswahl.",
     "seesTools": "Es sieht die Namen deiner Auswahl und der angekreuzten Werkzeuge.",
     "stop": "Alles stoppen",
-    "route": "{{purposes}} über {{name}}"
+    "route": "{{purposes}} über {{name}}",
+    "remindersOnly": "Nur für Erinnerungen gewählt. Speichere deine Einrichtung erneut, damit das Add-on es nutzen darf."
   },
   "picker": {
     "title": "Werkzeuge für {{name}}",
@@ -1864,9 +1869,11 @@
     "youNote": "Was du ihm in deinem Namen erlaubst.",
     "change": "Einrichtung ändern",
     "allowed": "Erlaubt",
+    "remindersOnly": "Nur Erinnerungen",
     "runAgents": "Deine Agenten ausführen",
     "useAgents": "Werkzeuge deiner Agenten nutzen",
     "message": "Dir schreiben",
+    "reminders": "LocalAI sendet dir Erinnerungen",
     "server": "Auf diesem Server",
     "serverNote": "Für Administratoren. Ein Schalter hier gilt sofort und für alle."
   },
