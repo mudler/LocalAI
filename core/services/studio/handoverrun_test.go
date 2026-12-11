@@ -318,6 +318,13 @@ var _ = Describe("handover jobs that the server drives", func() {
 		Entry("the sender is taken off the allowlist", "sender", func(r *handoverRig, _ handover.Job) {
 			change(r, func(b *connectors.Binding) { b.Allow = []string{"22"} })
 		}),
+		Entry("the owner takes the mark \"this is me\" off the sender", "sender", func(r *handoverRig, _ handover.Job) {
+			_, err := r.conns.SetPairedMe(ctx, alice, r.binding.ID, "11", false)
+			Expect(err).NotTo(HaveOccurred())
+		}),
+		Entry("the pairing of the sender is removed", "sender", func(r *handoverRig, _ handover.Job) {
+			change(r, func(b *connectors.Binding) { b.Paired = nil })
+		}),
 		Entry("the chat that started it is gone", "parent_deleted", func(_ *handoverRig, j handover.Job) {
 			Expect(sh.chats.DeleteChat(ctx, alice, j.ParentChat)).To(Succeed())
 		}),

@@ -246,6 +246,10 @@ func (h *Handovers) bindingOf(ctx context.Context, j handover.Job) (connectors.B
 		return b, handoverStoppedBinding, nil
 	case !letsIn(b, j.Sender.ID, j.Sender.Username, j.Route.Chat, j.Sender.Direct):
 		return b, handoverStoppedSender, nil
+	case !b.IsMe(j.Sender.ID, h.o.Clock()):
+		// A job starts only for an account the owner marked as their own, so
+		// it ends when the mark or the pairing does.
+		return b, handoverStoppedSender, nil
 	}
 	return b, "", nil
 }
