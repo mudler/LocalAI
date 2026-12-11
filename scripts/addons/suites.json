@@ -1120,7 +1120,8 @@
           "refuses an envelope with a bad limit",
           "allows by mode, and a nil limit allows everything",
           "carries the limit in a context",
-          "refuses a notify resourceId that is not an id"
+          "refuses a notify resourceId that is not an id",
+          "is level 32, and the host has it"
         ]
       },
       {
@@ -2891,7 +2892,10 @@
           "refuses a move without the person's confirmation, tab, matching preview or previous package",
           "is refused while the host access is locked",
           "restores the limit of the frontend's call in the owner call, and none when there was none",
-          "drops a limit that a caller sent"
+          "drops a limit that a caller sent",
+          "is covered by the signature: it cannot be widened, added or removed in transit",
+          "is refused when it is not valid, even if it is signed",
+          "keeps a limit to nothing as a limit when it goes through the wire"
         ]
       },
       {
@@ -4982,7 +4986,10 @@
           "refuses a move without the person's confirmation, tab, matching preview or previous package",
           "is refused while the host access is locked",
           "drops a limit that a caller sent",
-          "restores the limit of the frontend's call in the owner call, and none when there was none"
+          "restores the limit of the frontend's call in the owner call, and none when there was none",
+          "is covered by the signature: it cannot be widened, added or removed in transit",
+          "is refused when it is not valid, even if it is signed",
+          "keeps a limit to nothing as a limit when it goes through the wire"
         ]
       },
       {
@@ -8812,7 +8819,9 @@
       "is denied to an add-on that did not ask for the operation",
       "is unavailable without a registry",
       "derives the ID from the person, the add-on and the key alone",
-      "is among the operations the host knows and describes"
+      "is among the operations the host knows and describes",
+      "shows no limit, and does not ask, for an add-on below level 33",
+      "is an error when the host cannot say the limit of an add-on of level 33"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
