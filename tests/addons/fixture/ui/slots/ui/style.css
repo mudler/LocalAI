@@ -8,3 +8,10 @@
 body { background: red !important; }
 .fx-chip { color: rgb(1, 2, 3); font-weight: 700; }
 .fx-card { border: 2px solid rgb(4, 5, 6); padding: 4px; }
+/* The example Home widget, in the theme of the host. */
+.fx-widget { display: flex; flex-direction: column; gap: var(--dk-space-2, 8px); font-size: var(--dk-text-13); color: var(--dk-text); }
+.fx-widget p, .fx-widget ul { margin: 0; }
+.fx-widget ul { padding-left: 18px; }
+.fx-muted { color: var(--dk-muted); }
+.fx-widget-actions { display: flex; flex-wrap: wrap; gap: var(--dk-space-2, 8px); }
+.fx-button { font: inherit; padding: 4px 10px; cursor: pointer; color: var(--dk-text); background: var(--dk-inset); border: 1px solid var(--dk-edge); border-radius: var(--dk-radius-1); }

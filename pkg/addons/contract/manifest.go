@@ -188,7 +188,9 @@ func (r VersionRange) isHostAPI() bool {
 // Level 30: capabilities.events[].recipients, detail and overdue (reminder
 // sources) and the {dot.path} placeholders of a link, see
 // RemindersFeatureLevel.
-const HostFeatureLevel uint64 = 30
+// Level 31: capabilities.ui.widgets (components a person may add to Home), see
+// WidgetsFeatureLevel.
+const HostFeatureLevel uint64 = 31
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22
@@ -233,6 +235,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if u := m.Capabilities.UI; u != nil && u.Widgets != nil {
+		return WidgetsFeatureLevel
+	}
 	if slices.ContainsFunc(m.Capabilities.Events, func(d EventDeclaration) bool { return d.usesReminders() || d.usesLinkPaths() }) {
 		return RemindersFeatureLevel
 	}
@@ -603,6 +608,9 @@ type UI struct {
 	// the approval card or the result of one of the addon's own tools.
 	Slots     []SlotContribution `json:"slots,omitempty"`
 	Renderers []Renderer         `json:"renderers,omitempty"`
+	// Widgets are components a person may add to Home (see widgets.go).
+	// Feature level 31.
+	Widgets []Widget `json:"widgets,omitempty"`
 	// Controls are host controls the add-on asks the host to draw for it, by
 	// ID from HostControls (see hostcontrols.go). The host draws them with its
 	// own components and settings, and only those EntitledControls admits.
@@ -888,6 +896,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 			}
 		}
 		if e := validateContributions(u, c.Tools); e != nil {
+			return e
+		}
+		if e := validateWidgets(u.Widgets); e != nil {
 			return e
 		}
 		if e := validateControls(u.Controls); e != nil {

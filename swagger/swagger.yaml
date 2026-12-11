@@ -1659,6 +1659,61 @@ definitions:
         items:
           $ref: '#/definitions/apps.SlotView'
         type: array
+      widgets:
+        description: |-
+          Widgets are the components a person may add to Home. The list declares
+          them only; Home draws one when the person's own layout names it.
+        items:
+          $ref: '#/definitions/apps.WidgetView'
+        type: array
+    type: object
+  apps.WidgetView:
+    properties:
+      component:
+        description: Component is the export of the add-on module that draws the content.
+        example: OverviewWidget
+        type: string
+      defaultSize:
+        enum:
+        - s
+        - m
+        - l
+        example: l
+        type: string
+      description:
+        example: What is new.
+        type: string
+      descriptions:
+        additionalProperties:
+          type: string
+        type: object
+      id:
+        description: ID is the manifest identifier, which home.json names.
+        example: overview
+        type: string
+      sizes:
+        description: Sizes are the offered sizes of the Home grid; DefaultSize is
+          one of them.
+        example:
+        - m
+        - l
+        items:
+          enum:
+          - s
+          - m
+          - l
+          type: string
+        type: array
+      title:
+        description: |-
+          Title and Description are the default-language text; Titles and
+          Descriptions carry every language when the manifest localizes it.
+        example: Overview
+        type: string
+      titles:
+        additionalProperties:
+          type: string
+        type: object
     type: object
   auth.AddonAllowlist:
     properties:

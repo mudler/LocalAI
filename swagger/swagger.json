@@ -30322,6 +30322,74 @@
                     "items": {
                         "$ref": "#/definitions/apps.SlotView"
                     }
+                },
+                "widgets": {
+                    "description": "Widgets are the components a person may add to Home. The list declares\nthem only; Home draws one when the person's own layout names it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apps.WidgetView"
+                    }
+                }
+            }
+        },
+        "apps.WidgetView": {
+            "type": "object",
+            "properties": {
+                "component": {
+                    "description": "Component is the export of the add-on module that draws the content.",
+                    "type": "string",
+                    "example": "OverviewWidget"
+                },
+                "defaultSize": {
+                    "type": "string",
+                    "enum": [
+                        "s",
+                        "m",
+                        "l"
+                    ],
+                    "example": "l"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "What is new."
+                },
+                "descriptions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "description": "ID is the manifest identifier, which home.json names.",
+                    "type": "string",
+                    "example": "overview"
+                },
+                "sizes": {
+                    "description": "Sizes are the offered sizes of the Home grid; DefaultSize is one of them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "s",
+                            "m",
+                            "l"
+                        ]
+                    },
+                    "example": [
+                        "m",
+                        "l"
+                    ]
+                },
+                "title": {
+                    "description": "Title and Description are the default-language text; Titles and\nDescriptions carry every language when the manifest localizes it.",
+                    "type": "string",
+                    "example": "Overview"
+                },
+                "titles": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 }
             }
         },

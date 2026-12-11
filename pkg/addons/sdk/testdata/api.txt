@@ -593,6 +593,7 @@ contract: field UI.Navigation []string "json:\"navigation,omitempty\""
 contract: field UI.ChatActions []contract.ChatAction "json:\"chatActions,omitempty\""
 contract: field UI.Slots []contract.SlotContribution "json:\"slots,omitempty\""
 contract: field UI.Renderers []contract.Renderer "json:\"renderers,omitempty\""
+contract: field UI.Widgets []contract.Widget "json:\"widgets,omitempty\""
 contract: field UI.Controls []string "json:\"controls,omitempty\""
 contract: field UI.MainPage string "json:\"mainPage,omitempty\""
 contract: field UI.Setup string "json:\"setup,omitempty\""
@@ -774,6 +775,14 @@ contract: field Translation.ModelSearch *contract.ModelSearchText "json:\"modelS
 contract: type VersionRange struct
 contract: field VersionRange.Min uint64 "json:\"min\""
 contract: field VersionRange.Max uint64 "json:\"max\""
+contract: type Widget struct
+contract: field Widget.ID string "json:\"id\""
+contract: field Widget.Component string "json:\"component\""
+contract: field Widget.Title *contract.Localized "json:\"title\""
+contract: field Widget.Description *contract.Localized "json:\"description\""
+contract: field Widget.Sizes []string "json:\"sizes\""
+contract: field Widget.DefaultSize string "json:\"defaultSize\""
+contract: method (*Widget) UnmarshalJSON(b []byte) error
 contract: type ChatTarget struct
 contract: field ChatTarget.Tool string "json:\"tool,omitempty\""
 contract: field ChatTarget.Component string "json:\"component,omitempty\""

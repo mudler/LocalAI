@@ -87,6 +87,11 @@ FLAG_UPSCALE FLAG_MOTION FLAG_FORECAST
 
 Every path lies under `Memory/`, ends in `.md` and holds no parent segment. An agent path holds `{agent}` once, a channel path holds `{channel}` once and a project path holds `{project}` once; the host fills them from the chat, never from the model. `cap` lowers the 2 KiB index cap; it cannot raise it. The add-on declares and the host reads: the add-on gains no access to the files.
 
+## Home widgets
+
+At feature level 31 (`widgets.go`) `capabilities.ui.widgets` lists at most 4 tiles a person may add to Home: `{id, component, title, description, sizes, defaultSize}`. `id` matches `^[a-z0-9][a-z0-9-]{0,39}$` and is unique in the add-on, `component` follows the component name rule of the slots, `title` and `description` are required localized texts, `sizes` is a non-empty subset of `s`, `m`, `l` without repeats and holds `defaultSize`. The module returns the component in `createAddon(sdk).components`; it gets the prop `size`.
+See [the add-on guide](../../../docs/content/addons/contract-reference/apps-and-pages.md#home-widgets-feature-level-31).
+
 ## Reminder sources
 
 At feature level 30 (`reminders.go`) an entry of `capabilities.events[]` may set `recipients` (a path to a list of user IDs), `detail` (a path to a second line) and `overdue`. `recipients` needs an `anchor`, the lifecycle `created` or `updated` and `capabilities.resources`; the other two need `recipients`. Such an add-on may declare `delegation.notifyPurposes` without `connector.notify`.
