@@ -1433,6 +1433,9 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 		if hasGrant {
 			doneExpect = s.access.expect(conv, msg.Sender.ID, grant)
 		}
+		// The release is deferred so that no path, a panic included, leaves
+		// the expectation behind. It is safe to call twice.
+		defer doneExpect()
 		if msg.Sender != nil {
 			pend, err = s.d.Store.AddPendingFrom(ctx, p, conv, waiting, msg.Sender)
 		} else {

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -64,4 +65,19 @@ func (s *Service) ServeStartForTest(ctx context.Context, user, chat, text, sende
 		Grant:  &workerctl.ChatGrant{Binding: "b", Senders: g.Senders, Caps: g.Caps, Paired: g.Paired},
 	})
 	return rep.Started, rep.Waiting, rep.Error
+}
+
+// CarriedForTest is the grant that a turn taking the waiting message p of a
+// chat would hold, and whether the message comes from a connector.
+func (s *Service) CarriedForTest(chat string, p store.Pending) (HeldGrantView, bool) {
+	g, ok := s.access.carried(chat, false, nil, nil, []store.Pending{p})
+	return HeldGrantView{Senders: g.Senders, Caps: g.Caps, Paired: g.Paired}, ok
+}
+
+// WaitingGrantsForTest counts the grants this process keeps for the waiting
+// messages of a chat.
+func (s *Service) WaitingGrantsForTest(chat string) int {
+	s.access.mu.Lock()
+	defer s.access.mu.Unlock()
+	return len(s.access.waiting[chat])
 }

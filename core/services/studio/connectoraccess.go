@@ -666,9 +666,14 @@ func (a *accessState) expect(chat, sender string, g turnGrant) func() {
 	}
 	a.expected[chat] = append(a.expected[chat], e)
 	a.mu.Unlock()
+	released := false
 	return func() {
 		a.mu.Lock()
 		defer a.mu.Unlock()
+		if released {
+			return
+		}
+		released = true
 		for i, x := range a.expected[chat] {
 			if x.at == e.at && x.sender == e.sender {
 				a.expected[chat] = slices.Delete(a.expected[chat], i, i+1)
@@ -733,7 +738,11 @@ func (a *accessState) carried(chat string, own bool, ownGrant *turnGrant, ownSen
 			g = &h
 		} else if t.Sender != nil {
 			// The message is taken before its grant has its ID: use what is
-			// expected for the sender, all of it when there are several.
+			// expected for the sender, all of it when there are several. The
+			// match is by sender, so an earlier message of the same sender
+			// that has no stored grant borrows the grant of that sender's
+			// newer message. Both are the same sender's, so no other sender's
+			// rights are involved.
 			for _, e := range a.expected[chat] {
 				if e.sender != t.Sender.ID {
 					continue
