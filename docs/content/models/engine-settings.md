@@ -510,6 +510,7 @@ settings the profile changed, with **Undo**.
 | Less preparation work between words | `localai_graph_arenas` | `LLAMA_LOCALAI_GRAPH_ARENAS` | on | Every backend | Decode and speculative verify steps keep the graph of each batch shape instead of rebuilding it whenever the number of streams or drafted tokens changes. Backport of an open llama.cpp pull request. With a draft model, decode 5% to 8% faster on GB10 with Qwen3-8B; plain and MTP decode unchanged or faster. |
 | Faster replies from small models on Jetson Thor | `localai_split_gate` | `LLAMA_LOCALAI_SPLIT_GATE` | auto | NVIDIA CUDA and AMD ROCm (not RDNA) | Decode of models with short rows (small models): the mat-vec kernel reads the gate weights in a loop of their own. Backport of an open llama.cpp pull request, with identical results. Auto runs it only on Jetson Thor, where Qwen2.5 1.5B and 3B decoded 3% to 4% faster. On runs it on every GPU that has this kernel: on GB10 it changed nothing, and its author reports 11% to 21% on an RTX 3060, which LocalAI did not measure. Off runs the upstream code. |
 | Faster replies from more small models on Jetson Thor | `localai_small_k_inclusive` | `LLAMA_LOCALAI_SMALL_K_INCLUSIVE` | auto | NVIDIA CUDA and AMD ROCm (not RDNA) | Decode of models whose rows are exactly at the short-row limit (2048 values for Q4_K, for example): they also take the short-row mat-vec kernel. From an earlier revision of an open llama.cpp pull request, with identical results. Auto runs it only on Jetson Thor, where Qwen2.5-3B Q4_K_M decoded 18% faster and OLMoE 7% faster, or 22% and 18% together with the gate weight loop. On runs it on every GPU that has this kernel: on GB10 it was 1% to 3% slower. Off runs the upstream code. |
+| Faster decoding of mixture-of-experts models on Jetson Thor | `localai_mmvq_geom` | `LLAMA_LOCALAI_MMVQ_GEOM` | auto | NVIDIA CUDA | Launch geometry of the mat-vec kernel for single-token decode matmuls of mixture-of-experts models with Q5_K, Q6_K and Q8_0 weights: a block of 1 or 2 warps on 4 rows instead of 4 warps on one row, for one token of an expert matmul and for 1 to 3 columns of the other matmuls. Auto runs it only on Jetson Thor, where decode of a 35B-A3B model with 3B active parameters was 5% to 8% faster, a window of 2 or 3 tokens 7% to 9% faster in llama-bench, and decode with MTP up to 1% faster. It has not been measured on GB10. On runs it on every NVIDIA GPU. Off (0) runs the upstream geometry. The sum of a row is added in another order, so plain decode can differ from the upstream result in the last bits; MTP output was identical. |
 | Quicker prompt reading for Q6_K models on AMD | `localai_rdna35_q6k_mmq` | `LLAMA_LOCALAI_RDNA35_Q6K_MMQ` | on | AMD ROCm, RDNA3.5 | Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. Prompt processing 8.7% to 10.1% faster for a Q6_K 8B model on Strix Halo. |
 | Quicker prompt reading for more models on AMD | `localai_rdna35_fa_wmma_nogqa` | `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA` | on | AMD ROCm, RDNA3.5 | Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. Prompt processing 2% to 6% faster for OLMoE on Strix Halo. |
 | Faster mixture-of-experts models on Apple | `localai_metal_moe_fewrow` | `LLAMA_LOCALAI_METAL_MOE_FEWROW` | on | Apple Metal | MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences. |
@@ -550,6 +551,14 @@ there. The llama.cpp pull request they come from reports gains on discrete
 NVIDIA cards, which LocalAI has not measured. **On** runs the patch on every
 GPU of the hardware column; **Off** runs the upstream code everywhere.
 
+**Faster decoding of mixture-of-experts models on Jetson Thor** is **Auto** as well: it runs only on a Jetson Thor. It changes the
+launch geometry of the mat-vec kernel for single-token decode matmuls of
+mixture-of-experts models with Q5_K, Q6_K and Q8_0 weights. A row is summed in
+another order, so plain decode can differ from upstream in the last bits of a
+result (MTP output was identical). It has not been measured on a GB10. **On**
+runs it on every NVIDIA GPU; **Off** (`localai_mmvq_geom:false` or
+`LLAMA_LOCALAI_MMVQ_GEOM=0`) runs the upstream geometry.
+
 In YAML, the options of the **Upstream llama.cpp** profile:
 
 ```yaml
@@ -564,6 +573,7 @@ options:
   - localai_graph_arenas:false
   - localai_split_gate:false
   - localai_small_k_inclusive:false
+  - localai_mmvq_geom:false
   - localai_rdna35_q6k_mmq:false
   - localai_rdna35_fa_wmma_nogqa:false
   - localai_metal_moe_fewrow:false
