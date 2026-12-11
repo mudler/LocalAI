@@ -11,7 +11,7 @@ import { initialTicks, normalizePreview } from './hostGrantsState'
 export const SLOW_AFTER_MS = 3000
 
 export function useHostPreview(entry, { enabled = true, api = hostGrantsApi } = {}) {
-  const key = entry ? `${entry.sourceId}/${entry.id}/${entry.version}` : ''
+  const key = entry ? `${entry.sourceId}/${entry.id}/${entry.version}${entry.move ? '/move' : ''}` : ''
   const [state, setState] = useState({ key: '', status: 'loading', preview: null, error: null, ticked: [] })
   const [attempt, setAttempt] = useState(0)
   const [slowKey, setSlowKey] = useState('')
@@ -19,7 +19,7 @@ export function useHostPreview(entry, { enabled = true, api = hostGrantsApi } = 
     if (!enabled || !entry) return undefined
     const ctl = new AbortController()
     const timer = setTimeout(() => setSlowKey(`${key}#${attempt}`), SLOW_AFTER_MS)
-    api.preview({ sourceId: entry.sourceId, addonId: entry.id, version: entry.version }, ctl.signal)
+    api.preview({ sourceId: entry.sourceId, addonId: entry.id, version: entry.version, move: entry.move }, ctl.signal)
       .then(raw => {
         const preview = normalizePreview(raw)
         setState({ key, status: 'ready', preview, error: null, ticked: initialTicks(preview) })

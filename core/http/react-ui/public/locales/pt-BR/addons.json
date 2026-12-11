@@ -2111,5 +2111,33 @@
     "removeBody_one": "Ele é desativado e removido deste servidor. Os dados dele são mantidos, então instalá-lo de novo os recupera. Nada é apagado.",
     "removeBody_other": "Eles são desativados e removidos deste servidor. Os dados deles são mantidos, então instalar um de novo os recupera. Nada é apagado.",
     "removeConfirm": "Remover {{count}}"
+  },
+  "move": {
+    "noticeTitle": "{{library}} também oferece este complemento",
+    "noticeBody": "Esta cópia veio de um arquivo enviado. Você pode movê-la, com os dados, para {{library}} e receber de lá as próximas versões.",
+    "action": "Mover para esta biblioteca",
+    "actionNamed": "Mover {{name}} para {{library}}",
+    "title": "Mover {{name}} para esta biblioteca",
+    "from": "Agora vem de",
+    "to": "Vai para",
+    "fromValue": "{{origin}}, versão {{version}}",
+    "toValue": "{{library}}, versão {{version}}",
+    "signer": "Assinado por",
+    "warning": "O publicador de {{library}} recebe todos os dados que {{name}} guarda. Mova somente se você confia nesse publicador.",
+    "keeps": "Primeiro é feito um backup. Escolhas, conexões, permissões e avisos permanecem. Se o novo pacote não iniciar, a versão atual volta a rodar.",
+    "oneWay": "Os dados não podem voltar para um arquivo enviado.",
+    "confirm": "Dar ao publicador de {{library}} todos os dados de {{name}}",
+    "confirmAction": "Mover",
+    "running": "Movendo. É feito um backup e depois o novo pacote inicia.",
+    "failed": "A mudança não terminou. A versão que você tinha continua instalada, com os dados.",
+    "reviewAgain": "Revisar novamente",
+    "done": "{{name}} agora vem de {{library}}.",
+    "errors": {
+      "source": "Somente os dados de um complemento instalado de um arquivo sem assinatura podem ir para uma biblioteca. Nada foi alterado.",
+      "target": "Os dados só podem ir para um pacote assinado de uma biblioteca deste servidor. Nada foi alterado.",
+      "addon": "O pacote da biblioteca é outro complemento. Nada foi alterado.",
+      "older": "A biblioteca oferece uma versão mais antiga que a que gravou os dados. Nada foi alterado.",
+      "publisher": "Outro publicador assinou uma versão anterior deste complemento, então os dados não podem ser movidos. Nada foi alterado."
+    }
   }
 }

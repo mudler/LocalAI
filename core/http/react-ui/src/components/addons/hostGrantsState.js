@@ -103,6 +103,8 @@ export function normalizePreview(payload) {
     // An unsigned package that asks for control: its approval needs a tick of its own.
     librarySources: Array.isArray(p.librarySources) ? p.librarySources : [],
     acknowledgeUnsignedRequired: p.acknowledgeUnsignedRequired === true,
+    // The preview of a move of uploaded data to a library, only.
+    ...(p.move && typeof p.move.previousReceipt === 'string' ? { move: p.move, installed: p.installed === true } : {}),
     blockedRequired,
     canInstall: p.canInstall !== false && blockedRequired.length === 0,
   }

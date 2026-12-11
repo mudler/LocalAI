@@ -2127,5 +2127,33 @@
     "removeBody_one": "Il est désactivé et retiré de ce serveur. Ses données sont conservées : le réinstaller les retrouve. Rien n’est effacé.",
     "removeBody_other": "Ils sont désactivés et retirés de ce serveur. Leurs données sont conservées : en réinstaller un les retrouve. Rien n’est effacé.",
     "removeConfirm": "Supprimer {{count}}"
+  },
+  "move": {
+    "noticeTitle": "{{library}} propose aussi ce module",
+    "noticeBody": "Cette copie vient d’un fichier téléversé. Vous pouvez la déplacer, avec ses données, vers {{library}} et recevoir les versions suivantes depuis cette bibliothèque.",
+    "action": "Déplacer vers cette bibliothèque",
+    "actionNamed": "Déplacer {{name}} vers {{library}}",
+    "title": "Déplacer {{name}} vers cette bibliothèque",
+    "from": "Provient de",
+    "to": "Déplacé vers",
+    "fromValue": "{{origin}}, version {{version}}",
+    "toValue": "{{library}}, version {{version}}",
+    "signer": "Signé par",
+    "warning": "L’éditeur de {{library}} reçoit toutes les données que {{name}} conserve. Ne le déplacez que si vous faites confiance à cet éditeur.",
+    "keeps": "Une sauvegarde est faite d’abord. Les choix, connexions, autorisations et avis sont conservés. Si le nouveau paquet ne démarre pas, la version actuelle repart.",
+    "oneWay": "Les données ne peuvent pas revenir à un fichier téléversé.",
+    "confirm": "Donner à l’éditeur de {{library}} toutes les données de {{name}}",
+    "confirmAction": "Déplacer",
+    "running": "Déplacement en cours. Une sauvegarde est faite, puis le nouveau paquet démarre.",
+    "failed": "Le déplacement n’a pas abouti. La version que vous aviez reste installée, avec ses données.",
+    "reviewAgain": "Vérifier à nouveau",
+    "done": "{{name}} provient maintenant de {{library}}.",
+    "errors": {
+      "source": "Seules les données d’un module installé depuis un fichier non signé peuvent être déplacées vers une bibliothèque. Rien n’a changé.",
+      "target": "Les données ne peuvent être déplacées que vers un paquet signé d’une bibliothèque de ce serveur. Rien n’a changé.",
+      "addon": "Le paquet de la bibliothèque est un autre module. Rien n’a changé.",
+      "older": "La bibliothèque propose une version plus ancienne que celle qui a écrit les données. Rien n’a changé.",
+      "publisher": "Un autre éditeur a signé une version antérieure de ce module, ses données ne peuvent donc pas être déplacées. Rien n’a changé."
+    }
   }
 }

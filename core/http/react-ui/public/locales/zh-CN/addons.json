@@ -2111,5 +2111,33 @@
     "removeBody_one": "它们会被关闭并从此服务器移除。数据会保留，重新安装即可恢复。不会删除任何内容。",
     "removeBody_other": "它们会被关闭并从此服务器移除。数据会保留，重新安装即可恢复。不会删除任何内容。",
     "removeConfirm": "移除 {{count}} 个"
+  },
+  "move": {
+    "noticeTitle": "{{library}} 也提供此插件",
+    "noticeBody": "此副本来自上传的文件。可以将它连同数据迁移到 {{library}}，以后从那里获取新版本。",
+    "action": "迁移到此库",
+    "actionNamed": "将 {{name}} 迁移到 {{library}}",
+    "title": "将 {{name}} 迁移到此库",
+    "from": "当前来源",
+    "to": "迁移到",
+    "fromValue": "{{origin}}，版本 {{version}}",
+    "toValue": "{{library}}，版本 {{version}}",
+    "signer": "签名者",
+    "warning": "{{library}} 的发布者将获得 {{name}} 保存的全部数据。仅当您信任该发布者时才迁移。",
+    "keeps": "会先创建备份。选择、连接、权限和通知保持不变。如果新软件包无法启动，当前版本会重新运行。",
+    "oneWay": "数据无法迁回上传的文件。",
+    "confirm": "将 {{name}} 的全部数据交给 {{library}} 的发布者",
+    "confirmAction": "迁移",
+    "running": "正在迁移。先创建备份，然后启动新软件包。",
+    "failed": "迁移未完成。原有版本及其数据仍保持安装。",
+    "reviewAgain": "重新检查",
+    "done": "{{name}} 现在来自 {{library}}。",
+    "errors": {
+      "source": "只有通过未签名文件安装的插件，其数据才能迁移到库。未做任何更改。",
+      "target": "数据只能迁移到此服务器上某个库的已签名软件包。未做任何更改。",
+      "addon": "库中的软件包是另一个插件。未做任何更改。",
+      "older": "库提供的版本比写入数据的版本旧。未做任何更改。",
+      "publisher": "此插件的早期版本由另一个发布者签名，因此其数据无法迁移。未做任何更改。"
+    }
   }
 }

@@ -2111,5 +2111,33 @@
     "removeBody_one": "Add-on dinonaktifkan dan dihapus dari server ini. Datanya tetap disimpan, jadi memasangnya lagi akan memakainya kembali. Tidak ada yang dihapus.",
     "removeBody_other": "Add-on dinonaktifkan dan dihapus dari server ini. Datanya tetap disimpan, jadi memasangnya lagi akan memakainya kembali. Tidak ada yang dihapus.",
     "removeConfirm": "Hapus {{count}}"
+  },
+  "move": {
+    "noticeTitle": "{{library}} juga menawarkan add-on ini",
+    "noticeBody": "Salinan ini berasal dari berkas yang diunggah. Anda dapat memindahkannya beserta datanya ke {{library}} dan mendapatkan versi berikutnya dari sana.",
+    "action": "Pindahkan ke pustaka ini",
+    "actionNamed": "Pindahkan {{name}} ke {{library}}",
+    "title": "Pindahkan {{name}} ke pustaka ini",
+    "from": "Sekarang dari",
+    "to": "Dipindahkan ke",
+    "fromValue": "{{origin}}, versi {{version}}",
+    "toValue": "{{library}}, versi {{version}}",
+    "signer": "Ditandatangani oleh",
+    "warning": "Penerbit {{library}} mendapatkan semua data yang disimpan {{name}}. Pindahkan hanya jika Anda memercayai penerbit itu.",
+    "keeps": "Cadangan dibuat lebih dulu. Pilihan, koneksi, izin, dan pemberitahuan tetap ada. Jika paket baru tidak dapat dimulai, versi saat ini berjalan lagi.",
+    "oneWay": "Data tidak dapat dipindahkan kembali ke berkas yang diunggah.",
+    "confirm": "Berikan semua data {{name}} kepada penerbit {{library}}",
+    "confirmAction": "Pindahkan",
+    "running": "Sedang memindahkan. Cadangan dibuat, lalu paket baru dimulai.",
+    "failed": "Pemindahan tidak selesai. Versi yang Anda miliki tetap terpasang beserta datanya.",
+    "reviewAgain": "Tinjau lagi",
+    "done": "{{name}} sekarang berasal dari {{library}}.",
+    "errors": {
+      "source": "Hanya data add-on yang dipasang dari berkas tanpa tanda tangan yang dapat dipindahkan ke pustaka. Tidak ada yang diubah.",
+      "target": "Data hanya dapat dipindahkan ke paket bertanda tangan dari pustaka di server ini. Tidak ada yang diubah.",
+      "addon": "Paket pustaka adalah add-on lain. Tidak ada yang diubah.",
+      "older": "Pustaka menawarkan versi yang lebih lama daripada versi yang menulis data. Tidak ada yang diubah.",
+      "publisher": "Penerbit lain menandatangani versi sebelumnya dari add-on ini, sehingga datanya tidak dapat dipindahkan. Tidak ada yang diubah."
+    }
   }
 }

@@ -13,6 +13,8 @@ const BASE = '/api/addons/host-grants'
 const TYPES = new Set([
   'not_human_surface', 'locked_by_deployment', 'blocked_by_policy',
   'revision_conflict', 'approval_stale', 'approval_required', 'unsigned_not_acknowledged', 'operation_unavailable',
+  // Why uploaded data cannot move to a library.
+  'move_source_not_upload', 'move_target_unverified', 'move_other_addon', 'move_version_older', 'move_other_publisher', 'incompatible_data_format',
 ])
 
 export function classifyHostGrants(status, body) {
@@ -36,13 +38,14 @@ export function createHostGrantsApi(addonsApi) {
   const id = encodeURIComponent
   return {
     overview(signal) { return call('', { signal }) },
-    preview({ sourceId, addonId, version }, signal) {
-      return call('/preview', { method: 'POST', body: { sourceId, addonId, version }, signal })
+    preview({ sourceId, addonId, version, move }, signal) {
+      return call('/preview', { method: 'POST', body: { sourceId, addonId, version, ...(move ? { move: true } : {}) }, signal })
     },
     // The install or upgrade with the approval. The answer is the lifecycle
     // operation status; the caller follows it as it follows any lifecycle.
     install(body, signal) {
-      return write('/install', 'POST', body, confirmValue(body.addonId, body.approve && body.approve.digest), signal)
+      // A move also names the package the data comes from.
+      return write('/install', 'POST', body, confirmValue(body.addonId, body.approve && body.approve.digest, body.move && body.move.previousReceipt), signal)
     },
     // The installs of the background queue. Each item carries the approval of
     // its own preview; the answer has one entry per item, a job or a refusal.

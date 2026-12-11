@@ -2111,5 +2111,33 @@
     "removeBody_one": "It turns off and is removed from this server. Its data is kept, so installing it again picks it up. Nothing is deleted.",
     "removeBody_other": "They turn off and are removed from this server. Their data is kept, so installing one again picks it up. Nothing is deleted.",
     "removeConfirm": "Remove {{count}}"
+  },
+  "move": {
+    "noticeTitle": "{{library}} also offers this add-on",
+    "noticeBody": "This copy came from an uploaded file. You can move it, with its data, to {{library}} and get later versions from there.",
+    "action": "Move to this library",
+    "actionNamed": "Move {{name}} to {{library}}",
+    "title": "Move {{name}} to this library",
+    "from": "Now from",
+    "to": "Moves to",
+    "fromValue": "{{origin}}, version {{version}}",
+    "toValue": "{{library}}, version {{version}}",
+    "signer": "Signed by",
+    "warning": "The publisher of {{library}} gets all the data {{name}} holds. Move it only if you trust that publisher.",
+    "keeps": "A backup is taken first. Choices, connections, permissions and notices stay. If the new package does not start, the current version runs again.",
+    "oneWay": "The data cannot move back to an uploaded file.",
+    "confirm": "Give the publisher of {{library}} all the data of {{name}}",
+    "confirmAction": "Move",
+    "running": "Moving. A backup is taken, then the new package starts.",
+    "failed": "The move did not finish. The version you had stays installed, with its data.",
+    "reviewAgain": "Review again",
+    "done": "{{name}} now comes from {{library}}.",
+    "errors": {
+      "source": "Only the data of an add-on installed from an unsigned file can move to a library. Nothing was changed.",
+      "target": "The data can move only to a signed package of a library on this server. Nothing was changed.",
+      "addon": "The library package is another add-on. Nothing was changed.",
+      "older": "The library offers an older version than the one that wrote the data. Nothing was changed.",
+      "publisher": "Another publisher signed an earlier version of this add-on, so its data cannot move. Nothing was changed."
+    }
   }
 }

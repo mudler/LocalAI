@@ -24,6 +24,7 @@ import { AppIcon, StateChip, UnknownNotice, UpdateChip, VersionText } from '../c
 import AddonMenu from '../components/addons/AddonMenu'
 import AddonSettings from '../components/addons/AddonSettings'
 import ApproveUpgradeDialog, { WaitingBanner } from '../components/addons/ApproveUpgradeDialog'
+import MoveSourceDialog from '../components/addons/MoveSourceDialog'
 import { OperatorFacts } from '../components/addons/OperatorFacts'
 import { UpgradeConfirm } from '../components/addons/UpgradeControls'
 import { addedByAddon, appActions, attentionOf, formatBytes, localizedText, localizeRecord } from '../components/addons/addonState'
@@ -212,6 +213,7 @@ function Found({ app, actor, reloadRef, stale }) {
 
   const [removing, setRemoving] = useState(false)
   const [approving, setApproving] = useState(null)
+  const [moving, setMoving] = useState(null)
   const remove = () => actions.run(`uninstall:${id}:${app.generation}`, {
     addonId: id,
     submit: (operationId, signal) => addonsCatalog.submitLifecycle({ operationId, action: 'uninstall', addonId: id, generation: 0 }, signal),
@@ -274,7 +276,7 @@ function Found({ app, actor, reloadRef, stale }) {
       </header>
 
       {stale && <Callout tone="warn" testId="addons-stale">{t('apps.stale')}</Callout>}
-      <Notices app={app} title={title} isAdmin={isAdmin} source={source} update={update} upgrade={upgrade} actions={actions} startKey={startKey} stopKey={stopKey} working={working} />
+      <Notices app={app} title={title} isAdmin={isAdmin} source={source} update={update} upgrade={upgrade} actions={actions} startKey={startKey} stopKey={stopKey} working={working} onMove={setMoving} />
       {removal && removal.outcome && removal.outcome !== 'completed' && !actions.unknown[id] && <Callout tone="error" role="alert" testId="remove-error">{describeOutcome(removal.outcome, t, removal.error)}</Callout>}
       {approval && <WaitingBanner addon={approval} busy={Boolean(actions.unknown[id])} op={upgrade.opOf(id)} upgrade={upgrade} onReview={() => setApproving(approval)} />}
 
@@ -350,6 +352,22 @@ function Found({ app, actor, reloadRef, stale }) {
         onCancel={() => setRemoving(false)}
       />
       <UpgradeConfirm upgrade={upgrade} />
+      {moving && source && (
+        <MoveSourceDialog
+          addon={source}
+          title={title}
+          target={moving}
+          actions={actions}
+          api={api}
+          onClose={() => setMoving(null)}
+          onDone={() => {
+            setMoving(null)
+            grants.reload()
+            reread()
+            toastRef.current?.(t('move.done', { name: title, library: moving.sourceName }), 'success')
+          }}
+        />
+      )}
       {approving && (
         <ApproveUpgradeDialog
           addon={approving}
@@ -407,7 +425,7 @@ function EnableFailed({ title, outcome, reason, fix }) {
 
 // What needs a decision now, whatever tab shows: a failure, an update, an
 // action that did not go through.
-function Notices({ app, title, isAdmin, source, update, upgrade, actions, startKey, stopKey, working }) {
+function Notices({ app, title, isAdmin, source, update, upgrade, actions, startKey, stopKey, working, onMove }) {
   const { t } = useTranslation('addons')
   const added = addedByAddon(app)
   const pending = Boolean(actions.unknown[app.id])
@@ -438,6 +456,17 @@ function Notices({ app, title, isAdmin, source, update, upgrade, actions, startK
           fix={{ label: t('updates.upgrade'), onClick: () => upgrade.ask(source), busy: upgrading, disabled: upgrading || pending, ariaLabel: t('updates.upgradeNamed', { name: title }) }}
         />
       )}
+      {isAdmin && (source?.moveTargets || []).map(target => (
+        <Notice
+          key={target.sourceId}
+          severity="info"
+          title={t('move.noticeTitle', { library: target.sourceName })}
+          reason={t('move.noticeBody', { library: target.sourceName })}
+          testId="pane-move"
+          data-library={target.sourceId}
+          fix={{ label: t('move.action'), onClick: () => onMove(target), disabled: pending, ariaLabel: t('move.actionNamed', { name: title, library: target.sourceName }) }}
+        />
+      ))}
       {isAdmin && app.admin?.required && <Callout tone="info" testId="pane-required">{t('required.note')}</Callout>}
       {working && <p className="ao-card__note" role="status">{t('apps.working')}</p>}
       {pending

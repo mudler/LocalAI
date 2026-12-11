@@ -2111,5 +2111,33 @@
     "removeBody_one": "Es wird ausgeschaltet und von diesem Server entfernt. Seine Daten bleiben erhalten, eine neue Installation übernimmt sie. Nichts wird gelöscht.",
     "removeBody_other": "Sie werden ausgeschaltet und von diesem Server entfernt. Ihre Daten bleiben erhalten, eine neue Installation übernimmt sie. Nichts wird gelöscht.",
     "removeConfirm": "{{count}} entfernen"
+  },
+  "move": {
+    "noticeTitle": "{{library}} bietet dieses Add-on auch an",
+    "noticeBody": "Diese Kopie stammt aus einer hochgeladenen Datei. Du kannst sie mit ihren Daten zu {{library}} umziehen und spätere Versionen von dort erhalten.",
+    "action": "In diese Bibliothek umziehen",
+    "actionNamed": "{{name}} zu {{library}} umziehen",
+    "title": "{{name}} in diese Bibliothek umziehen",
+    "from": "Bisher aus",
+    "to": "Zieht um zu",
+    "fromValue": "{{origin}}, Version {{version}}",
+    "toValue": "{{library}}, Version {{version}}",
+    "signer": "Signiert von",
+    "warning": "Der Herausgeber von {{library}} erhält alle Daten, die {{name}} gespeichert hat. Ziehe nur um, wenn du diesem Herausgeber vertraust.",
+    "keeps": "Zuerst wird eine Sicherung erstellt. Auswahlen, Verbindungen, Berechtigungen und Hinweise bleiben erhalten. Startet das neue Paket nicht, läuft wieder die bisherige Version.",
+    "oneWay": "Die Daten können nicht zu einer hochgeladenen Datei zurückziehen.",
+    "confirm": "Dem Herausgeber von {{library}} alle Daten von {{name}} geben",
+    "confirmAction": "Umziehen",
+    "running": "Umzug läuft. Eine Sicherung wird erstellt, dann startet das neue Paket.",
+    "failed": "Der Umzug wurde nicht abgeschlossen. Die bisherige Version bleibt mit ihren Daten installiert.",
+    "reviewAgain": "Erneut prüfen",
+    "done": "{{name}} stammt jetzt aus {{library}}.",
+    "errors": {
+      "source": "Nur die Daten eines Add-ons, das aus einer unsignierten Datei installiert wurde, können in eine Bibliothek umziehen. Nichts wurde geändert.",
+      "target": "Die Daten können nur zu einem signierten Paket einer Bibliothek auf diesem Server umziehen. Nichts wurde geändert.",
+      "addon": "Das Paket der Bibliothek ist ein anderes Add-on. Nichts wurde geändert.",
+      "older": "Die Bibliothek bietet eine ältere Version an als die, die die Daten geschrieben hat. Nichts wurde geändert.",
+      "publisher": "Ein anderer Herausgeber hat eine frühere Version dieses Add-ons signiert, daher können die Daten nicht umziehen. Nichts wurde geändert."
+    }
   }
 }

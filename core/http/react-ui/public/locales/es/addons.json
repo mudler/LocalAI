@@ -2111,5 +2111,33 @@
     "removeBody_one": "Se desactiva y se quita de este servidor. Sus datos se conservan, así que al instalarlo de nuevo se recuperan. No se borra nada.",
     "removeBody_other": "Se desactivan y se quitan de este servidor. Sus datos se conservan, así que al instalar uno de nuevo se recuperan. No se borra nada.",
     "removeConfirm": "Quitar {{count}}"
+  },
+  "move": {
+    "noticeTitle": "{{library}} también ofrece este complemento",
+    "noticeBody": "Esta copia procede de un archivo subido. Puede moverla, con sus datos, a {{library}} y recibir desde allí las versiones posteriores.",
+    "action": "Mover a esta biblioteca",
+    "actionNamed": "Mover {{name}} a {{library}}",
+    "title": "Mover {{name}} a esta biblioteca",
+    "from": "Ahora procede de",
+    "to": "Se mueve a",
+    "fromValue": "{{origin}}, versión {{version}}",
+    "toValue": "{{library}}, versión {{version}}",
+    "signer": "Firmado por",
+    "warning": "El editor de {{library}} recibe todos los datos que guarda {{name}}. Muévalo solo si confía en ese editor.",
+    "keeps": "Primero se hace una copia de seguridad. Las elecciones, conexiones, permisos y avisos se conservan. Si el paquete nuevo no arranca, vuelve a funcionar la versión actual.",
+    "oneWay": "Los datos no pueden volver a un archivo subido.",
+    "confirm": "Dar al editor de {{library}} todos los datos de {{name}}",
+    "confirmAction": "Mover",
+    "running": "Moviendo. Se hace una copia de seguridad y después arranca el paquete nuevo.",
+    "failed": "El traslado no terminó. La versión que tenía sigue instalada, con sus datos.",
+    "reviewAgain": "Revisar de nuevo",
+    "done": "{{name}} procede ahora de {{library}}.",
+    "errors": {
+      "source": "Solo los datos de un complemento instalado desde un archivo sin firma pueden moverse a una biblioteca. No se cambió nada.",
+      "target": "Los datos solo pueden moverse a un paquete firmado de una biblioteca de este servidor. No se cambió nada.",
+      "addon": "El paquete de la biblioteca es otro complemento. No se cambió nada.",
+      "older": "La biblioteca ofrece una versión anterior a la que escribió los datos. No se cambió nada.",
+      "publisher": "Otro editor firmó una versión anterior de este complemento, así que sus datos no pueden moverse. No se cambió nada."
+    }
   }
 }

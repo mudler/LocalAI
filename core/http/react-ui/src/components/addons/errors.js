@@ -10,8 +10,13 @@ const NEEDS_NEWER_HOST = 'needs_newer_host'
 // A refusal of a change to an add-on the server requires (a page that is out of date can still ask).
 const REQUIRED = 'required_by_deployment'
 
-// Refusals of a signed file that may not take the place of what is here.
-const FILE_REFUSALS = { identity_changed: 'errors.identityChanged', incompatible_data_format: 'errors.incompatibleData' }
+// Refusals of a signed file that may not take the place of what is here, and
+// of a move of uploaded data to a library.
+const FILE_REFUSALS = {
+  identity_changed: 'errors.identityChanged', incompatible_data_format: 'errors.incompatibleData',
+  move_source_not_upload: 'move.errors.source', move_target_unverified: 'move.errors.target', move_other_addon: 'move.errors.addon',
+  move_version_older: 'move.errors.older', move_other_publisher: 'move.errors.publisher',
+}
 
 // Only lifecycle refusal codes emitted by the owner get publisher wording.
 export const PUBLISHER_REFUSALS = new Set([

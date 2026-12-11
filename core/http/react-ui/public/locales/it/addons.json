@@ -2111,5 +2111,33 @@
     "removeBody_one": "Viene disattivato e rimosso da questo server. I suoi dati restano, quindi reinstallandolo li ritrova. Non viene cancellato nulla.",
     "removeBody_other": "Vengono disattivati e rimossi da questo server. I loro dati restano, quindi reinstallandone uno li ritrova. Non viene cancellato nulla.",
     "removeConfirm": "Rimuovi {{count}}"
+  },
+  "move": {
+    "noticeTitle": "{{library}} offre anche questo componente",
+    "noticeBody": "Questa copia viene da un file caricato. Puoi spostarla, con i suoi dati, in {{library}} e ricevere da lì le versioni successive.",
+    "action": "Sposta in questa libreria",
+    "actionNamed": "Sposta {{name}} in {{library}}",
+    "title": "Sposta {{name}} in questa libreria",
+    "from": "Ora viene da",
+    "to": "Passa a",
+    "fromValue": "{{origin}}, versione {{version}}",
+    "toValue": "{{library}}, versione {{version}}",
+    "signer": "Firmato da",
+    "warning": "Chi pubblica {{library}} riceve tutti i dati di {{name}}. Spostalo solo se ti fidi di chi lo pubblica.",
+    "keeps": "Prima viene fatto un backup. Scelte, connessioni, permessi e avvisi restano. Se il nuovo pacchetto non si avvia, torna a funzionare la versione attuale.",
+    "oneWay": "I dati non possono tornare a un file caricato.",
+    "confirm": "Dai a chi pubblica {{library}} tutti i dati di {{name}}",
+    "confirmAction": "Sposta",
+    "running": "Spostamento in corso. Viene fatto un backup, poi si avvia il nuovo pacchetto.",
+    "failed": "Lo spostamento non è terminato. La versione che avevi resta installata, con i suoi dati.",
+    "reviewAgain": "Rivedi di nuovo",
+    "done": "{{name}} ora viene da {{library}}.",
+    "errors": {
+      "source": "Solo i dati di un componente installato da un file non firmato possono passare a una libreria. Nulla è stato modificato.",
+      "target": "I dati possono passare solo a un pacchetto firmato di una libreria di questo server. Nulla è stato modificato.",
+      "addon": "Il pacchetto della libreria è un altro componente. Nulla è stato modificato.",
+      "older": "La libreria offre una versione più vecchia di quella che ha scritto i dati. Nulla è stato modificato.",
+      "publisher": "Un altro editore ha firmato una versione precedente di questo componente, quindi i dati non possono essere spostati. Nulla è stato modificato."
+    }
   }
 }
