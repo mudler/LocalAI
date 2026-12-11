@@ -333,7 +333,7 @@
   "who.removeChannel": "{{name}} 제거",
   "who.levelFor": "{{channel}}의 사람이 할 수 있는 일",
   "who.me": "본인 계정",
-  "who.meHelp": "이 채팅에서 다른 에이전트에게 작업을 맡기고 에이전트의 요청을 승인할 수 있습니다.",
+  "who.meHelp": "이 채팅에서 다른 에이전트에게 작업을 맡길 수 있습니다.",
   "answer.more": "파일 크기와 답변 언어",
   "perm.channelsSwitch": "스위치로 이동",
   "perm.channelWho": "누가 게시하게 할 수 있는지",

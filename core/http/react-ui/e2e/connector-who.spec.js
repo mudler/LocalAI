@@ -162,7 +162,7 @@ for (const width of [1280, 375]) {
       const me = page.getByRole('switch', { name: 'This is me' })
       await expect(me).toHaveCount(1)
       await expect(me).toHaveAttribute('aria-checked', 'false')
-      await expect(me).toHaveAccessibleDescription('Can hand work to your other agents from this chat and approve what they ask.')
+      await expect(me).toHaveAccessibleDescription('Can hand work to your other agents from this chat.')
       await me.click()
       await expect(me).toHaveAttribute('aria-checked', 'true')
       expect(a.s.calls.find(c => c.method === 'PUT')).toMatchObject({ url: '/api/chats/connectors/b1/paired/U001', body: { me: true } })

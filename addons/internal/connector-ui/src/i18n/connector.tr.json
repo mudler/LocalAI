@@ -333,7 +333,7 @@
   "who.removeChannel": "Kaldır: {{name}}",
   "who.levelFor": "{{channel}} içindeki kişilerin yapabilecekleri",
   "who.me": "Bu benim",
-  "who.meHelp": "Bu sohbetten diğer ajanlarınıza iş devredebilir ve onların isteklerini onaylayabilir.",
+  "who.meHelp": "Bu sohbetten diğer ajanlarınıza iş devredebilir.",
   "answer.more": "Dosya boyutları ve yanıt dili",
   "perm.channelsSwitch": "Anahtara git",
   "perm.channelWho": "Kimler gönderim yaptırabilir",

@@ -100,8 +100,7 @@ Pairing needs only a stable sender ID, so an add-on without roles supports it to
 **This is me.** A verified account can belong to somebody else, such as a colleague.
 Mark the accounts that are your own with the switch **This is me** on a verified
 person, or with `PUT /api/chats/connectors/<id>/paired/<sender>` and `{"me": true}`.
-A marked account can hand work to your other agents from that chat and approve what
-they ask. The mark is off by default. Only the owner of the connection can set it,
+A marked account can hand work to your other agents from a direct chat. The mark is off by default. Only the owner of the connection can set it,
 signed in to the settings page or the API: a chat message and an agent cannot. It
 ends with the pairing, stays when you verify the same account again to renew the
 pairing, and is gone when you remove the pairing. The API shows it as `paired[].me`.

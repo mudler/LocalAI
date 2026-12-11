@@ -333,7 +333,7 @@
   "who.removeChannel": "Remover {{name}}",
   "who.levelFor": "O que as pessoas em {{channel}} podem fazer",
   "who.me": "Sou eu",
-  "who.meHelp": "Pode passar trabalho aos seus outros agentes a partir desta conversa e aprovar o que eles pedirem.",
+  "who.meHelp": "Pode passar trabalho aos seus outros agentes a partir desta conversa.",
   "answer.more": "Tamanho dos arquivos e idioma das respostas",
   "perm.channelsSwitch": "Ir para o interruptor",
   "perm.channelWho": "Quem pode fazer com que publique",
