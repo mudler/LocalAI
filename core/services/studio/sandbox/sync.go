@@ -1,0 +1,137 @@
+package sandbox
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
+)
+
+// ErrFullSync means SyncLower cannot bring a tree up to date from what
+// changed, and the caller must build the whole view again. It is the answer
+// for a store that cannot tell what changed, for a long list of changes, and
+// for a change that touches too many paths. It says nothing is wrong.
+var ErrFullSync = errors.New("sandbox: the changes cannot be applied one by one, the whole view is needed")
+
+// Limits of SyncLower. Past them a full copy is the better way: the list of
+// paths is itself work, and the host answers at most one page of change sets.
+const (
+	SyncMaxChangeSets = 200
+	SyncMaxPaths      = 2000
+)
+
+// SyncResult is what SyncLower did. Rev is the revision the tree is current
+// to: the newest change set it applied, or the old base when nothing in the
+// view changed. Paths is the number of paths it replaced and Files the number
+// of files and links it put in place.
+type SyncResult struct {
+	Rev   int64
+	Paths int
+	Files int
+}
+
+// SyncLower brings the tree at lower, which Materialize built at revision
+// base, up to date with the view v. It asks the store what changed after base
+// and replaces only those paths with their current content, so the cost
+// follows the change and not the size of the view. The tree must not be in
+// use: a sandbox stops its guest first. Files that did not change are left as
+// they are.
+//
+// scratch is a folder that SyncLower makes and removes; it must be on the
+// same file system as lower. A failure leaves lower partly updated, and base
+// is still right for it: SyncLower again from base brings it to the end. A
+// caller that cannot wait for that builds the whole view in a new folder.
+// ErrFullSync means the changes cannot be applied one by one.
+func SyncLower(ctx context.Context, st workspace.Store, v workspace.View, base int64, lower, scratch string) (SyncResult, error) {
+	return SyncLowerLimit(ctx, st, v, base, lower, scratch, SyncMaxChangeSets, SyncMaxPaths)
+}
+
+// SyncLowerLimit is SyncLower with the limits given.
+func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, base int64, lower, scratch string, maxSets, maxPaths int) (SyncResult, error) {
+	ds, ok := st.(workspace.DeltaStore)
+	if !ok {
+		return SyncResult{}, fmt.Errorf("%w: the store does not list changes by path", ErrFullSync)
+	}
+	d, err := ds.ViewDelta(ctx, v, base, maxSets)
+	if err != nil {
+		return SyncResult{}, fmt.Errorf("%w: %v", ErrFullSync, err)
+	}
+	if d.Truncated {
+		return SyncResult{}, fmt.Errorf("%w: %d or more change sets", ErrFullSync, maxSets)
+	}
+	paths := d.Paths()
+	if len(paths) == 0 {
+		return SyncResult{Rev: base}, nil
+	}
+	if len(paths) > maxPaths {
+		return SyncResult{}, fmt.Errorf("%w: %d paths changed", ErrFullSync, len(paths))
+	}
+	if err := os.RemoveAll(scratch); err != nil {
+		return SyncResult{}, err
+	}
+	defer func() { _ = os.RemoveAll(scratch) }()
+	if _, err := ds.MaterializePaths(ctx, v, scratch, paths); err != nil {
+		return SyncResult{}, fmt.Errorf("reading the changed paths: %w", err)
+	}
+	res := SyncResult{Rev: d.Rev(), Paths: len(paths)}
+	for _, p := range paths { // sorted: a folder comes before what is under it
+		if err := ctx.Err(); err != nil {
+			return SyncResult{}, err
+		}
+		rel := filepath.FromSlash(p)
+		dst, src := filepath.Join(lower, rel), filepath.Join(scratch, rel)
+		if err := removeTree(dst); err != nil {
+			return SyncResult{}, err
+		}
+		fresh, err := os.Lstat(src)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue // deleted: nothing to put back
+		}
+		if err != nil {
+			return SyncResult{}, err
+		}
+		if fresh.IsDir() {
+			err = filepath.WalkDir(src, func(_ string, e fs.DirEntry, err error) error {
+				if err == nil && !e.IsDir() {
+					res.Files++
+				}
+				return err
+			})
+			if err != nil {
+				return SyncResult{}, err
+			}
+		} else {
+			res.Files++
+		}
+		// #nosec G301 -- the tree is read by the sandbox process
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return SyncResult{}, err
+		}
+		if err := os.Rename(src, dst); err != nil {
+			return SyncResult{}, err
+		}
+	}
+	return res, nil
+}
+
+// removeTree removes p and what is below it. A tree that Materialize built has
+// read-only files in folders the owner can write, so a plain removal works;
+// a folder that lost its write bit gets it back once and the removal is
+// tried again.
+func removeTree(p string) error {
+	err := os.RemoveAll(p)
+	if err == nil || !errors.Is(err, fs.ErrPermission) {
+		return err
+	}
+	_ = filepath.WalkDir(p, func(q string, e fs.DirEntry, err error) error {
+		if err == nil && e.IsDir() {
+			_ = os.Chmod(q, 0o755) // #nosec G302 -- a folder of the sandbox's own tree
+		}
+		return nil
+	})
+	return os.RemoveAll(p)
+}

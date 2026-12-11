@@ -16,3 +16,10 @@ var (
 	// this sandbox.
 	ErrBusy = errors.New("sandbox: busy")
 )
+
+// ErrNoActor means a store call needed a user to act for and none was
+// served: the call came from a background task, such as the suspend of an
+// idle sandbox, not from a request. Nothing was changed. A caller that can
+// wait for the next request treats it as "not now"; the changes stay in the
+// sandbox.
+var ErrNoActor = errors.New("no request is being served, so there is no user to act for")
