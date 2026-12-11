@@ -224,6 +224,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
       localai_graph_arenas: 'Every backend',
       localai_split_gate: 'NVIDIA CUDA and AMD ROCm (not RDNA)',
       localai_small_k_inclusive: 'NVIDIA CUDA and AMD ROCm (not RDNA)',
+      localai_mmvq_geom: 'NVIDIA CUDA',
       localai_rdna35_q6k_mmq: 'AMD ROCm, RDNA3.5',
       localai_rdna35_fa_wmma_nogqa: 'AMD ROCm, RDNA3.5',
       localai_metal_moe_fewrow: 'Apple Metal',
@@ -246,7 +247,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
       await expect(field(page, `options-${option}-field`), option).toContainText('GB10')
     }
     // The two short-row mat-vec switches are Auto when unset: on only on Jetson Thor.
-    for (const option of ['localai_split_gate', 'localai_small_k_inclusive']) {
+    for (const option of ['localai_split_gate', 'localai_small_k_inclusive', 'localai_mmvq_geom']) {
       await expect(field(page, `options-${option}-`), option).toHaveText('Default (Auto)')
       await expect(field(page, `options-${option}-field`), option).toContainText('Jetson Thor')
     }
@@ -295,7 +296,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     // Upstream llama.cpp turns every switch off, and shows as the current one.
     await field(page, 'patches-patchesUpstream').click()
     await expect(field(page, 'patches-patchesUpstream')).toHaveAttribute('aria-checked', 'true')
-    for (const option of ['localai_mmq_stream_k_order', 'localai_fa_ncols2', 'localai_pdl_stage', 'localai_mmq_few_start', 'localai_moe_group_small', 'localai_drop_page_cache', 'localai_fast_sample', 'localai_graph_arenas', 'localai_split_gate', 'localai_small_k_inclusive', 'localai_rdna35_q6k_mmq', 'localai_rdna35_fa_wmma_nogqa', 'localai_metal_moe_fewrow', 'localai_metal_fa_gqa', 'localai_moe_stream', 'localai_moe_prefetch', 'localai_moe_cache_preload', 'localai_mmq_fused_iq', 'localai_fa_q4_0_rows', 'localai_ngram_auto']) {
+    for (const option of ['localai_mmq_stream_k_order', 'localai_fa_ncols2', 'localai_pdl_stage', 'localai_mmq_few_start', 'localai_moe_group_small', 'localai_drop_page_cache', 'localai_fast_sample', 'localai_graph_arenas', 'localai_split_gate', 'localai_small_k_inclusive', 'localai_mmvq_geom', 'localai_rdna35_q6k_mmq', 'localai_rdna35_fa_wmma_nogqa', 'localai_metal_moe_fewrow', 'localai_metal_fa_gqa', 'localai_moe_stream', 'localai_moe_prefetch', 'localai_moe_cache_preload', 'localai_mmq_fused_iq', 'localai_fa_q4_0_rows', 'localai_ngram_auto']) {
       await expect(field(page, `options-${option}-false`), option).toHaveAttribute('aria-checked', 'true')
     }
     await expect(page.getByTestId('rt-applied')).toContainText('Upstream llama.cpp: 20 settings changed')
@@ -318,7 +319,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     expect([...lastPatch(state).options].sort()).toEqual([
-      'keep_me:true', 'localai_drop_page_cache:false', 'localai_fa_ncols2:false', 'localai_mmq_stream_k_order:false', 'localai_fast_sample:false', 'localai_graph_arenas:false', 'localai_split_gate:false', 'localai_small_k_inclusive:false', 'localai_metal_fa_gqa:false', 'localai_metal_moe_fewrow:false', 'localai_moe_group_small:false',
+      'keep_me:true', 'localai_drop_page_cache:false', 'localai_fa_ncols2:false', 'localai_mmq_stream_k_order:false', 'localai_fast_sample:false', 'localai_graph_arenas:false', 'localai_split_gate:false', 'localai_small_k_inclusive:false', 'localai_mmvq_geom:false', 'localai_metal_fa_gqa:false', 'localai_metal_moe_fewrow:false', 'localai_moe_group_small:false',
       'localai_fa_q4_0_rows:false', 'localai_mmq_few_start:false', 'localai_mmq_fused_iq:false', 'localai_moe_cache_preload:false', 'localai_moe_prefetch:false', 'localai_ngram_auto:false', 'localai_moe_stream:false', 'localai_pdl_stage:false', 'localai_rdna35_fa_wmma_nogqa:false', 'localai_rdna35_q6k_mmq:false',
     ].sort())
   })
@@ -370,6 +371,7 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await openSwitches(page)
     await expect(label(page, 'split_gate')).toHaveText('Automatic: on for this GPU')
     await expect(label(page, 'small_k_inclusive')).toHaveText('Automatic: on for this GPU')
+    await expect(label(page, 'mmvq_geom')).toHaveText('Automatic: on for this GPU')
   })
 
   test('a switch shows plain words and keeps the technical ones behind More', async ({ page }) => {

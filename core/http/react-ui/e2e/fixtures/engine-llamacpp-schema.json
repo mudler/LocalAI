@@ -2024,6 +2024,19 @@
       "hardware": "NVIDIA CUDA and AMD ROCm (not RDNA)"
     },
     {
+      "key": "localai_mmvq_geom",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mmvq_geom",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Launch geometry of the mat-vec kernel for single-token decode matmuls of mixture-of-experts models with Q5_K, Q6_K and Q8_0 weights: a block of 1 or 2 warps on 4 rows instead of 4 warps on one row, for one token of an expert matmul and for 1 to 3 columns of the other matmuls. Auto runs it only on Jetson Thor, where decode of a 35B-A3B model with 3B active parameters was 5% to 8% faster, a window of 2 or 3 tokens 7% to 9% faster in llama-bench, and decode with MTP up to 1% faster. It has not been measured on GB10. On runs it on every NVIDIA GPU. Off (0) runs the upstream geometry. The sum of a row is added in another order, so plain decode can differ from the upstream result in the last bits; MTP output was identical.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MMVQ_GEOM",
+      "hardware": "NVIDIA CUDA"
+    },
+    {
       "key": "localai_rdna35_q6k_mmq",
       "target": "option",
       "path": "options",
@@ -2524,6 +2537,7 @@
         "localai_mmq_fused_iq": null,
         "localai_fa_q4_0_rows": null,
         "localai_mmq_stream_k_order": null,
+        "localai_mmvq_geom": null,
         "localai_moe_group_small": null,
         "localai_moe_cache_preload": null,
         "localai_ngram_auto": null,
@@ -2554,6 +2568,7 @@
         "localai_mmq_fused_iq": false,
         "localai_fa_q4_0_rows": false,
         "localai_mmq_stream_k_order": false,
+        "localai_mmvq_geom": false,
         "localai_moe_group_small": false,
         "localai_moe_cache_preload": false,
         "localai_ngram_auto": false,
