@@ -51,6 +51,9 @@ type Store interface {
 	MarkByToken(ctx context.Context, token string) (Mark, bool, error)
 	// SetAgain sets when to remind once more. A mark that is gone stays gone.
 	SetAgain(ctx context.Context, token string, at time.Time) error
+	// SetTold records the connections that got the message with the buttons of
+	// a mark, and when. A mark that is gone stays gone.
+	SetTold(ctx context.Context, token string, chats []string, at time.Time) error
 	// DeleteResource removes the things, settings and marks of a resource.
 	DeleteResource(ctx context.Context, addon, resource string) error
 	// DeleteAddon removes everything of an add-on, for an uninstall.
@@ -126,6 +129,7 @@ func (s Setting) clean() Setting {
 }
 
 func (m Mark) clean() Mark {
-	m.Due, m.Again = stamp(m.Due), stamp(m.Again)
+	m.Due, m.Again, m.ToldAt = stamp(m.Due), stamp(m.Again), stamp(m.ToldAt)
+	m.Told = slices.Clone(m.Told)
 	return m
 }

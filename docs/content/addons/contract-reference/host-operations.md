@@ -1491,7 +1491,8 @@ with their account.
 
 **Answers in a chat.** A message about one thing has two buttons, **In 1 hour**
 and **Got it**. On a connection with no buttons, the reply `1h` in the same chat
-within 2 hours of the reminder does what the first one does. The host answers
+within 2 hours of that message does what the first one does. A reminder that the
+chat did not get as such a message takes no reply. The host answers
 with no model, in the language the person saved, and repeats no title. **In 1
 hour** answers that the reminder is no longer there when the thing is gone, the
 person lost the add-on, or this chat no longer gets its reminders. A message

@@ -461,10 +461,19 @@ func (d delivery) single(ctx context.Context, send Send, consent Consent, covere
 		{ID: ActionID(token, "1h"), Label: d.words.v.T("thing.in_1h")},
 		{ID: ActionID(token, "ok"), Label: d.words.v.T("reminder.ok")},
 	}
+	var got []string
 	for _, chat := range chats {
-		if !told(send, chat, covered) {
-			errs = append(errs, d.r.Host.Send(ctx, chat, text, actions, "thing.hint"))
+		if told(send, chat, covered) {
+			continue
 		}
+		if err := d.r.Host.Send(ctx, chat, text, actions, "thing.hint"); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		got = append(got, chat)
+	}
+	if len(got) > 0 {
+		errs = append(errs, d.r.Store.SetTold(ctx, token, got, d.r.now()))
 	}
 	return errors.Join(errs...)
 }

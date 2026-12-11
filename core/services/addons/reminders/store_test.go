@@ -315,6 +315,24 @@ func registerStoreContract(open func() (reminders.Store, func() reminders.Store)
 		Expect(ok).To(BeFalse())
 	})
 
+	It("keeps where and when the message of a mark was sent", func() {
+		a := id("notes", "r1", "1")
+		Expect(claim(mark("t1", a, "u1"))).To(BeTrue())
+		m := marks("u1", "notes", "r1")[0]
+		Expect(m.Told).To(BeEmpty())
+		Expect(m.ToldAt.IsZero()).To(BeTrue())
+
+		Expect(s.SetTold(ctx, "t1", []string{"c1", "c2"}, now.Add(time.Minute))).To(Succeed())
+		Expect(s.SetTold(ctx, "unknown", []string{"c1"}, now)).To(Succeed())
+		s = reopen()
+		m = marks("u1", "notes", "r1")[0]
+		Expect(m.Told).To(Equal([]string{"c1", "c2"}))
+		Expect(m.ToldAt).To(BeTemporally("~", now.Add(time.Minute), time.Microsecond))
+		_, ok, err := s.MarkByToken(ctx, "unknown")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeFalse())
+	})
+
 	It("removes a thing's marks with it and returns them", func() {
 		a, b, c := id("notes", "r1", "1"), id("notes", "r1", "2"), id("notes", "r2", "1")
 		put(thing(a, "u1", "u2"), now)
@@ -474,10 +492,42 @@ func openSQLite() *gorm.DB {
 	return db
 }
 
+// earlierMarkRow is the marks table before it kept where a message was sent.
+type earlierMarkRow struct {
+	Token    string `gorm:"primaryKey;size:40"`
+	Addon    string `gorm:"size:64;uniqueIndex:idx_addon_reminder_mark,priority:1"`
+	Resource string `gorm:"size:64;uniqueIndex:idx_addon_reminder_mark,priority:2"`
+	ThingKey string `gorm:"size:255;uniqueIndex:idx_addon_reminder_mark,priority:3"`
+	UserID   string `gorm:"size:255;uniqueIndex:idx_addon_reminder_mark,priority:4;index"`
+	Kind     string `gorm:"size:16;uniqueIndex:idx_addon_reminder_mark,priority:5"`
+	Due      int64  `gorm:"uniqueIndex:idx_addon_reminder_mark,priority:6"`
+	Again    int64
+}
+
+func (earlierMarkRow) TableName() string { return "addon_reminder_marks" }
+
 var _ = Describe("the SQLite store", func() {
 	registerStoreContract(func() (reminders.Store, func() reminders.Store) {
 		db := openSQLite()
 		return gormStore(db), func() reminders.Store { return gormStore(db) }
+	})
+
+	It("takes over an existing marks table and its rows", func() {
+		ctx := context.Background()
+		db := openSQLite()
+		Expect(db.AutoMigrate(&earlierMarkRow{})).To(Succeed())
+		Expect(db.Create(&earlierMarkRow{Token: "old", Addon: "notes", Resource: "r1", ThingKey: "1", UserID: "u1", Kind: "at", Due: 1}).Error).To(Succeed())
+
+		s := gormStore(db)
+		m, ok, err := s.MarkByToken(ctx, "old")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeTrue())
+		Expect(m.Told).To(BeEmpty())
+		Expect(m.ToldAt.IsZero()).To(BeTrue())
+		Expect(s.SetTold(ctx, "old", []string{"c1"}, time.Now())).To(Succeed())
+		m, _, err = gormStore(db).MarkByToken(ctx, "old")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(m.Told).To(Equal([]string{"c1"}))
 	})
 
 	It("says that it is unavailable when the database is down", func() {
@@ -510,6 +560,7 @@ var _ = Describe("the SQLite store", func() {
 		_, _, err = s.MarkByToken(ctx, "t1")
 		Expect(err).To(MatchError(reminders.ErrUnavailable))
 		Expect(s.SetAgain(ctx, "t1", time.Now())).To(MatchError(reminders.ErrUnavailable))
+		Expect(s.SetTold(ctx, "t1", []string{"c1"}, time.Now())).To(MatchError(reminders.ErrUnavailable))
 		Expect(s.DeleteResource(ctx, "notes", "r1")).To(MatchError(reminders.ErrUnavailable))
 		Expect(s.DeleteAddon(ctx, "notes")).To(MatchError(reminders.ErrUnavailable))
 		Expect(s.DeleteUser(ctx, "u1")).To(MatchError(reminders.ErrUnavailable))

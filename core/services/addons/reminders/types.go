@@ -82,4 +82,8 @@ type Mark struct {
 	Due  time.Time `json:"due"`
 	// Again is when the person asked to be reminded once more.
 	Again time.Time `json:"again"`
+	// Told are the connections that got a message with buttons for this mark,
+	// at ToldAt. A reply word answers only such a message.
+	Told   []string  `json:"told,omitempty"`
+	ToldAt time.Time `json:"toldAt"`
 }

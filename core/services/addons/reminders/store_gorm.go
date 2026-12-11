@@ -43,7 +43,7 @@ func (SettingRow) TableName() string { return "addon_reminder_settings" }
 
 // MarkRow is a mark in the database. The unique index decides which of two
 // claims wins. Times are Unix microseconds, so that equal instants are equal
-// in the index; Again is 0 when it is not set.
+// in the index; Again and ToldAt are 0 when they are not set.
 type MarkRow struct {
 	Token    string `gorm:"primaryKey;size:40"`
 	Addon    string `gorm:"size:64;uniqueIndex:idx_addon_reminder_mark,priority:1"`
@@ -53,6 +53,9 @@ type MarkRow struct {
 	Kind     string `gorm:"size:16;uniqueIndex:idx_addon_reminder_mark,priority:5"`
 	Due      int64  `gorm:"uniqueIndex:idx_addon_reminder_mark,priority:6"`
 	Again    int64
+	// Added to an existing table, so a row from before has neither.
+	Told   []string `gorm:"serializer:json;type:text"`
+	ToldAt int64    `gorm:"not null;default:0"`
 }
 
 func (MarkRow) TableName() string { return "addon_reminder_marks" }
@@ -69,6 +72,10 @@ func (r MarkRow) mark() Mark {
 		User: r.UserID, Kind: MarkKind(r.Kind), Due: time.UnixMicro(r.Due).UTC()}
 	if r.Again != 0 {
 		m.Again = time.UnixMicro(r.Again).UTC()
+	}
+	m.Told = r.Told
+	if r.ToldAt != 0 {
+		m.ToldAt = time.UnixMicro(r.ToldAt).UTC()
 	}
 	return m
 }
@@ -255,7 +262,8 @@ func (s *GormStore) DeleteSetting(ctx context.Context, user, addon, resource str
 func (s *GormStore) Claim(ctx context.Context, m Mark) (bool, error) {
 	m = m.clean()
 	row := MarkRow{Token: m.Token, Addon: m.Addon, Resource: m.Resource, ThingKey: m.Key, UserID: m.User,
-		Kind: string(m.Kind), Due: m.Due.UnixMicro(), Again: micros(m.Again)}
+		Kind: string(m.Kind), Due: m.Due.UnixMicro(), Again: micros(m.Again),
+		Told: m.Told, ToldAt: micros(m.ToldAt)}
 	// One insert decides the race between two claims, also on two processes.
 	res := s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&row)
 	if res.Error != nil {
@@ -282,6 +290,12 @@ func (s *GormStore) MarkByToken(ctx context.Context, token string) (Mark, bool, 
 
 func (s *GormStore) SetAgain(ctx context.Context, token string, at time.Time) error {
 	return unavailable(s.db.WithContext(ctx).Model(&MarkRow{}).Where("token = ?", token).Update("again", micros(stamp(at))).Error)
+}
+
+func (s *GormStore) SetTold(ctx context.Context, token string, chats []string, at time.Time) error {
+	// A struct, so that the list goes through its serializer.
+	return unavailable(s.db.WithContext(ctx).Model(&MarkRow{}).Where("token = ?", token).Select("Told", "ToldAt").
+		Updates(&MarkRow{Told: chats, ToldAt: micros(stamp(at))}).Error)
 }
 
 func (s *GormStore) DeleteResource(ctx context.Context, addon, resource string) error {

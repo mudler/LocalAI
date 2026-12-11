@@ -308,6 +308,19 @@ func (s *FileStore) SetAgain(_ context.Context, token string, at time.Time) erro
 	})
 }
 
+func (s *FileStore) SetTold(_ context.Context, token string, chats []string, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.change(func(st *fileState) bool {
+		i := slices.IndexFunc(st.Marks, func(m Mark) bool { return m.Token == token })
+		if i < 0 {
+			return false
+		}
+		st.Marks[i].Told, st.Marks[i].ToldAt = slices.Clone(chats), stamp(at)
+		return true
+	})
+}
+
 func (s *FileStore) DeleteResource(_ context.Context, addon, resource string) error {
 	return s.remove(
 		func(t Thing) bool { return t.Addon == addon && t.Resource == resource },

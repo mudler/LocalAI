@@ -75,8 +75,8 @@ func (c *Connectors) takesThings(ctx context.Context, b connectors.Binding, chat
 	}) && c.notifyTarget(ctx, b).Chat == chat
 }
 
-// lastThingMark is the newest reminder with buttons that was due within
-// replyWindow for the owner of b, of an add-on whose reminders this chat gets.
+// lastThingMark is the mark of the newest message with buttons that b got for
+// its owner within replyWindow, of an add-on whose reminders this chat gets.
 func (c *Connectors) lastThingMark(ctx context.Context, b connectors.Binding, chat string) (best reminders.Mark, found bool) {
 	settings, err := c.o.Reminders.Settings(ctx)
 	if err != nil {
@@ -103,15 +103,12 @@ func (c *Connectors) lastThingMark(ctx context.Context, b connectors.Binding, ch
 			continue
 		}
 		for _, mark := range marks {
-			switch mark.Kind {
-			case reminders.MarkAt, reminders.MarkAhead, reminders.MarkAgain:
-			default:
-				continue // told with no buttons
-			}
-			if age := now.Sub(mark.Due); age < 0 || age > replyWindow {
+			// Most marks stand for no such message: grouped, summarised,
+			// missed or inbox-only reminders offered no reply word.
+			if !slices.Contains(mark.Told, b.ID) || now.Sub(mark.ToldAt) > replyWindow {
 				continue
 			}
-			if !found || mark.Due.After(best.Due) {
+			if !found || mark.ToldAt.After(best.ToldAt) {
 				best, found = mark, true
 			}
 		}

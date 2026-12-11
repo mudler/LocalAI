@@ -2,6 +2,7 @@ package studio_test
 
 import (
 	"context"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -10,12 +11,49 @@ import (
 
 	"github.com/mudler/LocalAI/addons/telegram/transport"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/reminders"
+	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/tests/studiobot"
 )
+
+// reminderHost allows the runner everything and sends through the chats.
+type reminderHost struct {
+	conns   *studio.Connectors
+	consent reminders.Consent
+}
+
+func (h *reminderHost) Access(context.Context, string, string, string) (reminders.Access, error) {
+	return reminders.AccessOK, nil
+}
+
+func (h *reminderHost) Consent(context.Context, string, string, string) (reminders.Consent, error) {
+	return h.consent, nil
+}
+
+func (h *reminderHost) Facts(context.Context, string) (hostops.AddonFacts, bool, error) {
+	return hostops.AddonFacts{Name: "Notes"}, true, nil
+}
+
+func (h *reminderHost) ResourceName(context.Context, string, string, string) (string, error) {
+	return "Home", nil
+}
+
+func (h *reminderHost) Send(ctx context.Context, binding, text string, actions []contract.MessageAction, hintKey string) error {
+	return h.conns.PostReminder(ctx, binding, text, actions, hintKey)
+}
+
+func (h *reminderHost) EveryoneIsOwner() bool { return false }
+
+func (h *reminderHost) ResourceGone(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
+func (h *reminderHost) Reminds(context.Context, string) (bool, error) { return true, nil }
 
 // The buttons of the reminder of a thing that an add-on reported, and the
 // word that stands for one where the app shows no buttons.
@@ -140,12 +178,98 @@ var _ = Describe("add-on reminder buttons in a messaging app", func() {
 
 	It("accepts the reply words 1h on a kind without buttons, within 2 hours", func() {
 		x := setupKind(false)
+		Expect(x.things.SetTold(ctx, token, []string{x.b.ID}, x.r.sh.clock.Now())).To(Succeed())
 		Expect(say(x, 1, "tell me in 1h")).To(Equal("Hello from the agent."))
 		Expect(say(x, 2, " 1H.")).To(Equal(snoozed(x)))
 		Expect(again(x)).NotTo(BeZero())
 
 		x.r.sh.clock.Advance(2*time.Hour + time.Minute)
 		Expect(say(x, 3, "1h")).To(Equal("Hello from the agent."))
+	})
+
+	It("counts the 2 hours from when the message was sent", func() {
+		x := setupKind(false)
+		x.r.sh.clock.Advance(3 * time.Hour)
+		Expect(x.things.SetTold(ctx, token, []string{x.b.ID}, x.r.sh.clock.Now())).To(Succeed())
+		Expect(say(x, 1, "1h")).To(Equal(snoozed(x)))
+	})
+
+	// What the runner sends decides what a reply word answers.
+	Describe("after a pass of the runner", func() {
+		// run reports the things, due now unless at says otherwise, and sends
+		// what is due.
+		run := func(x rig, host *reminderHost, change func(*reminders.Setting), at time.Time, keys ...string) {
+			_, _, err := x.things.DeleteThing(ctx, thing)
+			Expect(err).NotTo(HaveOccurred())
+			since := at.Add(-time.Hour)
+			s := reminders.Setting{User: alice, Addon: "notes", Resource: "r1", Saved: true, AtTime: true, Zone: "UTC", Language: "it", SavedAt: since}
+			if change != nil {
+				change(&s)
+			}
+			Expect(x.things.PutSetting(ctx, s)).To(Succeed())
+			for _, key := range keys {
+				id := thing
+				id.Key = key
+				_, err := x.things.PutThing(ctx, reminders.Thing{ThingID: id, At: at, Zone: "UTC", Title: "Title " + key, Recipients: []string{alice}}, since)
+				Expect(err).NotTo(HaveOccurred())
+			}
+			rows, err := notify.NewJSON("")
+			Expect(err).NotTo(HaveOccurred())
+			host.conns = x.r.conns
+			runner := &reminders.Runner{Store: x.things, Host: host, Now: x.r.sh.clock.Now,
+				Inbox: notify.NewService(notify.Options{Store: rows, Clock: x.r.sh.clock.Now})}
+			Expect(runner.Pass(ctx)).To(Succeed())
+		}
+		inChat := func(x rig) *reminderHost {
+			return &reminderHost{consent: reminders.Consent{Inbox: true, Chats: []string{x.b.ID}}}
+		}
+		sent := func(x rig, n int) {
+			waitFor("the reminders", func() bool { return len(x.bot.answers()) == n })
+		}
+		agent := func(x rig) {
+			Expect(say(x, 1, "1h")).To(Equal("Hello from the agent."))
+			marks, err := x.things.Marks(ctx, alice, "notes", "r1")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(marks).NotTo(BeEmpty())
+			for _, m := range marks {
+				Expect(m.Again.IsZero()).To(BeTrue())
+			}
+		}
+
+		It("answers the word after the message of one thing", func() {
+			x := setupKind(false)
+			run(x, inChat(x), nil, x.r.sh.clock.Now(), "a")
+			sent(x, 1)
+			Expect(say(x, 1, "1h")).To(HavePrefix(strings.Split(it.T("reminder.snoozed", "when", "|"), "|")[0]))
+		})
+
+		It("leaves it to the agent after a grouped message", func() {
+			x := setupKind(false)
+			run(x, inChat(x), nil, x.r.sh.clock.Now(), "a", "b", "c", "d", "e", "f")
+			sent(x, 1)
+			agent(x)
+		})
+
+		It("leaves it to the agent for a missed reminder, which only the inbox got", func() {
+			x := setupKind(false)
+			run(x, inChat(x), nil, x.r.sh.clock.Now().Add(-time.Hour), "a")
+			Expect(x.bot.answers()).To(BeEmpty())
+			agent(x)
+		})
+
+		It("leaves it to the agent for a reminder that the morning list replaced", func() {
+			x := setupKind(false)
+			due := x.r.sh.clock.Now().UTC().Truncate(time.Minute)
+			run(x, inChat(x), func(s *reminders.Setting) { s.Summary, s.SummaryAt = true, due.Format("15:04") }, due, "a")
+			sent(x, 1)
+			agent(x)
+		})
+
+		It("leaves it to the agent for an inbox-only reminder", func() {
+			x := setupKind(false)
+			run(x, &reminderHost{consent: reminders.Consent{Inbox: true}}, nil, x.r.sh.clock.Now(), "a")
+			agent(x)
+		})
 	})
 
 	It("takes no reply word on a kind with buttons", func() {

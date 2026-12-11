@@ -35,6 +35,7 @@ type fakeHost struct {
 	silent    map[string]bool // add-ons with no reminder source
 	goneErr   error
 	remindErr error
+	down      map[string]bool // chats that take no message
 }
 
 func (h *fakeHost) Access(_ context.Context, user, _, _ string) (reminders.Access, error) {
@@ -54,6 +55,9 @@ func (h *fakeHost) ResourceName(context.Context, string, string, string) (string
 }
 
 func (h *fakeHost) Send(_ context.Context, binding, text string, actions []contract.MessageAction, hint string) error {
+	if h.down[binding] {
+		return errors.New("the chat is down")
+	}
 	h.sent = append(h.sent, chatMessage{binding: binding, text: text, actions: actions, hint: hint})
 	return nil
 }
@@ -325,6 +329,35 @@ var _ = Describe("sending the reminders", func() {
 		w.pass(at(11, 11, 0))
 		Expect(w.rows("alice")).To(HaveLen(2))
 		Expect(w.host.sent).To(HaveLen(3))
+	})
+
+	It("records the chats that got a message with buttons, and when", func() {
+		w.setting("alice")
+		w.host.consent["reminders"] = reminders.Consent{Inbox: true, Chats: []string{"chat1", "chat2"}}
+		w.host.down = map[string]bool{"chat2": true}
+		w.put(note("a", at(11, 9, 0)))
+		w.pass(at(11, 9, 1))
+		m := w.marks("alice")[0]
+		Expect(m.Told).To(Equal([]string{"chat1"}))
+		Expect(m.ToldAt).To(Equal(at(11, 9, 1)))
+	})
+
+	It("records no send of a grouped, a missed or an inbox-only reminder", func() {
+		w.setting("alice")
+		for i := range 6 {
+			w.put(note(fmt.Sprintf("g%d", i), at(11, 9, 0)))
+		}
+		w.pass(at(11, 9, 0))
+		w.put(note("missed", at(11, 10, 0)))
+		w.pass(at(11, 11, 0))
+		w.host.consent["reminders"] = reminders.Consent{Inbox: true}
+		w.put(note("inbox", at(11, 12, 0)))
+		w.pass(at(11, 12, 0))
+		Expect(w.marks("alice")).To(HaveLen(9)) // eight things and the group
+		for _, m := range w.marks("alice") {
+			Expect(m.Told).To(BeEmpty(), m.Key)
+			Expect(m.ToldAt.IsZero()).To(BeTrue(), m.Key)
+		}
 	})
 
 	It("makes one grouped notice of six, with no buttons", func() {
