@@ -487,5 +487,58 @@
       "queued_one": "Das Löschen von {{models}} wartet in der Warteschlange. Es beginnt, wenn die laufenden Modellvorgänge enden; bis dahin bleiben die Dateien auf dem Datenträger. Aktivität zeigt den Fortschritt.",
       "queued_other": "Das Löschen von {{count}} Modellen wartet in der Warteschlange: {{models}}. Es beginnt, wenn die laufenden Modellvorgänge enden; bis dahin bleiben die Dateien auf dem Datenträger. Aktivität zeigt den Fortschritt."
     }
+  },
+  "reclaim": {
+    "filter": "Gefährdet",
+    "lastUsed": "Zuletzt verwendet",
+    "lastUsedHint": "Ein Modell, das noch keine Anfrage bedient hat, zählt ab seiner Installation.",
+    "usedAgo": "Verwendet {{when}}",
+    "status": "Speicherfreigabe",
+    "openSettings": "Speichereinstellungen öffnen",
+    "short": "Die Modelle überschreiten ein Speicherlimit, das sich nicht einhalten lässt, weil der Rest geschützt ist. Entfernt werden nur zu lange ungenutzte Modelle.",
+    "noneDue": "Kein Modell steht zur Löschung an. Die Löschreihenfolge in der vollständigen Liste zeigt, welches zuerst weicht, wenn Platz gebraucht wird.",
+    "mark": {
+      "due": "Fällig · Nr. {{position}}",
+      "order": "Löschung Nr. {{position}}",
+      "protected": "Geschützt"
+    },
+    "detail": {
+      "due": "Wird bei der nächsten Prüfung entfernt, Nr. {{position}} in der Reihenfolge ({{reason}}). Heften Sie das Modell an, um es zu behalten.",
+      "order": "Nr. {{position}} der Löschreihenfolge, wenn Platz gebraucht wird. Heften Sie das Modell an, um es zu behalten.",
+      "pinned": "Geschützt: angeheftet.",
+      "loaded": "Geschützt: geladen.",
+      "busy": "Geschützt: in Verwendung.",
+      "noLimit": "Wird nicht entfernt: Es ist kein Limit gesetzt.",
+      "noSpace": "Wird nicht entfernt: Das Löschen gibt keinen Platz frei."
+    },
+    "reason": {
+      "ttl": "zu lange ungenutzt",
+      "size_cap": "über dem Größenlimit",
+      "free_space": "wenig Speicherplatz"
+    },
+    "category": {
+      "models": "Modelle",
+      "outputs": "erzeugte Dateien",
+      "staging": "bereitgestellte Dateien"
+    },
+    "headsUp": {
+      "title_one": "Diese Installation entfernt {{count}} Modell",
+      "title_other": "Diese Installation entfernt {{count}} Modelle",
+      "body": "Um das Speicherlimit einzuhalten, entfernt LocalAI zuerst die am längsten nicht verwendeten Modelle. Das gibt {{size}} frei.",
+      "more_one": "{{count}} weiteres",
+      "more_other": "{{count}} weitere",
+      "confirm": "Installieren und entfernen"
+    },
+    "limit": {
+      "failed": "Die Installation wurde durch ein Speicherlimit gestoppt",
+      "cannot": "Diese Installation kann nicht gelingen",
+      "category": "Kategorie: {{category}}.",
+      "needed": "Benötigter Platz: {{needed}}.",
+      "max_size": "Größenlimit: {{limit}}.",
+      "min_free": "Freizuhaltender Platz auf dem Datenträger: {{limit}}.",
+      "disk_total": "Größe des gesamten Datenträgers: {{limit}}.",
+      "hint": "LocalAI löscht dafür nichts. Ändern Sie die Limits oder lösen oder entfernen Sie Modelle.",
+      "tryAnyway": "Trotzdem versuchen"
+    }
   }
 }

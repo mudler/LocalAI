@@ -1121,5 +1121,58 @@
     "keysHelp": "bu listeyi göster",
     "densityTitle": "Sıkı satırlar (D)",
     "reloadTitle": "Model yapılandırmalarını diskten yeniden oku"
+  },
+  "reclaim": {
+    "filter": "Risk altında",
+    "lastUsed": "Son kullanım",
+    "lastUsedHint": "Hiç istek yanıtlamamış bir model kurulum zamanından sayılır.",
+    "usedAgo": "Kullanıldı: {{when}}",
+    "status": "Yer açma",
+    "openSettings": "Depolama ayarlarını aç",
+    "short": "Modeller karşılanamayan bir depolama sınırını aşıyor, çünkü geri kalanı korumalı. Yalnızca çok uzun süredir kullanılmayan modeller silinir.",
+    "noneDue": "Silinmesi gereken model yok. Tam listedeki silme sırası, yer gerektiğinde önce hangisinin gideceğini gösterir.",
+    "mark": {
+      "due": "Sırada · #{{position}}",
+      "order": "Silme sırası #{{position}}",
+      "protected": "Korumalı"
+    },
+    "detail": {
+      "due": "Bir sonraki denetimde silinir, sıradaki yeri {{position}} ({{reason}}). Tutmak için modeli sabitleyin.",
+      "order": "Yer gerektiğinde silme sırasında {{position}}. sırada. Tutmak için modeli sabitleyin.",
+      "pinned": "Korumalı: sabitlenmiş.",
+      "loaded": "Korumalı: yüklü.",
+      "busy": "Korumalı: kullanımda.",
+      "noLimit": "Silinmez: sınır belirlenmemiş.",
+      "noSpace": "Silinmez: silmek yer açmaz."
+    },
+    "reason": {
+      "ttl": "çok uzun süredir kullanılmıyor",
+      "size_cap": "boyut sınırının üstünde",
+      "free_space": "disk alanı az"
+    },
+    "category": {
+      "models": "modeller",
+      "outputs": "üretilen dosyalar",
+      "staging": "aktarılan dosyalar"
+    },
+    "headsUp": {
+      "title_one": "Bu kurulum {{count}} modeli siler",
+      "title_other": "Bu kurulum {{count}} modeli siler",
+      "body": "Depolama sınırında kalmak için LocalAI önce en uzun süredir kullanılmayan modelleri siler. {{size}} yer açılır.",
+      "more_one": "{{count}} tane daha",
+      "more_other": "{{count}} tane daha",
+      "confirm": "Kur ve sil"
+    },
+    "limit": {
+      "failed": "Kurulum bir depolama sınırında durdu",
+      "cannot": "Bu kurulum başarılı olamaz",
+      "category": "Kategori: {{category}}.",
+      "needed": "Gereken alan: {{needed}}.",
+      "max_size": "Boyut sınırı: {{limit}}.",
+      "min_free": "Diskte boş tutulacak alan: {{limit}}.",
+      "disk_total": "Diskin toplam boyutu: {{limit}}.",
+      "hint": "LocalAI bunun için hiçbir şey silmez. Sınırları değiştirin ya da modellerin sabitlemesini kaldırın veya modelleri silin.",
+      "tryAnyway": "Yine de dene"
+    }
   }
 }

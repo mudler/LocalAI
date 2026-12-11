@@ -26,6 +26,10 @@ import Popover from '../components/Popover'
 import Icon from '../components/Icon'
 import { Button, EmptyState, Tabs } from '../components/ui'
 import { modelUseCases } from './InstalledModels'
+import { useInstallGuard, useInstallPlan } from '../hooks/useInstallStorage'
+import { galleryInstallSize, knownDownloadSize, storageLimitOf } from '../utils/installStorage'
+import { InstallGuardDialog, InstallHeadsUp, StorageLimitFailure } from '../components/models/StorageNotices'
+import { useAuth } from '../context/AuthContext'
 // eslint-disable-next-line no-unused-vars
 import OverviewTab from '../components/models/page/OverviewTab'
 // eslint-disable-next-line no-unused-vars
@@ -142,9 +146,19 @@ export default function ModelPage() {
       addToast(t('errors.installFailed', { message: err.message }), 'error')
     }
   }
+  // A build picked from the list, and a retry, have no heads-up beside them,
+  // so they ask first when the install would delete models or cannot fit.
+  const { isAdmin } = useAuth()
+  const installGuard = useInstallGuard(isAdmin)
+  const installPlan = useInstallPlan(
+    installGuard.reclaimOn && !installed && !installing ? knownDownloadSize(estimateState.data) : 0,
+  )
+  const askInstall = (variant) => installGuard.guard(variant || id, () => galleryInstallSize(modelsApi, {
+    name: id, variant, hasVariants: !!entry?.has_variants,
+  }), () => install(variant))
   const retryInstall = async () => {
     if (failedOp?.jobID) await dismissFailedOp(failedOp.jobID)
-    install(build && build !== id ? build : undefined)
+    askInstall(build && build !== id ? build : undefined)
   }
 
   // --- tabs ---------------------------------------------------------------------
@@ -357,7 +371,7 @@ export default function ModelPage() {
     id, t, entry, profile, installed, running, group, backend, license, useCases,
     lede, estimateState, contextSize, setContextSize, fit, budget, ramAvailable, resources, disk, sizeBytes, vramBytes,
     variants, variantsState, build, buildName, pickBuild: setPickedBuild, autoBuild,
-    installing, installOp, progress, failedOp, install, retryInstall, leaves,
+    installing, installOp, progress, failedOp, install: askInstall, retryInstall, leaves,
     galleryStatus: gallery.status, location, goTab,
     storage,
     installedIds: new Set(installedList.map(m => m.id)),
@@ -496,7 +510,7 @@ export default function ModelPage() {
                   </Button>
                 ) : (
                   <div className="modelpage-split">
-                    <Button variant="primary" icon="download" className="modelpage-split__main" onClick={() => install(build && build !== id ? build : undefined)} data-testid="model-page-install">
+                    <Button variant="primary" icon="download" className="modelpage-split__main" onClick={() => (installPlan ? install : askInstall)(build && build !== id ? build : undefined)} data-testid="model-page-install">
                       {installLabel}
                     </Button>
                     {variants.length > 1 && (
@@ -511,7 +525,14 @@ export default function ModelPage() {
         </div>
       </header>
 
-      {failedOp && (
+      <InstallGuardDialog pending={installGuard.pending} onClose={installGuard.close} />
+      {!installed && !installing && !failedOp && installPlan && (
+        <div className="modelpage-callout"><InstallHeadsUp plan={installPlan} /></div>
+      )}
+      {failedOp && storageLimitOf(failedOp) && (
+        <div className="modelpage-callout"><StorageLimitFailure limit={storageLimitOf(failedOp)} /></div>
+      )}
+      {failedOp && !storageLimitOf(failedOp) && (
         <div className="attention-callout attention-callout--error modelpage-callout" role="alert" data-testid="model-page-failed">
           <span><Icon name="alert-circle" className="icon-before" />{t('ledger.failedInstall', { message: failedOp.error })}</span>
         </div>

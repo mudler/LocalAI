@@ -575,5 +575,58 @@
       "queued_one": "La suppression de {{models}} est en file d’attente. Elle commence quand les opérations sur les modèles en cours se terminent ; d’ici là, les fichiers restent sur le disque. Activité affiche sa progression.",
       "queued_other": "La suppression de {{count}} modèles est en file d’attente : {{models}}. Elle commence quand les opérations sur les modèles en cours se terminent ; d’ici là, les fichiers restent sur le disque. Activité affiche sa progression."
     }
+  },
+  "reclaim": {
+    "filter": "Menacés",
+    "lastUsed": "Dernière utilisation",
+    "lastUsedHint": "Un modèle qui n'a jamais servi de requête compte à partir de son installation.",
+    "usedAgo": "Utilisé {{when}}",
+    "status": "Récupération d'espace",
+    "openSettings": "Ouvrir les réglages de stockage",
+    "short": "Les modèles dépassent une limite de stockage impossible à respecter, car le reste est protégé. Seuls les modèles inutilisés depuis trop longtemps sont supprimés.",
+    "noneDue": "Aucun modèle n'est à supprimer. L'ordre de suppression de la liste complète indique lequel part en premier quand il faut de la place.",
+    "mark": {
+      "due": "À supprimer · n° {{position}}",
+      "order": "Suppression n° {{position}}",
+      "protected": "Protégé"
+    },
+    "detail": {
+      "due": "Supprimé à la prochaine vérification, numéro {{position}} dans l'ordre ({{reason}}). Épinglez le modèle pour le garder.",
+      "order": "Numéro {{position}} dans l'ordre de suppression quand il faut de la place. Épinglez le modèle pour le garder.",
+      "pinned": "Protégé : épinglé.",
+      "loaded": "Protégé : chargé.",
+      "busy": "Protégé : en cours d'utilisation.",
+      "noLimit": "Non supprimé : aucune limite n'est définie.",
+      "noSpace": "Non supprimé : le supprimer ne libère aucun espace."
+    },
+    "reason": {
+      "ttl": "inutilisé depuis trop longtemps",
+      "size_cap": "au-delà de la limite de taille",
+      "free_space": "espace disque faible"
+    },
+    "category": {
+      "models": "modèles",
+      "outputs": "fichiers générés",
+      "staging": "fichiers en transit"
+    },
+    "headsUp": {
+      "title_one": "Cette installation supprime {{count}} modèle",
+      "title_other": "Cette installation supprime {{count}} modèles",
+      "body": "Pour respecter la limite de stockage, LocalAI supprime d'abord les modèles utilisés il y a le plus longtemps. Cela libère {{size}}.",
+      "more_one": "{{count}} autre",
+      "more_other": "{{count}} autres",
+      "confirm": "Installer et supprimer"
+    },
+    "limit": {
+      "failed": "L'installation s'est arrêtée sur une limite de stockage",
+      "cannot": "Cette installation ne peut pas aboutir",
+      "category": "Catégorie : {{category}}.",
+      "needed": "Espace nécessaire : {{needed}}.",
+      "max_size": "Limite de taille : {{limit}}.",
+      "min_free": "Espace libre à conserver sur le disque : {{limit}}.",
+      "disk_total": "Taille du disque entier : {{limit}}.",
+      "hint": "LocalAI ne supprime rien dans ce cas. Modifiez les limites, ou désépinglez ou supprimez des modèles.",
+      "tryAnyway": "Essayer quand même"
+    }
   }
 }

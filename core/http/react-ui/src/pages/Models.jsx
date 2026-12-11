@@ -61,6 +61,9 @@ import {
   installBlock, remoteFitsVisible, canLoadMore, nextLimit, parseRemoteKey,
 } from '../utils/remoteModels'
 import { filterRowsBySource } from '../components/catalog/catalogState'
+import { useInstallGuard, useInstallPlan, useGalleryInstallSize } from '../hooks/useInstallStorage'
+import { galleryInstallSize, remoteInstallSize, storageLimitOf } from '../utils/installStorage'
+import { InstallGuardDialog, InstallHeadsUp, StorageLimitFailure } from '../components/models/StorageNotices'
 import './models-ledger.css'
 
 
@@ -204,7 +207,7 @@ export default function Models() {
   const activeView = searchParams.get('view') === 'installed'
     ? 'installed'
     : searchParams.get('view') === 'remotes' && isAdmin ? 'remotes' : 'explore'
-  const installedState = ['running', 'idle', 'disabled', 'pinned', 'distributed', 'remote'].includes(searchParams.get('state'))
+  const installedState = ['running', 'idle', 'disabled', 'pinned', 'distributed', 'remote', 'atrisk'].includes(searchParams.get('state'))
     ? searchParams.get('state')
     : 'all'
   const [models, setModels] = useState([])
@@ -629,9 +632,19 @@ export default function Models() {
   // Retrying dismisses that record first, so the row does not show the old
   // failure beside the new attempt.
   const failedOp = (modelId) => operations.find(op => op.name === modelId && op.error) || null
+  // An install that would delete models, or cannot fit, asks first where no
+  // heads-up is on screen.
+  const installGuard = useInstallGuard(isAdmin)
+  const askInstall = (modelId, variant) => installGuard.guard(modelId, () => galleryInstallSize(modelsApi, {
+    name: modelId,
+    variant,
+    hasVariants: models.find(m => (m.name || m.id) === modelId)?.has_variants,
+    estimate: estimates[modelId],
+  }), () => handleInstall(modelId, variant))
+
   const handleRetry = async (modelId, op) => {
     if (op?.jobID) await dismissFailedOp(op.jobID)
-    handleInstall(modelId)
+    askInstall(modelId)
   }
 
   // Clear local installing flags when operations finish (success or error)
@@ -773,7 +786,7 @@ export default function Models() {
 
   const chosenFileOf = (key) => chosenFiles[key] || defaultVariantFile(details.files[key]?.data)
 
-  const installRemote = useCallback(async (key) => {
+  const installRemote = useCallback(async (key, { ask = true } = {}) => {
     const row = remoteRows.find(r => r.name === key)
     if (!row) return
     const listing = details.files[key]?.data || await details.requestFiles(key, row.uri)
@@ -786,15 +799,18 @@ export default function Models() {
       addToast(t(`remote.${block}`), 'error')
       return
     }
-    await installs.start(row, listing, chosenFiles[key] || defaultVariantFile(listing))
+    const file = chosenFiles[key] || defaultVariantFile(listing)
+    const start = () => installs.start(row, listing, file)
+    if (ask) await installGuard.guard(key, remoteInstallSize(listing, file), start)
+    else await start()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remoteRows.map(r => r.name).join('\n'), details.files, chosenFiles, installs.start])
+  }, [remoteRows.map(r => r.name).join('\n'), details.files, chosenFiles, installs.start, installGuard.guard])
 
   const remoteJob = (key) => installs.jobs[key]
   const remoteFailedOp = (key) => {
     const job = remoteJob(key)
     if (job?.state !== 'failed') return null
-    return { error: job.ambiguous ? t('remote.ambiguous') : (job.error || t('remote.files.failed.title')), jobID: '' }
+    return { error: job.ambiguous ? t('remote.ambiguous') : (job.error || t('remote.files.failed.title')), jobID: '', limit: job.storageLimit }
   }
 
   // The gallery field of a row is the library it comes from.
@@ -1106,6 +1122,7 @@ export default function Models() {
 
   const overlays = (
     <>
+      <InstallGuardDialog pending={installGuard.pending} onClose={installGuard.close} />
       <CleanupSheet
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
@@ -1647,7 +1664,7 @@ export default function Models() {
               selectedName={selectedName}
               onSelect={rowSelect}
               onOpen={remote ? undefined : openPage}
-              onInstall={remote ? installRemote : handleInstall}
+              onInstall={remote ? installRemote : askInstall}
               onRetry={remote ? (name => { installs.clear(name); installRemote(name) }) : handleRetry}
               estimates={remote ? details.estimates : estimates}
               pendingEstimates={remote ? details.pending : pendingEstimates}
@@ -1710,7 +1727,10 @@ export default function Models() {
               installing={selRemote ? ['starting', 'running'].includes(remoteJob(selectedName)?.state) : isInstalling(selectedName)}
               progress={selRemote ? (remoteJob(selectedName)?.progress ?? 0) : getOperationProgress(selectedName)}
               failed={selRemote ? remoteFailedOp(selectedName) : failedOp(selectedName)}
-              onInstall={selRemote ? installRemote : handleInstall}
+              onInstall={selRemote ? (name => installRemote(name, { ask: false })) : handleInstall}
+              onAskInstall={selRemote ? installRemote : askInstall}
+              reclaimOn={installGuard.reclaimOn}
+              remoteSize={selRemote ? remoteInstallSize(details.files[selectedName]?.data, chosenFileOf(selectedName)) : null}
               onRetry={selRemote ? (name => { installs.clear(name); installRemote(name) }) : handleRetry}
               installedProfile={installedProfiles[selectedName]}
               onOpen={route => navigate(route)}
@@ -2185,7 +2205,7 @@ function DiscoverDetail({
   model, estimate, contextSize, onPickContext, budget, ramAvailable, disk, totalGpuMemory, fitsGpu, budgetNode,
   installing, progress, failed, onInstall, onRetry, installedProfile, onOpen, onOpenPage, onManage, onBack,
   expandedFiles, setExpandedFiles, variantData, variantDetails, onLoadVariantDetail,
-  variantChoice, notice, installBlocked, estimateNote, t,
+  variantChoice, notice, installBlocked, estimateNote, onAskInstall, reclaimOn, remoteSize, t,
 }) {
   const name = model.name || model.id
   const sizeDisplay = estimate?.sizeDisplay
@@ -2197,6 +2217,11 @@ function DiscoverDetail({
   const openUseCases = modelUseCases(installedProfile)
   const leaves = leavesFree(disk, estimate?.sizeBytes)
   const canInstall = !installing && !model.installed
+  const gallerySize = useGalleryInstallSize({
+    name, hasVariants: model.has_variants, estimate, enabled: reclaimOn && remoteSize === null && canInstall,
+  })
+  const plan = useInstallPlan(reclaimOn && canInstall ? (remoteSize ?? gallerySize) : 0)
+  const failedLimit = failed ? failed.limit || storageLimitOf(failed) : null
 
   return (
     <ModelLifecycleDetailShell
@@ -2209,7 +2234,7 @@ function DiscoverDetail({
       backLabel={t('ledger.closeInspector')}
       closeIcon
       warning={model.trustRemoteCode ? t('detail.requiresTrustRemoteCode') : null}
-      error={failed ? t('ledger.failedInstall', { message: failed.error }) : null}
+      error={failed && !failedLimit ? t('ledger.failedInstall', { message: failed.error }) : null}
       actions={(
         <>
           {installing ? (
@@ -2238,7 +2263,9 @@ function DiscoverDetail({
               {t('ledger.retry')}
             </Button>
           ) : (
-            <Button variant="primary" size="sm" icon="download" onClick={() => onInstall(name)} disabled={!!installBlocked} title={installBlocked || undefined} data-testid="discover-install">
+            // With the heads-up on screen the person has read it; without one
+            // the click checks again before it starts.
+            <Button variant="primary" size="sm" icon="download" onClick={() => (plan ? onInstall : onAskInstall)(name)} disabled={!!installBlocked} title={installBlocked || undefined} data-testid="discover-install">
               {t('actions.install')}
             </Button>
           )}
@@ -2264,6 +2291,8 @@ function DiscoverDetail({
       ]}
     >
       {notice}
+      {failedLimit && <StorageLimitFailure limit={failedLimit} />}
+      {!failedLimit && <InstallHeadsUp plan={plan} />}
 
       {canInstall && leaves !== null && (
         <p className={`ledger-leaves${leaves < 0 ? ' ledger-leaves--short' : ''}`} data-testid="leaves-free">
@@ -2305,7 +2334,7 @@ function DiscoverDetail({
         onLoadVariantDetail={onLoadVariantDetail}
         variantChoice={variantChoice}
         installing={installing}
-        onInstall={onInstall}
+        onInstall={onAskInstall}
         nested
         t={t}
       />

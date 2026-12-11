@@ -985,6 +985,9 @@ export const settingsApi = {
 export const storageApi = {
   status: () => fetchJSON(API_CONFIG.endpoints.storage),
   reclaim: (category, dryRun) => postJSON(API_CONFIG.endpoints.storageReclaim, { category, dry_run: dryRun }),
+  // Dry runs of the models: the state of each one, and the plan for an install.
+  modelStates: () => postJSON(API_CONFIG.endpoints.storageReclaim, { category: 'models', dry_run: true, include_items: true }),
+  installPlan: (bytes) => postJSON(API_CONFIG.endpoints.storageReclaim, { category: 'models', dry_run: true, incoming_bytes: bytes }),
 }
 
 // The disk prompt cache of llama.cpp.

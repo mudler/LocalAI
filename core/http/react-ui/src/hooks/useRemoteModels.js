@@ -238,7 +238,7 @@ export function useRemoteInstalls({ onDone }) {
         const status = classifyImportJob(data)
         const progress = Number.isFinite(data?.progress) ? data.progress : 0
         if (status.state === 'failed') {
-          setJobs(prev => ({ ...prev, [key]: { ...prev[key], state: 'failed', error: status.message, progress } }))
+          setJobs(prev => ({ ...prev, [key]: { ...prev[key], state: 'failed', error: status.message, storageLimit: status.storageLimit, progress } }))
           return
         }
         if (status.state === 'done') {

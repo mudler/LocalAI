@@ -487,5 +487,58 @@
       "queued_one": "L'eliminazione di {{models}} è in coda. Inizia quando terminano le operazioni sui modelli in corso, e fino ad allora i file restano sul disco. Attività ne mostra l'avanzamento.",
       "queued_other": "L'eliminazione di {{count}} modelli è in coda: {{models}}. Inizia quando terminano le operazioni sui modelli in corso, e fino ad allora i file restano sul disco. Attività ne mostra l'avanzamento."
     }
+  },
+  "reclaim": {
+    "filter": "A rischio",
+    "lastUsed": "Ultimo uso",
+    "lastUsedHint": "Un modello che non ha mai servito una richiesta conta dalla data di installazione.",
+    "usedAgo": "Usato {{when}}",
+    "status": "Recupero spazio",
+    "openSettings": "Apri le impostazioni di archiviazione",
+    "short": "I modelli superano un limite di spazio che non si può rispettare, perché il resto è protetto. Vengono rimossi solo i modelli inutilizzati da troppo tempo.",
+    "noneDue": "Nessun modello è in scadenza. L'ordine di rimozione nell'elenco completo indica quale va via per primo quando serve spazio.",
+    "mark": {
+      "due": "In scadenza · #{{position}}",
+      "order": "Rimozione #{{position}}",
+      "protected": "Protetto"
+    },
+    "detail": {
+      "due": "Viene rimosso al prossimo controllo, numero {{position}} nell'ordine ({{reason}}). Fissa il modello per tenerlo.",
+      "order": "Numero {{position}} nell'ordine di rimozione quando serve spazio. Fissa il modello per tenerlo.",
+      "pinned": "Protetto: fissato.",
+      "loaded": "Protetto: caricato.",
+      "busy": "Protetto: in uso.",
+      "noLimit": "Non viene rimosso: non c'è alcun limite.",
+      "noSpace": "Non viene rimosso: eliminarlo non libera spazio."
+    },
+    "reason": {
+      "ttl": "inutilizzato da troppo tempo",
+      "size_cap": "oltre il limite di dimensione",
+      "free_space": "poco spazio su disco"
+    },
+    "category": {
+      "models": "modelli",
+      "outputs": "file generati",
+      "staging": "file in transito"
+    },
+    "headsUp": {
+      "title_one": "Installandolo si rimuove {{count}} modello",
+      "title_other": "Installandolo si rimuovono {{count}} modelli",
+      "body": "Per rispettare il limite di spazio, LocalAI rimuove prima i modelli usati meno di recente. Si liberano {{size}}.",
+      "more_one": "altri {{count}}",
+      "more_other": "altri {{count}}",
+      "confirm": "Installa e rimuovi"
+    },
+    "limit": {
+      "failed": "L'installazione si è fermata a un limite di spazio",
+      "cannot": "Questa installazione non può riuscire",
+      "category": "Categoria: {{category}}.",
+      "needed": "Spazio necessario: {{needed}}.",
+      "max_size": "Limite di dimensione: {{limit}}.",
+      "min_free": "Spazio libero da mantenere sul disco: {{limit}}.",
+      "disk_total": "Dimensione dell'intero disco: {{limit}}.",
+      "hint": "LocalAI non elimina nulla in questo caso. Cambia i limiti, oppure sblocca o rimuovi dei modelli.",
+      "tryAnyway": "Prova comunque"
+    }
   }
 }

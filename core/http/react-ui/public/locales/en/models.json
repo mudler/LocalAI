@@ -1032,5 +1032,58 @@
     "keysHelp": "show this list",
     "densityTitle": "Compact rows (D)",
     "reloadTitle": "Read the model configurations from disk again"
+  },
+  "reclaim": {
+    "filter": "At risk",
+    "lastUsed": "Last used",
+    "lastUsedHint": "A model that never served a request counts from its install time.",
+    "usedAgo": "Used {{when}}",
+    "status": "Reclaim",
+    "openSettings": "Open Storage settings",
+    "short": "The models are over a storage limit that cannot be met, because the rest is protected. Only models unused for too long are removed.",
+    "noneDue": "No model is due for removal. The removal order in the full list says which goes first when space is needed.",
+    "mark": {
+      "due": "Due · #{{position}}",
+      "order": "Removal #{{position}}",
+      "protected": "Protected"
+    },
+    "detail": {
+      "due": "Removed at the next check, number {{position}} in the order ({{reason}}). Pin the model to keep it.",
+      "order": "Number {{position}} in the removal order when space is needed. Pin the model to keep it.",
+      "pinned": "Protected: pinned.",
+      "loaded": "Protected: loaded.",
+      "busy": "Protected: in use.",
+      "noLimit": "Not removed: no limit is set.",
+      "noSpace": "Not removed: deleting it frees no space."
+    },
+    "reason": {
+      "ttl": "unused too long",
+      "size_cap": "over the size limit",
+      "free_space": "disk space is low"
+    },
+    "category": {
+      "models": "models",
+      "outputs": "generated files",
+      "staging": "staged files"
+    },
+    "headsUp": {
+      "title_one": "Installing this removes {{count}} model",
+      "title_other": "Installing this removes {{count}} models",
+      "body": "To stay within the storage limit, LocalAI first removes the models used longest ago. This frees {{size}}.",
+      "more_one": "{{count}} more",
+      "more_other": "{{count}} more",
+      "confirm": "Install and remove"
+    },
+    "limit": {
+      "failed": "The install stopped at a storage limit",
+      "cannot": "This install cannot succeed",
+      "category": "Category: {{category}}.",
+      "needed": "Space needed: {{needed}}.",
+      "max_size": "Size limit: {{limit}}.",
+      "min_free": "Free space to keep on the disk: {{limit}}.",
+      "disk_total": "Size of the whole disk: {{limit}}.",
+      "hint": "LocalAI deletes nothing for it. Change the limits, or unpin or remove models.",
+      "tryAnyway": "Try anyway"
+    }
   }
 }

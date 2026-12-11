@@ -6,6 +6,8 @@
 // or as a `message` that starts with "error:". Every import screen must
 // read them the same way, so the rules live here.
 
+import { storageLimitOf } from './installStorage.js'
+
 export const IMPORT_POLL_INTERVAL_MS = 1000
 // Give up on a status endpoint that keeps failing: a job the server has
 // reaped or never knew answers with an error every time.
@@ -26,7 +28,9 @@ export function classifyImportJob(data) {
     else if (data.error?.message) msg = data.error.message
     else if (data.message) msg = String(data.message)
     if (msg.startsWith('error: ')) msg = msg.substring(7)
-    return { state: 'failed', message: msg }
+    // A storage limit that stopped the download, for the pages that explain it.
+    const storageLimit = storageLimitOf(data)
+    return storageLimit ? { state: 'failed', message: msg, storageLimit } : { state: 'failed', message: msg }
   }
   if (data?.completed || data?.processed) {
     return { state: 'done', message: '', name: data.gallery_element_name || '' }

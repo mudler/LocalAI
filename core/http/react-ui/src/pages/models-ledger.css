@@ -982,3 +982,7 @@ body:has(.ledger-veil) .dk-toast-region { left: calc((100% - min(480px, 100%)) /
 .source-filter .ui-slider { width: auto; max-width: 100%; min-width: 0; }
 .source-filter .ui-slider__range { flex: 1 1 6rem; width: 8rem; min-width: 4rem; max-width: 100%; }
 .source-filter .ui-slider__box { width: 4.5rem; }
+
+/* ---- Storage reclaim ----------------------------------------------------- */
+.ledger-used { white-space: nowrap; }
+.ledger-used .ui-tag { margin-top: 2px; }

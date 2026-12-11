@@ -226,6 +226,16 @@ The page counts 1 GB as 1024 MB. When you type a size such as `300GB` (powers of
 
 The page does not offer the `staging` settings, which only a worker enforces, or the policy, which has one value. In distributed mode it shows the `models` category as not available, and shows the flags that set the limits of a worker. It cannot change a worker: to override the limits of one worker without a restart, use the [admin API or the LocalAI Assistant](#control-a-worker-from-the-frontend). There is no page for that yet.
 
+### Models page
+
+For an administrator, the **Installed** tab of the Models page shows a **Last used** column. It comes from the same data that the reclaim uses: a model that never served a request shows its install time.
+
+While the `models` category is switched on, the column also shows the order of removal ("1st to go") for every model that the reclaim may delete, and the **At risk** filter lists the models that the next background check deletes. Both come from the dry run of the server. When nothing is over a limit, no model is at risk and the order says which model goes first if space is needed. A pinned, loaded or busy model is protected. The panel of a model says the same. When `models` is switched off, the page shows no order and no filter.
+
+Before you install a model on the **Explore** tab or on the page of a model, LocalAI says when the install deletes other models to make room, and when it cannot succeed. It says this only when it knows the size of the files to download. The import page does not know the size before the import starts, so it says nothing then. When an install fails because of a limit, the pages show the category, the space needed and the limit.
+
+In distributed mode the page shows none of this, because the `models` category of the frontend is not available there.
+
 ## When a model is installed
 
 The check runs before the files of an install download, and only when the `models` category is switched on. When it is off, an install does not ask the sources for sizes and does not read the disk, so a failing disk query cannot fail an install.
@@ -280,10 +290,24 @@ curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json"
 
 A request that leaves out `dry_run` is a dry run. Only `"dry_run": false` deletes.
 
+A dry run takes two more fields:
+
+| Field | Meaning |
+|---|---|
+| `incoming_bytes` | The size of a download that has not happened. The plan makes room for it. When the plan is not sufficient, `limit_kind` and `limit_bytes` name the limit |
+| `include_items` | `models` only. Adds `items`: every model with `size_bytes`, `last_used`, `protected`, `position` and `due_reason`. `position` is the place in the order of deletion, from 1, and is absent for a model that is never deleted. `due_reason` is set when the next background check deletes the model |
+
+```bash
+curl -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -d '{"category": "models", "incoming_bytes": 20000000000}' http://localhost:8080/api/storage/reclaim
+```
+
+A real run refuses both fields with `400`.
+
 | Answer | Meaning |
 |---|---|
 | `200` | The plan, and the items that were deleted when `dry_run` is `false` |
-| `400` | The category is not `models`, `outputs` or `staging`, or the body is not JSON |
+| `400` | The category is not `models`, `outputs` or `staging`, the body is not JSON, or a dry run field is used where it does not apply |
 | `404` | This server has no collector for the category |
 | `409` | A real run on a category that is not enabled. Nothing was deleted |
 | `507` | Protected items, or a write larger than the limit, make it impossible to meet a limit. Nothing was deleted |
@@ -298,9 +322,11 @@ The `507` body names what failed:
 
 `limit_kind` is `max_size`, `min_free` or `disk_total`. `needed` is the size of the write that triggered the check (0 for a manual run or a background check), `limit` is the cap or the free space to keep, and `shortfall_bytes` is what would still be missing after deleting everything that is not protected.
 
+A model install runs in the background, so it does not answer `507`. When a limit stops it, the job fails and `GET /api/models/job/{uid}` and `GET /models/jobs/{uid}` carry the same facts in `storage_limit` (`category`, `needed`, `limit`, `limit_kind`, `shortfall_bytes`). `GET /api/operations` carries them in `storageLimit`. With opaque errors switched on, the job carries none of this.
+
 LocalAI deletes nothing when the plan is not sufficient, because a partial delete would remove models and still not free the space that is needed. The background check logs a warning for each round in which a limit cannot be met.
 
-The LocalAI Assistant has the same view and the same run as the `storage_status` and `reclaim_storage` tools. `storage_status` with `action` set to `plan` is the dry run. `reclaim_storage` changes the server, so the assistant asks for confirmation first.
+The LocalAI Assistant has the same view and the same run as the `storage_status` and `reclaim_storage` tools. `storage_status` with `action` set to `plan` is the dry run, and takes `incoming_bytes`. `reclaim_storage` changes the server, so the assistant asks for confirmation first.
 
 ## Several frontends and workers
 

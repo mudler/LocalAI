@@ -500,5 +500,58 @@
       "queued_one": "Penghapusan {{models}} sedang dalam antrean. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya.",
       "queued_other": "Penghapusan {{count}} model sedang dalam antrean: {{models}}. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya."
     }
+  },
+  "reclaim": {
+    "filter": "Berisiko",
+    "lastUsed": "Terakhir dipakai",
+    "lastUsedHint": "Model yang belum pernah melayani permintaan dihitung sejak waktu pemasangan.",
+    "usedAgo": "Dipakai {{when}}",
+    "status": "Pembersihan ruang",
+    "openSettings": "Buka pengaturan penyimpanan",
+    "short": "Model melampaui batas penyimpanan yang tidak bisa dipenuhi karena sisanya terlindung. Hanya model yang terlalu lama tidak dipakai yang dihapus.",
+    "noneDue": "Tidak ada model yang akan dihapus. Urutan penghapusan di daftar lengkap menunjukkan mana yang pergi lebih dulu saat ruang dibutuhkan.",
+    "mark": {
+      "due": "Akan dihapus · #{{position}}",
+      "order": "Urutan hapus #{{position}}",
+      "protected": "Terlindung"
+    },
+    "detail": {
+      "due": "Dihapus pada pemeriksaan berikutnya, nomor {{position}} dalam urutan ({{reason}}). Sematkan model untuk mempertahankannya.",
+      "order": "Nomor {{position}} dalam urutan penghapusan saat ruang dibutuhkan. Sematkan model untuk mempertahankannya.",
+      "pinned": "Terlindung: disematkan.",
+      "loaded": "Terlindung: sedang dimuat.",
+      "busy": "Terlindung: sedang dipakai.",
+      "noLimit": "Tidak dihapus: tidak ada batas.",
+      "noSpace": "Tidak dihapus: menghapusnya tidak membebaskan ruang."
+    },
+    "reason": {
+      "ttl": "terlalu lama tidak dipakai",
+      "size_cap": "melebihi batas ukuran",
+      "free_space": "ruang disk menipis"
+    },
+    "category": {
+      "models": "model",
+      "outputs": "berkas hasil",
+      "staging": "berkas transit"
+    },
+    "headsUp": {
+      "title_one": "Memasang ini menghapus {{count}} model",
+      "title_other": "Memasang ini menghapus {{count}} model",
+      "body": "Agar tetap dalam batas penyimpanan, LocalAI lebih dulu menghapus model yang paling lama tidak dipakai. Ini membebaskan {{size}}.",
+      "more_one": "{{count}} lainnya",
+      "more_other": "{{count}} lainnya",
+      "confirm": "Pasang dan hapus"
+    },
+    "limit": {
+      "failed": "Pemasangan berhenti di batas penyimpanan",
+      "cannot": "Pemasangan ini tidak bisa berhasil",
+      "category": "Kategori: {{category}}.",
+      "needed": "Ruang yang dibutuhkan: {{needed}}.",
+      "max_size": "Batas ukuran: {{limit}}.",
+      "min_free": "Ruang kosong yang harus dijaga di disk: {{limit}}.",
+      "disk_total": "Ukuran seluruh disk: {{limit}}.",
+      "hint": "LocalAI tidak menghapus apa pun untuk ini. Ubah batasnya, atau lepas sematan atau hapus model.",
+      "tryAnyway": "Tetap coba"
+    }
   }
 }
