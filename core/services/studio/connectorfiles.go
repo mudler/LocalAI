@@ -80,7 +80,11 @@ type outFile struct {
 // changed, then the files the agent attached, each path once.
 func (c *Connectors) outgoing(ctx context.Context, b connectors.Binding, x session.Access, chatID string, turn int, since time.Time) []outFile {
 	var out []outFile
-	seen := map[string]bool{}
+	// The files of a handover worker go with the notice of its job, once.
+	seen := c.svc.workerFiles(ctx, x, principal(b.Owner), chatID, since)
+	if seen == nil {
+		seen = map[string]bool{}
+	}
 	for _, f := range c.turnFiles(ctx, b, x, chatID, turn, since) {
 		if !seen[f.Path] {
 			seen[f.Path] = true

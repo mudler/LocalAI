@@ -61,6 +61,47 @@ func (h *Handovers) recordFile(ctx context.Context, x session.Access, id, p stri
 	return added, err
 }
 
+// forgetFile takes a path back off the list of a job, when the tool that was
+// to write it failed.
+func (h *Handovers) forgetFile(ctx context.Context, x session.Access, id, p string) {
+	_, err := h.o.Store.Update(ctx, id, func(w *handover.Job) error {
+		w.Files = slices.DeleteFunc(w.Files, func(f string) bool { return f == p })
+		return nil
+	})
+	if err != nil && !errors.Is(err, handover.ErrNotFound) {
+		h.log.Warn("studio: could not take back a file of a handover job", "job", id, "error", err)
+	}
+}
+
+// workerFiles are the paths in the store that the jobs of a chat send with
+// their result, for the jobs that were at work since the time given. A worker
+// writes into the files of its parent chat, so a turn of that chat that ends
+// meanwhile sees the files as its own. The job has the only notice that sends
+// them, and the reply of the turn must not send them too.
+func (s *Service) workerFiles(ctx context.Context, x session.Access, p, chatID string, since time.Time) map[string]bool {
+	h := s.handovers
+	if h == nil {
+		return nil
+	}
+	jobs, err := h.o.Store.ListParent(ctx, p, chatID)
+	if err != nil {
+		h.log.Warn("studio: could not read the handover jobs of a chat", "chat", chatID, "error", err)
+		return nil
+	}
+	out := map[string]bool{}
+	for _, j := range jobs {
+		if j.State.Final() && j.Ended.Before(since) {
+			continue
+		}
+		for _, f := range j.Files {
+			if t, err := x.Place().Resolve(f); err == nil {
+				out[t.Abs] = true
+			}
+		}
+	}
+	return out
+}
+
 // workerFileTools gives the worker of a job what it needs to send files with
 // its result. The worker works in the files of its parent chat, so a change it
 // makes is recorded there as the parent's, and the job keeps a list of its own:
@@ -78,25 +119,29 @@ func (h *Handovers) workerFileTools(x session.Access, j handover.Job, tools []se
 		}
 		run := tool.Run
 		out[i].Run = func(ctx context.Context, args json.RawMessage) (string, error) {
-			res, err := run(ctx, args)
-			if err != nil {
-				return res, err
-			}
+			// The file is on the list before the tool writes it: the reply of
+			// a turn of the parent chat that ends meanwhile must see that the
+			// job sends this file (see workerFiles).
 			var in map[string]any
 			_ = json.Unmarshal(args, &in)
 			p, _ := in[field].(string)
-			if p = strings.TrimSpace(p); p == "" {
-				return res, nil
+			p = strings.TrimSpace(p)
+			added := false
+			if p != "" {
+				if _, rerr := x.Place().Resolve(p); rerr == nil {
+					// A file beyond the limit stays in the files of the chat;
+					// the worker is not told, since it did nothing wrong.
+					var err error
+					if added, err = h.recordFile(ctx, x, j.ID, p); err != nil && !errors.Is(err, errHandoverFilesFull) && !errors.Is(err, errHandoverOver) {
+						h.log.Warn("studio: could not note a file of a handover job", "job", j.ID, "error", err)
+					}
+				}
 			}
-			if _, rerr := x.Place().Resolve(p); rerr != nil {
-				return res, nil
+			res, err := run(ctx, args)
+			if err != nil && added {
+				h.forgetFile(context.WithoutCancel(ctx), x, j.ID, p)
 			}
-			// A file beyond the limit stays in the files of the chat; the
-			// worker is not told, since it did nothing wrong.
-			if _, rerr := h.recordFile(ctx, x, j.ID, p); rerr != nil && !errors.Is(rerr, errHandoverFilesFull) && !errors.Is(rerr, errHandoverOver) {
-				h.log.Warn("studio: could not note a file of a handover job", "job", j.ID, "error", rerr)
-			}
-			return res, nil
+			return res, err
 		}
 	}
 	if !hasTool(out, attachFileName) {

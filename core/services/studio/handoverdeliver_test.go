@@ -383,6 +383,8 @@ var _ = Describe("the files of a handover job", func() {
 		mu sync.Mutex
 		// work is what the worker does before it says it is done.
 		work []studiotest.ToolStep
+		// gate holds a turn of the parent chat that is told to hold on.
+		gate = make(chan struct{})
 	)
 	script := func(_ workspace.Actor, text string) []studiotest.ToolStep {
 		mu.Lock()
@@ -392,6 +394,8 @@ var _ = Describe("the files of a handover job", func() {
 			return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"agent":"Researcher","task":"` + task + `"}`}, {Say: "handed"}}
 		case strings.HasSuffix(text, task):
 			return append(append([]studiotest.ToolStep(nil), work...), studiotest.ToolStep{Say: "all done"})
+		case strings.HasSuffix(text, "hold on"):
+			return []studiotest.ToolStep{{Block: gate}, {Say: "waited"}}
 		}
 		return []studiotest.ToolStep{{Say: "ok"}}
 	}
@@ -412,6 +416,7 @@ var _ = Describe("the files of a handover job", func() {
 		var err error
 		hs, err = handover.NewJSON("")
 		Expect(err).NotTo(HaveOccurred())
+		gate = make(chan struct{})
 		steps()
 	})
 
@@ -469,11 +474,6 @@ var _ = Describe("the files of a handover job", func() {
 	start := func() (*handoverRig, string) {
 		r := newHandoverRig(sh, st, hs, script)
 		parent := r.message(11, "go")
-		// The reply of the parent turn ends a little after the turn does and
-		// sends the files that the turn made; let it end before the worker
-		// writes, or a file of the worker could go out with that reply.
-		waitFor("the answer of the bot", func() bool { return said(r, "handed") == 1 })
-		time.Sleep(300 * time.Millisecond)
 		return r, parent
 	}
 
@@ -624,6 +624,25 @@ var _ = Describe("the files of a handover job", func() {
 		for _, f := range r.bot.sentFiles() {
 			Expect(string(f.Data)).NotTo(ContainSubstring("OUTSIDE-SECRET-MARKER"))
 		}
+	})
+
+	It("sends a file of the worker once, also when a turn of the parent chat ends after the job did", func() {
+		steps(put("/out/report.csv", "a,b"))
+		// The turn of a chat starts at the real time, so the clock of the job
+		// must not be behind it.
+		sh.clock.Advance(time.Since(sh.clock.Now()) + time.Hour)
+		r, parent := start()
+		// The parent chat is in a turn while the worker writes its file.
+		r.bot.say(2, 11, "Ada", "ada", "hold on")
+		waitFor("the turn", func() bool { return turn(r.svc, alice, parent).Running })
+		j := r.drive(parent)
+		pass(r, 1)
+		settle(r, parent)
+		Expect(j.Files).To(Equal([]string{"/out/report.csv"}))
+		close(gate)
+		waitFor("the answer", func() bool { return said(r, "waited") == 1 })
+		idle(r.svc, alice, parent)
+		Consistently(func() int { return len(r.bot.sentFiles()) }, "500ms").Should(Equal(1), "the notice is the only sender of a file of the worker")
 	})
 
 	It("marks the files sent when the send runs out of time, and says once which may not have arrived", func() {
