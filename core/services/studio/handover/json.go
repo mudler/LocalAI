@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/mudler/LocalAI/pkg/atomicfile"
 )
@@ -187,6 +188,21 @@ func (s *jsonStore) ListParent(_ context.Context, owner, chatID string) ([]Job, 
 
 func (s *jsonStore) Working(context.Context) ([]Job, error) {
 	return s.locked(Job.working)
+}
+
+func (s *jsonStore) Prune(_ context.Context, before time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old, err := s.list(func(j Job) bool { return !j.working() && !j.Ended.IsZero() && j.Ended.Before(before) })
+	if err != nil {
+		return err
+	}
+	for _, j := range old {
+		if err := s.put(j.ID, nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *jsonStore) Delete(_ context.Context, id string) error {

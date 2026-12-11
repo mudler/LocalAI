@@ -58,6 +58,29 @@ func RunStoreSuite(newStore NewStore) {
 		ctx = context.Background()
 	})
 
+	It("prunes the old jobs that are over and owe no notice", func() {
+		add := func(id string, state handover.State, ended time.Time, sent bool) {
+			j := job(id, route, "")
+			j.State, j.Ended = state, ended
+			n := handover.Notice{ID: "n", Kind: "done"}
+			if sent {
+				n.Sent = base
+			}
+			j.Notices = []handover.Notice{n}
+			Expect(s.Add(ctx, j, 9)).To(Succeed())
+		}
+		cut := base.Add(24 * time.Hour)
+		add("a", handover.StateDone, base, true)
+		add("b", handover.StateDone, base, false)
+		add("c", handover.StateDone, cut.Add(time.Hour), true)
+		add("d", handover.StateRunning, time.Time{}, true)
+		add("e", handover.StateFailed, time.Time{}, true)
+		Expect(s.Prune(ctx, cut)).To(Succeed())
+		left, err := s.ListRoute(ctx, "u1", route)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ids(left)).To(Equal([]string{"b", "c", "d", "e"}))
+	})
+
 	It("adds a job and reads every field back", func() {
 		j := job("a", handover.Route{Binding: "b1", Chat: "11", Thread: "7"}, "k3")
 		j.BotAgentID, j.AgentID, j.AgentName, j.Task = "bot", "ag", "Coder", "build it"

@@ -56,3 +56,16 @@ func (s *Service) GrantCapsForTest(chat string) []string {
 	g, _ := s.access.get(chat)
 	return g.Caps
 }
+
+// SendHandoverTurnForTest asks for the turn that the job of a worker chat is
+// owed, as a pass of the handover host does.
+func (s *Service) SendHandoverTurnForTest(ctx context.Context, user, conv, text string) (SendResult, error) {
+	return s.sendHandoverTurn(ctx, principal(user), conv, text)
+}
+
+// MayHandOverForTest says whether the running turn of a chat may start a saved
+// agent.
+func (s *Service) MayHandOverForTest(ctx context.Context, user, conv string) bool {
+	rec, err := s.getChatEffective(ctx, principal(user), conv)
+	return err == nil && s.mayHandOver(ctx, rec)
+}

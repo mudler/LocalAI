@@ -443,7 +443,7 @@ var _ = Describe("handover jobs", func() {
 			contract.ConnectorHistoryMessage{MessageID: "m1", SenderName: "Ada", Text: "the deploy failed"}),
 	)
 
-	It("keeps the capabilities of the turn with the job and gives the worker none", func() {
+	It("keeps the capabilities of the turn with the job, and the worker gets no more", func() {
 		r := rig()
 		ls, err := loops.NewJSON("")
 		Expect(err).NotTo(HaveOccurred())
@@ -674,38 +674,6 @@ var _ = Describe("handover jobs", func() {
 		for _, level := range []privacy.Level{privacy.MemoryOff, privacy.ZeroRetention} {
 			Expect(r.svc.HandsOverForTest(privacy.WithLevel(ctx, level), rec)).To(BeFalse())
 		}
-	})
-
-	It("limits the tools of a worker by the grant of its own chat", func() {
-		const write = "addon__office__write-doc"
-		sh.addons.tools[alice] = append(sh.addons.tools[alice], studio.AddonTool{
-			Name: write, AddonID: "office", Tool: "write-doc", Description: "writes",
-			Schema: json.RawMessage(`{"type":"object"}`), Permission: "tools.write",
-		})
-		steps["work"] = []studiotest.ToolStep{{Say: "worked"}}
-		r := rig()
-		list, err := sh.agents.List(ctx, alice)
-		Expect(err).NotTo(HaveOccurred())
-		i := slices.IndexFunc(list, func(a agents.Agent) bool { return a.Name == "Researcher" })
-		Expect(i).To(BeNumerically(">=", 0))
-		ag := list[i]
-		ag.Addons = []string{"office"}
-		_, err = r.svc.SaveAgent(ctx, alice, ag)
-		Expect(err).NotTo(HaveOccurred())
-		parent := r.message(11, "go")
-		worker := r.jobs(parent)[0].WorkerChat
-		wake := func() []string {
-			Expect(r.svc.WakeForTest(ctx, alice, worker, "work")).To(Succeed())
-			idle(r.svc, alice, worker)
-			return r.h.ToolNames(worker)
-		}
-		Expect(wake()).NotTo(ContainElement(write))
-		none := r.binding
-		none.Caps = nil
-		r.svc.HoldSenderForTest(worker, none, "11", false, sh.clock.Now())
-		Expect(wake()).NotTo(ContainElement(write))
-		r.svc.HoldSenderForTest(worker, r.binding, "11", false, sh.clock.Now())
-		Expect(wake()).To(ContainElement(write))
 	})
 
 	It("refuses a command that needs consent in a worker and asks nobody", func() {

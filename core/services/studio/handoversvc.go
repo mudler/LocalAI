@@ -17,10 +17,15 @@ import (
 // DefaultHandoverTick is the time between two passes over the handover jobs.
 const DefaultHandoverTick = 2 * time.Second
 
-// Why a handover job was stopped, as the job keeps it.
+// Why a handover job was stopped or failed, as the job keeps it.
 const (
 	handoverStoppedByUser       = "user"
 	handoverStoppedParentDelete = "parent_deleted"
+	handoverStoppedBinding      = "binding"
+	handoverStoppedAgentGone    = "agent_gone"
+	handoverStoppedSender       = "sender"
+	handoverFailedError         = "error"
+	handoverFailedInterrupted   = "interrupted"
 )
 
 // HandoverOptions configures the handover host.
@@ -46,7 +51,9 @@ type HandoverOptions struct {
 // another saved agent, which does it in a chat of its own.
 //
 // State mode: single-runner. The jobs are in the shared store. A tool, on any
-// process, only writes a job; the frontend that leads drives them.
+// process, only writes a job; the frontend that leads drives them. What the
+// leader keeps in memory, since when the starts of a job fail, may be lost:
+// the next leader counts again.
 type Handovers struct {
 	svc *Service
 	o   HandoverOptions
@@ -55,6 +62,9 @@ type Handovers struct {
 	wake chan struct{}
 	done chan struct{}
 	once sync.Once
+
+	mu      sync.Mutex
+	failing map[string]time.Time // by job ID
 }
 
 // NewHandovers returns the handover host of a service. It does nothing until
@@ -72,7 +82,8 @@ func NewHandovers(svc *Service, o HandoverOptions) (*Handovers, error) {
 	if o.Logger == nil {
 		o.Logger = slog.Default()
 	}
-	return &Handovers{svc: svc, o: o, log: o.Logger, wake: make(chan struct{}, 1), done: make(chan struct{})}, nil
+	return &Handovers{svc: svc, o: o, log: o.Logger, wake: make(chan struct{}, 1), done: make(chan struct{}),
+		failing: map[string]time.Time{}}, nil
 }
 
 // SetHandovers gives the service its handover host. Without one a messaging
@@ -111,10 +122,6 @@ func (h *Handovers) Run(ctx context.Context) {
 		}
 	}
 }
-
-// Pass does one round over the stored jobs. No state of a job changes on its
-// own yet: a job changes when it is made or stopped.
-func (h *Handovers) Pass(context.Context) error { return nil }
 
 // Close ends Run.
 func (h *Handovers) Close() { h.once.Do(func() { close(h.done) }) }
@@ -162,8 +169,6 @@ func (s *Service) openJobs(ctx context.Context, p, conv string) (map[string]hand
 	return out, err
 }
 
-var errHandoverOver = errors.New("studio: the handover job is over")
-
 // StopWorker stops the job of a worker chat and the turn of that chat. A job
 // that is over keeps how it ended. A chat without a job is handover.ErrNotFound.
 func (h *Handovers) StopWorker(ctx context.Context, owner, workerChat, reason string) error {
@@ -173,18 +178,9 @@ func (h *Handovers) StopWorker(ctx context.Context, owner, workerChat, reason st
 		return err
 	}
 	// The job ends first, so that nothing starts its worker again.
-	_, err = h.o.Store.Update(ctx, j.ID, func(cur *handover.Job) error {
-		if cur.State.Final() {
-			return errHandoverOver
-		}
-		now := h.o.Clock().UTC()
-		cur.State, cur.Reason, cur.Updated, cur.Ended = handover.StateStopped, reason, now, now
-		return nil
-	})
-	if err != nil && !errors.Is(err, errHandoverOver) {
+	if err := h.finish(ctx, j.ID, handover.StateStopped, reason, ""); err != nil {
 		return err
 	}
-	h.Notify()
 	if err := h.svc.Stop(ctx, p, workerChat); err != nil && !errors.Is(err, session.ErrNotFound) {
 		return fmt.Errorf("studio: stop the worker of a handover job: %w", err)
 	}

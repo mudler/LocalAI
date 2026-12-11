@@ -820,6 +820,12 @@ func (c *Connectors) windowEnded(ctx context.Context, b connectors.Binding, m co
 	return false
 }
 
+// letsIn reports whether the allowlist of the connection lets the sender use
+// the bot from the chat.
+func letsIn(b connectors.Binding, senderID, username, chat string, direct bool) bool {
+	return b.AcceptAny || b.Allows(senderID, username) || (!direct && b.Allows(chat, ""))
+}
+
 // handle takes one message of a sender.
 func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token string, m contract.ConnectorMessage) {
 	if b.CredentialsOnly() {
@@ -829,7 +835,7 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 	// A message is answered when it is direct, or names the bot in a group.
 	// An entry of the allowlist names the sender or the chat: a listed group
 	// lets everyone in it talk to the bot.
-	allowed := (m.Direct || m.Mention) && (b.AcceptAny || b.Allows(senderID, m.SenderUsername) || (!m.Direct && b.Allows(m.Chat, "")))
+	allowed := (m.Direct || m.Mention) && letsIn(b, senderID, m.SenderUsername, m.Chat, m.Direct)
 	name := m.SenderName
 	if name == "" {
 		name = m.SenderUsername

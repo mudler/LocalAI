@@ -26,6 +26,7 @@ type jobRow struct {
 	// Open is set while Working returns the job.
 	Open    bool `gorm:"index"`
 	Created time.Time
+	Ended   time.Time
 	Data    string `gorm:"type:text"`
 	// Rev is bumped by Update; the bump takes the row lock, so a second
 	// frontend's change waits for the first and then reads what it wrote.
@@ -63,7 +64,7 @@ func toRow(j Job) (jobRow, error) {
 	}
 	return jobRow{ID: j.ID, Owner: j.Owner, ParentChat: j.ParentChat, WorkerChat: j.WorkerChat,
 		Binding: j.Route.Binding, Chat: j.Route.Chat, Thread: j.Route.Thread, Code: j.Code,
-		State: string(j.State), Open: j.working(), Created: j.Created.UTC(), Data: string(raw)}, nil
+		State: string(j.State), Open: j.working(), Created: j.Created.UTC(), Ended: j.Ended.UTC(), Data: string(raw)}, nil
 }
 
 func (r jobRow) job() (Job, error) { return decode([]byte(r.Data)) }
@@ -207,6 +208,12 @@ func (s *gormStore) ListParent(ctx context.Context, owner, chatID string) ([]Job
 
 func (s *gormStore) Working(ctx context.Context) ([]Job, error) {
 	return list(s.db.WithContext(ctx).Where("open = ?", true))
+}
+
+func (s *gormStore) Prune(ctx context.Context, before time.Time) error {
+	// A job with no end time is kept: nothing says how old it is.
+	return s.db.WithContext(ctx).Where("open = ? AND ended > ? AND ended < ?", false, time.Unix(0, 0).UTC(), before.UTC()).
+		Delete(&jobRow{}).Error
 }
 
 func (s *gormStore) Delete(ctx context.Context, id string) error {

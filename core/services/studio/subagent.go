@@ -65,6 +65,7 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	if err != nil {
 		return session.TurnTools{}, err
 	}
+	s.holdWorkerGrant(ctx, rec)
 	sub := rec.Kind == session.KindSubAgent
 	if sub && rec.AgentID == "" {
 		px, err := x.ForChat(rec.ParentID)

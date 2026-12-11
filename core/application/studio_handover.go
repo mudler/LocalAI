@@ -35,17 +35,14 @@ func (a *Application) initStudioHandoverStore() error {
 }
 
 // startStudioHandover gives every process that runs turns the handover host,
-// because the tools of a turn write the jobs. Only a frontend that runs
-// background work drives them, and in a cluster one at a time: the one that
-// holds the advisory lock.
+// because the tools of a turn write the jobs.
 func (a *Application) startStudioHandover(svc *studio.Service) {
 	st := a.studioHandoverStore
 	if st == nil || a.studioConnStore == nil {
 		return
 	}
-	drives := !a.applicationConfig.Distributed.ChatWorker && !a.ownsAddonsOnly()
 	opts := studio.HandoverOptions{Store: st, Bindings: a.studioConnStore}
-	if drives && a.Distributed() != nil && a.authDB != nil {
+	if a.drivesHandovers() && a.Distributed() != nil && a.authDB != nil {
 		opts.Lead = a.studioLeader(advisorylock.KeyChatsHandover, "Handovers")
 	}
 	host, err := studio.NewHandovers(svc, opts)
@@ -55,9 +52,23 @@ func (a *Application) startStudioHandover(svc *studio.Service) {
 	}
 	svc.SetHandovers(host)
 	a.studioHandovers = host
-	if drives {
-		ctx, cancel := context.WithCancel(a.backgroundContext())
-		a.studioHandoversStop = cancel
-		go host.Run(ctx)
+}
+
+// drivesHandovers says whether this process runs the background work that
+// drives the jobs. In a cluster one such frontend does at a time: the one that
+// holds the advisory lock.
+func (a *Application) drivesHandovers() bool {
+	return !a.applicationConfig.Distributed.ChatWorker && !a.ownsAddonsOnly()
+}
+
+// driveStudioHandover starts the passes over the jobs. It comes after the
+// connectors and the loops: a pass reads the rights of a worker from the first
+// and whether a worker still waits from the second.
+func (a *Application) driveStudioHandover() {
+	if a.studioHandovers == nil || !a.drivesHandovers() {
+		return
 	}
+	ctx, cancel := context.WithCancel(a.backgroundContext())
+	a.studioHandoversStop = cancel
+	go a.studioHandovers.Run(ctx)
 }

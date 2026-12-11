@@ -284,6 +284,7 @@ func (a *Application) initStudioService() {
 		a.startStudioTriggers(svc)
 		a.startStudioLoops(svc)
 		a.startStudioJobs(svc)
+		a.driveStudioHandover()
 	}
 	a.prepareStudioConversion(svc)
 }

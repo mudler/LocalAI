@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 )
 
 // Store keeps handover jobs. A Store is safe for concurrent use, also from
@@ -32,6 +33,9 @@ type Store interface {
 	// Working returns every job that is not final or has a notice not yet
 	// sent, of every owner, oldest first.
 	Working(ctx context.Context) ([]Job, error)
+	// Prune removes the jobs that are over, have every notice sent and ended
+	// before the time given.
+	Prune(ctx context.Context, before time.Time) error
 	// Delete removes a job. It is not an error when it does not exist.
 	Delete(ctx context.Context, id string) error
 }

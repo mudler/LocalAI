@@ -13,6 +13,10 @@ type ChatStartRequest struct {
 	// whose resume is due, instead of starting a turn from Text. The worker
 	// takes the claim in the store, so a repeated request starts nothing.
 	Resume bool `json:"resume,omitempty"`
+	// Handover asks the worker to give a handover job the turn it is owed. The
+	// chat is the job's sub-agent chat, which takes no other start, and the
+	// worker starts nothing when the job already has that turn.
+	Handover bool `json:"handover,omitempty"`
 	// NoWait asks that a start for which the chat's agent has no free place
 	// (runs at once) is refused with Busy, not kept to wait in line.
 	NoWait bool `json:"no_wait,omitempty"`

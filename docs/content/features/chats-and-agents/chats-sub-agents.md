@@ -151,12 +151,40 @@ handover. Stop it with the stop call of its sub-agent run, also when no turn of
 it runs. Deleting the chat that started it stops it too. `wait_agents` reports a
 handover without waiting for it, and `wait_for` refuses one.
 
+**How the server runs it.** The server gives the saved agent the task as the first
+message of its sub-agent chat, once, also when two frontends run. It ends the
+handover when the worker's turn ends: done with the worker's last answer,
+failed when the turn fails, stopped when the turn is stopped. A server that
+restarts while the worker works goes on from where the worker stopped: the
+worker gets a message that says so, at most three times. After a fourth
+interruption the handover fails. The server forgets an ended handover 30 days
+after it ended, once every notice about it is sent.
+
+**What the worker may do.** It holds its own rights, never the ones of the chat
+that started it. Each turn, the server takes what the person who started the
+handover may do on the connection now, and keeps no more than what that person
+could do when they started it. Taking a permission away from the connection
+shortens the next turn of the worker. Adding one, or a later message from a
+person with more rights in the same chat, adds nothing. A worker cannot hand
+work over, and the messages the server gives it have no sender, so they never
+count as yours.
+
+**When it stops by itself.** The server stops a handover, with a reason, when
+the connection is switched off or deleted, when the agent of the bot or the
+saved agent that works is deleted, when the person who started it is no longer
+let in by the connection, or when the chat that started it or the chat of the
+worker is deleted.
+
 A worker asks for nothing on screen: a command that needs your yes is not
 offered to it, as for every sub-agent. An incognito chat never makes a stored
 job.
 
 State mode: single-runner (advisory lock); tools on any process only write the
-job.
+job. The frontend that leads runs the passes over the jobs and starts the
+worker's turn on a chat worker when there is one. Only one thing lives in the
+memory of that frontend: since when the start of a worker's turn fails. The
+handover fails when starts have failed for ten minutes; a new leader counts
+again. Without a chat worker the turn runs on the frontend.
 
 ### Past chats
 
