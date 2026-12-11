@@ -58,6 +58,8 @@ hostclient: func New(startup protocol.Startup) *hostclient.Client
 hostclient: func Notify(ctx context.Context, h hostclient.Doer, operationID string, req contract.NotifyRequest) (contract.NotifyResult, error)
 hostclient: func PostToConversation(ctx context.Context, h hostclient.Doer, operationID string, req contract.ConversationPostRequest) (contract.ConversationPostResult, error)
 hostclient: func PostToInbox(ctx context.Context, h hostclient.Doer, operationID string, req contract.InboxPostRequest) (contract.InboxPostResult, error)
+hostclient: func RegisterResource(ctx context.Context, h hostclient.Doer, operationID string, key string) (id string, created bool, err error)
+hostclient: func ReleaseResource(ctx context.Context, h hostclient.Doer, operationID string, resourceID string) (bool, error)
 hostclient: func RunAgent(ctx context.Context, h hostclient.Doer, operationID string, req contract.AgentRunRequest) (contract.AgentRunResult, error)
 idle: var ErrNoTools error
 idle: func Run(args []string) int
