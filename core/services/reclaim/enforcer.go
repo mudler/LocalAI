@@ -47,6 +47,12 @@ type StorageLimitError struct {
 	Shortfall int64
 	// Freeable is how many bytes the unprotected items hold.
 	Freeable int64
+	// Kept is how many bytes of the category stay when everything that may be
+	// deleted is gone: protected items and the files that stay with them.
+	Kept int64
+	// TooLarge is true when the write alone is above the limit, so that
+	// deleting nothing or everything gives the same answer.
+	TooLarge bool
 }
 
 func (e *StorageLimitError) Error() string {
@@ -78,6 +84,10 @@ type Report struct {
 	// Limit is the limit that is not met when the plan is not sufficient.
 	LimitKind string
 	Limit     int64
+	// Kept and TooLarge say why the plan is not sufficient, as in
+	// StorageLimitError.
+	Kept     int64
+	TooLarge bool
 }
 
 // Result is what Reclaim did.
@@ -260,6 +270,7 @@ func (e *Enforcer) plan(ctx context.Context, c Collector, incoming int64, change
 	if kind, limit := neverFits(incoming, limits, rep.DiskTotal); kind != "" {
 		rep.Plan = Plan{Sufficient: false, Shortfall: subSat(incoming, limit)}
 		rep.LimitKind, rep.Limit = kind, limit
+		rep.TooLarge = true
 		return rep, nil
 	}
 	rep.Plan, err = BuildPlan(Input{
@@ -271,6 +282,7 @@ func (e *Enforcer) plan(ctx context.Context, c Collector, incoming int64, change
 	}
 	if !rep.Plan.Sufficient {
 		rep.LimitKind, rep.Limit = unmetLimit(rep)
+		rep.Kept = subSat(rep.Used, rep.Plan.BytesFreed)
 	}
 	return rep, nil
 }
@@ -303,6 +315,7 @@ func (e *Enforcer) limitError(r Report) *StorageLimitError {
 	return &StorageLimitError{
 		Category: r.Category, Needed: r.Incoming, LimitKind: r.LimitKind, Limit: r.Limit,
 		Shortfall: r.Plan.Shortfall, Freeable: r.Plan.BytesFreed,
+		Kept: r.Kept, TooLarge: r.TooLarge,
 	}
 }
 

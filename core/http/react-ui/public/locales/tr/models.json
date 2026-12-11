@@ -1168,11 +1168,17 @@
       "cannot": "Bu kurulum başarılı olamaz",
       "category": "Kategori: {{category}}.",
       "needed": "Gereken alan: {{needed}}.",
-      "max_size": "Boyut sınırı: {{limit}}.",
-      "min_free": "Diskte boş tutulacak alan: {{limit}}.",
-      "disk_total": "Diskin toplam boyutu: {{limit}}.",
       "hint": "LocalAI bunun için hiçbir şey silmez. Sınırları değiştirin ya da modellerin sabitlemesini kaldırın veya modelleri silin.",
-      "tryAnyway": "Yine de dene"
+      "tryAnyway": "Yine de dene",
+      "hintTooLarge": "LocalAI bunun için hiçbir şey silmez. Sınırı yükseltin veya daha küçük bir model seçin."
+    },
+    "why": {
+      "tooLarge": "İndirme tek başına {{limit}} boyut sınırından büyük.",
+      "diskTotal": "İndirme diskin tamamından büyük ({{limit}}).",
+      "kept": "Silinemeyenler (sabitlenmiş, yüklü veya meşgul modeller ve diskte kalan dosyalar) {{limit}} boyut sınırının {{kept}} kadarını zaten kaplıyor.",
+      "over": "Silinebilecek her şey silinse bile {{limit}} boyut sınırı {{shortfall}} aşılır.",
+      "minFree": "Diskte {{limit}} boş kalmalı. Silinebilecek tüm modeller silinse bile {{shortfall}} eksik kalır.",
+      "noSpace": "Yer açıldıktan sonra bile diskte yeterli boş alan yok."
     }
   }
 }

@@ -534,11 +534,17 @@
       "cannot": "Questa installazione non può riuscire",
       "category": "Categoria: {{category}}.",
       "needed": "Spazio necessario: {{needed}}.",
-      "max_size": "Limite di dimensione: {{limit}}.",
-      "min_free": "Spazio libero da mantenere sul disco: {{limit}}.",
-      "disk_total": "Dimensione dell'intero disco: {{limit}}.",
       "hint": "LocalAI non elimina nulla in questo caso. Cambia i limiti, oppure sblocca o rimuovi dei modelli.",
-      "tryAnyway": "Prova comunque"
+      "tryAnyway": "Prova comunque",
+      "hintTooLarge": "LocalAI non elimina nulla in questo caso. Alza il limite o scegli un modello più piccolo."
+    },
+    "why": {
+      "tooLarge": "Il solo download supera il limite di dimensione di {{limit}}.",
+      "diskTotal": "Il download è più grande dell'intero disco ({{limit}}).",
+      "kept": "Ciò che non si può rimuovere (modelli fissati, caricati o occupati, e file che restano sul disco) occupa già {{kept}} del limite di {{limit}}.",
+      "over": "Anche rimuovendo tutto il possibile, il limite di dimensione di {{limit}} verrebbe superato di {{shortfall}}.",
+      "minFree": "Sul disco devono restare liberi {{limit}}. Anche rimuovendo tutti i modelli che si possono rimuovere, mancherebbero ancora {{shortfall}}.",
+      "noSpace": "Il disco non ha abbastanza spazio libero, nemmeno dopo il recupero."
     }
   }
 }

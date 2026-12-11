@@ -46,14 +46,39 @@ export function storageLimitOf(source) {
     category: found.category,
     needed: found.needed || 0,
     limit: found.limit || 0,
-    kind: ['max_size', 'min_free', 'disk_total'].includes(found.limit_kind) ? found.limit_kind : '',
+    kind: found.limit_kind || '',
+    kept: found.kept_bytes || 0,
+    shortfall: found.shortfall_bytes || 0,
+    tooLarge: !!found.larger_than_limit,
   }
+}
+
+// Why the limit cannot be met, as the key of a sentence under
+// models:reclaim.why, from what the server said. '' when it said nothing.
+export function limitReason({ kind, kept, shortfall, limit, tooLarge }) {
+  if (kind === 'free_space_after_reclaim') return 'noSpace'
+  if (kind === 'disk_total') return 'diskTotal'
+  if (!limit) return ''
+  if (kind === 'max_size') {
+    if (tooLarge) return 'tooLarge'
+    if (kept) return 'kept'
+    return shortfall ? 'over' : ''
+  }
+  return kind === 'min_free' && shortfall ? 'minFree' : ''
 }
 
 // The facts of a dry run that cannot meet its limits, in the same shape.
 export function planLimit(plan) {
   return storageLimitOf({
-    storage_limit: { category: plan.category, needed: plan.incoming_bytes, limit: plan.limit_bytes, limit_kind: plan.limit_kind },
+    storage_limit: {
+      category: plan.category,
+      needed: plan.incoming_bytes,
+      limit: plan.limit_bytes,
+      limit_kind: plan.limit_kind,
+      kept_bytes: plan.kept_bytes,
+      shortfall_bytes: plan.shortfall_bytes,
+      larger_than_limit: plan.larger_than_limit,
+    },
   })
 }
 

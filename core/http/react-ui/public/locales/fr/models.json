@@ -622,11 +622,17 @@
       "cannot": "Cette installation ne peut pas aboutir",
       "category": "Catégorie : {{category}}.",
       "needed": "Espace nécessaire : {{needed}}.",
-      "max_size": "Limite de taille : {{limit}}.",
-      "min_free": "Espace libre à conserver sur le disque : {{limit}}.",
-      "disk_total": "Taille du disque entier : {{limit}}.",
       "hint": "LocalAI ne supprime rien dans ce cas. Modifiez les limites, ou désépinglez ou supprimez des modèles.",
-      "tryAnyway": "Essayer quand même"
+      "tryAnyway": "Essayer quand même",
+      "hintTooLarge": "LocalAI ne supprime rien dans ce cas. Augmentez la limite ou choisissez un modèle plus petit."
+    },
+    "why": {
+      "tooLarge": "Le téléchargement dépasse à lui seul la limite de taille de {{limit}}.",
+      "diskTotal": "Le téléchargement est plus grand que le disque entier ({{limit}}).",
+      "kept": "Ce qui ne peut pas être supprimé (modèles épinglés, chargés ou occupés, et fichiers qui restent) occupe déjà {{kept}} sur la limite de {{limit}}.",
+      "over": "Même après avoir supprimé tout ce qui peut l'être, la limite de taille de {{limit}} serait dépassée de {{shortfall}}.",
+      "minFree": "{{limit}} doivent rester libres sur le disque. Même après avoir supprimé tous les modèles supprimables, il manquerait encore {{shortfall}}.",
+      "noSpace": "Le disque n'a pas assez d'espace libre, même après récupération."
     }
   }
 }

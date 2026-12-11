@@ -534,11 +534,17 @@
       "cannot": "Diese Installation kann nicht gelingen",
       "category": "Kategorie: {{category}}.",
       "needed": "Benötigter Platz: {{needed}}.",
-      "max_size": "Größenlimit: {{limit}}.",
-      "min_free": "Freizuhaltender Platz auf dem Datenträger: {{limit}}.",
-      "disk_total": "Größe des gesamten Datenträgers: {{limit}}.",
       "hint": "LocalAI löscht dafür nichts. Ändern Sie die Limits oder lösen oder entfernen Sie Modelle.",
-      "tryAnyway": "Trotzdem versuchen"
+      "tryAnyway": "Trotzdem versuchen",
+      "hintTooLarge": "LocalAI löscht dafür nichts. Erhöhen Sie das Limit oder wählen Sie ein kleineres Modell."
+    },
+    "why": {
+      "tooLarge": "Schon der Download ist größer als das Größenlimit von {{limit}}.",
+      "diskTotal": "Der Download ist größer als der gesamte Datenträger ({{limit}}).",
+      "kept": "Was nicht entfernt werden kann (angeheftete, geladene oder beschäftigte Modelle und Dateien, die bleiben), belegt bereits {{kept}} des Größenlimits von {{limit}}.",
+      "over": "Selbst nach dem Entfernen alles Entfernbaren würde das Größenlimit von {{limit}} um {{shortfall}} überschritten.",
+      "minFree": "{{limit}} auf dem Datenträger müssen frei bleiben. Selbst nach dem Entfernen aller entfernbaren Modelle würden noch {{shortfall}} fehlen.",
+      "noSpace": "Auf dem Datenträger ist auch nach der Speicherfreigabe nicht genug Platz."
     }
   }
 }

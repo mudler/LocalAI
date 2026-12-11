@@ -48,6 +48,11 @@ type StorageLimitDetail struct {
 	// ShortfallBytes is what would still be missing after deleting
 	// everything that is not protected.
 	ShortfallBytes int64 `json:"shortfall_bytes"`
+	// KeptBytes is what the category still uses when everything that may be
+	// deleted is gone. LargerThanLimit is true when the write alone is above
+	// the limit.
+	KeptBytes       int64 `json:"kept_bytes"`
+	LargerThanLimit bool  `json:"larger_than_limit,omitempty"`
 }
 
 func storageError(c echo.Context, status int, typ, msg string) error {
@@ -112,6 +117,7 @@ func StorageReclaimEndpoint(r reclaim.Reclaimer) echo.HandlerFunc {
 			return c.JSON(http.StatusInsufficientStorage, StorageLimitError{Error: StorageLimitDetail{
 				Type: "storage_limit", Message: limitErr.Error(), Category: string(limitErr.Category),
 				Needed: limitErr.Needed, Limit: limitErr.Limit, LimitKind: limitErr.LimitKind, ShortfallBytes: limitErr.Shortfall,
+				KeptBytes: limitErr.Kept, LargerThanLimit: limitErr.TooLarge,
 			}})
 		case errors.Is(err, reclaim.ErrCategoryDisabled):
 			return storageError(c, http.StatusConflict, "storage_reclaim_disabled",

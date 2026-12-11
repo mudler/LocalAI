@@ -122,9 +122,38 @@ var _ = Describe("the JSON view", func() {
 			Expect(v.Sufficient).To(BeFalse())
 			Expect(v.LimitKind).To(Equal("max_size"))
 			Expect(v.LimitBytes).To(Equal(int64(20)))
+			// Only the pinned model stays, and it is over the cap by itself.
+			Expect(v.KeptBytes).To(Equal(int64(30)))
+			Expect(v.LargerThanLimit).To(BeFalse())
 			for _, it := range v.Items {
 				Expect(it.DueReason).To(BeEmpty())
 			}
+		})
+
+		It("says that what is protected leaves too little room for a download that would fit alone", func() {
+			src.set(reclaim.CategoryModels, reclaim.Settings{Enabled: true, MaxSize: "100", MinFree: "0"})
+			v, err := reclaim.Preview(ctx, enf, reclaim.CategoryModels, reclaim.PreviewOptions{Incoming: 80})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(v.Sufficient).To(BeFalse())
+			Expect(v.LargerThanLimit).To(BeFalse())
+			Expect(v.KeptBytes).To(Equal(int64(30)))
+			Expect(v.ShortfallBytes).To(Equal(int64(10)))
+		})
+
+		It("says when the download alone is above the cap", func() {
+			v, err := reclaim.Preview(ctx, enf, reclaim.CategoryModels, reclaim.PreviewOptions{Incoming: 101})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(v.LargerThanLimit).To(BeTrue())
+			Expect(v.KeptBytes).To(BeZero())
+
+			_, err = enf.Reclaim(ctx, reclaim.CategoryModels, 101)
+			Expect(reclaim.LimitFailureOf(err).LargerThanLimit).To(BeTrue())
+		})
+
+		It("carries what stays into the error of a real write", func() {
+			_, err := enf.Reclaim(ctx, reclaim.CategoryModels, 80)
+			Expect(reclaim.LimitFailureOf(err).KeptBytes).To(Equal(int64(30)))
+			Expect(col.deletedIDs()).To(BeEmpty())
 		})
 
 		It("plans for a download that has not happened and deletes nothing", func() {
@@ -141,10 +170,10 @@ var _ = Describe("the JSON view", func() {
 
 	It("reads the facts of a storage limit error through the wrapping of an install", func() {
 		wrapped := fmt.Errorf("not enough storage: %w", &reclaim.StorageLimitError{
-			Category: reclaim.CategoryModels, Needed: 5, LimitKind: "max_size", Limit: 3, Shortfall: 2,
+			Category: reclaim.CategoryModels, Needed: 5, LimitKind: "max_size", Limit: 3, Shortfall: 2, Kept: 1,
 		})
 		Expect(reclaim.LimitFailureOf(wrapped)).To(Equal(&reclaim.LimitFailure{
-			Category: "models", Needed: 5, LimitKind: "max_size", Limit: 3, ShortfallBytes: 2,
+			Category: "models", Needed: 5, LimitKind: "max_size", Limit: 3, ShortfallBytes: 2, KeptBytes: 1,
 		}))
 		Expect(reclaim.LimitFailureOf(fmt.Errorf("network"))).To(BeNil())
 	})

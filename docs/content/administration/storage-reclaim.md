@@ -232,7 +232,7 @@ For an administrator, the **Installed** tab of the Models page shows a **Last us
 
 While the `models` category is switched on, the column also shows the order of removal ("Removal #1", or "Due · #1" for a model that the next check deletes) for every model that the reclaim may delete, and the **At risk** filter lists the models that the next background check deletes. Both come from the dry run of the server. When nothing is over a limit, no model is at risk and the order says which model goes first if space is needed. A pinned, loaded or busy model is protected. The panel of a model and the page of an installed model say the same. When `models` is switched off, the page shows no order and no filter.
 
-Before you install a model on the **Explore** tab or on the page of a model, LocalAI says when the install deletes other models to make room, and when it cannot succeed. It says this only when it knows the size of the files to download. An install that starts from a table row or from a list of builds asks you first in the same two cases. The import page does not know the size before the import starts, so it says nothing then. When an install fails because of a limit, the pages show the category, the space needed and the limit.
+Before you install a model on the **Explore** tab or on the page of a model, LocalAI says when the install deletes other models to make room, and when it cannot succeed. It says this only when it knows the size of the files to download. An install that starts from a table row or from a list of builds asks you first in the same two cases. The import page does not know the size before the import starts, so it says nothing then. When an install cannot succeed, or fails because of a limit, the pages show the category, the space needed and the reason: what cannot be removed takes too much of the size limit, the download alone is larger than the limit, or the free space to keep cannot be reached.
 
 In distributed mode the page shows none of this, because the `models` category of the frontend is not available there.
 
@@ -294,7 +294,7 @@ A dry run takes two more fields:
 
 | Field | Meaning |
 |---|---|
-| `incoming_bytes` | The size of a download that has not happened. The plan makes room for it. When the plan is not sufficient, `limit_kind` and `limit_bytes` name the limit |
+| `incoming_bytes` | The size of a download that has not happened. The plan makes room for it. When the plan is not sufficient, `limit_kind` and `limit_bytes` name the limit, and `kept_bytes` or `larger_than_limit` say why |
 | `include_items` | `models` only. Adds `items`: every model with `size_bytes`, `last_used`, `protected`, `position` and `due_reason`. `position` is the place in the order of deletion, from 1, and is absent for a model that is never deleted. `due_reason` is set when the next background check deletes the model |
 
 ```bash
@@ -317,12 +317,12 @@ The `507` body names what failed:
 ```json
 {"error": {"type": "storage_limit", "message": "...", "category": "models",
            "needed": 0, "limit": 300000000000, "limit_kind": "max_size",
-           "shortfall_bytes": 12000000000}}
+           "shortfall_bytes": 12000000000, "kept_bytes": 312000000000}}
 ```
 
-`limit_kind` is `max_size`, `min_free` or `disk_total`. `needed` is the size of the write that triggered the check (0 for a manual run or a background check), `limit` is the cap or the free space to keep, and `shortfall_bytes` is what would still be missing after deleting everything that is not protected.
+`limit_kind` is `max_size`, `min_free` or `disk_total`. `needed` is the size of the write that triggered the check (0 for a manual run or a background check), `limit` is the cap or the free space to keep, and `shortfall_bytes` is what would still be missing after deleting everything that is not protected. `kept_bytes` is what the category still uses after that: the protected items and the files that stay with them. `larger_than_limit` is `true` when the write alone is above the limit, and `kept_bytes` is then 0.
 
-A model install runs in the background, so it does not answer `507`. When a limit stops it, the job fails and `GET /api/models/job/{uid}` and `GET /models/jobs/{uid}` carry the same facts in `storage_limit` (`category`, `needed`, `limit`, `limit_kind`, `shortfall_bytes`). `GET /api/operations` carries them in `storageLimit`. With opaque errors switched on, the job carries none of this.
+A model install runs in the background, so it does not answer `507`. When a limit stops it, the job fails and `GET /api/models/job/{uid}` and `GET /models/jobs/{uid}` carry the same facts in `storage_limit` (`category`, `needed`, `limit`, `limit_kind`, `shortfall_bytes`, `kept_bytes`, `larger_than_limit`). `GET /api/operations` carries them in `storageLimit`. With opaque errors switched on, the job carries none of this.
 
 LocalAI deletes nothing when the plan is not sufficient, because a partial delete would remove models and still not free the space that is needed. The background check logs a warning for each round in which a limit cannot be met.
 

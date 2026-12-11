@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../Dialog'
 import { Button, Callout } from '../ui'
-import { planLimit } from '../../utils/installStorage'
+import { limitReason, planLimit } from '../../utils/installStorage'
 import { bytes } from '../../utils/storageReclaim'
 import './storage-notices.css'
 
@@ -16,18 +16,21 @@ function SettingsLink() {
   return <Link className="dk-link" to={SETTINGS}>{t('reclaim.openSettings')}</Link>
 }
 
-// The category, the space needed and the limit in the way.
+// The category, the space needed and why the limit cannot be met.
 function LimitFacts({ limit }) {
   const { t } = useTranslation('models')
-  const values = { needed: bytes(limit.needed), limit: bytes(limit.limit) }
+  const values = { needed: bytes(limit.needed), limit: bytes(limit.limit), kept: bytes(limit.kept), shortfall: bytes(limit.shortfall) }
+  const reason = limitReason(limit)
+  // Removing or unpinning models cannot help a download that is too large.
+  const tooLarge = reason === 'tooLarge' || reason === 'diskTotal'
   return (
     <>
       <span className="reclaim-facts">
         <span>{t('reclaim.limit.category', { category: t(`reclaim.category.${limit.category}`, { defaultValue: limit.category }) })}</span>
         {limit.needed > 0 && <span>{t('reclaim.limit.needed', values)}</span>}
-        {limit.kind && <span>{t(`reclaim.limit.${limit.kind}`, values)}</span>}
+        {reason && <span data-testid="storage-limit-why">{t(`reclaim.why.${reason}`, values)}</span>}
       </span>
-      <span className="reclaim-line">{t('reclaim.limit.hint')} <SettingsLink /></span>
+      <span className="reclaim-line">{t(tooLarge ? 'reclaim.limit.hintTooLarge' : 'reclaim.limit.hint')} <SettingsLink /></span>
     </>
   )
 }

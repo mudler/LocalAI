@@ -1168,11 +1168,17 @@
       "cannot": "此次安装无法成功",
       "category": "类别：{{category}}。",
       "needed": "所需空间：{{needed}}。",
-      "max_size": "大小限制：{{limit}}。",
-      "min_free": "磁盘需保留的可用空间：{{limit}}。",
-      "disk_total": "整个磁盘的大小：{{limit}}。",
       "hint": "LocalAI 不会为此删除任何内容。请修改限制，或取消固定、删除模型。",
-      "tryAnyway": "仍然尝试"
+      "tryAnyway": "仍然尝试",
+      "hintTooLarge": "LocalAI 不会为此删除任何内容。请提高限制或选择更小的模型。"
+    },
+    "why": {
+      "tooLarge": "仅下载内容就超过了 {{limit}} 的大小限制。",
+      "diskTotal": "下载内容比整个磁盘（{{limit}}）还大。",
+      "kept": "无法删除的内容（已固定、已加载或忙碌的模型，以及保留在磁盘上的文件）已占用 {{limit}} 大小限制中的 {{kept}}。",
+      "over": "即使删除所有可删除的内容，仍会超出 {{limit}} 的大小限制 {{shortfall}}。",
+      "minFree": "磁盘必须保留 {{limit}} 可用空间。即使删除所有可删除的模型，仍缺少 {{shortfall}}。",
+      "noSpace": "即使回收之后，磁盘可用空间仍然不足。"
     }
   }
 }

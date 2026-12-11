@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { galleryInstallSize, knownDownloadSize, planNeedsNotice, remoteInstallSize, storageLimitOf } from '../../src/utils/installStorage.js'
+import { galleryInstallSize, knownDownloadSize, limitReason, planLimit, planNeedsNotice, remoteInstallSize, storageLimitOf } from '../../src/utils/installStorage.js'
 import { classifyImportJob } from '../../src/utils/importJob.js'
 
 const sized = (n) => ({ sizeBytes: n, sizeSource: 'files' })
@@ -33,11 +33,26 @@ test('install storage: a plan speaks only when something is deleted or does not 
 })
 
 test('install storage: a limit is read from a job, an operation or a 507', () => {
-  const facts = { category: 'models', needed: 3, limit: 2, limit_kind: 'max_size' }
-  const want = { category: 'models', needed: 3, limit: 2, kind: 'max_size' }
+  const facts = { category: 'models', needed: 3, limit: 2, limit_kind: 'max_size', kept_bytes: 1, shortfall_bytes: 2 }
+  const want = { category: 'models', needed: 3, limit: 2, kind: 'max_size', kept: 1, shortfall: 2, tooLarge: false }
   assert.deepEqual(storageLimitOf({ storage_limit: facts }), want)
   assert.deepEqual(storageLimitOf({ storageLimit: facts }), want)
   assert.deepEqual(storageLimitOf({ status: 507, body: { error: { type: 'storage_limit', ...facts } } }), want)
   assert.equal(storageLimitOf({ error: 'checksum mismatch' }), null)
   assert.deepEqual(classifyImportJob({ processed: true, message: 'error: full', storage_limit: facts }).storageLimit, want)
+})
+
+test('install storage: the reason is the one the server gave', () => {
+  const base = { kind: 'max_size', limit: 20, kept: 16, shortfall: 15, tooLarge: false }
+  assert.equal(limitReason(base), 'kept')
+  assert.equal(limitReason({ ...base, tooLarge: true }), 'tooLarge')
+  assert.equal(limitReason({ ...base, kept: 0 }), 'over')
+  assert.equal(limitReason({ ...base, kind: 'min_free' }), 'minFree')
+  assert.equal(limitReason({ ...base, kind: 'disk_total', tooLarge: true }), 'diskTotal')
+  assert.equal(limitReason({ ...base, kind: 'free_space_after_reclaim', limit: 0 }), 'noSpace')
+  // An older server or a worker that says less gets no sentence, not a guess.
+  assert.equal(limitReason({ kind: 'max_size', limit: 20, kept: 0, shortfall: 0 }), '')
+  assert.equal(limitReason({ kind: '', limit: 0 }), '')
+  const plan = { category: 'models', incoming_bytes: 19, limit_bytes: 20, limit_kind: 'max_size', kept_bytes: 16, shortfall_bytes: 15 }
+  assert.equal(limitReason(planLimit(plan)), 'kept')
 })

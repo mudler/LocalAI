@@ -135,6 +135,11 @@ type PlanView struct {
 	// sufficient: max_size, min_free or disk_total. LimitBytes is that limit.
 	LimitKind  string `json:"limit_kind,omitempty"`
 	LimitBytes int64  `json:"limit_bytes,omitempty"`
+	// KeptBytes is what the category still uses when everything that may be
+	// deleted is gone. LargerThanLimit is true when the incoming write alone
+	// is above the limit.
+	KeptBytes       int64 `json:"kept_bytes,omitempty"`
+	LargerThanLimit bool  `json:"larger_than_limit,omitempty"`
 	// Items lists every item of the category, in the order of deletion. It is
 	// present only when the request asked for it.
 	Items []ItemStatusView `json:"items,omitempty"`
@@ -164,6 +169,9 @@ type LimitFailure struct {
 	Limit          int64  `json:"limit"`
 	LimitKind      string `json:"limit_kind"`
 	ShortfallBytes int64  `json:"shortfall_bytes"`
+	// KeptBytes and LargerThanLimit say why, as in PlanView.
+	KeptBytes       int64 `json:"kept_bytes"`
+	LargerThanLimit bool  `json:"larger_than_limit,omitempty"`
 }
 
 // LimitFailureOf returns the facts of the *StorageLimitError in err, or nil.
@@ -175,6 +183,7 @@ func LimitFailureOf(err error) *LimitFailure {
 	return &LimitFailure{
 		Category: string(e.Category), Needed: e.Needed, Limit: e.Limit,
 		LimitKind: e.LimitKind, ShortfallBytes: e.Shortfall,
+		KeptBytes: e.Kept, LargerThanLimit: e.TooLarge,
 	}
 }
 
@@ -310,6 +319,7 @@ func run(ctx context.Context, r Reclaimer, cat Category, o PreviewOptions, dryRu
 	}
 	if !rep.Plan.Sufficient {
 		view.LimitKind, view.LimitBytes = rep.LimitKind, rep.Limit
+		view.KeptBytes, view.LargerThanLimit = rep.Kept, rep.TooLarge
 	}
 	if o.Items {
 		view.Items = itemStatuses(rep)

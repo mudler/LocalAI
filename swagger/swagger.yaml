@@ -6318,6 +6318,14 @@ definitions:
       category:
         description: Category is the storage category that cannot get under its limit.
         type: string
+      kept_bytes:
+        description: |-
+          KeptBytes is what the category still uses when everything that may be
+          deleted is gone. LargerThanLimit is true when the write alone is above
+          the limit.
+        type: integer
+      larger_than_limit:
+        type: boolean
       limit:
         description: Limit is the limit that cannot be met, in bytes.
         type: integer
@@ -9177,6 +9185,11 @@ definitions:
     properties:
       category:
         type: string
+      kept_bytes:
+        description: KeptBytes and LargerThanLimit say why, as in PlanView.
+        type: integer
+      larger_than_limit:
+        type: boolean
       limit:
         type: integer
       limit_kind:
@@ -9247,6 +9260,14 @@ definitions:
         items:
           $ref: '#/definitions/reclaim.ItemStatusView'
         type: array
+      kept_bytes:
+        description: |-
+          KeptBytes is what the category still uses when everything that may be
+          deleted is gone. LargerThanLimit is true when the incoming write alone
+          is above the limit.
+        type: integer
+      larger_than_limit:
+        type: boolean
       limit_bytes:
         type: integer
       limit_kind:

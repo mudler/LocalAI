@@ -14,6 +14,9 @@ const AGES = {
   'qwen3-14b-instruct': 2, 'bge-m3': 1, 'kokoro-82m': 0.5, 'qwen3-8b-instruct': 0.01, 'whisper-large-v3': 0.02,
 }
 const PROTECTED = ['qwen3-8b-instruct', 'whisper-large-v3']
+// Every model of these fixtures takes 8 GB, so this is what stays when all the
+// others are removed.
+const KEPT = PROTECTED.length * 8 * GB
 export const DUE = ['llama-3.3-70b-instruct-iq2', 'sdxl-turbo']
 
 export function modelItems({ enabled = true, due = DUE } = {}) {
@@ -31,11 +34,29 @@ const base = (overrides) => ({
   evict: [], evict_total: 0, protected: [], protected_total: 0, deleted: [], deleted_total: 0, skipped: [], ...overrides,
 })
 
-// The plan for an install: 'deletes', 'cannot' or 'fits'.
+// Why a download of `incoming` does not fit, with the numbers agreeing with
+// each other the way the server's do. `why` is 'kept' (the protected models
+// leave too little room), 'too_large' or 'min_free'.
+export function limitFixture(incoming, why = 'kept') {
+  if (why === 'too_large') {
+    return { limit_kind: 'max_size', limit: 12 * GB, kept_bytes: 0, larger_than_limit: true, shortfall_bytes: incoming - 12 * GB }
+  }
+  if (why === 'min_free') {
+    // 30 GB free on the disk, and 32 GB can be removed.
+    const keep = 80 * GB
+    return { limit_kind: 'min_free', limit: keep, kept_bytes: KEPT, shortfall_bytes: keep - (30 * GB + 32 * GB - incoming) }
+  }
+  const limit = 20 * GB
+  return { limit_kind: 'max_size', limit, kept_bytes: KEPT, shortfall_bytes: KEPT + incoming - limit }
+}
+
+// The plan for an install: 'deletes', 'cannot', 'too_large', 'min_free' or
+// 'fits'.
 export function installPlanFixture(kind, incoming, { enabled = true } = {}) {
   if (!enabled || kind === 'fits') return base({ enabled, incoming_bytes: incoming })
-  if (kind === 'cannot') {
-    return base({ incoming_bytes: incoming, sufficient: false, shortfall_bytes: 11 * GB, limit_kind: 'max_size', limit_bytes: 20 * GB })
+  if (kind !== 'deletes') {
+    const { limit, ...why } = limitFixture(incoming, kind === 'cannot' ? 'kept' : kind)
+    return base({ incoming_bytes: incoming, sufficient: false, limit_bytes: limit, ...why })
   }
   const evict = ['llama-3.3-70b-instruct-iq2', 'sdxl-turbo', 'flux.1-schnell', 'gemma-3-12b-it']
     .map(id => ({ id, size_bytes: 8 * GB, last_used: daysAgo(AGES[id]), reason: 'size_cap' }))
@@ -46,7 +67,11 @@ export function installPlanFixture(kind, incoming, { enabled = true } = {}) {
 // is what makes a heads-up possible.
 export const SIZED_GALLERY = GALLERY.map(e => ({ ...e, estimate: { ...e.estimate, sizeSource: 'files' } }))
 
-export const LIMIT = { category: 'models', needed: 31 * GB, limit: 20 * GB, limit_kind: 'max_size', shortfall_bytes: 11 * GB }
+// The storage_limit of a failed install job: the download of
+// qwen3-32b-instruct (19.2 GB) fits a 20 GB cap alone, not beside what stays.
+const NEEDED = Math.round(19.2 * GB)
+export const failedLimit = (why) => ({ category: 'models', needed: NEEDED, ...limitFixture(NEEDED, why) })
+export const LIMIT = failedLimit('kept')
 
 // Answers GET /api/storage and POST /api/storage/reclaim. `unavailable` is a
 // server that does not reclaim models, as a distributed frontend.

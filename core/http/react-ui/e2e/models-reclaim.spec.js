@@ -1,6 +1,6 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockLedger, openFilters, GB } from './ledger-fixtures.js'
-import { mockReclaim, SIZED_GALLERY, LIMIT, DUE } from './reclaim-fixtures.js'
+import { mockLedger, openFilters } from './ledger-fixtures.js'
+import { mockReclaim, failedLimit, SIZED_GALLERY, LIMIT, DUE } from './reclaim-fixtures.js'
 
 // Storage reclaim on the models pages. Every answer is the server's dry run,
 // mocked here; the page only shows it.
@@ -128,7 +128,26 @@ test.describe('Reclaim - before an install', () => {
     const error = discover(page).getByTestId('install-cannot-fit')
     await expect(error).toContainText('This install cannot succeed')
     await expect(error).toContainText('Category: models.')
-    await expect(error).toContainText('Size limit: 20')
+    await expect(error).toContainText('Space needed: 19.2 GB')
+    // 19.2 is under 20, so the box says what else is in the way.
+    await expect(error.getByTestId('storage-limit-why')).toContainText('What cannot be removed')
+    await expect(error.getByTestId('storage-limit-why')).toContainText('already takes 16 GB of the 20 GB size limit')
+    await expect(error).toContainText('unpin or remove models')
+  })
+
+  test('a download larger than the limit says so, and does not suggest unpinning', async ({ page }) => {
+    await explore(page, { reclaim: { plan: 'too_large' } }, '/app/models?model=qwen3-32b-instruct')
+    const error = discover(page).getByTestId('install-cannot-fit')
+    await expect(error.getByTestId('storage-limit-why')).toHaveText('The download alone is larger than the size limit of 12 GB.')
+    await expect(error).toContainText('choose a smaller model')
+    await expect(error).not.toContainText('unpin')
+  })
+
+  test('a free-space floor names the floor and what is missing', async ({ page }) => {
+    await explore(page, { reclaim: { plan: 'min_free' } }, '/app/models?model=qwen3-32b-instruct')
+    const why = discover(page).getByTestId('install-cannot-fit').getByTestId('storage-limit-why')
+    await expect(why).toContainText('80 GB of the disk must stay free')
+    await expect(why).toContainText('37.2 GB would still be missing')
   })
 
   test('a size the server does not know says nothing', async ({ page }) => {
@@ -180,20 +199,20 @@ test.describe('Reclaim - before an install', () => {
 test.describe('Reclaim - an install stopped by a limit', () => {
   const failed = { name: 'qwen3-32b-instruct', jobID: 'job-9', error: 'storage limit reached', storageLimit: LIMIT }
 
-  test('the pane shows the category, the space needed and the limit', async ({ page }) => {
+  test('the pane shows the category, the space needed and why', async ({ page }) => {
     await explore(page, { ledger: { operations: [failed] } }, '/app/models?model=qwen3-32b-instruct')
     const error = discover(page).getByTestId('storage-limit-error')
     await expect(error).toContainText('stopped at a storage limit')
     await expect(error).toContainText('Category: models.')
-    await expect(error).toContainText('Space needed: 31')
-    await expect(error).toContainText('Size limit: 20')
+    await expect(error).toContainText('Space needed: 19.2 GB')
+    await expect(error).toContainText('already takes 16 GB of the 20 GB size limit')
     await expect(error.getByRole('link')).toHaveAttribute('href', /group=storage/)
   })
 
   test('the model page shows the same', async ({ page }) => {
     await explore(page, { ledger: { operations: [failed] } })
     await page.goto('/app/models/qwen3-32b-instruct')
-    await expect(page.getByTestId('storage-limit-error')).toContainText('Space needed: 31')
+    await expect(page.getByTestId('storage-limit-error')).toContainText('already takes 16 GB of the 20 GB size limit')
   })
 
   test('an import whose job fails on a limit keeps the facts on the page', async ({ page }) => {
@@ -201,14 +220,14 @@ test.describe('Reclaim - an install stopped by a limit', () => {
     await page.route('**/models/jobs/**', route => route.fulfill({
       json: {
         processed: true, error: {}, message: 'error: storage limit reached',
-        storage_limit: { ...LIMIT, limit_kind: 'min_free', limit: 5 * GB },
+        storage_limit: failedLimit('min_free'),
       },
     }))
     await page.goto('/app/import-model')
     await page.getByTestId('import-source-input').fill('hf://example/model')
     await page.getByTestId('import-submit').click()
     const error = page.getByTestId('storage-limit-error')
-    await expect(error).toContainText('Free space to keep on the disk: 5', { timeout: 15_000 })
-    await expect(error).toContainText('Space needed: 31')
+    await expect(error).toContainText('80 GB of the disk must stay free', { timeout: 15_000 })
+    await expect(error).toContainText('Space needed: 19.2 GB')
   })
 })

@@ -1079,11 +1079,17 @@
       "cannot": "This install cannot succeed",
       "category": "Category: {{category}}.",
       "needed": "Space needed: {{needed}}.",
-      "max_size": "Size limit: {{limit}}.",
-      "min_free": "Free space to keep on the disk: {{limit}}.",
-      "disk_total": "Size of the whole disk: {{limit}}.",
       "hint": "LocalAI deletes nothing for it. Change the limits, or unpin or remove models.",
-      "tryAnyway": "Try anyway"
+      "tryAnyway": "Try anyway",
+      "hintTooLarge": "LocalAI deletes nothing for it. Raise the limit or choose a smaller model."
+    },
+    "why": {
+      "tooLarge": "The download alone is larger than the size limit of {{limit}}.",
+      "diskTotal": "The download is larger than the whole disk ({{limit}}).",
+      "kept": "What cannot be removed (pinned, loaded or busy models, and files that stay on disk) already takes {{kept}} of the {{limit}} size limit.",
+      "over": "Even after removing what may be removed, the size limit of {{limit}} would be exceeded by {{shortfall}}.",
+      "minFree": "{{limit}} of the disk must stay free. Even after removing every model that may be removed, {{shortfall}} would still be missing.",
+      "noSpace": "The disk does not have enough free space, even after reclaim."
     }
   }
 }

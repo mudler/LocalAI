@@ -36213,6 +36213,13 @@ const docTemplate = `{
                     "description": "Category is the storage category that cannot get under its limit.",
                     "type": "string"
                 },
+                "kept_bytes": {
+                    "description": "KeptBytes is what the category still uses when everything that may be\ndeleted is gone. LargerThanLimit is true when the write alone is above\nthe limit.",
+                    "type": "integer"
+                },
+                "larger_than_limit": {
+                    "type": "boolean"
+                },
                 "limit": {
                     "description": "Limit is the limit that cannot be met, in bytes.",
                     "type": "integer"
@@ -39979,6 +39986,13 @@ const docTemplate = `{
                 "category": {
                     "type": "string"
                 },
+                "kept_bytes": {
+                    "description": "KeptBytes and LargerThanLimit say why, as in PlanView.",
+                    "type": "integer"
+                },
+                "larger_than_limit": {
+                    "type": "boolean"
+                },
                 "limit": {
                     "type": "integer"
                 },
@@ -40069,6 +40083,13 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/reclaim.ItemStatusView"
                     }
+                },
+                "kept_bytes": {
+                    "description": "KeptBytes is what the category still uses when everything that may be\ndeleted is gone. LargerThanLimit is true when the incoming write alone\nis above the limit.",
+                    "type": "integer"
+                },
+                "larger_than_limit": {
+                    "type": "boolean"
                 },
                 "limit_bytes": {
                     "type": "integer"

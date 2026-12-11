@@ -547,11 +547,17 @@
       "cannot": "Pemasangan ini tidak bisa berhasil",
       "category": "Kategori: {{category}}.",
       "needed": "Ruang yang dibutuhkan: {{needed}}.",
-      "max_size": "Batas ukuran: {{limit}}.",
-      "min_free": "Ruang kosong yang harus dijaga di disk: {{limit}}.",
-      "disk_total": "Ukuran seluruh disk: {{limit}}.",
       "hint": "LocalAI tidak menghapus apa pun untuk ini. Ubah batasnya, atau lepas sematan atau hapus model.",
-      "tryAnyway": "Tetap coba"
+      "tryAnyway": "Tetap coba",
+      "hintTooLarge": "LocalAI tidak menghapus apa pun untuk ini. Naikkan batas atau pilih model yang lebih kecil."
+    },
+    "why": {
+      "tooLarge": "Unduhan ini saja sudah lebih besar dari batas ukuran {{limit}}.",
+      "diskTotal": "Unduhan lebih besar dari seluruh disk ({{limit}}).",
+      "kept": "Yang tidak bisa dihapus (model yang disematkan, dimuat, atau sibuk, dan berkas yang tetap ada) sudah memakai {{kept}} dari batas ukuran {{limit}}.",
+      "over": "Bahkan setelah menghapus semua yang boleh dihapus, batas ukuran {{limit}} akan terlampaui sebesar {{shortfall}}.",
+      "minFree": "{{limit}} pada disk harus tetap kosong. Bahkan setelah menghapus semua model yang boleh dihapus, masih kurang {{shortfall}}.",
+      "noSpace": "Ruang kosong disk tidak cukup, bahkan setelah pembersihan."
     }
   }
 }

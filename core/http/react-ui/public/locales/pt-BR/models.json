@@ -550,11 +550,17 @@
       "cannot": "Esta instalação não pode dar certo",
       "category": "Categoria: {{category}}.",
       "needed": "Espaço necessário: {{needed}}.",
-      "max_size": "Limite de tamanho: {{limit}}.",
-      "min_free": "Espaço livre a manter no disco: {{limit}}.",
-      "disk_total": "Tamanho do disco inteiro: {{limit}}.",
       "hint": "O LocalAI não exclui nada nesse caso. Altere os limites, ou desafixe ou remova modelos.",
-      "tryAnyway": "Tentar mesmo assim"
+      "tryAnyway": "Tentar mesmo assim",
+      "hintTooLarge": "O LocalAI não exclui nada nesse caso. Aumente o limite ou escolha um modelo menor."
+    },
+    "why": {
+      "tooLarge": "Só o download já é maior que o limite de tamanho de {{limit}}.",
+      "diskTotal": "O download é maior que o disco inteiro ({{limit}}).",
+      "kept": "O que não pode ser removido (modelos fixados, carregados ou ocupados, e arquivos que permanecem no disco) já ocupa {{kept}} do limite de {{limit}}.",
+      "over": "Mesmo removendo tudo o que pode ser removido, o limite de tamanho de {{limit}} seria ultrapassado em {{shortfall}}.",
+      "minFree": "{{limit}} do disco precisam ficar livres. Mesmo removendo todos os modelos que podem ser removidos, ainda faltariam {{shortfall}}.",
+      "noSpace": "O disco não tem espaço livre suficiente, mesmo após a recuperação."
     }
   }
 }

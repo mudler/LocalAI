@@ -534,11 +534,17 @@
       "cannot": "Esta instalación no puede completarse",
       "category": "Categoría: {{category}}.",
       "needed": "Espacio necesario: {{needed}}.",
-      "max_size": "Límite de tamaño: {{limit}}.",
-      "min_free": "Espacio libre que se debe conservar en el disco: {{limit}}.",
-      "disk_total": "Tamaño de todo el disco: {{limit}}.",
       "hint": "LocalAI no borra nada en este caso. Cambia los límites, o desfija o elimina modelos.",
-      "tryAnyway": "Intentar de todos modos"
+      "tryAnyway": "Intentar de todos modos",
+      "hintTooLarge": "LocalAI no borra nada en este caso. Sube el límite o elige un modelo más pequeño."
+    },
+    "why": {
+      "tooLarge": "La descarga por sí sola supera el límite de tamaño de {{limit}}.",
+      "diskTotal": "La descarga es más grande que todo el disco ({{limit}}).",
+      "kept": "Lo que no se puede eliminar (modelos fijados, cargados u ocupados, y archivos que permanecen en el disco) ya ocupa {{kept}} del límite de {{limit}}.",
+      "over": "Incluso eliminando todo lo posible, el límite de tamaño de {{limit}} se superaría en {{shortfall}}.",
+      "minFree": "Deben quedar libres {{limit}} en el disco. Incluso eliminando todos los modelos que se pueden eliminar, seguirían faltando {{shortfall}}.",
+      "noSpace": "El disco no tiene suficiente espacio libre, ni siquiera tras recuperar espacio."
     }
   }
 }
