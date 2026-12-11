@@ -869,3 +869,9 @@ these fields, or a `{a.dot.path}` placeholder in `link`, declares
 An add-on with such an event may declare `delegation.notifyPurposes` without the
 `connector.notify` host operation: the person chooses where the messages go, and
 the add-on gets no way to write one.
+
+### Home widgets (feature level 31)
+
+`capabilities.ui.widgets` declares tiles a person may add to Home. A manifest that
+has the field declares `featureLevel: 31`. The rules are in
+[Home widgets]({{% relref "/addons/contract-reference/apps-and-pages#home-widgets-feature-level-31" %}}).

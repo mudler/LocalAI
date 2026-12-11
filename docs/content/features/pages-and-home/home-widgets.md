@@ -20,6 +20,7 @@ This needs the chats and their files. The Pages and Scheduled triggers permissio
 | `metric` | A number, a note and a small line chart | A JSON file in your home |
 | `chats` | Your last chats | No file needed |
 | `page` | One of your [pages]({{% relref "/features/pages-and-home/pages" %}}), in compact mode | The page itself |
+| `addon` | A widget an installed add-on offers | The add-on |
 
 A tile reads a JSON file in your home. It can't call a live service, and a page can't reach the network. The only chart type is a line chart.
 
@@ -29,7 +30,13 @@ A tile reads a JSON file in your home. It can't call a live service, and a page 
 2. Add a widget, remove one, or change the order.
 3. Save.
 
-You can also ask the assistant: "Show my open tasks on Home". It writes the data file and adds the widget to `LocalAI/home.json`. Home is per user. There is no shared Home for a group. Home has at most 12 widgets, and at most 3 of them can be page tiles. You cannot change the size of a tile from Home. A page sets its own size in its `page.json`.
+You can also ask the assistant: "Show my open tasks on Home". It writes the data file and adds the widget to `LocalAI/home.json`. Home is per user. There is no shared Home for a group. Home has at most 12 widgets, and at most 3 of them can be page tiles. You choose the size of a tile (S, M or L) in **Edit layout**. A page tile without a size takes the one of its `page.json`.
+
+## Widgets from add-ons
+
+Some add-ons offer widgets of their own. In **Edit layout**, the **From add-ons** list shows the widgets of the add-ons you can use. Choose **Add**, pick one of the sizes the widget offers, and save. Installing an add-on adds nothing to Home by itself.
+
+If an add-on is turned off or removed, or you can no longer use it, its tile says so and has **Remove widget**. If a widget does not load, its tile has **Try again**, and the rest of Home keeps working.
 
 ## Make a page a tile
 
