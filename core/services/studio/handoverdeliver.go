@@ -31,12 +31,16 @@ const (
 	handoverAgentRunes = 60
 )
 
-// The kinds of notice that deliver sends. A notice of another kind is not its
-// business: it neither sends it nor waits for it.
+// The notices that end a job. Each one is a sentence in the conversation.
 var handoverEnds = map[string]bool{
 	string(handover.StateDone): true, string(handover.StateFailed): true,
 	string(handover.StateStopped): true, string(handover.StateExpired): true,
 }
+
+// handoverSends are the kinds of notice that deliver sends: the ends and the
+// files of a job. A notice of another kind is not its business, but it is not
+// passed either: see nextNotice.
+func handoverSends(kind string) bool { return handoverEnds[kind] || kind == noticeFiles }
 
 // deliver sends the notices that job j owes to its conversation, in order. It
 // sends a notice through the outbox of the binding, so the rules of the binding
@@ -84,6 +88,21 @@ func (h *Handovers) deliver(ctx context.Context, j handover.Job) error {
 			return err
 		}
 		n = cur.Notices[noticeIndex(&cur, n.ID)]
+		if n.Kind == noticeFiles {
+			sent, err := h.sendJobFiles(ctx, cur)
+			if err != nil {
+				h.release(ctx, cur.ID, n.ID, claim)
+				return err
+			}
+			if !sent {
+				h.release(ctx, cur.ID, n.ID, claim)
+				return nil
+			}
+			if !h.mark(ctx, cur, n, "") {
+				return nil
+			}
+			continue
+		}
 		sentence := h.sentence(ctx, cur, n)
 		post := Post{
 			Binding: cur.Route.Binding, Chat: cur.Route.Chat, Thread: cur.Route.Thread, Text: sentence, Private: true,
@@ -116,11 +135,14 @@ func (h *Handovers) deliver(ctx context.Context, j handover.Job) error {
 	}
 }
 
-// nextNotice is the first notice, in order, that deliver has still to send.
+// nextNotice is the first notice, in order, that deliver has still to send. The
+// first one that is not sent decides: when deliver does not send its kind, or
+// it is claimed, nothing after it goes out before it, so the files of a job
+// never come before its result.
 func nextNotice(j handover.Job) (handover.Notice, bool) {
 	for _, n := range j.Notices {
-		if n.Sent.IsZero() && handoverEnds[n.Kind] {
-			return n, true
+		if n.Sent.IsZero() {
+			return n, handoverSends(n.Kind)
 		}
 	}
 	return handover.Notice{}, false
@@ -205,6 +227,9 @@ func (h *Handovers) mark(ctx context.Context, j handover.Job, n handover.Notice,
 	})
 	if err != nil && !errors.Is(err, errHandoverMoved) {
 		h.log.Warn("studio: could not mark a handover notice as sent", "job", j.ID, "error", err)
+	}
+	if err == nil {
+		h.Notify()
 	}
 	return err == nil
 }

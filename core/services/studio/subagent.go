@@ -135,6 +135,9 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	tools = append(tools, nudge.wrap(s.fileNudgeTools(fx, s.announceFileChanges(fa, s.skillHintTools(fa, s.binaryHintTools(fa, cmds.State == CommandsAvailable, dropHidden(s.d.Files.Tools(fx), hidden))))))...)
 	if !sub {
 		tools = append(tools, s.attachTools(ctx, fx, rec)...)
+	} else {
+		// The worker of a handover job marks its files on the job.
+		tools = s.handoverFileTools(ctx, fx, rec, tools)
 	}
 	if s.d.Media != nil {
 		tools = append(tools, s.skillHintTools(fa, dropHidden(s.d.Media.Tools(s.d.Files, x, rec.Model), hidden))...)

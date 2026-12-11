@@ -2,6 +2,7 @@ package studio_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -11,6 +12,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -369,3 +371,302 @@ func (c *cancelWhenQueued) Err() error {
 	}
 	return nil
 }
+
+var _ = Describe("the files of a handover job", func() {
+	ctx := context.Background()
+	const task = "make the files"
+
+	var (
+		sh *shared
+		st connectors.Store
+		hs handover.Store
+		mu sync.Mutex
+		// work is what the worker does before it says it is done.
+		work []studiotest.ToolStep
+	)
+	script := func(_ workspace.Actor, text string) []studiotest.ToolStep {
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case strings.HasSuffix(text, "go"):
+			return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"agent":"Researcher","task":"` + task + `"}`}, {Say: "handed"}}
+		case strings.HasSuffix(text, task):
+			return append(append([]studiotest.ToolStep(nil), work...), studiotest.ToolStep{Say: "all done"})
+		}
+		return []studiotest.ToolStep{{Say: "ok"}}
+	}
+	steps := func(s ...studiotest.ToolStep) {
+		mu.Lock()
+		defer mu.Unlock()
+		work = s
+	}
+	put := func(p, body string) studiotest.ToolStep {
+		return studiotest.ToolStep{Tool: "write_file", Args: `{"path":"` + p + `","content":"` + body + `"}`}
+	}
+	attachStep := func(p string) studiotest.ToolStep {
+		return studiotest.ToolStep{Tool: "attach_file", Args: `{"path":"` + p + `"}`}
+	}
+
+	BeforeEach(func() {
+		sh, st = newShared(), connStore()
+		var err error
+		hs, err = handover.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		steps()
+	})
+
+	// pass runs passes until the bot holds n files.
+	pass := func(r *handoverRig, n int) {
+		GinkgoHelper()
+		waitFor("the files", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			return len(r.bot.sentFiles()) >= n
+		})
+	}
+	// settle runs passes until every notice of the job is sent.
+	settle := func(r *handoverRig, parent string) handover.Job {
+		GinkgoHelper()
+		waitFor("the notices", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			for _, n := range r.job(parent).Notices {
+				if n.Sent.IsZero() {
+					return false
+				}
+			}
+			return true
+		})
+		return r.job(parent)
+	}
+	kinds := func(j handover.Job) []string {
+		var out []string
+		for _, n := range j.Notices {
+			out = append(out, n.Kind)
+		}
+		return out
+	}
+	said := func(r *handoverRig, s string) int {
+		n := 0
+		for _, a := range r.bot.answers() {
+			if strings.Contains(a, s) {
+				n++
+			}
+		}
+		return n
+	}
+	home := func() {
+		GinkgoHelper()
+		Expect(sh.files.EnsureHome(ctx, alice)).To(Succeed())
+	}
+	putHome := func(rel, body string) {
+		GinkgoHelper()
+		home()
+		dir := session.HomePath(alice) + rel[:strings.LastIndex(rel, "/")]
+		_, err := sh.files.Store().Mkdir(ctx, sh.files.Actor(alice), dir)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = sh.files.Store().Put(ctx, sh.files.Actor(alice), session.HomePath(alice)+rel, strings.NewReader(body), workspace.PutOptions{Overwrite: true})
+		Expect(err).NotTo(HaveOccurred())
+	}
+	start := func() (*handoverRig, string) {
+		r := newHandoverRig(sh, st, hs, script)
+		return r, r.message(11, "go")
+	}
+
+	It("sends a file that the worker wrote after the result message, and keeps the list in the job", func() {
+		steps(put("/out/report.csv", "a,b"))
+		r, parent := start()
+		j := r.drive(parent)
+		Expect(j.Files).To(Equal([]string{"/out/report.csv"}))
+		Expect(kinds(j)).To(Equal([]string{"done", "files"}))
+		pass(r, 1)
+		Expect(said(r, "all done")).To(Equal(1), "the result was posted before the file")
+		f := r.bot.sentFiles()[0]
+		Expect([]string{f.Name, string(f.Data)}).To(Equal([]string{"report.csv", "a,b"}))
+		Expect(settle(r, parent).Notices[1].Sent).NotTo(BeZero())
+		Expect(r.bot.sentFiles()).To(HaveLen(1), "a later pass sends nothing twice")
+	})
+
+	It("sends a file that the worker attached", func() {
+		putHome("/Docs/plan.pdf", "%PDF-1.4 x")
+		steps(attachStep("/workspace/home/Docs/plan.pdf"), attachStep("/workspace/home/Docs/plan.pdf"))
+		r, parent := start()
+		j := r.drive(parent)
+		Expect(j.Files).To(HaveLen(1))
+		pass(r, 1)
+		Expect(r.bot.sentFiles()[0].Name).To(Equal("plan.pdf"))
+		var results []studiotest.ToolResult
+		for _, res := range r.h.ResultsFor("attach_file") {
+			if res.Chat == j.WorkerChat {
+				results = append(results, res)
+			}
+		}
+		Expect(results).To(HaveLen(2))
+		Expect(results[0].Err).NotTo(HaveOccurred())
+		Expect(results[1].Out).To(ContainSubstring("attached already"))
+	})
+
+	It("refuses and does not store a path outside the access, or a file that cannot go", func() {
+		putHome("/Docs/tool.exe", "MZ")
+		steps(attachStep("/workspace/zzz/secret.csv"), attachStep("/workspace/home/Docs/missing.csv"), attachStep("/workspace/home/Docs/tool.exe"))
+		r, parent := start()
+		j := r.drive(parent)
+		Expect(j.Files).To(BeEmpty())
+		Expect(kinds(j)).To(Equal([]string{"done"}), "nothing to send, no files notice")
+		var errs int
+		for _, res := range r.h.ResultsFor("attach_file") {
+			if res.Chat == j.WorkerChat && res.Err != nil {
+				errs++
+			}
+		}
+		Expect(errs).To(Equal(3))
+		settle(r, parent)
+		Expect(r.bot.sentFiles()).To(BeEmpty())
+	})
+
+	It("gives the worker attach_file when the binding sends files, and the parent chat of a worker none of its own", func() {
+		r, parent := start()
+		j := r.drive(parent)
+		Expect(r.h.ToolNames(j.WorkerChat)).To(ContainElement("attach_file"))
+		Expect(r.h.ToolNames(j.WorkerChat)).NotTo(ContainElement("spawn_agent"), "a worker cannot hand over")
+	})
+
+	It("gives the worker no attach_file when the binding has files off", func() {
+		r, parent := start()
+		b, err := st.GetBinding(ctx, r.binding.ID)
+		Expect(err).NotTo(HaveOccurred())
+		b.FilesOff = true
+		Expect(st.PutBinding(ctx, b)).To(Succeed())
+		j := r.drive(parent)
+		Expect(r.h.ToolNames(j.WorkerChat)).NotTo(BeEmpty())
+		Expect(r.h.ToolNames(j.WorkerChat)).NotTo(ContainElement("attach_file"))
+	})
+
+	It("sends no file when the binding has files off, and makes no files notice", func() {
+		steps(put("/out/report.csv", "a,b"))
+		r, parent := start()
+		b, err := st.GetBinding(ctx, r.binding.ID)
+		Expect(err).NotTo(HaveOccurred())
+		b.FilesOff = true
+		Expect(st.PutBinding(ctx, b)).To(Succeed())
+		j := r.drive(parent)
+		Expect(kinds(j)).To(Equal([]string{"done"}))
+		settle(r, parent)
+		Expect(r.bot.sentFiles()).To(BeEmpty())
+	})
+
+	It("keeps the list across a restart and another process sends the files", func() {
+		steps(put("/out/report.csv", "a,b"))
+		a, parent := start()
+		a.drive(parent)
+		b := a.frontend(script)
+		Expect(b.job(parent).Files).To(Equal([]string{"/out/report.csv"}))
+		pass(b, 1)
+		Expect(a.bot.sentFiles()).To(HaveLen(1))
+		settle(b, parent)
+		Expect(a.bot.sentFiles()).To(HaveLen(1))
+	})
+
+	It("names a script file in a note and sends the others", func() {
+		steps(put("/out/run.sh", "echo hi"), put("/out/report.csv", "a,b"))
+		r, parent := start()
+		r.drive(parent)
+		pass(r, 1)
+		settle(r, parent)
+		Expect(r.bot.sentFiles()).To(HaveLen(1))
+		Expect(r.bot.sentFiles()[0].Name).To(Equal("report.csv"))
+		waitFor("the note", func() bool { return said(r, "run.sh was not sent") == 1 })
+	})
+
+	It("stores at most five files of a job", func() {
+		var s []studiotest.ToolStep
+		for i := range 7 {
+			s = append(s, put(fmt.Sprintf("/out/f%d.csv", i), "a,b"))
+		}
+		steps(s...)
+		r, parent := start()
+		j := r.drive(parent)
+		Expect(j.Files).To(HaveLen(5))
+		pass(r, 5)
+		settle(r, parent)
+		Expect(r.bot.sentFiles()).To(HaveLen(5))
+	})
+
+	It("never sends a file that the access of the parent chat does not reach", func() {
+		home()
+		for _, d := range []string{"/Projects", "/Projects/Acme", "/Secret"} {
+			_, err := sh.files.Store().Mkdir(ctx, sh.files.Actor(alice), session.HomePath(alice)+d)
+			Expect(err).NotTo(HaveOccurred())
+		}
+		_, err := sh.files.Store().Put(ctx, sh.files.Actor(alice), session.HomePath(alice)+"/Secret/plan.csv", strings.NewReader("OUTSIDE-SECRET-MARKER"), workspace.PutOptions{Overwrite: true})
+		Expect(err).NotTo(HaveOccurred())
+		steps(put("/out/report.csv", "a,b"))
+		r := newHandoverRig(sh, st, hs, script)
+		r.agent, err = r.svc.SaveAgentWithFolder(ctx, alice, r.agent, &studio.AgentFolderWrite{Path: "/Projects/Acme", Mode: agents.FolderWrite})
+		Expect(err).NotTo(HaveOccurred())
+		parent := r.message(11, "go")
+		j := r.job(parent)
+		// A list that holds a path outside the folder, as a worker that
+		// went around the tools could leave it.
+		_, err = hs.Update(ctx, j.ID, func(w *handover.Job) error {
+			w.Files = append(w.Files, "/workspace/home/Secret/plan.csv")
+			return nil
+		})
+		Expect(err).NotTo(HaveOccurred())
+		r.drive(parent)
+		pass(r, 1)
+		settle(r, parent)
+		Expect(r.bot.sentFiles()).To(HaveLen(1))
+		for _, f := range r.bot.sentFiles() {
+			Expect(string(f.Data)).NotTo(ContainSubstring("OUTSIDE-SECRET-MARKER"))
+		}
+	})
+
+	Describe("the order of the notices", func() {
+		ended := func(r *handoverRig, parent, code string, mod func(*handover.Job)) {
+			GinkgoHelper()
+			j := handover.Job{ID: "j-" + code, Owner: alice, ParentChat: parent, WorkerChat: "w-" + code, AgentID: "a", AgentName: "Researcher",
+				Task: task, Code: code, Route: handover.Route{Binding: r.binding.ID, Chat: "11"}, Sender: handover.Sender{ID: "11"},
+				State: handover.StateDone, Result: "found it", Created: sh.clock.Now(), Updated: sh.clock.Now(), Ended: sh.clock.Now(),
+				Notices: []handover.Notice{{ID: "n1", Kind: "done"}, {ID: "n2", Kind: "files"}}}
+			mod(&j)
+			Expect(hs.Add(ctx, j, 10)).To(Succeed())
+		}
+		get := func(code string) handover.Job {
+			GinkgoHelper()
+			j, err := hs.Get(ctx, "j-"+code)
+			Expect(err).NotTo(HaveOccurred())
+			return j
+		}
+
+		It("does not let the files notice pass a result that waits in a claim", func() {
+			r, parent := start()
+			now := sh.clock.Now()
+			ended(r, parent, "K1K1", func(j *handover.Job) {
+				j.Files = []string{"/out/report.csv"}
+				j.Notices[0].Claimed = now
+			})
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			Consistently(func() int { return len(r.bot.sentFiles()) }, "200ms").Should(BeZero())
+			n := get("K1K1").Notices
+			Expect([]bool{n[1].Claimed.IsZero(), n[1].Sent.IsZero()}).To(Equal([]bool{true, true}))
+		})
+
+		It("does not let a result pass a notice that it does not send", func() {
+			r, parent := start()
+			ended(r, parent, "K2K2", func(j *handover.Job) {
+				j.Notices = []handover.Notice{{ID: "n1", Kind: "question"}, {ID: "n2", Kind: "done"}}
+			})
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			Consistently(func() int { return said(r, "(#K2K2)") }, "200ms").Should(BeZero())
+			Expect(get("K2K2").Notices[1].Sent).To(BeZero())
+		})
+
+		It("sends the result and then the files of a job that was stored with both", func() {
+			r, parent := start()
+			putHome("/Docs/plan.pdf", "%PDF-1.4 x")
+			ended(r, parent, "K3K3", func(j *handover.Job) { j.Files = []string{"/workspace/home/Docs/plan.pdf"} })
+			pass(r, 1)
+			Expect(said(r, "(#K3K3)")).To(Equal(1))
+			Expect(r.bot.sentFiles()[0].Name).To(Equal("plan.pdf"))
+		})
+	})
+})

@@ -46,6 +46,60 @@ func (s *Service) attachTools(ctx context.Context, x session.Access, rec session
 	}}
 }
 
+// attachRefusal says why a file cannot go to a sender. It reads as the
+// sentence for the model; the kind lets the host tell a person only what a
+// person needs to know.
+type attachRefusal struct {
+	kind attachKind
+	err  error
+	name string
+	size int64
+}
+
+type attachKind int
+
+const (
+	refuseGone   attachKind = iota // not found, or outside the access
+	refuseType                     // a type that is not sent
+	refuseTooBig                   // over the limit of the platform
+	refuseOther                    // a folder, an empty file, or a platform without files
+)
+
+func (r *attachRefusal) Error() string { return r.err.Error() }
+func (r *attachRefusal) Unwrap() error { return r.err }
+
+// checkAttach checks one file against the access of a chat and the limits of a
+// sender: the path must resolve inside the access, name a file, and the file
+// must be one the binding can send. It returns the path in the store and the
+// name the sender sees. Whoever sends a file calls it with the access that the
+// send holds, so the check is the same for a file the model marks and a file
+// that waits in a job.
+func (c *Connectors) checkAttach(ctx context.Context, x session.Access, b connectors.Binding, p string) (abs, name string, err error) {
+	t, err := x.Place().Resolve(p)
+	if err != nil {
+		return "", "", &attachRefusal{kind: refuseGone, err: notFound(err, p)}
+	}
+	n, err := c.svc.d.Files.Store().Stat(ctx, x.Actor(), t.Abs)
+	if err != nil {
+		return "", "", &attachRefusal{kind: refuseGone, err: notFound(err, p)}
+	}
+	name = contract.SafeFileName(n.Name)
+	limits := c.FileLimits(ctx, b)
+	switch {
+	case n.Kind == workspace.KindDir:
+		return "", name, &attachRefusal{kind: refuseOther, name: name, err: fmt.Errorf("%s is a folder, not a file; attach the files in it one by one", p)}
+	case !outboundAllowed(name):
+		return "", name, &attachRefusal{kind: refuseType, name: name, err: fmt.Errorf("%s is not sent: files of this type (%s) are not sent here. Documents, data, pictures, sound, video and zip files are", name, path.Ext(name))}
+	case n.Size == 0:
+		return "", name, &attachRefusal{kind: refuseOther, name: name, err: fmt.Errorf("%s is empty, so there is nothing to send", name)}
+	case limits.Send.Bytes <= 0:
+		return "", name, &attachRefusal{kind: refuseOther, name: name, err: fmt.Errorf("files cannot be sent on this platform: paste short content in the answer instead")}
+	case n.Size > limits.Send.Bytes:
+		return "", name, &attachRefusal{kind: refuseTooBig, name: name, size: n.Size, err: refuseAttachTooBig(name, n.Size, limits)}
+	}
+	return t.Abs, name, nil
+}
+
 // attachFile checks the file against the chat's access and the limits of a
 // sender, and marks it for the answer. The check is repeated when the file is
 // sent, because the file or the access can change in between; this one lets
@@ -55,33 +109,15 @@ func (c *Connectors) attachFile(ctx context.Context, x session.Access, b connect
 	if err != nil {
 		return "", err
 	}
-	t, err := x.Place().Resolve(in.Path)
+	abs, name, err := c.checkAttach(ctx, x, b, in.Path)
 	if err != nil {
-		return "", notFound(err, in.Path)
-	}
-	n, err := c.svc.d.Files.Store().Stat(ctx, x.Actor(), t.Abs)
-	if err != nil {
-		return "", notFound(err, in.Path)
-	}
-	name := contract.SafeFileName(n.Name)
-	limits := c.FileLimits(ctx, b)
-	switch {
-	case n.Kind == workspace.KindDir:
-		return "", fmt.Errorf("%s is a folder, not a file; attach the files in it one by one", in.Path)
-	case !outboundAllowed(name):
-		return "", fmt.Errorf("%s is not sent: files of this type (%s) are not sent here. Documents, data, pictures, sound, video and zip files are", name, path.Ext(name))
-	case n.Size == 0:
-		return "", fmt.Errorf("%s is empty, so there is nothing to send", name)
-	case limits.Send.Bytes <= 0:
-		return "", fmt.Errorf("files cannot be sent on this platform: paste short content in the answer instead")
-	case n.Size > limits.Send.Bytes:
-		return "", refuseAttachTooBig(name, n.Size, limits)
+		return "", err
 	}
 	key := key(x.Actor().Principal, x.Actor().ChatID)
 	c.amu.Lock()
 	defer c.amu.Unlock()
 	marked := c.attached[key]
-	if slices.Contains(marked, t.Abs) {
+	if slices.Contains(marked, abs) {
 		return name + " is attached already.", nil
 	}
 	if len(marked) >= maxFilesPerTurn {
@@ -90,7 +126,7 @@ func (c *Connectors) attachFile(ctx context.Context, x session.Access, b connect
 	if c.attached == nil {
 		c.attached = map[string][]string{}
 	}
-	c.attached[key] = append(marked, t.Abs)
+	c.attached[key] = append(marked, abs)
 	return name + " is attached: it is sent to the person after your answer. Do not give them a path.", nil
 }
 

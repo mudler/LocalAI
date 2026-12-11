@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -118,8 +119,22 @@ func (c *Connectors) sendFiles(b connectors.Binding, token string, m contract.Co
 	}
 	files := c.outgoing(ctx, b, x, chatID, turn, since)
 	v := c.voice(ctx, b, m.SenderID, m.Chat)
-	var notes []string
-	var sent int64
+	notes, sent := c.sendList(ctx, v, b, token, m, x, files)
+	if sent == 0 && len(notes) == 0 && promisesFile(answer) {
+		// The answer showed a file and none went: the sender must not wait
+		// for it. The answer itself is not changed.
+		notes = append(notes, v.T("file.promise"))
+	}
+	if len(notes) > 0 {
+		c.say(b, token, m.Chat, m.Thread, strings.Join(notes, "\n"))
+	}
+}
+
+// sendList sends files to a sender with the access x, at most maxFilesPerTurn
+// of them. A file that cannot go is named in a sentence of the returned notes;
+// sent is how many bytes went. The caller says the notes, once.
+func (c *Connectors) sendList(ctx context.Context, v hostmsg.Voice, b connectors.Binding, token string, m contract.ConnectorMessage, x session.Access, files []outFile) (notes []string, sent int64) {
+	limits := c.FileLimits(ctx, b)
 	for i, f := range files {
 		if i == maxFilesPerTurn {
 			notes = append(notes, v.T("file.more", "n", len(files)-i))
@@ -138,14 +153,7 @@ func (c *Connectors) sendFiles(b connectors.Binding, token string, m contract.Co
 			notes = append(notes, note)
 		}
 	}
-	if sent == 0 && len(notes) == 0 && promisesFile(answer) {
-		// The answer showed a file and none went: the sender must not wait
-		// for it. The answer itself is not changed.
-		notes = append(notes, v.T("file.promise"))
-	}
-	if len(notes) > 0 {
-		c.say(b, token, m.Chat, m.Thread, strings.Join(notes, "\n"))
-	}
+	return notes, sent
 }
 
 // maxReasonRunes bounds the platform's reason in a message to the sender.

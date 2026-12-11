@@ -207,6 +207,19 @@ platform's reply and the mark. When the message cannot be sent (the connection
 is off or the platform refuses it), the server adds an item to your Inbox with
 the same sentence and a link to the chat, and does not try again.
 
+**Files of a handover.** When the connection sends files, a worker can send
+files with its result. The files it writes, edits or moves with its file tools
+go with the result, and the worker has `attach_file` for a file that a command
+made. At most 5 files go with one result, and the list is kept in the job, so it
+survives a restart. The server sends them after the result message, in a
+message of their own, with the access of the chat that started the job as it is
+at that moment, and it checks each path again: a file outside the folders of that
+chat, a file that is gone, and a file the connection cannot send (too large, or a
+script or program type) is not sent. A file that is too large or of a type that is
+not sent is named in one plain message. The server keeps the paths only, not the
+file contents. A connection with **Send the files the agent makes** off sends no
+file of a job.
+
 State mode: single-runner (advisory lock); tools on any process only write the
 job. The frontend that leads runs the passes over the jobs and starts the
 worker's turn on a chat worker when there is one. Only one thing lives in the

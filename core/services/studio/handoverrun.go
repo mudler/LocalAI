@@ -153,6 +153,7 @@ func (h *Handovers) change(ctx context.Context, j handover.Job, edit func(*hando
 // finish ends a job and notes what the conversation is owed. A job that is over
 // keeps how it ended.
 func (h *Handovers) finish(ctx context.Context, id string, state handover.State, reason, result string) error {
+	sends := state == handover.StateDone && h.sendsFiles(ctx, id)
 	j, err := h.o.Store.Update(ctx, id, func(cur *handover.Job) error {
 		if cur.State.Final() {
 			return errHandoverMoved
@@ -161,6 +162,11 @@ func (h *Handovers) finish(ctx context.Context, id string, state handover.State,
 		cur.State, cur.Reason, cur.Result, cur.Input = state, reason, result, ""
 		cur.Updated, cur.Ended = now, now
 		cur.Notices = append(cur.Notices, handover.Notice{ID: newID(), Kind: string(state)})
+		// The files go after the result, and only a job that did its work
+		// has any to give.
+		if sends && len(cur.Files) > 0 {
+			cur.Notices = append(cur.Notices, handover.Notice{ID: newID(), Kind: noticeFiles})
+		}
 		return nil
 	})
 	if errors.Is(err, errHandoverMoved) {
@@ -174,6 +180,17 @@ func (h *Handovers) finish(ctx context.Context, id string, state handover.State,
 	h.svc.bus.Publish(key(j.Owner, j.ParentChat), session.Event{Kind: session.KindSubAgentDone, IDs: []string{j.WorkerChat}, Text: j.AgentName})
 	h.Notify()
 	return nil
+}
+
+// sendsFiles reports whether the binding of a job sends files to its
+// conversation. A binding that cannot be read sends none.
+func (h *Handovers) sendsFiles(ctx context.Context, id string) bool {
+	j, err := h.o.Store.Get(ctx, id)
+	if err != nil {
+		return false
+	}
+	b, err := h.o.Bindings.GetBinding(ctx, j.Route.Binding)
+	return err == nil && b.SendsFiles()
 }
 
 // stopReason says why a job may not go on, or "". A store that cannot answer is
