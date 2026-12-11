@@ -51,10 +51,10 @@ The host chip in the page header shows the free space on the models disk. Its
 local-ai models list
 
 # Install a specific model
-local-ai models install llama-3.2-1b-instruct:q4_k_m
+local-ai models install gemma-4-e2b-it-qat-q4_0
 
 # Start LocalAI with a model from the gallery
-local-ai run llama-3.2-1b-instruct:q4_k_m
+local-ai run gemma-4-e2b-it-qat-q4_0
 ```
 
 To run models available in the LocalAI gallery, you can use the model name as the URI. For example, to run LocalAI with the Gemma 4 E2B model, execute:
