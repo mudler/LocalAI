@@ -1,6 +1,6 @@
 Upstream-Author: Pepijn de Vos (@pepijndevos)
 Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/33993
-Adapted-by: Ettore Di Giacinto <mudler@localai.io> (the test cases of the pull request are left out; added a runtime switch, a patch report row and limited the default to NVIDIA Thor)
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (the test cases of the pull request are left out; added a runtime switch, a patch report row and limited the default to NVIDIA GB10 and Thor)
 
 Backport of ggml-org/llama.cpp#33993 at ead26f2b3c18ddf359f2a14ea6b8ab6dc9d8ef97
 ("cuda : use small-batch tile kernel for 4-head lightning indexer"): for 2 to
@@ -12,10 +12,11 @@ vector kernel, which reads them once per token. One token and 8 tokens or more
 half precision, so an F32 key tensor is rounded for these batch sizes as it
 already is from 8 tokens up.
 
-LocalAI runs it by default on NVIDIA Thor only, the hardware it was measured
-on. Switch: LLAMA_LOCALAI_LI_SMALL_TILE, or the model option
-localai_li_small_tile: unset = Thor only, 0 = the upstream kernels everywhere,
-1 = every GPU. New code: ggml/src/ggml-cuda/localai-li-small-tile.cuh; the
+LocalAI runs it by default on NVIDIA GB10 (DGX Spark) and Thor, the hardware
+it was measured on. Changes output: on GB10 greedy results with MTP differed
+from upstream. Switch: LLAMA_LOCALAI_LI_SMALL_TILE, or the model option
+localai_li_small_tile: unset = GB10 and Thor only, 0 = the upstream kernels
+everywhere, 1 = every GPU. New code: ggml/src/ggml-cuda/localai-li-small-tile.cuh; the
 hooks carry "LocalAI:" comments. Drop this patch when the pin contains #33993.
 See backend/cpp/llama-cpp/PATCHES.md.
 
@@ -163,14 +164,14 @@ new file mode 100644
 index 000000000..a0ac253a9
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-li-small-tile.cuh
-@@ -0,0 +1,26 @@
+@@ -0,0 +1,29 @@
 +#pragma once
 +
 +// LocalAI: backport of ggml-org/llama.cpp#33993, the tile kernel of the 4-head lightning indexer for 2 to 7
 +// tokens. Upstream gives such a batch to the vector kernel, which reads the whole key tensor once per token.
 +//
-+// Switch: LLAMA_LOCALAI_LI_SMALL_TILE, read once. Unset = on for NVIDIA Thor only, 0 = the upstream kernels,
-+// 1 = on for every GPU.
++// Switch: LLAMA_LOCALAI_LI_SMALL_TILE, read once. Unset = on for NVIDIA GB10 and Thor only, 0 = the upstream
++// kernels, 1 = on for every GPU.
 +
 +#include "common.cuh"
 +
@@ -188,7 +189,10 @@ index 000000000..a0ac253a9
 +    // Jetson Thor: compute capability 11.0 and a GPU that shares the memory of the CPU, so a discrete card of the
 +    // same compute capability does not match. (devices[].integrated is forced to false upstream, type is not.)
 +    const auto & info = ggml_cuda_info().devices[device];
-+    return info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
++    const bool thor = info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
++    // DGX Spark: the GB10 test of 0010, 0012 and 0016. Compute capability 12.1 is not that of a discrete card
++    // (the Blackwell desktop and workstation cards are 12.0).
++    return thor || info.cc == GGML_CUDA_CC_GB10;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
 index 479508bc4..5f5b89222 100644
@@ -206,7 +210,7 @@ index 479508bc4..5f5b89222 100644
              localai_report_switch(out, first, "localai_mmvq_geom",
                  !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
  
-+            // 0096: the small-batch tile of the 4-head lightning indexer; the automatic choice runs it on Thor only.
++            // 0096: the small-batch tile of the 4-head lightning indexer; the automatic choice runs it on GB10 and Thor.
 +            localai_report_switch(out, first, "localai_li_small_tile",
 +                localai_li_small_tile_enabled(id) ? "on" : "off");
 +

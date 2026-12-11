@@ -71,9 +71,9 @@ export const GB10_DEFAULTS = {
     sw('pdl_stage', 'on'), sw('mmq_few_start', 'on'), sw('moe_group_small', 'on', 'default', 'mxfp4,q5_0'),
     sw('drop_page_cache', 'on'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('rdna35_q6k_mmq', 'not_used'),
     sw('rdna35_fa_wmma_nogqa', 'not_used'), sw('metal_moe_fewrow', 'not_used'), sw('metal_fa_gqa', 'not_used'), sw('moe_stream', 'on'),
-    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('fa_q4_0_rows', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'),
-    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'),
-    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('ngram_auto', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'),
+    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('fa_q4_0_rows', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'on'),
+    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'on'),
+    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('ngram_auto', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'on'),
   ],
 }
 // A card with memory of its own where most patches have nothing to change.
