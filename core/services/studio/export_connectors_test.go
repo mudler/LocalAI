@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -40,3 +41,27 @@ func (s *Service) HoldNextTurnForTest(f func()) { s.beforeNext = f }
 // OnSettleForTest runs f after each check whether a reply may give its chat
 // up, with the outcome. It sets the hook before any message comes in.
 func (c *Connectors) OnSettleForTest(f func(settled bool)) { c.afterSettle = f }
+
+// HeldGrantView is the part of a turn grant that the specs of the sender
+// mixing read.
+type HeldGrantView struct {
+	Senders, Caps []string
+	Paired        bool
+}
+
+// HeldGrantForTest returns the grant that this process holds for a chat now.
+func (s *Service) HeldGrantForTest(chat string) (HeldGrantView, bool) {
+	g, ok := s.access.get(chat)
+	return HeldGrantView{Senders: g.Senders, Caps: g.Caps, Paired: g.Paired}, ok
+}
+
+// ServeStartForTest runs a start as a frontend sends it to a chat worker:
+// one message from one sender, with the grant the frontend computed for it.
+func (s *Service) ServeStartForTest(ctx context.Context, user, chat, text, sender string, g HeldGrantView) (started, waiting bool, errText string) {
+	rep := s.ServeStart(ctx, workerctl.ChatStartRequest{
+		Principal: user, ChatID: chat, Text: text,
+		Sender: &workerctl.ChatSender{ID: sender},
+		Grant:  &workerctl.ChatGrant{Binding: "b", Senders: g.Senders, Caps: g.Caps, Paired: g.Paired},
+	})
+	return rep.Started, rep.Waiting, rep.Error
+}

@@ -1433,6 +1433,10 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 		if err != nil {
 			return SendResult{}, err
 		}
+		if g, ok := turnGrantFrom(ctx); ok {
+			// The grant of the sender waits with the message.
+			s.access.hold(conv, pend.ID, g)
+		}
 		// The turn may have ended on another frontend between the claim and the
 		// queue. Nothing would start for this message then, so look again; the
 		// claim decides who starts it.
@@ -1462,10 +1466,23 @@ func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg s
 	for i, t := range taken {
 		ids[i] = t.ID
 	}
+	// The turn holds what the senders of all its messages may do.
+	var own *turnGrant
+	if g, ok := turnGrantFrom(ctx); ok {
+		own = &g
+	}
+	grant, carried := s.access.carried(conv, strings.TrimSpace(msg.Text) != "" || msg.Sender != nil || own != nil, own, msg.Sender, taken)
+	if carried {
+		s.access.set(conv, grant)
+	}
 	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, msg)); err != nil {
+		if carried {
+			s.access.clear(conv)
+		}
 		_ = s.d.Store.RestorePending(ctx, p, conv, ids)
 		return err
 	}
+	s.access.drop(conv, ids)
 	if len(ids) > 0 {
 		s.confirm(p, conv, ids)
 		s.bus.Publish(key(p, conv), session.Event{Kind: session.KindPendingDelivered, IDs: ids})
@@ -1662,10 +1679,18 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 	for i, t := range taken {
 		ids[i] = t.ID
 	}
+	grant, carried := s.access.carried(conv, false, nil, nil, taken)
+	if carried {
+		s.access.set(conv, grant)
+	}
 	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, session.Message{})); err != nil {
+		if carried {
+			s.access.clear(conv)
+		}
 		_ = s.d.Store.RestorePending(ctx, p, conv, ids)
 		return false, false, err
 	}
+	s.access.drop(conv, ids)
 	s.confirm(p, conv, ids)
 	s.bus.Publish(key(p, conv), session.Event{Kind: session.KindPendingDelivered, IDs: ids})
 	return true, false, nil
@@ -2032,6 +2057,13 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 		if rec, gerr := s.getChatEffective(ctx, a.Principal, a.ChatID); gerr == nil {
 			turn = rec.Turns + 1
 		}
+		// The turn goes on with what the senders of the new messages may also do.
+		if g, carried := s.access.carried(a.ChatID, false, nil, nil, taken); carried {
+			if cur, held := s.access.get(a.ChatID); held {
+				g = cur.merge(g)
+			}
+			s.access.set(a.ChatID, g)
+		}
 		return texts, func(err error) {
 			if err != nil {
 				if rerr := s.d.Store.RestorePending(ctx, a.Principal, a.ChatID, ids); rerr != nil {
@@ -2047,6 +2079,7 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 					s.log.Warn("studio: could not record a delivered message", "chat", a.ChatID, "error", aerr)
 				}
 			}
+			s.access.drop(a.ChatID, ids)
 			s.confirm(a.Principal, a.ChatID, ids)
 			s.bus.Publish(key(a.Principal, a.ChatID), session.Event{Kind: session.KindPendingDelivered, IDs: ids})
 		}

@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -591,6 +592,9 @@ type heldGrant struct {
 type accessState struct {
 	mu     sync.Mutex
 	grants map[string]heldGrant // by chat
+	// waiting holds the grant of each message that waits for a turn, by chat
+	// and then by the ID of the waiting message (see hold).
+	waiting map[string]map[string]heldGrant
 	// subs ties the chat of a sub-agent to the turn that started it.
 	subs map[string]subGrant
 	log  []AccessEvent
@@ -614,6 +618,100 @@ func (a *accessState) set(chat string, g turnGrant) {
 		}
 	}
 	a.grants[chat] = heldGrant{turnGrant: g, at: now}
+}
+
+// hold keeps the grant of the sender with a message that waits for a turn. The
+// turn that takes the message holds what this grant allows and no more, so a
+// message never runs under the grant of another sender (see carried).
+func (a *accessState) hold(chat, id string, g turnGrant) {
+	now := time.Now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.waiting == nil {
+		a.waiting = map[string]map[string]heldGrant{}
+	}
+	for c, m := range a.waiting {
+		for i, h := range m {
+			if now.Sub(h.at) > grantTTL {
+				delete(m, i)
+			}
+		}
+		if len(m) == 0 {
+			delete(a.waiting, c)
+		}
+	}
+	if a.waiting[chat] == nil {
+		a.waiting[chat] = map[string]heldGrant{}
+	}
+	a.waiting[chat][id] = heldGrant{turnGrant: g, at: now}
+}
+
+// drop forgets the grants of waiting messages that a turn has taken.
+func (a *accessState) drop(chat string, ids []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, id := range ids {
+		delete(a.waiting[chat], id)
+	}
+	if len(a.waiting[chat]) == 0 {
+		delete(a.waiting, chat)
+	}
+}
+
+// carried is the grant of a turn that carries the waiting messages taken and,
+// when own is true, one message of its own. It is the intersection of the
+// grants of the senders of all these messages. A message of a connector whose
+// grant is not known here (it waited on another process, or before a restart,
+// or its grant expired) gives the empty grant: the turn fails closed. So does
+// a message that names no sender in a turn that also carries a message of a
+// connector. It reports false when no message of the turn comes from a
+// connector, and the grant of the chat is not this function's to decide then.
+func (a *accessState) carried(chat string, own bool, ownGrant *turnGrant, ownSender *session.Sender, taken []store.Pending) (turnGrant, bool) {
+	now := time.Now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var gs []turnGrant
+	connector, unknown := false, false
+	judge := func(g *heldGrant, sender *session.Sender) {
+		switch {
+		case g != nil && now.Sub(g.at) <= grantTTL:
+			connector = true
+			gs = append(gs, g.turnGrant)
+		case g != nil || sender != nil:
+			connector, unknown = true, true
+		default:
+			unknown = true
+		}
+	}
+	for _, t := range taken {
+		var g *heldGrant
+		if h, ok := a.waiting[chat][t.ID]; ok {
+			g = &h
+		}
+		judge(g, t.Sender)
+	}
+	if own {
+		var g *heldGrant
+		if ownGrant != nil {
+			g = &heldGrant{turnGrant: *ownGrant, at: now}
+		}
+		judge(g, ownSender)
+	}
+	if !connector {
+		return turnGrant{}, false
+	}
+	if unknown || len(gs) == 0 {
+		out := turnGrant{}
+		if len(gs) > 0 {
+			out.Binding, out.Kind = gs[0].Binding, gs[0].Kind
+		}
+		return out, true
+	}
+	out := gs[0]
+	for _, g := range gs[1:] {
+		out = out.merge(g)
+	}
+	return out, true
 }
 
 // subGrant is what the chat that started a sub-agent held at that moment.

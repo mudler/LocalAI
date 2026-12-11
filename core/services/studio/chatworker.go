@@ -91,8 +91,15 @@ func (s *Service) ServeStart(ctx context.Context, req workerctl.ChatStartRequest
 		}
 	}
 	if req.Grant != nil {
-		// The frontend already narrowed the grant to the senders of the turn.
-		s.access.set(req.ChatID, grantOf(req.Grant))
+		// The grant is the one of the sender of this message. It rides the
+		// context: a message that waits keeps it, and the turn that carries
+		// the message holds the intersection of the grants of its messages.
+		// A turn that runs holds its own grant meanwhile.
+		g := grantOf(req.Grant)
+		ctx = withTurnGrant(ctx, g)
+		if req.Resume {
+			s.access.set(req.ChatID, g)
+		}
 	}
 	if req.Sender != nil {
 		ctx = withTurnWho(ctx, turnWho{Sender: senderOf(req.Sender)})

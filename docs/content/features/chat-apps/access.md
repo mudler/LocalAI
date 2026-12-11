@@ -168,7 +168,12 @@ channel to `act`, in the form, until you save).
 The access view and the log name the way a sender got a capability: `allowlist`,
 `paired`, `channel` (a member of a channel set to `act`), `agent-connection` (the write
 tools of an add-on the agent is connected to) or `role:<id>`. If several people share one turn, the turn gets only what
-all of them may do.
+all of them may do. A turn counts every message it carries: a message that waited
+behind a running turn, or that another person wrote while the chat was busy, is
+carried by the next turn with its own sender's rights, and the turn gets what both
+senders may do. A message whose sender the server cannot name, for example one that
+waited on another server before a restart, gets a turn with no capabilities. A turn
+that carries one sender's messages only gets that sender's rights, as before.
 
 A tool of an add-on that holds your credential and changes something outside
 LocalAI (a comment on an issue, for example) needs `tools.write`. So does a tool

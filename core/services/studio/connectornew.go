@@ -49,10 +49,13 @@ func (c *Connectors) newChat(ctx context.Context, b connectors.Binding, m contra
 	}
 	// A turn that runs keeps its chat: the reset waits for the sender to ask
 	// again once the answer is out.
-	st := c.sender(b.ID, "\x01"+key)
-	c.smu.Lock()
-	busy := st.active
-	c.smu.Unlock()
+	busy := false
+	if chatID, ok, err := c.o.Store.ChatOf(ctx, b.ID, key); err == nil && ok {
+		st := c.sender(b.ID, "\x01"+chatID)
+		c.smu.Lock()
+		busy = st.active
+		c.smu.Unlock()
+	}
 	if busy {
 		c.audit(b, m.SenderID, "chat.new", "busy")
 		tell("new.busy")

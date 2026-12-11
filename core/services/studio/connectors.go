@@ -219,10 +219,6 @@ type senderState struct {
 	// lockout after too many.
 	failures    []time.Time
 	lockedUntil time.Time
-	// grant is what the senders of the running turn of a conversation may
-	// do: the intersection over the messages the turn took. Nil while no turn
-	// runs.
-	grant *turnGrant
 	// joining counts the messages that found a reply running and are on their
 	// way to the chat. The reply may not give the chat up while one is: the
 	// turn it starts would have no reply to carry its answer.
@@ -990,7 +986,7 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 		}
 	}
 	ctx = withTurnWho(ctx, who)
-	c.deliver(ctx, b, token, m, c.sender(b.ID, "\x01"+key), chatID, up, earlier)
+	c.deliver(ctx, b, token, m, c.sender(b.ID, "\x01"+chatID), chatID, up, earlier)
 }
 
 // projectKey is the sentence for a refused project agent: the project is not
@@ -1261,9 +1257,11 @@ func (c *Connectors) followAgentModel(ctx context.Context, b connectors.Binding,
 // back. One reply goroutine serves a conversation at a time: it sends the
 // answer of each turn until the chat is idle.
 func (c *Connectors) deliver(ctx context.Context, b connectors.Binding, token string, m contract.ConnectorMessage, st *senderState, chatID string, up []session.Upload, earlier string) {
-	// What the sender may do in this turn. A message that joins a turn that
-	// runs, or waits for the next, narrows the grant to what both senders may
-	// do: a turn never does more for one sender than it may for another.
+	// What the sender of this message may do. The grant goes with the
+	// message: the chat keeps it with the message when it waits, and the turn
+	// that carries the message holds the intersection over all its messages
+	// (see accessState.carried). The state of the reply is not the place for
+	// it, so a message of another sender never runs under this grant.
 	grant := c.grantFor(ctx, b, m)
 	c.smu.Lock()
 	was := st.active
@@ -1271,12 +1269,7 @@ func (c *Connectors) deliver(ctx context.Context, b connectors.Binding, token st
 	if was {
 		st.joining++
 	}
-	if was && st.grant != nil {
-		grant = st.grant.merge(grant)
-	}
-	st.grant = &grant
 	c.smu.Unlock()
-	c.svc.access.set(chatID, grant)
 	ctx = withTurnGrant(ctx, grant)
 	if was && c.beforeJoin != nil {
 		c.beforeJoin()
@@ -1287,7 +1280,7 @@ func (c *Connectors) deliver(ctx context.Context, b connectors.Binding, token st
 		var err error
 		if events, cancel, err = c.svc.Events(ctx, b.Owner, chatID); err != nil {
 			c.smu.Lock()
-			st.active, st.grant = false, nil
+			st.active = false
 			c.smu.Unlock()
 			c.svc.access.clear(chatID)
 			c.say(b, token, m.Chat, m.Thread, c.voice(ctx, b, m.SenderID, m.Chat).T("unavailable"))
@@ -1304,7 +1297,7 @@ func (c *Connectors) deliver(ctx context.Context, b connectors.Binding, token st
 		if !was {
 			cancel()
 			c.smu.Lock()
-			st.active, st.grant = false, nil
+			st.active = false
 			c.smu.Unlock()
 			c.svc.access.clear(chatID)
 		}
@@ -1337,7 +1330,7 @@ func (c *Connectors) deliver(ctx context.Context, b connectors.Binding, token st
 		// Closed meanwhile: give up the reply.
 		cancel()
 		c.smu.Lock()
-		st.active, st.grant = false, nil
+		st.active = false
 		c.smu.Unlock()
 		c.svc.access.clear(chatID)
 	}
@@ -1467,7 +1460,7 @@ func (c *Connectors) settled(b connectors.Binding, st *senderState, chatID strin
 			return false
 		}
 	}
-	st.active, st.grant = false, nil
+	st.active = false
 	c.smu.Unlock()
 	c.svc.access.clear(chatID)
 	return true
