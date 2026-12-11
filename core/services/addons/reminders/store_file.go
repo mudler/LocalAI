@@ -336,9 +336,42 @@ func (s *FileStore) Resources(context.Context) ([]ResourceRef, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []ResourceRef
-	for _, t := range s.st.Things {
-		if ref := (ResourceRef{t.Addon, t.Resource}); !slices.Contains(out, ref) {
+	add := func(addon, resource string) {
+		if ref := (ResourceRef{addon, resource}); !slices.Contains(out, ref) {
 			out = append(out, ref)
+		}
+	}
+	for _, t := range s.st.Things {
+		add(t.Addon, t.Resource)
+	}
+	for _, v := range s.st.Settings {
+		add(v.Addon, v.Resource)
+	}
+	for _, m := range s.st.Marks {
+		add(m.Addon, m.Resource)
+	}
+	return out, nil
+}
+
+func (s *FileStore) ResourceSettings(_ context.Context, addon, resource string) ([]Setting, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Setting
+	for _, v := range s.st.Settings {
+		if v.Addon == addon && v.Resource == resource {
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
+
+func (s *FileStore) ResourceMarks(_ context.Context, addon, resource string) ([]Mark, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Mark
+	for _, m := range s.st.Marks {
+		if m.Addon == addon && m.Resource == resource {
+			out = append(out, m)
 		}
 	}
 	return out, nil

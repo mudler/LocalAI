@@ -41,6 +41,9 @@ type Post struct {
 	// the queue could not be sent. A message that goes at once reports its
 	// error as the result of Connectors.Post.
 	OnFail func(error)
+	// Private is a message whose words must stay out of the logs. A platform
+	// may quote the message in its refusal, so no error text of it is logged.
+	Private bool
 	// Sent is called with the platform's ID of a sent message, when it gives
 	// one.
 	Sent func(messageID string)
@@ -243,7 +246,11 @@ func (c *Connectors) drain(b connectors.Binding) {
 			if !it.follows {
 				*it.lead = true
 			}
-			c.log.Warn("studio: could not send a queued connector message", "binding", b.ID, "error", err)
+			attrs := []any{"binding", b.ID}
+			if !it.Private {
+				attrs = append(attrs, "error", err)
+			}
+			c.log.Warn("studio: could not send a queued connector message", attrs...)
 			if it.OnFail != nil {
 				it.OnFail(err)
 			}

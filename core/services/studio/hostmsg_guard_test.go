@@ -180,16 +180,25 @@ var _ = Describe("the sentences the host writes to a chat", func() {
 				return true
 			})
 		}
-		// The package of the catalog speaks some keys itself (Voice.Join).
-		own, err := parser.ParseFile(fset, "hostmsg/catalog.go", nil, 0)
+		// The package of the catalog speaks some keys itself (Voice.Join), and
+		// the add-on reminders speak theirs.
+		others, err := filepath.Glob("../addons/reminders/*.go")
 		Expect(err).NotTo(HaveOccurred())
-		ast.Inspect(own, func(n ast.Node) bool {
-			if l, ok := n.(*ast.BasicLit); ok && l.Kind == gotoken.STRING {
-				s, _ := strconv.Unquote(l.Value)
-				used[s] = true
+		Expect(others).NotTo(BeEmpty())
+		for _, n := range append(others, "hostmsg/catalog.go") {
+			if strings.HasSuffix(n, "_test.go") {
+				continue
 			}
-			return true
-		})
+			own, err := parser.ParseFile(fset, n, nil, 0)
+			Expect(err).NotTo(HaveOccurred())
+			ast.Inspect(own, func(n ast.Node) bool {
+				if l, ok := n.(*ast.BasicLit); ok && l.Kind == gotoken.STRING {
+					s, _ := strconv.Unquote(l.Value)
+					used[s] = true
+				}
+				return true
+			})
+		}
 		for name, f := range parsed {
 			ast.Inspect(f, func(n ast.Node) bool {
 				call, ok := n.(*ast.CallExpr)

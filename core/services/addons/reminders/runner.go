@@ -142,18 +142,9 @@ func (r *Runner) Pass(ctx context.Context) error {
 // cleanup removes the records of resources that are gone and of add-ons that
 // no longer declare a reminder source, notices first.
 func (r *Runner) cleanup(ctx context.Context) error {
-	settings, err := r.Store.Settings(ctx)
-	if err != nil {
-		return err
-	}
 	resources, err := r.Store.Resources(ctx)
 	if err != nil {
 		return err
-	}
-	for _, s := range settings {
-		if ref := (ResourceRef{s.Addon, s.Resource}); !slices.Contains(resources, ref) {
-			resources = append(resources, ref)
-		}
 	}
 	addons, err := r.Store.Addons(ctx)
 	if err != nil {
@@ -179,7 +170,7 @@ func (r *Runner) cleanup(ctx context.Context) error {
 				continue
 			}
 		}
-		if err := r.forget(ctx, ref, settings); err != nil {
+		if err := r.forget(ctx, ref); err != nil {
 			errs = append(errs, err)
 			failed[ref.Addon] = true
 		}
@@ -192,28 +183,26 @@ func (r *Runner) cleanup(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// forget withdraws every notice about a resource and removes its records. The
-// marks name the notices, so they stay when a notice could not be removed.
-func (r *Runner) forget(ctx context.Context, ref ResourceRef, settings []Setting) error {
-	for _, s := range settings {
-		if s.Addon == ref.Addon && s.Resource == ref.Resource {
-			if err := r.withdrawPerson(ctx, s); err != nil {
-				return err
-			}
-		}
-	}
-	things, err := r.Store.Things(ctx, ref.Addon, ref.Resource)
+// forget withdraws every notice about a resource, whoever got it, and removes
+// its records. The marks name the notices, so they stay when a notice could not
+// be removed. A setting that is off counts too: a test notice has no mark.
+func (r *Runner) forget(ctx context.Context, ref ResourceRef) error {
+	marks, err := r.Store.ResourceMarks(ctx, ref.Addon, ref.Resource)
 	if err != nil {
 		return err
 	}
-	for _, t := range things {
-		marks, err := r.Store.ThingMarks(ctx, t.ThingID)
-		if err != nil {
-			return err
-		}
-		if err := r.Withdraw(ctx, marks); err != nil {
-			return err
-		}
+	settings, err := r.Store.ResourceSettings(ctx, ref.Addon, ref.Resource)
+	if err != nil {
+		return err
+	}
+	errs := []error{r.Withdraw(ctx, marks)}
+	for _, s := range settings {
+		errs = append(errs,
+			r.removeRow(ctx, s.User, summaryRow(s.Addon, s.Resource, s.User)),
+			r.removeRow(ctx, s.User, testRow(s.Addon, s.Resource, s.User)))
+	}
+	if err := errors.Join(errs...); err != nil {
+		return err
 	}
 	return r.Store.DeleteResource(ctx, ref.Addon, ref.Resource)
 }

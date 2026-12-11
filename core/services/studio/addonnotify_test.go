@@ -172,6 +172,22 @@ var _ = Describe("add-on actions in a messaging app", func() {
 		waitFor("the failure", func() bool { return failed.Load() == 1 })
 	})
 
+	It("logs no words of a reminder that waited and could not be sent", func() {
+		x := setup()
+		for i := 0; i < 20; i++ {
+			_, _, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "m", nil, "", nil, nil)
+			Expect(err).NotTo(HaveOccurred())
+		}
+		Expect(x.r.conns.PostReminder(ctx, x.b.ID, "Title SENTINEL-queued", nil, "")).To(Succeed())
+		Expect(x.r.conns.Queued(x.b.ID)).To(Equal(1))
+		x.bot.setFail("sendMessage", func() (int, string) {
+			return http.StatusBadRequest, `{"ok":false,"error_code":400,"description":"Bad Request: cannot send Title SENTINEL-queued"}`
+		})
+		x.r.sh.clock.Advance(61 * time.Second)
+		Eventually(x.r.logs.String).Should(ContainSubstring("could not send a queued connector message"))
+		Consistently(x.r.logs.String, 200*time.Millisecond).ShouldNot(ContainSubstring("SENTINEL"))
+	})
+
 	It("ignores a sender the binding does not accept", func() {
 		x := setup()
 		toks := send(x, "Deploy")

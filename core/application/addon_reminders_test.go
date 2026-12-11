@@ -334,6 +334,30 @@ var _ = Describe("add-on reminders on the owner", func() {
 		Expect(rows("alice")).To(BeEmpty())
 	})
 
+	It("removes the other records of an add-on when the reminder store does not open", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(dir, "addon-reminders.json"), []byte("{broken"), 0o600)).To(Succeed())
+		app = &Application{applicationConfig: &config.ApplicationConfig{Context: ctx, DataPath: dir}}
+		app.notifier = notifier()
+		allow(studio.AnonymousPrincipal, "notes")
+		_, _, err := app.notifier.Upsert(ctx, notify.Notification{Principal: studio.AnonymousPrincipal, Key: "k", Origin: "left",
+			Source: notify.SourceAddon, Kind: notify.KindNeedsAttention, Status: notify.StatusOK, Title: "t"}, notify.ModeKeyed)
+		Expect(err).NotTo(HaveOccurred())
+		ds, err := app.AddonDelegationsStore()
+		Expect(err).NotTo(HaveOccurred())
+		uninstall := addonRecords{Store: ds, a: app}
+
+		ids, err := uninstall.Addons(ctx)
+		Expect(err).To(HaveOccurred())
+		Expect(ids).To(ConsistOf("notes", "left"))
+		Expect(uninstall.DeleteAddon(ctx, "notes")).NotTo(Succeed())
+		Expect(uninstall.DeleteAddon(ctx, "left")).NotTo(Succeed())
+		_, found, err := ds.Get(ctx, studio.AnonymousPrincipal, "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(found).To(BeFalse())
+		Expect(rows(studio.AnonymousPrincipal)).To(BeEmpty())
+	})
+
 	It("treats every thing as the local owner's without accounts", func() {
 		app = &Application{applicationConfig: &config.ApplicationConfig{Context: ctx, DataPath: GinkgoT().TempDir()},
 			addonReminderAddons: addons, addonResources: names}

@@ -60,8 +60,14 @@ type Store interface {
 	DeleteUser(ctx context.Context, user string) error
 	// DeleteMarks removes the marks with these tokens.
 	DeleteMarks(ctx context.Context, tokens ...string) error
-	// Resources lists the resources that have a thing.
+	// Resources lists the resources that have a record: a thing, a setting,
+	// saved or not, or a mark.
 	Resources(ctx context.Context) ([]ResourceRef, error)
+	// ResourceSettings lists the settings of a resource, saved or not.
+	ResourceSettings(ctx context.Context, addon, resource string) ([]Setting, error)
+	// ResourceMarks lists the marks of a resource, whoever they are for,
+	// those of things that are gone too.
+	ResourceMarks(ctx context.Context, addon, resource string) ([]Mark, error)
 	// Addons lists the add-ons that have a record.
 	Addons(ctx context.Context) ([]string, error)
 }

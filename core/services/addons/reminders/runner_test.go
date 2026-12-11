@@ -33,6 +33,8 @@ type fakeHost struct {
 	everyone  bool
 	gone      map[string]bool // by resource
 	silent    map[string]bool // add-ons with no reminder source
+	goneErr   error
+	remindErr error
 }
 
 func (h *fakeHost) Access(_ context.Context, user, _, _ string) (reminders.Access, error) {
@@ -59,11 +61,11 @@ func (h *fakeHost) Send(_ context.Context, binding, text string, actions []contr
 func (h *fakeHost) EveryoneIsOwner() bool { return h.everyone }
 
 func (h *fakeHost) ResourceGone(_ context.Context, _, resource string) (bool, error) {
-	return h.gone[resource], nil
+	return h.gone[resource], h.goneErr
 }
 
 func (h *fakeHost) Reminds(_ context.Context, addon string) (bool, error) {
-	return !h.silent[addon], nil
+	return !h.silent[addon], h.remindErr
 }
 
 // world is a runner with a fixed clock, a store, an inbox and a host in memory.
@@ -753,6 +755,61 @@ var _ = Describe("records that no longer belong to anything", func() {
 		gone()
 		Expect(w.store.Addons(w.ctx)).To(BeEmpty())
 	})
+
+	// What is left when reminders are off and the things are past keeping: a
+	// setting that is not saved, and the marks of the notices.
+	leftovers := func() {
+		s := w.setting("alice", func(s *reminders.Setting) { s.Saved = false })
+		_, _, err := w.runner.Test(w.ctx, s)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(w.store.ExpireThing(w.ctx, note("a", at(11, 9, 0)).ThingID)).To(Succeed())
+		Expect(len(w.rows("alice"))).To(BeNumerically(">=", 2))
+	}
+	nothing := func() {
+		_, found, err := w.store.Setting(w.ctx, "alice", "notes", "r1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(found).To(BeFalse())
+		gone()
+	}
+
+	It("removes a setting that is off and the notices of expired things with their resource", func() {
+		leftovers()
+		w.host.gone["r1"] = true
+		w.pass(at(11, 9, 1))
+		nothing()
+	})
+
+	It("removes them too for an add-on with no reminder source", func() {
+		leftovers()
+		w.host.silent["notes"] = true
+		w.pass(at(11, 9, 1))
+		nothing()
+		Expect(w.store.Addons(w.ctx)).To(BeEmpty())
+	})
+
+	It("removes a lone setting that is off", func() {
+		w.setting("bob", func(s *reminders.Setting) { s.Resource, s.Saved, s.Dismissed = "r9", false, true })
+		w.host.gone["r9"] = true
+		w.pass(at(11, 9, 1))
+		_, found, err := w.store.Setting(w.ctx, "bob", "notes", "r9")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(found).To(BeFalse())
+	})
+
+	DescribeTable("removes nothing when the host cannot tell",
+		func(fail func(*fakeHost)) {
+			fail(w.host)
+			rows := len(w.rows("alice"))
+			w.pass(at(11, 9, 1))
+			Expect(w.store.Things(w.ctx, "notes", "r1")).To(HaveLen(1))
+			Expect(w.store.Settings(w.ctx)).To(HaveLen(1))
+			Expect(w.marks("alice")).NotTo(BeEmpty())
+			Expect(w.rows("alice")).To(HaveLen(rows))
+		},
+		// The answer beside the error would remove: only the error holds it.
+		Entry("whether the resource is gone", func(h *fakeHost) { h.gone["r1"], h.goneErr = true, errors.New("down") }),
+		Entry("whether the add-on reminds", func(h *fakeHost) { h.silent["notes"], h.remindErr = true, errors.New("down") }),
+	)
 
 	It("removes a resource with things that nobody chose to be reminded of", func() {
 		w.put(note("b", at(20, 9, 0), func(t *reminders.Thing) { t.Resource = "r2" }))

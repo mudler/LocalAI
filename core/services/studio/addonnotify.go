@@ -68,17 +68,17 @@ func (c *Connectors) AddonBindingOf(ctx context.Context, id string) (AddonBindin
 // manager's to delete, unless PostAddonMessage fails. onFail runs when a
 // queued message could not be sent in the end; it may be nil.
 func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func()) (queued bool, results []contract.MessageFileResult, err error) {
-	return c.postOwner(ctx, bindingID, text, actions, files, func(v hostmsg.Voice) string {
+	return c.postOwner(ctx, Post{Binding: bindingID, Text: text, Actions: actions, OnFail: func(err error) {
+		c.log.Warn("studio: could not send a queued add-on message", "binding", bindingID, "error", err)
+		if onFail != nil {
+			onFail()
+		}
+	}}, files, func(v hostmsg.Voice) string {
 		words := make([]string, len(actions))
 		for i, a := range actions {
 			words[i] = strings.TrimSpace(a.Label + " " + code)
 		}
 		return v.T("addon_action.hint", "words", strings.Join(words, ", "))
-	}, func(b string, err error) {
-		c.log.Warn("studio: could not send a queued add-on message", "binding", b, "error", err)
-		if onFail != nil {
-			onFail()
-		}
 	})
 }
 
@@ -86,20 +86,21 @@ func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text strin
 // On a kind without buttons the message ends with the host message hintKey,
 // which names the words to reply with, in the language of the binding.
 func (c *Connectors) PostReminder(ctx context.Context, bindingID, text string, actions []contract.MessageAction, hintKey string) error {
-	_, _, err := c.postOwner(ctx, bindingID, text, actions, nil, func(v hostmsg.Voice) string {
+	// The words of a reminder are the person's: they stay out of the logs.
+	_, _, err := c.postOwner(ctx, Post{Binding: bindingID, Text: text, Actions: actions, Private: true}, nil, func(v hostmsg.Voice) string {
 		if hintKey == "" {
 			return ""
 		}
 		return v.T(hintKey)
-	}, nil)
+	})
 	return err
 }
 
-// postOwner queues a message, and the files after it, for the notification
-// chat of a binding. hint is asked only for a message with actions.
-func (c *Connectors) postOwner(ctx context.Context, bindingID, text string, actions []contract.MessageAction, files []connectors.OutboundFile,
-	hintOf func(hostmsg.Voice) string, failed func(binding string, err error)) (queued bool, results []contract.MessageFileResult, err error) {
-	b, err := c.o.Store.GetBinding(ctx, bindingID)
+// postOwner sends p, and the files after it, to the notification chat of its
+// binding. hintOf is asked only for a message with actions.
+func (c *Connectors) postOwner(ctx context.Context, p Post, files []connectors.OutboundFile,
+	hintOf func(hostmsg.Voice) string) (queued bool, results []contract.MessageFileResult, err error) {
+	b, err := c.o.Store.GetBinding(ctx, p.Binding)
 	if err != nil || !b.Enabled || b.CredentialsOnly() {
 		return false, nil, ErrBindingOff
 	}
@@ -107,13 +108,9 @@ func (c *Connectors) postOwner(ctx context.Context, bindingID, text string, acti
 	if chat == "" {
 		return false, nil, ErrBindingOff
 	}
-	hint := ""
-	if len(actions) > 0 {
-		hint = hintOf(c.voice(ctx, b, "", chat))
-	}
-	p := Post{Binding: b.ID, Chat: chat, Text: text, Actions: actions, Hint: hint}
-	if failed != nil {
-		p.OnFail = func(err error) { failed(b.ID, err) }
+	p.Chat = chat
+	if len(p.Actions) > 0 {
+		p.Hint = hintOf(c.voice(ctx, b, "", chat))
 	}
 	after, results := c.addFiles(ctx, b, &p, files)
 	if queued, err = c.Post(ctx, p, after...); err != nil {

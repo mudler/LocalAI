@@ -305,11 +305,38 @@ func (s *GormStore) DeleteMarks(ctx context.Context, tokens ...string) error {
 
 func (s *GormStore) Resources(ctx context.Context) ([]ResourceRef, error) {
 	var out []ResourceRef
-	err := s.db.WithContext(ctx).Model(&ThingRow{}).Distinct("addon", "resource").Scan(&out).Error
-	if err != nil {
-		return nil, unavailable(err)
+	for _, m := range []any{&ThingRow{}, &SettingRow{}, &MarkRow{}} {
+		var found []ResourceRef
+		if err := s.db.WithContext(ctx).Model(m).Distinct("addon", "resource").Scan(&found).Error; err != nil {
+			return nil, unavailable(err)
+		}
+		for _, ref := range found {
+			if !slices.Contains(out, ref) {
+				out = append(out, ref)
+			}
+		}
 	}
 	return out, nil
+}
+
+func (s *GormStore) ResourceSettings(ctx context.Context, addon, resource string) ([]Setting, error) {
+	var rows []SettingRow
+	if err := s.db.WithContext(ctx).Where(whereResource, addon, resource).Find(&rows).Error; err != nil {
+		return nil, unavailable(err)
+	}
+	var out []Setting
+	for _, r := range rows {
+		out = append(out, r.Data)
+	}
+	return out, nil
+}
+
+func (s *GormStore) ResourceMarks(ctx context.Context, addon, resource string) ([]Mark, error) {
+	var rows []MarkRow
+	if err := s.db.WithContext(ctx).Where(whereResource, addon, resource).Find(&rows).Error; err != nil {
+		return nil, unavailable(err)
+	}
+	return marksOf(rows), nil
 }
 
 func (s *GormStore) Addons(ctx context.Context) ([]string, error) {
