@@ -70395,7 +70395,7 @@
     - quantized
   files:
     - filename: audio-cpp/chatterbox-q8_0.gguf
-      sha256: d586dd1aa59613cab8046176fb7ca5ba191c02a9b10ffa5b0d892ed22b470656
+      sha256: 45d71d8d248ba831014813bbbbba74c7d786dd9447c02090fe05c44344f69453
       uri: huggingface://audio-cpp/audio.cpp-gguf/Chatterbox-GGUF/chatterbox-q8_0.gguf
   overrides:
     backend: audio-cpp
