@@ -722,6 +722,9 @@ func (m *OpCache) ClearHistory() error {
 func (m *OpCache) DeleteUUID(uuid string) {
 	// Before the keys go: they carry the name and the backend flag.
 	m.recordTerminal(uuid, terminalLocal)
+	if m.galleryService != nil {
+		m.galleryService.ForgetInstallRequest(uuid)
+	}
 
 	deleted := false
 	for _, k := range m.status.Keys() {
