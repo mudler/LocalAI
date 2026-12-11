@@ -103,7 +103,9 @@ func (t *ORFunctionTool) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-// MarshalJSON keeps the order in the tools a response echoes.
+// MarshalJSON keeps the order in the tools a response echoes. The outer fields
+// repeat the ones after Parameters so that the keys of a tool stay where they
+// were.
 func (t ORFunctionTool) MarshalJSON() ([]byte, error) {
 	type plain ORFunctionTool
 	if len(t.ParameterOrder) == 0 || len(t.Parameters) == 0 {
@@ -114,9 +116,13 @@ func (t ORFunctionTool) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	return json.Marshal(struct {
-		plain
-		Parameters json.RawMessage `json:"parameters"`
-	}{plain(t), parameters})
+		Type        string           `json:"type"`
+		Name        string           `json:"name"`
+		Description string           `json:"description,omitempty"`
+		Parameters  json.RawMessage  `json:"parameters"`
+		Strict      bool             `json:"strict"`
+		Tools       []ORFunctionTool `json:"tools,omitempty"`
+	}{t.Type, t.Name, t.Description, parameters, t.Strict, t.Tools})
 }
 
 // ORReasoningParam represents reasoning configuration
