@@ -51,10 +51,13 @@ func CountSeatUsers(tx *gorm.DB) (int64, error) {
 	return n, err
 }
 
-// LockUserSeats serializes account creation. Call it first inside the
-// creation transaction, before CheckUserSeat. On PostgreSQL it takes a
+// LockUserSeats serializes account creation. Call it inside WithUserSeats,
+// first in the creation transaction, before CheckUserSeat. On PostgreSQL it takes a
 // transaction-scoped advisory lock, so the lock also holds across instances;
-// it is released at commit or rollback. On other databases WithUserSeats
+// it is released at commit or rollback. Its correctness on PostgreSQL assumes
+// the READ COMMITTED isolation level, where each statement sees the latest
+// commit, so the count after the lock includes the account that held it
+// before. On other databases WithUserSeats
 // provides the exclusion.
 func LockUserSeats(tx *gorm.DB) error {
 	if tx.Dialector.Name() != "postgres" {

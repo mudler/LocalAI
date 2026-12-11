@@ -130,7 +130,7 @@ var _ = Describe("User limit operations", func() {
 		}
 		title, text, _, _ := DescribeOperation(OpUsersLimitSet)
 		Expect(title).To(Equal("Limit the number of accounts"))
-		Expect(text).To(Equal("Set the most accounts this server allows; new sign-ups are refused above it."))
+		Expect(text).To(Equal("Set the most accounts this server allows; new sign-ups are refused above it. Existing accounts are kept."))
 		Expect(f.b.specs[OpUsersLimitSet].Scope).To(Equal("apply"))
 		Expect(f.b.specs[OpUsersLimitClear].Scope).To(Equal("apply"))
 		Expect(f.b.specs[OpUsersLimitStatus].Scope).To(Equal("read"))

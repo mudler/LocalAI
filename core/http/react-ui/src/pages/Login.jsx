@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
 import { useBranding } from '../contexts/BrandingContext'
 import { apiUrl } from '../utils/basePath'
+import { knownAuthErrorKey } from '../utils/loginerrors'
 import './login.css'
 import Icon from '../components/Icon'
 import BrandName from '../components/BrandName'
@@ -57,6 +58,8 @@ export default function Login() {
 
   const extractError = (data, fallback) => {
     if (!data) return fallback
+    const knownKey = knownAuthErrorKey(data)
+    if (knownKey) return t(knownKey)
     if (typeof data.error === 'string') return data.error
     if (data.error && typeof data.error === 'object') return data.error.message || fallback
     if (typeof data.message === 'string') return data.message

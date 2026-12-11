@@ -1345,7 +1345,9 @@ refused and there is no setup page.
 ### Account limit
 
 An add-on can set the most user accounts this server allows. New sign-ups are
-refused above it. Request the operations. They are privileged: the deployment
+refused above it. Pending and disabled accounts use places too, so on a server
+with a limit use invite-only registration, or anonymous sign-ups can fill the
+places. Request the operations. They are privileged: the deployment
 grants them, or an administrator grants them for the package. A blanket
 approval never covers them.
 
