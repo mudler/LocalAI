@@ -3,6 +3,7 @@ package studio_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 	"time"
@@ -28,10 +29,14 @@ type resourceHost struct {
 	mu      sync.Mutex
 	scoped  bool
 	all     bool // the add-on defaults an agent with no list to every resource
+	broken  bool // the tool listing fails
 	reached []string
 }
 
 func (h *resourceHost) Tools(context.Context, string) ([]studio.AddonTool, error) {
+	if h.broken {
+		return nil, errors.New("tools unavailable")
+	}
 	read := addonTool("tables", "rows-query")
 	read.Tool, read.ResourceScoped, read.ResourceDefaultAll = "rows-query", h.scoped, h.all
 	write := addonTool("tables", "rows-insert")
@@ -277,6 +282,14 @@ var _ = Describe("the resource list of a saved agent, at the chats service", fun
 			r = setupWith(true, true)
 			save(r, "ag", nil, "tables")
 			Expect(limitFor(r, "ag", "tables")).To(BeNil())
+		})
+		It("is an error, not no limit, when the manifests cannot be read", func() {
+			r := setupWith(true, true)
+			save(r, "ag", scopedList, "tables")
+			r.host.broken = true
+			l, err := r.svc.AgentLimitFor(ctx, alice, "ag", "tables")
+			Expect(err).To(HaveOccurred())
+			Expect(l).To(BeNil())
 		})
 		It("is nil for an add-on that does not opt in and for an agent that is gone", func() {
 			r := setupWith(false, false)

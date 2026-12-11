@@ -822,15 +822,14 @@ func limitOf(r resourcesets.Sets, open map[string]bool) addontools.ResourceLimit
 // per-agent resources, and among them the ones that give an agent with no list
 // every resource. A tool listing that cannot be read gives neither, so the
 // rule stays "no list means no resource".
-func (s *Service) scopedAddons(ctx context.Context, user string) (scoped, open map[string]bool) {
+func (s *Service) scopedAddons(ctx context.Context, user string) (scoped, open map[string]bool, err error) {
 	scoped, open = map[string]bool{}, map[string]bool{}
 	if s.d.AddonTools == nil {
-		return scoped, open
+		return scoped, open, nil
 	}
 	defs, err := s.d.AddonTools.Tools(ctx, principal(user))
 	if err != nil {
-		s.log.Warn("studio: add-on defaults unavailable", "error", err)
-		return scoped, open
+		return map[string]bool{}, map[string]bool{}, err
 	}
 	for _, d := range defs {
 		if d.ResourceScoped {
@@ -840,7 +839,7 @@ func (s *Service) scopedAddons(ctx context.Context, user string) (scoped, open m
 			}
 		}
 	}
-	return scoped, open
+	return scoped, open, nil
 }
 
 // AgentLimitFor is the limit that a run of the saved agent has for one add-on:
@@ -853,7 +852,11 @@ func (s *Service) AgentLimitFor(ctx context.Context, user, agentID, addonID stri
 	if s.d.Agents == nil {
 		return nil, nil
 	}
-	scoped, open := s.scopedAddons(ctx, user)
+	scoped, open, err := s.scopedAddons(ctx, user)
+	if err != nil {
+		// Not "no limit": the add-on must not take a failure to ask as leave.
+		return nil, err
+	}
 	if !scoped[addonID] {
 		return nil, nil
 	}
@@ -891,7 +894,11 @@ func (s *Service) agentResourceLayers(ctx context.Context, user, chatID string) 
 			if s.d.Agents != nil {
 				if ag, aerr := s.chatAgent(ctx, rec.Principal, rec.AgentID); aerr == nil {
 					if open == nil {
-						_, open = s.scopedAddons(ctx, user)
+						var serr error
+						if _, open, serr = s.scopedAddons(ctx, user); serr != nil {
+							// The rule stays "no list means no resource".
+							s.log.Warn("studio: add-on defaults unavailable", "error", serr)
+						}
 					}
 					layer = limitOf(ag.Resources, open)
 				} else if !errors.Is(aerr, agents.ErrNotFound) {
