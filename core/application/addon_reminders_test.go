@@ -167,6 +167,14 @@ var _ = Describe("add-on reminders on the owner", func() {
 		h := app.addonEventHost()
 		h.addons = func() eventAddons { return &fakeEventAddons{decl: &decl, sources: true} }
 		h.triggers = func() eventTriggers { return nil }
+		// A report is stamped with the time it arrives, and nothing is sent
+		// for a time before that stamp: it needs the clock of the runner.
+		wired := h.reminders
+		h.reminders = func() *reminders.Ingest {
+			in := wired()
+			in.Now = func() time.Time { return now }
+			return in
+		}
 		body, err := json.Marshal(map[string]any{"id": id, "title": title, "place": title + " place", "due": due.Format(time.RFC3339), "people": people})
 		Expect(err).NotTo(HaveOccurred())
 		out, err := h.Emit(ctx, hostops.EmitCall{AddonID: addonID, ResourceID: resource, OwnerID: "alice", CredentialID: "k",
