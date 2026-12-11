@@ -355,9 +355,11 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 					ref.RunsAtOnce = n
 				}
 			}
-			if sc, ok := h.Agents.(AgentScoper); ok {
-				// Only the limit of the calling add-on, never of another.
-				// A failure to ask is not "no limit": it is told as it is.
+			if sc, ok := h.Agents.(AgentScoper); ok && facts.FeatureLevel >= contract.AgentScopeFeatureLevel {
+				// Only the limit of the calling add-on, never of another, and
+				// only for an add-on that declares the level: an older one
+				// sees the reply as before. A failure to ask is not "no
+				// limit": it is told as it is.
 				lim, err := sc.AgentLimit(ctx, d.UserID, a.Agent, c.AddonID)
 				if err != nil {
 					return nil, err

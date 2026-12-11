@@ -4,6 +4,7 @@ package hostops
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
@@ -25,6 +26,13 @@ func (r scopingRunner) AgentLimit(_ context.Context, _, agentID, addonID string)
 	return r.limits[agentID][addonID], nil
 }
 
+// failingScoper cannot say the limit of any agent.
+type failingScoper struct{ scopingRunner }
+
+func (failingScoper) AgentLimit(context.Context, string, string, string) (*contract.AgentLimit, error) {
+	return nil, errors.New("cannot read the agent")
+}
+
 func limitOf(entries ...string) *contract.AgentLimit {
 	l := &contract.AgentLimit{Resources: []contract.AgentLimitEntry{}}
 	for i := 0; i+1 < len(entries); i += 2 {
@@ -39,9 +47,15 @@ var _ = Describe("the resource limit of a delegated agent", func() {
 		fr *fakeRunner
 	)
 	ctx := context.Background()
+	atLevel := func(level uint64) {
+		f.host.Addon = func(_ context.Context, addonID string) (AddonFacts, bool, error) {
+			return AddonFacts{Name: "Helper", FeatureLevel: level}, addonID == "notes", nil
+		}
+	}
 	BeforeEach(func() {
 		f = newDelegatedFixture()
 		fr = &fakeRunner{states: map[string]fakeState{}}
+		atLevel(contract.AgentScopeFeatureLevel)
 	})
 
 	view := func(op string) map[string]json.RawMessage {
@@ -77,6 +91,23 @@ var _ = Describe("the resource limit of a delegated agent", func() {
 		f.host.Agents = scopingRunner{fr, map[string]map[string]*contract.AgentLimit{"ag1": {"notes": limitOf()}}}
 		delegateTwoAgents()
 		Expect(string(view("g2")["ag1"])).To(ContainSubstring(`"limit":{"resources":[]}`))
+	})
+
+	It("shows no limit, and does not ask, for an add-on below level 33", func() {
+		atLevel(contract.AgentScopeFeatureLevel - 1)
+		f.host.Agents = failingScoper{scopingRunner{fr, map[string]map[string]*contract.AgentLimit{"ag1": {"notes": limitOf("r1", "write")}}}}
+		delegateTwoAgents()
+		for _, a := range view("g4") {
+			Expect(string(a)).NotTo(ContainSubstring("limit"))
+		}
+	})
+
+	It("is an error when the host cannot say the limit of an add-on of level 33", func() {
+		f.host.Agents = failingScoper{scopingRunner{fr, nil}}
+		delegateTwoAgents()
+		f.live("notes", "g5", "ann")
+		code, _ := f.call("notes", "g5", contract.DelegationGetOp, map[string]any{})
+		Expect(code).NotTo(Equal(http.StatusOK))
 	})
 
 	It("leaves the limit out when the runner cannot say it", func() {
