@@ -139,6 +139,9 @@ func EstimateMultiContext(ctx context.Context, files []FileInput, contextSizes [
 		SizeDisplay: FormatBytes(p.sizeBytes),
 		Estimates:   buildEstimates(p, contextSizes, opts),
 	}
+	if p.sizeBytes > 0 {
+		result.SizeSource = SizeFromFiles
+	}
 
 	if p.meta != nil && p.meta.MaximumContextLength > 0 {
 		result.ModelMaxContext = p.meta.MaximumContextLength

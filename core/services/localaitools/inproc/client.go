@@ -2442,7 +2442,7 @@ func (c *Client) StorageStatus(ctx context.Context) (*localaitools.StorageStatus
 	return &st, nil
 }
 
-func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun bool) (*localaitools.StoragePlan, error) {
+func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun bool, incoming int64) (*localaitools.StoragePlan, error) {
 	if c.Reclaim == nil {
 		return nil, fmt.Errorf("storage reclaim is not available")
 	}
@@ -2450,7 +2450,15 @@ func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun boo
 	if err != nil {
 		return nil, err
 	}
-	view, err := reclaim.Run(ctx, c.Reclaim, cat, dryRun)
+	var view reclaim.PlanView
+	if dryRun {
+		if incoming < 0 || incoming > reclaim.MaxIncoming {
+			return nil, fmt.Errorf("incoming_bytes is out of range")
+		}
+		view, err = reclaim.Preview(ctx, c.Reclaim, cat, reclaim.PreviewOptions{Incoming: incoming})
+	} else {
+		view, err = reclaim.Run(ctx, c.Reclaim, cat, false)
+	}
 	if err != nil {
 		return nil, err
 	}

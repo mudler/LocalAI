@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/services/distributed"
 	"github.com/mudler/LocalAI/core/services/messaging"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/pkg/xsync"
 	"github.com/mudler/xlog"
 )
@@ -132,6 +133,9 @@ type OpStatus struct {
 	// is empty for every other outcome. Readers branch on it, never on the
 	// message.
 	ErrorKey string `json:"error_key,omitempty"`
+	// StorageLimit is set when the operation failed because storage reclaim
+	// cannot make room for its download within the limits.
+	StorageLimit *reclaim.LimitFailure `json:"storage_limit,omitempty"`
 	// RolledBack is true for a failed backend upgrade (or forced install)
 	// whose new build did not start and whose previous build was put back:
 	// the backend still runs the version it ran before. On a cluster it is
@@ -174,28 +178,29 @@ type OpStatus struct {
 // the failure. opStatusWire serializes the error as its Error() string and
 // reconstructs it on read.
 type opStatusWire struct {
-	Deletion           bool           `json:"deletion"`
-	Upgrade            bool           `json:"upgrade,omitempty"`
-	FileName           string         `json:"file_name"`
-	FileIndex          int            `json:"file_index,omitempty"`
-	FileCount          int            `json:"file_count,omitempty"`
-	ErrorMessage       string         `json:"error,omitempty"`
-	ErrorKey           string         `json:"error_key,omitempty"`
-	RolledBack         bool           `json:"rolled_back,omitempty"`
-	Unconfirmed        bool           `json:"unconfirmed,omitempty"`
-	Warnings           []string       `json:"warnings,omitempty"`
-	Processed          bool           `json:"processed"`
-	Message            string         `json:"message"`
-	Progress           float64        `json:"progress"`
-	Phase              string         `json:"phase,omitempty"`
-	CurrentBytes       int64          `json:"current_bytes,omitempty"`
-	TotalBytes         int64          `json:"total_bytes,omitempty"`
-	TotalFileSize      string         `json:"file_size"`
-	DownloadedFileSize string         `json:"downloaded_size"`
-	GalleryElementName string         `json:"gallery_element_name"`
-	Cancelled          bool           `json:"cancelled"`
-	Cancellable        bool           `json:"cancellable"`
-	Nodes              []NodeProgress `json:"nodes,omitempty"`
+	Deletion           bool                  `json:"deletion"`
+	Upgrade            bool                  `json:"upgrade,omitempty"`
+	FileName           string                `json:"file_name"`
+	FileIndex          int                   `json:"file_index,omitempty"`
+	FileCount          int                   `json:"file_count,omitempty"`
+	ErrorMessage       string                `json:"error,omitempty"`
+	ErrorKey           string                `json:"error_key,omitempty"`
+	StorageLimit       *reclaim.LimitFailure `json:"storage_limit,omitempty"`
+	RolledBack         bool                  `json:"rolled_back,omitempty"`
+	Unconfirmed        bool                  `json:"unconfirmed,omitempty"`
+	Warnings           []string              `json:"warnings,omitempty"`
+	Processed          bool                  `json:"processed"`
+	Message            string                `json:"message"`
+	Progress           float64               `json:"progress"`
+	Phase              string                `json:"phase,omitempty"`
+	CurrentBytes       int64                 `json:"current_bytes,omitempty"`
+	TotalBytes         int64                 `json:"total_bytes,omitempty"`
+	TotalFileSize      string                `json:"file_size"`
+	DownloadedFileSize string                `json:"downloaded_size"`
+	GalleryElementName string                `json:"gallery_element_name"`
+	Cancelled          bool                  `json:"cancelled"`
+	Cancellable        bool                  `json:"cancellable"`
+	Nodes              []NodeProgress        `json:"nodes,omitempty"`
 }
 
 func (o OpStatus) MarshalJSON() ([]byte, error) {
@@ -219,6 +224,7 @@ func (o OpStatus) MarshalJSON() ([]byte, error) {
 		Nodes:              o.Nodes,
 	}
 	w.ErrorKey = o.ErrorKey
+	w.StorageLimit = o.StorageLimit
 	w.RolledBack = o.RolledBack
 	w.Unconfirmed = o.Unconfirmed
 	w.Warnings = o.Warnings
@@ -251,6 +257,7 @@ func (o *OpStatus) UnmarshalJSON(data []byte) error {
 	o.Cancellable = w.Cancellable
 	o.Nodes = w.Nodes
 	o.ErrorKey = w.ErrorKey
+	o.StorageLimit = w.StorageLimit
 	o.RolledBack = w.RolledBack
 	o.Unconfirmed = w.Unconfirmed
 	o.Warnings = w.Warnings

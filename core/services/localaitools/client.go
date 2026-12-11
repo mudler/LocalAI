@@ -178,7 +178,7 @@ type LocalAIClient interface {
 	StorageStatus(ctx context.Context) (*StorageStatus, error)
 	// StorageReclaim plans, and when dryRun is false runs, a reclaim of one
 	// category (models, outputs or staging).
-	StorageReclaim(ctx context.Context, category string, dryRun bool) (*StoragePlan, error)
+	StorageReclaim(ctx context.Context, category string, dryRun bool, incoming int64) (*StoragePlan, error)
 
 	// NodeStorageStatus reports the storage reclaim of one worker node.
 	NodeStorageStatus(ctx context.Context, nodeID string) (*NodeStorage, error)

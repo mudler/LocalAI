@@ -1733,9 +1733,12 @@ func (c *Client) StorageStatus(ctx context.Context) (*localaitools.StorageStatus
 	return &out, nil
 }
 
-func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun bool) (*localaitools.StoragePlan, error) {
+func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun bool, incoming int64) (*localaitools.StoragePlan, error) {
 	var out localaitools.StoragePlan
 	body := map[string]any{"category": category, "dry_run": dryRun}
+	if incoming != 0 {
+		body["incoming_bytes"] = incoming
+	}
 	if err := c.do(ctx, http.MethodPost, routeStorageReclaim, body, &out); err != nil {
 		return nil, err
 	}

@@ -14,6 +14,7 @@ func registerStorageTools(s *mcp.Server, client LocalAIClient, opts Options) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args struct {
 		Action   string `json:"action,omitempty" jsonschema:"status (default) or plan."`
 		Category string `json:"category,omitempty" jsonschema:"models, outputs or staging. Required for plan."`
+		Incoming int64  `json:"incoming_bytes,omitempty" jsonschema:"plan: also make room for a download of this size."`
 	}) (*mcp.CallToolResult, any, error) {
 		switch args.Action {
 		case "", "status":
@@ -26,7 +27,7 @@ func registerStorageTools(s *mcp.Server, client LocalAIClient, opts Options) {
 			if args.Category == "" {
 				return errorResultf("category is required for plan"), nil, nil
 			}
-			plan, err := client.StorageReclaim(ctx, args.Category, true)
+			plan, err := client.StorageReclaim(ctx, args.Category, true, args.Incoming)
 			if err != nil {
 				return errorResult(err), nil, nil
 			}
@@ -47,7 +48,7 @@ func registerStorageTools(s *mcp.Server, client LocalAIClient, opts Options) {
 		if args.Category == "" {
 			return errorResultf("category is required"), nil, nil
 		}
-		res, err := client.StorageReclaim(ctx, args.Category, false)
+		res, err := client.StorageReclaim(ctx, args.Category, false, 0)
 		if err != nil {
 			return errorResult(err), nil, nil
 		}

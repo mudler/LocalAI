@@ -186,6 +186,45 @@ var _ = Describe("The storage reclaim API", func() {
 		Expect(body["shortfall_bytes"]).To(BeEquivalentTo(50))
 	})
 
+	It("plans a dry run for incoming bytes and lists every item when asked", func() {
+		code, body := do(http.MethodPost, "/api/storage/reclaim", map[string]any{
+			"category": "models", "incoming_bytes": 40, "include_items": true,
+		})
+		Expect(code).To(Equal(http.StatusOK))
+		Expect(body["incoming_bytes"]).To(BeEquivalentTo(40))
+		Expect(body["evict"].([]any)).To(HaveLen(2))
+		items := body["items"].([]any)
+		Expect(items).To(HaveLen(3))
+		first := items[0].(map[string]any)
+		Expect(first["id"]).To(Equal("old"))
+		Expect(first["position"]).To(BeEquivalentTo(1))
+		Expect(first["due_reason"]).To(Equal("size_cap"))
+		Expect(col.deleted).To(BeEmpty())
+	})
+
+	It("names the limit when a download can never fit", func() {
+		code, body := do(http.MethodPost, "/api/storage/reclaim", map[string]any{"category": "models", "incoming_bytes": 500})
+		Expect(code).To(Equal(http.StatusOK))
+		Expect(body["sufficient"]).To(BeFalse())
+		Expect(body["limit_kind"]).To(Equal("max_size"))
+		Expect(body["limit_bytes"]).To(BeEquivalentTo(100))
+		Expect(col.deleted).To(BeEmpty())
+	})
+
+	It("refuses the dry run parameters where they make no sense, and deletes nothing", func() {
+		for _, req := range []map[string]any{
+			{"category": "models", "dry_run": false, "incoming_bytes": 1},
+			{"category": "models", "dry_run": false, "include_items": true},
+			{"category": "outputs", "include_items": true},
+			{"category": "models", "incoming_bytes": -1},
+			{"category": "models", "incoming_bytes": int64(reclaim.MaxIncoming) + 1},
+		} {
+			code, _ := do(http.MethodPost, "/api/storage/reclaim", req)
+			Expect(code).To(Equal(http.StatusBadRequest), "%v", req)
+		}
+		Expect(col.deleted).To(BeEmpty())
+	})
+
 	It("refuses to delete from a category that is not enabled", func() {
 		src.mu.Lock()
 		src.s.Enabled = false

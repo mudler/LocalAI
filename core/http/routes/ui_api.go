@@ -325,6 +325,9 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 				if status.ErrorKey != "" {
 					opData["errorKey"] = status.ErrorKey
 				}
+				if status.StorageLimit != nil {
+					opData["storageLimit"] = status.StorageLimit
+				}
 			}
 			// Expose the per-node breakdown when the Phase 4 progress sink
 			// has populated OpStatus.Nodes (distributed backend installs).
@@ -1469,6 +1472,9 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 		if status.Error != nil {
 			response["error"] = status.Error.Error()
+		}
+		if status.StorageLimit != nil {
+			response["storage_limit"] = status.StorageLimit
 		}
 
 		if status.Progress == 100 && status.Processed && status.Message == "completed" {

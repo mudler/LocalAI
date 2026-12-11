@@ -71,6 +71,8 @@ type Report struct {
 	DiskTotal int64
 	// Plan lists the evictions in order.
 	Plan Plan
+	// Items lists every item of the category, protected ones included.
+	Items []Item
 	// Protected lists the items that were skipped because they are in use.
 	Protected []Item
 	// Limit is the limit that is not met when the plan is not sufficient.
@@ -223,7 +225,7 @@ func (e *Enforcer) plan(ctx context.Context, c Collector, incoming int64, change
 	if change != nil {
 		limits = change(limits)
 	}
-	rep := Report{Category: cat, Enabled: st.Enabled, Limits: limits, Incoming: incoming, ItemCount: len(items)}
+	rep := Report{Category: cat, Enabled: st.Enabled, Limits: limits, Incoming: incoming, ItemCount: len(items), Items: items}
 	counted := map[string]struct{}{}
 	for _, it := range items {
 		rep.Used += it.Size
@@ -352,6 +354,22 @@ func (e *Enforcer) Enabled(cat Category) bool {
 	return e.src.Settings(cat).Enabled
 }
 
+// timerEvictions is what the background check deletes of a plan: all of it
+// when it meets the limits, otherwise only the items past their time to live,
+// because those do not depend on the limits.
+func timerEvictions(p Plan) []Eviction {
+	if p.Sufficient {
+		return p.Evict
+	}
+	var out []Eviction
+	for _, ev := range p.Evict {
+		if ev.Reason == ReasonTTL {
+			out = append(out, ev)
+		}
+	}
+	return out
+}
+
 // reclaimLocked plans and carries out a reclaim. With timer set, the call is
 // the background check: the items past their time to live go even when the
 // plan as a whole cannot meet a limit, because they do not depend on the
@@ -380,12 +398,7 @@ func (e *Enforcer) reclaimLocked(ctx context.Context, c Collector, incoming int6
 				"limit", rep.LimitKind, "missing_bytes", rep.Plan.Shortfall, "incoming_bytes", incoming)
 			return res, limitErr
 		}
-		evict = nil
-		for _, ev := range rep.Plan.Evict {
-			if ev.Reason == ReasonTTL {
-				evict = append(evict, ev)
-			}
-		}
+		evict = timerEvictions(rep.Plan)
 		xlog.Warn("Storage limit cannot be met, only items past their time to live are deleted", "category", rep.Category,
 			"limit", rep.LimitKind, "missing_bytes", rep.Plan.Shortfall, "ttl_items", len(evict))
 	}

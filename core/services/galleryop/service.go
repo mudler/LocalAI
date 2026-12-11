@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/services/distributed"
 	"github.com/mudler/LocalAI/core/services/messaging"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/pkg/downloader"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/system"
@@ -734,7 +735,7 @@ func (g *GalleryService) Start(c context.Context, cl *config.ModelConfigLoader, 
 	if !g.appConfig.OpaqueErrors {
 		updateError = func(id string, e error) {
 			xlog.Error("Gallery operation failed", "op_id", id, "error", e)
-			g.UpdateStatus(id, &OpStatus{Error: e, ErrorKey: string(gallery.UpgradeCodeOf(e)), RolledBack: gallery.UpgradeRolledBack(e), Processed: true, Message: "error: " + e.Error()})
+			g.UpdateStatus(id, &OpStatus{Error: e, StorageLimit: reclaim.LimitFailureOf(e), ErrorKey: string(gallery.UpgradeCodeOf(e)), RolledBack: gallery.UpgradeRolledBack(e), Processed: true, Message: "error: " + e.Error()})
 		}
 	} else {
 		updateError = func(id string, e error) {

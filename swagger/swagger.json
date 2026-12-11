@@ -24866,7 +24866,7 @@
         },
         "/api/storage/reclaim": {
             "post": {
-                "description": "Computes which items of a storage category the reclaim would delete, least recently used first, and skips the items that are in use. With dry_run true, or left out, nothing is deleted. With dry_run false the plan is carried out, but only when the category is enabled and the plan meets every limit; otherwise nothing is deleted and the answer is 409 or 507. Administrators only.",
+                "description": "Computes which items of a storage category the reclaim would delete, least recently used first, and skips the items that are in use. With dry_run true, or left out, nothing is deleted; a dry run also takes incoming_bytes, to plan for a download that has not happened, and for the models include_items, to list every model with its place in the order of deletion. With dry_run false the plan is carried out, but only when the category is enabled and the plan meets every limit; otherwise nothing is deleted and the answer is 409 or 507. Administrators only.",
                 "consumes": [
                     "application/json"
                 ],
@@ -33175,6 +33175,14 @@
                     "description": "RolledBack is true for a failed backend upgrade (or forced install)\nwhose new build did not start and whose previous build was put back:\nthe backend still runs the version it ran before. On a cluster it is\ntrue when every node that failed rolled back.",
                     "type": "boolean"
                 },
+                "storage_limit": {
+                    "description": "StorageLimit is set when the operation failed because storage reclaim\ncannot make room for its download within the limits.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/reclaim.LimitFailure"
+                        }
+                    ]
+                },
                 "total_bytes": {
                     "type": "integer"
                 },
@@ -36244,6 +36252,14 @@
                 "dry_run": {
                     "description": "DryRun computes the plan and deletes nothing. It is true when left out:\na request has to say dry_run false to delete.",
                     "type": "boolean"
+                },
+                "include_items": {
+                    "description": "IncludeItems adds to the answer the state of every item, in the order of\ndeletion. Dry runs of the models only: their number is bounded by the\ninstalled models.",
+                    "type": "boolean"
+                },
+                "incoming_bytes": {
+                    "description": "IncomingBytes is the size of a write that has not happened yet, such as\na model download. The plan makes room for it. Dry runs only.",
+                    "type": "integer"
                 }
             }
         },
@@ -36625,6 +36641,10 @@
                     "type": "integer"
                 },
                 "sizeDisplay": {
+                    "type": "string"
+                },
+                "sizeSource": {
+                    "description": "SizeSource is SizeFromFiles when SizeBytes is the sum of the sizes of\nthe files to download. It is empty when the size is a figure the gallery\ndeclares or a guess from a repository listing.",
                     "type": "string"
                 },
                 "source": {
@@ -39905,6 +39925,32 @@
                 }
             }
         },
+        "reclaim.ItemStatusView": {
+            "type": "object",
+            "properties": {
+                "due_reason": {
+                    "description": "DueReason is set when the next background check deletes the item: ttl,\nsize_cap or free_space.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_used": {
+                    "type": "string"
+                },
+                "position": {
+                    "description": "Position is the place of the item in the order of deletion, from 1. It\nis 0 for an item that is never deleted: a protected one, one that frees\nno space, or any item of a category that is off or has no limit.",
+                    "type": "integer"
+                },
+                "protected": {
+                    "description": "Protected items are in use or pinned and are never deleted.",
+                    "type": "boolean"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
         "reclaim.ItemView": {
             "type": "object",
             "properties": {
@@ -39920,6 +39966,26 @@
                     "type": "string"
                 },
                 "size_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "reclaim.LimitFailure": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "limit_kind": {
+                    "type": "string"
+                },
+                "needed": {
+                    "type": "integer"
+                },
+                "shortfall_bytes": {
                     "type": "integer"
                 }
             }
@@ -39989,6 +40055,24 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "incoming_bytes": {
+                    "description": "IncomingBytes is the size of the write the dry run made room for.",
+                    "type": "integer"
+                },
+                "items": {
+                    "description": "Items lists every item of the category, in the order of deletion. It is\npresent only when the request asked for it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.ItemStatusView"
+                    }
+                },
+                "limit_bytes": {
+                    "type": "integer"
+                },
+                "limit_kind": {
+                    "description": "LimitKind names the limit that is not met when the plan is not\nsufficient: max_size, min_free or disk_total. LimitBytes is that limit.",
+                    "type": "string"
                 },
                 "protected": {
                     "description": "Protected lists the items that are in use and were skipped. It stops\nat MaxListedItems.",

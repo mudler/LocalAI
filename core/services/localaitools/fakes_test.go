@@ -454,7 +454,7 @@ func (f *fakeClient) StorageStatus(_ context.Context) (*StorageStatus, error) {
 	return &StorageStatus{}, nil
 }
 
-func (f *fakeClient) StorageReclaim(_ context.Context, category string, dryRun bool) (*StoragePlan, error) {
+func (f *fakeClient) StorageReclaim(_ context.Context, category string, dryRun bool, _ int64) (*StoragePlan, error) {
 	f.record("StorageReclaim", []any{category, dryRun})
 	return &StoragePlan{Category: category, DryRun: dryRun}, nil
 }

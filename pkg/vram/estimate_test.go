@@ -59,6 +59,16 @@ var _ = Describe("EstimateMultiContext", func() {
 			Expect(res.SizeDisplay).To(Equal("0 B"))
 		})
 
+		It("says when the size is the sum of the files, and not a declared figure", func() {
+			res, err := EstimateModelMultiContext(ctx, ModelEstimateInput{Files: []FileInput{{URI: "http://a/model.gguf", Size: 10}}}, defaultCtx)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.SizeSource).To(Equal(SizeFromFiles))
+			res, err = EstimateModelMultiContext(ctx, ModelEstimateInput{Size: "4GB"}, defaultCtx)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.SizeBytes).To(BeNumerically(">", 0))
+			Expect(res.SizeSource).To(BeEmpty())
+		})
+
 		It("counts only weight files and ignores other extensions", func() {
 			files := []FileInput{
 				{URI: "http://a/model.gguf", Size: 1_000_000_000},

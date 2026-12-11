@@ -129,6 +129,76 @@ type PlanView struct {
 	Skipped []ItemView `json:"skipped"`
 	// Failed lists the errors of the deletes that failed.
 	Failed []string `json:"failed,omitempty"`
+	// IncomingBytes is the size of the write the dry run made room for.
+	IncomingBytes int64 `json:"incoming_bytes,omitempty"`
+	// LimitKind names the limit that is not met when the plan is not
+	// sufficient: max_size, min_free or disk_total. LimitBytes is that limit.
+	LimitKind  string `json:"limit_kind,omitempty"`
+	LimitBytes int64  `json:"limit_bytes,omitempty"`
+	// Items lists every item of the category, in the order of deletion. It is
+	// present only when the request asked for it.
+	Items []ItemStatusView `json:"items,omitempty"`
+}
+
+// ItemStatusView is what the reclaim would do with one item.
+type ItemStatusView struct {
+	ID        string    `json:"id"`
+	SizeBytes int64     `json:"size_bytes"`
+	LastUsed  time.Time `json:"last_used"`
+	// Protected items are in use or pinned and are never deleted.
+	Protected bool `json:"protected,omitempty"`
+	// Position is the place of the item in the order of deletion, from 1. It
+	// is 0 for an item that is never deleted: a protected one, one that frees
+	// no space, or any item of a category that is off or has no limit.
+	Position int `json:"position,omitempty"`
+	// DueReason is set when the next background check deletes the item: ttl,
+	// size_cap or free_space.
+	DueReason string `json:"due_reason,omitempty"`
+}
+
+// LimitFailure describes a limit that cannot be met, with the fields of the
+// storage_limit error of the API.
+type LimitFailure struct {
+	Category       string `json:"category"`
+	Needed         int64  `json:"needed"`
+	Limit          int64  `json:"limit"`
+	LimitKind      string `json:"limit_kind"`
+	ShortfallBytes int64  `json:"shortfall_bytes"`
+}
+
+// LimitFailureOf returns the facts of the *StorageLimitError in err, or nil.
+func LimitFailureOf(err error) *LimitFailure {
+	var e *StorageLimitError
+	if !errors.As(err, &e) {
+		return nil
+	}
+	return &LimitFailure{
+		Category: string(e.Category), Needed: e.Needed, Limit: e.Limit,
+		LimitKind: e.LimitKind, ShortfallBytes: e.Shortfall,
+	}
+}
+
+func itemStatuses(rep Report) []ItemStatusView {
+	due := map[string]Reason{}
+	if rep.Enabled {
+		for _, ev := range timerEvictions(rep.Plan) {
+			due[ev.Item.ID] = ev.Reason
+		}
+	}
+	out := make([]ItemStatusView, 0, len(rep.Items))
+	position := 0
+	for _, it := range policyOrder(rep.Items) {
+		v := ItemStatusView{
+			ID: itemName(it), SizeBytes: it.Size, LastUsed: it.LastUsed,
+			Protected: it.Protected, DueReason: string(due[it.ID]),
+		}
+		if rep.Enabled && rep.Limits.IsSet() && !it.Protected && it.Size > 0 {
+			position++
+			v.Position = position
+		}
+		out = append(out, v)
+	}
+	return out
 }
 
 func limitsView(l Limits) LimitsView {
@@ -181,13 +251,32 @@ func BuildStatus(ctx context.Context, r Reclaimer) StatusView {
 // that is not enabled, and ErrNoCollector for a category with no collector. A
 // dry run reports an insufficient plan in the view and returns no error.
 func Run(ctx context.Context, r Reclaimer, cat Category, dryRun bool) (PlanView, error) {
+	return run(ctx, r, cat, PreviewOptions{}, dryRun)
+}
+
+// PreviewOptions change what a dry run answers.
+type PreviewOptions struct {
+	// Incoming is the size of a write to make room for, in bytes.
+	Incoming int64
+	// Items asks for the state of every item of the category.
+	Items bool
+}
+
+// Preview is the dry run of Run for a write that has not happened yet. It
+// deletes nothing.
+func Preview(ctx context.Context, r Reclaimer, cat Category, o PreviewOptions) (PlanView, error) {
+	return run(ctx, r, cat, o, true)
+}
+
+func run(ctx context.Context, r Reclaimer, cat Category, o PreviewOptions, dryRun bool) (PlanView, error) {
 	view := PlanView{Category: string(cat), DryRun: dryRun, Evict: []ItemView{}, Protected: []ItemView{}, Deleted: []ItemView{}, Skipped: []ItemView{}}
 	var (
 		rep Report
 		err error
 	)
 	if dryRun {
-		rep, err = r.Plan(ctx, cat, 0)
+		rep, err = r.Plan(ctx, cat, o.Incoming)
+		view.IncomingBytes = o.Incoming
 		view.BytesFreed = rep.Plan.BytesFreed
 	} else {
 		var res Result
@@ -218,6 +307,12 @@ func Run(ctx context.Context, r Reclaimer, cat Category, dryRun bool) (PlanView,
 	view.EvictTotal = len(rep.Plan.Evict)
 	for _, e := range rep.Plan.Evict[:min(len(rep.Plan.Evict), MaxListedItems)] {
 		view.Evict = append(view.Evict, itemView(e.Item, e.Reason))
+	}
+	if !rep.Plan.Sufficient {
+		view.LimitKind, view.LimitBytes = rep.LimitKind, rep.Limit
+	}
+	if o.Items {
+		view.Items = itemStatuses(rep)
 	}
 	view.ProtectedTotal = len(rep.Protected)
 	for _, p := range rep.Protected[:min(len(rep.Protected), MaxListedItems)] {

@@ -55,4 +55,97 @@ var _ = Describe("the JSON view", func() {
 			Expect(ev.ID).To(HavePrefix("audio/"))
 		}
 	})
+
+	Context("the state of every model", func() {
+		var (
+			src *fakeSource
+			col *fakeCollector
+			enf *reclaim.Enforcer
+		)
+		BeforeEach(func() {
+			src = &fakeSource{interval: time.Minute, cats: map[reclaim.Category]reclaim.Settings{
+				reclaim.CategoryModels: {Enabled: true, MaxSize: "100", MinFree: "0", TTL: "0"},
+			}}
+			col = &fakeCollector{cat: reclaim.CategoryModels, items: []reclaim.Item{
+				{ID: "new", Size: 40, LastUsed: at.Add(-time.Hour)},
+				{ID: "pinned", Size: 30, LastUsed: at.Add(-72 * time.Hour), Protected: true},
+				{ID: "alias", Size: 0, LastUsed: at.Add(-96 * time.Hour)},
+				{ID: "mid", Size: 40, LastUsed: at.Add(-24 * time.Hour)},
+				{ID: "old", Size: 40, LastUsed: at.Add(-48 * time.Hour)},
+			}}
+			enf = reclaim.NewEnforcer(src, reclaim.WithClock(func() time.Time { return at }),
+				reclaim.WithDiskStat(func(string) (int64, int64, error) { return 1 << 30, 1 << 40, nil }))
+			enf.Register(col)
+		})
+
+		byID := func(v reclaim.PlanView) map[string]reclaim.ItemStatusView {
+			out := map[string]reclaim.ItemStatusView{}
+			for _, it := range v.Items {
+				out[it.ID] = it
+			}
+			return out
+		}
+
+		It("numbers the models in the order of the plan and marks the ones that are due", func() {
+			v, err := reclaim.Preview(ctx, enf, reclaim.CategoryModels, reclaim.PreviewOptions{Items: true})
+			Expect(err).ToNot(HaveOccurred())
+			items := byID(v)
+			Expect(items).To(HaveLen(5))
+			Expect(items["old"].Position).To(Equal(1))
+			Expect(items["mid"].Position).To(Equal(2))
+			Expect(items["new"].Position).To(Equal(3))
+			Expect(items["pinned"].Protected).To(BeTrue())
+			Expect(items["pinned"].Position).To(BeZero())
+			Expect(items["alias"].Position).To(BeZero(), "an item that frees nothing is never deleted")
+			Expect(items["old"].DueReason).To(Equal("size_cap"))
+			Expect(items["mid"].DueReason).To(Equal("size_cap"))
+			Expect(items["new"].DueReason).To(BeEmpty())
+			Expect([]string{v.Evict[0].ID, v.Evict[1].ID}).To(Equal([]string{"old", "mid"}))
+		})
+
+		It("gives no order and nothing due while the category is off", func() {
+			src.set(reclaim.CategoryModels, reclaim.Settings{Enabled: false, MaxSize: "100", MinFree: "0"})
+			v, err := reclaim.Preview(ctx, enf, reclaim.CategoryModels, reclaim.PreviewOptions{Items: true})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(v.Enabled).To(BeFalse())
+			for _, it := range v.Items {
+				Expect(it.Position).To(BeZero())
+				Expect(it.DueReason).To(BeEmpty())
+				Expect(it.LastUsed).ToNot(BeZero())
+			}
+		})
+
+		It("marks nothing due when the limits cannot be met, as the background check deletes nothing then", func() {
+			src.set(reclaim.CategoryModels, reclaim.Settings{Enabled: true, MaxSize: "20", MinFree: "0"})
+			v, err := reclaim.Preview(ctx, enf, reclaim.CategoryModels, reclaim.PreviewOptions{Items: true})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(v.Sufficient).To(BeFalse())
+			Expect(v.LimitKind).To(Equal("max_size"))
+			Expect(v.LimitBytes).To(Equal(int64(20)))
+			for _, it := range v.Items {
+				Expect(it.DueReason).To(BeEmpty())
+			}
+		})
+
+		It("plans for a download that has not happened and deletes nothing", func() {
+			src.set(reclaim.CategoryModels, reclaim.Settings{Enabled: true, MaxSize: "200", MinFree: "0"})
+			v, err := reclaim.Preview(ctx, enf, reclaim.CategoryModels, reclaim.PreviewOptions{Incoming: 60})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(v.IncomingBytes).To(Equal(int64(60)))
+			Expect(v.Evict).To(HaveLen(1))
+			Expect(v.Evict[0].ID).To(Equal("old"))
+			Expect(v.Items).To(BeNil())
+			Expect(col.deletedIDs()).To(BeEmpty())
+		})
+	})
+
+	It("reads the facts of a storage limit error through the wrapping of an install", func() {
+		wrapped := fmt.Errorf("not enough storage: %w", &reclaim.StorageLimitError{
+			Category: reclaim.CategoryModels, Needed: 5, LimitKind: "max_size", Limit: 3, Shortfall: 2,
+		})
+		Expect(reclaim.LimitFailureOf(wrapped)).To(Equal(&reclaim.LimitFailure{
+			Category: "models", Needed: 5, LimitKind: "max_size", Limit: 3, ShortfallBytes: 2,
+		}))
+		Expect(reclaim.LimitFailureOf(fmt.Errorf("network"))).To(BeNil())
+	})
 })

@@ -1459,12 +1459,12 @@ var _ = Describe("Storage reclaim", func() {
 		Expect(st.Categories).To(HaveLen(1))
 		Expect(st.Categories[0].UsedBytes).To(Equal(int64(7)))
 
-		plan, err := c.StorageReclaim(context.Background(), "models", true)
+		plan, err := c.StorageReclaim(context.Background(), "models", true, 0)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(plan.Evict).To(HaveLen(1))
 		Expect(body).To(Equal(map[string]any{"category": "models", "dry_run": true}))
 
-		_, err = c.StorageReclaim(context.Background(), "models", false)
+		_, err = c.StorageReclaim(context.Background(), "models", false, 0)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(body["dry_run"]).To(BeFalse())
 		Expect(seen).To(Equal([]string{"GET /api/storage", "POST /api/storage/reclaim", "POST /api/storage/reclaim"}))
@@ -1476,7 +1476,7 @@ var _ = Describe("Storage reclaim", func() {
 			_, _ = w.Write([]byte(`{"error":{"type":"storage_limit","category":"models","needed":0,"limit":100}}`))
 		}))
 		DeferCleanup(srv.Close)
-		_, err := New(srv.URL, "").StorageReclaim(context.Background(), "models", false)
+		_, err := New(srv.URL, "").StorageReclaim(context.Background(), "models", false, 0)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("storage_limit"))
 	})

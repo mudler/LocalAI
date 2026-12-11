@@ -456,7 +456,7 @@ var _ = Describe("Storage reclaim", func() {
 		c := &Client{}
 		_, err := c.StorageStatus(context.Background())
 		Expect(err).To(HaveOccurred())
-		_, err = c.StorageReclaim(context.Background(), "models", true)
+		_, err = c.StorageReclaim(context.Background(), "models", true, 0)
 		Expect(err).To(HaveOccurred())
 	})
 
@@ -468,15 +468,15 @@ var _ = Describe("Storage reclaim", func() {
 		Expect(st.Categories).To(HaveLen(3))
 		Expect(st.Categories[0].UsedBytes).To(Equal(int64(10)))
 
-		plan, err := c.StorageReclaim(context.Background(), "models", true)
+		plan, err := c.StorageReclaim(context.Background(), "models", true, 0)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(plan.DryRun).To(BeTrue())
-		plan, err = c.StorageReclaim(context.Background(), "models", false)
+		plan, err = c.StorageReclaim(context.Background(), "models", false, 0)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(plan.DryRun).To(BeFalse())
 		Expect(src.dry).To(Equal([]bool{true, true, false}))
 
-		_, err = c.StorageReclaim(context.Background(), "cache", true)
+		_, err = c.StorageReclaim(context.Background(), "cache", true, 0)
 		Expect(err).To(HaveOccurred())
 	})
 })

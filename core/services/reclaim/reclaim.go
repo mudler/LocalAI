@@ -239,6 +239,20 @@ func subSat(a, b int64) int64 {
 // ErrZeroLastUsed is returned for an item with no LastUsed time.
 var ErrZeroLastUsed = errors.New("item has no last-used time")
 
+// policyOrder returns the items in the order the policy deletes them: oldest
+// first, the ID breaks ties. The plan and the listing of the items both use
+// it, so the order a user reads is the order of the deletes.
+func policyOrder(items []Item) []Item {
+	order := slices.Clone(items)
+	slices.SortFunc(order, func(a, b Item) int {
+		if c := a.LastUsed.Compare(b.LastUsed); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return order
+}
+
 // BuildPlan computes which items to delete. It does no I/O.
 func BuildPlan(in Input) (Plan, error) {
 	if _, err := ParsePolicy(string(in.Policy)); err != nil {
@@ -282,17 +296,8 @@ func BuildPlan(in Input) (Plan, error) {
 		used = sum
 	}
 
-	// Policy order: oldest first, the ID breaks ties.
-	order := slices.Clone(in.Items)
-	slices.SortFunc(order, func(a, b Item) int {
-		if c := a.LastUsed.Compare(b.LastUsed); c != 0 {
-			return c
-		}
-		return strings.Compare(a.ID, b.ID)
-	})
-
 	var rest []Item
-	for _, it := range order {
+	for _, it := range policyOrder(in.Items) {
 		// An item of size 0 frees nothing, so deleting it only loses data.
 		if it.Protected || it.Size == 0 {
 			continue

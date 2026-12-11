@@ -19,6 +19,13 @@ type StorageReclaimRequest struct {
 	// DryRun computes the plan and deletes nothing. It is true when left out:
 	// a request has to say dry_run false to delete.
 	DryRun *bool `json:"dry_run,omitempty"`
+	// IncomingBytes is the size of a write that has not happened yet, such as
+	// a model download. The plan makes room for it. Dry runs only.
+	IncomingBytes int64 `json:"incoming_bytes,omitempty"`
+	// IncludeItems adds to the answer the state of every item, in the order of
+	// deletion. Dry runs of the models only: their number is bounded by the
+	// installed models.
+	IncludeItems bool `json:"include_items,omitempty"`
 }
 
 // StorageLimitError is the body of the answer with status 507.
@@ -62,7 +69,7 @@ func StorageStatusEndpoint(r reclaim.Reclaimer) echo.HandlerFunc {
 
 // StorageReclaimEndpoint computes, and when asked executes, a reclaim plan.
 // @Summary Plan or run a storage reclaim
-// @Description Computes which items of a storage category the reclaim would delete, least recently used first, and skips the items that are in use. With dry_run true, or left out, nothing is deleted. With dry_run false the plan is carried out, but only when the category is enabled and the plan meets every limit; otherwise nothing is deleted and the answer is 409 or 507. Administrators only.
+// @Description Computes which items of a storage category the reclaim would delete, least recently used first, and skips the items that are in use. With dry_run true, or left out, nothing is deleted; a dry run also takes incoming_bytes, to plan for a download that has not happened, and for the models include_items, to list every model with its place in the order of deletion. With dry_run false the plan is carried out, but only when the category is enabled and the plan meets every limit; otherwise nothing is deleted and the answer is 409 or 507. Administrators only.
 // @Tags storage
 // @Accept json
 // @Produce json
@@ -83,7 +90,22 @@ func StorageReclaimEndpoint(r reclaim.Reclaimer) echo.HandlerFunc {
 		if err != nil {
 			return storageError(c, http.StatusBadRequest, "invalid_request", err.Error())
 		}
-		view, err := reclaim.Run(c.Request().Context(), r, cat, req.DryRun == nil || *req.DryRun)
+		dryRun := req.DryRun == nil || *req.DryRun
+		switch {
+		case req.IncomingBytes < 0 || req.IncomingBytes > reclaim.MaxIncoming:
+			return storageError(c, http.StatusBadRequest, "invalid_request", "incoming_bytes is out of range")
+		case !dryRun && (req.IncomingBytes > 0 || req.IncludeItems):
+			// A real run for a write that may never happen would delete for nothing.
+			return storageError(c, http.StatusBadRequest, "invalid_request", "incoming_bytes and include_items are for dry runs")
+		case req.IncludeItems && cat != reclaim.CategoryModels:
+			return storageError(c, http.StatusBadRequest, "invalid_request", "include_items is for the models category")
+		}
+		var view reclaim.PlanView
+		if dryRun {
+			view, err = reclaim.Preview(c.Request().Context(), r, cat, reclaim.PreviewOptions{Incoming: req.IncomingBytes, Items: req.IncludeItems})
+		} else {
+			view, err = reclaim.Run(c.Request().Context(), r, cat, false)
+		}
 		var limitErr *reclaim.StorageLimitError
 		switch {
 		case errors.As(err, &limitErr):
