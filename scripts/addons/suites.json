@@ -1106,7 +1106,12 @@
           "a key that is a step",
           "missing",
           "braces that are no path stay",
-          "a value is not expanded again"
+          "a value is not expanded again",
+          "accepts up to four widgets of a UI that has no page",
+          "refuses a widget that breaks a rule",
+          "needs featureLevel 31, and a level 30 host refuses it",
+          "reads the exact keys of a widget and keeps them through a round trip",
+          "accepts the example widgets of the UI fixture add-on"
         ]
       },
       {
@@ -5356,7 +5361,9 @@
           "when the UI does not hold the page",
           "is not available when the holder is not listed",
           "offers several delegated agents only to an add-on that declares their feature level",
-          "marks an add-on whose event names the people to remind"
+          "marks an add-on whose event names the people to remind",
+          "carries the declaration with every language of its text",
+          "offers no widget of an add-on that is turned off"
         ]
       },
       {
