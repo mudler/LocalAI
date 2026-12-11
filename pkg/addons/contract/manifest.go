@@ -186,7 +186,8 @@ func (r VersionRange) isHostAPI() bool {
 // of connector.notify and conversation.post with DelegationView.MessageFiles.
 // Not a manifest field, see FileHandoffFeatureLevel.
 // Level 30: capabilities.events[].recipients, detail and overdue (reminder
-// sources), see RemindersFeatureLevel.
+// sources) and the {dot.path} placeholders of a link, see
+// RemindersFeatureLevel.
 const HostFeatureLevel uint64 = 30
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
@@ -232,7 +233,7 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
-	if slices.ContainsFunc(m.Capabilities.Events, EventDeclaration.usesReminders) {
+	if slices.ContainsFunc(m.Capabilities.Events, func(d EventDeclaration) bool { return d.usesReminders() || d.usesLinkPaths() }) {
 		return RemindersFeatureLevel
 	}
 	if m.Capabilities.Delegation != nil {

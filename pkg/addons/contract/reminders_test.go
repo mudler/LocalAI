@@ -63,6 +63,22 @@ var _ = Describe("Reminder sources", func() {
 		}
 	})
 
+	It("needs level 30 for a link placeholder other than {key}", func() {
+		linked := func(link string) string { return event("updated", `,"link":"`+link+`"`) }
+		for _, link := range []string{"notes/{note.id}", "notes?id={key}&at={note.due}"} {
+			_, err := ParseManifest(manifest(28, linked(link), resources))
+			Expect(err).To(MatchError(ContainSubstring("featureLevel 30")), link)
+			m, err := ParseManifest(manifest(30, linked(link), resources))
+			Expect(err).NotTo(HaveOccurred(), link)
+			Expect(m.usedFeatureLevel()).To(Equal(RemindersFeatureLevel))
+		}
+		// {key} is as old as events, and braces that are no path stay text.
+		for _, link := range []string{"notes?id={key}", "notes/{}"} {
+			_, err := ParseManifest(manifest(28, linked(link), resources))
+			Expect(err).NotTo(HaveOccurred(), link)
+		}
+	})
+
 	It("allows notifyPurposes without connector.notify when there is a reminder source", func() {
 		_, err := ParseManifest(manifest(30, source, resources+purposes))
 		Expect(err).NotTo(HaveOccurred())

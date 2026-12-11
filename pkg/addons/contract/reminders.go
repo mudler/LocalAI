@@ -50,6 +50,15 @@ func (d EventDeclaration) usesReminders() bool {
 	return d.Recipients != "" || d.Detail != "" || d.Overdue
 }
 
+// usesLinkPaths reports whether the link has a placeholder other than {key},
+// which an older host would leave in the route as it is.
+func (d EventDeclaration) usesLinkPaths() bool {
+	return slices.ContainsFunc(linkPlaceholder.FindAllString(d.Link, -1), func(m string) bool {
+		name := m[1 : len(m)-1]
+		return name != "key" && ValidEventPath(name)
+	})
+}
+
 // HasReminderSources reports whether an event names the people to remind.
 func (c Capabilities) HasReminderSources() bool {
 	return slices.ContainsFunc(c.Events, func(d EventDeclaration) bool { return d.Recipients != "" })
