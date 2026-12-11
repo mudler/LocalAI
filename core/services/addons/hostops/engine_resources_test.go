@@ -94,22 +94,22 @@ var _ = Describe("Resource registration operations", func() {
 	}
 
 	It("gives one ID to one key, and says whether it was created", func() {
-		a, code := register("r1", "ann", "board-1")
+		a, code := register("r1", "ann", "notebook-1")
 		Expect(code).To(Equal(http.StatusOK))
 		Expect(a.Created).To(BeTrue())
 		Expect(a.ResourceID).To(MatchRegexp(`^r[0-9a-f]{31}$`))
-		b, _ := register("r2", "ann", "board-1")
+		b, _ := register("r2", "ann", "notebook-1")
 		Expect(b.ResourceID).To(Equal(a.ResourceID))
 		Expect(b.Created).To(BeFalse())
-		c, _ := register("r3", "ann", "board-2")
+		c, _ := register("r3", "ann", "notebook-2")
 		Expect(c.ResourceID).NotTo(Equal(a.ResourceID))
 		Expect(c.Created).To(BeTrue())
 		Expect(reg.records).To(HaveLen(2))
 	})
 
 	It("gives each person their own resource for the same key", func() {
-		a, _ := register("r1", "ann", "board-1")
-		b, _ := register("r2", "bob", "board-1")
+		a, _ := register("r1", "ann", "notebook-1")
+		b, _ := register("r2", "bob", "notebook-1")
 		Expect(a.ResourceID).NotTo(Equal(b.ResourceID))
 		Expect(reg.records[a.ResourceID].owner).To(Equal("ann"))
 		Expect(reg.records[b.ResourceID].owner).To(Equal("bob"))
@@ -141,7 +141,7 @@ var _ = Describe("Resource registration operations", func() {
 	})
 
 	It("releases a resource of the person, and a second release finds none", func() {
-		a, _ := register("r1", "ann", "board-1")
+		a, _ := register("r1", "ann", "notebook-1")
 		ok, code := release("r2", "ann", a.ResourceID)
 		Expect(code).To(Equal(http.StatusOK))
 		Expect(ok).To(BeTrue())
@@ -152,7 +152,7 @@ var _ = Describe("Resource registration operations", func() {
 	})
 
 	It("does not release the resource of another person, and does not say it exists", func() {
-		a, _ := register("r1", "ann", "board-1")
+		a, _ := register("r1", "ann", "notebook-1")
 		ok, code := release("r2", "bob", a.ResourceID)
 		Expect(code).To(Equal(http.StatusOK))
 		Expect(ok).To(BeFalse())
@@ -168,7 +168,7 @@ var _ = Describe("Resource registration operations", func() {
 	})
 
 	It("records the request and how it ended", func() {
-		a, _ := register("r1", "ann", "board-1")
+		a, _ := register("r1", "ann", "notebook-1")
 		Expect(audited).To(Equal([]string{
 			"resources.register " + addon + " [" + a.ResourceID + "] requested",
 			"resources.register " + addon + " [" + a.ResourceID + "] done",
@@ -181,7 +181,7 @@ var _ = Describe("Resource registration operations", func() {
 
 	It("changes nothing that cannot be recorded", func() {
 		audErr = errors.New("disk full")
-		_, code := register("r1", "ann", "board-1")
+		_, code := register("r1", "ann", "notebook-1")
 		Expect(code).NotTo(Equal(http.StatusOK))
 		Expect(reg.records).To(BeEmpty())
 	})
