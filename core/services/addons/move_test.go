@@ -385,6 +385,23 @@ var _ = Describe("moving the data of an uploaded add-on to a library", func() {
 		r.expectUntouched(2)
 	})
 
+	It("never moves past a file that was allowed once with an unverified publisher", func() {
+		r := newMoveRig(false, nil)
+		r.upload("install", "1.0.0", []byte("unsigned"))
+		r.seed()
+		r.publish("1.1.0", 2, "signed", true)
+		// An earlier generation, as an upload over a one-file approval leaves it.
+		st := r.m.journal.Addons["sample"]
+		manual := st.Generations[0]
+		manual.Number = 0
+		manual.Receipt.Verification, manual.Receipt.ManualApproval = packages.ManualVerification, &packages.ManualApproval{}
+		st.Generations = append([]Generation{manual}, st.Generations...)
+		r.m.journal.Addons["sample"] = st
+		_, e := r.command("1.1.0")
+		refusedWith(e, CauseMovePublisher)
+		r.expectUntouched(1)
+	})
+
 	It("is a decision of an administrator, never of the owner, a queue or an update", func() {
 		r := newMoveRig(false, nil)
 		r.upload("install", "1.0.0", []byte("unsigned"))

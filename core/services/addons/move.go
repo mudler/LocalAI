@@ -145,9 +145,11 @@ func (m *Manager) checkMove(id, from string, next packages.PackageReceipt) *Fail
 	}
 	// An upload can replace a signed package that has no data files yet, while
 	// the choices people made for it stay. So an upload in between must not
-	// launder a move from one publisher to another.
+	// launder a move from one publisher to another. A file that was allowed
+	// once with an unverified publisher was signed by someone nobody can
+	// compare with, so it never matches.
 	for _, g := range st.Generations {
-		if g.Receipt.Signed() && !samePublisher(g.Receipt, next) {
+		if (g.Receipt.Signed() || g.Receipt.Verification == packages.ManualVerification) && !samePublisher(g.Receipt, next) {
 			return &FailureCause{Code: CauseMovePublisher}
 		}
 	}
