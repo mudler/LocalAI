@@ -1112,7 +1112,15 @@
           "needs featureLevel 31, and a level 30 host refuses it",
           "reads the exact keys of a widget and keeps them through a round trip",
           "accepts the example widgets of the UI fixture add-on",
-          "is level 32, and the host has it"
+          "is level 33 and the host has it",
+          "accepts agentDefault all with agentScoped and counts it as level 33",
+          "is refused by a host of level 31",
+          "refuses agentDefault without agentScoped and other values",
+          "validates an agent limit",
+          "refuses an envelope with a bad limit",
+          "allows by mode, and a nil limit allows everything",
+          "carries the limit in a context",
+          "refuses a notify resourceId that is not an id"
         ]
       },
       {
@@ -2407,7 +2415,12 @@
           "gives each attempt an operation of the host, where what the add-on reports is one hop further",
           "records the chain of reactions of an ordinary call",
           "sends the key of the call to an add-on of feature level 21, and to no older one",
-          "replaces a key that the caller put in the request"
+          "replaces a key that the caller put in the request",
+          "sends the limit to an add-on of level 33 on a read and a preview",
+          "sends no field to an add-on of level 31",
+          "sends nothing without a limit, and nothing on the apply that follows a confirmation",
+          "drops a limit that a caller put in the request",
+          "refuses to send an invalid limit"
         ]
       },
       {
@@ -2876,7 +2889,9 @@
           "is unavailable where no process can send",
           "shows where the data comes from and binds the install to it and to the reviewed library",
           "refuses a move without the person's confirmation, tab, matching preview or previous package",
-          "is refused while the host access is locked"
+          "is refused while the host access is locked",
+          "restores the limit of the frontend's call in the owner call, and none when there was none",
+          "drops a limit that a caller sent"
         ]
       },
       {
@@ -3776,7 +3791,9 @@
       "is unavailable when the access cannot be read",
       "noted",
       "the note fails and the write stays made",
-      "does not note a held plain write in a chat when a chat turn confirms it"
+      "does not note a held plain write in a chat when a chat turn confirms it",
+      "is listed for its owner, repeats as one record, and is gone after a release and can be registered again",
+      "is refused with a quota error when the person has the most records"
     ],
     "report": ".cache/addons/logs/policy.json"
   },
@@ -4150,7 +4167,9 @@
           "is unavailable when the access cannot be read",
           "does not note a held plain write in a chat when a chat turn confirms it",
           "noted",
-          "the note fails and the write stays made"
+          "the note fails and the write stays made",
+          "is listed for its owner, repeats as one record, and is gone after a release and can be registered again",
+          "is refused with a quota error when the person has the most records"
         ]
       },
       {
@@ -4961,7 +4980,9 @@
           "is unavailable where no process can send",
           "shows where the data comes from and binds the install to it and to the reviewed library",
           "refuses a move without the person's confirmation, tab, matching preview or previous package",
-          "is refused while the host access is locked"
+          "is refused while the host access is locked",
+          "drops a limit that a caller sent",
+          "restores the limit of the frontend's call in the owner call, and none when there was none"
         ]
       },
       {
@@ -5872,7 +5893,12 @@
           "gives each attempt an operation of the host, where what the add-on reports is one hop further",
           "records the chain of reactions of an ordinary call",
           "sends the key of the call to an add-on of feature level 21, and to no older one",
-          "replaces a key that the caller put in the request"
+          "replaces a key that the caller put in the request",
+          "sends the limit to an add-on of level 33 on a read and a preview",
+          "sends no field to an add-on of level 31",
+          "sends nothing without a limit, and nothing on the apply that follows a confirmation",
+          "drops a limit that a caller put in the request",
+          "refuses to send an invalid limit"
         ]
       },
       {
@@ -8735,7 +8761,58 @@
       "takes the resource of the live call, and only from there",
       "takes no resource from an action, whose key stands for its chat",
       "answers what became of the reminder",
-      "is not used by any delegated operation and is not shown to the add-on"
+      "is not used by any delegated operation and is not shown to the add-on",
+      "shows the limit of the calling add-on only, and nothing for an agent with none",
+      "shows a limit to nothing as an empty list",
+      "leaves the limit out when the runner cannot say it",
+      "nothing",
+      "an unknown field",
+      "an unknown field",
+      "records the refusal of a package with no identity",
+      "changes nothing for the candidate of an upgrade",
+      "changes nothing that cannot be recorded",
+      "changes nothing that cannot be recorded",
+      "no right any more",
+      "a failed write",
+      "reaches only the connection whose agent lists the resource",
+      "picks a connection that is not the first when no purpose is given",
+      "falls back to the choice without a resource when no agent lists it",
+      "behaves as before without a resource",
+      "reaches every connection whose agent lists the resource",
+      "skips a connection that is turned off and falls back when it was the only one listing",
+      "counts the copies that were sent against the hourly limit",
+      "refuses text that is not a resource ID",
+      "ignores the resource when the runner cannot say what an agent may use",
+      "does not count an agent with no limit, or the limit of another add-on, as listing",
+      "empty",
+      "is a privileged System operation of the host",
+      "too long",
+      "sets the limit for the package that calls and records it",
+      "accepts the bounds",
+      "zero",
+      "negative",
+      "too large",
+      "a string",
+      "a fraction",
+      "clears the limit of the add-on only",
+      "answers the own value in status, and 0 when there is none",
+      "denies an add-on that holds no grant",
+      "answers unavailable where nothing keeps the limit",
+      "gives one ID to one key, and says whether it was created",
+      "gives each person their own resource for the same key",
+      "is refused without a live request of a person",
+      "missing",
+      "a control character",
+      "accepts a key of the longest size",
+      "releases a resource of the person, and a second release finds none",
+      "does not release the resource of another person, and does not say it exists",
+      "answers false for an ID it does not know and refuses text that is not an ID",
+      "records the request and how it ended",
+      "shows a full quota as a refusal the add-on can read",
+      "is denied to an add-on that did not ask for the operation",
+      "is unavailable without a registry",
+      "derives the ID from the person, the add-on and the key alone",
+      "is among the operations the host knows and describes"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },

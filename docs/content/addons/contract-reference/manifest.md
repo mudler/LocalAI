@@ -78,7 +78,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 32. Level 23 adds `librarySources` for signed-file installation. Level 29 adds no manifest field: it is [`workspace.export.chat`]({{% relref "/addons/contract-reference/host-operations#export-a-file-of-the-calling-chat-feature-level-29" %}}) and the [files of a message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}}) (`delegation.get` returns `chatExport` and `messageFiles`).
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 33. Level 23 adds `librarySources` for signed-file installation. Level 29 adds no manifest field: it is [`workspace.export.chat`]({{% relref "/addons/contract-reference/host-operations#export-a-file-of-the-calling-chat-feature-level-29" %}}) and the [files of a message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}}) (`delegation.get` returns `chatExport` and `messageFiles`).
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -151,6 +151,11 @@ level**: one integer that counts the additive manifest features it understands.
 - Level 32 adds no manifest field. An add-on that declares it can use the account limit
   operations `users.limit.set`, `users.limit.clear` and `users.limit.status`, and an older
   host refuses to install it.
+- Level 33 adds `capabilities.resources.agentDefault` (the value `all`), the `agentLimit`
+  field of the request envelope, the host operations `resources.register` and
+  `resources.release`, `limit` on each agent of `delegation.get` and `resourceId` on
+  `connector.notify`. See
+  [Resources of an agent]({{% relref "/addons/contract-reference/owner-forwarding#resources-of-an-agent-feature-level-33" %}}).
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with

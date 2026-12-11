@@ -239,7 +239,7 @@ let them do that for the person who chose to allow it. Their scope is
 
 | Operation | Risk word | Does |
 |---|---|---|
-| `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, the model, the delegated agents (`agents`: `{id, name, tools}` of each, see [below](#delegated-agent-tools)) and, as before, `agent`: the first one by name with the number of tools allowed. Needs a live request. |
+| `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, the model, the delegated agents (`agents`: `{id, name, tools}` of each, see [below](#delegated-agent-tools); at feature level 33 each also has `limit`, the resources of this add-on that the agent may use, in the shape of `agentLimit`, and no `limit` when the agent has none) and, as before, `agent`: the first one by name with the number of tools allowed. Needs a live request. |
 | `connector.notify` | network | sends a message, with up to four actions, to the notification chat of the delegated connection, or with a `purpose` to every connection the person chose for it ([below](#agent-setup-roles-and-purposes-feature-level-27)) |
 | `connector.actions` | read | returns the answers to the actions of the add-on's messages until the add-on acknowledges them |
 | `model.chat` | runs jobs | runs one chat completion with the delegated model, as the person, with tools and structured output |
@@ -248,6 +248,8 @@ let them do that for the person who chose to allow it. Their scope is
 | `tool.call` | read | runs one tool the person ticked that only reads, with no model ([below](#toolcall-feature-level-25)) |
 | `conversation.get` | read | returns an opaque handle of the conversation of the tool call in progress ([below](#post-into-a-conversation-feature-level-25)) |
 | `conversation.post` | network | posts a message, with up to four actions, into a conversation of such a handle |
+| `resources.register` | read | makes the host know a resource the add-on keeps itself, for the person of the live request ([below](#register-a-resource-feature-level-33)) |
+| `resources.release` | read | removes the record of a resource the person registered ([below](#register-a-resource-feature-level-33)) |
 | `inbox.post` | changes data | adds, updates or withdraws a notification in the person's LocalAI inbox ([below](#notify-the-person-feature-level-26)) |
 
 **The delegation.** The authority of a call is a record that the person makes
@@ -292,7 +294,11 @@ person uses it, and stores for later.
 **`connector.notify`** takes `text` (1 to 4000 characters, line breaks and
 tabs allowed, no other control character), `actions` (at most 4, each
 `{id, label}`: `id` of 1 to 32 letters, digits, `.`, `_` or `-`, labels that
-differ as reply words) and `expiresInSeconds` (60 to 604800, default 86400). It
+differ as reply words), `expiresInSeconds` (60 to 604800, default 86400) and,
+at feature level 33, `resourceId`. With a `resourceId` the message goes to the
+ready connections whose agent lists that resource of the add-on, when there is
+one, and otherwise as without it: a message is never lost and no connection is
+added. An agent with no limit does not count as listing a resource. It
 answers `{delegation, notification, queued, buttons}`. It also takes
 [`files`](#send-files-with-a-message-feature-level-29). `queued` is true when the
 connection was at its limit and the message waits. `buttons` says whether the
@@ -693,6 +699,34 @@ as the connector kind takes them.
 - **Detect:** `delegation.get` returns `messageFiles: true`. An older host
   refuses a request that has `files`, so name the files in `text` there. In Go,
   use `DelegationView.SupportsMessageFiles`.
+
+#### Register a resource (feature level 33)
+
+An add-on that keeps its own things, such as notes in a notebook, makes the host know them
+with `resources.register`. The person can then give them to a saved agent, and they show in
+the choice of the agent form, like a resource made through the add-on's create tool. The add-on
+needs `resources.register` (and `resources.release` to remove) under `hostOperations`, and
+`capabilities.resources.agentScoped`.
+
+| Operation | Arguments | Answer |
+|---|---|---|
+| `resources.register` | `key`: 1 to 128 printable characters, the add-on's own stable name for the thing | `{resourceId, created}` |
+| `resources.release` | `resourceId`: an ID this operation gave | `{released}` |
+
+- It acts for the person of the live request, as the owner of the resource, and needs
+  that request. A call with no person is `bad_request`. It is a read-scope operation, so a
+  list or a page request can register what the person already has the first time they open it.
+- The host derives `resourceId` from the add-on, the person and the `key`. A repeat with the
+  same key gives the same ID with `created` false. One person's key never names another
+  person's resource.
+- `resources.release` removes the record of a resource the person owns. `released` is false
+  when the person owns no such resource of this add-on. It does not say whether another
+  person has it. A release never deletes the add-on's own data.
+- A person has at most 256 resources per add-on and 8 deletions pending; the host as a whole
+  keeps at most 4096. Past a limit, the call is refused with a plain reason.
+- Both operations are audited as changes. Distributed mode needs nothing extra: the call
+  runs on the owner of the add-on.
+- **Go SDK:** `hostclient.RegisterResource` and `hostclient.ReleaseResource`.
 
 #### Notify the person (feature level 26)
 

@@ -401,6 +401,10 @@ own record of the grants.
 - `agentScoped: true` (feature level 2) lets a saved agent name the resources it may
   use. It needs a `list`, because the host builds the choices from it. See
   [Resource listing for agents]({{% relref "/addons/contract-reference/owner-forwarding#resource-listing-for-agents" %}}).
+- `agentDefault: "all"` (feature level 33) says that a saved agent that lists no
+  resource may use every resource of the add-on. Without it, no list means no
+  resource. It needs `agentScoped`. See
+  [Resources of an agent]({{% relref "/addons/contract-reference/owner-forwarding#resources-of-an-agent-feature-level-33" %}}).
 - The manifest `api` range must reach 2. A manifest that declares a listing with
   `api.max` 1 is refused.
 - The tool is a read tool that takes exactly `{}`. The result lists at most 100

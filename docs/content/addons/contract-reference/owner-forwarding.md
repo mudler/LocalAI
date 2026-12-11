@@ -201,6 +201,51 @@ per-agent resources:
   [Resources of an agent]({{% relref "/features/chats-and-agents/chats-agents" %}}#resources-of-an-agent).
 - A tool that writes in such an add-on needs `tools.write` in a messaging chat.
 
+### Resources of an agent (feature level 33)
+
+An add-on that declares `featureLevel` 33 learns the limit of the agent that makes a call,
+and can make the host know the resources that it keeps itself.
+
+**Default for an agent with no list.** `capabilities.resources.agentDefault` is `all` or
+absent. With `all`, a saved agent that lists no resource of the add-on may use every
+resource the person may use, at the write mode. A list still limits the agent, and an entry
+at `read` still refuses a change. A sub-agent passes the limits of all its parents. An
+empty list in the saved agent means the default, so the form cannot make an agent that
+reaches nothing; an agent that must reach nothing leaves the add-on off.
+
+```json
+{"featureLevel": 33, "capabilities": {"resources": {
+  "noun": "note", "nounPlural": "notes", "agentScoped": true, "agentDefault": "all",
+  "list": {"tool": "notes-list", "items": "notes"}}}}
+```
+
+**The limit in the request.** The request envelope of a read, an action and a preview carries
+`agentLimit` when the call runs for a saved agent that the host limits for this add-on:
+
+```json
+{"agentLimit": {"resources": [{"resourceId": "r1", "mode": "write"}, {"resourceId": "r2", "mode": "read"}]}}
+```
+
+- The field is absent when nothing limits the call: the agent has no limit for the add-on,
+  the add-on defaults to all and the agent lists none, or the call is not made for an agent.
+  Absent means "all that the person may use". An empty `resources` list means none.
+- The host has already refused a call that names a resource outside the limit. The field is
+  for an add-on that works across resources, such as a search, which filters its answer by it.
+  Treat it as an upper bound, not as a grant: the person's own access still applies.
+- At most 100 entries. The host sets the field and drops any value a caller sent. An add-on
+  below level 33 never sees it. The `apply` of a confirmed proposal carries none, because the
+  person confirmed that exact change.
+- In distributed mode the frontend sends the limit in the signed message to the owner, so
+  the owner writes the same envelope.
+
+**Register a resource.** `resources.register` and `resources.release` let an add-on tell the
+host about a resource that it made itself, so a person can give it to an agent. See
+[Register a resource]({{% relref "/addons/contract-reference/host-operations#register-a-resource-feature-level-33" %}}).
+
+**Delegated agents.** `delegation.get` gives the `limit` of each agent for the calling
+add-on, in the shape above, and [`connector.notify`]({{% relref "/addons/contract-reference/host-operations#delegated-operations" %}})
+takes a `resourceId` to choose the connection.
+
 ### A confirmation the owner can relax
 
 A `write` tool with `"approval": "always"` always waits for a person. This holds with or
