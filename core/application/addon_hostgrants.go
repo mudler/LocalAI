@@ -754,8 +754,31 @@ func (h hostAccessManager) PreviewHostAccess(ctx context.Context, sourceID, addo
 	if err != nil {
 		return gateway.ReleaseAccess{}, err
 	}
+	return releaseAccess(r), nil
+}
+
+func (h hostAccessManager) PreviewMove(ctx context.Context, sourceID, addonID, version string) (gateway.ReleaseAccess, error) {
+	r, move, err := h.m.PreviewMove(ctx, sourceID, addonID, version)
+	if err != nil {
+		return gateway.ReleaseAccess{}, typeMoveError(err)
+	}
+	out := releaseAccess(r)
+	out.Move = &move
+	return out, nil
+}
+
+func releaseAccess(r addons.HostAccessRelease) gateway.ReleaseAccess {
 	return gateway.ReleaseAccess{PublisherDecision: r.PublisherDecision, LibrarySources: r.LibrarySources, SignedSourceID: r.SignedSourceID, SourceFingerprint: r.SourceFingerprint, AddonID: r.AddonID, Title: r.Title, Version: r.Version, Digest: r.Digest, Official: r.Official, Signer: r.Signer, Package: r.Package, Key: r.Key, CredentialHosts: r.CredentialHosts, AcknowledgeUnsignedRequired: r.AcknowledgeUnsignedRequired,
-		InstallDefaults: r.InstallDefaults, Required: r.Required, Optional: r.Optional, Installed: r.Installed, FromIndex: r.FromIndex, Unpinned: r.Unpinned}, nil
+		InstallDefaults: r.InstallDefaults, Required: r.Required, Optional: r.Optional, Installed: r.Installed, FromIndex: r.FromIndex, Unpinned: r.Unpinned}
+}
+
+// typeMoveError names the refusal of a move for the routes.
+func typeMoveError(err error) error {
+	var cause *addons.FailureCause
+	if errors.As(err, &cause) && addons.MoveRefusalMessage(cause.Code) != "" {
+		return &gateway.HostGrantsError{Type: cause.Code, Status: 409, Message: addons.MoveRefusalMessage(cause.Code)}
+	}
+	return typeApprovalError(err)
 }
 
 func managerApproval(ap gateway.HostApproval) *addons.HostApproval {
@@ -767,6 +790,9 @@ func managerApproval(ap gateway.HostApproval) *addons.HostApproval {
 func (h hostAccessManager) SubmitWithApproval(ctx context.Context, actor contract.Actor, cmd addons.LifecycleCommand, ap gateway.HostApproval) (addons.OperationStatus, error) {
 	cmd.Approval = managerApproval(ap)
 	st, err := h.m.Submit(ctx, actor, cmd)
+	if cmd.MoveFrom != "" {
+		return st, typeMoveError(err)
+	}
 	return st, typeApprovalError(err)
 }
 

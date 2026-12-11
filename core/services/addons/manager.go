@@ -544,6 +544,10 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	if cmd.SourceID == zipformat.SourceID && (cmd.Action == "install" || cmd.Action == "upgrade") && (cmd.Approval == nil || owner || m.grantsLocked.Load()) {
 		return OperationStatus{}, ErrForbidden
 	}
+	move := cmd.MoveFrom != ""
+	if move && !m.mayMove(ctx, cmd, owner) {
+		return OperationStatus{}, ErrForbidden
+	}
 	if old, ok := m.journal.Operations[cmd.OperationID]; ok {
 		if !old.Command.same(cmd) || old.Actor != actor {
 			return OperationStatus{}, ErrConflict
@@ -633,6 +637,16 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 		}
 	default:
 		return OperationStatus{}, ErrConflict
+	}
+	if move && !resumed {
+		if m.recovery == nil {
+			return OperationStatus{}, ErrNotOwner
+		}
+		// The installed package is not the one the confirmation named: ask
+		// again, and record nothing.
+		if moveFingerprint(next) != cmd.MoveFrom {
+			return OperationStatus{}, &ApprovalStaleError{Digest: cmd.Approval.Digest}
+		}
 	}
 	if accepted {
 		phase, _, err := upgradeTransition(lifecyclePhase(op.Status.Phase), upgradeStart)
@@ -750,7 +764,7 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			}
 			var typed *FailureCause
 			if errors.As(c, &typed) {
-				if typed.Code == CauseRequiredByDeployment || typed.Code == CauseUnsignedNotAcknowledged || typed.Code == CauseIdentityChanged {
+				if typed.Code == CauseRequiredByDeployment || typed.Code == CauseUnsignedNotAcknowledged || typed.Code == CauseIdentityChanged || (move && MoveRefusalMessage(typed.Code) != "") {
 					op.Status.FailureCode = typed.Code
 					m.journal.Operations[cmd.OperationID] = op
 					if e := m.persist(string(lifecycleFailed)); e != nil {
@@ -883,7 +897,7 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 					return fail(e)
 				}
 			}
-			if e := m.checkPublisherContinuity(cmd.AddonID, staged.Receipt()); e != nil {
+			if e := m.checkPublisherContinuity(cmd, staged.Receipt()); e != nil {
 				m.DiscardSeed(staged)
 				return fail(e)
 			}
@@ -956,16 +970,18 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 					return fail(logOnly("the candidate digest is not the one that was reviewed"))
 				}
 			}
-			if m.recovery != nil && m.recovery.HasData(cmd.AddonID) {
+			// A move always goes through recovery: it takes a backup first and
+			// proves the new package starts before it replaces anything.
+			if move || (m.recovery != nil && m.recovery.HasData(cmd.AddonID)) {
 				// Retained data is only handed to the same trusted identity
 				// and never to an older data format: this holds for an
 				// upgrade and for a reinstall alike.
-				if last, ok := lastReceipt(m.journal.Addons[cmd.AddonID]); ok {
+				if last, ok := lastReceipt(m.journal.Addons[cmd.AddonID]); ok && !move {
 					if e := recovery.CheckCompatible(last, staged.Receipt()); e != nil {
 						return fail(logOnly("the package is not compatible with the retained data: " + e.Error()))
 					}
 				}
-				if cmd.Action != "upgrade" {
+				if cmd.Action != "upgrade" && !move {
 					// A reinstall has no running generation to back up, and
 					// the candidate would migrate the retained data when it
 					// starts. Only an upgrade takes a verified backup first.
@@ -973,7 +989,15 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 						return fail(logOnly("a reinstall cannot migrate the retained data without a backup, and the package changes the data format"))
 					}
 				}
-				if cmd.Action == "upgrade" {
+				if cmd.Action == "upgrade" || move {
+					if move {
+						op.Move = m.moveRecord(actor, m.journal.Addons[cmd.AddonID], staged.Receipt())
+						op.Status.Stage = m.journal.Operations[cmd.OperationID].Status.Stage
+						m.journal.Operations[cmd.OperationID] = op
+						if e := m.persist(string(lifecycleIntent)); e != nil {
+							return op.Status, e
+						}
+					}
 					report(InstallProgress{Phase: InstallPhaseStarting})
 					if seeded, ok := seedFrom(ctx); ok {
 						if e := m.setSeedHeld(cmd.AddonID, seeded.Receipt().Digest, true); e != nil {

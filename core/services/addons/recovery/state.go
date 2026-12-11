@@ -238,6 +238,9 @@ type journalRecord struct {
 	Prior *State `json:"prior,omitempty"`
 	// Op is the operation ID of the administrator's request.
 	Op string `json:"op,omitempty"`
+	// Rollback puts the backup back after a failed or interrupted candidate
+	// even when the data format changes.
+	Rollback bool `json:"rollback,omitempty"`
 }
 
 func (r *Recovery) journalPath(addonID string) string {

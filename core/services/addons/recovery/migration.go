@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/mudler/LocalAI/core/services/addons/packages"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // CheckCompatible decides whether a package may take over the data that the
@@ -29,6 +30,27 @@ func CheckCompatible(prev, next packages.PackageReceipt) error {
 		return ErrIdentityChanged
 	}
 	if next.Manifest.DataFormat.Max < prev.Manifest.DataFormat.Max {
+		return ErrIncompatibleFormat
+	}
+	return nil
+}
+
+// CheckMove is the one exception to CheckCompatible: an administrator moves
+// the data of an unsigned file upload to a signed library package of the same
+// add-on. The package must not be older and must read the data. It never
+// accepts data that a signed package wrote, so it cannot move data between two
+// publishers. The caller has the administrator's confirmation.
+func CheckMove(prev, next packages.PackageReceipt) error {
+	switch {
+	case !prev.PlainUpload():
+		return ErrMoveSource
+	case !next.VerifiedLibrary():
+		return ErrMoveTarget
+	case prev.Manifest.ID == "" || prev.Manifest.ID != next.Manifest.ID:
+		return ErrIdentityChanged
+	case contract.CompareVersions(next.Manifest.Version, prev.Manifest.Version) < 0:
+		return ErrMoveOlder
+	case next.Manifest.DataFormat.Max < prev.Manifest.DataFormat.Max:
 		return ErrIncompatibleFormat
 	}
 	return nil
@@ -103,7 +125,21 @@ func (r *Recovery) Upgrade(ctx context.Context, addonID string, staged packages.
 // the needs-recovery state, with the previous package and the verified
 // backup retained: the previous package alone cannot read data the candidate
 // began to change, and nothing here claims that it can.
-func (r *Recovery) UpgradeReceipt(ctx context.Context, addonID string, staged Candidate) (receipt packages.PackageReceipt, err error) {
+func (r *Recovery) UpgradeReceipt(ctx context.Context, addonID string, staged Candidate) (packages.PackageReceipt, error) {
+	return r.upgrade(ctx, addonID, staged, false)
+}
+
+// MoveReceipt is UpgradeReceipt for an administrator's move of the data of an
+// unsigned upload to a signed library package (see CheckMove). It differs in
+// two ways. It also takes over the retained data of an add-on that is not
+// installed. And a candidate that does not start never leaves the add-on in
+// needs-recovery because of a format change: the backup is put back and what
+// ran before runs again.
+func (r *Recovery) MoveReceipt(ctx context.Context, addonID string, staged Candidate) (packages.PackageReceipt, error) {
+	return r.upgrade(ctx, addonID, staged, true)
+}
+
+func (r *Recovery) upgrade(ctx context.Context, addonID string, staged Candidate, move bool) (receipt packages.PackageReceipt, err error) {
 	host, ok := r.cfg.Host.(UpgradeHost)
 	if !ok {
 		return packages.PackageReceipt{}, ErrInvalid
@@ -120,7 +156,7 @@ func (r *Recovery) UpgradeReceipt(ctx context.Context, addonID string, staged Ca
 	if err != nil {
 		return packages.PackageReceipt{}, err
 	}
-	if !info.Installed {
+	if !info.Installed && !(move && r.HasData(addonID)) {
 		return packages.PackageReceipt{}, ErrNotInstalled
 	}
 	if r.cfg.Policy == nil {
@@ -128,7 +164,11 @@ func (r *Recovery) UpgradeReceipt(ctx context.Context, addonID string, staged Ca
 	}
 	cand := staged.Receipt()
 	// Refused before anything is stopped or written.
-	if err = CheckCompatible(info.Receipt, cand); err != nil {
+	check := CheckCompatible
+	if move {
+		check = CheckMove
+	}
+	if err = check(info.Receipt, cand); err != nil {
 		return packages.PackageReceipt{}, err
 	}
 	if st, _ := r.loadState(addonID); st.State != StateReady {
@@ -143,7 +183,7 @@ func (r *Recovery) UpgradeReceipt(ctx context.Context, addonID string, staged Ca
 	}
 	number := info.Generation + 1
 	changed := formatChanged(info.Receipt, cand)
-	j := journalRecord{Kind: "upgrade", Phase: "begin", ID: opID, Digest: cand.Digest, Number: number, Started: r.cfg.Now().UTC(), FormatChanged: changed}
+	j := journalRecord{Kind: "upgrade", Phase: "begin", ID: opID, Digest: cand.Digest, Number: number, Started: r.cfg.Now().UTC(), FormatChanged: changed, Rollback: move}
 	if err = r.saveJournal(addonID, j); err != nil {
 		return packages.PackageReceipt{}, err
 	}
@@ -289,7 +329,7 @@ func (r *Recovery) undoUpgrade(ctx context.Context, host UpgradeHost, addonID st
 		_ = host.StopCandidate(ctx, addonID)
 	}
 	changed := j.Phase == "migrating" || j.Phase == "healthy" || j.Phase == "publishing"
-	if changed && j.FormatChanged {
+	if changed && j.FormatChanged && !j.Rollback {
 		_ = r.saveState(addonID, State{State: StateNeedsRecovery, Since: r.cfg.Now().UTC(), RecoveryBackup: j.Backup, Pinned: j.Backup,
 			PreviousGeneration: info.Generation, Reason: "the migration to a new data format did not complete; the previous package cannot read the data the new one began to change"})
 		_ = r.clearJournal(addonID)
@@ -299,9 +339,9 @@ func (r *Recovery) undoUpgrade(ctx context.Context, host UpgradeHost, addonID st
 		return fmt.Errorf("%w: %v", ErrNeedsRecovery, cause)
 	}
 	if changed {
-		// The format did not change, so the previous package can read the
-		// data, but not what a half finished migration left: the verified
-		// backup is put back before it starts.
+		// The format did not change, or the operation always rolls back: the
+		// previous package can read the verified backup but not what a half
+		// finished migration left, so it is put back before it starts.
 		if err := r.restoreFromBackup(ctx, addonID, j.Backup, j.ID); err != nil {
 			_ = r.saveState(addonID, State{State: StateNeedsRecovery, Since: r.cfg.Now().UTC(), RecoveryBackup: j.Backup, Pinned: j.Backup,
 				PreviousGeneration: info.Generation, Reason: "the data could not be put back from the backup: " + err.Error()})

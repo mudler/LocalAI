@@ -213,7 +213,7 @@ var _ = Describe("The host access owner service", func() {
 				Expect(op.Hint).To(Equal(op.Name == "egress.check"), op.Name)
 			}
 			// Simulate unticking the default: only the required operation is approved.
-			ap, err := f.svc.approval(human, admin, "official", "", "sandbox", "i1", HostGrantsApprove{Digest: v.Digest, Ops: []string{"workspace.materialize"}, Revision: v.Revision, Nonce: v.Nonce})
+			ap, err := f.svc.approval(human, admin, "official", "", "sandbox", "i1", "", HostGrantsApprove{Digest: v.Digest, Ops: []string{"workspace.materialize"}, Revision: v.Revision, Nonce: v.Nonce})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(ap.SandboxDefaults).To(BeTrue())
 			Expect(ap.Ops).To(Equal([]string{"workspace.materialize"}))

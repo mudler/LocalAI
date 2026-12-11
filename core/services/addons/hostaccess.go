@@ -370,16 +370,26 @@ func indexHint(r catalog.Release) (HostAccessRelease, bool) {
 // manifest and discards the stage. It holds stageMu for the stage only, so
 // the stage folder is not cleaned under it, and an install runs meanwhile.
 func (m *Manager) stagePreview(ctx context.Context, r catalog.Release) (HostAccessRelease, error) {
+	rc, e := m.stageReceipt(ctx, r)
+	if e != nil {
+		return HostAccessRelease{}, e
+	}
+	return releaseOf(rc), nil
+}
+
+// stageReceipt is the verified receipt of a release; the stage is discarded.
+func (m *Manager) stageReceipt(ctx context.Context, r catalog.Release) (packages.PackageReceipt, error) {
 	m.stageMu.RLock()
 	defer m.stageMu.RUnlock()
 	staged, e := m.installer.Stage(ctx, r, nil)
 	if e != nil {
-		return HostAccessRelease{}, e
+		return packages.PackageReceipt{}, e
 	}
 	rc := staged.Receipt()
-	if e = m.installer.Discard(staged); e != nil {
-		return HostAccessRelease{}, e
-	}
+	return rc, m.installer.Discard(staged)
+}
+
+func releaseOf(rc packages.PackageReceipt) HostAccessRelease {
 	out := HostAccessRelease{PublisherDecision: publisherDecision(rc), AddonID: rc.Manifest.ID, Title: rc.Manifest.ID, Version: rc.Manifest.Version, Digest: rc.Digest,
 		SourceFingerprint: sourceFingerprint(rc.SourceURL), Official: OfficialReceipt(rc), Signer: rc.Signer, Package: rc.LibraryIdentity(), Key: rc.GrantKey()}
 	if u := rc.Manifest.Capabilities.UI; u != nil && u.Title != nil && u.Title.Default() != "" {
@@ -388,5 +398,5 @@ func (m *Manager) stagePreview(ctx context.Context, r catalog.Release) (HostAcce
 	out.Required, out.Optional = declared(rc)
 	out.CredentialHosts = slices.Clone(rc.Manifest.Capabilities.CredentialHosts)
 	out.AcknowledgeUnsignedRequired = needsUnsignedAck(rc)
-	return out, nil
+	return out
 }

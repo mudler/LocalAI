@@ -104,6 +104,8 @@ type previewReview struct {
 	// signedFile holds the approval to the reviewed library and signer: for a
 	// file, sourceID is the library the file names.
 	signedFile bool
+	// moveFrom is the previous receipt a move preview showed, "" otherwise.
+	moveFrom string
 	// refusal is why a locked owner cannot install the reviewed release.
 	refusal                              *HostGrantsError
 	fromIndex, unpinned, sandboxDefaults bool
@@ -524,7 +526,21 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 	if err != nil {
 		return HostGrantsPreviewView{}, err
 	}
-	rel, err := o.cfg.Manager.PreviewHostAccess(ctx, r.SourceID, r.AddonID, r.Version)
+	read := o.cfg.Manager.PreviewHostAccess
+	if r.Move {
+		if o.cfg.Locked {
+			return HostGrantsPreviewView{}, o.lockedError()
+		}
+		mover, ok := o.cfg.Manager.(HostAccessMover)
+		if !ok {
+			return HostGrantsPreviewView{}, ErrUnavailable
+		}
+		read = mover.PreviewMove
+	}
+	rel, err := read(ctx, r.SourceID, r.AddonID, r.Version)
+	if err == nil && r.Move && rel.Move == nil {
+		err = ErrUnavailable
+	}
 	if err != nil {
 		// A file that is gone or refused is the person's to fix, not an
 		// owner that is unavailable.
@@ -568,6 +584,9 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 		Requested: HostRequested{Required: xslices.NonNil(sorted(rel.Required)), Optional: xslices.NonNil(sorted(rel.Optional))}}
 	v.Locked, v.LockedReason = o.cfg.Locked, o.lockedReason()
 	review := previewReview{publisherDecision: rel.PublisherDecision, requestedSource: r.SourceID}
+	if r.Move {
+		v.Move, review.moveFrom = rel.Move, rel.Move.PreviousReceipt
+	}
 	before := unique(installed.Required, installed.Optional)
 	for _, op := range declared {
 		if slices.ContainsFunc(unavailable, func(u HostOpUnavailable) bool { return u.Op == op }) {
@@ -607,7 +626,8 @@ func (o *HostGrantsOwner) preview(ctx context.Context, a contract.Actor, r HostG
 		v.Blanket = HostBlanketPreview{Revision: doc.Blanket.Revision}
 	} else {
 		b := o.cfg.Floor.EvaluateBlanket(doc, c, o.cfg.BlanketOverride, hostgrants.BlanketInput{AddonID: rel.AddonID, Official: rel.Official, Required: rel.Required, Optional: without(rel.Optional, unavailable)})
-		v.Blanket = HostBlanketPreview{Applies: !o.cfg.Locked && b.Applies && len(b.Plan.BlockedRequired) == 0, Revision: b.Revision}
+		// A move is always the person's own approval.
+		v.Blanket = HostBlanketPreview{Applies: !r.Move && !o.cfg.Locked && b.Applies && len(b.Plan.BlockedRequired) == 0, Revision: b.Revision}
 	}
 	review.sourceID, review.sourceFingerprint, review.version, review.signer, review.official = r.SourceID, rel.SourceFingerprint, r.Version, rel.Signer, rel.Official
 	if rel.SignedSourceID != "" {
@@ -672,7 +692,7 @@ func validDigest(s string) bool {
 }
 
 func (o *HostGrantsOwner) install(ctx context.Context, a contract.Actor, r HostGrantsInstallRequest) (any, error) {
-	if o.cfg.Locked && r.SourceID == zipformat.SourceID {
+	if o.cfg.Locked && (r.SourceID == zipformat.SourceID || r.Move != nil) {
 		return nil, o.lockedError()
 	}
 	if !contract.ValidAddonID(r.AddonID) || r.SourceID == "" || len(r.SourceID) > 64 || len(r.Version) > 128 ||
@@ -686,12 +706,22 @@ func (o *HostGrantsOwner) install(ctx context.Context, a contract.Actor, r HostG
 			return nil, o.invalid()
 		}
 	}
-	approval, err := o.approval(ctx, a, r.SourceID, r.Version, r.AddonID, r.OperationID, r.Approve)
+	moveFrom := ""
+	if m := r.Move; m != nil {
+		if r.SourceID == zipformat.SourceID || r.ExpectedDigest != "" || r.Downgrade || !validDigest(m.PreviousReceipt) {
+			return nil, o.invalid()
+		}
+		if !m.Confirm {
+			return nil, hgErr(400, HostGrantsConfirmation, "Confirm that the new publisher gets all the data of the add-on")
+		}
+		moveFrom = m.PreviousReceipt
+	}
+	approval, err := o.approval(ctx, a, r.SourceID, r.Version, r.AddonID, r.OperationID, moveFrom, r.Approve)
 	if err != nil {
 		return nil, err
 	}
 	cmd := addons.LifecycleCommand{OperationID: r.OperationID, AddonID: r.AddonID, Action: r.Action, SourceID: r.SourceID, Version: r.Version,
-		ExpectedDigest: r.ExpectedDigest, CandidateDigest: r.CandidateDigest, Downgrade: r.Downgrade && r.SourceID == zipformat.SourceID}
+		ExpectedDigest: r.ExpectedDigest, CandidateDigest: r.CandidateDigest, Downgrade: r.Downgrade && r.SourceID == zipformat.SourceID, MoveFrom: moveFrom}
 	st, err := o.cfg.Manager.SubmitWithApproval(ctx, a, cmd, approval)
 	if err != nil {
 		return nil, err
@@ -705,7 +735,7 @@ func (o *HostGrantsOwner) install(ctx context.Context, a contract.Actor, r HostG
 // approval checks the approval of an install against the preview nonce and
 // the revision of the grants, and returns it with what the preview showed. The
 // nonce is used up by the operation ID; the same operation may present it again.
-func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, sourceID, version, addonID, operationID string, ap HostGrantsApprove) (HostApproval, error) {
+func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, sourceID, version, addonID, operationID, moveFrom string, ap HostGrantsApprove) (HostApproval, error) {
 	doc, err := o.cfg.Store.Snapshot(ctx)
 	if err != nil {
 		return HostApproval{}, err
@@ -731,7 +761,12 @@ func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, source
 		return HostApproval{}, o.unavailableError(*requiredHit)
 	}
 	ap.Ops = without(ap.Ops, unavailable)
-	if o.cfg.Locked || review.publisherDecision != "" {
+	// The preview of a move approves a move and nothing else, from the very
+	// package it showed, and a plain preview never approves one.
+	if review.moveFrom != moveFrom {
+		return HostApproval{}, hgErr(409, HostGrantsApprovalStale, "The approval expired or does not match; review the package again")
+	}
+	if o.cfg.Locked || review.publisherDecision != "" || moveFrom != "" {
 		if review.requestedSource != sourceID || review.version != version {
 			return HostApproval{}, hgErr(409, HostGrantsApprovalStale, "Review the selected release again")
 		}
@@ -752,7 +787,7 @@ func (o *HostGrantsOwner) approval(ctx context.Context, a contract.Actor, source
 	}
 	out := HostApproval{PublisherDecision: review.publisherDecision, ApproveLibrarySources: ap.ApproveLibrarySources && review.signedFile && !o.cfg.Locked, AcknowledgeUnsigned: ap.AcknowledgeUnsigned && !o.cfg.Locked, Digest: ap.Digest, Ops: slices.Clone(ap.Ops), Revision: ap.Revision, Nonce: ap.Nonce,
 		SandboxDefaults: review.sandboxDefaults, FromIndex: review.fromIndex, Unpinned: review.unpinned, Reviewed: slices.Clone(review.reviewed)}
-	if o.cfg.Locked || review.signedFile {
+	if o.cfg.Locked || review.signedFile || moveFrom != "" {
 		// Bind the install to the reviewed source, so a package that differs
 		// from the review cannot use the existing grants, nor a signed file
 		// be installed under another library or signer than the dialog showed.
@@ -789,7 +824,7 @@ func (o *HostGrantsOwner) queue(ctx context.Context, a contract.Actor, r HostGra
 	if !ok {
 		return nil, ErrUnavailable
 	}
-	approval, err := o.approval(ctx, a, r.SourceID, r.Version, r.AddonID, r.OperationID, r.Approve)
+	approval, err := o.approval(ctx, a, r.SourceID, r.Version, r.AddonID, r.OperationID, "", r.Approve)
 	if err != nil {
 		return nil, err
 	}

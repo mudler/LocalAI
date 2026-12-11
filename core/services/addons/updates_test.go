@@ -647,11 +647,17 @@ var _ = Describe("explicit upgrade from an authoritative update check", func() {
 // the tag names now.
 func pushDevelopment(artifact, version, content string) string {
 	GinkgoHelper()
+	return pushFixture(artifact, content, func(m map[string]any) { m["version"] = version })
+}
+
+// pushFixture is pushDevelopment with any change to the fixture manifest.
+func pushFixture(artifact, content string, edit func(map[string]any)) string {
+	GinkgoHelper()
 	manifest, e := os.ReadFile("../../../tests/addons/fixtures/packages/manifest.json")
 	Expect(e).NotTo(HaveOccurred())
 	var m map[string]any
 	Expect(json.Unmarshal(manifest, &m)).To(Succeed())
-	m["version"] = version
+	edit(m)
 	manifest, _ = json.Marshal(m)
 	var b bytes.Buffer
 	tw := tar.NewWriter(&b)

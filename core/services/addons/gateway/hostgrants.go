@@ -257,6 +257,8 @@ type ReleaseAccess struct {
 	FromIndex, Unpinned bool
 	// SignedSourceID is the library a signed file names, empty otherwise.
 	SignedSourceID string `json:"-"`
+	// Move is set by PreviewMove only.
+	Move *addons.MovePreview
 }
 
 // PendingUpgrade is a candidate release that waits for approval.
@@ -320,6 +322,16 @@ type HostAccessQueue interface {
 	DropAccepted(ctx context.Context, actor contract.Actor, operationID string) (addons.OperationStatus, error)
 }
 
+// HostAccessMover is what the owner service needs from the add-on manager to
+// move the data of an uploaded add-on to a library. A manager without it
+// refuses a move as unavailable. The install itself is SubmitWithApproval with
+// cmd.MoveFrom set.
+type HostAccessMover interface {
+	// PreviewMove is PreviewHostAccess for a move: it also checks that the
+	// data may move and returns what it moves from in ReleaseAccess.Move.
+	PreviewMove(ctx context.Context, sourceID, addonID, version string) (ReleaseAccess, error)
+}
+
 // Wire shapes. Field names are the API of the routes.
 
 // HostGrantsPreviewRequest is the body of POST /api/addons/host-grants/preview.
@@ -327,6 +339,19 @@ type HostGrantsPreviewRequest struct {
 	SourceID string `json:"sourceId"`
 	AddonID  string `json:"addonId"`
 	Version  string `json:"version"`
+	// Move previews the move of the data of an add-on installed from an
+	// unsigned file upload to this library release.
+	Move bool `json:"move,omitempty"`
+}
+
+// HostGrantsMove is the confirmation of a move.
+type HostGrantsMove struct {
+	// PreviousReceipt is move.previousReceipt of the preview: it names the
+	// package the person saw as the one that wrote the data.
+	PreviousReceipt string `json:"previousReceipt"`
+	// Confirm says the person was told that the new publisher gets all the
+	// data of the add-on.
+	Confirm bool `json:"confirm"`
 }
 
 // HostGrantsApprove is what the administrator saw and approved.
@@ -357,6 +382,10 @@ type HostGrantsInstallRequest struct {
 	// the installed one. Only a sourceId of local-file reads it.
 	Downgrade bool              `json:"downgrade,omitempty"`
 	Approve   HostGrantsApprove `json:"approve"`
+	// Move makes this the move of the data of an unsigned file upload to the
+	// library release sourceId names. Action is upgrade for an installed
+	// add-on and install for retained data.
+	Move *HostGrantsMove `json:"move,omitempty"`
 }
 
 // HostGrantsQueueRequest is one install of the body of
@@ -562,6 +591,8 @@ type HostGrantsPreviewView struct {
 	// AcknowledgeUnsignedRequired is true when the approval of this unsigned
 	// package must carry acknowledgeUnsigned.
 	AcknowledgeUnsignedRequired bool `json:"acknowledgeUnsignedRequired,omitempty"`
+	// Move is present on the preview of a move.
+	Move *addons.MovePreview `json:"move,omitempty"`
 }
 
 // HostGrantsAddonResult is the response of an edit.

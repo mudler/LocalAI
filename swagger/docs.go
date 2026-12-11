@@ -1207,7 +1207,7 @@ const docTemplate = `{
         },
         "/api/addons/host-grants/install": {
             "post": {
-                "description": "Administrators only, from their own browser session (same-origin fetch, X-LocalAI-Confirm equal to addonId@digest, the add-on and the digest of the approved package). API keys, bearer tokens, MCP sessions and tool calls are refused with 403 not_human_surface. Carries the approval the dialog collected: the digest of the previewed package, the operations ticked, the revision of the grants document and the preview nonce. The owner stages the package again and grants only the operations that are approved AND declared by that verified manifest AND registered by the host AND not denied; a different package is 409 approval_stale, a changed document 409 revision_conflict, an expired or reused nonce 409 approval_stale. A required operation that is neither held nor approved is refused (approval_required) and one that a deny rule blocks is 403 blocked_by_policy; nothing is written then. An unsigned package (a local file, or one from a library that requires no signature) that asks for a privileged operation or a credential host also needs approve.acknowledgeUnsigned, or the answer is 403 unsigned_not_acknowledged. For action upgrade, expectedDigest and candidateDigest pin the upgrade as in the plain upgrade. The plain dispatch install carries no approval. Repeating the operationId with the same request returns the recorded operation. After outcome_unknown keep the operationId and poll the operation status.",
+                "description": "Administrators only, from their own browser session (same-origin fetch, X-LocalAI-Confirm equal to addonId@digest, the add-on and the digest of the approved package). API keys, bearer tokens, MCP sessions and tool calls are refused with 403 not_human_surface. Carries the approval the dialog collected: the digest of the previewed package, the operations ticked, the revision of the grants document and the preview nonce. The owner stages the package again and grants only the operations that are approved AND declared by that verified manifest AND registered by the host AND not denied; a different package is 409 approval_stale, a changed document 409 revision_conflict, an expired or reused nonce 409 approval_stale. A required operation that is neither held nor approved is refused (approval_required) and one that a deny rule blocks is 403 blocked_by_policy; nothing is written then. An unsigned package (a local file, or one from a library that requires no signature) that asks for a privileged operation or a credential host also needs approve.acknowledgeUnsigned, or the answer is 403 unsigned_not_acknowledged. For action upgrade, expectedDigest and candidateDigest pin the upgrade as in the plain upgrade. With move, the call moves the data of an add-on installed from an unsigned file upload to the signed library release of the move preview (action upgrade, or install for retained data): X-LocalAI-Confirm is then addonId@digest@previousReceipt, move.confirm must be true (400 confirmation_mismatch), the nonce must come from a move preview, and a previous package that changed since is 409 approval_stale. A verified backup is taken first, the add-on is upgraded in place, and a package that does not start leaves what ran before running. The plain dispatch install carries no approval. Repeating the operationId with the same request returns the recorded operation. After outcome_unknown keep the operationId and poll the operation status.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1271,7 +1271,7 @@ const docTemplate = `{
         },
         "/api/addons/host-grants/preview": {
             "post": {
-                "description": "Administrators only (an administrator's session or API key). The owner resolves and stages the release, reads the verified manifest of the staged package, computes the answer against the policy and discards the stage. Returns the digest of the staged package, the requested operations with plain text and risk, and for each one held (already allowed), grantable, blocked (a deny rule, which wins over every grant) or unsupported; canInstall false with blockedRequired when a required operation is blocked; the declared operations this deployment cannot run in unavailable, with the reason (not offered for approval; a required one makes canInstall false); whether the blanket approval would grant on install; the revision of the grants document; and a single-use nonce (five minutes, bound to the caller's credential, the add-on, the digest and the revision) that the install must present. Operations granted before an earlier uninstall carry hinted true so the dialog may tick them; a hint grants nothing. Changes no state.",
+                "description": "Administrators only (an administrator's session or API key). The owner resolves and stages the release, reads the verified manifest of the staged package, computes the answer against the policy and discards the stage. Returns the digest of the staged package, the requested operations with plain text and risk, and for each one held (already allowed), grantable, blocked (a deny rule, which wins over every grant) or unsupported; canInstall false with blockedRequired when a required operation is blocked; the declared operations this deployment cannot run in unavailable, with the reason (not offered for approval; a required one makes canInstall false); whether the blanket approval would grant on install; the revision of the grants document; and a single-use nonce (five minutes, bound to the caller's credential, the add-on, the digest and the revision) that the install must present. Operations granted before an earlier uninstall carry hinted true so the dialog may tick them; a hint grants nothing. With move true the preview is of moving the data of an add-on installed from an unsigned file upload to this signed library release: the answer also carries move, with the origin, version and digest the data comes from, the library it goes to and previousReceipt, which the install must send back; 409 move_source_not_upload, move_target_unverified, move_other_addon, move_version_older, move_other_publisher or incompatible_data_format say why the data cannot move. Changes no state.",
                 "consumes": [
                     "application/json"
                 ],
@@ -29336,6 +29336,32 @@ const docTemplate = `{
                 }
             }
         },
+        "addons.MovePreview": {
+            "type": "object",
+            "properties": {
+                "fromDigest": {
+                    "type": "string"
+                },
+                "fromOrigin": {
+                    "description": "FromOrigin, FromVersion and FromDigest are of that package.",
+                    "type": "string"
+                },
+                "fromVersion": {
+                    "type": "string"
+                },
+                "previousReceipt": {
+                    "description": "PreviousReceipt binds the confirmation to the installed package, or to\nthe package that wrote the retained data.",
+                    "type": "string"
+                },
+                "toSourceId": {
+                    "description": "ToSourceID and ToSourceName are the library that gets the data.",
+                    "type": "string"
+                },
+                "toSourceName": {
+                    "type": "string"
+                }
+            }
+        },
         "addons.OperationStatus": {
             "type": "object",
             "properties": {
@@ -33936,6 +33962,14 @@ const docTemplate = `{
                     "description": "ExpectedDigest and CandidateDigest pin an upgrade; both or neither.",
                     "type": "string"
                 },
+                "move": {
+                    "description": "Move makes this the move of the data of an unsigned file upload to the\nlibrary release sourceId names. Action is upgrade for an installed\nadd-on and install for retained data.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/gateway.HostGrantsMove"
+                        }
+                    ]
+                },
                 "operationId": {
                     "type": "string"
                 },
@@ -33947,11 +33981,28 @@ const docTemplate = `{
                 }
             }
         },
+        "gateway.HostGrantsMove": {
+            "type": "object",
+            "properties": {
+                "confirm": {
+                    "description": "Confirm says the person was told that the new publisher gets all the\ndata of the add-on.",
+                    "type": "boolean"
+                },
+                "previousReceipt": {
+                    "description": "PreviousReceipt is move.previousReceipt of the preview: it names the\npackage the person saw as the one that wrote the data.",
+                    "type": "string"
+                }
+            }
+        },
         "gateway.HostGrantsPreviewRequest": {
             "type": "object",
             "properties": {
                 "addonId": {
                     "type": "string"
+                },
+                "move": {
+                    "description": "Move previews the move of the data of an add-on installed from an\nunsigned file upload to this library release.",
+                    "type": "boolean"
                 },
                 "sourceId": {
                     "type": "string"
@@ -34018,6 +34069,14 @@ const docTemplate = `{
                 },
                 "lockedReason": {
                     "type": "string"
+                },
+                "move": {
+                    "description": "Move is present on the preview of a move.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/addons.MovePreview"
+                        }
+                    ]
                 },
                 "nonce": {
                     "type": "string"

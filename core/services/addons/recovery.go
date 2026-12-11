@@ -261,7 +261,12 @@ func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand,
 		applied = true
 		return nil
 	}
-	_, e := m.recovery.With(host).WithProgress(func(stage string) error { return m.upgradeStage(cmd.OperationID, stage) }).UpgradeReceipt(ctx, cmd.AddonID, staged)
+	rec := m.recovery.With(host).WithProgress(func(stage string) error { return m.upgradeStage(cmd.OperationID, stage) })
+	run := rec.UpgradeReceipt
+	if cmd.MoveFrom != "" {
+		run = rec.MoveReceipt
+	}
+	_, e := run(ctx, cmd.AddonID, staged)
 	switch {
 	case applyErr != nil:
 		if errors.Is(applyErr, ErrOperationFailed) {
