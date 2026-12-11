@@ -91,6 +91,31 @@ var _ = Describe("the host operations that a dedicated add-on owner hands to a f
 		Expect(err).NotTo(HaveOccurred(), "the frontend answered: it knows no such agent")
 	})
 
+	It("asks a frontend for the resource limit of an agent, for one add-on, and reads none as none", func() {
+		var got hostOpRequest
+		var ids hostOpIDs
+		reply := `{"limit":{"resources":[{"resourceId":"r1","mode":"write"}]}}`
+		q := &fakeQueue{serve: func(data []byte) []byte {
+			Expect(json.Unmarshal(data, &got)).To(Succeed())
+			Expect(json.Unmarshal(got.Body, &ids)).To(Succeed())
+			out, _ := json.Marshal(hostOpReply{Body: json.RawMessage(reply)})
+			return out
+		}}
+		r := addonRemoteOps{bus: q}
+		lim, err := r.AgentLimit(context.Background(), "ann", "ag", "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Op).To(Equal("agent.limit"))
+		Expect(got.Owner).To(Equal("ann"))
+		Expect(ids).To(Equal(hostOpIDs{AgentID: "ag", AddonID: "notes"}))
+		Expect(lim).To(Equal(&contract.AgentLimit{Resources: []contract.AgentLimitEntry{{ResourceID: "r1", Mode: "write"}}}))
+		reply = `{}`
+		lim, err = r.AgentLimit(context.Background(), "ann", "ag", "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(lim).To(BeNil())
+		_, err = addonRemoteOps{bus: &fakeQueue{err: messaging.ErrNoResponders}}.AgentLimit(context.Background(), "ann", "ag", "notes")
+		Expect(err).To(MatchError(ContainSubstring("no frontend answered")), "an outage is not read as no limit")
+	})
+
 	It("maps the errors of the operations to the errors of a combined process", func() {
 		for _, e := range []error{hostops.ErrNotFound, hostops.ErrAgentGone, hostops.ErrRunNotFound, hostops.ErrToolNotAllowed, hostops.ErrToolWrites} {
 			got := decodeHostOpError(*encodeHostOpError("t", e))

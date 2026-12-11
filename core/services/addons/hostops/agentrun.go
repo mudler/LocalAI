@@ -107,6 +107,15 @@ type AgentLimiter interface {
 	AgentRunsAtOnce(ctx context.Context, owner, agentID string) (int, error)
 }
 
+// AgentScoper is an AgentRunner that can say which resources of an add-on a
+// saved agent may use (contract.AgentScopeFeatureLevel). The limit is nil when
+// the agent has none for that add-on. delegation.get tells it to the add-on as
+// DelegationAgentRef.Limit, and connector.notify uses it to pick the
+// connections whose agent lists a resource.
+type AgentScoper interface {
+	AgentLimit(ctx context.Context, owner, agentID, addonID string) (*contract.AgentLimit, error)
+}
+
 // agentRuns counts the starts of the delegations on this process.
 type agentRuns struct {
 	started map[string][]time.Time // delegation -> starts in the last hour

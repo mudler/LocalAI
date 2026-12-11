@@ -49,6 +49,7 @@ const (
 	hostOpAgentGoing   = "agent.going"
 	hostOpAgentName    = "agent.name"
 	hostOpAgentTools   = "agent.tools"
+	hostOpAgentLimit   = "agent.limit"
 	hostOpConvPlace    = "conversation.place"
 	hostOpConvPost     = "conversation.post"
 	hostOpToolCall     = "tool.call"
@@ -93,10 +94,15 @@ type hostOpIDs struct {
 	AgentID    string `json:"agent_id,omitempty"`
 	RunID      string `json:"run_id,omitempty"`
 	ChatID     string `json:"chat_id,omitempty"`
+	AddonID    string `json:"addon_id,omitempty"`
 }
 
 type hostOpPost struct {
 	In hostops.ConversationMessage `json:"in"`
+}
+
+type hostOpLimit struct {
+	Limit *contract.AgentLimit `json:"limit,omitempty"`
 }
 
 type hostOpName struct {
@@ -139,6 +145,7 @@ type addonRemoteOps struct {
 var (
 	_ hostops.AgentRunner      = addonRemoteOps{}
 	_ hostops.AgentLimiter     = addonRemoteOps{}
+	_ hostops.AgentScoper      = addonRemoteOps{}
 	_ hostops.ConversationHost = addonRemoteOps{}
 )
 
@@ -226,6 +233,15 @@ func (r addonRemoteOps) AgentRunsAtOnce(ctx context.Context, owner, agentID stri
 		return 0, err
 	}
 	return n.RunsAtOnce, nil
+}
+
+// AgentLimit is hostops.AgentScoper: the frontend reads the saved agent.
+func (r addonRemoteOps) AgentLimit(ctx context.Context, owner, agentID, addonID string) (*contract.AgentLimit, error) {
+	var out hostOpLimit
+	if err := r.call(ctx, hostOpAgentLimit, owner, hostOpShortTimeout, false, hostOpIDs{AgentID: agentID, AddonID: addonID}, &out); err != nil {
+		return nil, err
+	}
+	return out.Limit, nil
 }
 
 func (r addonRemoteOps) Going(ctx context.Context, owner, delegation string) (int, error) {
@@ -481,6 +497,12 @@ func (a *Application) serveAddonHostOp(ctx context.Context, data []byte) hostOpR
 				n.RunsAtOnce, _ = runner.AgentRunsAtOnce(ctx, req.Owner, ids.AgentID)
 			}
 			out, err = n, nerr
+		}
+	case hostOpAgentLimit:
+		if err = json.Unmarshal(req.Body, &ids); err == nil {
+			var lim *contract.AgentLimit
+			lim, err = runner.AgentLimit(ctx, req.Owner, ids.AgentID, ids.AddonID)
+			out = hostOpLimit{Limit: lim}
 		}
 	case hostOpAgentGoing:
 		if err = json.Unmarshal(req.Body, &ids); err == nil {

@@ -257,6 +257,36 @@ var _ = Describe("the resource list of a saved agent, at the chats service", fun
 		})
 	})
 
+	Describe("the limit of one agent for an add-on", func() {
+		limitFor := func(r *rig, agent, addon string) *contract.AgentLimit {
+			GinkgoHelper()
+			l, err := r.svc.AgentLimitFor(ctx, alice, agent, addon)
+			Expect(err).NotTo(HaveOccurred())
+			return l
+		}
+		It("is the list of the agent, and nothing for a different add-on", func() {
+			r := setupWith(true, false)
+			save(r, "ag", scopedList, "tables")
+			Expect(limitFor(r, "ag", "tables")).To(Equal(&contract.AgentLimit{Resources: []contract.AgentLimitEntry{{ResourceID: "db-read", Mode: "read"}, {ResourceID: "db-write", Mode: "write"}}}))
+			Expect(limitFor(r, "ag", "office")).To(BeNil())
+		})
+		It("is a limit to nothing for an agent with no list, unless the add-on defaults to all", func() {
+			r := setupWith(true, false)
+			save(r, "ag", nil, "tables")
+			Expect(limitFor(r, "ag", "tables")).To(Equal(&contract.AgentLimit{Resources: []contract.AgentLimitEntry{}}))
+			r = setupWith(true, true)
+			save(r, "ag", nil, "tables")
+			Expect(limitFor(r, "ag", "tables")).To(BeNil())
+		})
+		It("is nil for an add-on that does not opt in and for an agent that is gone", func() {
+			r := setupWith(false, false)
+			save(r, "ag", scopedList, "tables")
+			Expect(limitFor(r, "ag", "tables")).To(BeNil())
+			r = setupWith(true, false)
+			Expect(limitFor(r, "gone", "tables")).To(BeNil())
+		})
+	})
+
 	Describe("the selection of a chat", func() {
 		It("accepts a listed resource only, for a chat of an agent", func() {
 			r := setup(true)

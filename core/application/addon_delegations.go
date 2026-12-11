@@ -295,6 +295,16 @@ func (r addonAgentRunner) AgentRunsAtOnce(ctx context.Context, owner, agentID st
 	return ag.RunsAtOnce, nil
 }
 
+// AgentLimit is hostops.AgentScoper: the resources of the add-on that the
+// agent may use, from the saved agent and the manifest of the add-on.
+func (r addonAgentRunner) AgentLimit(ctx context.Context, owner, agentID, addonID string) (*contract.AgentLimit, error) {
+	svc, err := r.svc()
+	if err != nil {
+		return nil, err
+	}
+	return svc.AgentLimitFor(ctx, owner, agentID, addonID)
+}
+
 func (r addonAgentRunner) Going(ctx context.Context, owner, delegation string) (int, error) {
 	svc, err := r.svc()
 	if err != nil {

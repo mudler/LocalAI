@@ -355,6 +355,15 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 			if roles := declaredOnly(a.Roles, facts.Roles); len(roles) > 0 {
 				ref.Roles = roles
 			}
+			if sc, ok := h.Agents.(AgentScoper); ok {
+				// Only the limit of the calling add-on, never of another.
+				// A failure to ask is not "no limit": it is told as it is.
+				lim, err := sc.AgentLimit(ctx, d.UserID, a.Agent, c.AddonID)
+				if err != nil {
+					return nil, err
+				}
+				ref.Limit = lim
+			}
 			view.Agents = append(view.Agents, ref)
 		}
 		h.addTools(ctx, d, view.Agents)

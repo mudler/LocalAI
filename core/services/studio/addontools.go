@@ -843,6 +843,30 @@ func (s *Service) scopedAddons(ctx context.Context, user string) (scoped, open m
 	return scoped, open
 }
 
+// AgentLimitFor is the limit that a run of the saved agent has for one add-on:
+// the list of the agent, or nil when the add-on is not scoped per agent, the
+// agent has no list and the add-on defaults to every resource, or the agent is
+// gone. It is what an add-on is told in the envelope of a call, so it is
+// computed from the same layers (see agentResourceLayers), here for the agent
+// alone: a run is a chat with no parent.
+func (s *Service) AgentLimitFor(ctx context.Context, user, agentID, addonID string) (*contract.AgentLimit, error) {
+	if s.d.Agents == nil {
+		return nil, nil
+	}
+	scoped, open := s.scopedAddons(ctx, user)
+	if !scoped[addonID] {
+		return nil, nil
+	}
+	ag, err := s.chatAgent(ctx, principal(user), agentID)
+	if errors.Is(err, agents.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return addontools.ResourceLimits{Layers: []addontools.ResourceLimit{limitOf(ag.Resources, open)}}.Effective(addonID), nil
+}
+
 // agentResourceLayers returns one limit for each saved agent that a chat works
 // for: the agent of the chat, and for a sub-agent also the agents above it, so
 // a sub-agent never reaches more than the agent that started it. A chat with
