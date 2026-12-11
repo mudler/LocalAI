@@ -195,7 +195,7 @@ var _ = Describe("the reminder routes", func() {
 		Expect(withdrawn[0].Resource).To(Equal("r1"))
 		all, err := records.Settings(ctx)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(all).To(BeEmpty())
+		Expect(all).To(ConsistOf(HaveField("Saved", false)))
 
 		// A notice that could not be removed is not reported as removed.
 		withdrawErr = errors.New("inbox down")

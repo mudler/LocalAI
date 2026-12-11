@@ -86,7 +86,8 @@ func (c *Connectors) lastThingMark(ctx context.Context, b connectors.Binding, ch
 	now := c.o.Clock()
 	takes := map[string]bool{}
 	for _, s := range settings {
-		if s.User != b.Owner {
+		// Reminders that are off take no reply, however new their message is.
+		if s.User != b.Owner || !s.Saved {
 			continue
 		}
 		ok, asked := takes[s.Addon]

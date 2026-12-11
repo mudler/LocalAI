@@ -194,6 +194,18 @@ var _ = Describe("add-on reminder buttons in a messaging app", func() {
 		Expect(say(x, 1, "1h")).To(Equal(snoozed(x)))
 	})
 
+	It("answers the reply word for the resource that is still on, not a newer one turned off", func() {
+		x := setupKind(false)
+		now := x.r.sh.clock.Now()
+		Expect(x.things.SetTold(ctx, token, []string{x.b.ID}, now)).To(Succeed())
+		other := reminders.ThingID{Addon: "notes", Resource: "r2", Key: "n2"}
+		Expect(x.things.PutSetting(ctx, reminders.Setting{User: alice, Addon: "notes", Resource: "r2", Dismissed: true})).To(Succeed())
+		Expect(x.things.Claim(ctx, reminders.Mark{Token: "CCCCCCCCCCCCCCCCCCCC", ThingID: other, User: alice, Kind: reminders.MarkAt, Due: now})).To(BeTrue())
+		Expect(x.things.SetTold(ctx, "CCCCCCCCCCCCCCCCCCCC", []string{x.b.ID}, now.Add(time.Second))).To(Succeed())
+		Expect(say(x, 1, "1h")).To(Equal(snoozed(x)))
+		Expect(again(x)).NotTo(BeZero())
+	})
+
 	// What the runner sends decides what a reply word answers.
 	Describe("after a pass of the runner", func() {
 		// run reports the things, due now unless at says otherwise, and sends
