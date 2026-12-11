@@ -44,6 +44,7 @@ func RunStoreSuite(newStore NewStore) {
 	describeProperty(newStore)
 	describeConcurrency(newStore)
 	describeMaterialize(newStore)
+	describeDelta(newStore)
 	describeUpper(newStore)
 	describeUpperOwn(newStore)
 	describeSandboxAccess(newStore)

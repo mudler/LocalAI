@@ -18,6 +18,12 @@ func (s *Workspace) currentRev(ctx context.Context, q querier) (int64, error) {
 // with folders as real folders and files as hard links to their blobs. dir
 // must be empty. It returns the revision it used.
 func (s *Workspace) MaterializeRoot(ctx context.Context, v View, dir *os.Root) (int64, error) {
+	return s.materializeRoot(ctx, v, dir, nil)
+}
+
+// materializeRoot is MaterializeRoot for the items keep accepts; a nil keep
+// accepts all of them.
+func (s *Workspace) materializeRoot(ctx context.Context, v View, dir *os.Root, keep func(string) bool) (int64, error) {
 	pts, err := CheckMountPoints(v)
 	if err != nil {
 		return 0, err
@@ -115,6 +121,9 @@ func (s *Workspace) MaterializeRoot(ctx context.Context, v View, dir *os.Root) (
 		return 0, err
 	}
 	for _, it := range items {
+		if keep != nil && !keep(it.path) {
+			continue
+		}
 		if it.dir {
 			if err := dir.MkdirAll(it.path, 0o755); err != nil { // #nosec G301 -- the materialized tree is read by the sandbox process
 				return 0, err
@@ -131,4 +140,23 @@ func (s *Workspace) MaterializeRoot(ctx context.Context, v View, dir *os.Root) (
 // Materialize builds the view in the folder dir, which is made when missing.
 func (s *Workspace) Materialize(ctx context.Context, v View, dir string) (int64, error) {
 	return MaterializeAt(ctx, s, v, dir)
+}
+
+// ViewDelta lists the change sets after since that touch v.
+func (s *Workspace) ViewDelta(ctx context.Context, v View, since int64, limit int) (Delta, error) {
+	return ViewDeltaOf(ctx, s, v, since, limit)
+}
+
+// MaterializePaths builds only the given paths of v in the folder dir, which
+// is made when missing.
+func (s *Workspace) MaterializePaths(ctx context.Context, v View, dir string, paths []string) (int64, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil { // #nosec G301 -- the materialized tree is read by the sandbox process
+		return 0, err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = root.Close() }()
+	return s.materializeRoot(ctx, v, root, PathKeeper(paths))
 }
