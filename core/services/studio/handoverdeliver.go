@@ -99,7 +99,7 @@ func (h *Handovers) deliver(ctx context.Context, j handover.Job) error {
 			// Nothing was sent and nothing waits: the next pass tries again.
 			h.release(ctx, cur.ID, n.ID, claim)
 			return nil
-		case ctx.Err() != nil:
+		case err != nil && ctx.Err() != nil:
 			// A stop that cut the send says nothing about the platform (the
 			// transport does not wrap the context error, so the state of ctx
 			// is the test): give the claim back so the next pass, here or
