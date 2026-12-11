@@ -2207,7 +2207,8 @@
       "refuses another package than the one that was reviewed",
       "stops when the backup cannot be taken",
       "with the same data format",
-      "with a newer data format"
+      "with a newer data format",
+      "never moves past a file that was allowed once with an unverified publisher"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -5691,7 +5692,8 @@
           "refuses another package than the one that was reviewed",
           "stops when the backup cannot be taken",
           "with the same data format",
-          "with a newer data format"
+          "with a newer data format",
+          "never moves past a file that was allowed once with an unverified publisher"
         ]
       },
       {
