@@ -52,12 +52,12 @@ index 000000000..7f6bb8883
 +#include "common.cuh"
 +#include "localai-patch-report.cuh"
 +#include "localai-mmq-stream-k-order.cuh" // 0010
++#include "localai-mmvq-geom.cuh"         // 0026
 +#include "localai-fa-ncols2.cuh"      // 0012
 +#include "localai-pdl-stage.cuh"      // 0014
 +#include "localai-mmq-few-start.cuh"  // 0015
 +#include "localai-mmvq-split-gate.cuh"   // 0024
 +#include "localai-mmvq-small-k-limit.cuh" // 0025
-+#include "localai-mmvq-geom.cuh"         // 0026
 +#include "localai-rdna35-q6k.cuh"     // 0040
 +#include "localai-rdna35-fa.cuh"      // 0041
 +
@@ -180,6 +180,11 @@ index 000000000..7f6bb8883
 +                localai_report_switch(out, first, "localai_moe_group_small", state, mode < 0 ? std::string(types) : "");
 +            }
 +
++            // 0026: the launch geometry of the mat-vec kernel, NVIDIA only (it needs the kernel's warp size of 32);
++            // the automatic choice runs it on Thor only.
++            localai_report_switch(out, first, "localai_mmvq_geom",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
++
 +            // 0024 and 0025: the short-row mat-vec kernel, CUDA and HIP except RDNA; their automatic choice runs
 +            // them on Thor only.
 +            {
@@ -189,11 +194,6 @@ index 000000000..7f6bb8883
 +                localai_report_switch(out, first, "localai_small_k_inclusive",
 +                    !hw ? "not_used" : localai_small_k_inclusive(id) ? "on" : "off");
 +            }
-+
-+            // 0026: the launch geometry of the mat-vec kernel, NVIDIA only (it needs the kernel's warp size of 32);
-+            // the automatic choice runs it on Thor only.
-+            localai_report_switch(out, first, "localai_mmvq_geom",
-+                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
 +
 +            // 0040 and 0041: RDNA3.5 only, the same test as their hooks in mmq.cu and fattn.cu.
 +            {
