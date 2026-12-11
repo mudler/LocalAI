@@ -49,13 +49,10 @@ func (c *Connectors) newChat(ctx context.Context, b connectors.Binding, m contra
 	}
 	// A turn that runs keeps its chat: the reset waits for the sender to ask
 	// again once the answer is out.
-	busy := false
-	if chatID, ok, err := c.o.Store.ChatOf(ctx, b.ID, key); err == nil && ok {
-		st := c.sender(b.ID, "\x01"+chatID)
-		c.smu.Lock()
-		busy = st.active
-		c.smu.Unlock()
-	}
+	st := c.sender(b.ID, "\x01"+key)
+	c.smu.Lock()
+	busy := st.active
+	c.smu.Unlock()
 	if busy {
 		c.audit(b, m.SenderID, "chat.new", "busy")
 		tell("new.busy")
@@ -66,6 +63,12 @@ func (c *Connectors) newChat(ctx context.Context, b connectors.Binding, m contra
 		tell("unavailable")
 		return
 	}
+	// The chat is gone from the map, so its reply state is not needed again.
+	c.smu.Lock()
+	if cur := c.senders[b.ID+"\x00"+"\x01"+key]; cur == st && !st.active && st.joining == 0 {
+		delete(c.senders, b.ID+"\x00"+"\x01"+key)
+	}
+	c.smu.Unlock()
 	c.audit(b, m.SenderID, "chat.new", "reset")
 	tell("new.done")
 }

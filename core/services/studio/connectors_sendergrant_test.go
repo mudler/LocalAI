@@ -120,14 +120,10 @@ var _ = Describe("connector turns with senders of different standing", func() {
 		say(x, low, "second") // waits behind the running turn
 		close(x.release)      // the first turn fails
 		Eventually(func() []string { return x.bot.answers() }, "10s").ShouldNot(BeEmpty())
+		Eventually(func() bool { return !turn(x.r.svc, alice, x.chat).Running }, "10s", "10ms").Should(BeTrue())
 		// The next message of the high sender takes the waiting one with it.
-		Eventually(func() bool {
-			say(x, high, "third")
-			x.mu.Lock()
-			defer x.mu.Unlock()
-			_, ok := x.starts["second\n\nthird"]
-			return ok
-		}, "10s", "300ms").Should(BeTrue())
+		say(x, high, "third")
+		started(x, "second\n\nthird")
 		x.mu.Lock()
 		s := x.starts["second\n\nthird"]
 		x.mu.Unlock()
@@ -159,6 +155,30 @@ var _ = Describe("connector turns with senders of different standing", func() {
 		s := started(x, "high asks")
 		Expect(s.ok).To(BeTrue())
 		Expect(s.grant.Senders).To(Equal([]string{high}))
+	})
+
+	It("routes the answer of a reply in another thread as before while the first turn runs", func() {
+		x := setup(connectors.ConversationThread, map[string]bool{"a runs": true}, nil)
+		say(x, low, "start")
+		started(x, "start")
+		Eventually(func() int { x.bot.mu.Lock(); defer x.bot.mu.Unlock(); return len(x.bot.sentIDs) }, "10s").Should(Equal(1))
+		x.bot.mu.Lock()
+		answer := strconv.FormatInt(x.bot.sentIDs[0], 10)
+		x.bot.mu.Unlock()
+		Eventually(func() bool { return x.r.conns.RepliesActiveForTest() }, "10s", "10ms").Should(BeFalse())
+
+		say(x, low, "a runs", func(m *contract.ConnectorMessage) { m.ReplyTo, m.Thread = answer, "7" })
+		started(x, "a runs")
+		say(x, low, "b asks", func(m *contract.ConnectorMessage) { m.ReplyTo, m.Thread = "id-start", "8" })
+		close(x.release)
+		Eventually(func() []string { return x.bot.answers() }, "10s").Should(ContainElement("ok b asks"))
+		x.bot.mu.Lock()
+		defer x.bot.mu.Unlock()
+		i := slices.Index(x.bot.sent, "ok b asks")
+		// The answer follows the reply goroutine of the running turn, as it did
+		// before grants were kept with the messages. This pins that the fix
+		// leaves the routing as it was.
+		Expect(x.bot.sentThr[i]).To(BeEquivalentTo(7))
 	})
 
 	It("keeps the grants of two chats apart", func() {

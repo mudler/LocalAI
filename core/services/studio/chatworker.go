@@ -103,6 +103,9 @@ func (s *Service) ServeStart(ctx context.Context, req workerctl.ChatStartRequest
 	}
 	if req.Sender != nil {
 		ctx = withTurnWho(ctx, turnWho{Sender: senderOf(req.Sender)})
+	} else if req.Grant != nil && len(req.Grant.Senders) > 0 {
+		// A grant needs a sender to belong to.
+		ctx = withTurnWho(ctx, turnWho{Sender: &session.Sender{ID: req.Grant.Senders[0]}})
 	}
 	if req.NoWait {
 		ctx = withNoWait(ctx)

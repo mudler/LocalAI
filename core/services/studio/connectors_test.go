@@ -43,6 +43,7 @@ type scriptedBot struct {
 	sent     []string         // sendMessage texts
 	sentTo   []int64
 	sentIDs  []int64    // the message ID of each sendMessage
+	sentThr  []int64    // the message_thread_id of each sendMessage, 0 when none
 	edits    []botEdit  // editMessageText calls
 	deleted  []int64    // message IDs of deleteMessage calls
 	drafts   []botDraft // sendMessageDraft calls
@@ -148,6 +149,8 @@ func newScriptedBot() *scriptedBot {
 			b.modes = append(b.modes, mode)
 			b.sentTo = append(b.sentTo, int64(body["chat_id"].(float64)))
 			b.sentIDs = append(b.sentIDs, b.nextID)
+			thr, _ := body["message_thread_id"].(float64)
+			b.sentThr = append(b.sentThr, int64(thr))
 			_, _ = fmt.Fprintf(w, `{"ok":true,"result":{"message_id":%d}}`, b.nextID)
 		case "editMessageText":
 			mode, _ := body["parse_mode"].(string)

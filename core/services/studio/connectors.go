@@ -986,7 +986,7 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 		}
 	}
 	ctx = withTurnWho(ctx, who)
-	c.deliver(ctx, b, token, m, c.sender(b.ID, "\x01"+chatID), chatID, up, earlier)
+	c.deliver(ctx, b, token, m, c.sender(b.ID, "\x01"+key), chatID, up, earlier)
 }
 
 // projectKey is the sentence for a refused project agent: the project is not

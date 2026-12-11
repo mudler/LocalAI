@@ -595,6 +595,10 @@ type accessState struct {
 	// waiting holds the grant of each message that waits for a turn, by chat
 	// and then by the ID of the waiting message (see hold).
 	waiting map[string]map[string]heldGrant
+	// expected holds the grant of a message that is being queued: from before
+	// the store takes the message until its ID is known. A turn that takes
+	// the message in that gap finds its grant here, by sender.
+	expected map[string][]expectation
 	// subs ties the chat of a sub-agent to the turn that started it.
 	subs map[string]subGrant
 	log  []AccessEvent
@@ -646,6 +650,46 @@ func (a *accessState) hold(chat, id string, g turnGrant) {
 	a.waiting[chat][id] = heldGrant{turnGrant: g, at: now}
 }
 
+type expectation struct {
+	sender string
+	heldGrant
+}
+
+// expect keeps the grant of a message that is about to be queued, before the
+// message can be taken. The caller calls the returned function once hold has
+// the message ID, or when the queue failed.
+func (a *accessState) expect(chat, sender string, g turnGrant) func() {
+	e := expectation{sender: sender, heldGrant: heldGrant{turnGrant: g, at: time.Now()}}
+	a.mu.Lock()
+	if a.expected == nil {
+		a.expected = map[string][]expectation{}
+	}
+	a.expected[chat] = append(a.expected[chat], e)
+	a.mu.Unlock()
+	return func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		for i, x := range a.expected[chat] {
+			if x.at == e.at && x.sender == e.sender {
+				a.expected[chat] = slices.Delete(a.expected[chat], i, i+1)
+				break
+			}
+		}
+		if len(a.expected[chat]) == 0 {
+			delete(a.expected, chat)
+		}
+	}
+}
+
+// forget drops what the state keeps for a chat that is gone.
+func (a *accessState) forget(chat string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.waiting, chat)
+	delete(a.grants, chat)
+	delete(a.expected, chat)
+}
+
 // drop forgets the grants of waiting messages that a turn has taken.
 func (a *accessState) drop(chat string, ids []string) {
 	a.mu.Lock()
@@ -687,6 +731,20 @@ func (a *accessState) carried(chat string, own bool, ownGrant *turnGrant, ownSen
 		var g *heldGrant
 		if h, ok := a.waiting[chat][t.ID]; ok {
 			g = &h
+		} else if t.Sender != nil {
+			// The message is taken before its grant has its ID: use what is
+			// expected for the sender, all of it when there are several.
+			for _, e := range a.expected[chat] {
+				if e.sender != t.Sender.ID {
+					continue
+				}
+				if g == nil {
+					h := e.heldGrant
+					g = &h
+				} else {
+					g.turnGrant = g.turnGrant.merge(e.turnGrant)
+				}
+			}
 		}
 		judge(g, t.Sender)
 	}

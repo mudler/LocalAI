@@ -62,3 +62,38 @@ var _ = Describe("the grant of a turn that carries several messages", func() {
 		Expect(g.Caps).To(BeEmpty())
 	})
 })
+
+// A message can be taken by a turn between the moment the store has it and the
+// moment its grant is stored under its ID.
+var _ = Describe("the grant of a message that is being queued", func() {
+	high := turnGrant{Binding: "b", Senders: []string{"U1"}, Caps: []string{"memory.write"}, Paired: true}
+
+	It("is found by sender while the message is not stored yet, and not after", func() {
+		var a accessState
+		done := a.expect("c1", "U1", high)
+		taken := []store.Pending{{ID: "p1", Sender: &session.Sender{ID: "U1"}}}
+		g, ok := a.carried("c1", false, nil, nil, taken)
+		Expect(ok).To(BeTrue())
+		Expect(g.Caps).To(Equal([]string{"memory.write"}))
+		Expect(g.Paired).To(BeTrue())
+
+		other := []store.Pending{{ID: "p2", Sender: &session.Sender{ID: "U2"}}}
+		g, _ = a.carried("c1", false, nil, nil, other)
+		Expect(g.Caps).To(BeEmpty(), "the expectation of one sender is not another's")
+
+		done()
+		g, _ = a.carried("c1", false, nil, nil, taken)
+		Expect(g.Caps).To(BeEmpty())
+	})
+
+	It("is forgotten with the chat", func() {
+		var a accessState
+		a.hold("c1", "p1", high)
+		a.set("c1", high)
+		a.forget("c1")
+		_, held := a.get("c1")
+		Expect(held).To(BeFalse())
+		g, _ := a.carried("c1", false, nil, nil, []store.Pending{{ID: "p1", Sender: &session.Sender{ID: "U1"}}})
+		Expect(g.Caps).To(BeEmpty())
+	})
+})

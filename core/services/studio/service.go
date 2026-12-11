@@ -1425,18 +1425,33 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 			pend store.Pending
 			err  error
 		)
+		// The grant of the sender is kept before the message can be taken, so a
+		// turn that takes it at once holds the grant of this sender.
+		grant, hasGrant := turnGrantFrom(ctx)
+		hasGrant = hasGrant && msg.Sender != nil
+		doneExpect := func() {}
+		if hasGrant {
+			doneExpect = s.access.expect(conv, msg.Sender.ID, grant)
+		}
 		if msg.Sender != nil {
 			pend, err = s.d.Store.AddPendingFrom(ctx, p, conv, waiting, msg.Sender)
 		} else {
 			pend, err = s.d.Store.AddPending(ctx, p, conv, waiting)
 		}
 		if err != nil {
+			doneExpect()
 			return SendResult{}, err
 		}
-		if g, ok := turnGrantFrom(ctx); ok {
-			// The grant of the sender waits with the message.
-			s.access.hold(conv, pend.ID, g)
+		if hasGrant {
+			// The grant of the sender waits with the message. A turn may have
+			// taken the message already; it used the expected grant, so keep
+			// nothing then.
+			s.access.hold(conv, pend.ID, grant)
+			if left, perr := s.d.Store.Pending(ctx, p, conv); perr == nil && !slices.ContainsFunc(left, func(x store.Pending) bool { return x.ID == pend.ID }) {
+				s.access.drop(conv, []string{pend.ID})
+			}
 		}
+		doneExpect()
 		// The turn may have ended on another frontend between the claim and the
 		// queue. Nothing would start for this message then, so look again; the
 		// claim decides who starts it.
@@ -1467,8 +1482,10 @@ func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg s
 		ids[i] = t.ID
 	}
 	// The turn holds what the senders of all its messages may do.
+	// Only a message with a sender may bring a grant: a message that a tool
+	// sends to another chat must not set the grant of that chat.
 	var own *turnGrant
-	if g, ok := turnGrantFrom(ctx); ok {
+	if g, ok := turnGrantFrom(ctx); ok && msg.Sender != nil {
 		own = &g
 	}
 	grant, carried := s.access.carried(conv, strings.TrimSpace(msg.Text) != "" || msg.Sender != nil || own != nil, own, msg.Sender, taken)
@@ -2229,6 +2246,7 @@ func (s *Service) Delete(ctx context.Context, user, conv string) error {
 	if s.loops != nil {
 		s.loops.forgetChat(ctx, p, conv)
 	}
+	s.access.forget(conv)
 	return nil
 }
 
