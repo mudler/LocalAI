@@ -70,8 +70,13 @@ type ForwardedRequest struct {
 	// covered by the signature, and the owner restores it, so the add-on is
 	// told and its callbacks are handled at that level. Omitted for a normal
 	// request, so such a request signs as before.
-	Privacy   string `json:"privacy,omitempty"`
-	Signature []byte `json:"signature"`
+	Privacy string `json:"privacy,omitempty"`
+	// AgentLimit is the resource limit of the agent of the call (see
+	// contract.WithAgentLimit). It is covered by the signature, and the owner
+	// restores it, so its client writes it in the request as it would for a
+	// call made on the owner itself. Omitted when there is none.
+	AgentLimit *contract.AgentLimit `json:"agentLimit,omitempty"`
+	Signature  []byte               `json:"signature"`
 }
 
 // Binding returns the chat binding of the request. Call it only on a request
@@ -129,6 +134,9 @@ func (v *ForwardVerifier) Verify(ctx context.Context, peer PeerIdentity, message
 		return denied()
 	}
 	if _, err := privacy.ParseLevel(message.Privacy); err != nil {
+		return denied()
+	}
+	if !contract.ValidAgentLimit(message.AgentLimit) {
 		return denied()
 	}
 	a := message.Actor

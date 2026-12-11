@@ -470,3 +470,12 @@ var _ = Describe("a file result of a read that names no resource, with credentia
 		Expect(files.requests[0].Credential).To(BeEmpty())
 	})
 })
+
+var _ = Describe("scrub of the host-only request fields", func() {
+	It("drops a limit that a caller sent", func() {
+		r := contract.Request{Privacy: "memory-off", AgentLimit: &contract.AgentLimit{Resources: []contract.AgentLimitEntry{{ResourceID: "r1", Mode: "write"}}}}
+		scrub(&r)
+		Expect(r.AgentLimit).To(BeNil())
+		Expect(r.Privacy).To(BeEmpty())
+	})
+})

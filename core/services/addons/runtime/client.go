@@ -155,15 +155,17 @@ func (c *Client) admitIn(p pool) (func(), error) {
 	return func() { once.Do(func() { c.mu.Lock(); c.active--; c.mu.Unlock() }) }, nil
 }
 
-// withPrivacy sets the privacy level of the call that ctx carries in the
+// withHostFields sets the privacy level of the call that ctx carries in the
 // request, replacing any value a caller put there. An add-on that declares a
 // feature level below contract.PrivacyFeatureLevel gets no field: its SDK
 // refuses a request with a field it does not know.
 //
 // It also sets the idempotency key that ctx carries, under the same rule for
-// contract.ActionsFeatureLevel.
-func (c *Client) withPrivacy(ctx context.Context, e *contract.Envelope) {
+// contract.ActionsFeatureLevel. Whatever limit a caller put in the request is
+// dropped here; withAgentLimit is the only way one gets in.
+func (c *Client) withHostFields(ctx context.Context, e *contract.Envelope) {
 	e.Request.Privacy = ""
+	e.Request.AgentLimit = nil
 	e.Request.IdempotencyKey = ""
 	if k := contract.IdempotencyKeyFrom(ctx); k != "" && c.featureLevel >= contract.ActionsFeatureLevel && contract.ValidIdempotencyKey(k) {
 		e.Request.IdempotencyKey = k
@@ -176,6 +178,21 @@ func (c *Client) withPrivacy(ctx context.Context, e *contract.Envelope) {
 		e.Request.Privacy = contract.PrivacyMemoryOff
 	case privacy.ZeroRetention:
 		e.Request.Privacy = contract.PrivacyZeroRetention
+	}
+}
+// withAgentLimit puts the resource limit of the agent of the call, which ctx
+// carries, in the request. It is for the calls that run a tool on behalf of a
+// chat (read, act and preview). The apply that follows a confirmation, the
+// output stream and the progress read carry none: the list of the agent may
+// have changed since, and the add-on must not depend on it there. An add-on
+// that declares a level below contract.AgentScopeFeatureLevel gets no field,
+// because its SDK refuses a request with a field it does not know.
+func (c *Client) withAgentLimit(ctx context.Context, e *contract.Envelope) {
+	if c.featureLevel < contract.AgentScopeFeatureLevel {
+		return
+	}
+	if l, ok := contract.AgentLimitFrom(ctx); ok && l != nil && contract.ValidAgentLimit(l) {
+		e.Request.AgentLimit = l.Clone()
 	}
 }
 func (c *Client) valid(e contract.Envelope, scope string) error {
@@ -349,7 +366,8 @@ func (c *Client) Read(ctx context.Context, v contract.Envelope) (contract.Result
 	if e := c.valid(v, "read"); e != nil {
 		return r, e
 	}
-	c.withPrivacy(ctx, &v)
+	c.withHostFields(ctx, &v)
+	c.withAgentLimit(ctx, &v)
 	e := c.call(ctx, "/read", &v, v, &r, c.limits.ReadTimeout)
 	if e == nil {
 		e = r.Validate(c.limits)
@@ -371,7 +389,8 @@ func (c *Client) Act(ctx context.Context, v contract.Envelope) (contract.Result,
 	if e := c.valid(v, "act"); e != nil {
 		return r, e
 	}
-	c.withPrivacy(ctx, &v)
+	c.withHostFields(ctx, &v)
+	c.withAgentLimit(ctx, &v)
 	slot, refusal := c.reserveJobLease(v)
 	if refusal != nil {
 		return *refusal, nil
@@ -621,7 +640,8 @@ func (c *Client) Preview(ctx context.Context, v contract.Envelope) (contract.Pre
 	if e := c.valid(v, "preview"); e != nil {
 		return r, e
 	}
-	c.withPrivacy(ctx, &v)
+	c.withHostFields(ctx, &v)
+	c.withAgentLimit(ctx, &v)
 	e := c.call(ctx, "/preview", &v, v, &r, c.limits.PreviewTimeout)
 	if e == nil {
 		e = r.Validate(time.Now(), c.limits)
@@ -652,7 +672,7 @@ func (c *Client) Apply(ctx context.Context, v contract.Envelope, revision contra
 	if revision.Schema == 0 {
 		return r, ErrNotSent
 	}
-	c.withPrivacy(ctx, &v)
+	c.withHostFields(ctx, &v)
 	if c.chatOutputTool(v.Request.Arguments) {
 		var wire chatApplyReceipt
 		if err := c.call(ctx, "/apply", &v, ApplyRequest{v, revision}, &wire, c.limits.ApplyTimeout); err != nil {
@@ -690,7 +710,7 @@ func (c *Client) OpenOutput(ctx context.Context, v contract.Envelope, handle str
 	if e := c.valid(v, "output"); e != nil {
 		return nil, e
 	}
-	c.withPrivacy(ctx, &v)
+	c.withHostFields(ctx, &v)
 	if (contract.Receipt{OperationID: handle, State: contract.ReceiptUnknown}).Validate(c.limits) != nil {
 		return nil, ErrRuntime
 	}

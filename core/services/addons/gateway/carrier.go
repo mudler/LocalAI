@@ -333,6 +333,10 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 		if level, err := privacy.ParseLevel(m.Privacy); err == nil {
 			r = r.WithContext(privacy.WithLevel(r.Context(), level))
 		}
+		// And the resource limit of the agent of the call.
+		if m.AgentLimit != nil {
+			r = r.WithContext(contract.WithAgentLimit(r.Context(), m.AgentLimit))
+		}
 		var wire wireRequest
 		if decode(bytes.NewReader(m.Body), &wire) != nil || wire.Request.OperationID != m.OperationID || (wire.Relay != nil && wire.Relay.Request.OperationID != m.OperationID) {
 			http.Error(w, "invalid binding", 400)
@@ -922,6 +926,9 @@ func (c *Carrier) sendCtx(ctx context.Context, a contract.Actor, wire wireReques
 	}
 	if level := privacy.FromContext(ctx); level.Incognito() {
 		m.Privacy = level.String()
+	}
+	if l, ok := contract.AgentLimitFrom(ctx); ok && l != nil {
+		m.AgentLimit = l
 	}
 	m.Sign(c.config.SigningKey)
 	b, _ := json.Marshal(m)

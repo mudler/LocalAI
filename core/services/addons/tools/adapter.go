@@ -1220,6 +1220,17 @@ func (t *ToolAdapter) executeTool(ctx context.Context, actor contract.Actor, con
 	if res, refused := limitedResult(ctx, def, name, resource); refused {
 		return res, nil
 	}
+	// The same list, as the add-on sees it: for every tool of an add-on that
+	// opted in, also an action tool, whose resource is the chat and so cannot
+	// carry the limit. The runtime client writes it in the request, for an
+	// add-on that declares the level. Nil means no limit.
+	if scopedBy(def) {
+		var lim *contract.AgentLimit
+		if l, ok := resourceLimitsOf(ctx); ok {
+			lim = l.Effective(def.AddonID)
+		}
+		ctx = contract.WithAgentLimit(ctx, lim)
+	}
 	op, err := t.newID()
 	if err != nil {
 		return ToolResult{}, gateway.ErrUnavailable
