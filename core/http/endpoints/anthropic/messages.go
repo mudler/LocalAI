@@ -1128,9 +1128,10 @@ func convertAnthropicTools(input *schema.AnthropicRequest, cfg *config.ModelConf
 	var funcs functions.Functions
 	for _, tool := range input.Tools {
 		f := functions.Function{
-			Name:        tool.Name,
-			Description: tool.Description,
-			Parameters:  tool.InputSchema,
+			Name:           tool.Name,
+			Description:    tool.Description,
+			Parameters:     tool.InputSchema,
+			ParameterOrder: tool.ParameterOrder,
 		}
 		funcs = append(funcs, f)
 	}

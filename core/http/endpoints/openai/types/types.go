@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"github.com/mudler/LocalAI/pkg/jsonorder"
 )
 
 // The voice the model uses to respond. Voice cannot be changed during the session once the model has responded with audio at least once. Current voice options are alloy, ash, ballad, coral, echo, sage, shimmer, verse, marin, and cedar. We recommend marin and cedar for best quality.
@@ -177,6 +179,23 @@ type ToolFunction struct {
 
 	// The jsonschema representing the parameters
 	Parameters any `json:"parameters,omitempty"`
+
+	// ParameterOrder is the JSON Parameters were decoded from, for its key
+	// order (see jsonorder).
+	ParameterOrder json.RawMessage `json:"-"`
+}
+
+func (t *ToolFunction) UnmarshalJSON(data []byte) error {
+	type typeAlias ToolFunction
+	if err := json.Unmarshal(data, (*typeAlias)(t)); err != nil {
+		return err
+	}
+	var raw struct {
+		Parameters json.RawMessage `json:"parameters"`
+	}
+	err := json.Unmarshal(data, &raw)
+	t.ParameterOrder = raw.Parameters
+	return err
 }
 
 func (t ToolFunction) ToolType() ToolType {
@@ -188,6 +207,13 @@ func (t ToolFunction) MarshalJSON() ([]byte, error) {
 	type toolFunction struct {
 		typeAlias
 		Type ToolType `json:"type"`
+	}
+	if t.Parameters != nil && len(t.ParameterOrder) > 0 {
+		parameters, err := jsonorder.Marshal(t.Parameters, t.ParameterOrder)
+		if err != nil {
+			return nil, err
+		}
+		t.Parameters = parameters
 	}
 	shadow := toolFunction{
 		typeAlias: typeAlias(t),

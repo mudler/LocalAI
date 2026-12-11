@@ -37,6 +37,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/jsonorder"
 	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 	"github.com/mudler/xlog"
 	"gorm.io/gorm"
@@ -1246,7 +1247,7 @@ func (s *studioAddons) ToolsScoped(ctx context.Context, user string, excluded fu
 	}
 	out := make([]studio.AddonTool, 0, len(defs))
 	for _, d := range defs {
-		raw, err := json.Marshal(d.Parameters)
+		raw, err := jsonorder.Marshal(d.Parameters, d.ParameterOrder)
 		if err != nil {
 			continue
 		}

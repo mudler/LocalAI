@@ -924,9 +924,10 @@ func runRealtimeSession(application *application.Application, t Transport, model
 			fnCopy := fn
 			assistantTools = append(assistantTools, types.ToolUnion{
 				Function: &types.ToolFunction{
-					Name:        fnCopy.Name,
-					Description: fnCopy.Description,
-					Parameters:  fnCopy.Parameters,
+					Name:           fnCopy.Name,
+					Description:    fnCopy.Description,
+					Parameters:     fnCopy.Parameters,
+					ParameterOrder: fnCopy.ParameterOrder,
 				},
 			})
 		}

@@ -78,6 +78,22 @@ type AnthropicTool struct {
 	Name        string         `json:"name"`
 	Description string         `json:"description,omitempty"`
 	InputSchema map[string]any `json:"input_schema"`
+	// ParameterOrder is the JSON InputSchema was decoded from, for its key
+	// order (see jsonorder).
+	ParameterOrder json.RawMessage `json:"-"`
+}
+
+func (t *AnthropicTool) UnmarshalJSON(data []byte) error {
+	type plain AnthropicTool
+	if err := json.Unmarshal(data, (*plain)(t)); err != nil {
+		return err
+	}
+	var raw struct {
+		InputSchema json.RawMessage `json:"input_schema"`
+	}
+	err := json.Unmarshal(data, &raw)
+	t.ParameterOrder = raw.InputSchema
+	return err
 }
 
 // AnthropicMessage represents a message in the Anthropic format

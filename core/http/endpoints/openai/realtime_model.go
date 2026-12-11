@@ -441,20 +441,23 @@ func (m *wrappedModel) renderPredictPrompt(input schema.OpenAIRequest, turnCfg *
 			for _, t := range tools {
 				if t.Function != nil {
 					var params map[string]any
+					order := t.Function.ParameterOrder
 
 					switch p := t.Function.Parameters.(type) {
 					case map[string]any:
 						params = p
 					case string:
+						order = json.RawMessage(p)
 						if err := json.Unmarshal([]byte(p), &params); err != nil {
 							xlog.Warn("Failed to parse parameters JSON string", "error", err, "function", t.Function.Name)
 						}
 					}
 
 					funcs = append(funcs, functions.Function{
-						Name:        t.Function.Name,
-						Description: t.Function.Description,
-						Parameters:  params,
+						Name:           t.Function.Name,
+						Description:    t.Function.Description,
+						Parameters:     params,
+						ParameterOrder: order,
 					})
 				}
 			}
@@ -550,10 +553,12 @@ func realtimeToolsJSON(tools []types.ToolUnion, toolChoice *types.ToolChoiceUnio
 		for _, t := range tools {
 			if t.Function != nil {
 				var params map[string]any
+				order := t.Function.ParameterOrder
 				switch p := t.Function.Parameters.(type) {
 				case map[string]any:
 					params = p
 				case string:
+					order = json.RawMessage(p)
 					if err := json.Unmarshal([]byte(p), &params); err != nil {
 						xlog.Warn("Failed to parse parameters JSON string", "error", err, "function", t.Function.Name)
 					}
@@ -570,9 +575,10 @@ func realtimeToolsJSON(tools []types.ToolUnion, toolChoice *types.ToolChoiceUnio
 				chatTools = append(chatTools, functions.Tool{
 					Type: "function",
 					Function: functions.Function{
-						Name:        t.Function.Name,
-						Description: t.Function.Description,
-						Parameters:  params,
+						Name:           t.Function.Name,
+						Description:    t.Function.Description,
+						Parameters:     params,
+						ParameterOrder: order,
 					},
 				})
 			}

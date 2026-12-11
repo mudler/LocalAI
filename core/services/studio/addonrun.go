@@ -125,6 +125,17 @@ func addonRunToolOf(t session.Tool) AddonRunTool {
 	if json.Compact(&buf, t.Schema) == nil {
 		schema = buf.Bytes()
 	}
+	// An add-on's schema is hashed with sorted keys: the order of its
+	// properties is not part of what the person chose, and the choices kept
+	// from before the order reached the chat stay valid.
+	if mcpendpoint.IsAddonToolName(t.Name) || (t.Provider != "" && t.Provider != BuiltinProvider) {
+		var doc any
+		if json.Unmarshal(schema, &doc) == nil {
+			if sorted, err := json.Marshal(doc); err == nil {
+				schema = sorted
+			}
+		}
+	}
 	// Whether the tool only reads is part of its definition: the person
 	// chose it as one or the other.
 	ro := []byte("writes")

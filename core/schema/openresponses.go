@@ -2,6 +2,9 @@ package schema
 
 import (
 	"context"
+	"encoding/json"
+
+	"github.com/mudler/LocalAI/pkg/jsonorder"
 )
 
 // Open Responses status constants
@@ -82,6 +85,38 @@ type ORFunctionTool struct {
 	// Tools holds the member tools of a type "namespace" entry (Codex sends
 	// each MCP server's tools this way).
 	Tools []ORFunctionTool `json:"tools,omitempty"`
+	// ParameterOrder is the JSON Parameters were decoded from, for its key
+	// order (see jsonorder).
+	ParameterOrder json.RawMessage `json:"-"`
+}
+
+func (t *ORFunctionTool) UnmarshalJSON(data []byte) error {
+	type plain ORFunctionTool
+	if err := json.Unmarshal(data, (*plain)(t)); err != nil {
+		return err
+	}
+	var raw struct {
+		Parameters json.RawMessage `json:"parameters"`
+	}
+	err := json.Unmarshal(data, &raw)
+	t.ParameterOrder = raw.Parameters
+	return err
+}
+
+// MarshalJSON keeps the order in the tools a response echoes.
+func (t ORFunctionTool) MarshalJSON() ([]byte, error) {
+	type plain ORFunctionTool
+	if len(t.ParameterOrder) == 0 || len(t.Parameters) == 0 {
+		return json.Marshal(plain(t))
+	}
+	parameters, err := jsonorder.Marshal(t.Parameters, t.ParameterOrder)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		plain
+		Parameters json.RawMessage `json:"parameters"`
+	}{plain(t), parameters})
 }
 
 // ORReasoningParam represents reasoning configuration
