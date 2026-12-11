@@ -1758,18 +1758,38 @@ var _ = Describe("Backend container", Ordered, func() {
 			return res
 		}
 		system := pagedPrompt(600, ctxSize/4)
-		cold := predict(pagedPrompt(601, ctxSize/4) + " Question: one.")
+		tctx, tcancel := context.WithTimeout(context.Background(), time.Minute)
+		tok, err := client.TokenizeString(tctx, &pb.PredictOptions{Prompt: system})
+		tcancel()
+		Expect(err).NotTo(HaveOccurred())
+		nSystem := len(tok.GetTokens())
+
+		started := make(chan struct{})
 		done := make(chan pagedStream, 1)
 		go func() {
-			done <- pagedPredictCached(client, system+" Question: two.", 120, 5*time.Minute)
+			done <- pagedPredictOpts(client, &pb.PredictOptions{
+				Prompt: system + " Question: two.", Tokens: 200, Temperature: 0, TopK: 1, Seed: 1,
+				IgnoreEOS: true, PromptCacheAll: true,
+			}, 5*time.Minute, func() { close(started) })
 		}()
-		time.Sleep(3 * time.Second) // the first request is decoding now
+		// A token means that the whole prompt of the first request is in its cells.
+		select {
+		case <-started:
+		case r := <-done:
+			Fail(fmt.Sprintf("the first request ended without a token: %v", r.err))
+		}
 		warm := predict(system + " Question: three.")
+		warmDone := time.Now()
 		first := <-done
 		Expect(first.err).NotTo(HaveOccurred())
-		GinkgoWriter.Printf("paged attach: prompt processing %.1f ms cold, %.1f ms with the shared prefix\n",
-			cold.GetTimingPromptProcessing(), warm.GetTimingPromptProcessing())
-		Expect(warm.GetTimingPromptProcessing()).To(BeNumerically("<", cold.GetTimingPromptProcessing()/2),
+		// A finished slot would give its prefix through slot reuse, not by sharing.
+		Expect(first.chunk[len(first.chunk)-1]).To(BeTemporally(">", warmDone),
+			"the first request finished too early to test sharing with a live slot")
+		GinkgoWriter.Printf("paged attach: %d of %d prompt tokens cached, shared prefix of %d tokens\n",
+			warm.GetCachedTokens(), warm.GetPromptTokens(), nSystem)
+		// Counted by the server, so a loaded machine cannot change the result.
+		// The margin is for a token boundary at the end of the shared text.
+		Expect(warm.GetCachedTokens()).To(BeNumerically(">=", nSystem-4),
 			"the shared prefix was read again instead of attached")
 	})
 

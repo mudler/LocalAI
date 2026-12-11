@@ -43,7 +43,8 @@ func pagedPredict(client pb.BackendClient, prompt string, tokens int32, timeout 
 	}, timeout)
 }
 
-func pagedPredictOpts(client pb.BackendClient, opts *pb.PredictOptions, timeout time.Duration) pagedStream {
+// A non-nil onFirst is called once, when the first non-empty chunk arrives.
+func pagedPredictOpts(client pb.BackendClient, opts *pb.PredictOptions, timeout time.Duration, onFirst ...func()) pagedStream {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	out := pagedStream{sent: time.Now()}
@@ -65,17 +66,15 @@ func pagedPredictOpts(client pb.BackendClient, opts *pb.PredictOptions, timeout 
 		if len(msg.GetMessage()) > 0 {
 			b.Write(msg.GetMessage())
 			out.chunk = append(out.chunk, time.Now())
+			if len(out.chunk) == 1 {
+				for _, f := range onFirst {
+					f()
+				}
+			}
 		}
 	}
 	out.text = b.String()
 	return out
-}
-
-// pagedPredictCached is pagedPredict with the prompt cache on.
-func pagedPredictCached(client pb.BackendClient, prompt string, tokens int32, timeout time.Duration) pagedStream {
-	return pagedPredictOpts(client, &pb.PredictOptions{
-		Prompt: prompt, Tokens: tokens, Temperature: 0, TopK: 1, Seed: 1, IgnoreEOS: true, PromptCacheAll: true,
-	}, timeout)
 }
 
 // pagedConcurrent runs all prompts at once and returns the results in prompt order.
