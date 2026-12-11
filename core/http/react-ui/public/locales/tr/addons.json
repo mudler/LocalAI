@@ -220,7 +220,7 @@
       "name": "En fazla 256 karakterlik bir ad gir.",
       "reference": "Bu bir başvuru adına benzemiyor. Gizli değeri değil, yapılandırılmış bir kimlik bilgisinin adını kullan.",
       "required": "İmza zorunlu olduğunda gereklidir.",
-      "url": "Bir http veya https adresi gir.",
+      "url": "Bir http, https veya oci:// adresi gir.",
       "urlCredentials": "Adres kullanıcı adı veya şifre içermemeli.",
       "urlQuery": "Adres sorgu dizesi veya parça içermemeli.",
       "either": "Tam kimliği veya deseni kullan, ikisini birden değil.",
@@ -251,7 +251,7 @@
     "hints": {
       "id": "Küçük harf, rakam ve tire. Sonradan değiştirilemez.",
       "reference": "Bir yöneticinin bu sunucuda yapılandırdığı kimlik bilgisinin adı. Buraya asla token veya şifre yapıştırma.",
-      "url": "Kimlik bilgisi veya sorgu dizesi içermeyen bir https adresi.",
+      "url": "Kimlik bilgisi veya sorgu dizesi içermeyen bir https ya da oci:// adresi.",
       "identityRegex": "^ ile $ arasında sabitlenmiş, tam kimlik yerine kullanılan bir desen. Backend kitaplıkları bunu, master ve etiketlerden gelen yapıların ikisinin de doğrulanması için kullanır. Bir eklenti, ancak kaynak depo da ayarlanmışsa bir desene göre doğrulanır.",
       "sourceRepository": "İmzanın yapılmış olması gereken deponun https adresi, örneğin https://github.com/owner/repo. LocalAI bunu imza sertifikasıyla birebir karşılaştırır.",
       "format": "Kitaplık dizini, ortak kitaplık girdisi biçimini kullanır. Galeri dizini, galeri bayraklarının adlandırdığı gibi bir model veya backend galerisidir.",

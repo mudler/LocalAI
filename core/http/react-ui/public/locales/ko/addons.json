@@ -217,7 +217,7 @@
       "name": "256자 이하의 이름을 입력하세요.",
       "reference": "참조 이름처럼 보이지 않습니다. 비밀 값이 아니라 구성된 자격 증명의 이름을 사용하세요.",
       "required": "서명을 요구할 때는 필수입니다.",
-      "url": "http 또는 https 주소를 입력하세요.",
+      "url": "http, https 또는 oci:// 주소를 입력하세요.",
       "urlCredentials": "주소에 사용자 이름이나 비밀번호를 넣을 수 없습니다.",
       "urlQuery": "주소에 쿼리 문자열이나 프래그먼트를 넣을 수 없습니다.",
       "either": "Use the exact identity or the pattern, not both.",
@@ -243,7 +243,7 @@
     "hints": {
       "id": "소문자, 숫자, 하이픈. 나중에 변경할 수 없습니다.",
       "reference": "관리자가 이 서버에 구성한 자격 증명의 이름입니다. 여기에 토큰이나 비밀번호를 붙여 넣지 마세요.",
-      "url": "자격 증명과 쿼리 문자열이 없는 https 주소.",
+      "url": "자격 증명과 쿼리 문자열이 없는 https 또는 oci:// 주소.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",

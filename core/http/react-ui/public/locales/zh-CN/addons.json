@@ -220,7 +220,7 @@
       "name": "请输入不超过 256 个字符的名称。",
       "reference": "这看起来不像引用名称。请使用已配置凭据的名称,而不是密钥本身。",
       "required": "要求签名时必填。",
-      "url": "请输入 http 或 https 地址。",
+      "url": "请输入 http、https 或 oci:// 地址。",
       "urlCredentials": "地址不能包含用户名或密码。",
       "urlQuery": "地址不能包含查询字符串或片段。",
       "either": "精确身份和匹配模式只能选择其一。",
@@ -251,7 +251,7 @@
     "hints": {
       "id": "小写字母、数字和连字符,之后不能更改。",
       "reference": "管理员在此服务器上配置的凭据名称。切勿在此粘贴令牌或密码。",
-      "url": "不含凭据和查询字符串的 https 地址。",
+      "url": "不含凭据和查询字符串的 https 或 oci:// 地址。",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "资源库索引使用共享的条目结构。模型库索引对应配置参数所指的模型或后端模型库。",

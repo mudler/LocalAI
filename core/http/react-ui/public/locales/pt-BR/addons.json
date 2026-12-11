@@ -217,7 +217,7 @@
       "name": "Informe um nome de até 256 caracteres.",
       "reference": "Isto não parece um nome de referência. Use o nome de uma credencial configurada, não o segredo.",
       "required": "Obrigatório quando uma assinatura é exigida.",
-      "url": "Informe um endereço http ou https.",
+      "url": "Informe um endereço http, https ou oci://.",
       "urlCredentials": "O endereço não deve conter nome de usuário nem senha.",
       "urlQuery": "O endereço não deve conter string de consulta nem fragmento.",
       "either": "Use the exact identity or the pattern, not both.",
@@ -243,7 +243,7 @@
     "hints": {
       "id": "Letras minúsculas, dígitos e hifens. Não pode mudar depois.",
       "reference": "O nome de uma credencial que um administrador configurou neste servidor. Nunca cole um token ou senha aqui.",
-      "url": "Um endereço https sem credenciais nem string de consulta.",
+      "url": "Um endereço https ou oci:// sem credenciais nem string de consulta.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",

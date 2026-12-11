@@ -6258,6 +6258,7 @@
       "installed: a refusal of the installed list leaves the page without the management tab content",
       "installed: an old Installed address lands on Installed and the management link opens the details",
       "libraries: a private library is saved by credential reference and never carries a secret",
+      "libraries: a signed library is added by its oci:// address",
       "libraries: removing a library says installed add-ons stay and leaves them installed",
       "libraries: a refresh reports its result and a failed fetch is shown as failed",
       "libraries: a failed library shows its error and the last good refresh on its own row",

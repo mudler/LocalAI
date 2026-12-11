@@ -217,7 +217,7 @@
       "name": "Masukkan nama hingga 256 karakter.",
       "reference": "Ini tidak terlihat seperti nama referensi. Gunakan nama kredensial yang dikonfigurasi, bukan rahasianya.",
       "required": "Wajib diisi bila tanda tangan diwajibkan.",
-      "url": "Masukkan alamat http atau https.",
+      "url": "Masukkan alamat http, https, atau oci://.",
       "urlCredentials": "Alamat tidak boleh berisi nama pengguna atau kata sandi.",
       "urlQuery": "Alamat tidak boleh berisi query string atau fragmen.",
       "either": "Use the exact identity or the pattern, not both.",
@@ -243,7 +243,7 @@
     "hints": {
       "id": "Huruf kecil, angka, dan tanda hubung. Tidak dapat diubah nanti.",
       "reference": "Nama kredensial yang dikonfigurasi administrator di server ini. Jangan pernah menempelkan token atau kata sandi di sini.",
-      "url": "Alamat https tanpa kredensial dan tanpa query string.",
+      "url": "Alamat https atau oci:// tanpa kredensial dan tanpa query string.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",

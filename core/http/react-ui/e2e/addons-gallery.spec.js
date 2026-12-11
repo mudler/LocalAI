@@ -646,6 +646,23 @@ test.describe('Add-ons: libraries', () => {
     await expect(page.locator('[data-source="team-library"]')).toContainText('Credential reference: team-token')
   })
 
+  test('libraries: a signed library is added by its oci:// address', async ({ page }) => {
+    const state = await mockAddons(page)
+    await page.goto('/app/addons?tab=libraries')
+    await page.getByRole('button', { name: 'Add a library' }).click()
+    const sheet = page.getByTestId('source-editor')
+    await sheet.getByLabel('Name').fill('Signed library')
+    await sheet.getByLabel('Catalog URL').fill('oci://registry.example/libraries/sample:latest')
+    await sheet.getByLabel('Require a signature').check()
+    await sheet.getByLabel('Signer issuer').fill('https://issuer.example')
+    await sheet.getByLabel('Signer identity', { exact: true }).fill('signer@registry.example')
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await expect(page.locator('[data-source="signed-library"]')).toBeVisible()
+    const saved = state.log.dispatch.filter(d => d.action === 'catalog-source-save')
+    expect(saved).toHaveLength(1)
+    expect(saved[0].arguments.url).toBe('oci://registry.example/libraries/sample:latest')
+  })
+
   test('libraries: removing a library says installed add-ons stay and leaves them installed', async ({ page }) => {
     await signIn(page, ADMIN)
     const state = await mockAddons(page)
