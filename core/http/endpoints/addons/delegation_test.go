@@ -33,6 +33,8 @@ var _ = Describe("the delegation routes", func() {
 		deps  DelegationDeps
 		// ag1 is what the tools and the grants of the agent "ag1" are now.
 		ag1 AgentToolChoices
+		// ag2 is the same of the agent "ag2".
+		ag2 AgentToolChoices
 		// broken is an agent whose tools cannot be read.
 		broken string
 	)
@@ -102,11 +104,12 @@ var _ = Describe("the delegation routes", func() {
 				case ag == "ag1":
 					return ag1, nil
 				case ag == "ag2":
-					return AgentToolChoices{Tools: []DelegationToolOption{{Name: "write_file", Writes: true, Origin: "host", Hash: "w", Title: "Write file", Source: "Files", SourceKind: "builtin"}}}, nil
+					return ag2, nil
 				}
 				return AgentToolChoices{}, ErrNoAgent
 			},
 		}
+		ag2 = AgentToolChoices{Tools: []DelegationToolOption{{Name: "write_file", Writes: true, Origin: "host", Hash: "w", Title: "Write file", Source: "Files", SourceKind: "builtin"}}}
 		ag1 = AgentToolChoices{Acts: []string{"act.spend"}, Tools: []DelegationToolOption{
 			{Name: "crm_lookup", Writes: true, Origin: "mcp:m:crm:d1", Title: "Crm lookup", Description: "Find a customer.", Source: "crm", SourceKind: "mcp", Hash: "c1"},
 			{Name: "web_search", Origin: "host", Hash: "s1", Title: "Web search", Source: "Web", SourceKind: "builtin"},
@@ -309,6 +312,35 @@ var _ = Describe("the delegation routes", func() {
 	two := `{"delegatedAgents":[` +
 		`{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend"]},` +
 		`{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"w"}}]}`
+
+	It("keeps an agent the caller did not review waiting when they save another", func() {
+		code, _, body := req(http.MethodPut, "runner", two)
+		Expect(code).To(Equal(200), body)
+		// Both agents have a tool whose definition changed, and the second
+		// also gained a grant.
+		ag1.Tools[1].Hash = "s2"
+		ag2.Tools[0].Hash = "w2"
+		ag2.Acts = []string{"act.send"}
+
+		reviewed := `{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s2"},"agentActs":["act.spend"]},`
+		code, out, body := req(http.MethodPut, "runner", `{"delegatedAgents":[`+reviewed+
+			`{"agent":"ag2","agentTools":[],"agentActs":["act.send"],"keepChanged":true}]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.DelegatedAgents[0].Reconfirm).To(BeFalse())
+		Expect(out.DelegatedAgents[1].ToolsChanged).To(Equal([]string{"write_file"}))
+		Expect(out.DelegatedAgents[1].AgentTools).To(BeEmpty())
+		Expect(out.DelegatedAgents[1].Reconfirm).To(BeTrue())
+		d, _, _ := store.Get(context.Background(), owner, "runner")
+		Expect(d.Agents()[1].Tools).To(Equal([]delegations.AgentTool{{Name: "write_file", Source: "host", Hash: "w"}}), "kept as the caller allowed it, so it stays off")
+		Expect(d.Agents()[1].Acts).To(BeEmpty(), "a grant nobody looked at is not held")
+
+		// Its own review settles it.
+		code, out, body = req(http.MethodPut, "runner", `{"delegatedAgents":[`+reviewed+
+			`{"agent":"ag2","agentTools":[],"agentActs":["act.send"]}]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.DelegatedAgents[1].Reconfirm).To(BeFalse())
+		Expect(out.DelegatedAgents[1].ToolsChanged).To(BeEmpty())
+	})
 
 	It("lets the caller choose several agents, each with its own tools and grants", func() {
 		code, out, body := req(http.MethodPut, "runner", two)

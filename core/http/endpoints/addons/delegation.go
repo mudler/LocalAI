@@ -261,6 +261,10 @@ type DelegationAgentChoice struct {
 	// A role is on one agent at most; agent.run may name the role in place
 	// of the agent.
 	Roles []string `json:"roles,omitempty"`
+	// KeepChanged says that the person saved without looking at this agent:
+	// the stored tools that changed stay stored, and so off, and the stored
+	// act grants stay, so the read keeps asking for it (reconfirm).
+	KeepChanged bool `json:"keepChanged,omitempty"`
 }
 
 // DelegationAsks is what the verified manifest of an add-on asks of a person.
@@ -546,7 +550,7 @@ func GetDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 
 // PutDelegation sets what the caller delegates to an add-on.
 // @Summary Choose the connection, the model and the agents an add-on may use for you
-// @Description Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. With toolCalls the add-on may also run the ticked tools that only read itself, with no model (tool.call). With conversations it may post messages into the conversations in which the person used it (conversation.post). With inbox it may add notifications to the person's inbox (inbox.post). One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation, except that a write without connections that names the same first connection keeps the stored connections, and an agent given without roles keeps its roles. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.
+// @Description Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. With toolCalls the add-on may also run the ticked tools that only read itself, with no model (tool.call). With conversations it may post messages into the conversations in which the person used it (conversation.post). With inbox it may add notifications to the person's inbox (inbox.post). One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation, except that a write without connections that names the same first connection keeps the stored connections, and an agent given without roles keeps its roles. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. An agent of delegatedAgents that the person did not look at is sent with keepChanged: its changed tools and the grants it held stay as stored, so the read still says reconfirm for it. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.
 // @Tags AddonNavigation
 // @Accept json
 // @Produce json
@@ -794,7 +798,24 @@ func checkAgentChoice(ctx context.Context, deps DelegationDeps, owner string, ow
 		}
 		out.Tools = append(out.Tools, delegations.AgentTool{Name: t.Name, Source: t.Origin, Hash: t.Hash})
 	}
+	if was, ok := stored.AgentByID(w.Agent); ok && w.KeepChanged {
+		keepWaiting(&out, was, now, w.AgentTools)
+	}
 	return out, "", nil
+}
+
+// keepWaiting carries over what still waits for the person's review of an
+// agent they did not look at: the grants stay those they approved, and each
+// stored tool that changed stays as it was stored, which no longer matches the
+// tool offered, so no run gets it.
+func keepWaiting(out *delegations.DelegatedAgent, was delegations.DelegatedAgent, now AgentToolChoices, chosen []string) {
+	out.Acts = was.Acts
+	for _, t := range was.Tools {
+		same := slices.ContainsFunc(now.Tools, func(o DelegationToolOption) bool { return o.Name == t.Name && o.Origin == t.Source && o.Hash == t.Hash })
+		if !same && !slices.Contains(chosen, t.Name) {
+			out.Tools = append(out.Tools, t)
+		}
+	}
 }
 
 // keepAgentChoice is the choice for an agent whose tools cannot be read now,

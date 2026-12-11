@@ -13,6 +13,10 @@ export default function AgentTools({ app, title, setup, agent, onBack }) {
   const read = setup.choices[agent]
   const back = useRef(null)
   useEffect(() => { back.current?.querySelector('button')?.focus() }, [])
+  // Seeing the tools is the review: a save may then settle what waited here.
+  const shown = Boolean(row && read)
+  const { markReviewed, view } = setup
+  useEffect(() => { if (shown) markReviewed(agent) }, [shown, agent, view, markReviewed])
   const backButton = (
     <span ref={back}><Button size="sm" variant="ghost" icon="arrow-left" onClick={onBack} data-testid="tool-picker-back">{t('picker.back')}</Button></span>
   )

@@ -35,9 +35,10 @@ function agentChoice(call) {
   const agentActs = agent && !call.unavailable && Array.isArray(call.toolActs) ? [...new Set(call.toolActs.map(name))].sort() : []
   // An agent given without roles keeps the stored ones; an empty list takes
   // them away, so a list that was given is sent as it is.
-  return Array.isArray(call.roles)
-    ? { agent, agentTools, agentToolHashes, agentActs, roles: keys(call.roles, 'The roles are not valid') }
-    : { agent, agentTools, agentToolHashes, agentActs }
+  const out = { agent, agentTools, agentToolHashes, agentActs }
+  if (Array.isArray(call.roles)) out.roles = keys(call.roles, 'The roles are not valid')
+  if (call.keepChanged) out.keepChanged = true
+  return out
 }
 
 // keys reads a list of role or purpose IDs: each declared by the add-on, so
@@ -95,9 +96,9 @@ export function delegationRequest(call) {
       need(list.length <= MAX_AGENTS, 'Too many agents')
       need(new Set(list.map(a => name(a.agent))).size === list.length, 'An agent is chosen twice')
       // One agent, or none, keeps the single-agent form of the request; roles
-      // go only in the list form.
-      const withRoles = list.some(a => name(a?.agent) && Array.isArray(a.roles))
-      const body = list.length > 1 || withRoles
+      // and keepChanged go only in the list form.
+      const listOnly = list.some(a => name(a?.agent) && (Array.isArray(a.roles) || a.keepChanged))
+      const body = list.length > 1 || listOnly
         ? { binding, model, delegatedAgents: list.map(agentChoice) }
         : { binding, model, ...agentChoice(list[0] || {}) }
       // Several connections, each with the purposes it carries: binding is

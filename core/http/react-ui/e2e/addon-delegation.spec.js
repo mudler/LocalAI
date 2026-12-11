@@ -47,7 +47,12 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
       Object.assign(state, {
         delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', toolsChanged: [], reconfirm: false, toolNamesShown: Boolean(showToolNames), toolCalls: Boolean(toolCalls), conversations: Boolean(conversations), inbox: Boolean(inbox), ...body,
         agent: first.agent, agentTools: first.agentTools,
-        more: more.map(a => ({ agent: a.agent, agentTools: a.agentTools, toolsChanged: [], reconfirm: false })),
+        more: more.map(a => {
+          const was = state.more.find(x => x.agent === a.agent)
+          // The server keeps what waits for an agent nobody reviewed.
+          const waits = a.keepChanged && was
+          return { agent: a.agent, agentTools: a.agentTools, toolsChanged: waits ? was.toolsChanged : [], reconfirm: Boolean(waits && was.reconfirm) }
+        }),
       })
     }
     return route.fulfill({ json: view() })
@@ -175,6 +180,36 @@ test.describe('What a person delegates to an add-on', () => {
     await box.uncheck()
     await save(page, state, 2)
     expect(state.writes[1].body.conversations).toBeUndefined()
+  })
+
+  test('keeps the warning of the second agent after a review of the first', async ({ page }) => {
+    const state = await setup(page, {
+      delegable: ['agent.run', 'agent.result'],
+      initial: {
+        delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', agent: 'ag1', agentTools: ['web_search'], toolsChanged: ['crm_lookup'], reconfirm: true,
+        more: [{ agent: 'ag2', agentTools: [], toolsChanged: ['write_file'], reconfirm: true }],
+      },
+    })
+    const attention = page.getByTestId('setup-attention')
+    await expect(attention.locator('[data-kind="toolsChanged"]')).toHaveCount(2)
+    await attention.getByRole('button').first().click()
+    await page.getByTestId('delegation-tool-crm_lookup').check()
+    // The save does not speak for the agent whose tools were not opened.
+    await expect(page.getByTestId('delegation-save-confirms')).toHaveCount(1)
+    await expect(page.getByTestId('delegation-save-confirms')).toContainText('Researcher')
+    // No bar is left whose Save would confirm that agent unseen.
+    await save(page, state, 1)
+    await back(page)
+    await expect(attention).toHaveAttribute('data-kind', 'toolsChanged')
+    await expect(attention).toContainText('Writer')
+    expect(state.writes[0].body.delegatedAgents.map(a => [a.agent, Boolean(a.keepChanged)])).toEqual([['ag1', false], ['ag2', true]])
+    // The second agent's own review ends its warning.
+    await attention.getByRole('button').click()
+    await page.getByTestId('delegation-tool-write_file').check()
+    await save(page, state, 2)
+    expect(state.writes[1].body.delegatedAgents.some(a => a.keepChanged)).toBe(false)
+    await back(page)
+    await expect(attention).toHaveCount(0)
   })
 
   test('asks the person to confirm again when an allowed tool changed', async ({ page }) => {

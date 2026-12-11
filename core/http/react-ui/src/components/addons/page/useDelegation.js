@@ -3,7 +3,7 @@ import { apiUrl } from '../../../utils/basePath'
 import { modelsApi } from '../../../utils/api'
 import { emitSetupChanged } from '../../../addons/setupEvents'
 import { allowedTools, asksFor, defaultTools, delegationRequest, toolOptions, unchangedTools } from '../../../addons/delegationCalls'
-import { agentName, assignRole, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, undoCall } from '../../../addons/delegationModel'
+import { agentName, assignRole, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, undoCall, unreviewedAgents } from '../../../addons/delegationModel'
 
 export async function sendDelegation(call) {
   const r = delegationRequest(call)
@@ -65,6 +65,11 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
   const picked = useRef({})
   // Counts the writes. An Undo belongs to one of them and dies with the next.
   const writes = useRef(0)
+  // The agents whose tools the person opened since the draft was taken, and
+  // those that an earlier save of this page left waiting.
+  const [reviewed, setReviewed] = useState(() => new Set())
+  const [held, setHeld] = useState(() => new Set())
+  const markReviewed = useCallback((agent) => { setReviewed(s => (s.has(agent) ? s : new Set(s).add(agent))) }, [])
   const callbacks = useRef({})
   callbacks.current = { onSaved, onUndone }
 
@@ -87,6 +92,7 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
       }
       known[a.agent] = read && !read.unavailable ? read : keptAsStored(a)
     }))
+    setReviewed(new Set())
     setView(v)
     setChoices(known)
     setDraft(withRows(draftOf(v, known)))
@@ -97,7 +103,7 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
   useEffect(() => {
     if (!anyAsk || !addonId) return undefined
     let live = true
-    setStatus('loading'); setLoadError(null); setError(null); setStale(null); setView(null)
+    setStatus('loading'); setLoadError(null); setError(null); setStale(null); setView(null); setHeld(new Set())
     sendDelegation({ op: 'get', addonId })
       .then(v => (live ? take(v) : null))
       .catch((e) => { if (live) { setLoadError(e); setStatus('error') } })
@@ -162,15 +168,18 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
     const agents = d.agents.filter(r => r.key !== key)
     return { ...d, agents: agents.length ? agents : [row()] }
   })
-  const discard = () => { setError(null); setStale(null); setDraft(withRows(draftOf(view, choices))) }
+  const discard = () => { setReviewed(new Set()); setError(null); setStale(null); setDraft(withRows(draftOf(view, choices))) }
 
   const fail = (e) => setError(e.status === 403 ? { kind: 'ownSession' } : { kind: 'save', message: e.message })
 
   const picks = draft.agents.filter(r => r.agent)
+  const refused = Object.entries(stale || {}).filter(([, tools]) => tools.length).map(([agent]) => agent)
+  // What a save now would leave waiting.
+  const keep = view ? unreviewedAgents(view, draftChanges(view, draft, choices), { reviewed, held, refused }) : new Set()
 
   const save = async () => {
-    const call = draftCall(addonId, view, draft, choices, asks)
     const changes = draftChanges(view, draft, choices)
+    const call = draftCall(addonId, view, draft, choices, asks, keep)
     const names = view
     setBusy(true); setError(null); setStale(null)
     const mine = ++writes.current
@@ -188,6 +197,7 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
       }
       const after = await sendDelegation(call)
       const undo = before ? undoCall(addonId, before, choices, after) : null
+      setHeld(keep)
       await take(after)
       const signature = choiceSignature(after)
       callbacks.current.onSaved?.({ changes, view: names, undo: undo ? () => runUndo(mine, signature, undo) : null })
@@ -259,13 +269,13 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
   // that cannot be read can only be saved as it was stored.
   const blocked = picks.some(r => !choices[r.agent] || (choices[r.agent].unavailable && !stored(r.agent))) || tooMany || lacksPurpose(view, draft.connections)
   const changes = draftChanges(view, draft, choices)
-  const confirm = Boolean(view) && (needsConfirm(view, asks) || stale !== null)
+  const confirm = Boolean(view) && (needsConfirm(view, asks, keep) || stale !== null)
 
   return {
     addonId, asks, anyAsk, view, status, loadError, reading, models, draft, choices, stale, busy, error,
     retry: () => setAttempt(n => n + 1),
-    edit, pickAgent, setTools, addAgent, removeAgent, giveRole, takeRole, discard, save, stop,
-    stored, picks, severalAllowed, tooMany, blocked, changes, confirm,
+    edit, pickAgent, setTools, markReviewed, addAgent, removeAgent, giveRole, takeRole, discard, save, stop,
+    stored, picks, severalAllowed, tooMany, blocked, changes, confirm, keep,
     dirty: changes.length > 0,
   }
 }
