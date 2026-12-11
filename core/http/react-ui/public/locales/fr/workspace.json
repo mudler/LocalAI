@@ -76,7 +76,8 @@
         "list": "Liste",
         "metric": "Indicateur",
         "chats": "Derniers chats",
-        "page": "Page"
+        "page": "Page",
+        "addon": "Module"
       },
       "left": "{{count}} restant(s)",
       "fromChats": "des chats",
@@ -198,6 +199,20 @@
         "nothingToRevert": "Il n'y a pas de version antérieure à rétablir.",
         "revertFailed": "Le rétablissement n'a pas fonctionné.",
         "removeFailed": "La page n'a pas pu être retirée de l'accueil."
+      },
+      "addon": {
+        "from": "Depuis les modules",
+        "add": "Ajouter",
+        "addNamed": "Ajouter {{name}}",
+        "loading": "Chargement du widget",
+        "failed": "Ce widget ne s’est pas chargé",
+        "retry": "Réessayer",
+        "off": "{{name}} est désactivé.",
+        "stopped": "{{name}} n’est pas en cours d’exécution.",
+        "removed": "{{name}} n’est pas installé, ou vous ne pouvez pas l’utiliser.",
+        "denied": "Vous ne pouvez pas utiliser les modules.",
+        "gone": "{{name}} ne propose plus ce widget.",
+        "remove": "Retirer le widget"
       }
     },
     "fields": {

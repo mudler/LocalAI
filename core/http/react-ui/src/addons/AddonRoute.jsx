@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useBlocker, useLocation, useOutletContext, useParams } from 'react-router-dom'
+import { Link, useBlocker, useLocation, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import PageHeader from '../components/PageHeader'
 import CatalogEmpty from '../components/catalog/CatalogEmpty'
@@ -35,19 +35,12 @@ export default function AddonRoute() {
   const { t, i18n } = useTranslation('addons')
   const { addonId, '*': splat } = useParams()
   const location = useLocation()
-  const outlet = useOutletContext()
   const registry = useAddonRegistry()
-  const { acquire, hold, reload, refresh, setNotifier, setLocation } = registry
+  const { acquire, hold, reload, refresh, setLocation } = registry
   const [confirmReload, setConfirmReload] = useState(false)
   const [reloading, setReloading] = useState(false)
 
   useEffect(() => acquire(), [acquire])
-
-  const addToast = outlet && outlet.addToast
-  useEffect(() => {
-    setNotifier((kind, message) => addToast?.(message, kind))
-    return () => setNotifier(null)
-  }, [setNotifier, addToast])
 
   const app = registry.apps.find(a => a.id === addonId) || null
   const instance = registry.instances.find(i => i.id === addonId) || null

@@ -76,7 +76,8 @@
         "list": "목록",
         "metric": "지표",
         "chats": "최근 채팅",
-        "page": "페이지"
+        "page": "페이지",
+        "addon": "애드온"
       },
       "left": "{{count}} 남음",
       "fromChats": "채팅에서",
@@ -198,6 +199,20 @@
         "nothingToRevert": "되돌릴 이전 버전이 없습니다.",
         "revertFailed": "되돌리지 못했습니다.",
         "removeFailed": "홈에서 페이지를 제거하지 못했습니다."
+      },
+      "addon": {
+        "from": "애드온에서",
+        "add": "추가",
+        "addNamed": "{{name}} 추가",
+        "loading": "위젯을 불러오는 중",
+        "failed": "이 위젯을 불러오지 못했습니다",
+        "retry": "다시 시도",
+        "off": "{{name}}이(가) 꺼져 있습니다.",
+        "stopped": "{{name}}이(가) 실행 중이 아닙니다.",
+        "removed": "{{name}}이(가) 설치되지 않았거나 사용할 수 없습니다.",
+        "denied": "애드온을 사용할 수 없습니다.",
+        "gone": "{{name}}은(는) 더 이상 이 위젯을 제공하지 않습니다.",
+        "remove": "위젯 제거"
       }
     },
     "fields": {

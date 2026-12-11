@@ -76,7 +76,8 @@
         "list": "Daftar",
         "metric": "Metrik",
         "chats": "Chat terakhir",
-        "page": "Halaman"
+        "page": "Halaman",
+        "addon": "Add-on"
       },
       "left": "{{count}} tersisa",
       "fromChats": "dari chat",
@@ -198,6 +199,20 @@
         "nothingToRevert": "Tidak ada versi sebelumnya untuk dikembalikan.",
         "revertFailed": "Pengembalian gagal.",
         "removeFailed": "Halaman tidak dapat dihapus dari Beranda."
+      },
+      "addon": {
+        "from": "Dari add-on",
+        "add": "Tambah",
+        "addNamed": "Tambah {{name}}",
+        "loading": "Memuat widget",
+        "failed": "Widget ini tidak dapat dimuat",
+        "retry": "Coba lagi",
+        "off": "{{name}} dimatikan.",
+        "stopped": "{{name}} tidak berjalan.",
+        "removed": "{{name}} tidak terpasang, atau Anda tidak dapat menggunakannya.",
+        "denied": "Anda tidak dapat menggunakan add-on.",
+        "gone": "{{name}} tidak lagi menyediakan widget ini.",
+        "remove": "Hapus widget"
       }
     },
     "fields": {

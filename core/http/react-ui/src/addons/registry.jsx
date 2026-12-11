@@ -333,6 +333,8 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
     setupRevision,
     hold: (app) => manager.hold(app),
     reload: (app) => manager.reload(app),
+    // Loads a withdrawn instance again, once, however many places ask.
+    revive: (app) => { if (manager.get(app.id)?.status === 'unavailable') manager.reload(app) },
     setNotifier: (fn) => { notifierRef.current = fn },
     setLocation: (id, loc) => { locationsRef.current.set(id, loc) },
     // Both lists are built from add-on supplied data. A failure while building

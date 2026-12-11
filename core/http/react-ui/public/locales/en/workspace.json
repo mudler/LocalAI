@@ -183,7 +183,8 @@
         "list": "List",
         "metric": "Metric",
         "chats": "Last chats",
-        "page": "Page"
+        "page": "Page",
+        "addon": "Add-on"
       },
       "left": "{{count}} left",
       "fromChats": "from chats",
@@ -305,6 +306,20 @@
         "nothingToRevert": "There is no earlier version to go back to.",
         "revertFailed": "The revert did not work.",
         "removeFailed": "The page could not be removed from Home."
+      },
+      "addon": {
+        "from": "From add-ons",
+        "add": "Add",
+        "addNamed": "Add {{name}}",
+        "loading": "Loading the widget",
+        "failed": "This widget did not load",
+        "retry": "Try again",
+        "off": "{{name}} is turned off.",
+        "stopped": "{{name}} is not running.",
+        "removed": "{{name}} is not installed, or you cannot use it.",
+        "denied": "You cannot use add-ons.",
+        "gone": "{{name}} no longer offers this widget.",
+        "remove": "Remove widget"
       }
     },
     "fields": {

@@ -149,6 +149,27 @@
 .wk-pv { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2); min-width: 0; min-height: 0; overflow: hidden; padding: var(--sp-1) var(--sp-2); border: 1px dashed var(--color-border-strong); border-radius: var(--r-md); background: var(--color-bg-tertiary); font-size: var(--text-xs); color: var(--color-text-secondary); }
 .wk-pv__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-pv__size { flex-shrink: 0; font-family: var(--font-mono); color: var(--color-text-muted); }
+.wk-wrow__kind { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-small); color: var(--color-text-secondary); }
+.wk-wrow__kind .lai-icon { width: 14px; height: 14px; }
+.wk-wrow__from { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-small); color: var(--color-text-muted); }
+
+/* The widgets add-ons offer, in the layout editor. */
+.wk-from { display: flex; flex-direction: column; gap: var(--sp-2); }
+.wk-from h4 { margin: 0; font-size: var(--fs-small); font-weight: var(--font-weight-semibold); }
+.wk-from ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.wk-from li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.wk-from__text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.wk-from__name { font-size: var(--fs-small); color: var(--color-text-primary); }
+.wk-from__addon, .wk-from__about { font-size: var(--text-xs); color: var(--color-text-muted); }
+
+/* A widget of an add-on. The measured box is as high as its content, which
+   the grid reads; the host's messages sit in it like the add-on's content. */
+.wk-addon__measure { display: flow-root; }
+.wk-addon { min-width: 0; overflow-wrap: anywhere; }
+.wk-addon__calm { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
+.wk-addon__calm .wk-ptile__calm-title { display: flex; align-items: center; gap: var(--sp-2); }
+.wk-addon__calm .wk-ptile__calm-title .lai-icon { width: 14px; height: 14px; flex-shrink: 0; color: var(--color-text-muted); }
+.wk-addon__calm .wk-ptile__calm-text { margin: 0; }
 @media (max-width: 640px) {
   .wk-wrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .wk-wrow__tools { grid-column: 1 / -1; justify-content: flex-end; }

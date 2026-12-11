@@ -76,7 +76,8 @@
         "list": "Lista",
         "metric": "Métrica",
         "chats": "Últimos chats",
-        "page": "Página"
+        "page": "Página",
+        "addon": "Complemento"
       },
       "left": "{{count}} restantes",
       "fromChats": "de los chats",
@@ -198,6 +199,20 @@
         "nothingToRevert": "No hay una versión anterior a la que volver.",
         "revertFailed": "No se pudo revertir.",
         "removeFailed": "No se pudo quitar la página de Inicio."
+      },
+      "addon": {
+        "from": "De los complementos",
+        "add": "Añadir",
+        "addNamed": "Añadir {{name}}",
+        "loading": "Cargando el widget",
+        "failed": "Este widget no se cargó",
+        "retry": "Reintentar",
+        "off": "{{name}} está desactivado.",
+        "stopped": "{{name}} no se está ejecutando.",
+        "removed": "{{name}} no está instalado o no puedes usarlo.",
+        "denied": "No puedes usar complementos.",
+        "gone": "{{name}} ya no ofrece este widget.",
+        "remove": "Quitar widget"
       }
     },
     "fields": {

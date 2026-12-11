@@ -76,7 +76,8 @@
         "list": "Liste",
         "metric": "Kennzahl",
         "chats": "Letzte Chats",
-        "page": "Seite"
+        "page": "Seite",
+        "addon": "Add-on"
       },
       "left": "{{count}} übrig",
       "fromChats": "aus Chats",
@@ -198,6 +199,20 @@
         "nothingToRevert": "Es gibt keine frühere Version, zu der man zurückkehren könnte.",
         "revertFailed": "Das Zurücksetzen hat nicht funktioniert.",
         "removeFailed": "Die Seite konnte nicht von der Startseite entfernt werden."
+      },
+      "addon": {
+        "from": "Aus Add-ons",
+        "add": "Hinzufügen",
+        "addNamed": "{{name}} hinzufügen",
+        "loading": "Widget wird geladen",
+        "failed": "Dieses Widget wurde nicht geladen",
+        "retry": "Erneut versuchen",
+        "off": "{{name}} ist ausgeschaltet.",
+        "stopped": "{{name}} läuft nicht.",
+        "removed": "{{name}} ist nicht installiert, oder du darfst es nicht verwenden.",
+        "denied": "Du darfst keine Add-ons verwenden.",
+        "gone": "{{name}} bietet dieses Widget nicht mehr an.",
+        "remove": "Widget entfernen"
       }
     },
     "fields": {

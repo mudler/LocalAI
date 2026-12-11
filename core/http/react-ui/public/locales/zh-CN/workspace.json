@@ -183,7 +183,8 @@
         "list": "列表",
         "metric": "指标",
         "chats": "最近的聊天",
-        "page": "页面"
+        "page": "页面",
+        "addon": "插件"
       },
       "left": "剩余 {{count}}",
       "fromChats": "来自聊天",
@@ -305,6 +306,20 @@
         "nothingToRevert": "没有可以还原的更早版本。",
         "revertFailed": "还原未成功。",
         "removeFailed": "无法从主页移除该页面。"
+      },
+      "addon": {
+        "from": "来自插件",
+        "add": "添加",
+        "addNamed": "添加 {{name}}",
+        "loading": "正在加载小组件",
+        "failed": "此小组件未能加载",
+        "retry": "重试",
+        "off": "{{name}} 已关闭。",
+        "stopped": "{{name}} 未在运行。",
+        "removed": "{{name}} 未安装，或者你无权使用。",
+        "denied": "你无权使用插件。",
+        "gone": "{{name}} 不再提供此小组件。",
+        "remove": "移除小组件"
       }
     },
     "fields": {

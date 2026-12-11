@@ -87,6 +87,7 @@ export function declaredComponents(ui) {
   for (const s of ui?.slots || []) if (s && COMPONENT.test(s.component)) names.add(s.component)
   for (const a of ui?.actions || []) if (a && COMPONENT.test(a.component)) names.add(a.component)
   for (const r of ui?.renderers || []) if (r && COMPONENT.test(r.component)) names.add(r.component)
+  for (const w of ui?.widgets || []) if (w && COMPONENT.test(w.component)) names.add(w.component)
   return names
 }
 

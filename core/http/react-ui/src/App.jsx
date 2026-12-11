@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, Suspense } from 'react'
+import { useState, useEffect, useRef, useContext, Suspense } from 'react'
+import { RegistryContext } from './addons/registryContext'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Sidebar from './components/Sidebar'
@@ -55,6 +56,13 @@ export default function App() {
   // Read once; the Sidebar owns the stored value and announces changes.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
   const { toasts, addToast, removeToast, dropToast } = useToast()
+  // Add-on code runs on more than its own page (slots, Home widgets), so the
+  // shell gives its notifications to the toasts once, for every page.
+  const addonRegistry = useContext(RegistryContext)
+  const setAddonNotifier = addonRegistry?.setNotifier
+  useEffect(() => {
+    setAddonNotifier?.((kind, message) => addToast(message, kind))
+  }, [setAddonNotifier, addToast])
   const [version, setVersion] = useState('')
   // The server's feature switches, read once for the sidebar and the inbox.
   // {} when the answer failed, so a failed read does not hold the inbox off for ever.
