@@ -69,3 +69,7 @@ func (s *Service) MayHandOverForTest(ctx context.Context, user, conv string) boo
 	rec, err := s.getChatEffective(ctx, principal(user), conv)
 	return err == nil && s.mayHandOver(ctx, rec)
 }
+
+// ExpireGrantForTest drops the grant of a chat, as the end of grantTTL does.
+// The lifetime is wall time, which a test cannot advance.
+func (s *Service) ExpireGrantForTest(chat string) { s.access.clear(chat) }

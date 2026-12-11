@@ -385,6 +385,55 @@ var _ = Describe("handover jobs that the server drives", func() {
 			Expect(r.svc.GrantCapsForTest(parent)).To(Equal(held), "a job writes no grant of the parent")
 		})
 
+		Describe("during a turn that runs", func() {
+			run := func(edit func(*connectors.Binding)) (*handoverRig, string, handover.Job) {
+				on(task, block())
+				r, parent, j := rig(edit)
+				Expect(r.handoff.Pass(ctx)).To(Succeed())
+				running(r, j.WorkerChat)
+				Expect(r.handoff.Pass(ctx)).To(Succeed())
+				return r, parent, j
+			}
+
+			It("are renewed after the grant ended, so a long turn keeps its tools", func() {
+				r, _, j := run(nil)
+				Expect(r.svc.GrantCapsForTest(j.WorkerChat)).To(ContainElement("tools.write"))
+				r.svc.ExpireGrantForTest(j.WorkerChat)
+				Expect(r.svc.GrantCapsForTest(j.WorkerChat)).To(BeEmpty())
+				Expect(r.handoff.Pass(ctx)).To(Succeed())
+				Expect(r.svc.GrantCapsForTest(j.WorkerChat)).To(ContainElement("tools.write"))
+			})
+
+			It("shrink when the connection is narrowed during the turn", func() {
+				r, _, j := run(nil)
+				change(r, noWrite)
+				Expect(r.handoff.Pass(ctx)).To(Succeed())
+				Expect(r.svc.GrantCapsForTest(j.WorkerChat)).NotTo(ContainElement("tools.write"))
+			})
+
+			It("end when the rights cannot be told", func() {
+				r, parent, j := run(nil)
+				_, err := hs.Update(ctx, r.job(parent).ID, func(cur *handover.Job) error {
+					cur.Grant = []byte(`"not a grant"`)
+					return nil
+				})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(r.handoff.Pass(ctx)).To(Succeed())
+				Expect(r.svc.GrantCapsForTest(j.WorkerChat)).To(BeEmpty())
+			})
+
+			It("do not grow with a later sender of the parent chat", func() {
+				r, parent, j := run(noWrite)
+				full, err := st.GetBinding(ctx, r.binding.ID)
+				Expect(err).NotTo(HaveOccurred())
+				full.Caps = append(full.Caps, "tools.write")
+				Expect(st.PutBinding(ctx, full)).To(Succeed())
+				r.svc.HoldSenderForTest(parent, full, "11", true, sh.clock.Now())
+				Expect(r.handoff.Pass(ctx)).To(Succeed())
+				Expect(r.svc.GrantCapsForTest(j.WorkerChat)).NotTo(ContainElement("tools.write"))
+			})
+		})
+
 		It("hold in a turn that the worker starts itself, and end with the job", func() {
 			on("wake", studiotest.ToolStep{Say: "awake"})
 			r, parent, j := rig(nil)

@@ -79,6 +79,9 @@ func (h *Handovers) step(ctx context.Context, j handover.Job) error {
 	if err != nil {
 		return err
 	}
+	if info.Running {
+		h.refreshGrant(ctx, j)
+	}
 	pending, err := h.svc.Pending(ctx, j.Owner, j.WorkerChat)
 	if err != nil {
 		return err
@@ -266,6 +269,27 @@ func (s *Service) holdWorkerGrant(ctx context.Context, rec session.ChatRecord) {
 		}
 	}
 	s.access.clear(rec.ID)
+}
+
+// refreshGrant renews the grant of a worker turn that runs on this process.
+// Tool calls read the grant when they are made, and a held grant ends after
+// grantTTL, so a turn that works for hours would lose its tools. Each pass
+// takes the rights again, which also applies a connection that was narrowed
+// during the turn. Any error clears the grant: the worker then holds nothing.
+//
+// A turn on a chat worker is out of reach: the grant lives in the memory of
+// that process and no message renews it. It keeps the grant of its start,
+// which ends after grantTTL and then fails closed. A start that sends the grant
+// with it is the only way to give it one.
+func (h *Handovers) refreshGrant(ctx context.Context, j handover.Job) {
+	if h.svc.connectors == nil || h.svc.d.Workers != nil {
+		return
+	}
+	if g, ok := h.workerGrant(ctx, j); ok {
+		h.svc.access.set(j.WorkerChat, g)
+		return
+	}
+	h.svc.access.clear(j.WorkerChat)
 }
 
 // startWorker starts the turn that a job is owed.

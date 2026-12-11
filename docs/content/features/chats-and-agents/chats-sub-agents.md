@@ -163,8 +163,10 @@ after it ended, once every notice about it is sent.
 **What the worker may do.** It holds its own rights, never the ones of the chat
 that started it. Each turn, the server takes what the person who started the
 handover may do on the connection now, and keeps no more than what that person
-could do when they started it. Taking a permission away from the connection
-shortens the next turn of the worker. Adding one, or a later message from a
+could do when they started it. The server takes these rights again every few seconds while the worker
+runs, so a turn of many hours keeps its tools and a permission taken away
+ends them at once. This holds when the turn runs on the server itself. A turn
+on a chat worker keeps the rights it started with, for two hours at most. Adding one, or a later message from a
 person with more rights in the same chat, adds nothing. A worker cannot hand
 work over, and the messages the server gives it have no sender, so they never
 count as yours.
