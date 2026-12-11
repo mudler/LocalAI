@@ -553,6 +553,12 @@ definitions:
           allowed tool changed or is gone, or the agent gained an act grant that
           its runs do not hold until the caller saves again.
         type: boolean
+      remindersOnly:
+        description: |-
+          RemindersOnly says that the inbox or a connection shown here was chosen
+          for reminders only and that the add-on now asks for an operation that
+          would use it. It uses neither until the person saves again.
+        type: boolean
       roles:
         items:
           $ref: '#/definitions/addons.DelegationKeyView'

@@ -1547,6 +1547,9 @@
     "skip": "Şimdilik atla"
   },
   "delegation": {
+    "remindersOnly": "Burada gelen kutusunu veya bağlantıları yalnızca hatırlatmalar için seçtiniz. Bu eklenti artık kendi mesajlarını da göndermek istiyor: kaydederseniz seçtiklerinizi kullanabilir. Kaydetmeden önce istemediklerinizi kaldırın.",
+    "remindInbox": "LocalAI bildirimlerinde hatırlat",
+    "remindInboxNote": "Hatırlatmalar LocalAI bildirimlerinizde ve bildirimleri açtıysanız tarayıcınızda görünür.",
     "intro": "Bu eklenti, siz kullanmıyorken sizin adınıza işlem yapmak istiyor. Neleri kullanabileceğini seçin. Yalnızca adları görür ve istediğiniz zaman durdurabilirsiniz.",
     "introAgent": "Bu eklenti, siz onu kullanmazken sizin adınıza işlem yapmak istiyor. Neyi kullanabileceğini seçin. Seçtiklerinizin adlarını ve işaretlediğiniz araçların adlarını ve kaynaklarını görür; istediğiniz zaman durdurabilirsiniz.",
     "namesHidden": "İşaretlediğiniz araçların adlarını henüz görmüyor. İzin vermek için kaydedin.",
@@ -1884,6 +1887,7 @@
     "reconcile": "Kaydetmeden önce yeniden yükleyin."
   },
   "connections": {
+    "noteReminders": "Hatırlatmalar burada seçtiğiniz bağlantılara gider.",
     "everything": "Her şey",
     "note": "Bağlantılarınızdan birini veya birkaçını ve her birinin ne için olduğunu seçin. Oradaki sohbetlerinizi okuyamaz.",
     "noteOne": "Bağlantılarınızdan biri üzerinden size yazabilir. Oradaki sohbetlerinizi okuyamaz.",

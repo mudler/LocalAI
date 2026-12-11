@@ -144,10 +144,12 @@ export function assignRole(rows, role, agent, makeRow) {
 export const emptyRoles = (declared, rows) => (declared || []).filter(role => !rows.some(r => r.agent && (r.roles || []).includes(role.id)))
 
 // A stored choice that a save without edits confirms: an agent changed since,
-// or the add-on was never told the names of the ticked tools.
+// the add-on was never told the names of the ticked tools, or the person chose
+// the inbox or a connection for reminders only and the add-on now asks to use
+// it itself (remindersOnly).
 export function needsConfirm(view, asks) {
   const kept = keptAgents(view)
-  return kept.some(a => a.reconfirm) || Boolean(asks.agent && kept.length > 0 && !view?.toolNamesShown)
+  return Boolean(view?.remindersOnly) || kept.some(a => a.reconfirm) || Boolean(asks.agent && kept.length > 0 && !view?.toolNamesShown)
 }
 
 // The add-on's own tools are named addon__<id>__<tool>.
@@ -231,6 +233,9 @@ export function chosenSignature(view) {
 export function undoCall(addonId, before, choices, after = null) {
   if (!before) return null
   if (!before.delegation) return { op: 'clear', addonId }
+  // A save cannot store a choice as one for reminders only again: sending it
+  // back would let the add-on use it.
+  if (before.remindersOnly) return null
   const kept = keptAgents(before)
   if (kept.some(a => a.reconfirm || a.toolsUnavailable || !choices?.[a.agent] || choices[a.agent].unavailable)) return null
   if (kept.length > 1 && !before.severalAgents) return null

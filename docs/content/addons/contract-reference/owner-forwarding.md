@@ -41,7 +41,7 @@ owner election, or failover. An absent owner returns unavailable.
 
 ### Test reminders
 
-The owner sends the [reminders of add-ons]({{% relref "/addons/contract-reference/host-operations#reminder-sources-feature-level-30" %}}), so a frontend
+The owner sends the [reminders of add-ons]({{% relref "/addons/contract-reference/reminders" %}}), so a frontend
 forwards a person's request for a test message with the signed actor. The owner
 takes the person from the actor, checks that the actor may use the add-on and
 lists `reminder-test` in its capabilities. A frontend answers `503` to an owner

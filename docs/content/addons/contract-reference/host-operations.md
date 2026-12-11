@@ -1445,7 +1445,7 @@ remind of the time of the thing. No agent and no model take part.
 ```
 
 The three fields and their rules are in
-[manifest extensions]({{% relref "/addons/contract-reference/manifest-extensions#reminder-sources-feature-level-30" %}}).
+[Reminders]({{% relref "/addons/contract-reference/reminders#manifest-fields" %}}).
 
 The request of `events.emit` has one more field, and its answer one:
 
@@ -1454,97 +1454,10 @@ The request of `events.emit` has one more field, and its answer one:
 | `state` (request) | `true` says that the payload is the current state of the thing, not a change: it updates the reminder records and starts nothing else. |
 | `reminders` (answer) | Absent when there is nothing to report. `skipped`: the reminder was not stored now, report the thing again later. `full`: the limit of stored things is reached, do not retry. |
 
-**What the host keeps.** One record for each thing, under the add-on, the
-resource and the ID of the thing. The resource is the one of the live call that
-made the report. An argument cannot name it, so report a thing from a call on
-its own resource. The answer is `skipped` for a call with no resource, which
-includes an action tool, and for an incognito call with zero retention.
-
-- A report of a reminder source adds or replaces the record. The host keeps at
-  most 16 recipients, and 140 characters each of the title and the detail.
-- A report with no time at `anchor.time` removes the record.
-- Every `deleted` event of an add-on that has a reminder source removes the
-  record of that ID in the resource of the call, in an incognito call too.
-- The add-on ID, a colon and the ID of the thing take at most 255 bytes. The ID
-  has no control characters. Otherwise the call is refused with `bad_request`.
-- The limits are 5000 things for each resource and 20000 for each add-on. Past
-  them a new thing gets `full`; changes of known things are still taken.
-
 `state: true` starts no automation, watch or delivery. It is refused with
-`bad_request` for an add-on with no reminder source.
-
-**Who gets a reminder.** `recipients` is only a request. Before each send the
-host checks that the person:
-
-- may use the add-on (the account is active and keeps the add-on),
-- can read the resource,
-- allowed this add-on to notify them: in the inbox, or on a connection of
-  theirs that carries the purpose `reminders` (the morning list: `summaries`).
-  A connection also needs the connectors feature of the account.
-
-A person who loses one of these gets no more titles or details, and the host
-takes back the notices where the access to the add-on or the resource is gone.
-While the add-on is disabled the host sends nothing and keeps the records. The
-host removes the records of a deleted resource, of an add-on that no longer
-declares a reminder source, of an uninstalled add-on, and a person's choices
-with their account.
-
-**Sign-in on with local-owner mode.** Every call of an add-on carries the one
-local owner, so an add-on can name no account in `recipients`. A reminder then
-goes to each account that saved reminders for the resource and allows them, as
-without that check every account is the owner of every resource there.
-
-**Answers in a chat.** A message about one thing has two buttons, **In 1 hour**
-and **Got it**. On a connection with no buttons, the reply `1h` in the same chat
-within 2 hours of that message does what the first one does. A reminder that the
-chat did not get as such a message takes no reply. The host answers
-with no model, in the language the person saved, and repeats no title. **In 1
-hour** answers that the reminder is no longer there when the thing is gone, the
-person lost the add-on, or this chat no longer gets its reminders. A message
-that lists several things has no buttons.
-
-The add-on owner sends the reminders, so a deployment with several frontends
-has one sender. The records are in the account database, or without accounts in
-`addon-reminders.json` in the data folder.
-
-**Where a person allows it.** An add-on with a reminder source gets the inbox,
-connection and purpose choices of the delegation routes
-(`PUT /api/addons/{id}/delegation`) with no delegated operation: `asks` is then
-empty, and `model`, agents, `toolCalls` and `conversations` are refused. The
-choice gives the add-on no way to write a message itself, so `connector.notify`
-stays refused. The apps list marks such an add-on with `reminders: true`.
-
-**Consent to reminders only.** A choice saved while the add-on asks for no
-operation that uses it is consent to reminders, which the host words itself. For
-connections these operations are `connector.notify` and `connector.actions`; for
-the inbox, `inbox.post` and `connector.notify`. A later version of the add-on
-that asks for one of them does not get the earlier choice: the operations ignore
-it, and `delegation.get` does not show it. Reminders still use it, and the
-person's own `GET` of the delegation still lists it. It becomes consent for the
-operations only when the person saves the choice again while the add-on asks for
-them.
-
-**Routes for each person.** They act on the caller's own setting for one
-resource. No field names a person. The caller must see the resource (any role),
-and the add-on must have a reminder source: anything else is `404`. A person can
-always turn off a setting they already have (`{"dismissed": true}`, or a save
-with `atTime` and `summary` off and no lead), also when the add-on is stopped or
-the resource list does not hold the resource. All of them
-need the `addons` feature. A change and a test also need the person's own
-browser session (`X-LocalAI-Confirm` set to the add-on ID); otherwise the answer
-is `403` with the type `not_human_surface`.
-
-| Route | Does |
-|---|---|
-| `GET /api/addons/{id}/reminders/{resource}` | `{saved, dismissed, atTime, leadMinutes, summary, summaryAt, inbox, connections: [{kind, name}]}`. With no saved setting: at the time on, no lead, summary off at `08:00`. `inbox` and `connections` say where a reminder arrives now. |
-| `PUT /api/addons/{id}/reminders/{resource}` | Saves `{atTime, leadMinutes, summary, summaryAt, zone, language}`: `leadMinutes` 0 to 10080, `summaryAt` as `HH:MM` (`08:00` when empty), `zone` an IANA time zone (required). Or `{"dismissed": true}` alone: reminders off, and the notices about the resource leave the inbox. |
-| `POST /api/addons/{id}/reminders/{resource}/test` | Sends a message with no title or detail of a thing and answers `{inbox, connections}`, where `connections` is a count. `409` with no saved setting, `429` with `Retry-After` after 5 tests in an hour. |
-
-The add-on owner sends the test message and keeps the count, so a restart of the
-owner starts the hour again. A frontend forwards the request. It answers `503`
-when no process can send. With sign-in on and local-owner mode, the test goes to
-the signed-in account: a request with no account of its own (the server API key)
-gets `503`.
+`bad_request` for an add-on with no reminder source. What the host stores, who
+gets a reminder and when, the limits and the routes are in
+[Reminders]({{% relref "/addons/contract-reference/reminders" %}}).
 
 ### Typed events (feature level 19)
 
@@ -1637,7 +1550,8 @@ in the leader's memory only. The cap of 200 polled events an hour and the
 describe cache are per frontend.
 
 **SDK.** The Go package `pkg/addons/sdk/events` has an `Emitter`, which checks
-a payload against the manifest before it sends `events.emit`, and a `Watcher`,
+a payload against the manifest before it sends `events.emit` (`Emit`, or
+`Report` to send `state` and read the `reminders` answer), and a `Watcher`,
 which serves `/events` and applies the poll rules above. `EncodeCursor` and
 `DecodeCursor` make an opaque cursor.
 

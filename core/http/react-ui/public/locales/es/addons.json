@@ -1547,6 +1547,9 @@
     "skip": "Omitir por ahora"
   },
   "delegation": {
+    "remindersOnly": "Aquí elegiste la bandeja de entrada o conexiones solo para recordatorios. Ahora este complemento también pide enviar mensajes propios: si guardas, podrá usar lo que elegiste. Antes de guardar, quita lo que no quieras.",
+    "remindInbox": "Recordarte en las notificaciones de LocalAI",
+    "remindInboxNote": "Los recordatorios aparecen en tus notificaciones de LocalAI y en el navegador, si allí activaste las notificaciones.",
     "intro": "Este complemento pide actuar por ti cuando no lo usas. Elige qué puede usar. Solo ve los nombres, y puedes detenerlo en cualquier momento.",
     "introAgent": "Este complemento pide actuar por ti cuando no lo estás usando. Elige lo que puede usar. Ve los nombres de lo que eliges y los nombres de las herramientas que marcas, con su procedencia, y puedes detenerlo en cualquier momento.",
     "namesHidden": "Todavía no ve los nombres de las herramientas marcadas. Guarda para permitirlo.",
@@ -1884,6 +1887,7 @@
     "reconcile": "Recarga antes de guardar."
   },
   "connections": {
+    "noteReminders": "Los recordatorios van a las conexiones que elijas aquí.",
     "everything": "Todo",
     "note": "Elige una o varias de tus conexiones y para qué sirve cada una. No puede leer tus chats allí.",
     "noteOne": "Puede escribirte por una de tus conexiones. No puede leer tus chats allí.",

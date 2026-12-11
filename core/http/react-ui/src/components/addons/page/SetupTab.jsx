@@ -73,6 +73,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
         </Callout>
       )}
       <SetupError setup={setup} />
+      {view.remindersOnly && <Callout tone="warn" testId="delegation-reminders-only">{t('delegation.remindersOnly')}</Callout>}
 
       {asks.agent && (
         <section className="ao-box" aria-labelledby="ao-setup-agents" id="ao-section-agents">
@@ -131,8 +132,8 @@ function InboxChoice({ setup }) {
   return (
     <Choice
       checked={setup.draft.inbox} disabled={setup.busy} onChange={(on) => setup.edit({ inbox: on })}
-      label={t(fallback && !setup.asks.inbox ? 'connections.inbox' : 'delegation.inbox')}
-      note={[setup.asks.inbox ? t('delegation.inboxNote') : '', fallback ? t('connections.inboxNote') : ''].filter(Boolean).join(' ')}
+      label={t(setup.asks.reminderInbox ? 'delegation.remindInbox' : fallback && !setup.asks.inbox ? 'connections.inbox' : 'delegation.inbox')}
+      note={setup.asks.reminderInbox ? t('delegation.remindInboxNote') : [setup.asks.inbox ? t('delegation.inboxNote') : '', fallback ? t('connections.inboxNote') : ''].filter(Boolean).join(' ')}
       testId="delegation-inbox"
     />
   )

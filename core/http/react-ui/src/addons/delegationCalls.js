@@ -131,17 +131,27 @@ export function delegationRequest(call) {
 // person and read the answers), a model and an agent. An agent is asked for to
 // run it (run), to call its reading tools directly (toolCalls), or both.
 // conversations asks to write back where the person used the add-on, and inbox
-// to add notifications to their inbox.
-export function asksFor(delegable) {
+// to add notifications to their inbox. reminders says that the host reminds
+// people of what the add-on reports, for which they choose the inbox and
+// connections too. reminderInbox and reminderConnection mark a choice that is
+// for those reminders only: the add-on asks for no operation that would use it
+// (the server stores it apart).
+export function asksFor(delegable, reminders = false) {
   const list = Array.isArray(delegable) ? delegable : []
+  const sends = list.includes('connector.notify')
+  const reminderConnection = Boolean(reminders) && !sends && !list.includes('connector.actions')
+  const reminderInbox = Boolean(reminders) && !sends && !list.includes('inbox.post')
   return {
-    connection: list.includes('connector.notify') || list.includes('connector.actions'),
+    ...(reminders ? { reminderConnection, reminderInbox } : {}),
+    connection: sends || list.includes('connector.actions') || Boolean(reminders),
     model: list.includes('model.chat'),
     agent: list.includes('agent.run') || list.includes('tool.call'),
     run: list.includes('agent.run'),
     toolCalls: list.includes('tool.call'),
     conversations: list.includes('conversation.post'),
-    inbox: list.includes('inbox.post'),
+    // With connector.notify the inbox is offered as its backup (notifyInbox),
+    // and the reminders use the same agreement.
+    inbox: list.includes('inbox.post') || reminderInbox,
     // A message that no chosen connection can take may go to the inbox, when
     // the person agrees (the same agreement as inbox).
     notifyInbox: list.includes('connector.notify'),
@@ -233,7 +243,7 @@ export function agentSetupRequest(call) {
 }
 
 // Whether an add-on asks a person for anything, so there is a setup to show.
-export function asksForSomething(delegable) {
-  const asks = asksFor(delegable)
+export function asksForSomething(delegable, reminders = false) {
+  const asks = asksFor(delegable, reminders)
   return Boolean(asks.connection || asks.model || asks.agent || asks.conversations || asks.inbox)
 }

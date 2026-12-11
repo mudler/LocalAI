@@ -1547,6 +1547,9 @@
     "skip": "Skip for now"
   },
   "delegation": {
+    "remindersOnly": "You chose the inbox or connections here for reminders only. This add-on now also asks to send messages of its own: saving lets it use what you chose. Remove what you do not want before you save.",
+    "remindInbox": "Remind you in LocalAI notifications",
+    "remindInboxNote": "Reminders show in your LocalAI notifications, and in your browser if you turned notifications on there.",
     "intro": "This add-on asks to use some of your things when you are not using it. Choose what it may use. It sees only the names of what you choose. You can stop it at any time.",
     "introAgent": "This add-on asks to use some of your things when you are not using it. Choose what it may use. It sees the names of what you choose. It also sees the names of the tools you tick, and where each tool comes from. You can stop it at any time.",
     "namesHidden": "It cannot see the names of your ticked tools yet. Save to let it see them.",
@@ -1884,6 +1887,7 @@
     "reconcile": "Reload before you save."
   },
   "connections": {
+    "noteReminders": "Reminders go to the connections you choose here.",
     "everything": "Everything",
     "note": "Choose one or more of your connections, and what each is for. It cannot read your chats there.",
     "noteOne": "It may write to you on one of your connections. It cannot read your chats there.",

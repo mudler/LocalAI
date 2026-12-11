@@ -6,6 +6,7 @@ import { addonsApi } from '../utils/addonsClient'
 import { chatTriggersApi } from '../utils/api'
 import { resourceRequest, dispatchArgs } from './resourceCalls'
 import { userSettingsRequest } from './userSettingsCalls'
+import { remindersRequest } from './remindersCalls'
 import {
   Button, Spinner, EmptyState, Badge, Stack, Text,
   Section, Field, Select, TextInput, Switch, Choice, Callout, Notice, StatusChip, List, ListRow, Code, Actions, Table, ExternalLink,
@@ -68,6 +69,10 @@ const gatewayApi = {
   // The per-person settings of one add-on, over the same shaping rule.
   async userSettings(call, signal) {
     const r = userSettingsRequest(call)
+    return addonsApi.call(r.path, { method: r.method, body: r.body, headers: r.headers, signal })
+  },
+  async reminderSettings(call, signal) {
+    const r = remindersRequest(call)
     return addonsApi.call(r.path, { method: r.method, body: r.body, headers: r.headers, signal })
   },
 }

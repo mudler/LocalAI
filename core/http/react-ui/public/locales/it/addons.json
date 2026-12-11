@@ -1547,6 +1547,9 @@
     "skip": "Salta per ora"
   },
   "delegation": {
+    "remindersOnly": "Qui hai scelto la posta in arrivo o delle connessioni solo per i promemoria. Ora questo componente aggiuntivo chiede anche di inviare messaggi propri: se salvi, potrà usare ciò che hai scelto. Prima di salvare, togli ciò che non vuoi.",
+    "remindInbox": "Ricevi i promemoria nelle notifiche di LocalAI",
+    "remindInboxNote": "I promemoria compaiono nelle notifiche di LocalAI e nel browser, se lì hai attivato le notifiche.",
     "intro": "Questo add-on chiede di agire per te quando non lo stai usando. Scegli cosa può usare. Vede solo i nomi, e puoi fermarlo in qualsiasi momento.",
     "introAgent": "Questo componente aggiuntivo chiede di agire per te quando non lo usi. Scegli cosa può usare. Vede i nomi di ciò che scegli e i nomi degli strumenti che spunti, con la loro provenienza, e puoi fermarlo in qualsiasi momento.",
     "namesHidden": "Non vede ancora i nomi degli strumenti spuntati. Salva per consentirlo.",
@@ -1884,6 +1887,7 @@
     "reconcile": "Ricarica prima di salvare."
   },
   "connections": {
+    "noteReminders": "I promemoria vanno alle connessioni che scegli qui.",
     "everything": "Tutto",
     "note": "Scegli una o più delle tue connessioni e a cosa serve ciascuna. Non può leggere le tue chat lì.",
     "noteOne": "Può scriverti su una delle tue connessioni. Non può leggere le tue chat lì.",

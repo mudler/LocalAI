@@ -54,6 +54,7 @@ grant to `@everyone` and the `/api/shares` routes.
 - [The manifest and the runtime]({{% relref "/addons/contract-reference/manifest" %}}): The manifest, the wire version, the default limits and verification.
 - [Catalog, packages and the managed runtime]({{% relref "/addons/contract-reference/packages-and-runtime" %}}): The private catalog, package staging, the durable lifecycle and the managed runtime.
 - [Host operations, settings and providers]({{% relref "/addons/contract-reference/host-operations" %}}): Action tools, host operations, user settings, provider slots and model search sources.
+- [Reminders]({{% relref "/addons/contract-reference/reminders" %}}): Reminders that LocalAI sends for the timed things an add-on reports.
 - [Connectors, change proposals and context files]({{% relref "/addons/contract-reference/connectors-and-chats" %}}): Connector add-ons, change proposals and context files.
 - [Owner forwarding and HTTP relays]({{% relref "/addons/contract-reference/owner-forwarding" %}}): How frontends forward requests to the owner and relay HTTP.
 - [Proposals, resources and file results]({{% relref "/addons/contract-reference/proposals-and-resources" %}}): Proposals and confirmation, resource management from the UI and private file results.

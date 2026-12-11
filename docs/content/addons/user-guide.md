@@ -85,6 +85,12 @@ An add-on can also ask to run saved agents of yours. Choose an agent, then choos
 
 Three further choices are off until you tick them. **Let it look things up by itself** lets it read with those tools when it likes, without a model run; a tool that may write or act never runs this way. **Let it post in your chats** lets it report back in a chat where you used one of its tools, in the web app or in a direct chat on your connection, never in a group. Its messages carry its name, may offer buttons, and your agent reads them with your next message as information, not as your instructions. **Let it send you notifications** lets it add notifications to your LocalAI inbox, also when you are not using it. They carry its name and icon, can open only its own pages, and reach the browsers where you turned notifications on. **Stop everything**, or unticking it and saving, ends this; what it already sent stays until you delete it.
 
+### Reminders
+
+Some add-ons report things that have a time, and LocalAI can remind you of them without an agent or a model. Turn reminders on for one resource on the add-on's page: at the time, some time ahead, or as a daily list. Then choose in **Your setup** where they arrive: your LocalAI notifications, your connections, or both. Without a saved setting and a place to arrive, you get nothing, whatever the add-on asks. A chat message about one thing has **In 1 hour** and **Got it**. A message that cannot be delivered is not sent again, and your inbox keeps the 20 newest notifications of one add-on.
+
+What you choose for an add-on that only reminds is used for reminders only. If a new version asks to send messages of its own, **Your setup** says so, and the add-on can send them only after you save again. The details are in [Reminders]({{% relref "/addons/contract-reference/reminders" %}}).
+
 ## First-run setup by an add-on
 
 An add-on can hold the setup page of a server, for example to ask for a key.

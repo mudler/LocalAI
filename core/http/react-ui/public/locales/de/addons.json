@@ -1547,6 +1547,9 @@
     "skip": "Vorerst überspringen"
   },
   "delegation": {
+    "remindersOnly": "Du hast hier den Posteingang oder Verbindungen nur für Erinnerungen gewählt. Dieses Add-on möchte nun auch eigene Nachrichten senden: Wenn du speicherst, darf es deine Auswahl dafür nutzen. Entferne vor dem Speichern, was du nicht willst.",
+    "remindInbox": "In den LocalAI-Benachrichtigungen erinnern",
+    "remindInboxNote": "Erinnerungen erscheinen in deinen LocalAI-Benachrichtigungen und im Browser, wenn du dort Benachrichtigungen aktiviert hast.",
     "intro": "Dieses Add-on möchte für dich handeln, wenn du es nicht benutzt. Wähle, was es nutzen darf. Es sieht nur die Namen, und du kannst es jederzeit stoppen.",
     "introAgent": "Dieses Add-on möchte für dich handeln, wenn du es nicht benutzt. Wähle aus, was es verwenden darf. Es sieht die Namen deiner Auswahl und die Namen der Werkzeuge, die du ankreuzt, mit ihrer Herkunft, und du kannst es jederzeit stoppen.",
     "namesHidden": "Es sieht die Namen deiner angekreuzten Werkzeuge noch nicht. Speichere, um das zu erlauben.",
@@ -1884,6 +1887,7 @@
     "reconcile": "Vor dem Speichern neu laden."
   },
   "connections": {
+    "noteReminders": "Erinnerungen gehen an die Verbindungen, die du hier wählst.",
     "everything": "Alles",
     "note": "Wähle eine oder mehrere deiner Verbindungen und wofür jede da ist. Deine Chats dort kann es nicht lesen.",
     "noteOne": "Es darf dir über eine deiner Verbindungen schreiben. Deine Chats dort kann es nicht lesen.",

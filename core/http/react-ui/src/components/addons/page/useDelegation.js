@@ -45,7 +45,7 @@ const EMPTY = { connections: [], model: '', agents: [], toolCalls: false, conver
 // between its tabs.
 export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
   const addonId = app?.id || ''
-  const asks = asksFor(app?.delegable)
+  const asks = asksFor(app?.delegable, app?.reminders)
   const anyAsk = asks.connection || asks.model || asks.agent || asks.conversations || asks.inbox
   const [view, setView] = useState(null)
   const [status, setStatus] = useState('loading')

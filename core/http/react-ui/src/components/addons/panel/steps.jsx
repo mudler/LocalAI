@@ -250,7 +250,7 @@ export function ReachStep({ panel }) {
       {asks.connection && (
         <section aria-label={t('panel.reachTitle')}>
           <h3 className="ao-box__title">{t('panel.reachTitle')}</h3>
-          <p className="ao-note">{t(several ? 'connections.note' : 'connections.noteOne')}</p>
+          <p className="ao-note">{t(asks.reminderConnection ? 'connections.noteReminders' : several ? 'connections.note' : 'connections.noteOne')}</p>
           {bindings.length === 0 && <p className="ao-note">{t('setup.connection.noneBody')}</p>}
           <ul className="ao-changes">
             {gone.map(c => (
@@ -312,8 +312,8 @@ export function ReachStep({ panel }) {
       <ul className="ao-rows">
         {(asks.inbox || asks.notifyInbox) && (
           <Choice checked={reach.inbox} disabled={panel.busy} onChange={(on) => panel.setReach({ inbox: on })}
-            label={t(asks.notifyInbox && !asks.inbox ? 'connections.inbox' : 'delegation.inbox')}
-            note={[asks.inbox ? t('delegation.inboxNote') : '', asks.notifyInbox ? t('connections.inboxNote') : ''].filter(Boolean).join(' ')}
+            label={t(asks.reminderInbox ? 'delegation.remindInbox' : asks.notifyInbox && !asks.inbox ? 'connections.inbox' : 'delegation.inbox')}
+            note={asks.reminderInbox ? t('delegation.remindInboxNote') : [asks.inbox ? t('delegation.inboxNote') : '', asks.notifyInbox ? t('connections.inboxNote') : ''].filter(Boolean).join(' ')}
             testId="panel-inbox" />
         )}
         {asks.conversations && <Choice checked={reach.conversations} disabled={panel.busy} onChange={(on) => panel.setReach({ conversations: on })} label={t('delegation.conversations')} note={t('delegation.conversationsNote')} testId="panel-conversations" />}

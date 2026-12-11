@@ -861,16 +861,11 @@ omit `percent` when unknown and return `{"progress":null}` to clear. The SDK's
 ### Reminder sources (feature level 30)
 
 An entry of `capabilities.events` can name the people to remind of the time of a
-thing. A manifest that uses one of these fields declares `featureLevel: 30`.
-
-| Field | Rules |
-|---|---|
-| `recipients` | A dot path to a list of user IDs in the payload. The host reminds at most 16 people of one thing. Only on a `created` or `updated` event that has an `anchor`, and only for an add-on that declares `capabilities.resources`, because the host checks access to a resource. |
-| `detail` | Optional. A dot path to a second line of the reminder, at most 140 characters. Needs `recipients`. |
-| `overdue` | Optional. `true` says that the thing stays due after its time has passed. Needs `recipients`. |
+thing, with `recipients`, `detail` and `overdue`. A manifest that uses one of
+these fields, or a `{a.dot.path}` placeholder in `link`, declares
+`featureLevel: 30`. The rules are in
+[Reminders]({{% relref "/addons/contract-reference/reminders#manifest-fields" %}}).
 
 An add-on with such an event may declare `delegation.notifyPurposes` without the
 `connector.notify` host operation: the person chooses where the messages go, and
-the add-on gets no way to write one. The request and the answer of
-`events.emit` are in
-[host operations]({{% relref "/addons/contract-reference/host-operations#reminder-sources-feature-level-30" %}}).
+the add-on gets no way to write one.

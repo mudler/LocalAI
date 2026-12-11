@@ -79,6 +79,7 @@ export default function SetupPanel({ app, role = '', onClose, onApplied }) {
     body = (
       <>
         <Problem panel={panel} />
+        {view.remindersOnly && <Callout tone="warn" testId="panel-reminders-only">{t('delegation.remindersOnly')}</Callout>}
         {step === 'agent' && <AgentStep panel={panel} title={title} />}
         {step === 'changes' && <ChangesStep panel={panel} title={title} />}
         {step === 'tools' && <ToolsStep panel={panel} app={app} title={title} />}

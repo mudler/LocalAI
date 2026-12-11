@@ -632,6 +632,19 @@ and that the database and the backups are untouched.
 
 For every add-on settings surface, run combined-mode and owner-with-two-frontends cases. Save through one frontend and verify the other frontend and the real consumer agree. Repeat a restrictive update, restart the owner, and interrupt owner access. Assert explicit errors rather than frontend-local settings or built-in fallback. Exercise CAS conflicts, per-key provider deletion, uncertain retries, and preservation of unrelated fields. Network policy tests must use new HTTP and CONNECT sockets after revocation; established streams may finish. Add rendered-form tests for the actual dispatch payload and disabled controls during failed reconciliation. Follow the existing distributed-state checklist before introducing a new settings path.
 
+## Reminder checks
+
+`core/services/addons/reminders` holds the records, the timing rules and the
+runner, with a controlled clock. Its PostgreSQL specs run with
+`make test-postgres`. The routes are in `core/http/endpoints/addons`, the chat
+buttons in `core/services/studio`, and the page methods in
+`core/http/react-ui/tests/unit/sdkremindersettings.test.mjs`.
+
+For a check on a running server, use two accounts: share one resource of an
+add-on that has a reminder source, save reminders as both, wait for a reminder,
+then remove the share and check that nothing more arrives and that the notices
+are gone.
+
 ## Document skill migration checks
 
 Run the contract, package, and packaging gates separately:

@@ -20,7 +20,7 @@ export default function SetupPrompt({ apps }) {
   return ids.map(id => {
     const app = apps.find(a => a.id === id)
     if (!app) return null
-    const asks = asksFor(app.delegable)
+    const asks = asksFor(app.delegable, app.reminders)
     if (!(asks.connection || asks.model || asks.agent || asks.conversations || asks.inbox)) return null
     const name = localizedText(app, 'title', i18n.language) || id
     return (

@@ -38,7 +38,7 @@ export default function ConnectionsSection({ setup, inbox }) {
       <header className="ao-box__head">
         <div>
           <h3 id="ao-setup-connections" className="ao-box__title">{t('setup.connection.title')}</h3>
-          <p className="ao-note">{t(several ? 'connections.note' : 'connections.noteOne')}</p>
+          <p className="ao-note">{t(setup.asks.reminderConnection ? 'connections.noteReminders' : several ? 'connections.note' : 'connections.noteOne')}</p>
         </div>
         {canAdd && (
           <Button size="sm" icon={!several && chosen.length ? 'swap' : 'plus'} disabled={busy} onClick={() => setEditing('')} data-testid="delegation-binding">

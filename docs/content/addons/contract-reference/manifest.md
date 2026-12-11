@@ -143,8 +143,9 @@ level**: one integer that counts the additive manifest features it understands.
   **wait**: `agent.run` and `agent.result` may answer `waiting` with a `place`, and
   each agent in `delegation.get` may carry `runsAtOnce` (see
   [Agent runs that wait]({{% relref "/addons/contract-reference/host-operations#agent-runs-that-wait-feature-level-28" %}})).
-- Level 30 adds `recipients`, `detail` and `overdue` on `capabilities.events[]`.
-  See [Reminder sources]({{% relref "/addons/contract-reference/manifest-extensions#reminder-sources-feature-level-30" %}}).
+- Level 30 adds `recipients`, `detail` and `overdue` on `capabilities.events[]`, and
+  `{a.dot.path}` placeholders in their `link`.
+  See [Reminders]({{% relref "/addons/contract-reference/reminders" %}}).
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with
@@ -523,6 +524,8 @@ draw the same thing.
   for the signed-in person (see [User settings]({{% relref "/addons/contract-reference/host-operations#user-settings" %}})). Both calls are bound to
   the add-on that makes them; a page cannot name another add-on. A write is the person's
   own action from their browser session.
+- `sdk.reminders`: `settings`, `saveSettings`, `dismiss` and `test` for the signed-in
+  person's [reminders]({{% relref "/addons/contract-reference/reminders#from-the-add-on-page" %}}) of one resource.
 - `sdk.viewer`: `isAdmin()` and `hasFeature(name)`. They answer for the signed-in
   user and are read-only. The server still decides every call.
 - `sdk.iconNames`: the icon names `sdk.Icon` can draw. Any other name draws a

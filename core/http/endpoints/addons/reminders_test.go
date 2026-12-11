@@ -236,6 +236,8 @@ var _ = Describe("the reminder routes", func() {
 			Expect(ok).To(BeTrue())
 			return d
 		}
+		// While it only reminds there is nothing a save would widen.
+		Expect(out).NotTo(ContainSubstring(`"remindersOnly"`))
 		// The next version asks to send.
 		ops = []string{contract.ConnectorNotifyOp, contract.InboxPostOp}
 		for range 2 {
@@ -250,9 +252,12 @@ var _ = Describe("the reminder routes", func() {
 			Expect(view.Inbox).To(BeTrue())
 			Expect(view.Binding).To(Equal("mine"))
 			Expect(view.Connections).To(HaveLen(1))
+			// And is told that saving it allows more than reminders.
+			Expect(view.RemindersOnly).To(BeTrue())
 		}
 		code, out = do(http.MethodPut, delegation, "notes", choice)
 		Expect(code).To(Equal(200), out)
+		Expect(out).NotTo(ContainSubstring(`"remindersOnly"`))
 		Expect(stored().InboxAllowed()).To(BeTrue())
 		Expect(stored().Binding).To(Equal("mine"))
 		Expect(stored().ForReminders().Connections()).To(HaveLen(1))

@@ -1547,6 +1547,9 @@
     "skip": "Lewati dulu"
   },
   "delegation": {
+    "remindersOnly": "Di sini Anda memilih kotak masuk atau koneksi hanya untuk pengingat. Kini add-on ini juga meminta mengirim pesannya sendiri: jika Anda menyimpan, ia boleh memakai pilihan Anda. Sebelum menyimpan, hapus yang tidak Anda inginkan.",
+    "remindInbox": "Ingatkan Anda di notifikasi LocalAI",
+    "remindInboxNote": "Pengingat muncul di notifikasi LocalAI Anda, dan di browser jika Anda mengaktifkan notifikasi di sana.",
     "intro": "Add-on ini meminta untuk bertindak atas nama Anda saat Anda tidak menggunakannya. Pilih apa yang boleh digunakannya. Ia hanya melihat nama, dan Anda dapat menghentikannya kapan saja.",
     "introAgent": "Pengaya ini meminta untuk bertindak atas nama Anda saat Anda tidak menggunakannya. Pilih apa yang boleh digunakannya. Pengaya ini melihat nama pilihan Anda dan nama alat yang Anda centang beserta asalnya, dan Anda dapat menghentikannya kapan saja.",
     "namesHidden": "Pengaya ini belum melihat nama alat yang Anda centang. Simpan untuk mengizinkannya.",
@@ -1884,6 +1887,7 @@
     "reconcile": "Muat ulang sebelum menyimpan."
   },
   "connections": {
+    "noteReminders": "Pengingat dikirim ke koneksi yang Anda pilih di sini.",
     "everything": "Semua",
     "note": "Pilih satu atau beberapa koneksi Anda, dan untuk apa masing-masing. Ia tidak dapat membaca chat Anda di sana.",
     "noteOne": "Ia boleh mengirimi Anda pesan lewat salah satu koneksi Anda. Ia tidak dapat membaca chat Anda di sana.",

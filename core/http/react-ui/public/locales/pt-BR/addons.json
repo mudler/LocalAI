@@ -1547,6 +1547,9 @@
     "skip": "Pular por enquanto"
   },
   "delegation": {
+    "remindersOnly": "Você escolheu aqui a caixa de entrada ou conexões apenas para lembretes. Agora este complemento também pede para enviar mensagens próprias: se você salvar, ele poderá usar o que você escolheu. Antes de salvar, remova o que não quiser.",
+    "remindInbox": "Lembrar você nas notificações do LocalAI",
+    "remindInboxNote": "Os lembretes aparecem nas suas notificações do LocalAI e no navegador, se você ativou as notificações nele.",
     "intro": "Este complemento pede para agir por você quando você não o está usando. Escolha o que ele pode usar. Ele vê apenas os nomes, e você pode pará-lo a qualquer momento.",
     "introAgent": "Este complemento pede para agir por você quando você não está usando. Escolha o que ele pode usar. Ele vê os nomes do que você escolhe e os nomes das ferramentas que você marca, com a origem de cada uma, e você pode pará-lo a qualquer momento.",
     "namesHidden": "Ele ainda não vê os nomes das ferramentas marcadas. Salve para permitir.",
@@ -1884,6 +1887,7 @@
     "reconcile": "Recarregue antes de salvar."
   },
   "connections": {
+    "noteReminders": "Os lembretes vão para as conexões que você escolher aqui.",
     "everything": "Tudo",
     "note": "Escolha uma ou mais das suas conexões e para que serve cada uma. Ele não pode ler seus chats lá.",
     "noteOne": "Ele pode lhe escrever por uma das suas conexões. Ele não pode ler seus chats lá.",

@@ -182,6 +182,16 @@ func (d Delegation) ForReminders() Delegation {
 	return d
 }
 
+// RemindOnly reports whether the person agreed to the inbox, and to
+// connections, for reminders only.
+func (d Delegation) RemindOnly() (inbox, connections bool) {
+	m := d.current()
+	if m == nil {
+		return false, false
+	}
+	return m.RemindInbox, len(m.RemindConnections) > 0
+}
+
 // InboxAllowed reports whether the add-on may use inbox.post.
 func (d Delegation) InboxAllowed() bool {
 	m := d.current()

@@ -29027,6 +29027,10 @@
                     "description": "Reconfirm says that the caller must look at the choice again: an\nallowed tool changed or is gone, or the agent gained an act grant that\nits runs do not hold until the caller saves again.",
                     "type": "boolean"
                 },
+                "remindersOnly": {
+                    "description": "RemindersOnly says that the inbox or a connection shown here was chosen\nfor reminders only and that the add-on now asks for an operation that\nwould use it. It uses neither until the person saves again.",
+                    "type": "boolean"
+                },
                 "roles": {
                     "type": "array",
                     "items": {

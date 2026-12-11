@@ -1551,6 +1551,9 @@
     "skip": "Ignorer pour l’instant"
   },
   "delegation": {
+    "remindersOnly": "Vous avez choisi ici la boîte de réception ou des connexions pour les rappels uniquement. Cette extension demande désormais aussi à envoyer ses propres messages : si vous enregistrez, elle pourra utiliser votre choix. Retirez ce que vous ne voulez pas avant d'enregistrer.",
+    "remindInbox": "Vous rappeler dans les notifications LocalAI",
+    "remindInboxNote": "Les rappels s'affichent dans vos notifications LocalAI, et dans votre navigateur si vous y avez activé les notifications.",
     "intro": "Ce module demande à agir pour vous quand vous ne l'utilisez pas. Choisissez ce qu'il peut utiliser. Il ne voit que les noms, et vous pouvez l'arrêter à tout moment.",
     "introAgent": "Ce module demande à agir pour vous quand vous ne l'utilisez pas. Choisissez ce qu'il peut utiliser. Il voit les noms de ce que vous choisissez et les noms des outils que vous cochez, avec leur provenance, et vous pouvez l'arrêter à tout moment.",
     "namesHidden": "Il ne voit pas encore les noms des outils cochés. Enregistrez pour l'autoriser.",
@@ -1889,6 +1892,7 @@
     "reconcile": "Rechargez avant d’enregistrer."
   },
   "connections": {
+    "noteReminders": "Les rappels vont vers les connexions choisies ici.",
     "everything": "Tout",
     "note": "Choisissez une ou plusieurs de vos connexions, et à quoi sert chacune. Il ne peut pas y lire vos discussions.",
     "noteOne": "Il peut vous écrire sur l’une de vos connexions. Il ne peut pas y lire vos discussions.",

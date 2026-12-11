@@ -99,7 +99,7 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
   const pathRef = useRef(location.pathname)
   pathRef.current = location.pathname
   const openSetup = useCallback((app, role = '') => {
-    if (!app || !asksForSomething(app.delegable)) return false
+    if (!app || !asksForSomething(app.delegable, app.reminders)) return false
     setSetupPanel(prev => prev || { app, role, path: pathRef.current })
     return true
   }, [])

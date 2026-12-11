@@ -8,6 +8,7 @@
 // the page closed) every service refuses, and the host server denies a stale
 // generation anyway, so a copy of old code that stays in memory can do nothing.
 
+import { remindersRequest } from './remindersCalls.js'
 import { resourceOperationId, resourceRequest } from './resourceCalls.js'
 import { userSettingsRequest } from './userSettingsCalls.js'
 import { addonSetupAddress, subscribeSetup, validSetupRole } from './setupEvents.js'
@@ -353,6 +354,14 @@ export function createHostSDK({ addonId, generation, signal, pages = [], binding
     get: (options) => userSettingsCall({ op: 'get' }, options),
     set: (key, value, options) => userSettingsCall({ op: 'set', key: text(key), value: text(value) }, options),
   })
+  // The person's reminders for one resource of this add-on.
+  const reminderCall = async (call, options) => {
+    alive()
+    const body = { ...call, addonId }
+    // A malformed call is refused here, before the host sees it.
+    remindersRequest(body)
+    return host.api.reminderSettings(body, anySignal(signal, options?.signal))
+  }
   const operation = (options) => (typeof options?.operationId === 'string' && options.operationId ? options.operationId : resourceOperationId())
   const text = (v) => (typeof v === 'string' ? v : '')
   const resources = {
@@ -478,6 +487,15 @@ export function createHostSDK({ addonId, generation, signal, pages = [], binding
         // watch on another add-on's items.
         return host.skipReminder(addonId, String(watchId), String(id))
       },
+      // What the signed-in person chose for one resource of this add-on
+      // (manifest events with recipients). The host sends these reminders
+      // itself; where they arrive is chosen in the person's setup of the
+      // add-on.
+      settings: (resourceId, options) => reminderCall({ op: 'get', resourceId }, options),
+      // The language of the reminders is the one the person reads the app in.
+      saveSettings: (resourceId, setting, options) => reminderCall({ op: 'save', resourceId, setting, language: String(host.language?.() || 'en') }, options),
+      dismiss: (resourceId, options) => reminderCall({ op: 'dismiss', resourceId }, options),
+      test: (resourceId, options) => reminderCall({ op: 'test', resourceId }, options),
     }),
     navigation: Object.freeze({
       navigate(subpath, options) {
