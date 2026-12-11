@@ -519,6 +519,45 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 		})
 	}, adminMiddleware)
 
+	// Retry a failed model install as it was asked. The request is stored with
+	// the operation, so a URL or URI import replays from the config it
+	// resolved (and the URLs in it), and a gallery install from the element,
+	// variant and overrides it had. 404 means nothing is stored (an operation
+	// from before requests were kept, or not a model install); the client then
+	// falls back to installing by name.
+	app.POST("/api/operations/:jobID/retry", func(c echo.Context) error {
+		jobID := c.Param("jobID")
+		req, ok := galleryService.RetryRequest(jobID)
+		if !ok {
+			return c.JSON(http.StatusNotFound, map[string]any{
+				"error": "no stored install request for this operation",
+			})
+		}
+		xlog.Debug("API request to retry operation", "jobID", jobID, "element", req.GalleryElementName)
+
+		id, err := uuid.NewUUID()
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		}
+		uid := id.String()
+
+		// Retire the failed entry first, so it reaches the record before the
+		// retry takes over its opcache key.
+		opcache.DeleteUUID(jobID)
+		opcache.Set(req.GalleryElementName, uid)
+
+		ctx, cancelFunc, pauseFunc := galleryop.NewUserCancellableContext(context.Background())
+		req.ID = uid
+		req.Context, req.CancelFunc, req.PauseFunc = ctx, cancelFunc, pauseFunc
+		galleryService.StoreCancellationActions(uid, cancelFunc, pauseFunc)
+		galleryService.EnqueueModelOp(req)
+
+		return c.JSON(200, map[string]any{
+			"jobID":   uid,
+			"message": "Installation started",
+		})
+	}, adminMiddleware)
+
 	// Finished operations. Separate from /api/operations on purpose: that
 	// endpoint is polled once a second by every open tab, so the record does
 	// not ride along with it.
@@ -1223,6 +1262,10 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			return c.JSON(http.StatusBadRequest, map[string]any{"error": err.Error()})
 		}
 		xlog.Debug("API job submitted to install", "galleryID", galleryID, "variant", variant, "context_size", contextSize)
+
+		if refused, err := localai.RefuseUnknownModel(c, appConfig.Galleries, appConfig.SystemState, galleryID); refused {
+			return err
+		}
 
 		if refused, err := localai.RefuseModelWithoutBackend(c, appConfig, appConfig.Galleries, galleryID, variant, galleryService.BackendManager().BackendAvailable); refused {
 			return err

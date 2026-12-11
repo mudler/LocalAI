@@ -529,6 +529,10 @@ func buildGalleryInstall(ctx context.Context, basePath string, parent, model *Ga
 	return &GalleryInstall{Name: installName, Config: config, Overrides: model.Overrides, Origin: origin}, nil
 }
 
+// ErrModelNotFound means no configured gallery has an entry with the requested
+// name. It is permanent for that name: retrying the same request cannot succeed.
+var ErrModelNotFound = errors.New("no model found")
+
 // Installs a model from the gallery
 func InstallModelFromGallery(
 	ctx context.Context,
@@ -570,7 +574,7 @@ func InstallModelFromGallery(
 
 	model := FindGalleryElement(models, name)
 	if model == nil {
-		return fmt.Errorf("no model found with name %q", name)
+		return fmt.Errorf("%w with name %q", ErrModelNotFound, name)
 	}
 
 	// An entry without variants is installed directly. An entry with them is

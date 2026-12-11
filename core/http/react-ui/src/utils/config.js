@@ -6,6 +6,7 @@ export const API_CONFIG = {
     cancelOperation: (jobID) => `/api/operations/${jobID}/cancel`,
     pauseOperation: (jobID) => `/api/operations/${jobID}/pause`,
     dismissOperation: (jobID) => `/api/operations/${jobID}/dismiss`,
+    retryOperation: (jobID) => `/api/operations/${jobID}/retry`,
 
     // Models gallery
     models: '/api/models',
