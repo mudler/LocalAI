@@ -305,7 +305,7 @@ func (s *Service) continueGoal(ctx context.Context, p, conv string, prompt func(
 	}
 	s.publishGoal(p, conv, cur)
 	msg := session.Message{Text: prompt(cur.Text), Goal: true, GoalTurn: cur.Turns}
-	if err := s.startTurn(ctx, p, conv, runID, msg); err != nil {
+	if err := s.startTurn(ctx, p, conv, runID, msg, carried{}); err != nil {
 		// startTurn gave the claim back as failed.
 		s.pauseGoal(ctx, p, conv, session.GoalPausedByError)
 		return false, err

@@ -29,8 +29,9 @@ const (
 )
 
 // ownerTurn returns the grant of the running turn of a connector chat when
-// every sender of the turn is an account that the owner marked as their own.
-// It is false when anything about that is unknown.
+// every sender of the grant, and of every message the turn carries, is an
+// account that the owner marked as their own. It is false when anything about
+// that is unknown, as for a turn that no message started.
 func (s *Service) ownerTurn(ctx context.Context, rec session.ChatRecord) (turnGrant, bool) {
 	h := s.handovers
 	if h == nil {
@@ -45,10 +46,24 @@ func (s *Service) ownerTurn(ctx context.Context, rec session.ChatRecord) (turnGr
 		return turnGrant{}, false
 	}
 	now := h.o.Clock()
-	if slices.ContainsFunc(g.Senders, func(id string) bool { return !b.IsMe(id, now) }) {
+	other := func(id string) bool { return !b.IsMe(id, now) }
+	from := s.carriedNow(rec.Principal, rec.ID)
+	if from.unknown || len(from.senders) == 0 || slices.ContainsFunc(from.senders, other) || slices.ContainsFunc(g.Senders, other) {
 		return turnGrant{}, false
 	}
 	return g, true
+}
+
+// carriedNow is who wrote the messages of the turn that runs in this process,
+// empty when none runs.
+func (s *Service) carriedNow(p, conv string) carried {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.runs[key(p, conv)]
+	if r == nil {
+		return carried{}
+	}
+	return carried{senders: slices.Clone(r.from.senders), unknown: r.from.unknown}
 }
 
 // mayHandOver reports whether the turn of the chat may start a saved agent. A

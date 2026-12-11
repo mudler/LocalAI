@@ -22,6 +22,8 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/core/services/workerctl"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 type handoverRig struct {
@@ -127,6 +129,19 @@ func (s *takenOnce) Add(ctx context.Context, j handover.Job, limit int) error {
 	return s.Store.Add(ctx, j, limit)
 }
 
+// brokenLookup fails to find the job of a worker once err is set.
+type brokenLookup struct {
+	handover.Store
+	err error
+}
+
+func (s *brokenLookup) ByWorker(ctx context.Context, owner, workerChat string) (handover.Job, error) {
+	if s.err != nil {
+		return handover.Job{}, s.err
+	}
+	return s.Store.ByWorker(ctx, owner, workerChat)
+}
+
 var _ = Describe("handover jobs", func() {
 	const hand = `{"agent":"Researcher","task":"t","wait":true}`
 	ctx := context.Background()
@@ -218,7 +233,7 @@ var _ = Describe("handover jobs", func() {
 			r := rig()
 			parent := r.connectorChat(true)
 			hold(r, parent)
-			Expect(r.svc.WakeForTest(ctx, alice, parent, "go")).To(Succeed())
+			Expect(r.svc.WakeForTest(ctx, alice, parent, "go", "11")).To(Succeed())
 			idle(r.svc, alice, parent)
 			Expect(r.h.ToolSchema(parent, "spawn_agent")).NotTo(ContainSubstring(`"agent"`))
 			res := r.spawned(parent)
@@ -243,15 +258,159 @@ var _ = Describe("handover jobs", func() {
 		}),
 	)
 
+	// refused expects that the turn that just ran could not hand over.
+	refused := func(r *handoverRig, parent string) {
+		res := r.spawned(parent)
+		Expect(res).To(HaveLen(1))
+		Expect(res[0].Err).To(MatchError(studio.ErrHandoverNotYours))
+		Expect(r.kids(parent)).To(BeEmpty())
+		Expect(r.jobs(parent)).To(BeEmpty())
+	}
+	hold := func(r *handoverRig, chat, sender string) {
+		r.svc.HoldSenderForTest(chat, r.binding, sender, false, sh.clock.Now())
+	}
+	say := func(r *handoverRig, chat, text string, sender ...string) {
+		Expect(r.svc.WakeForTest(ctx, alice, chat, text, sender...)).To(Succeed())
+	}
+	// blocked makes a turn of sender that waits for the returned channel and
+	// then runs then.
+	blocked := func(r *handoverRig, chat, sender string, then ...studiotest.ToolStep) chan struct{} {
+		gate := make(chan struct{})
+		steps["slow"] = append([]studiotest.ToolStep{{Block: gate}}, then...)
+		hold(r, chat, sender)
+		say(r, chat, "slow", sender)
+		waitFor("the turn to run", func() bool { return len(r.h.Sent(chat)) == 1 })
+		return gate
+	}
+
+	// A message that waits when its turn is stopped goes with the next one.
+	DescribeTable("counts the sender of a message that waited for the owner's turn",
+		func(waiting string, handed bool, next func(r *handoverRig, chat string)) {
+			r := rig()
+			parent := r.connectorChat(true)
+			blocked(r, parent, waiting)
+			say(r, parent, "wait for me", waiting)
+			Expect(r.svc.Stop(ctx, alice, parent)).To(Succeed())
+			idle(r.svc, alice, parent)
+			r.svc.ReleaseSenderForTest(parent)
+			Expect(pendingTexts(r.svc, alice, parent)).To(HaveLen(1))
+			hold(r, parent, "11")
+			next(r, parent)
+			waitFor("the call", func() bool { return len(r.spawned(parent)) == 1 })
+			idle(r.svc, alice, parent)
+			if handed {
+				Expect(r.spawned(parent)[0].Err).NotTo(HaveOccurred())
+				Expect(r.jobs(parent)).To(HaveLen(1))
+				return
+			}
+			refused(r, parent)
+		},
+		Entry("another person, then the owner writes", "22", false, func(r *handoverRig, chat string) { say(r, chat, "go", "11") }),
+		Entry("the owner, who writes again", "11", true, func(r *handoverRig, chat string) { say(r, chat, "go", "11") }),
+		Entry("another person, sent on request", "22", false, func(r *handoverRig, chat string) {
+			steps["wait for me"] = steps["go"]
+			Expect(r.svc.SendNow(ctx, alice, chat)).To(Succeed())
+		}),
+	)
+
+	// Another process may queue a message and narrow only its own grant.
+	DescribeTable("counts the sender of a message that joined the running turn",
+		func(joined []string, handed bool) {
+			r := rig()
+			parent := r.connectorChat(true)
+			gate := blocked(r, parent, "11", spawnStep(hand))
+			say(r, parent, "me too", joined...)
+			r.svc.DeliverPendingForTest(alice, parent)
+			Expect(pendingTexts(r.svc, alice, parent)).To(BeEmpty())
+			close(gate)
+			idle(r.svc, alice, parent)
+			if handed {
+				Expect(r.jobs(parent)).To(HaveLen(1))
+				return
+			}
+			refused(r, parent)
+		},
+		Entry("another person", []string{"22"}, false),
+		Entry("no sender", nil, false),
+		Entry("the owner", []string{"11"}, true),
+	)
+
+	// In thread mode two senders of one chat are tracked apart, so the grant
+	// of a running turn can be replaced by the owner's.
+	It("does not take a replaced grant for the senders of the turn", func() {
+		r := rig()
+		parent := r.connectorChat(true)
+		gate := blocked(r, parent, "22", spawnStep(hand))
+		hold(r, parent, "11")
+		close(gate)
+		idle(r.svc, alice, parent)
+		refused(r, parent)
+	})
+
+	It("gives nothing to a turn that no message started while the grant is held", func() {
+		r := rig()
+		parent := r.connectorChat(true)
+		hold(r, parent, "11")
+		say(r, parent, "go")
+		idle(r.svc, alice, parent)
+		Expect(r.h.ToolSchema(parent, "spawn_agent")).NotTo(ContainSubstring(`"agent"`))
+		refused(r, parent)
+	})
+
+	It("keeps the capabilities of the turn with the job and gives the worker none", func() {
+		r := rig()
+		ls, err := loops.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		host, err := studio.NewLoops(r.svc, studio.LoopOptions{Store: ls, Clock: sh.clock.Now, Tick: time.Hour})
+		Expect(err).NotTo(HaveOccurred())
+		r.svc.SetLoops(host)
+		DeferCleanup(host.Close)
+		missing := []string{contract.CapToolsWrite, contract.CapLoopsStart, contract.CapLoopsWait}
+		narrow := r.binding
+		narrow.Caps = slices.DeleteFunc(slices.Clone(narrow.Caps), func(c string) bool { return slices.Contains(missing, c) })
+		Expect(st.PutBinding(ctx, narrow)).To(Succeed())
+		r.binding = narrow
+		parent := r.connectorChat(true)
+		hold(r, parent, "11")
+		say(r, parent, "go", "11")
+		idle(r.svc, alice, parent)
+		j := r.jobs(parent)[0]
+		var grant workerctl.ChatGrant
+		Expect(json.Unmarshal(j.Grant, &grant)).To(Succeed())
+		held := r.svc.GrantCapsForTest(parent)
+		Expect(held).NotTo(BeEmpty())
+		Expect(grant.Caps).To(Equal(held))
+		for _, c := range missing {
+			Expect(grant.Caps).NotTo(ContainElement(c))
+		}
+
+		steps["work"] = []studiotest.ToolStep{{Say: "worked"}}
+		say(r, j.WorkerChat, "work")
+		idle(r.svc, alice, j.WorkerChat)
+		Expect(r.h.ToolNames(j.WorkerChat)).NotTo(ContainElement("start_loop"))
+		Expect(r.h.ToolNames(j.WorkerChat)).NotTo(ContainElement("wait_for"))
+	})
+
+	It("reports a store that cannot say whether a sub-agent is a job", func() {
+		broken := &brokenLookup{Store: hs}
+		hs = broken
+		r := rig()
+		parent := r.message(11, "go")
+		j := r.jobs(parent)[0]
+		broken.err = errors.New("store down")
+		Expect(r.svc.StopSubAgent(ctx, alice, parent, j.WorkerChat)).To(MatchError(broken.err))
+		Expect(r.jobs(parent)[0].State).To(Equal(handover.StateRunning))
+	})
+
 	It("refuses a chat with no place to answer in and leaves no worker chat", func() {
 		r := rig()
 		parent := r.connectorChat(false)
 		r.svc.HoldSenderForTest(parent, r.binding, "11", false, sh.clock.Now())
-		Expect(r.svc.WakeForTest(ctx, alice, parent, "go")).To(Succeed())
+		Expect(r.svc.WakeForTest(ctx, alice, parent, "go", "11")).To(Succeed())
 		idle(r.svc, alice, parent)
 		res := r.spawned(parent)
 		Expect(res).To(HaveLen(1))
-		Expect(res[0].Err).To(HaveOccurred())
+		Expect(res[0].Err).To(MatchError(ContainSubstring("no conversation")))
 		Expect(r.kids(parent)).To(BeEmpty())
 		Expect(r.jobs(parent)).To(BeEmpty())
 	})

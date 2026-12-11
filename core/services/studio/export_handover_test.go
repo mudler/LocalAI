@@ -6,6 +6,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
 
 // JoinSenderForTest narrows the grant of a chat by a second sender, as the
@@ -40,4 +41,18 @@ func (s *Service) BuiltinRefusalForTest(ctx context.Context, user, conv, name st
 // because a job has them.
 func (s *Service) JobCodesForTest(ctx context.Context, owner, binding string) map[string]bool {
 	return s.handovers.codes(ctx, principal(owner), binding)
+}
+
+// DeliverPendingForTest gives the running turn the waiting messages, as the
+// harness does before a model request.
+func (s *Service) DeliverPendingForTest(user, conv string) {
+	if _, settle := s.inputs(workspace.Actor{Principal: principal(user), ChatID: conv})(); settle != nil {
+		settle(nil)
+	}
+}
+
+// GrantCapsForTest are the capabilities of the turn grant of a chat.
+func (s *Service) GrantCapsForTest(chat string) []string {
+	g, _ := s.access.get(chat)
+	return g.Caps
 }

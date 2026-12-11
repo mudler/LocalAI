@@ -601,12 +601,41 @@ type run struct {
 	// the chat again: a turn that ended has closed it, and a chat left open by
 	// a late Stop would hold stale state while another frontend runs the next turn.
 	chat *session.Chat
+	// from is who wrote the messages the turn carries. Guarded by Service.mu.
+	from carried
 	// end stops what the turn started besides the loop itself: the heartbeat and
 	// the listener for control messages.
 	end func()
 }
 
 const defaultHeartbeat = 15 * time.Second
+
+// carried is who wrote the messages of a turn. The turn grant of a chat can be
+// replaced or outlive its turn, so what must know whose words a turn holds
+// reads this instead.
+type carried struct {
+	senders []string
+	// unknown is set by a message with no sender: one of the web UI, of the
+	// server itself or of a turn that runs again.
+	unknown bool
+}
+
+func (c *carried) add(from *session.Sender) {
+	switch {
+	case from == nil || from.ID == "":
+		c.unknown = true
+	case !slices.Contains(c.senders, from.ID):
+		c.senders = append(c.senders, from.ID)
+	}
+}
+
+func carriedBy(waiting []store.Pending) carried {
+	var c carried
+	for _, m := range waiting {
+		c.add(m.Sender)
+	}
+	return c
+}
 
 type keyLock struct {
 	mu sync.Mutex
@@ -1496,7 +1525,9 @@ func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg s
 	if carried {
 		s.access.set(conv, grant)
 	}
-	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, msg)); err != nil {
+	from := carriedBy(taken)
+	from.add(msg.Sender)
+	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, msg), from); err != nil {
 		if carried {
 			s.access.clear(conv)
 		}
@@ -1704,7 +1735,7 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 	if carried {
 		s.access.set(conv, grant)
 	}
-	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, session.Message{})); err != nil {
+	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, session.Message{}), carriedBy(taken)); err != nil {
 		if carried {
 			s.access.clear(conv)
 		}
@@ -1717,8 +1748,9 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 	return true, false, nil
 }
 
-// startTurn runs msg as a turn the claim runID already covers.
-func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg session.Message) error {
+// startTurn runs msg as a turn the claim runID already covers. from says who
+// wrote it; it is empty for a turn that no message of a person starts.
+func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg session.Message, from carried) error {
 	// A chat with an agent shared with its owner runs as admitted work of
 	// the agent's sharing record: a lowering or a revocation stops it.
 	release, recheck, err := s.admitAgentTurn(ctx, p, conv)
@@ -1749,7 +1781,7 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 	// frontend may have died: nobody waits on them any more.
 	s.expireConsents(ctx, p, conv, "")
 	s.mu.Lock()
-	s.runs[k] = &run{id: runID, started: time.Now(), end: end, chat: chat}
+	s.runs[k] = &run{id: runID, started: time.Now(), end: end, chat: chat, from: from}
 	s.rings[k] = newEventRing(runID, ringMaxEvents, ringMaxBytes)
 	s.mu.Unlock()
 	recheck()
@@ -2067,6 +2099,15 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 		if err != nil || len(taken) == 0 {
 			return nil, nil
 		}
+		// Before the model gets them, so that no call it makes for them is
+		// checked without their senders.
+		s.mu.Lock()
+		if r := s.runs[key(a.Principal, a.ChatID)]; r != nil {
+			for _, t := range taken {
+				r.from.add(t.Sender)
+			}
+		}
+		s.mu.Unlock()
 		texts := make([]string, len(taken))
 		ids := make([]string, len(taken))
 		for i, t := range taken {

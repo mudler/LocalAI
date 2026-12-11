@@ -198,7 +198,7 @@ func (s *Service) rerun(ctx context.Context, p, conv string, pick func([]session
 		return SendResult{}, err
 	}
 	s.recommand(ctx, p, rec, &msg)
-	if err := s.startTurn(ctx, p, conv, runID, msg); err != nil {
+	if err := s.startTurn(ctx, p, conv, runID, msg, carried{}); err != nil {
 		return SendResult{}, err
 	}
 	return SendResult{Started: true}, nil

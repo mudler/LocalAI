@@ -131,12 +131,13 @@ In a [messaging chat]({{% relref "/features/chat-apps" %}}), `spawn_agent` with
 once, whatever `wait` says, with a four-character code such as `#K7QF`. The
 saved agent works in a sub-agent chat of its own.
 
-**Who may start one.** Only you. Every sender of the turn must be a paired
-account that you marked as your own ("this is me") in the settings of the
-connection. When another person wrote a message that is part of the same turn,
-or no message started the turn (a loop, a wait, or you typing in the web UI),
-`spawn_agent` has no `agent` argument there, and a call that names one is
-refused. The chat also needs **Saved agents** switched on, as above. A plain
+**Who may start one.** Only you. Every message that the turn carries must come
+from a paired account that you marked as your own ("this is me") in the
+settings of the connection. This includes a message that waited for the turn or
+joined it while it ran. When one is from another person, or from no sender at
+all (a loop, a wait, the report of a sub-agent, a turn that runs again, or you
+typing in the web UI), `spawn_agent` refuses a call that names `agent`. A turn
+that starts that way does not offer the argument. The chat also needs **Saved agents** switched on, as above. A plain
 sub-agent, without `agent`, does not change.
 
 **The limit.** One conversation (the chat and thread in the messaging app) has

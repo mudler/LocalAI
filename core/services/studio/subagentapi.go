@@ -2,7 +2,10 @@ package studio
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
+	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/loops"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
@@ -73,12 +76,19 @@ func (s *Service) SubAgentMessages(ctx context.Context, user, parent, child stri
 // job stops the job, also when no turn of it runs.
 func (s *Service) StopSubAgent(ctx context.Context, user, parent, child string) error {
 	p := principal(user)
-	rec, err := s.subAgent(ctx, p, parent, child)
-	if err != nil {
+	if _, err := s.subAgent(ctx, p, parent, child); err != nil {
 		return err
 	}
-	if s.handedOver(ctx, rec) {
-		return s.handovers.StopWorker(ctx, p, child, handoverStoppedByUser)
+	if h := s.handovers; h != nil {
+		// A job that cannot be read must not pass for none: stopping only the
+		// turn would leave it running.
+		switch j, err := h.o.Store.ByWorker(ctx, p, child); {
+		case errors.Is(err, handover.ErrNotFound):
+		case err != nil:
+			return fmt.Errorf("studio: read the handover job of a sub-agent: %w", err)
+		case !j.State.Final():
+			return h.StopWorker(ctx, p, child, handoverStoppedByUser)
+		}
 	}
 	return s.Stop(ctx, p, child)
 }
