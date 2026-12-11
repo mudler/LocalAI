@@ -704,6 +704,8 @@ func API(application *application.Application) (*echo.Echo, error) {
 		if err := application.RegisterAddonDelegated(); err != nil {
 			return nil, err
 		}
+		// The notification center and the connectors exist by now.
+		application.StartAddonReminders()
 	} else {
 		routes.RegisterAddonsUnavailable(e, "/api/fine-tuning")
 		routes.RegisterAddonsUnavailable(e, "/api/quantization")

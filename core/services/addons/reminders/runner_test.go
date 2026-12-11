@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -30,6 +31,8 @@ type fakeHost struct {
 	consent   map[string]reminders.Consent // by purpose
 	sent      []chatMessage
 	everyone  bool
+	gone      map[string]bool // by resource
+	silent    map[string]bool // add-ons with no reminder source
 }
 
 func (h *fakeHost) Access(_ context.Context, user, _, _ string) (reminders.Access, error) {
@@ -55,6 +58,14 @@ func (h *fakeHost) Send(_ context.Context, binding, text string, actions []contr
 
 func (h *fakeHost) EveryoneIsOwner() bool { return h.everyone }
 
+func (h *fakeHost) ResourceGone(_ context.Context, _, resource string) (bool, error) {
+	return h.gone[resource], nil
+}
+
+func (h *fakeHost) Reminds(_ context.Context, addon string) (bool, error) {
+	return !h.silent[addon], nil
+}
+
 // world is a runner with a fixed clock, a store, an inbox and a host in memory.
 type world struct {
 	ctx       context.Context
@@ -74,6 +85,7 @@ func at(day, hour, minute int) time.Time {
 func newWorld() *world {
 	w := &world{ctx: context.Background(), now: at(11, 7, 0), host: &fakeHost{
 		access: map[string]reminders.Access{}, accessErr: map[string]error{},
+		gone: map[string]bool{}, silent: map[string]bool{},
 		consent: map[string]reminders.Consent{
 			"reminders": {Inbox: true, Chats: []string{"chat1"}},
 			"summaries": {Inbox: true, Chats: []string{"chat1"}},
@@ -709,5 +721,62 @@ var _ = Describe("sending the reminders", func() {
 		Expect(chats).To(Equal(2))
 		Expect(w.host.sent[0].actions).To(BeEmpty())
 		Expect(strings.Join(w.texts(), " ")).To(ContainSubstring("Home"))
+	})
+})
+
+var _ = Describe("records that no longer belong to anything", func() {
+	var w *world
+	BeforeEach(func() {
+		w = newWorld()
+		w.setting("alice", withSummary)
+		w.put(note("a", at(11, 9, 0)))
+		w.pass(at(11, 9, 0))
+		Expect(w.rows("alice")).NotTo(BeEmpty())
+	})
+
+	gone := func() {
+		Expect(w.store.Things(w.ctx, "notes", "r1")).To(BeEmpty())
+		Expect(w.store.Settings(w.ctx)).To(BeEmpty())
+		Expect(w.marks("alice")).To(BeEmpty())
+		Expect(w.rows("alice")).To(BeEmpty())
+	}
+
+	It("removes everything of a resource that is gone, things and notices too", func() {
+		w.host.gone["r1"] = true
+		w.pass(at(11, 9, 1))
+		gone()
+	})
+
+	It("removes everything of an add-on with no reminder source", func() {
+		w.host.silent["notes"] = true
+		w.pass(at(11, 9, 1))
+		gone()
+		Expect(w.store.Addons(w.ctx)).To(BeEmpty())
+	})
+
+	It("removes a resource with things that nobody chose to be reminded of", func() {
+		w.put(note("b", at(20, 9, 0), func(t *reminders.Thing) { t.Resource = "r2" }))
+		w.host.gone["r2"] = true
+		w.pass(at(11, 9, 1))
+		Expect(w.store.Things(w.ctx, "notes", "r2")).To(BeEmpty())
+		Expect(w.store.Things(w.ctx, "notes", "r1")).To(HaveLen(1))
+	})
+})
+
+var _ = Describe("long lists in a chat", func() {
+	It("keeps a grouped and a summary message within the limit of an add-on message", func() {
+		w := newWorld()
+		w.setting("alice", withSummary)
+		long := strings.Repeat("é", 140)
+		for i := range 30 {
+			w.put(note(fmt.Sprintf("%02d", i), at(11, 9, 0), func(t *reminders.Thing) { t.Title = long }))
+		}
+		w.host.consent["summaries"] = reminders.Consent{Chats: []string{"other"}}
+		w.pass(at(11, 8, 0))
+		w.pass(at(11, 9, 0))
+		Expect(len(w.host.sent)).To(BeNumerically(">=", 2))
+		for _, m := range w.host.sent {
+			Expect(utf8.RuneCountInString(m.text)).To(BeNumerically("<=", contract.MaxNotifyText))
+		}
 	})
 })

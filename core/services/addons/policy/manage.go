@@ -77,6 +77,25 @@ func (p *Policy) RoleOf(ctx context.Context, actor contract.Actor, key ResourceK
 	return role, nil
 }
 
+// StoredRole is the role that the store gives a user on a resource, for host
+// work that runs outside a request. It checks no account: the caller must. ok
+// is false when there is no such resource of the add-on. A resource that is
+// being created or deleted, or whose add-on is being restored, is
+// ErrUnavailable, so a caller removes nothing that may come back.
+func (p *Policy) StoredRole(userID string, key ResourceKey) (Role, bool, error) {
+	if p.isHeld(key.AddonID) {
+		return "", false, ErrUnavailable
+	}
+	r, ok := p.store.get(key.ResourceID)
+	if !ok || key.AddonID == "" || r.Kind != addonKind(key.AddonID) {
+		return "", false, nil
+	}
+	if r.State != stateActive {
+		return "", false, ErrUnavailable
+	}
+	return p.role(contract.Actor{UserID: userID}, r), true, nil
+}
+
 // Grants lists the grants of a resource for its owner role. Local-owner mode
 // has no sharing and reports ErrForbidden.
 func (p *Policy) Grants(ctx context.Context, actor contract.Actor, key ResourceKey) (map[string]Role, error) {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/addons/reminders"
 	"gorm.io/gorm"
 )
 
@@ -64,6 +65,17 @@ func DeleteUserCascade(db *gorm.DB, userID string) error {
 			}
 			if err := tx.Where("user_id = ?", userID).Delete(m).Error; err != nil {
 				return fmt.Errorf("delete add-on delegations: %w", err)
+			}
+		}
+
+		// The user's add-on reminder choices and what was sent to them. The
+		// things belong to their resource and stay.
+		for _, m := range []any{&reminders.SettingRow{}, &reminders.MarkRow{}} {
+			if !tx.Migrator().HasTable(m) {
+				continue
+			}
+			if err := tx.Where("user_id = ?", userID).Delete(m).Error; err != nil {
+				return fmt.Errorf("delete add-on reminders: %w", err)
 			}
 		}
 

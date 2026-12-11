@@ -705,6 +705,31 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		Expect(rec.ids).To(HaveKey("sample"))
 	})
 
+	It("tells the reminder sources of an installed add-on, enabled or not", func() {
+		r := newUpdateRig(false)
+		newGrantSim(r.m)
+		rel := publish(r, []string{"workspace.materialize"}, nil, "a")
+		_, e := install(r, "i1", &HostApproval{Digest: rel.Digest, Ops: []string{"workspace.materialize"}})
+		Expect(e).NotTo(HaveOccurred())
+		sources := func(id string) []bool {
+			installed, declares, e := r.m.ReminderSources(ctx, id)
+			Expect(e).NotTo(HaveOccurred())
+			return []bool{installed, declares}
+		}
+		Expect(sources("gone")).To(Equal([]bool{false, false}))
+		Expect(sources("sample")).To(Equal([]bool{true, false}))
+		r.m.mu.Lock()
+		st := r.m.journal.Addons["sample"]
+		st.DesiredEnabled = false
+		for i := range st.Generations {
+			st.Generations[i].Receipt.Manifest.Capabilities.Events = []contract.EventDeclaration{{Type: "sample.note.updated", Recipients: "people"}}
+		}
+		r.m.journal.Addons["sample"] = st
+		r.m.refreshReadView()
+		r.m.mu.Unlock()
+		Expect(sources("sample")).To(Equal([]bool{true, true}))
+	})
+
 	It("holds an upgrade that comes from another library or signer until it is approved", func() {
 		for _, change := range []string{"library", "signer"} {
 			r := newUpdateRig(false)

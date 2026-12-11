@@ -134,6 +134,25 @@ func (m *Manager) HasReminderSources(ctx context.Context, addonID string) (bool,
 	}), nil
 }
 
+// ReminderSources says whether the add-on is installed and whether its
+// current package declares a reminder source, enabled or not: a disabled
+// add-on keeps its reminders.
+func (m *Manager) ReminderSources(ctx context.Context, addonID string) (installed, declares bool, err error) {
+	v, err := m.readStateLive(ctx)
+	if err != nil {
+		return false, false, err
+	}
+	st, ok := v.addons[addonID]
+	if !ok || !st.Installed {
+		return false, false, nil
+	}
+	r, ok := currentReceipt(st)
+	if !ok {
+		return false, false, nil
+	}
+	return true, r.Manifest.Capabilities.HasReminderSources(), nil
+}
+
 // Events calls the /events route of a running add-on for one of the event
 // types its current package declares: events.describe for an event that
 // describes its fields or setup choices, events.poll for a watched one. The

@@ -46,12 +46,13 @@ func (a *Application) addonEventHost() addonEvents {
 			}
 			return nil
 		},
-		mayUse:  a.addonAllowed,
-		chats:   a.addonChats,
-		access:  a.studioAddonAccess(),
-		limiter: &a.addonDeliveries,
-		base:    a.applicationConfig.Context,
-		runs:    &a.addonDeliveryRuns,
+		reminders: a.addonReminderIngest,
+		mayUse:    a.addonAllowed,
+		chats:     a.addonChats,
+		access:    a.studioAddonAccess(),
+		limiter:   &a.addonDeliveries,
+		base:      a.applicationConfig.Context,
+		runs:      &a.addonDeliveryRuns,
 	}
 }
 

@@ -43,6 +43,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/policy"
 	"github.com/mudler/LocalAI/core/services/addons/preinstall"
 	"github.com/mudler/LocalAI/core/services/addons/recovery"
+	"github.com/mudler/LocalAI/core/services/addons/reminders"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/core/services/addons/setupstate"
 	"github.com/mudler/LocalAI/core/services/addons/updates"
@@ -217,6 +218,17 @@ type Application struct {
 	addonDelegationsOnce sync.Once
 	addonDelegations     delegations.Store
 	addonDelegationsErr  error
+	// The add-on reminders: the records, shared like the delegations, and
+	// the runner of the add-on owner. addonResources reads resource names;
+	// addonReminderAddons replaces the add-on manager in tests.
+	addonReminderOnce   sync.Once
+	addonReminders      reminders.Store
+	addonReminderErr    error
+	addonReminderMu     sync.Mutex
+	addonReminderRunner *reminders.Runner
+	addonReminderStop   func()
+	addonReminderAddons reminderAddons
+	addonResources      reminderNames
 
 	// The pin store is built once so the routes and the retention sweep share it.
 	addonPinStoreOnce    sync.Once
@@ -933,6 +945,8 @@ func (a *Application) Shutdown() error {
 		a.stopAddonHostOps()
 		// No event is delivered to an add-on from here on.
 		a.addonDeliveryRuns.stop()
+		// No reminder is sent from here on.
+		a.stopAddonReminders()
 		if a.studioMCPConns != nil {
 			a.studioMCPConns.Close()
 		}

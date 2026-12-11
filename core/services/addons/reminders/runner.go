@@ -61,6 +61,12 @@ type Host interface {
 	// EveryoneIsOwner is true without accounts: every thing is for the one
 	// person of the host.
 	EveryoneIsOwner() bool
+	// ResourceGone is true for a resource that no longer exists. Reminds is
+	// false for an installed add-on whose package declares no reminder
+	// source. Both lead to the removal of records, so a host that cannot
+	// tell returns an error.
+	ResourceGone(ctx context.Context, addon, resource string) (bool, error)
+	Reminds(ctx context.Context, addon string) (bool, error)
 }
 
 // Runner sends the reminders that are due. One process of a deployment runs
@@ -110,9 +116,14 @@ func (r *Runner) now() time.Time {
 	return time.Now()
 }
 
-// Pass sends what is due for every saved setting, then drops the things that
-// are past keeping. A person who fails does not stop the others.
+// Pass removes what belongs to nothing any more, sends what is due for every
+// saved setting, then drops the things that are past keeping. A person who
+// fails does not stop the others.
 func (r *Runner) Pass(ctx context.Context) error {
+	// What could not be removed now must not stop the reminders of others.
+	if err := r.cleanup(ctx); err != nil && ctx.Err() == nil {
+		xlog.Warn("add-on reminders: old records not removed", "error", err)
+	}
 	settings, err := r.Store.Settings(ctx)
 	if err != nil {
 		return err
@@ -126,6 +137,85 @@ func (r *Runner) Pass(ctx context.Context) error {
 		}
 	}
 	return r.expire(ctx)
+}
+
+// cleanup removes the records of resources that are gone and of add-ons that
+// no longer declare a reminder source, notices first.
+func (r *Runner) cleanup(ctx context.Context) error {
+	settings, err := r.Store.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	resources, err := r.Store.Resources(ctx)
+	if err != nil {
+		return err
+	}
+	for _, s := range settings {
+		if ref := (ResourceRef{s.Addon, s.Resource}); !slices.Contains(resources, ref) {
+			resources = append(resources, ref)
+		}
+	}
+	addons, err := r.Store.Addons(ctx)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	silent := map[string]bool{}
+	for _, addon := range addons {
+		reminds, err := r.Host.Reminds(ctx, addon)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		silent[addon] = !reminds
+	}
+	// An add-on keeps its records until every notice of it is withdrawn.
+	failed := map[string]bool{}
+	for _, ref := range resources {
+		if !silent[ref.Addon] {
+			gone, err := r.Host.ResourceGone(ctx, ref.Addon, ref.Resource)
+			if err != nil || !gone {
+				errs = append(errs, err)
+				continue
+			}
+		}
+		if err := r.forget(ctx, ref, settings); err != nil {
+			errs = append(errs, err)
+			failed[ref.Addon] = true
+		}
+	}
+	for addon, drop := range silent {
+		if drop && !failed[addon] {
+			errs = append(errs, r.Store.DeleteAddon(ctx, addon))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// forget withdraws every notice about a resource and removes its records. The
+// marks name the notices, so they stay when a notice could not be removed.
+func (r *Runner) forget(ctx context.Context, ref ResourceRef, settings []Setting) error {
+	for _, s := range settings {
+		if s.Addon == ref.Addon && s.Resource == ref.Resource {
+			if err := r.withdrawPerson(ctx, s); err != nil {
+				return err
+			}
+		}
+	}
+	things, err := r.Store.Things(ctx, ref.Addon, ref.Resource)
+	if err != nil {
+		return err
+	}
+	for _, t := range things {
+		marks, err := r.Store.ThingMarks(ctx, t.ThingID)
+		if err != nil {
+			return err
+		}
+		if err := r.Withdraw(ctx, marks); err != nil {
+			return err
+		}
+	}
+	return r.Store.DeleteResource(ctx, ref.Addon, ref.Resource)
 }
 
 func (r *Runner) expire(ctx context.Context) error {

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/studio"
@@ -426,6 +427,12 @@ func (a *Application) addonFacts(ctx context.Context, addonID string) (hostops.A
 	if err != nil {
 		return hostops.AddonFacts{}, false, err
 	}
+	facts, ok := factsOf(list, addonID)
+	return facts, ok, nil
+}
+
+// factsOf finds the record of an enabled add-on in the list of the manager.
+func factsOf(list []apps.App, addonID string) (hostops.AddonFacts, bool) {
 	for _, app := range list {
 		if app.ID != addonID || !app.Enabled {
 			continue
@@ -434,9 +441,9 @@ func (a *Application) addonFacts(ctx context.Context, addonID string) (hostops.A
 		if app.UI != nil {
 			facts.Pages = app.UI.Pages
 		}
-		return facts, true, nil
+		return facts, true
 	}
-	return hostops.AddonFacts{}, false, nil
+	return hostops.AddonFacts{}, false
 }
 
 // addonOwnerMayUse refuses an owner whose account is off or who may no longer

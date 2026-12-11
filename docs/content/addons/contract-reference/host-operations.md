@@ -1473,6 +1473,26 @@ includes an action tool, and for an incognito call with zero retention.
 `state: true` starts no automation, watch or delivery. It is refused with
 `bad_request` for an add-on with no reminder source.
 
+**Who gets a reminder.** `recipients` is only a request. Before each send the
+host checks that the person:
+
+- may use the add-on (the account is active and keeps the add-on),
+- can read the resource,
+- allowed this add-on to notify them: in the inbox, or on a connection of
+  theirs that carries the purpose `reminders` (the morning list: `summaries`).
+  A connection also needs the connectors feature of the account.
+
+A person who loses one of these gets no more titles or details, and the host
+takes back the notices where the access to the add-on or the resource is gone.
+While the add-on is disabled the host sends nothing and keeps the records. The
+host removes the records of a deleted resource, of an add-on that no longer
+declares a reminder source, of an uninstalled add-on, and a person's choices
+with their account.
+
+The add-on owner sends the reminders, so a deployment with several frontends
+has one sender. The records are in the account database, or without accounts in
+`addon-reminders.json` in the data folder.
+
 ### Typed events (feature level 19)
 
 With `featureLevel: 19` a declaration also says what its payload holds, so

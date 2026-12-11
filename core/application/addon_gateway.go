@@ -678,6 +678,7 @@ func (a *Application) startAddonGateway() error {
 	manage := resources.New(resourceOpts)
 	g.Resources = manage
 	g.Sharing = manage
+	a.addonResources = manage
 	// The services of the frontends look up, create and run the resources
 	// of their kinds through the leases of the owner.
 	g.ShareAuthority = policy.NewShareHost(a.applicationConfig.Context, p)
