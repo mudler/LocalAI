@@ -75,8 +75,11 @@ test('a reminder-only add-on asks for the inbox and a connection', () => {
 })
 
 test('a choice made for reminders only is confirmed by a save and never put back by an Undo', () => {
-  const view = { delegation: 'd1', remindersOnly: true, inbox: true, delegatedAgents: [] }
-  assert.equal(needsConfirm(view, asksFor(['connector.notify'])), true)
-  assert.equal(needsConfirm({ ...view, remindersOnly: false }, asksFor(['connector.notify'])), false)
-  assert.equal(undoCall('notes', view, {}), null)
+  const chosen = { delegation: 'd1', inbox: true, delegatedAgents: [] }
+  assert.equal(needsConfirm(chosen, asksFor(['connector.notify'])), false)
+  for (const flag of ['inboxRemindersOnly', 'connectionsRemindersOnly']) {
+    const view = { ...chosen, [flag]: true }
+    assert.equal(needsConfirm(view, asksFor(['connector.notify'])), true, flag)
+    assert.equal(undoCall('notes', view, {}), null, flag)
+  }
 })

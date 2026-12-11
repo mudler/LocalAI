@@ -237,7 +237,7 @@ var _ = Describe("the reminder routes", func() {
 			return d
 		}
 		// While it only reminds there is nothing a save would widen.
-		Expect(out).NotTo(ContainSubstring(`"remindersOnly"`))
+		Expect(out).NotTo(ContainSubstring(`RemindersOnly"`))
 		// The next version asks to send.
 		ops = []string{contract.ConnectorNotifyOp, contract.InboxPostOp}
 		for range 2 {
@@ -253,15 +253,36 @@ var _ = Describe("the reminder routes", func() {
 			Expect(view.Binding).To(Equal("mine"))
 			Expect(view.Connections).To(HaveLen(1))
 			// And is told that saving it allows more than reminders.
-			Expect(view.RemindersOnly).To(BeTrue())
+			Expect(view.InboxRemindersOnly).To(BeTrue())
+			Expect(view.ConnectionsRemindersOnly).To(BeTrue())
 		}
 		code, out = do(http.MethodPut, delegation, "notes", choice)
 		Expect(code).To(Equal(200), out)
-		Expect(out).NotTo(ContainSubstring(`"remindersOnly"`))
+		Expect(out).NotTo(ContainSubstring(`RemindersOnly"`))
 		Expect(stored().InboxAllowed()).To(BeTrue())
 		Expect(stored().Binding).To(Equal("mine"))
 		Expect(stored().ForReminders().Connections()).To(HaveLen(1))
 	})
+
+	DescribeTable("says for the inbox and for the connections apart which one is for reminders only",
+		func(first, then string, inboxOnly, connectionsOnly bool) {
+			const delegation = "/api/addons/notes/delegation"
+			ops = []string{first}
+			code, out := do(http.MethodPut, delegation, "notes", `{"inbox":true,"connections":[{"binding":"mine"}]}`)
+			Expect(code).To(Equal(200), out)
+			ops = []string{first, then}
+			code, out = do(http.MethodGet, delegation, "notes", "")
+			Expect(code).To(Equal(200), out)
+			var view DelegationResponse
+			Expect(json.Unmarshal([]byte(out), &view)).To(Succeed())
+			Expect(view.Inbox).To(BeTrue())
+			Expect(view.Connections).To(HaveLen(1))
+			Expect(view.InboxRemindersOnly).To(Equal(inboxOnly))
+			Expect(view.ConnectionsRemindersOnly).To(Equal(connectionsOnly))
+		},
+		Entry("a real inbox grant stays one when sending is added", contract.InboxPostOp, contract.ConnectorNotifyOp, false, true),
+		Entry("a real connection stays one when inbox posts are added", contract.ConnectorActionsOp, contract.InboxPostOp, true, false),
+	)
 
 	It("lets a person turn reminders off when the resource or the add-on cannot be listed", func() {
 		code, out := do(http.MethodPut, path, "notes", save)

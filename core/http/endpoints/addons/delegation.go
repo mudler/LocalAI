@@ -116,10 +116,12 @@ type DelegationResponse struct {
 	// (capabilities.delegation). Empty when it declares none.
 	Purposes []DelegationKeyView `json:"purposes"`
 	Roles    []DelegationKeyView `json:"roles"`
-	// RemindersOnly says that the inbox or a connection shown here was chosen
-	// for reminders only and that the add-on now asks for an operation that
-	// would use it. It uses neither until the person saves again.
-	RemindersOnly bool `json:"remindersOnly,omitempty"`
+	// InboxRemindersOnly says that the inbox shown here was chosen for
+	// reminders only and that the add-on now asks for an operation that would
+	// use it. It does not use it until the person saves again.
+	InboxRemindersOnly bool `json:"inboxRemindersOnly,omitempty"`
+	// ConnectionsRemindersOnly says the same of the connections shown here.
+	ConnectionsRemindersOnly bool `json:"connectionsRemindersOnly,omitempty"`
 }
 
 // DelegatedAgentState is one delegated agent as its owner reads it.
@@ -421,8 +423,8 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 	// must be told when saving it would let an operation of the add-on use it.
 	remindInbox, remindConnections := d.RemindOnly()
 	notifies := slices.Contains(asks, contract.ConnectorNotifyOp)
-	widens := remindInbox && (notifies || slices.Contains(asks, contract.InboxPostOp)) ||
-		remindConnections && (notifies || slices.Contains(asks, contract.ConnectorActionsOp))
+	inboxWidens := remindInbox && (notifies || slices.Contains(asks, contract.InboxPostOp))
+	connectionsWiden := remindConnections && (notifies || slices.Contains(asks, contract.ConnectorActionsOp))
 	// The person reads all that they chose, reminders included.
 	d = d.ForReminders()
 	opts := []DelegationBindingOption{}
@@ -434,7 +436,7 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 	out := DelegationResponse{Asks: append([]string{}, asks...), Delegation: d.ID, Binding: d.Binding, Model: d.Model, Bindings: opts,
 		Agent: d.Agent, AgentTools: []string{}, ToolsChanged: []string{}, Agents: []DelegationAgentOption{}, ToolChoices: []DelegationToolOption{}, ToolActs: []string{},
 		DelegatedAgents: []DelegatedAgentState{}, ToolNamesShown: d.ToolNamesShown(), SeveralAgents: asked.SeveralAgents,
-		ToolCalls: d.ToolCallsAllowed(), Conversations: d.ConversationsAllowed(), Inbox: d.InboxAllowed(), RemindersOnly: widens,
+		ToolCalls: d.ToolCallsAllowed(), Conversations: d.ConversationsAllowed(), Inbox: d.InboxAllowed(), InboxRemindersOnly: inboxWidens, ConnectionsRemindersOnly: connectionsWiden,
 		Connections: connectionViews(d, asked.Delegation.PurposeIDs()), Purposes: purposeViews(asked.Delegation), Roles: roleViews(asked.Delegation)}
 	roles := asked.Delegation.RoleIDs()
 	if !asksForAgents(asks) || deps.Agents == nil || deps.AgentTools == nil {

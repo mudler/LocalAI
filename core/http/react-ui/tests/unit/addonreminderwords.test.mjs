@@ -52,12 +52,12 @@ test('reminder words: an add-on that only reminds is said to send nothing itself
 
 test('reminder words: a choice for reminders only is not shown as given to the add-on', () => {
   const asks = asksFor(['connector.notify', 'inbox.post'], true)
-  const rail = lines(view({ remindersOnly: true }), asks)
+  const rail = lines(view({ inboxRemindersOnly: true, connectionsRemindersOnly: true }), asks)
   assert.equal(rail.binding.title, 'rail.reminders')
   assert.equal(rail.binding.text, 'Bot. rail.remindersOnly')
   assert.equal(rail.inbox.title, 'rail.inboxReminders')
   assert.equal(rail.inbox.text, 'rail.remindersOnly')
-  const rows = permissions(view({ remindersOnly: true }), asks)
+  const rows = permissions(view({ inboxRemindersOnly: true, connectionsRemindersOnly: true }), asks)
   for (const row of [rows.binding, rows.inbox]) {
     assert.equal(row.on, 'false')
     assert.match(row.html, /rail\.remindersOnly.*permissions\.remindersOnly/)
@@ -65,12 +65,19 @@ test('reminder words: a choice for reminders only is not shown as given to the a
   }
 })
 
-test('reminder words: what the add-on still only reminds with needs no new save', () => {
-  // The upgrade added a use of the inbox, not of connections.
-  const asks = asksFor(['inbox.post'], true)
-  const rail = lines(view({ remindersOnly: true }), asks)
-  assert.equal(rail.binding.text, 'Bot')
-  assert.equal(rail.inbox.text, 'rail.remindersOnly')
+test('reminder words: the inbox and the connections are marked apart', () => {
+  // Each time the add-on holds one of the two and the other waits for a save.
+  const asks = asksFor(['connector.notify', 'inbox.post'], true)
+  const inbox = view({ connectionsRemindersOnly: true })
+  assert.equal(lines(inbox, asks).inbox.title, 'rail.inbox')
+  assert.equal(lines(inbox, asks).binding.text, 'Bot. rail.remindersOnly')
+  assert.equal(permissions(inbox, asks).inbox.on, 'true')
+  assert.equal(permissions(inbox, asks).binding.on, 'false')
+  const connection = view({ inboxRemindersOnly: true })
+  assert.equal(lines(connection, asks).binding.title, 'rail.messages')
+  assert.equal(lines(connection, asks).inbox.text, 'rail.remindersOnly')
+  assert.equal(permissions(connection, asks).binding.on, 'true')
+  assert.equal(permissions(connection, asks).inbox.on, 'false')
 })
 
 test('reminder words: an add-on that sends messages keeps its words', () => {

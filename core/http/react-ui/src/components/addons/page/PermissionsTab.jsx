@@ -31,8 +31,8 @@ function ForYou({ app, setup, onSetup }) {
   if (status === 'error') return <LoadError title={t('setup.loadFailed')} error={setup.loadError} onRetry={setup.retry} />
   const kept = (view.delegatedAgents || []).filter(a => !a.agentGone)
   const agents = list(kept.map(a => agentName(view, a.agent)), i18n.language)
-  const connection = reminderChoice(view, asks.reminderConnection)
-  const inbox = reminderChoice(view, asks.reminderInbox)
+  const connection = reminderChoice(asks.reminderConnection, view.connectionsRemindersOnly)
+  const inbox = reminderChoice(asks.reminderInbox, view.inboxRemindersOnly)
   const rows = [
     asks.agent && { id: 'agents', title: t(asks.run ? 'permissions.runAgents' : 'permissions.useAgents'), text: agents, on: kept.length > 0 },
     asks.connection && { id: 'binding', title: t(connection ? 'permissions.reminders' : 'permissions.message'), text: bindingName(bindingOf(view, view.binding)), on: Boolean(view.binding), resave: connection === 'resave' },

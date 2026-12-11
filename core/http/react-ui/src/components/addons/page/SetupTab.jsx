@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../../Icon'
 import { Button, Callout, EmptyState, LoadError, SkeletonRows, Switch, Tag } from '../../ui'
 import { MAX_AGENTS } from '../../../addons/delegationCalls'
-import { agentName, emptyRoles, keyWords } from '../../../addons/delegationModel'
+import { agentName, emptyRoles, keyWords, remindersOnly } from '../../../addons/delegationModel'
 import AgentCard from './AgentCard'
 import ConnectionsSection from './ConnectionsSection'
 import Attention from './SetupNotices'
@@ -73,7 +73,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
         </Callout>
       )}
       <SetupError setup={setup} />
-      {view.remindersOnly && <Callout tone="warn" testId="delegation-reminders-only">{t('delegation.remindersOnly')}</Callout>}
+      {remindersOnly(view) && <Callout tone="warn" testId="delegation-reminders-only">{t('delegation.remindersOnly')}</Callout>}
 
       {asks.agent && (
         <section className="ao-box" aria-labelledby="ao-setup-agents" id="ao-section-agents">

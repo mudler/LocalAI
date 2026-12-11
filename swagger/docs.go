@@ -28997,6 +28997,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/addons.DelegationConnection"
                     }
                 },
+                "connectionsRemindersOnly": {
+                    "description": "ConnectionsRemindersOnly says the same of the connections shown here.",
+                    "type": "boolean"
+                },
                 "conversations": {
                     "description": "Conversations says that the add-on may post into the conversations in\nwhich the caller used it (conversation.post).",
                     "type": "boolean"
@@ -29016,6 +29020,10 @@ const docTemplate = `{
                     "description": "Inbox says that the add-on may add notifications to the caller's inbox\n(inbox.post), and that a message of connector.notify that no chosen\nconnection can take goes to the inbox.",
                     "type": "boolean"
                 },
+                "inboxRemindersOnly": {
+                    "description": "InboxRemindersOnly says that the inbox shown here was chosen for\nreminders only and that the add-on now asks for an operation that would\nuse it. It does not use it until the person saves again.",
+                    "type": "boolean"
+                },
                 "model": {
                     "type": "string"
                 },
@@ -29028,10 +29036,6 @@ const docTemplate = `{
                 },
                 "reconfirm": {
                     "description": "Reconfirm says that the caller must look at the choice again: an\nallowed tool changed or is gone, or the agent gained an act grant that\nits runs do not hold until the caller saves again.",
-                    "type": "boolean"
-                },
-                "remindersOnly": {
-                    "description": "RemindersOnly says that the inbox or a connection shown here was chosen\nfor reminders only and that the add-on now asks for an operation that\nwould use it. It uses neither until the person saves again.",
                     "type": "boolean"
                 },
                 "roles": {

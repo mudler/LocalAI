@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../../Icon'
 import SideSheet from '../../SideSheet'
 import { Button, Callout, LoadError, SkeletonRows, Tag } from '../../ui'
-import { emptyRoles, keptAgents, keyWords, tickCounts, toolFacts } from '../../../addons/delegationModel'
+import { emptyRoles, keptAgents, keyWords, tickCounts, toolFacts, remindersOnly } from '../../../addons/delegationModel'
 import { localizedText } from '../addonState'
 import { grantTitle, list } from '../page/words'
 import { useSetupPanel } from './useSetupPanel'
@@ -79,7 +79,7 @@ export default function SetupPanel({ app, role = '', onClose, onApplied }) {
     body = (
       <>
         <Problem panel={panel} />
-        {view.remindersOnly && <Callout tone="warn" testId="panel-reminders-only">{t('delegation.remindersOnly')}</Callout>}
+        {remindersOnly(view) && <Callout tone="warn" testId="panel-reminders-only">{t('delegation.remindersOnly')}</Callout>}
         {step === 'agent' && <AgentStep panel={panel} title={title} />}
         {step === 'changes' && <ChangesStep panel={panel} title={title} />}
         {step === 'tools' && <ToolsStep panel={panel} app={app} title={title} />}

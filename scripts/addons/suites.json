@@ -3180,7 +3180,9 @@
           "test sends nowhere when nothing is allowed",
           "reports what the owner answers to a test",
           "names the signed-in person to the owner",
-          "gates the reminder routes by authentication and feature"
+          "gates the reminder routes by authentication and feature",
+          "a real inbox grant stays one when sending is added",
+          "a real connection stays one when inbox posts are added"
         ]
       },
       {
@@ -4448,7 +4450,9 @@
           "keeps consent to reminders away from operations the add-on asks for later, until saved again",
           "lets a person turn reminders off when the resource or the add-on cannot be listed",
           "test sends nowhere when nothing is allowed",
-          "reports what the owner answers to a test"
+          "reports what the owner answers to a test",
+          "a real inbox grant stays one when sending is added",
+          "a real connection stays one when inbox posts are added"
         ]
       },
       {
@@ -5250,7 +5254,9 @@
           "lets a person turn reminders off when the resource or the add-on cannot be listed",
           "test sends nowhere when nothing is allowed",
           "reports what the owner answers to a test",
-          "names the signed-in person to the owner"
+          "names the signed-in person to the owner",
+          "a real inbox grant stays one when sending is added",
+          "a real connection stays one when inbox posts are added"
         ]
       }
     ]
@@ -6133,7 +6139,9 @@
           "lets a person turn reminders off when the resource or the add-on cannot be listed",
           "test sends nowhere when nothing is allowed",
           "reports what the owner answers to a test",
-          "names the signed-in person to the owner"
+          "names the signed-in person to the owner",
+          "a real inbox grant stays one when sending is added",
+          "a real connection stays one when inbox posts are added"
         ]
       }
     ]
