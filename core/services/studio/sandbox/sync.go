@@ -32,7 +32,16 @@ type SyncResult struct {
 	Rev   int64
 	Paths int
 	Files int
+	// Applied are the paths it replaced or removed, relative to lower, with
+	// slashes and none under another. A holder of a second copy of the tree
+	// (see CopyPaths) replaces the same paths.
+	Applied []string
 }
+
+// Syncer is implemented by a store wrapper that wants to know when a tree it
+// handed out was brought up to date to a revision, as it knows after a
+// Materialize. SyncLower calls it after a successful sync.
+type Syncer interface{ Synced(rev int64) }
 
 // SyncLower brings the tree at lower, which Materialize built at revision
 // base, up to date with the view v. It asks the store what changed after base
@@ -51,7 +60,7 @@ func SyncLower(ctx context.Context, st workspace.Store, v workspace.View, base i
 }
 
 // SyncLowerLimit is SyncLower with the limits given.
-func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, base int64, lower, scratch string, maxSets, maxPaths int) (SyncResult, error) {
+func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, base int64, lower, scratch string, maxSets, maxPaths int) (res SyncResult, err error) {
 	ds, ok := st.(workspace.DeltaStore)
 	if !ok {
 		return SyncResult{}, fmt.Errorf("%w: the store does not list changes by path", ErrFullSync)
@@ -67,6 +76,11 @@ func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, b
 	if len(paths) == 0 {
 		return SyncResult{Rev: base}, nil
 	}
+	defer func() {
+		if sy, ok := st.(Syncer); ok && err == nil {
+			sy.Synced(res.Rev)
+		}
+	}()
 	if len(paths) > maxPaths {
 		return SyncResult{}, fmt.Errorf("%w: %d paths changed", ErrFullSync, len(paths))
 	}
@@ -77,7 +91,7 @@ func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, b
 	if _, err := ds.MaterializePaths(ctx, v, scratch, paths); err != nil {
 		return SyncResult{}, fmt.Errorf("reading the changed paths: %w", err)
 	}
-	res := SyncResult{Rev: d.Rev(), Paths: len(paths)}
+	res = SyncResult{Rev: d.Rev(), Paths: len(paths), Applied: paths}
 	for _, p := range paths { // sorted: a folder comes before what is under it
 		if err := ctx.Err(); err != nil {
 			return SyncResult{}, err
@@ -116,6 +130,45 @@ func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, b
 		}
 	}
 	return res, nil
+}
+
+// CopyPaths makes the paths of the folder to equal those of the folder from:
+// each path is removed from to, then copied from from when it exists there.
+// A backend that keeps a writable copy of the tree uses it to follow SyncLower.
+func CopyPaths(from, to string, paths []string) error {
+	for _, p := range paths {
+		rel := filepath.FromSlash(p)
+		dst, src := filepath.Join(to, rel), filepath.Join(from, rel)
+		if err := removeTree(dst); err != nil {
+			return err
+		}
+		if _, err := os.Lstat(src); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		// #nosec G301 -- the work copy is the user's folder
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return err
+		}
+		err := filepath.WalkDir(src, func(q string, e fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			r, _ := filepath.Rel(src, q)
+			out := filepath.Join(dst, r)
+			if e.IsDir() {
+				return os.MkdirAll(out, 0o755) // #nosec G301 -- the work copy is the user's folder
+			}
+			b, err := os.ReadFile(q) // #nosec G122 G304 -- the walk reads the tree that the backend itself built
+			if err != nil {
+				return err
+			}
+			return os.WriteFile(out, b, 0o644) // #nosec G306 G703 -- the work copy is the user's folder
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // removeTree removes p and what is below it. A tree that Materialize built has

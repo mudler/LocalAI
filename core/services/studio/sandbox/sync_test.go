@@ -63,6 +63,7 @@ var _ = Describe("SyncLower", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(res.Rev).To(BeNumerically(">", base))
 		Expect(res.Files).To(Equal(3), "edit.txt, file.txt and inner.txt moved with its folder")
+		Expect(res.Applied).To(ConsistOf("home/edit.txt", "home/added", "home/gone.txt", "home/dir", "home/moved"))
 
 		for rel, want := range map[string]string{
 			"home/keep.txt": "keep", "home/edit.txt": "new",
@@ -79,6 +80,29 @@ var _ = Describe("SyncLower", func() {
 		Expect(os.SameFile(keepInfo, nowInfo)).To(BeTrue(), "an unchanged file is left as it was")
 		_, err = os.Stat(work)
 		Expect(os.IsNotExist(err)).To(BeTrue(), "the scratch folder is removed")
+	})
+
+	It("tells a store wrapper which revision the tree is current to", func() {
+		put("/w/edit.txt", "new")
+		w := &syncedStore{Store: st}
+		res, err := sandbox.SyncLower(ctx, w, view, base, lower, work)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(w.rev).To(Equal(res.Rev))
+	})
+
+	It("copies the applied paths to a second tree", func() {
+		put("/w/edit.txt", "new")
+		Expect(st.Delete(ctx, sbtest.Admin, "/w/gone.txt")).To(Succeed())
+		second := filepath.Join(GinkgoT().TempDir(), "second")
+		Expect(os.CopyFS(second, os.DirFS(lower))).To(Succeed())
+		res, err := sandbox.SyncLower(ctx, st, view, base, lower, work)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(sandbox.CopyPaths(lower, second, res.Applied)).To(Succeed())
+		b, err := os.ReadFile(filepath.Join(second, "home", "edit.txt")) // #nosec G304 -- a test reads its own temp folder
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(b)).To(Equal("new"))
+		_, err = os.Stat(filepath.Join(second, "home", "gone.txt"))
+		Expect(os.IsNotExist(err)).To(BeTrue())
 	})
 
 	It("does nothing, and keeps the base, when nothing in the view changed", func() {
@@ -103,3 +127,19 @@ var _ = Describe("SyncLower", func() {
 		Expect(err).To(MatchError(sandbox.ErrFullSync), "more paths than the limit")
 	})
 })
+
+// syncedStore records the revision SyncLower reports.
+type syncedStore struct {
+	workspace.Store
+	rev int64
+}
+
+func (s *syncedStore) Synced(rev int64) { s.rev = rev }
+
+func (s *syncedStore) ViewDelta(ctx context.Context, v workspace.View, since int64, limit int) (workspace.Delta, error) {
+	return s.Store.(workspace.DeltaStore).ViewDelta(ctx, v, since, limit)
+}
+
+func (s *syncedStore) MaterializePaths(ctx context.Context, v workspace.View, dir string, paths []string) (int64, error) {
+	return s.Store.(workspace.DeltaStore).MaterializePaths(ctx, v, dir, paths)
+}
