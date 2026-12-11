@@ -64,5 +64,7 @@ export const connectorsApi = {
   access: (id) => call(localized(`/api/chats/connectors/${enc(id)}/access`)).then(localizeAccess),
   // What the form as it is now will do, before it is saved. The id is "new" for a connection that is not saved yet.
   preview: (id, body, signal) => send('POST', localized(`/api/chats/connectors/${enc(id)}/access/preview`), body, signal).then(localizeAccess),
+  // Marks a verified account as the signed-in person's own.
+  setMe: (id, sender, me) => send('PUT', `/api/chats/connectors/${enc(id)}/paired/${enc(sender)}`, { me }),
   unpair: (id, sender) => send('DELETE', `/api/chats/connectors/${enc(id)}/paired/${enc(sender)}`),
 }

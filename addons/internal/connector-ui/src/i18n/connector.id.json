@@ -332,6 +332,8 @@
   "who.removePerson": "Hapus {{name}}",
   "who.removeChannel": "Hapus {{name}}",
   "who.levelFor": "Apa yang dapat dilakukan orang di {{channel}}",
+  "who.me": "Ini saya",
+  "who.meHelp": "Dapat menyerahkan pekerjaan ke agen Anda yang lain dari obrolan ini dan menyetujui permintaan mereka.",
   "answer.more": "Ukuran berkas dan bahasa balasan",
   "perm.channelsSwitch": "Buka sakelarnya",
   "perm.channelWho": "Siapa yang boleh menyuruhnya memposting",

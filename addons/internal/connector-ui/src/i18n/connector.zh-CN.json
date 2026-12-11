@@ -332,6 +332,8 @@
   "who.removePerson": "移除 {{name}}",
   "who.removeChannel": "移除 {{name}}",
   "who.levelFor": "{{channel}} 中的人可以做什么",
+  "who.me": "这是我本人",
+  "who.meHelp": "可以在此聊天中把工作交给你的其他智能体，并批准它们的请求。",
   "answer.more": "文件大小和回复语言",
   "perm.channelsSwitch": "前往开关",
   "perm.channelWho": "谁可以让它发帖",

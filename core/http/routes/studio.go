@@ -342,6 +342,7 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.GET(base+"/connectors/:id/access", h.ConnectorAccess)
 	e.POST(base+"/connectors/:id/access/preview", h.ConnectorAccessPreview)
 	e.POST(base+"/connectors/:id/pairing", h.StartConnectorPairing)
+	e.PUT(base+"/connectors/:id/paired/:sender", h.SetConnectorPaired)
 	e.DELETE(base+"/connectors/:id/paired/:sender", h.RemoveConnectorPaired)
 	// The OAuth logins of the connections. "oauth" is not a binding id: the
 	// static segment wins over "/:id", so the one callback of every add-on

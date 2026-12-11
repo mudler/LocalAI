@@ -182,5 +182,72 @@ var _ = Describe("capabilities and sender pairing of a connector", func() {
 			_, err = r.conns.StartPairing(ctx, "bob", b.ID)
 			Expect(err).To(MatchError(connectors.ErrNotFound))
 		})
+
+		Describe("this is me", func() {
+			pair := func(sender string) {
+				before := len(r.bot.answers())
+				pc, err := r.conns.StartPairing(ctx, alice, b.ID)
+				Expect(err).NotTo(HaveOccurred())
+				say(sender, pc.Code)
+				Eventually(func() int { return len(r.bot.answers()) }, "10s").Should(Equal(before + 1))
+				Expect(lastAnswer()).To(HavePrefix("Verified"))
+			}
+			isMe := func(sender string) bool { return reload().IsMe(sender, sh.clock.Now()) }
+
+			It("is off until the owner switches it on, and off again when the owner says so", func() {
+				pair("11")
+				pair("12")
+				Expect(isMe("11")).To(BeFalse())
+				got, err := r.conns.SetPairedMe(ctx, alice, b.ID, "11", true)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(got.Paired).To(ContainElement(And(HaveField("SenderID", "11"), HaveField("Me", true))))
+				Expect(isMe("11")).To(BeTrue())
+				Expect(isMe("12")).To(BeFalse(), "one account only is marked")
+				Expect(r.logs.String()).To(ContainSubstring("pairing.me"))
+				_, err = r.conns.SetPairedMe(ctx, alice, b.ID, "11", false)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(isMe("11")).To(BeFalse())
+			})
+
+			It("refuses a sender who is not paired, or whose pairing ended", func() {
+				_, err := r.conns.SetPairedMe(ctx, alice, b.ID, "11", true)
+				Expect(err).To(MatchError(connectors.ErrNotFound))
+				pair("11")
+				sh.clock.Advance(91 * 24 * time.Hour)
+				_, err = r.conns.SetPairedMe(ctx, alice, b.ID, "11", true)
+				Expect(err).To(MatchError(connectors.ErrNotFound))
+				Expect(reload().Paired).NotTo(ContainElement(HaveField("Me", true)))
+			})
+
+			It("is for the owner of the binding only", func() {
+				pair("11")
+				_, removeErr := r.conns.RemovePaired(ctx, "bob", b.ID, "11")
+				Expect(removeErr).To(HaveOccurred())
+				_, err := r.conns.SetPairedMe(ctx, "bob", b.ID, "11", true)
+				Expect(err).To(MatchError(removeErr))
+				Expect(isMe("11")).To(BeFalse())
+			})
+
+			It("stays when the account pairs again, and goes when the pairing is removed", func() {
+				pair("11")
+				_, err := r.conns.SetPairedMe(ctx, alice, b.ID, "11", true)
+				Expect(err).NotTo(HaveOccurred())
+				sh.clock.Advance(80 * 24 * time.Hour)
+				pair("11")
+				sh.clock.Advance(80 * 24 * time.Hour)
+				Expect(isMe("11")).To(BeTrue(), "the new pairing renews the mark")
+				_, err = r.conns.RemovePaired(ctx, alice, b.ID, "11")
+				Expect(err).NotTo(HaveOccurred())
+				pair("11")
+				Expect(isMe("11")).To(BeFalse())
+			})
+
+			It("cannot be set by a save of the binding", func() {
+				pair("11")
+				_, err := r.conns.UpdateConnector(ctx, alice, b.ID, studio.ConnectorInput{Name: "x", AgentID: b.AgentID, Enabled: true, Allow: b.Allow})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(isMe("11")).To(BeFalse())
+			})
+		})
 	})
 })

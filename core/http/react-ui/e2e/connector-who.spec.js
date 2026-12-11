@@ -150,6 +150,30 @@ for (const width of [1280, 375]) {
       await expect(page.getByTestId('connector-pair-code')).toHaveText('LA-K7M2QX9P')
       expect(a.s.calls.some(c => c.url === '/api/chats/connectors/b1/pairing')).toBe(true)
     })
+
+    test('only a verified person has the This is me switch, off at first, and the choice is saved at once', async ({ page }) => {
+      await installStudioAddons(page, { ids: ['slack'] })
+      const paired = [{ sender_id: 'U001', paired_at: '2026-11-01T10:00:00Z', expires_at: '2027-01-30T10:00:00Z' }]
+      const a = connectorApi(page, [base('slack', { allow: ['U001', 'U003'], paired })], 'slack', SENDERS, undefined, { kindExtra: ROLES_KIND })
+      await a.install()
+      await page.goto(SLACK)
+      await openEdit(page)
+      await expandAll(page)
+      const me = page.getByRole('switch', { name: 'This is me' })
+      await expect(me).toHaveCount(1)
+      await expect(me).toHaveAttribute('aria-checked', 'false')
+      await expect(me).toHaveAccessibleDescription('Can hand work to your other agents from this chat and approve what they ask.')
+      await me.click()
+      await expect(me).toHaveAttribute('aria-checked', 'true')
+      expect(a.s.calls.find(c => c.method === 'PUT')).toMatchObject({ url: '/api/chats/connectors/b1/paired/U001', body: { me: true } })
+      if (SHOTS) await page.getByTestId('connector-who').screenshot({ path: `${SHOTS}/who-me-${width}.png` })
+      // The settings opened again, without a reload of the page, show what the host holds.
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('connector-who')).toHaveCount(0)
+      await openEdit(page)
+      await expandAll(page)
+      await expect(me).toHaveAttribute('aria-checked', 'true')
+    })
   })
 }
 

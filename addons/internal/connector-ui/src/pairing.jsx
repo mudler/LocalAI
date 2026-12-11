@@ -70,7 +70,16 @@ export function usePairing(binding, onPaired) {
       onPaired?.(list)
     } catch (e) { setError(e?.message || '') }
   }
-  return { paired, code, expired, done, error, busy, start, remove, hideCode: () => setCode(null), full: paired.length >= MAX_PAIRED, saved: Boolean(id) }
+  const setMe = async (sender, me) => {
+    setBusy(true); setError('')
+    try {
+      // The switch shows what the host answered, never what was asked.
+      const list = (await connectorsApi.setMe(id, sender, me))?.paired || []
+      setPaired(list)
+      onPaired?.(list)
+    } catch (e) { setError(e?.message || '') } finally { setBusy(false) }
+  }
+  return { paired, code, expired, done, error, busy, start, remove, setMe, hideCode: () => setCode(null), full: paired.length >= MAX_PAIRED, saved: Boolean(id) }
 }
 
 /** What the last verification did: an error, the person who was verified, an expired code, or the code itself. */

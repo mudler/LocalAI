@@ -8526,6 +8526,58 @@ const docTemplate = `{
             }
         },
         "/api/chats/connectors/{id}/paired/{sender}": {
+            "put": {
+                "description": "Only the owner of the binding can set it. It is off by default, ends with the pairing, and stays when the same sender pairs again. A body without me switches it off. 404 for a sender that is not paired.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Mark a paired sender of a connector binding as your own account.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the binding's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "the sender's id",
+                        "name": "sender",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the mark",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorPairedRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The binding",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnector"
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such binding or paired sender",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
             "delete": {
                 "description": "The sender can pair again with a new code.",
                 "tags": [
@@ -45204,11 +45256,24 @@ const docTemplate = `{
                 "expires_at": {
                     "type": "string"
                 },
+                "me": {
+                    "description": "Me says that the owner marked the account as their own.",
+                    "type": "boolean"
+                },
                 "paired_at": {
                     "type": "string"
                 },
                 "sender_id": {
                     "type": "string"
+                }
+            }
+        },
+        "schema.ChatsConnectorPairedRequest": {
+            "type": "object",
+            "properties": {
+                "me": {
+                    "description": "Me marks the account as the owner's own. Absent means false.",
+                    "type": "boolean"
                 }
             }
         },

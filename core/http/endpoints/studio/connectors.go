@@ -106,7 +106,7 @@ func grantsOut(in []connectors.RoleGrant) []schema.ChatsConnectorRoleGrant {
 func pairedOut(in []connectors.PairedSender) []schema.ChatsConnectorPaired {
 	out := make([]schema.ChatsConnectorPaired, 0, len(in))
 	for _, p := range in {
-		out = append(out, schema.ChatsConnectorPaired{SenderID: p.SenderID, PairedAt: p.At, ExpiresAt: p.At.Add(connectors.PairedTTL)})
+		out = append(out, schema.ChatsConnectorPaired{SenderID: p.SenderID, PairedAt: p.At, ExpiresAt: p.At.Add(connectors.PairedTTL), Me: p.Me})
 	}
 	return out
 }
@@ -680,6 +680,33 @@ func (h *Handlers) ConnectorAccessPreview(c echo.Context) error {
 		return failConnector(c, err)
 	}
 	return c.JSON(http.StatusOK, accessOut(v, connectortext.Negotiate(c.QueryParam("lang"), c.Request().Header.Get("Accept-Language"))))
+}
+
+// SetConnectorPaired marks a paired sender as the owner's own account.
+// @Summary Mark a paired sender of a connector binding as your own account.
+// @Description Only the owner of the binding can set it. It is off by default, ends with the pairing, and stays when the same sender pairs again. A body without me switches it off. 404 for a sender that is not paired.
+// @Tags chats
+// @Param id path string true "the binding's id"
+// @Param sender path string true "the sender's id"
+// @Param request body schema.ChatsConnectorPairedRequest true "the mark"
+// @Success 200 {object} schema.ChatsConnector "The binding"
+// @Failure 400 {object} schema.ErrorResponse "The request is not valid"
+// @Failure 404 {object} schema.ErrorResponse "No such binding or paired sender"
+// @Router /api/chats/connectors/{id}/paired/{sender} [put]
+func (h *Handlers) SetConnectorPaired(c echo.Context) error {
+	host, ok := h.connectorHost(c)
+	if !ok {
+		return nil
+	}
+	req, ok := bind[schema.ChatsConnectorPairedRequest](c, msgNotJSON)
+	if !ok {
+		return nil
+	}
+	i, err := host.SetPairedMe(c.Request().Context(), userID(c), c.Param("id"), c.Param("sender"), req.Me)
+	if err != nil {
+		return failConnector(c, err)
+	}
+	return c.JSON(http.StatusOK, connectorOut(i, connectorLang(c)))
 }
 
 // RemoveConnectorPaired ends the pairing of a sender.

@@ -332,6 +332,8 @@
   "who.removePerson": "Remove {{name}}",
   "who.removeChannel": "Remove {{name}}",
   "who.levelFor": "What people in {{channel}} can do",
+  "who.me": "This is me",
+  "who.meHelp": "Can hand work to your other agents from this chat and approve what they ask.",
   "answer.more": "File sizes and reply language",
   "perm.channelsSwitch": "Go to the switch",
   "perm.channelWho": "Who can make it post",

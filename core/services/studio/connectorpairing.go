@@ -106,6 +106,46 @@ func (c *Connectors) removePairedLocked(ctx context.Context, user, id, senderID 
 	return b, nil
 }
 
+// SetPairedMe marks, or unmarks, a paired sender of a binding of the user as
+// the user's own account. It is ErrNotFound for a sender that is not paired
+// now. Only the HTTP API of the owner calls it.
+func (c *Connectors) SetPairedMe(ctx context.Context, user, id, senderID string, me bool) (ConnectorInfo, error) {
+	b, err := c.setPairedMeLocked(ctx, user, id, senderID, me)
+	if err != nil {
+		return ConnectorInfo{}, err
+	}
+	// After the lock: the view reads the add-on access.
+	return c.withState(ctx, info(b)), nil
+}
+
+func (c *Connectors) setPairedMeLocked(ctx context.Context, user, id, senderID string, me bool) (connectors.Binding, error) {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	b, err := c.owned(ctx, user, id)
+	if err != nil {
+		return connectors.Binding{}, err
+	}
+	now := c.o.Clock().UTC()
+	if !b.IsPaired(senderID, now) {
+		return connectors.Binding{}, connectors.ErrNotFound
+	}
+	for i := range b.Paired {
+		if b.Paired[i].SenderID == senderID {
+			b.Paired[i].Me = me
+		}
+	}
+	b.Updated = now
+	if err := c.o.Store.PutBinding(ctx, b); err != nil {
+		return connectors.Binding{}, err
+	}
+	result := "off"
+	if me {
+		result = "on"
+	}
+	c.audit(b, senderID, "pairing.me", result)
+	return b, nil
+}
+
 // audit records a pairing decision. It never carries a code.
 func (c *Connectors) audit(b connectors.Binding, sender, event, result string) {
 	c.log.Info("studio: connector audit", "binding", b.ID, "kind", b.Kind, "sender", sender, "event", event, "result", result)
@@ -180,7 +220,7 @@ func (c *Connectors) tryPairing(ctx context.Context, b connectors.Binding, m con
 }
 
 // addPaired stores a pairing, dropping the ones that ended. A sender who pairs
-// again renews the pairing.
+// again renews the pairing and keeps the owner's mark.
 func (c *Connectors) addPaired(ctx context.Context, id, senderID, chat string) error {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
@@ -192,13 +232,18 @@ func (c *Connectors) addPaired(ctx context.Context, id, senderID, chat string) e
 		return connectors.ErrForbidden
 	}
 	now := c.o.Clock().UTC()
+	me := false
 	b.Paired = slices.DeleteFunc(b.Paired, func(p connectors.PairedSender) bool {
-		return p.SenderID == senderID || now.Sub(p.At) >= connectors.PairedTTL
+		if p.SenderID == senderID {
+			me = p.Me
+			return true
+		}
+		return now.Sub(p.At) >= connectors.PairedTTL
 	})
 	if len(b.Paired) >= connectors.MaxPaired {
 		return errPairedFull
 	}
-	b.Paired = append(b.Paired, connectors.PairedSender{SenderID: senderID, At: now, Chat: chat})
+	b.Paired = append(b.Paired, connectors.PairedSender{SenderID: senderID, At: now, Chat: chat, Me: me})
 	b.Updated = now
 	return c.o.Store.PutBinding(ctx, b)
 }

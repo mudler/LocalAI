@@ -332,6 +332,8 @@
   "who.removePerson": "{{name}} entfernen",
   "who.removeChannel": "{{name}} entfernen",
   "who.levelFor": "Was Personen in {{channel}} tun können",
+  "who.me": "Das bin ich",
+  "who.meHelp": "Kann aus diesem Chat Arbeit an deine anderen Agenten übergeben und genehmigen, was diese anfragen.",
   "answer.more": "Dateigrößen und Antwortsprache",
   "perm.channelsSwitch": "Zum Schalter",
   "perm.channelWho": "Wer es zum Schreiben bringen darf",

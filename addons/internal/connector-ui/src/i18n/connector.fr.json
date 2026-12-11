@@ -332,6 +332,8 @@
   "who.removePerson": "Retirer {{name}}",
   "who.removeChannel": "Retirer {{name}}",
   "who.levelFor": "Ce que les personnes de {{channel}} peuvent faire",
+  "who.me": "C’est moi",
+  "who.meHelp": "Peut confier du travail à vos autres agents depuis cette discussion et approuver leurs demandes.",
   "answer.more": "Taille des fichiers et langue des réponses",
   "perm.channelsSwitch": "Aller à l'interrupteur",
   "perm.channelWho": "Qui peut le faire publier",

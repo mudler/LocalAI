@@ -13490,10 +13490,19 @@ definitions:
     properties:
       expires_at:
         type: string
+      me:
+        description: Me says that the owner marked the account as their own.
+        type: boolean
       paired_at:
         type: string
       sender_id:
         type: string
+    type: object
+  schema.ChatsConnectorPairedRequest:
+    properties:
+      me:
+        description: Me marks the account as the owner's own. Absent means false.
+        type: boolean
     type: object
   schema.ChatsConnectorPairing:
     properties:
@@ -32149,6 +32158,43 @@ paths:
           schema:
             $ref: '#/definitions/schema.ChatsConnector'
       summary: End the pairing of a sender of a connector binding.
+      tags:
+      - chats
+    put:
+      description: Only the owner of the binding can set it. It is off by default,
+        ends with the pairing, and stays when the same sender pairs again. A body
+        without me switches it off. 404 for a sender that is not paired.
+      parameters:
+      - description: the binding's id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the sender's id
+        in: path
+        name: sender
+        required: true
+        type: string
+      - description: the mark
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/schema.ChatsConnectorPairedRequest'
+      responses:
+        "200":
+          description: The binding
+          schema:
+            $ref: '#/definitions/schema.ChatsConnector'
+        "400":
+          description: The request is not valid
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No such binding or paired sender
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Mark a paired sender of a connector binding as your own account.
       tags:
       - chats
   /api/chats/connectors/{id}/pairing:

@@ -271,7 +271,6 @@ export default function ConnectorPage({ kind, ns, testId, TokenFields = SingleTo
   const s = answerT(t)
   // Which entries of the allowlist name a channel or group, where people are trusted by the setting of the channel. Without a rule of the kind, the last of several lists holds the channels.
   const isChannelEntry = channelPredicate || ((x) => lists.length > 1 && listEntries([x], lists, lists.length - 1).length === 1)
-  const pairedChanged = useCallback((list) => { if (Array.isArray(list)) setPairedList(list); setAccessVersion((v) => v + 1) }, [])
   const isAdmin = useIsAdmin(useAuth)
   // A login kind makes its connections in the host's login, not in the token sheet.
   const Login = login ? sdkOrNull()?.ui?.ConnectionLogin : null
@@ -292,6 +291,10 @@ export default function ConnectorPage({ kind, ns, testId, TokenFields = SingleTo
       return list
     } catch (e) { fail(e); return null }
   }, [fail, kind])
+
+  // The list is read again so that the settings, opened later, show the
+  // verifications and marks the host holds now.
+  const pairedChanged = useCallback((list) => { if (Array.isArray(list)) setPairedList(list); setAccessVersion((v) => v + 1); load() }, [load])
 
   useEffect(() => { load() }, [load])
   // Share is offered only where the host draws the dialog and the server

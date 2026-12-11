@@ -332,6 +332,8 @@
   "who.removePerson": "{{name}}সরান",
   "who.removeChannel": "{{name}}সরান",
   "who.levelFor": "{{channel}}-এর মানুষরা কী করতে পারে",
+  "who.me": "এটি আমি",
+  "who.meHelp": "এই চ্যাট থেকে আপনার অন্য এজেন্টদের কাজ দিতে পারে এবং তারা যা চায় তা অনুমোদন করতে পারে।",
   "answer.more": "ফাইলের আকার এবং উত্তর ভাষা",
   "perm.channelsSwitch": "সুইচে যান",
   "perm.channelWho": "কে পোস্ট করতে পারবে",

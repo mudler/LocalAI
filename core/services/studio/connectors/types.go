@@ -309,6 +309,11 @@ type PairedSender struct {
 	// group is refused, so it is always a private chat). Empty in a pairing
 	// stored before the host kept it.
 	Chat string `json:"chat,omitempty"`
+	// Me marks the account as the owner's own: it may act for the owner from
+	// the chat, which a pairing alone does not allow. Only the owner of the
+	// binding sets it (Connectors.SetPairedMe); nothing a sender, a model or
+	// an add-on says can.
+	Me bool `json:"me,omitempty"`
 }
 
 // Pairing is a pending pairing code of a binding. The store keeps the hash,
@@ -620,6 +625,14 @@ func validateCaps(b Binding) error {
 func (b Binding) IsPaired(senderID string, now time.Time) bool {
 	return slices.ContainsFunc(b.Paired, func(p PairedSender) bool {
 		return p.SenderID == senderID && now.Sub(p.At) < PairedTTL
+	})
+}
+
+// IsMe tells whether the sender is paired at now and the owner marked the
+// account as their own.
+func (b Binding) IsMe(senderID string, now time.Time) bool {
+	return slices.ContainsFunc(b.Paired, func(p PairedSender) bool {
+		return p.SenderID == senderID && p.Me && now.Sub(p.At) < PairedTTL
 	})
 }
 

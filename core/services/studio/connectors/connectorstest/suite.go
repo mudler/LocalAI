@@ -183,7 +183,7 @@ func Run(newStore NewStore) {
 		b := binding("b1", "u1", "Bot")
 		b.Caps = []string{"memory.write", "triggers.run"}
 		b.Grants = []connectors.RoleGrant{{Role: "admin", Caps: []string{"memory.write"}}}
-		b.Paired = []connectors.PairedSender{{SenderID: "123", At: t0}}
+		b.Paired = []connectors.PairedSender{{SenderID: "123", At: t0, Me: true}}
 		Expect(s.PutBinding(ctx, b)).To(Succeed())
 		got, err := s.GetBinding(ctx, "b1")
 		Expect(err).NotTo(HaveOccurred())
@@ -191,6 +191,7 @@ func Run(newStore NewStore) {
 		Expect(got.Grants).To(Equal(b.Grants))
 		Expect(got.Paired).To(HaveLen(1))
 		Expect(got.Paired[0].SenderID).To(Equal("123"))
+		Expect(got.Paired[0].Me).To(BeTrue())
 		Expect(got.Paired[0].At.Equal(t0)).To(BeTrue())
 		// A binding that has none reads as none.
 		Expect(s.PutBinding(ctx, binding("b2", "u1", "Bare"))).To(Succeed())

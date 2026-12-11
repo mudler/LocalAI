@@ -2379,6 +2379,14 @@ type ChatsConnectorPaired struct {
 	SenderID  string    `json:"sender_id"`
 	PairedAt  time.Time `json:"paired_at"`
 	ExpiresAt time.Time `json:"expires_at"`
+	// Me says that the owner marked the account as their own.
+	Me bool `json:"me"`
+}
+
+// ChatsConnectorPairedRequest is what the owner sets on a paired sender.
+type ChatsConnectorPairedRequest struct {
+	// Me marks the account as the owner's own. Absent means false.
+	Me bool `json:"me"`
 }
 
 // ChatsConnectorAccessDecision is whether one kind of sender may use one
