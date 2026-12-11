@@ -805,11 +805,12 @@ func checkAgentChoice(ctx context.Context, deps DelegationDeps, owner string, ow
 }
 
 // keepWaiting carries over what still waits for the person's review of an
-// agent they did not look at: the grants stay those they approved, and each
-// stored tool that changed stays as it was stored, which no longer matches the
+// agent they did not look at: the grants stay those they approved and the
+// agent still has (a grant it lost is not kept, so that it does not come back
+// held when the agent gains it again), and each stored tool that changed stays as it was stored, which no longer matches the
 // tool offered, so no run gets it.
 func keepWaiting(out *delegations.DelegatedAgent, was delegations.DelegatedAgent, now AgentToolChoices, chosen []string) {
-	out.Acts = was.Acts
+	out.Acts = slices.DeleteFunc(slices.Clone(was.Acts), func(g string) bool { return !slices.Contains(now.Acts, g) })
 	for _, t := range was.Tools {
 		same := slices.ContainsFunc(now.Tools, func(o DelegationToolOption) bool { return o.Name == t.Name && o.Origin == t.Source && o.Hash == t.Hash })
 		if !same && !slices.Contains(chosen, t.Name) {

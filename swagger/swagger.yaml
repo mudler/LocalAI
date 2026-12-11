@@ -281,6 +281,12 @@ definitions:
         items:
           type: string
         type: array
+      keepChanged:
+        description: |-
+          KeepChanged says that the person saved without looking at this agent:
+          the stored tools that changed stay stored, and so off, and the stored
+          act grants stay, so the read keeps asking for it (reconfirm).
+        type: boolean
       roles:
         description: |-
           Roles are roles the add-on declares (agentRoles) that this agent has.
@@ -3072,6 +3078,12 @@ definitions:
         items:
           type: string
         type: array
+      unset:
+        description: |-
+          Unset: the mode is a file that names no kind and no model, where the
+          backend decides. Picking it writes neither. A client offers it only
+          for a model that no Auto mode covers.
+        type: boolean
     type: object
   enginesettings.DraftStreams:
     properties:
@@ -3105,14 +3117,16 @@ definitions:
         description: ModelKey is the flag key of the draft model file.
         type: string
       modes:
-        description: Modes are the choices, the first one being Off (no kind, no model).
+        description: |-
+          Modes are the choices, the first one being Off (no model, and no kind
+          but OffType).
         items:
           $ref: '#/definitions/enginesettings.DraftMode'
         type: array
       off_type:
         description: |-
-          OffType is the kind Off writes when the model would draft without
-          one (a mode with Auto). Empty: Off always writes no kind.
+          OffType is the kind Off writes, for an engine that can draft when no
+          kind is named (a mode with Auto or Unset). Empty: Off writes no kind.
         type: string
       streams:
         allOf:
@@ -23861,12 +23875,14 @@ paths:
         off, and a grant the agent gains later is not held, until the person saves
         again (the read says reconfirm). The save carries what the person saw (agentToolHashes
         from the hash of each tool in toolChoices, and agentActs from toolActs); when
-        the agent changed since, it is refused with 409 choice_changed. The add-on
-        gets nothing it does not ask for. The write needs the person''s own browser
-        session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID):
-        an API key, a bearer token, an MCP session or a tool call is refused with
-        403 not_human_surface, so no model or add-on can delegate for a person. The
-        ID of the delegation stays the same across changes.'
+        the agent changed since, it is refused with 409 choice_changed. An agent of
+        delegatedAgents that the person did not look at is sent with keepChanged:
+        its changed tools and the grants it held stay as stored, so the read still
+        says reconfirm for it. The add-on gets nothing it does not ask for. The write
+        needs the person''s own browser session (same-origin fetch with X-LocalAI-Confirm
+        equal to the add-on ID): an API key, a bearer token, an MCP session or a tool
+        call is refused with 403 not_human_surface, so no model or add-on can delegate
+        for a person. The ID of the delegation stays the same across changes.'
       parameters:
       - description: Add-on ID
         in: path

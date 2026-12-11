@@ -3459,7 +3459,7 @@
                 }
             },
             "put": {
-                "description": "Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. With toolCalls the add-on may also run the ticked tools that only read itself, with no model (tool.call). With conversations it may post messages into the conversations in which the person used it (conversation.post). With inbox it may add notifications to the person's inbox (inbox.post). One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation, except that a write without connections that names the same first connection keeps the stored connections, and an agent given without roles keeps its roles. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.",
+                "description": "Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. With toolCalls the add-on may also run the ticked tools that only read itself, with no model (tool.call). With conversations it may post messages into the conversations in which the person used it (conversation.post). With inbox it may add notifications to the person's inbox (inbox.post). One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation, except that a write without connections that names the same first connection keeps the stored connections, and an agent given without roles keeps its roles. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. An agent of delegatedAgents that the person did not look at is sent with keepChanged: its changed tools and the grants it held stay as stored, so the read still says reconfirm for it. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.",
                 "consumes": [
                     "application/json"
                 ],
@@ -28746,6 +28746,10 @@
                         "type": "string"
                     }
                 },
+                "keepChanged": {
+                    "description": "KeepChanged says that the person saved without looking at this agent:\nthe stored tools that changed stay stored, and so off, and the stored\nact grants stay, so the read keeps asking for it (reconfirm).",
+                    "type": "boolean"
+                },
                 "roles": {
                     "description": "Roles are roles the add-on declares (agentRoles) that this agent has.\nA role is on one agent at most; agent.run may name the role in place\nof the agent.",
                     "type": "array",
@@ -31975,6 +31979,10 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "unset": {
+                    "description": "Unset: the mode is a file that names no kind and no model, where the\nbackend decides. Picking it writes neither. A client offers it only\nfor a model that no Auto mode covers.",
+                    "type": "boolean"
                 }
             }
         },
@@ -32016,14 +32024,14 @@
                     "type": "string"
                 },
                 "modes": {
-                    "description": "Modes are the choices, the first one being Off (no kind, no model).",
+                    "description": "Modes are the choices, the first one being Off (no model, and no kind\nbut OffType).",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/enginesettings.DraftMode"
                     }
                 },
                 "off_type": {
-                    "description": "OffType is the kind Off writes when the model would draft without\none (a mode with Auto). Empty: Off always writes no kind.",
+                    "description": "OffType is the kind Off writes, for an engine that can draft when no\nkind is named (a mode with Auto or Unset). Empty: Off writes no kind.",
                     "type": "string"
                 },
                 "streams": {

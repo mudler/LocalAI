@@ -342,6 +342,31 @@ var _ = Describe("the delegation routes", func() {
 		Expect(out.DelegatedAgents[1].ToolsChanged).To(BeEmpty())
 	})
 
+	It("does not keep a grant the left-waiting agent lost, so it does not return held", func() {
+		code, _, body := req(http.MethodPut, "runner", two)
+		Expect(code).To(Equal(200), body)
+		reviewed := `{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"w"}},`
+		ag1.Acts = nil
+		code, _, body = req(http.MethodPut, "runner", `{"delegatedAgents":[`+reviewed+`{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":[],"keepChanged":true}]}`)
+		Expect(code).To(Equal(200), body)
+		ag1.Acts = []string{"act.spend"}
+		d, _, _ := store.Get(context.Background(), owner, "runner")
+		ag, _ := d.AgentByID("ag1")
+		Expect(ag.Acts).To(BeEmpty())
+		_, out, _ := req(http.MethodGet, "runner", "")
+		Expect(out.DelegatedAgents[1].Reconfirm).To(BeTrue(), "the grant it gained again waits for a review")
+	})
+
+	It("ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest", func() {
+		code, _, body := req(http.MethodPut, "runner", `{"delegatedAgents":[{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend"],"keepChanged":true},`+
+			`{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"old"},"keepChanged":true}]}`)
+		Expect(code).To(Equal(409), body)
+		code, _, body = req(http.MethodPut, "runner", `{"delegatedAgents":[{"agent":"ag1","agentTools":["web_search"],"agentActs":["act.spend"],"keepChanged":true}]}`)
+		Expect(code).To(Equal(409), body)
+		d, _, _ := store.Get(context.Background(), owner, "runner")
+		Expect(d.Agents()).To(BeEmpty())
+	})
+
 	It("lets the caller choose several agents, each with its own tools and grants", func() {
 		code, out, body := req(http.MethodPut, "runner", two)
 		Expect(code).To(Equal(200), body)

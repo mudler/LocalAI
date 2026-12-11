@@ -3212,7 +3212,9 @@
           "gates the reminder routes by authentication and feature",
           "a real inbox grant stays one when sending is added",
           "a real connection stays one when inbox posts are added",
-          "takes a move only from the person's tab, confirmed for both packages"
+          "takes a move only from the person's tab, confirmed for both packages",
+          "does not keep a grant the left-waiting agent lost, so it does not return held",
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
         ]
       },
       {
@@ -4484,7 +4486,9 @@
           "reports what the owner answers to a test",
           "a real inbox grant stays one when sending is added",
           "a real connection stays one when inbox posts are added",
-          "takes a move only from the person's tab, confirmed for both packages"
+          "takes a move only from the person's tab, confirmed for both packages",
+          "does not keep a grant the left-waiting agent lost, so it does not return held",
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
         ]
       },
       {
@@ -5293,7 +5297,9 @@
           "names the signed-in person to the owner",
           "a real inbox grant stays one when sending is added",
           "a real connection stays one when inbox posts are added",
-          "takes a move only from the person's tab, confirmed for both packages"
+          "takes a move only from the person's tab, confirmed for both packages",
+          "does not keep a grant the left-waiting agent lost, so it does not return held",
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
         ]
       }
     ]
@@ -6202,7 +6208,9 @@
           "names the signed-in person to the owner",
           "a real inbox grant stays one when sending is added",
           "a real connection stays one when inbox posts are added",
-          "takes a move only from the person's tab, confirmed for both packages"
+          "takes a move only from the person's tab, confirmed for both packages",
+          "does not keep a grant the left-waiting agent lost, so it does not return held",
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
         ]
       }
     ]
