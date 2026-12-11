@@ -526,6 +526,7 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 		s.allowed[childKey] = s.fitLoadSkill(a, subset)
 		s.mu.Unlock()
 	}
+	s.access.inherit(childID, a.ChatID)
 	done := s.waitFor(childKey)
 	if _, err := s.send(context.WithoutCancel(ctx), a.Principal, childID, session.Message{Text: task}); err != nil {
 		// The child never ran: drop what was set up for it, or the waiter and

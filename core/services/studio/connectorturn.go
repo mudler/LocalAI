@@ -18,7 +18,8 @@ import (
 // does not grow. Other chats get nothing. canWrite says whether the chat can
 // make a file at all.
 func (s *Service) connectorBlock(ctx context.Context, rec session.ChatRecord, canWrite bool) string {
-	if rec.Origin != session.OriginConnector {
+	// A sub-agent answers its parent, not the person.
+	if rec.Origin != session.OriginConnector || rec.Kind == session.KindSubAgent {
 		return ""
 	}
 	platform := "a messaging app"

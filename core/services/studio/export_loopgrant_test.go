@@ -7,6 +7,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/loops"
+	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -84,4 +85,11 @@ func (s *Service) GuardToolsForTest(ctx context.Context, user, conv string) []st
 		return nil
 	}
 	return s.guardTools(ctx, rec)
+}
+
+// WakeForTest starts a later turn of a chat, as a loop or a wait does for the
+// chat of a sub-agent, which takes no message from a person.
+func (s *Service) WakeForTest(ctx context.Context, user, conv, text string) error {
+	_, err := s.send(ctx, user, conv, session.Message{Text: text})
+	return err
 }

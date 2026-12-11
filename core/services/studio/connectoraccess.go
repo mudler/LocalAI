@@ -591,7 +591,9 @@ type heldGrant struct {
 type accessState struct {
 	mu     sync.Mutex
 	grants map[string]heldGrant // by chat
-	log    []AccessEvent
+	// subs ties the chat of a sub-agent to the turn that started it.
+	subs map[string]subGrant
+	log  []AccessEvent
 	// tools holds the latest outcomes of the tool calls of add-ons, at most
 	// ToolOutcomesPerBinding for each binding and ToolOutcomeLogSize in all.
 	tools []AccessEvent
@@ -614,6 +616,36 @@ func (a *accessState) set(chat string, g turnGrant) {
 	a.grants[chat] = heldGrant{turnGrant: g, at: now}
 }
 
+// subGrant is what the chat that started a sub-agent held at that moment.
+type subGrant struct {
+	parent string
+	heldGrant
+}
+
+// inherit ties the sub-agent chat to the grant of parent. From then on the
+// sub-agent holds what its parent holds now and also held at this call, so a
+// later sender of the chat adds nothing. A parent with no grant gives none. The
+// tie is in memory only: after a restart, or on another process, the sub-agent
+// holds nothing.
+func (a *accessState) inherit(child, parent string) {
+	g, ok := a.get(parent)
+	if !ok {
+		return
+	}
+	now := time.Now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.subs == nil {
+		a.subs = map[string]subGrant{}
+	}
+	for id, h := range a.subs {
+		if now.Sub(h.at) > grantTTL {
+			delete(a.subs, id)
+		}
+	}
+	a.subs[child] = subGrant{parent: parent, heldGrant: heldGrant{turnGrant: g, at: now}}
+}
+
 func (a *accessState) clear(chat string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -624,9 +656,16 @@ func (a *accessState) get(chat string) (turnGrant, bool) {
 	now := time.Now()
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	sub, child := a.subs[chat]
+	if child {
+		chat = sub.parent
+	}
 	h, ok := a.grants[chat]
 	if !ok || now.Sub(h.at) > grantTTL {
 		return turnGrant{}, false
+	}
+	if child {
+		return sub.merge(h.turnGrant), true
 	}
 	return h.turnGrant, true
 }

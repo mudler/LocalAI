@@ -2,6 +2,8 @@ package studio
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -227,7 +229,33 @@ func (s *Service) getChatRaw(ctx context.Context, p, id string) (session.ChatRec
 	if rec, ok := ctx.Value(previewChatKey{}).(session.ChatRecord); ok && rec.ID == id && rec.Principal == p {
 		return rec, nil
 	}
-	return s.d.Store.GetChat(ctx, p, id)
+	rec, err := s.d.Store.GetChat(ctx, p, id)
+	if err != nil {
+		return rec, err
+	}
+	return s.withSenderOrigin(ctx, rec)
+}
+
+// withSenderOrigin gives a sub-agent of a messaging chat the origin of that
+// chat. The sub-agent works for the same sender, and every limit on a sender
+// tests the origin, so it is set here, where all of them read the record. It
+// is derived and not stored, so it also holds for older sub-agents.
+func (s *Service) withSenderOrigin(ctx context.Context, rec session.ChatRecord) (session.ChatRecord, error) {
+	if rec.Kind != session.KindSubAgent || rec.Origin != "" || rec.ParentID == "" {
+		return rec, nil
+	}
+	parent, err := s.d.Store.GetChat(ctx, rec.Principal, rec.ParentID)
+	switch {
+	case errors.Is(err, session.ErrNotFound):
+		// Nothing says who the sub-agent works for: hold it as a messaging
+		// chat with no connection and no sender.
+		rec.Origin = session.OriginConnector
+	case err != nil:
+		return session.ChatRecord{}, fmt.Errorf("studio: read the parent of a sub-agent: %w", err)
+	case parent.Origin == session.OriginConnector:
+		rec.Origin, rec.OriginID = parent.Origin, parent.OriginID
+	}
+	return rec, nil
 }
 
 // getChatEffective reads a chat record the way a turn must see it: with the

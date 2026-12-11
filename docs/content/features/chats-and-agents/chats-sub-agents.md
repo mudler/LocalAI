@@ -19,6 +19,12 @@ later as a message in the conversation and as a `sub_agent_done` event.
   list with `kind` set to `subagent` and a `parent_id`.
 - A sub-agent gets the parent's tools, or a subset the parent names. It cannot
   start sub-agents of its own.
+- A sub-agent of a [messaging chat]({{% relref "/features/chat-apps" %}}) works for
+  the same sender. The sender's permissions also apply to the tools of a saved
+  agent run as a sub-agent, and to the loops and waits of a sub-agent. For these
+  checks the sub-agent holds what the sender held when it started and still
+  holds, at each turn. When no sender is known, for example after a restart or
+  on another frontend, these checks allow nothing that needs a permission.
 - A chat runs at most four sub-agents in the background at once. The count
   comes from the shared store, so it holds when turns of the same chat run on
   different frontends of a cluster.
