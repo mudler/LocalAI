@@ -80,6 +80,21 @@ func (f *flakyBindings) GetBinding(ctx context.Context, id string) (connectors.B
 	return f.Store.GetBinding(ctx, id)
 }
 
+// badToken gives bindings with a token that cannot be read while broken. Only
+// the manager that holds it sees the bad token.
+type badToken struct {
+	connectors.Store
+	broken atomic.Bool
+}
+
+func (f *badToken) GetBinding(ctx context.Context, id string) (connectors.Binding, error) {
+	b, err := f.Store.GetBinding(ctx, id)
+	if f.broken.Load() {
+		b.Token = []byte("not a sealed token")
+	}
+	return b, err
+}
+
 // failingAppend refuses to keep the line of an add-on.
 type failingAppend struct{ store.Store }
 
@@ -499,17 +514,23 @@ var _ = Describe("files of add-on messages on a connection", func() {
 	})
 
 	// The host puts the stored token in every call, so with one it cannot read
-	// nothing reaches the platform: the note can only be tried.
+	// nothing reaches the platform: the note can only be tried. The bad token is
+	// not stored: the poll loop of the connection would switch the binding off,
+	// and a queued file of a binding that is off is dropped with no note.
 	It("tries to say that a file was not sent when the token cannot be read", func() {
 		x := setup()
-		fill(x, 19)
+		bad := &badToken{Store: x.r.store}
+		m, err := studio.NewConnectors(x.r.svc, studio.ConnectorOptions{Store: bad, Transport: x.log, Clock: x.r.sh.clock.Now, OutboxPoll: 10 * time.Millisecond})
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(m.Close)
+		for range 19 {
+			_, _, err := m.PostAddonMessage(ctx, x.b.ID, "m", nil, "", nil, nil)
+			Expect(err).NotTo(HaveOccurred())
+		}
 		f := stage(x, "a.txt", []byte("a"))
-		_, _, err := notify(x, "hi", f)
+		_, _, err = m.PostAddonMessage(ctx, x.b.ID, "hi", nil, "", []connectors.OutboundFile{f}, nil)
 		Expect(err).NotTo(HaveOccurred())
-		b, err := x.r.store.GetBinding(ctx, x.b.ID)
-		Expect(err).NotTo(HaveOccurred())
-		b.Token = []byte("not a sealed token")
-		Expect(x.r.store.PutBinding(ctx, b)).To(Succeed())
+		bad.broken.Store(true)
 		x.r.sh.clock.Advance(61 * time.Second)
 		waitFor("the copy to go", gone(x, f))
 		waitFor("the note", func() bool { return len(x.log.sends()) == 21 })
