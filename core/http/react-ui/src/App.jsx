@@ -51,18 +51,23 @@ function pageTransitionKey(pathname) {
   return pathname
 }
 
+// Add-on code runs on more than its own page (slots, Home widgets), so the
+// shell gives its notifications to the toasts once, for every page. It is a
+// component of its own because the registry changes on every add-on list read,
+// which must not render the whole shell again.
+function AddonNotifier({ addToast }) {
+  const setNotifier = useContext(RegistryContext)?.setNotifier
+  useEffect(() => {
+    setNotifier?.((kind, message) => addToast(message, kind))
+  }, [setNotifier, addToast])
+  return null
+}
+
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   // Read once; the Sidebar owns the stored value and announces changes.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
   const { toasts, addToast, removeToast, dropToast } = useToast()
-  // Add-on code runs on more than its own page (slots, Home widgets), so the
-  // shell gives its notifications to the toasts once, for every page.
-  const addonRegistry = useContext(RegistryContext)
-  const setAddonNotifier = addonRegistry?.setNotifier
-  useEffect(() => {
-    setAddonNotifier?.((kind, message) => addToast(message, kind))
-  }, [setAddonNotifier, addToast])
   const [version, setVersion] = useState('')
   // The server's feature switches, read once for the sidebar and the inbox.
   // {} when the answer failed, so a failed read does not hold the inbox off for ever.
@@ -234,6 +239,7 @@ export default function App() {
             </footer>
           )}
         </main>
+        <AddonNotifier addToast={addToast} />
         {/* On a chat page the stack rises above the composer. */}
         <ToastContainer toasts={toasts} removeToast={removeToast} dropToast={dropToast} lift={isChatRoute} />
       </div>
