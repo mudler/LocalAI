@@ -144,7 +144,7 @@ func (s *Service) promiseGuard(ctx context.Context, p, conv, final string) (bool
 		return false, err
 	}
 	s.guardRuns.Store(key(p, conv), runID)
-	if err := s.startTurn(ctx, p, conv, runID, session.Message{HostNote: guardNote(m.Sentence, s.guardTools(ctx, rec))}, carried{}); err != nil {
+	if err := s.startTurn(ctx, p, conv, runID, session.Message{HostNote: guardNote(m.Sentence, s.guardTools(ctx, rec))}, carried{unknown: true}); err != nil {
 		s.guardRuns.Delete(key(p, conv))
 		return false, err
 	}

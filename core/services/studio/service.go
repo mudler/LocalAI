@@ -629,6 +629,13 @@ func (c *carried) add(from *session.Sender) {
 	}
 }
 
+func (c *carried) merge(o carried) {
+	c.unknown = c.unknown || o.unknown
+	for _, id := range o.senders {
+		c.add(&session.Sender{ID: id})
+	}
+}
+
 func carriedBy(waiting []store.Pending) carried {
 	var c carried
 	for _, m := range waiting {
@@ -1527,6 +1534,10 @@ func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg s
 	}
 	from := carriedBy(taken)
 	from.add(msg.Sender)
+	if w, ok := turnWhoFrom(ctx); ok && msg.Directive != "" {
+		// The directive quotes the thread, so its authors wrote this turn too.
+		from.merge(w.ThreadFrom)
+	}
 	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, msg), from); err != nil {
 		if carried {
 			s.access.clear(conv)
@@ -1749,7 +1760,7 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 }
 
 // startTurn runs msg as a turn the claim runID already covers. from says who
-// wrote it; it is empty for a turn that no message of a person starts.
+// wrote it; a turn that no message of a person starts is unknown.
 func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg session.Message, from carried) error {
 	// A chat with an agent shared with its owner runs as admitted work of
 	// the agent's sharing record: a lowering or a revocation stops it.

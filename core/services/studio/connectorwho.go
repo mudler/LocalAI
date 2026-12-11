@@ -20,6 +20,8 @@ type turnWho struct {
 	Thread      string
 	ThreadLines int
 	ThreadCut   bool
+	// ThreadFrom is who wrote the lines of Thread.
+	ThreadFrom carried
 }
 
 type whoCtxKey struct{}

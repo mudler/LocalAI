@@ -980,7 +980,7 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 	who := turnWho{Sender: c.senderFor(b, m)}
 	if created {
 		var st threadStats
-		earlier, st = c.threadDirective(ctx, b, token, m)
+		earlier, st, who.ThreadFrom = c.threadDirective(ctx, b, token, m)
 		if earlier != "" {
 			who.Thread, who.ThreadLines, who.ThreadCut = earlier, st.Lines, st.Truncated
 		}

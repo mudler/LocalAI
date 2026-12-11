@@ -119,26 +119,24 @@ func (h *Handovers) Pass(context.Context) error { return nil }
 // Close ends Run.
 func (h *Handovers) Close() { h.once.Do(func() { close(h.done) }) }
 
-// jobOfWorker returns the job that the chat rec works on, if it has one.
-func (h *Handovers) jobOfWorker(ctx context.Context, rec session.ChatRecord) (handover.Job, bool) {
-	j, err := h.o.Store.ByWorker(ctx, rec.Principal, rec.ID)
-	if err != nil {
-		if !errors.Is(err, handover.ErrNotFound) {
-			h.log.Warn("studio: could not read the handover job of a chat", "chat", rec.ID, "error", err)
-		}
-		return handover.Job{}, false
-	}
-	return j, true
-}
-
 // handedOver reports whether the sub-agent chat rec works on a job that is not
 // over. The server drives it, so what ends its parent's turn does not end it.
+// When the store cannot say, a chat that can be a job's worker counts as one:
+// stopping its turn would leave a job that says it runs. A job's worker runs as
+// a saved agent under a chat of a messaging app.
 func (s *Service) handedOver(ctx context.Context, rec session.ChatRecord) bool {
 	if s.handovers == nil {
 		return false
 	}
-	j, ok := s.handovers.jobOfWorker(ctx, rec)
-	return ok && !j.State.Final()
+	j, err := s.handovers.o.Store.ByWorker(ctx, rec.Principal, rec.ID)
+	switch {
+	case errors.Is(err, handover.ErrNotFound):
+		return false
+	case err != nil:
+		s.handovers.log.Warn("studio: could not read the handover job of a chat", "chat", rec.ID, "error", err)
+		return rec.AgentID != "" && s.viaConnector(ctx, rec)
+	}
+	return !j.State.Final()
 }
 
 // jobsOf returns the jobs that the chat started, by worker chat.

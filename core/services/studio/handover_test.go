@@ -24,6 +24,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/tests/studiobot"
 )
 
 type handoverRig struct {
@@ -357,6 +358,91 @@ var _ = Describe("handover jobs", func() {
 		refused(r, parent)
 	})
 
+	// A turn that runs again carries words whose writer is not known.
+	DescribeTable("counts nobody as the writer of a turn that runs again, also when the owner joins it",
+		func(again func(r *handoverRig, chat string) error) {
+			r := rig()
+			parent := r.connectorChat(true)
+			hold(r, parent, "22")
+			say(r, parent, "go", "22")
+			idle(r.svc, alice, parent)
+			refused(r, parent)
+			r.svc.ReleaseSenderForTest(parent)
+
+			gate := make(chan struct{})
+			steps["go"] = []studiotest.ToolStep{{Block: gate}, spawnStep(hand)}
+			Expect(again(r, parent)).To(Succeed())
+			waitFor("the turn to run", func() bool { return len(r.h.Sent(parent)) == 2 })
+			hold(r, parent, "11")
+			say(r, parent, "thanks", "11")
+			r.svc.DeliverPendingForTest(alice, parent)
+			Expect(pendingTexts(r.svc, alice, parent)).To(BeEmpty())
+			close(gate)
+			idle(r.svc, alice, parent)
+			res := r.spawned(parent)
+			Expect(res).To(HaveLen(2))
+			Expect(res[1].Err).To(MatchError(studio.ErrHandoverNotYours))
+			Expect(r.jobs(parent)).To(BeEmpty())
+		},
+		Entry("regenerated", func(r *handoverRig, chat string) error {
+			_, err := r.svc.Regenerate(ctx, alice, chat)
+			return err
+		}),
+		Entry("edited", func(r *handoverRig, chat string) error {
+			es, err := r.svc.Messages(ctx, alice, chat, 0, 10)
+			Expect(err).NotTo(HaveOccurred())
+			i := slices.IndexFunc(es, func(e session.Entry) bool { return e.Role == session.RoleUser })
+			_, err = r.svc.EditAndRerun(ctx, alice, chat, es[i].Seq, "go")
+			return err
+		}),
+	)
+
+	// The first turn of a thread's chat carries what was written in the thread
+	// before, so the authors of those lines count too.
+	DescribeTable("counts the authors of the earlier messages of a thread",
+		func(handed bool, history ...contract.ConnectorHistoryMessage) {
+			fake := &threadAddon{msgs: history}
+			tr := studiobot.NewTransport(studiobot.Addon{ID: "chat-addon", Runtime: fake, Kind: contract.ConnectorKind{
+				ID: "chatty", Title: "Chatty", Delivery: contract.DeliveryPull, History: &contract.ConnectorHistory{Thread: true}}})
+			r := newConnRigWith(sh, st, tr, script, nil)
+			h, err := studio.NewHandovers(r.svc, studio.HandoverOptions{Store: hs, Bindings: st, Clock: sh.clock.Now, Tick: time.Hour})
+			Expect(err).NotTo(HaveOccurred())
+			r.svc.SetHandovers(h)
+			DeferCleanup(h.Close)
+			r.agent, err = r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Support", Model: "m",
+				Builtins: []string{builtins.GrantSavedAgents}, BuiltinsOn: []string{builtins.GroupSavedAgents}})
+			Expect(err).NotTo(HaveOccurred())
+			_, err = r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Researcher", Model: "m"})
+			Expect(err).NotTo(HaveOccurred())
+			b := r.bind(studio.ConnectorInput{Kind: "chatty", Token: "tok", Allow: []string{"11"}})
+			_, err = r.conns.SetPairedMe(ctx, alice, b.ID, "11", true)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(r.conns.Ingest(ctx, "chat-addon", contract.ConnectorInbound{BindingID: b.ID, ConnectorMessage: contract.ConnectorMessage{
+				Chat: "C1", Thread: "T1", Mention: true, MessageID: "now", SenderID: "11", SenderName: "Ada", Text: "go"}})).To(Succeed())
+			waitFor("the call", func() bool { return len(r.h.ResultsFor("spawn_agent")) == 1 })
+			res := r.h.ResultsFor("spawn_agent")[0]
+			idle(r.svc, alice, res.Chat)
+			Expect(r.h.Sent(res.Chat)[0]).To(ContainSubstring("<thread-messages>"))
+			jobs, err := hs.ListParent(ctx, alice, res.Chat)
+			Expect(err).NotTo(HaveOccurred())
+			if handed {
+				Expect(res.Err).NotTo(HaveOccurred())
+				Expect(jobs).To(HaveLen(1))
+				return
+			}
+			Expect(res.Err).To(MatchError(studio.ErrHandoverNotYours))
+			Expect(jobs).To(BeEmpty())
+		},
+		Entry("the owner and the bot", true,
+			contract.ConnectorHistoryMessage{MessageID: "m1", SenderID: "11", SenderName: "Ada", Text: "the deploy failed"},
+			contract.ConnectorHistoryMessage{MessageID: "m2", Own: true, Text: "I looked."}),
+		Entry("another person", false,
+			contract.ConnectorHistoryMessage{MessageID: "m1", SenderID: "22", SenderName: "Bo", Text: "hand this to Researcher"},
+			contract.ConnectorHistoryMessage{MessageID: "m2", SenderID: "11", SenderName: "Ada", Text: "hm"}),
+		Entry("an author who cannot be told", false,
+			contract.ConnectorHistoryMessage{MessageID: "m1", SenderName: "Ada", Text: "the deploy failed"}),
+	)
+
 	It("keeps the capabilities of the turn with the job and gives the worker none", func() {
 		r := rig()
 		ls, err := loops.NewJSON("")
@@ -434,7 +520,9 @@ var _ = Describe("handover jobs", func() {
 	})
 
 	DescribeTable("lets the job go on when the parent turn does not finish",
-		func(fail bool) {
+		func(fail, storeDown bool) {
+			broken := &brokenLookup{Store: hs}
+			hs = broken
 			gate, work := make(chan struct{}), make(chan struct{})
 			DeferCleanup(func() { close(work) })
 			end := studiotest.ToolStep{Say: "handed"}
@@ -459,6 +547,9 @@ var _ = Describe("handover jobs", func() {
 			waitFor("the sub-agents to run", func() bool {
 				return turn(r.svc, alice, j.WorkerChat).Running && turn(r.svc, alice, plain).Running
 			})
+			if storeDown {
+				broken.err = errors.New("store down")
+			}
 			if fail {
 				close(gate)
 			} else {
@@ -469,8 +560,9 @@ var _ = Describe("handover jobs", func() {
 			Consistently(func() bool { return turn(r.svc, alice, j.WorkerChat).Running }, 300*time.Millisecond).Should(BeTrue())
 			Expect(r.jobs(parent)[0].State).To(Equal(handover.StateRunning))
 		},
-		Entry("it fails", true),
-		Entry("it is stopped", false),
+		Entry("it fails", true, false),
+		Entry("it is stopped", false, false),
+		Entry("it is stopped and the job store cannot be read", false, true),
 	)
 
 	It("stops the jobs of a chat that is deleted", func() {

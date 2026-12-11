@@ -134,11 +134,14 @@ saved agent works in a sub-agent chat of its own.
 **Who may start one.** Only you. Every message that the turn carries must come
 from a paired account that you marked as your own ("this is me") in the
 settings of the connection. This includes a message that waited for the turn or
-joined it while it ran. When one is from another person, or from no sender at
-all (a loop, a wait, the report of a sub-agent, a turn that runs again, or you
-typing in the web UI), `spawn_agent` refuses a call that names `agent`. A turn
-that starts that way does not offer the argument. The chat also needs **Saved agents** switched on, as above. A plain
-sub-agent, without `agent`, does not change.
+joined it while it ran. It also includes the earlier messages of a thread that
+the first turn of a new chat reads: one line from another person, or one whose
+author cannot be told, is enough. The bot's own answers do not count. When one
+is from another person, or from no sender at all (a loop, a wait, the report of
+a sub-agent, a turn that runs again or was edited, or you typing in the web UI),
+`spawn_agent` refuses a call that names `agent`. A turn that starts that way
+does not offer the argument. The chat also needs **Saved agents** switched on,
+as above. A plain sub-agent, without `agent`, does not change.
 
 **The limit.** One conversation (the chat and thread in the messaging app) has
 at most four unfinished handovers. A fifth is refused until one ends.
