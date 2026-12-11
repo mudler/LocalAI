@@ -37,11 +37,18 @@ type hostCall struct {
 	args            json.RawMessage
 }
 
-type fakeHost struct{ calls []hostCall }
+type fakeHost struct {
+	calls []hostCall
+	// answer is what the host replies with, empty for nothing.
+	answer string
+}
 
-func (h *fakeHost) Do(_ context.Context, operationID, op string, args, _ any) error {
+func (h *fakeHost) Do(_ context.Context, operationID, op string, args, out any) error {
 	raw, _ := json.Marshal(args)
 	h.calls = append(h.calls, hostCall{op: op, operationID: operationID, args: raw})
+	if h.answer != "" && out != nil {
+		return json.Unmarshal([]byte(h.answer), out)
+	}
 	return nil
 }
 
@@ -78,6 +85,20 @@ func (s *source) watch() events.Source {
 }
 
 var _ = Describe("Emitter", func() {
+	It("sends a thing as current state and returns what the host did with its reminders", func() {
+		h := &fakeHost{answer: `{"ok":true,"reminders":"full"}`}
+		e := events.NewEmitter(decls(), h)
+		note := map[string]any{"note": map[string]any{"id": "n1", "words": 3}}
+		got, err := e.Report(context.Background(), "op1", "inbox.note.created", note, "n1@1", true)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(Equal(contract.EventsEmitResult{OK: true, Reminders: contract.RemindersFull}))
+		Expect(string(h.calls[0].args)).To(MatchJSON(`{"type":"inbox.note.created","payload":{"note":{"id":"n1","words":3}},"dedupe_key":"n1@1","state":true}`))
+
+		_, err = e.Report(context.Background(), "op1", "inbox.nothing", note, "", true)
+		Expect(err).To(MatchError(events.ErrUndeclared))
+		Expect(h.calls).To(HaveLen(1))
+	})
+
 	It("checks the payload against the manifest and sends events.emit for the live call", func() {
 		h := &fakeHost{}
 		e := events.NewEmitter(decls(), h)

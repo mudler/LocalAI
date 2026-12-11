@@ -60,16 +60,25 @@ func (e *Emitter) Check(typ string, payload any) (json.RawMessage, error) {
 // one change: the host drops a repeat. The host refuses an event outside a
 // live call, so an add-on emits from the tool that made the change.
 func (e *Emitter) Emit(ctx context.Context, operationID, typ string, payload any, dedupe string) error {
+	_, err := e.Report(ctx, operationID, typ, payload, dedupe, false)
+	return err
+}
+
+// Report is Emit for a reminder source (manifest feature level 30). state
+// reports a thing as it is now: the host updates its reminder records and
+// starts nothing. The result says in Reminders what happened to those records:
+// empty when stored or not a reminder source, contract.RemindersSkipped to
+// report the thing again later, or contract.RemindersFull, which a retry does
+// not change.
+func (e *Emitter) Report(ctx context.Context, operationID, typ string, payload any, dedupe string, state bool) (contract.EventsEmitResult, error) {
+	var out contract.EventsEmitResult
 	raw, err := e.Check(typ, payload)
 	if err != nil || e.host == nil {
-		return err
+		return out, err
 	}
-	args := struct {
-		Type      string          `json:"type"`
-		Payload   json.RawMessage `json:"payload"`
-		DedupeKey string          `json:"dedupe_key,omitempty"`
-	}{typ, raw, dedupe}
-	return e.host.Do(ctx, operationID, contract.EventsEmitOp, args, nil)
+	args := contract.EventsEmitRequest{Type: typ, Payload: raw, DedupeKey: dedupe, State: state}
+	err = e.host.Do(ctx, operationID, contract.EventsEmitOp, args, &out)
+	return out, err
 }
 
 // Event is one change a source found.

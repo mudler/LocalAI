@@ -92,6 +92,7 @@ events: func DecodeCursor(c string, v any) error
 events: type Emitter struct
 events: method (*Emitter) Check(typ string, payload any) (json.RawMessage, error)
 events: method (*Emitter) Emit(ctx context.Context, operationID string, typ string, payload any, dedupe string) error
+events: method (*Emitter) Report(ctx context.Context, operationID string, typ string, payload any, dedupe string, state bool) (contract.EventsEmitResult, error)
 events: func EncodeCursor(v any) (string, error)
 events: var ErrUndeclared error
 events: type Event struct
@@ -250,6 +251,9 @@ contract: method (EventDeclaration) SetupMatches(setup map[string]string, lookup
 contract: method (EventDeclaration) Watchable() bool
 contract: type EventSubscription struct
 contract: field EventSubscription.Type string "json:\"type\""
+contract: type EventsEmitResult struct
+contract: field EventsEmitResult.OK bool "json:\"ok\""
+contract: field EventsEmitResult.Reminders string "json:\"reminders,omitempty\""
 contract: type EventsRequest struct
 contract: field EventsRequest.Op string "json:\"op\""
 contract: field EventsRequest.Type string "json:\"type\""
