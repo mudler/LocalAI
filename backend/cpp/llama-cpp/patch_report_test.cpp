@@ -105,11 +105,12 @@ int main() {
     // Thor: the automatic choice of 0024 and 0025 is on, and the report says so.
     {
         const auto rep = nlohmann::json::parse(R"({"devices":[{"index":0,"name":"NVIDIA Thor","arch":"sm_110","integrated":false,
-            "switches":{"localai_split_gate":{"state":"on"},"localai_small_k_inclusive":{"state":"on"},"localai_mmvq_geom":{"state":"on"}}}]})");
+            "switches":{"localai_split_gate":{"state":"on"},"localai_small_k_inclusive":{"state":"on"},"localai_mmvq_geom":{"state":"on"},"localai_li_small_tile":{"state":"on"}}}]})");
         const auto r = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA Thor", true}}, rep, {}, env_of({}));
         EXPECT(state_of(r, "localai_split_gate") == "on");
         EXPECT(state_of(r, "localai_small_k_inclusive") == "on");
         EXPECT(state_of(r, "localai_mmvq_geom") == "on");
+        EXPECT(state_of(r, "localai_li_small_tile") == "on");
     }
 
     // A discrete card: separate memory, 0020 not used.

@@ -70,6 +70,7 @@ description. `patch` ignores all of it.
 | `0094-cuda-fa-q4-0-sparse-rows.patch` | Backport of ggml-org/llama.cpp#34075 (open): `ggml_get_to_fp16_rows_cuda` gets a q4_0 row converter, the contract of the q8_0 one of #33682 (in the pin). The sparse flash attention decode of the qwen4exp layers (the `n_kv_max` hint) then converts only the listed rows of a q4_0 K/V cache to f16 and takes the sparse MMA kernel, where it took the dense vec kernel that reads every cell. Test cases of the pull request left out. On GB10, Qwen3.8 Flash-Next IQ3_XXS with q4_0 K/V decoded 10% faster at a 32K context and 21% faster at 64K; short contexts did not change. The kernel is not bit-identical to the dense one: a long greedy answer can diverge after a few dozen tokens. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_FA_Q4_0_ROWS=0`, or the model option `localai_fa_q4_0_rows:false`, runs the upstream path. Drop it when the pin contains #34075. Rules below. |
 | `0093-spec-ngram-auto.patch` | N-gram drafting by default, with a self-off rule: with automatic drafting on (`spec_auto`), no draft model and no MTP, the server drafts from the text itself (ngram-simple, upstream limits). A drafter that reads only the token history runs in the decode thread (the hand-over to the queue worker cost 1% to 3% of a step where nothing was drafted). `ngram_gate.h` times decode steps by streams and batch size, charges each drafting slot its share of what a verify costs all streams, cuts drafts to the length that pays, stops a slot whose drafts do not pay (probes of 4 tokens, one slot per step, after 8 to 64 steps), and tests the whole mode against plain steps for each number of streams from two. Not added for a mixture-of-experts model, except one that streams its experts (a MoE cache) with a single slot. Same output: the target verifies every token. On by default; no effect with a draft model, MTP or `spec_mode:off`. `LLAMA_LOCALAI_NGRAM_AUTO=0`, or the model option `localai_ngram_auto:false`, restores upstream behaviour. Rules below. |
 | `0095-dflash2-attn-mix-tap.patch` | DFlash2 drafter for Qwen4-35B-A3B: the target layers it reads are tapped at the gated attention pre-mix (`attn_mix.cur`), the tensor the drafter was trained on, instead of the plain mean of the hyper-connection streams. Same layers, same extraction path; about 15 lines in `src/models/qwen4exp.cpp`. Ideas of ggml-org/llama.cpp#33695 and #33879 (both open), without their other parts. On Thor, code drafts of 7 were accepted at a mean length of 5.0 instead of 3.5, and 92 instead of 65 tokens per second. On by default; `LLAMA_LOCALAI_DFLASH_TAP=mean` taps the stream mean as upstream (no model option). Drop it when the pin contains #33695 or #33879. Rules below. |
+| `0096-cuda-lightning-indexer-small-tile.patch` | Backport of ggml-org/llama.cpp#33993 (open): for 2 to 7 tokens (a speculative verify window, several decoding sequences) the 4-head lightning indexer of the qwen4exp layers runs the tile kernel, which reads the keys once for several tokens. The prompt path does not change. On Thor, Qwen4-35B-A3B decoding 4 or 6 sequences at a 32K context was 2.6% to 4.8% faster, and 4 sequences at 100K 11% faster; with MTP, one stream, 0% to 1.6%. Runs by default on NVIDIA Thor only; `LLAMA_LOCALAI_LI_SMALL_TILE=0` or the model option `localai_li_small_tile:false` turns it off, `LLAMA_LOCALAI_LI_SMALL_TILE=1` or `localai_li_small_tile:true` turns it on for every GPU. Thor-measured, GB10 check pending. Drop it when the pin contains #33993. Rules below. |
 
 ## Runtime switches
 
@@ -85,8 +86,8 @@ checks the row), the hint translations of the model editor and a row in the
 switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
-are on when unset, so `false` is the only useful value. 0010, 0012, 0016, 0024 and 0025
-are `auto` when unset (on only where they measured faster), so `true` forces
+are on when unset, so `false` is the only useful value. 0010, 0012, 0016, 0024, 0025, 0026 and
+0096 are `auto` when unset (on only where they measured faster), so `true` forces
 them on and `false` off. 0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
@@ -3117,6 +3118,77 @@ the drafter sees, never what the target accepts.
 
 GB10 and other GPUs, a drafter that declares another feature source,
 concurrent slots, contexts above 4K, other quantizations of the target.
+
+## Rules for 0096 (tile kernel of the lightning indexer for 2 to 7 tokens)
+
+Backport of ggml-org/llama.cpp#33993 (open), by Pepijn de Vos, from
+`ead26f2b3c18ddf359f2a14ea6b8ab6dc9d8ef97`. The 4-head lightning indexer
+(`ggml/src/ggml-cuda/lightning-indexer.cu`) scores 8 tokens or more with a
+tile kernel that reads the keys once per 8 tokens. Below 8 it uses the vector
+kernel, which reads the whole key tensor once per token. With 0096, 2 to 4
+tokens run a 4-token tile and 5 to 7 tokens the 8-token tile (HIP starts at 4,
+as the pull request does). The prompt path and single-token decode do not
+change.
+
+### Hooks
+
+`localai-li-small-tile.cuh` holds the switch. In `lightning-indexer.cu` the two
+tile branches of `ggml_cuda_lightning_indexer()` ask it; their conditions are
+the only part that differs from the pull request. `localai-patch-report.cu`
+(0090) has a row for it.
+
+### Variables
+
+`LLAMA_LOCALAI_LI_SMALL_TILE`, set by the model option `localai_li_small_tile`.
+Unset = on for NVIDIA Thor only (compute capability 11.0, shared memory), `0` =
+the upstream kernels, `1` = on for every GPU. GB10 is not measured; discrete
+cards are not measured by LocalAI (the pull request reports the op 1.85 to 3.65
+times faster on a desktop NVIDIA card).
+
+### Measurements (Thor, our runs)
+
+Qwen4-35B-A3B APEX I-Balanced, the series at the pin with and without the
+pull request, three alternated runs, median (min to max).
+
+`llama-batched-bench -ngl 99 -fa on -b 2048 -ub 512 -kvu -pps -ntg 64`, decode
+in tokens per second over all sequences:
+
+| Context | Sequences | off | on | on/off |
+|---|---|---|---|---|
+| 8K | 1 | 51.41 (50.72 to 52.52) | 51.52 (51.46 to 52.40) | +0.2% |
+| 8K | 2 | 79.00 (78.64 to 79.58) | 79.76 (78.75 to 80.37) | +1.0% |
+| 8K | 4 | 118.14 (118.10 to 118.70) | 118.23 (118.08 to 119.10) | +0.1% |
+| 8K | 6 | 143.63 (143.62 to 143.66) | 145.87 (145.52 to 146.21) | +1.6% |
+| 32K | 1 | 47.54 (47.34 to 47.94) | 47.49 (47.02 to 47.61) | -0.1% |
+| 32K | 2 | 72.95 (72.69 to 73.05) | 73.52 (72.92 to 73.68) | +0.8% |
+| 32K | 4 | 102.86 (102.60 to 102.91) | 105.54 (105.53 to 105.86) | +2.6% |
+| 32K | 6 | 116.13 (115.93 to 116.27) | 121.73 (121.71 to 122.32) | +4.8% |
+| 100K | 1 | 41.77 (41.67 to 41.79) | 41.73 (41.59 to 41.86) | -0.1% |
+| 100K | 4 | 70.66 (70.54 to 70.78) | 78.47 (78.37 to 78.96) | +11.1% |
+
+Prompt processing was within 0.2% in every cell.
+
+`llama-server`, one stream, `--spec-type draft-mtp --spec-draft-n-max 3`,
+greedy, 256 tokens: decode +0.9% at 32K and +1.6% at 100K (58.49 to 59.00 and
+43.98 to 44.66 tokens per second, the ranges overlap), -0.3% at 8K; the same
+drafted and accepted tokens.
+
+The op alone (`test-backend-ops perf`, F32 keys): at 65536 keys, 2, 3, 4 and 6
+tokens ran 1.6, 2.3, 2.4 and 2.5 times faster; at 4096 keys 1.07 to 1.96 times.
+
+The patch as carried, with its switch, in one build (32K context, three
+alternated runs, median): 4 sequences 101.94 tokens per second with `0`, 104.83
+unset (+2.8%) and 105.31 with `1`; 6 sequences 115.94, 122.09 (+5.3%) and
+121.84. `test-backend-ops` passed 328 of 328 with each of the three settings.
+
+### Exactness
+
+- `test-backend-ops test -o LIGHTNING_INDEXER` on Thor, with the test cases of
+  the pull request: 328 of 328 pass against the CPU result, with and without.
+- Greedy `llama-server` with MTP at 8K, 32K and 100K: tokens and token
+  logprobs identical in all 6 runs (3 off, 3 on).
+- Four concurrent greedy requests without drafting did not repeat their own
+  text from run to run with the patch off, so they show nothing either way.
 
 ## Measured and not carried (small upstream pull requests, December 2026)
 

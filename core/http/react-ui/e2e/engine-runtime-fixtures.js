@@ -71,9 +71,9 @@ export const GB10_DEFAULTS = {
     sw('pdl_stage', 'on'), sw('mmq_few_start', 'on'), sw('moe_group_small', 'on', 'default', 'mxfp4,q5_0'),
     sw('drop_page_cache', 'on'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('rdna35_q6k_mmq', 'not_used'),
     sw('rdna35_fa_wmma_nogqa', 'not_used'), sw('metal_moe_fewrow', 'not_used'), sw('metal_fa_gqa', 'not_used'), sw('moe_stream', 'on'),
-    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('fa_q4_0_rows', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'),
-    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'),
-    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('ngram_auto', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'),
+    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('fa_q4_0_rows', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'),
+    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'),
+    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('ngram_auto', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'),
   ],
 }
 // A card with memory of its own where most patches have nothing to change.
@@ -81,9 +81,9 @@ export const DISCRETE_DEFAULTS = {
   devices: [{ name: 'AMD Radeon RX 7900 XTX', backend: 'ROCm', memory: 'separate', generation: 'gfx1100' }],
   switches: [
     ...['mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'moe_group_small', 'drop_page_cache', 'split_gate', 'small_k_inclusive', 'mmvq_geom', 'mmq_fused_iq', 'fa_q4_0_rows', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'].map(o => sw(o, 'not_used')),
-    sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'),
+    sw('li_small_tile', 'off'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'),
     ...['mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'moe_group_small', 'drop_page_cache', 'split_gate', 'small_k_inclusive', 'mmvq_geom', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'].map(o => sw(o, 'not_used')),
-    sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('ngram_auto', 'on'),
+    sw('li_small_tile', 'off'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('ngram_auto', 'on'),
   ],
 }
 // An NVIDIA card with its own memory: the two prompt switches that run only on
@@ -94,15 +94,15 @@ export const NVIDIA_DEFAULTS = {
     sw('mmq_stream_k_order', 'off'), sw('fa_ncols2', 'off'), sw('pdl_stage', 'not_used'), sw('mmq_few_start', 'not_used'),
     sw('moe_group_small', 'off'), sw('drop_page_cache', 'not_used'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'),
     ...['rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'].map(o => sw(o, 'not_used')),
-    sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('fa_q4_0_rows', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'),
-    sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'),
-    sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('ngram_auto', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'),
+    sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('fa_q4_0_rows', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'),
+    sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'),
+    sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('ngram_auto', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'),
   ],
 }
 // Jetson Thor: the two short-row mat-vec switches are on by Automatic.
 export const THOR_DEFAULTS = {
   devices: [{ name: 'NVIDIA Thor', backend: 'CUDA', memory: 'shared', generation: 'sm_110' }],
-  switches: [sw('split_gate', 'on'), sw('small_k_inclusive', 'on'), sw('mmvq_geom', 'on'), sw('fast_sample', 'on')],
+  switches: [sw('split_gate', 'on'), sw('small_k_inclusive', 'on'), sw('mmvq_geom', 'on'), sw('li_small_tile', 'on'), sw('fast_sample', 'on')],
 }
 
 // The drafting member the report has only for a model with a drafter.

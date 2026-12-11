@@ -2037,6 +2037,19 @@
       "hardware": "NVIDIA CUDA"
     },
     {
+      "key": "localai_li_small_tile",
+      "target": "option",
+      "path": "options",
+      "option": "localai_li_small_tile",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Decode of several sequences and speculative verify of models with a 4-head block selection indexer (Qwen4): for 2 to 7 tokens the indexer reads the keys once for several tokens instead of once per token. From an open llama.cpp pull request. Auto runs it only on Jetson Thor, where a 35B-A3B model with 3B active parameters decoding 4 or 6 sequences was 3% to 5% faster at a 32K context and 11% faster with 4 sequences at 100K; one stream with MTP gained up to 2%. It has not been measured on GB10. On runs it on every GPU. Off runs the upstream code. Prompt processing does not change.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_LI_SMALL_TILE",
+      "hardware": "NVIDIA CUDA and AMD ROCm"
+    },
+    {
       "key": "localai_rdna35_q6k_mmq",
       "target": "option",
       "path": "options",
@@ -2538,6 +2551,7 @@
         "localai_fa_q4_0_rows": null,
         "localai_mmq_stream_k_order": null,
         "localai_mmvq_geom": null,
+        "localai_li_small_tile": null,
         "localai_moe_group_small": null,
         "localai_moe_cache_preload": null,
         "localai_ngram_auto": null,
@@ -2569,6 +2583,7 @@
         "localai_fa_q4_0_rows": false,
         "localai_mmq_stream_k_order": false,
         "localai_mmvq_geom": false,
+        "localai_li_small_tile": false,
         "localai_moe_group_small": false,
         "localai_moe_cache_preload": false,
         "localai_ngram_auto": false,
