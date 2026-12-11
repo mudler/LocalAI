@@ -1,0 +1,43 @@
+package studio
+
+import (
+	"context"
+	"time"
+
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/session"
+)
+
+// JoinSenderForTest narrows the grant of a chat by a second sender, as the
+// connector manager does when a message joins a running turn.
+func (s *Service) JoinSenderForTest(chat string, b connectors.Binding, senderID string, now time.Time) {
+	g, _ := s.access.get(chat)
+	s.access.set(chat, g.merge(turnGrant{Binding: b.ID, Kind: b.Kind, Senders: []string{senderID}, Paired: b.IsPaired(senderID, now)}))
+}
+
+// HandsOverForTest says whether a saved agent started by the chat becomes a
+// stored job.
+func (s *Service) HandsOverForTest(ctx context.Context, rec session.ChatRecord) bool {
+	return s.handsOver(ctx, rec)
+}
+
+// BuiltinRefusalForTest is why the built-in tool is not in a sub-agent chat,
+// or "" when it is.
+func (s *Service) BuiltinRefusalForTest(ctx context.Context, user, conv, name string) string {
+	rec, err := s.getChatEffective(ctx, principal(user), conv)
+	if err != nil {
+		return err.Error()
+	}
+	for _, b := range s.builtinsFor(ctx, s.chatActorFor(ctx, rec), rec, true) {
+		if b.ID == name && !b.OK {
+			return b.Reason
+		}
+	}
+	return ""
+}
+
+// JobCodesForTest are the codes that a new held write of the binding avoids
+// because a job has them.
+func (s *Service) JobCodesForTest(ctx context.Context, owner, binding string) map[string]bool {
+	return s.handovers.codes(ctx, principal(owner), binding)
+}

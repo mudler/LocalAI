@@ -37,6 +37,7 @@ var _ = Describe("studio background work on the add-on owner", func() {
 			Expect(app.studioTriggersStop).NotTo(BeNil(), "the trigger loop did not start")
 			Expect(app.studioLoopsStop).NotTo(BeNil(), "the loop host did not start")
 			Expect(app.studioJobsStop).NotTo(BeNil(), "the agent job host did not start")
+			Expect(app.studioHandoversStop).NotTo(BeNil(), "the handover host did not start")
 		}
 	})
 
@@ -47,6 +48,8 @@ var _ = Describe("studio background work on the add-on owner", func() {
 		Expect(app.studioTriggersStop).To(BeNil(), "the owner runs triggers")
 		Expect(app.studioLoopsStop).To(BeNil(), "the owner runs loops")
 		Expect(app.studioJobsStop).To(BeNil(), "the owner runs agent jobs")
+		Expect(app.studioHandovers).NotTo(BeNil(), "the turns of the owner write handover jobs")
+		Expect(app.studioHandoversStop).To(BeNil(), "the owner drives handover jobs")
 		// Frontends reach the connector credentials and add-ons push messages
 		// through the manager, so it stays.
 		Expect(app.StudioConnectors()).NotTo(BeNil())

@@ -235,8 +235,9 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	}
 	if !sub && !hidden[spawnAgentName] {
 		// The agent argument is offered only when list_agents is: the chat
-		// switched the saved agents on and its user may use them.
-		tools = append(tools, s.spawnTool(x, hasTool(tools, listAgentsName)))
+		// switched the saved agents on and its user may use them. In a
+		// messaging chat the turn must also be the owner's.
+		tools = append(tools, s.spawnTool(x, hasTool(tools, listAgentsName) && s.mayHandOver(ctx, rec)))
 		// In a connector chat the wait needs the loops.wait capability of the
 		// sender, as wait_for does.
 		if s.loopAllowed(ctx, rec, contract.CapLoopsWait) {
@@ -445,6 +446,9 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 		if err := s.savedAgentsAllowed(ctx, parent); err != nil {
 			return "", err
 		}
+		if !s.mayHandOver(ctx, parent) {
+			return "", ErrHandoverNotYours
+		}
 		if unattended(parent.Origin) {
 			// The chat of a saved agent has no origin, so it would not carry the
 			// rights of this run.
@@ -483,8 +487,14 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 			model = agent.Model
 		}
 	}
-	if err := s.registerChild(ctx, a.Principal, a.ChatID, &child{id: childID, title: title, background: !wait}); err != nil {
-		return "", err
+	// A saved agent started from a messaging chat is a stored job, whatever
+	// wait says: nothing in this process waits for it, and its limit is the
+	// job store's.
+	asJob := agent.ID != "" && s.handsOver(ctx, parent)
+	if !asJob {
+		if err := s.registerChild(ctx, a.Principal, a.ChatID, &child{id: childID, title: title, background: !wait}); err != nil {
+			return "", err
+		}
 	}
 	now := parent.Updated
 	// The restriction is copied from the stored record: the collections that
@@ -518,6 +528,9 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 	if err := s.d.Store.CreateChat(ctx, rec); err != nil {
 		s.forgetChild(parentKey, childID)
 		return "", err
+	}
+	if asJob {
+		return s.handOver(ctx, parent, rec, agent, task)
 	}
 	s.bus.Publish(parentKey, session.Event{Kind: session.KindSubAgentStarted, IDs: []string{childID}, Text: title})
 	childKey := key(a.Principal, childID)
@@ -919,7 +932,8 @@ func (s *Service) reportBack(a workspace.Actor, childID, title string, done <-ch
 
 // stopChildren stops every running sub-agent of a conversation, wherever its
 // turn runs: the store knows the children, and Stop reaches a turn on another
-// frontend over the bus.
+// frontend over the bus. The worker of a handover job is left alone: the job
+// ends only when it is stopped itself or its parent chat is deleted.
 func (s *Service) stopChildren(p, conv string) {
 	go func() {
 		ctx := context.Background()
@@ -929,6 +943,9 @@ func (s *Service) stopChildren(p, conv string) {
 			return
 		}
 		for _, k := range kids {
+			if s.handedOver(ctx, k) {
+				continue
+			}
 			if err := s.Stop(ctx, p, k.ID); err != nil {
 				s.log.Warn("studio: could not stop a sub-agent", "chat", k.ID, "error", err)
 			}

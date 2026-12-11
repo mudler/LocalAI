@@ -1,0 +1,224 @@
+package studio
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"sync"
+	"time"
+
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/handover"
+	"github.com/mudler/LocalAI/core/services/studio/session"
+)
+
+// DefaultHandoverTick is the time between two passes over the handover jobs.
+const DefaultHandoverTick = 2 * time.Second
+
+// Why a handover job was stopped, as the job keeps it.
+const (
+	handoverStoppedByUser       = "user"
+	handoverStoppedParentDelete = "parent_deleted"
+)
+
+// HandoverOptions configures the handover host.
+type HandoverOptions struct {
+	// Store holds the jobs. Required.
+	Store handover.Store
+	// Bindings are the connector bindings, which say who the owner is and
+	// where a conversation is. Required, on every process, chat workers too.
+	Bindings connectors.Store
+	// Clock gives the time; nil means time.Now. A test sets a fake one.
+	Clock func() time.Time
+	// Tick is the time between two passes; zero means DefaultHandoverTick.
+	Tick time.Duration
+	// Lead says whether this frontend drives the jobs now. With a database,
+	// one frontend leads at a time (the host gives it an advisory lock). Nil:
+	// always.
+	Lead func(ctx context.Context) bool
+	// Logger; nil means slog.Default. It never gets the text of a task.
+	Logger *slog.Logger
+}
+
+// Handovers keeps the handover jobs of the chats: work that an agent hands to
+// another saved agent, which does it in a chat of its own.
+//
+// State mode: single-runner. The jobs are in the shared store. A tool, on any
+// process, only writes a job; the frontend that leads drives them.
+type Handovers struct {
+	svc *Service
+	o   HandoverOptions
+	log *slog.Logger
+
+	wake chan struct{}
+	done chan struct{}
+	once sync.Once
+}
+
+// NewHandovers returns the handover host of a service. It does nothing until
+// Run or Pass is called.
+func NewHandovers(svc *Service, o HandoverOptions) (*Handovers, error) {
+	if svc == nil || o.Store == nil || o.Bindings == nil {
+		return nil, errors.New("studio: the handover host needs a service, a store and the bindings")
+	}
+	if o.Clock == nil {
+		o.Clock = time.Now
+	}
+	if o.Tick <= 0 {
+		o.Tick = DefaultHandoverTick
+	}
+	if o.Logger == nil {
+		o.Logger = slog.Default()
+	}
+	return &Handovers{svc: svc, o: o, log: o.Logger, wake: make(chan struct{}, 1), done: make(chan struct{})}, nil
+}
+
+// SetHandovers gives the service its handover host. Without one a messaging
+// chat cannot start a saved agent.
+func (s *Service) SetHandovers(h *Handovers) { s.handovers = h }
+
+// Notify asks Run for a pass at once. It never blocks.
+func (h *Handovers) Notify() {
+	select {
+	case h.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Run makes a pass at each tick and at each Notify while this frontend leads,
+// until ctx ends or Close is called.
+func (h *Handovers) Run(ctx context.Context) {
+	tick := time.NewTicker(h.o.Tick)
+	defer tick.Stop()
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		if h.o.Lead == nil || h.o.Lead(ctx) {
+			if err := h.Pass(ctx); err != nil && ctx.Err() == nil {
+				h.log.Warn("studio: handover pass failed", "error", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-h.done:
+			return
+		case <-tick.C:
+		case <-h.wake:
+		}
+	}
+}
+
+// Pass does one round over the stored jobs. No state of a job changes on its
+// own yet: a job changes when it is made or stopped.
+func (h *Handovers) Pass(context.Context) error { return nil }
+
+// Close ends Run.
+func (h *Handovers) Close() { h.once.Do(func() { close(h.done) }) }
+
+// jobOfWorker returns the job that the chat rec works on, if it has one.
+func (h *Handovers) jobOfWorker(ctx context.Context, rec session.ChatRecord) (handover.Job, bool) {
+	j, err := h.o.Store.ByWorker(ctx, rec.Principal, rec.ID)
+	if err != nil {
+		if !errors.Is(err, handover.ErrNotFound) {
+			h.log.Warn("studio: could not read the handover job of a chat", "chat", rec.ID, "error", err)
+		}
+		return handover.Job{}, false
+	}
+	return j, true
+}
+
+// handedOver reports whether the sub-agent chat rec works on a job that is not
+// over. The server drives it, so what ends its parent's turn does not end it.
+func (s *Service) handedOver(ctx context.Context, rec session.ChatRecord) bool {
+	if s.handovers == nil {
+		return false
+	}
+	j, ok := s.handovers.jobOfWorker(ctx, rec)
+	return ok && !j.State.Final()
+}
+
+// jobsOf returns the jobs that the chat started, by worker chat.
+func (s *Service) jobsOf(ctx context.Context, p, conv string) (map[string]handover.Job, error) {
+	if s.handovers == nil {
+		return nil, nil
+	}
+	list, err := s.handovers.o.Store.ListParent(ctx, p, conv)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]handover.Job{}
+	for _, j := range list {
+		out[j.WorkerChat] = j
+	}
+	return out, nil
+}
+
+// openJobs is jobsOf without the jobs that are over.
+func (s *Service) openJobs(ctx context.Context, p, conv string) (map[string]handover.Job, error) {
+	out, err := s.jobsOf(ctx, p, conv)
+	maps.DeleteFunc(out, func(_ string, j handover.Job) bool { return j.State.Final() })
+	return out, err
+}
+
+var errHandoverOver = errors.New("studio: the handover job is over")
+
+// StopWorker stops the job of a worker chat and the turn of that chat. A job
+// that is over keeps how it ended. A chat without a job is handover.ErrNotFound.
+func (h *Handovers) StopWorker(ctx context.Context, owner, workerChat, reason string) error {
+	p := principal(owner)
+	j, err := h.o.Store.ByWorker(ctx, p, workerChat)
+	if err != nil {
+		return err
+	}
+	// The job ends first, so that nothing starts its worker again.
+	_, err = h.o.Store.Update(ctx, j.ID, func(cur *handover.Job) error {
+		if cur.State.Final() {
+			return errHandoverOver
+		}
+		now := h.o.Clock().UTC()
+		cur.State, cur.Reason, cur.Updated, cur.Ended = handover.StateStopped, reason, now, now
+		return nil
+	})
+	if err != nil && !errors.Is(err, errHandoverOver) {
+		return err
+	}
+	h.Notify()
+	if err := h.svc.Stop(ctx, p, workerChat); err != nil && !errors.Is(err, session.ErrNotFound) {
+		return fmt.Errorf("studio: stop the worker of a handover job: %w", err)
+	}
+	return nil
+}
+
+// stopParent stops the jobs of a chat that is being deleted: their workers act
+// with the files and the connections of that chat.
+func (h *Handovers) stopParent(ctx context.Context, p, conv string) {
+	jobs, err := h.svc.openJobs(ctx, p, conv)
+	if err != nil {
+		h.log.Warn("studio: could not list the handover jobs to stop", "chat", conv, "error", err)
+		return
+	}
+	for worker := range jobs {
+		if err := h.StopWorker(ctx, p, worker, handoverStoppedParentDelete); err != nil {
+			h.log.Warn("studio: could not stop a handover job", "chat", worker, "error", err)
+		}
+	}
+}
+
+// codes are the codes of the unfinished jobs of a binding.
+func (h *Handovers) codes(ctx context.Context, owner, binding string) map[string]bool {
+	list, err := h.o.Store.Working(ctx)
+	if err != nil {
+		h.log.Warn("studio: could not read the codes of the handover jobs", "binding", binding, "error", err)
+	}
+	out := map[string]bool{}
+	for _, j := range list {
+		if j.Owner == owner && j.Route.Binding == binding && !j.State.Final() {
+			out[j.Code] = true
+		}
+	}
+	return out
+}

@@ -69,11 +69,16 @@ func (s *Service) SubAgentMessages(ctx context.Context, user, parent, child stri
 }
 
 // StopSubAgent ends the running turn of a sub-agent run. The parent goes on;
-// the stopped run reaches it as a failed sub-agent.
+// the stopped run reaches it as a failed sub-agent. The worker of a handover
+// job stops the job, also when no turn of it runs.
 func (s *Service) StopSubAgent(ctx context.Context, user, parent, child string) error {
 	p := principal(user)
-	if _, err := s.subAgent(ctx, p, parent, child); err != nil {
+	rec, err := s.subAgent(ctx, p, parent, child)
+	if err != nil {
 		return err
+	}
+	if s.handedOver(ctx, rec) {
+		return s.handovers.StopWorker(ctx, p, child, handoverStoppedByUser)
 	}
 	return s.Stop(ctx, p, child)
 }

@@ -78,6 +78,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/convert"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/files"
+	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/hostexec"
 	"github.com/mudler/LocalAI/core/services/studio/jobs"
 	"github.com/mudler/LocalAI/core/services/studio/loops"
@@ -287,6 +288,9 @@ type Application struct {
 	studioLoopStore       loops.Store
 	studioLoops           *studio.Loops
 	studioLoopsStop       context.CancelFunc
+	studioHandoverStore   handover.Store
+	studioHandovers       *studio.Handovers
+	studioHandoversStop   context.CancelFunc // nil on a process that does not drive the jobs
 	studioConnStore       connectors.Store
 	studioMCPStore        mcpconns.Store
 	studioProjectStore    projects.Store
@@ -996,6 +1000,12 @@ func (a *Application) Shutdown() error {
 		}
 		if a.studioLoops != nil {
 			a.studioLoops.Close()
+		}
+		if a.studioHandoversStop != nil {
+			a.studioHandoversStop()
+		}
+		if a.studioHandovers != nil {
+			a.studioHandovers.Close()
 		}
 		if a.notifyPusher != nil {
 			a.notifyPusher.Close()

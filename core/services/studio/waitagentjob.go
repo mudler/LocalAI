@@ -78,6 +78,11 @@ func (h *Loops) armAgent(ctx context.Context, a workspace.Actor, w *loops.Watch,
 	if !ok {
 		return false, nil
 	}
+	if h.svc.handedOver(ctx, rec) {
+		// A job with no turn would read as finished, and its wake-up would not
+		// reach the conversation.
+		return true, fmt.Errorf("sub-agent %s is handed-over work: the server runs it and writes the result in this conversation. Do not wait for it", w.Job)
+	}
 	switch w.Mode {
 	case "":
 		w.Mode = loops.UntilExit

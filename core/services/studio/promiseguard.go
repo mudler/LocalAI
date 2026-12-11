@@ -44,8 +44,8 @@ func (r *run) noteFinalText(ev session.Event) {
 }
 
 // guardArmed says whether something in the chat will run later or is running
-// now: an active, pending or running loop or wait, a sub-agent that runs, or
-// a message that waits for the next turn. A read that fails counts as armed,
+// now: an active, pending or running loop or wait, a sub-agent that runs, an
+// unfinished handover job, or a message that waits for the next turn. A read that fails counts as armed,
 // because a wrong note is worse than a missed one.
 func (s *Service) guardArmed(ctx context.Context, rec session.ChatRecord) bool {
 	if h := s.loops; h != nil {
@@ -61,6 +61,11 @@ func (s *Service) guardArmed(ctx context.Context, rec session.ChatRecord) bool {
 	}
 	kids, err := s.runningChildren(ctx, rec.Principal, rec.ID)
 	if err != nil || len(kids) > 0 {
+		return true
+	}
+	// A handover job keeps the promise of a result, also between its turns.
+	jobs, err := s.openJobs(ctx, rec.Principal, rec.ID)
+	if err != nil || len(jobs) > 0 {
 		return true
 	}
 	pend, err := s.d.Store.Pending(ctx, rec.Principal, rec.ID)

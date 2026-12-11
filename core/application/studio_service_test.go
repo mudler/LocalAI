@@ -176,6 +176,9 @@ var _ = Describe("studio service at startup", func() {
 			Expect(worker.StudioTriggers()).To(BeNil())
 			Expect(worker.StudioJobs()).To(BeNil())
 			Expect(worker.StudioConnectors()).To(BeNil())
+			Expect(front.studioHandoversStop).NotTo(BeNil())
+			Expect(worker.studioHandovers).NotTo(BeNil(), "the turns of a chat worker write handover jobs")
+			Expect(worker.studioHandoversStop).To(BeNil())
 		})
 
 		It("serves no starts on a frontend", func() {

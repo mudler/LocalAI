@@ -1,0 +1,493 @@
+package studio_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/mudler/LocalAI/core/privacy"
+	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/builtins"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/handover"
+	"github.com/mudler/LocalAI/core/services/studio/loops"
+	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/studiotest"
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
+)
+
+type handoverRig struct {
+	*connRig
+	hs      handover.Store
+	handoff *studio.Handovers
+	binding connectors.Binding
+}
+
+// newHandoverRig is a connector rig with a handover host. The bot's agent
+// "Support" may call saved agents, "Researcher" is a second one, sender 11 is
+// marked as the owner and sender 22 is only paired.
+func newHandoverRig(sh *shared, store connectors.Store, hs handover.Store, script func(workspace.Actor, string) []studiotest.ToolStep) *handoverRig {
+	ctx := context.Background()
+	r := newConnRig(sh, store, newScriptedBot(), script, nil)
+	h, err := studio.NewHandovers(r.svc, studio.HandoverOptions{Store: hs, Bindings: store, Clock: sh.clock.Now, Tick: time.Hour})
+	Expect(err).NotTo(HaveOccurred())
+	r.svc.SetHandovers(h)
+	DeferCleanup(h.Close)
+	r.agent, err = r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Support", Model: "m",
+		Builtins: []string{builtins.GrantSavedAgents}, BuiltinsOn: []string{builtins.GroupSavedAgents}})
+	Expect(err).NotTo(HaveOccurred())
+	_, err = r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Researcher", Model: "m"})
+	Expect(err).NotTo(HaveOccurred())
+	b := r.bind(studio.ConnectorInput{Allow: []string{"11", "22"}})
+	_, err = r.conns.SetPairedMe(ctx, alice, b.ID, "11", true)
+	Expect(err).NotTo(HaveOccurred())
+	b, err = store.GetBinding(ctx, b.ID)
+	Expect(err).NotTo(HaveOccurred())
+	b.Paired = append(b.Paired, connectors.PairedSender{SenderID: "22", At: sh.clock.Now()})
+	Expect(store.PutBinding(ctx, b)).To(Succeed())
+	return &handoverRig{connRig: r, hs: hs, handoff: h, binding: b}
+}
+
+// connectorChat makes a chat of the binding with a place, with no turn.
+func (r *handoverRig) connectorChat(place bool) string {
+	ctx := context.Background()
+	rec, err := r.svc.CreateAs(ctx, alice, studio.CreateInput{Model: "m", AgentID: r.agent.ID}, studio.Origin{Kind: session.OriginConnector, ID: r.binding.ID})
+	Expect(err).NotTo(HaveOccurred())
+	if place {
+		Expect(r.store.SetChat(ctx, r.binding.ID, "place:"+rec.ID, "11\x1f")).To(Succeed())
+	}
+	return rec.ID
+}
+
+// message sends a bot message of sender from and returns the chat it made,
+// after its turn ended.
+func (r *handoverRig) message(from int64, text string) string {
+	r.bot.say(1, from, "Ada", "ada", text)
+	chat := r.chatOfBot()
+	idle(r.svc, alice, chat)
+	return chat
+}
+
+func (r *handoverRig) chatOfBot() string {
+	var id string
+	waitFor("the chat of the sender", func() bool {
+		chats, err := r.svc.List(context.Background(), alice, 10)
+		Expect(err).NotTo(HaveOccurred())
+		for _, c := range chats {
+			if c.Origin == session.OriginConnector {
+				id = c.ID
+			}
+		}
+		return id != ""
+	})
+	return id
+}
+
+func (r *handoverRig) jobs(parent string) []handover.Job {
+	list, err := r.hs.ListParent(context.Background(), alice, parent)
+	Expect(err).NotTo(HaveOccurred())
+	return list
+}
+
+func (r *handoverRig) kids(parent string) []session.ChatRecord {
+	list, err := r.sh.chats.ListChildren(context.Background(), alice, parent)
+	Expect(err).NotTo(HaveOccurred())
+	return list
+}
+
+func (r *handoverRig) spawned(parent string) []studiotest.ToolResult {
+	var out []studiotest.ToolResult
+	for _, res := range r.h.ResultsFor("spawn_agent") {
+		if res.Chat == parent {
+			out = append(out, res)
+		}
+	}
+	return out
+}
+
+// takenOnce refuses the first code, as when another job has it.
+type takenOnce struct {
+	handover.Store
+	codes []string
+}
+
+func (s *takenOnce) Add(ctx context.Context, j handover.Job, limit int) error {
+	s.codes = append(s.codes, j.Code)
+	if len(s.codes) == 1 {
+		return handover.ErrCodeTaken
+	}
+	return s.Store.Add(ctx, j, limit)
+}
+
+var _ = Describe("handover jobs", func() {
+	const hand = `{"agent":"Researcher","task":"t","wait":true}`
+	ctx := context.Background()
+
+	var (
+		sh    *shared
+		st    connectors.Store
+		hs    handover.Store
+		steps map[string][]studiotest.ToolStep
+	)
+	script := func(_ workspace.Actor, text string) []studiotest.ToolStep {
+		for suffix, s := range steps {
+			// A note for the model may come in front of the message.
+			if strings.HasSuffix(text, suffix) {
+				return s
+			}
+		}
+		return []studiotest.ToolStep{{Say: "ok"}}
+	}
+	spawnStep := func(args string) studiotest.ToolStep {
+		return studiotest.ToolStep{Tool: "spawn_agent", Args: args}
+	}
+	rig := func() *handoverRig { return newHandoverRig(sh, st, hs, script) }
+
+	BeforeEach(func() {
+		sh, st = newShared(), connStore()
+		var err error
+		hs, err = handover.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		steps = map[string][]studiotest.ToolStep{"go": {spawnStep(hand), {Say: "handed"}}}
+	})
+
+	It("stores a job for the owner's account and returns at once", func() {
+		r := rig()
+		parent := r.message(11, "go")
+		jobs := r.jobs(parent)
+		Expect(jobs).To(HaveLen(1), "spawn: %+v", r.spawned(parent))
+		j := jobs[0]
+		res := r.spawned(parent)
+		Expect(res).To(HaveLen(1))
+		Expect(res[0].Err).NotTo(HaveOccurred())
+		Expect(res[0].Out).To(Equal(fmt.Sprintf("Handed over to Researcher as #%s. The server runs it and writes the result in this conversation. Do not wait for it and do not check on it; tell the person in one sentence.", j.Code)))
+		Expect(j.Code).To(MatchRegexp(`^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{4}$`))
+		Expect(j.Route).To(Equal(handover.Route{Binding: r.binding.ID, Chat: "11"}))
+		Expect(j.State).To(Equal(handover.StateRunning))
+		Expect(j.Task).To(Equal("t"))
+		Expect(j.Input).To(Equal("t"))
+		Expect(j.BotAgentID).To(Equal(r.agent.ID))
+		Expect(j.AgentName).To(Equal("Researcher"))
+		Expect(j.Sender).To(Equal(handover.Sender{ID: "11", Username: "ada", Direct: true}))
+		var grant map[string]any
+		Expect(json.Unmarshal(j.Grant, &grant)).To(Succeed())
+		Expect(grant).To(HaveKeyWithValue("binding", r.binding.ID))
+
+		kids := r.kids(parent)
+		Expect(kids).To(HaveLen(1))
+		Expect(j.WorkerChat).To(Equal(kids[0].ID))
+		Expect(turn(r.svc, alice, j.WorkerChat).Last).To(BeEmpty())
+		Expect(r.h.Sent(j.WorkerChat)).To(BeEmpty())
+		Expect(r.h.ToolSchema(parent, "spawn_agent")).To(ContainSubstring(`"agent"`))
+	})
+
+	It("takes another code when the store has it", func() {
+		wrapped := &takenOnce{Store: hs}
+		hs = wrapped
+		r := rig()
+		parent := r.message(11, "go")
+		jobs := r.jobs(parent)
+		Expect(jobs).To(HaveLen(1))
+		Expect(wrapped.codes).To(HaveLen(2))
+		Expect(jobs[0].Code).To(Equal(wrapped.codes[1]))
+		Expect(r.svc.JobCodesForTest(ctx, alice, r.binding.ID)).To(HaveKey(jobs[0].Code))
+		Expect(r.svc.JobCodesForTest(ctx, alice, "other")).To(BeEmpty())
+	})
+
+	It("offers no saved agent to a paired account that is not the owner's", func() {
+		r := rig()
+		parent := r.message(22, "go")
+		Expect(r.h.ToolSchema(parent, "spawn_agent")).NotTo(ContainSubstring(`"agent"`))
+		res := r.spawned(parent)
+		Expect(res).To(HaveLen(1))
+		Expect(res[0].Err).To(MatchError(studio.ErrHandoverNotYours))
+		Expect(r.kids(parent)).To(BeEmpty())
+		Expect(r.jobs(parent)).To(BeEmpty())
+	})
+
+	DescribeTable("offers no saved agent when the senders of the turn are not all the owner",
+		func(hold func(r *handoverRig, chat string)) {
+			r := rig()
+			parent := r.connectorChat(true)
+			hold(r, parent)
+			Expect(r.svc.WakeForTest(ctx, alice, parent, "go")).To(Succeed())
+			idle(r.svc, alice, parent)
+			Expect(r.h.ToolSchema(parent, "spawn_agent")).NotTo(ContainSubstring(`"agent"`))
+			res := r.spawned(parent)
+			Expect(res).To(HaveLen(1))
+			Expect(res[0].Err).To(MatchError(studio.ErrHandoverNotYours))
+			Expect(r.kids(parent)).To(BeEmpty())
+			Expect(r.jobs(parent)).To(BeEmpty())
+		},
+		Entry("no turn grant", func(*handoverRig, string) {}),
+		Entry("a second sender joined the owner's turn", func(r *handoverRig, chat string) {
+			r.svc.HoldSenderForTest(chat, r.binding, "11", false, sh.clock.Now())
+			r.svc.JoinSenderForTest(chat, r.binding, "22", sh.clock.Now())
+		}),
+		Entry("the owner joined another sender's turn", func(r *handoverRig, chat string) {
+			r.svc.HoldSenderForTest(chat, r.binding, "22", false, sh.clock.Now())
+			r.svc.JoinSenderForTest(chat, r.binding, "11", sh.clock.Now())
+		}),
+		Entry("a grant of another connection", func(r *handoverRig, chat string) {
+			other := r.binding
+			other.ID = "other"
+			r.svc.HoldSenderForTest(chat, other, "11", false, sh.clock.Now())
+		}),
+	)
+
+	It("refuses a chat with no place to answer in and leaves no worker chat", func() {
+		r := rig()
+		parent := r.connectorChat(false)
+		r.svc.HoldSenderForTest(parent, r.binding, "11", false, sh.clock.Now())
+		Expect(r.svc.WakeForTest(ctx, alice, parent, "go")).To(Succeed())
+		idle(r.svc, alice, parent)
+		res := r.spawned(parent)
+		Expect(res).To(HaveLen(1))
+		Expect(res[0].Err).To(HaveOccurred())
+		Expect(r.kids(parent)).To(BeEmpty())
+		Expect(r.jobs(parent)).To(BeEmpty())
+	})
+
+	It("refuses a fifth unfinished job and leaves no worker chat", func() {
+		var five []studiotest.ToolStep
+		for i := range 5 {
+			five = append(five, spawnStep(fmt.Sprintf(`{"agent":"Researcher","task":"task %d"}`, i)))
+		}
+		steps["go"] = append(five, studiotest.ToolStep{Say: "handed"})
+		r := rig()
+		parent := r.message(11, "go")
+		res := r.spawned(parent)
+		Expect(res).To(HaveLen(5))
+		for _, ok := range res[:4] {
+			Expect(ok.Err).NotTo(HaveOccurred())
+		}
+		Expect(res[4].Err).To(MatchError(studio.ErrSubAgentLimit))
+		Expect(r.jobs(parent)).To(HaveLen(4))
+		Expect(r.kids(parent)).To(HaveLen(4))
+	})
+
+	DescribeTable("lets the job go on when the parent turn does not finish",
+		func(fail bool) {
+			gate, work := make(chan struct{}), make(chan struct{})
+			DeferCleanup(func() { close(work) })
+			end := studiotest.ToolStep{Say: "handed"}
+			if fail {
+				end = studiotest.ToolStep{Err: errors.New("boom")}
+			}
+			steps["go"] = []studiotest.ToolStep{spawnStep(hand), spawnStep(`{"task":"plain","wait":false}`), {Block: gate}, end}
+			steps["plain"] = []studiotest.ToolStep{{Block: work}}
+			steps["work"] = []studiotest.ToolStep{{Block: work}}
+			r := rig()
+			r.bot.say(1, 11, "Ada", "ada", "go")
+			parent := r.chatOfBot()
+			waitFor("both sub-agents", func() bool { return len(r.spawned(parent)) == 2 })
+			j := r.jobs(parent)[0]
+			var plain string
+			for _, k := range r.kids(parent) {
+				if k.ID != j.WorkerChat {
+					plain = k.ID
+				}
+			}
+			Expect(r.svc.WakeForTest(ctx, alice, j.WorkerChat, "work")).To(Succeed())
+			waitFor("the sub-agents to run", func() bool {
+				return turn(r.svc, alice, j.WorkerChat).Running && turn(r.svc, alice, plain).Running
+			})
+			if fail {
+				close(gate)
+			} else {
+				Expect(r.svc.Stop(ctx, alice, parent)).To(Succeed())
+			}
+			// The plain sub-agent stops, which shows that the sweep ran.
+			waitFor("the plain sub-agent to stop", func() bool { return !turn(r.svc, alice, plain).Running })
+			Consistently(func() bool { return turn(r.svc, alice, j.WorkerChat).Running }, 300*time.Millisecond).Should(BeTrue())
+			Expect(r.jobs(parent)[0].State).To(Equal(handover.StateRunning))
+		},
+		Entry("it fails", true),
+		Entry("it is stopped", false),
+	)
+
+	It("stops the jobs of a chat that is deleted", func() {
+		r := rig()
+		parent := r.message(11, "go")
+		j := r.jobs(parent)[0]
+		Expect(r.svc.Delete(ctx, alice, parent)).To(Succeed())
+		got, err := hs.Get(ctx, j.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.State).To(Equal(handover.StateStopped))
+		Expect(got.Reason).To(Equal("parent_deleted"))
+		Expect(got.Ended).NotTo(BeZero())
+	})
+
+	It("stops a job that has no turn when the owner stops its sub-agent", func() {
+		r := rig()
+		parent := r.message(11, "go")
+		j := r.jobs(parent)[0]
+		Expect(r.svc.StopSubAgent(ctx, alice, parent, j.WorkerChat)).To(Succeed())
+		got := r.jobs(parent)[0]
+		Expect(got.State).To(Equal(handover.StateStopped))
+		Expect(got.Reason).To(Equal("user"))
+		// A second stop changes nothing.
+		Expect(r.svc.StopSubAgent(ctx, alice, parent, j.WorkerChat)).To(Succeed())
+		Expect(r.jobs(parent)[0]).To(Equal(got))
+	})
+
+	It("reports a job at once in wait_agents", func() {
+		work := make(chan struct{})
+		DeferCleanup(func() { close(work) })
+		steps["work"] = []studiotest.ToolStep{{Block: work}}
+		gate := make(chan struct{})
+		steps["go"] = []studiotest.ToolStep{spawnStep(hand), {Block: gate}, {Tool: "wait_agents", Args: `{"timeout":"10m"}`}, {Say: "handed"}}
+		r := rig()
+		r.bot.say(1, 11, "Ada", "ada", "go")
+		parent := r.chatOfBot()
+		waitFor("the job", func() bool { return len(r.jobs(parent)) == 1 })
+		j := r.jobs(parent)[0]
+		Expect(r.svc.WakeForTest(ctx, alice, j.WorkerChat, "work")).To(Succeed())
+		waitFor("the worker to run", func() bool { return turn(r.svc, alice, j.WorkerChat).Running })
+		close(gate)
+		idle(r.svc, alice, parent)
+		res := r.h.ResultsFor("wait_agents")
+		Expect(res).To(HaveLen(1))
+		Expect(res[0].Err).NotTo(HaveOccurred())
+		Expect(res[0].Out).To(ContainSubstring("#" + j.Code))
+		Expect(res[0].Out).To(ContainSubstring("running"))
+		Expect(res[0].Out).To(ContainSubstring("Do not wait"))
+		Expect(res[0].Out).NotTo(ContainSubstring("are done"))
+	})
+
+	It("reports the state of a job that is over in wait_agents", func() {
+		gate := make(chan struct{})
+		steps["go"] = []studiotest.ToolStep{spawnStep(hand), {Block: gate}, {Tool: "wait_agents", Args: `{}`}, {Say: "handed"}}
+		r := rig()
+		r.bot.say(1, 11, "Ada", "ada", "go")
+		parent := r.chatOfBot()
+		waitFor("the job", func() bool { return len(r.jobs(parent)) == 1 })
+		j := r.jobs(parent)[0]
+		Expect(r.svc.StopSubAgent(ctx, alice, parent, j.WorkerChat)).To(Succeed())
+		close(gate)
+		idle(r.svc, alice, parent)
+		res := r.h.ResultsFor("wait_agents")
+		Expect(res).To(HaveLen(1))
+		Expect(res[0].Out).To(ContainSubstring("handed over as #" + j.Code + ", stopped"))
+		Expect(res[0].Out).NotTo(ContainSubstring("Do not wait"))
+	})
+
+	It("refuses wait_for on a job", func() {
+		r := rig()
+		ls, err := loops.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		host, err := studio.NewLoops(r.svc, studio.LoopOptions{Store: ls, Clock: sh.clock.Now, Tick: time.Hour})
+		Expect(err).NotTo(HaveOccurred())
+		r.svc.SetLoops(host)
+		DeferCleanup(host.Close)
+		parent := r.message(11, "go")
+		j := r.jobs(parent)[0]
+		r.svc.HoldSenderForTest(parent, r.binding, "11", false, sh.clock.Now())
+		_, err = host.StartWaitForTest(ctx, alice, parent, `{"job":"`+j.WorkerChat+`","then":"report"}`)
+		Expect(err).To(MatchError(ContainSubstring("writes the result")))
+	})
+
+	It("does not take the promise of a result as an empty one", func() {
+		steps["go"] = []studiotest.ToolStep{spawnStep(hand), {Say: "I will send you the result when it is ready."}}
+		r := rig()
+		parent := r.message(11, "go")
+		Consistently(func() []string { return r.h.Sent(parent) }, 500*time.Millisecond).Should(HaveLen(1))
+	})
+
+	It("makes no job from a web chat", func() {
+		steps["go"] = []studiotest.ToolStep{spawnStep(`{"agent":"Researcher","task":"t","wait":false}`), {Say: "handed"}}
+		r := rig()
+		rec, err := r.svc.Create(ctx, alice, studio.CreateInput{Model: "m", AgentID: r.agent.ID})
+		Expect(err).NotTo(HaveOccurred())
+		sent(r.svc, alice, rec.ID, "go")
+		waitFor("the sub-agent to run", func() bool {
+			kids := r.kids(rec.ID)
+			return len(kids) == 1 && len(r.h.Sent(kids[0].ID)) == 1
+		})
+		Expect(r.jobs(rec.ID)).To(BeEmpty())
+		Expect(r.h.ToolSchema(rec.ID, "spawn_agent")).To(ContainSubstring(`"agent"`))
+	})
+
+	It("keeps an incognito chat out of the job store", func() {
+		r := rig()
+		rec := session.ChatRecord{ID: "c1", Principal: alice, Origin: session.OriginConnector, OriginID: r.binding.ID}
+		Expect(r.svc.HandsOverForTest(ctx, rec)).To(BeTrue())
+		for _, level := range []privacy.Level{privacy.MemoryOff, privacy.ZeroRetention} {
+			Expect(r.svc.HandsOverForTest(privacy.WithLevel(ctx, level), rec)).To(BeFalse())
+		}
+	})
+
+	It("limits the tools of a worker by the grant of its own chat", func() {
+		const write = "addon__office__write-doc"
+		sh.addons.tools[alice] = append(sh.addons.tools[alice], studio.AddonTool{
+			Name: write, AddonID: "office", Tool: "write-doc", Description: "writes",
+			Schema: json.RawMessage(`{"type":"object"}`), Permission: "tools.write",
+		})
+		steps["work"] = []studiotest.ToolStep{{Say: "worked"}}
+		r := rig()
+		list, err := sh.agents.List(ctx, alice)
+		Expect(err).NotTo(HaveOccurred())
+		i := slices.IndexFunc(list, func(a agents.Agent) bool { return a.Name == "Researcher" })
+		Expect(i).To(BeNumerically(">=", 0))
+		ag := list[i]
+		ag.Addons = []string{"office"}
+		_, err = r.svc.SaveAgent(ctx, alice, ag)
+		Expect(err).NotTo(HaveOccurred())
+		parent := r.message(11, "go")
+		worker := r.jobs(parent)[0].WorkerChat
+		wake := func() []string {
+			Expect(r.svc.WakeForTest(ctx, alice, worker, "work")).To(Succeed())
+			idle(r.svc, alice, worker)
+			return r.h.ToolNames(worker)
+		}
+		Expect(wake()).NotTo(ContainElement(write))
+		none := r.binding
+		none.Caps = nil
+		r.svc.HoldSenderForTest(worker, none, "11", false, sh.clock.Now())
+		Expect(wake()).NotTo(ContainElement(write))
+		r.svc.HoldSenderForTest(worker, r.binding, "11", false, sh.clock.Now())
+		Expect(wake()).To(ContainElement(write))
+	})
+
+	It("refuses a command that needs consent in a worker and asks nobody", func() {
+		fx := &fakeHostExec{}
+		sh.deps = func(d *studio.Deps) {
+			d.HostExec = fx
+			d.HostExecMode = func() string { return "ask" }
+			d.IsAdmin = func(context.Context, string) bool { return true }
+		}
+		steps["work"] = []studiotest.ToolStep{{Tool: "bash", Args: `{"command":"ls"}`}, {Say: "worked"}}
+		r := rig()
+		parent := r.message(11, "go")
+		worker := r.jobs(parent)[0].WorkerChat
+		r.svc.HoldSenderForTest(worker, r.binding, "11", false, sh.clock.Now())
+		Expect(r.svc.WakeForTest(ctx, alice, worker, "work")).To(Succeed())
+		idle(r.svc, alice, worker)
+		Expect(r.h.ToolNames(worker)).NotTo(ContainElement("bash"))
+		Expect(r.svc.BuiltinRefusalForTest(ctx, alice, worker, "bash")).To(ContainSubstring("nobody watches this chat"))
+		Expect(fx.commands()).To(BeEmpty())
+		rec, err := sh.chats.GetChat(ctx, alice, worker)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.HostConsent).To(BeNil())
+	})
+
+	It("ends Run when it is closed", func() {
+		r := rig()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			r.handoff.Run(context.Background())
+		}()
+		r.handoff.Notify()
+		r.handoff.Close()
+		Eventually(done).Should(BeClosed())
+	})
+})

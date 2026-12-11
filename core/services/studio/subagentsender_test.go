@@ -108,92 +108,113 @@ var _ = Describe("the sender's limits in a sub-agent of a connector chat", func(
 	}
 	loopTools := []string{"start_loop", "wait_for"}
 
-	for _, kind := range []struct{ name, args string }{{"a saved agent", saved}, {"a plain sub-agent", plain}} {
-		Describe("started as "+kind.name, func() {
-			It("holds back what the sender does not hold", func() {
-				r := rig()
-				parent := connectorChat(r)
-				r.svc.HoldSenderForTest(parent, none, "STRANGER", false, now)
-				child := run(r, parent, kind.args)
-				Expect(r.h.ToolNames(parent)).NotTo(ContainElement(write))
-				Expect(r.h.ToolNames(child)).NotTo(ContainElement(write))
-				for _, n := range loopTools {
-					Expect(r.h.ToolNames(child)).NotTo(ContainElement(n))
-				}
-				Expect(writes()).To(BeZero())
-			})
+	// A saved agent started from a messaging chat is a handover job, which
+	// only the owner's own accounts may start (handover_test.go has what a
+	// job's worker holds).
+	DescribeTable("starts no saved agent for a sender who is not marked as the owner",
+		func(b connectors.Binding, sender string) {
+			r := rig()
+			parent := connectorChat(r)
+			r.svc.HoldSenderForTest(parent, b, sender, false, now)
+			spawn = saved
+			sent(r.svc, alice, parent, "go")
+			idle(r.svc, alice, parent)
+			res := r.h.ResultsFor("spawn_agent")
+			Expect(res).To(HaveLen(1))
+			Expect(res[0].Err).To(MatchError(studio.ErrHandoverNotYours))
+			Expect(sh.chats.ListChildren(ctx, alice, parent)).To(BeEmpty())
+			Expect(writes()).To(BeZero())
+		},
+		Entry("a stranger", none, "STRANGER"),
+		Entry("a paired sender with every permission", full, "PAIRED"),
+	)
 
-			It("gives what the sender does hold", func() {
-				r := rig()
-				parent := connectorChat(r)
-				r.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
-				child := run(r, parent, kind.args)
-				Expect(r.h.ToolNames(child)).To(ContainElements(append([]string{write}, loopTools...)))
-				Expect(writes()).To(Equal(1))
-			})
-
-			It("holds nothing once the sender's turn is over", func() {
-				r := rig()
-				parent := connectorChat(r)
-				r.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
-				child := run(r, parent, kind.args)
-				r.svc.ReleaseSenderForTest(parent)
-				names := again(r, child)
-				for _, n := range loopTools {
-					Expect(names).NotTo(ContainElement(n))
-				}
-				Expect(writes()).To(Equal(1), "only the turn of the sender wrote")
-			})
-
-			It("holds nothing after a restart or on another frontend", func() {
-				r := rig()
-				parent := connectorChat(r)
-				r.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
-				child := run(r, parent, kind.args)
-
-				other := rig()
-				names := again(other, child)
-				for _, n := range loopTools {
-					Expect(names).NotTo(ContainElement(n))
-				}
-				Expect(writes()).To(Equal(1))
-
-				// The loop tools are the sub-agent's own: a sender of the
-				// parent chat on this process does not give them back.
-				other.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
-				names = again(other, child)
-				for _, n := range loopTools {
-					Expect(names).NotTo(ContainElement(n))
-				}
-			})
-
-			It("follows a later sender of the chat who holds less", func() {
-				r := rig()
-				parent := connectorChat(r)
-				r.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
-				child := run(r, parent, kind.args)
-				r.svc.HoldSenderForTest(parent, none, "STRANGER", false, now)
-				names := again(r, child)
-				for _, n := range loopTools {
-					Expect(names).NotTo(ContainElement(n))
-				}
-				Expect(writes()).To(Equal(1))
-			})
-
-			It("gains nothing from a later sender who holds more", func() {
-				r := rig()
-				parent := connectorChat(r)
-				r.svc.HoldSenderForTest(parent, none, "STRANGER", false, now)
-				child := run(r, parent, kind.args)
-				r.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
-				names := again(r, child)
-				for _, n := range loopTools {
-					Expect(names).NotTo(ContainElement(n))
-				}
-				Expect(writes()).To(BeZero())
-			})
+	Describe("started as a plain sub-agent", func() {
+		It("holds back what the sender does not hold", func() {
+			r := rig()
+			parent := connectorChat(r)
+			r.svc.HoldSenderForTest(parent, none, "STRANGER", false, now)
+			child := run(r, parent, plain)
+			Expect(r.h.ToolNames(parent)).NotTo(ContainElement(write))
+			Expect(r.h.ToolNames(child)).NotTo(ContainElement(write))
+			for _, n := range loopTools {
+				Expect(r.h.ToolNames(child)).NotTo(ContainElement(n))
+			}
+			Expect(writes()).To(BeZero())
 		})
 
+		It("gives what the sender does hold", func() {
+			r := rig()
+			parent := connectorChat(r)
+			r.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
+			child := run(r, parent, plain)
+			Expect(r.h.ToolNames(child)).To(ContainElements(append([]string{write}, loopTools...)))
+			Expect(writes()).To(Equal(1))
+		})
+
+		It("holds nothing once the sender's turn is over", func() {
+			r := rig()
+			parent := connectorChat(r)
+			r.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
+			child := run(r, parent, plain)
+			r.svc.ReleaseSenderForTest(parent)
+			names := again(r, child)
+			for _, n := range loopTools {
+				Expect(names).NotTo(ContainElement(n))
+			}
+			Expect(writes()).To(Equal(1), "only the turn of the sender wrote")
+		})
+
+		It("holds nothing after a restart or on another frontend", func() {
+			r := rig()
+			parent := connectorChat(r)
+			r.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
+			child := run(r, parent, plain)
+
+			other := rig()
+			names := again(other, child)
+			for _, n := range loopTools {
+				Expect(names).NotTo(ContainElement(n))
+			}
+			Expect(writes()).To(Equal(1))
+
+			// The loop tools are the sub-agent's own: a sender of the
+			// parent chat on this process does not give them back.
+			other.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
+			names = again(other, child)
+			for _, n := range loopTools {
+				Expect(names).NotTo(ContainElement(n))
+			}
+		})
+
+		It("follows a later sender of the chat who holds less", func() {
+			r := rig()
+			parent := connectorChat(r)
+			r.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
+			child := run(r, parent, plain)
+			r.svc.HoldSenderForTest(parent, none, "STRANGER", false, now)
+			names := again(r, child)
+			for _, n := range loopTools {
+				Expect(names).NotTo(ContainElement(n))
+			}
+			Expect(writes()).To(Equal(1))
+		})
+
+		It("gains nothing from a later sender who holds more", func() {
+			r := rig()
+			parent := connectorChat(r)
+			r.svc.HoldSenderForTest(parent, none, "STRANGER", false, now)
+			child := run(r, parent, plain)
+			r.svc.HoldSenderForTest(parent, full, "PAIRED", false, now)
+			names := again(r, child)
+			for _, n := range loopTools {
+				Expect(names).NotTo(ContainElement(n))
+			}
+			Expect(writes()).To(BeZero())
+		})
+	})
+
+	for _, kind := range []struct{ name, args string }{{"a saved agent", saved}, {"a plain sub-agent", plain}} {
 		It("leaves "+kind.name+" of the owner's own chat as before", func() {
 			r := rig()
 			rec, err := r.svc.Create(ctx, alice, studio.CreateInput{Model: "m", AgentID: "front"})

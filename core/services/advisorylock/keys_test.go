@@ -62,6 +62,7 @@ var _ = Describe("The advisory lock keys", func() {
 			"KeyChatsEgressPrune":    KeyChatsEgressPrune,
 			"KeyChatsFileIndex":      KeyChatsFileIndex,
 			"KeyChatsLoops":          KeyChatsLoops,
+			"KeyChatsHandover":       KeyChatsHandover,
 			"KeyOpenResponsesSweep":  KeyOpenResponsesSweep,
 			"KeyRemotesRefresh":      KeyRemotesRefresh,
 			"KeyModelUpdateCheck":    KeyModelUpdateCheck,

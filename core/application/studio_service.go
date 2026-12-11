@@ -269,6 +269,8 @@ func (a *Application) initStudioService() {
 	}
 	a.startStudioReaper(svc)
 	a.startStudioEgressPrune(svc)
+	// Before the return of a chat worker: its turns write handover jobs.
+	a.startStudioHandover(svc)
 	if a.applicationConfig.Distributed.ChatWorker {
 		// The hosts that start unattended runs keep their leader locks on the
 		// frontends; this process runs the turns they send (StartChatWorker).

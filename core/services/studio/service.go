@@ -535,6 +535,7 @@ type Service struct {
 	triggers   *Triggers      // set once by SetTriggers
 	workflows  *Workflows     // set once by SetWorkflows
 	loops      *Loops         // set once by SetLoops
+	handovers  *Handovers     // set once by SetHandovers
 	jobs       *Jobs          // set once by SetJobs
 	connectors *Connectors    // set once by SetConnectors
 	capGate    CapabilityGate // set once by SetCapabilityGate; nil denies
@@ -2238,6 +2239,9 @@ func (s *Service) Delete(ctx context.Context, user, conv string) error {
 		return err
 	}
 	s.stopChildren(p, conv)
+	if s.handovers != nil {
+		s.handovers.stopParent(ctx, p, conv)
+	}
 	// The jobs end at once, on the nodes the stubs name; the sweep of each
 	// node is the backstop for one that cannot be reached.
 	s.endChatJobs(ctx, rec)

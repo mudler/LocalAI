@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
@@ -95,6 +96,12 @@ func (s *Service) waitAgents(ctx context.Context, a workspace.Actor, raw json.Ra
 	if err != nil {
 		return "", err
 	}
+	// The server drives a handover job and reports it, so it is never waited
+	// for: only its state is given.
+	jobs, err := s.jobsOf(ctx, a.Principal, a.ChatID)
+	if err != nil {
+		return "", err
+	}
 	byID := map[string]bool{}
 	for _, r := range all {
 		byID[r.Chat.ID] = true
@@ -102,12 +109,12 @@ func (s *Service) waitAgents(ctx context.Context, a workspace.Actor, raw json.Ra
 	ids := args.IDs
 	if len(ids) == 0 {
 		for _, r := range all {
-			if r.Turn.Running {
+			if j, job := jobs[r.Chat.ID]; r.Turn.Running || (job && !j.State.Final()) {
 				ids = append(ids, r.Chat.ID)
 			}
 		}
 		if len(ids) == 0 {
-			return "No sub-agent runs now.\n" + agentLines(all, nil), nil
+			return "No sub-agent runs now.\n" + agentLines(all, nil, jobs), nil
 		}
 	}
 	var unknown []string
@@ -117,7 +124,7 @@ func (s *Service) waitAgents(ctx context.Context, a workspace.Actor, raw json.Ra
 		}
 	}
 	if len(unknown) > 0 {
-		return "", fmt.Errorf("unknown sub-agent id: %s. Your sub-agents:\n%s", strings.Join(unknown, ", "), agentLines(all, nil))
+		return "", fmt.Errorf("unknown sub-agent id: %s. Your sub-agents:\n%s", strings.Join(unknown, ", "), agentLines(all, nil, jobs))
 	}
 
 	deadline := time.NewTimer(timeout)
@@ -129,9 +136,15 @@ func (s *Service) waitAgents(ctx context.Context, a workspace.Actor, raw json.Ra
 		if err != nil {
 			return "", err
 		}
-		running, failed := 0, 0
+		running, failed, handed := 0, 0, 0
 		for _, r := range cur {
 			if !slices.Contains(ids, r.Chat.ID) {
+				continue
+			}
+			if j, job := jobs[r.Chat.ID]; job {
+				if !j.State.Final() {
+					handed++
+				}
 				continue
 			}
 			if r.Turn.Running {
@@ -141,31 +154,38 @@ func (s *Service) waitAgents(ctx context.Context, a workspace.Actor, raw json.Ra
 			}
 		}
 		switch {
+		case running == 0 && handed > 0:
+			return "The server runs the handed-over work and writes its result in this conversation. Do not wait for it.\n" + agentLines(cur, ids, jobs), nil
 		case running == 0:
-			return "All the sub-agents you waited for are done.\n" + agentLines(cur, ids), nil
+			return "All the sub-agents you waited for are done.\n" + agentLines(cur, ids, jobs), nil
 		case anyFailed && failed > 0:
-			return "A sub-agent failed or was stopped; the others may still run.\n" + agentLines(cur, ids), nil
+			return "A sub-agent failed or was stopped; the others may still run.\n" + agentLines(cur, ids, jobs), nil
 		}
 		select {
 		case <-ctx.Done():
 			return "", ctx.Err()
 		case <-deadline.C:
 			return fmt.Sprintf("Timed out after %s: %d still run, and they keep running. Their results arrive as messages.\n%s",
-				timeout, running, agentLines(cur, ids)), nil
+				timeout, running, agentLines(cur, ids, jobs)), nil
 		case <-tick.C:
 		}
 	}
 }
 
 // agentLines lists the sub-agents (those in ids, or all when ids is nil), one
-// per line, with their state.
-func agentLines(list []SubAgent, ids []string) string {
+// per line, with their state. The worker of a handover job in jobs shows the
+// state of the job.
+func agentLines(list []SubAgent, ids []string, jobs map[string]handover.Job) string {
 	var b strings.Builder
 	for _, r := range list {
 		if ids != nil && !slices.Contains(ids, r.Chat.ID) {
 			continue
 		}
-		fmt.Fprintf(&b, "- %s %q: %s\n", r.Chat.ID, truncate(r.Chat.Title, 60), agentState(r))
+		state := agentState(r)
+		if j, ok := jobs[r.Chat.ID]; ok {
+			state = fmt.Sprintf("handed over as #%s, %s", j.Code, j.State)
+		}
+		fmt.Fprintf(&b, "- %s %q: %s\n", r.Chat.ID, truncate(r.Chat.Title, 60), state)
 	}
 	if b.Len() == 0 {
 		return "(none)"

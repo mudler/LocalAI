@@ -75,4 +75,7 @@ const (
 	// stored history of the workers. It is held for as long as the frontend
 	// lives.
 	KeyWorkerHistory int64 = 124
+	// KeyChatsHandover elects the one frontend that drives the handover jobs
+	// of the chats. It is held for as long as the frontend lives.
+	KeyChatsHandover int64 = 125
 )

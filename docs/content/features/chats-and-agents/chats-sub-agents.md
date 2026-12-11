@@ -21,7 +21,8 @@ later as a message in the conversation and as a `sub_agent_done` event.
   start sub-agents of its own.
 - A sub-agent of a [messaging chat]({{% relref "/features/chat-apps" %}}) works for
   the same sender. The sender's permissions also apply to the tools of a saved
-  agent run as a sub-agent, and to the loops and waits of a sub-agent. For these
+  agent run as a sub-agent, and to the loops and waits of a sub-agent. A saved
+  agent started there is a [handover](#handover-from-a-messaging-app). For these
   checks the sub-agent holds what the sender held when it started and still
   holds, at each turn. When no sender is known, for example after a restart or
   on another frontend, these checks allow nothing that needs a permission.
@@ -29,7 +30,8 @@ later as a message in the conversation and as a `sub_agent_done` event.
   comes from the shared store, so it holds when turns of the same chat run on
   different frontends of a cluster.
 - Stopping a chat, or a turn that fails, stops its running sub-agents, also
-  when they run on another frontend and when the parent has no turn left.
+  when they run on another frontend and when the parent has no turn left. A
+  [handover](#handover-from-a-messaging-app) is the exception.
 - A `sub_agent_started` event (with the run's id and title) and a
   `sub_agent_done` event mark the run in the parent's event stream.
 - A sub-agent of a chat whose agent works in [one
@@ -121,6 +123,36 @@ curl -s -X PUT localhost:8080/api/chats/$ID/builtins -H 'Content-Type: applicati
 to keep them. An opt-in group in `off` is ignored. The group in `GET
 /api/chats/{id}/tools` has `opt_in: true`, and `usable` and `reason` say whether
 it can serve the chat now.
+
+### Handover from a messaging app
+
+In a [messaging chat]({{% relref "/features/chat-apps" %}}), `spawn_agent` with
+`agent` hands the work to that saved agent as a stored job. The call returns at
+once, whatever `wait` says, with a four-character code such as `#K7QF`. The
+saved agent works in a sub-agent chat of its own.
+
+**Who may start one.** Only you. Every sender of the turn must be a paired
+account that you marked as your own ("this is me") in the settings of the
+connection. When another person wrote a message that is part of the same turn,
+or no message started the turn (a loop, a wait, or you typing in the web UI),
+`spawn_agent` has no `agent` argument there, and a call that names one is
+refused. The chat also needs **Saved agents** switched on, as above. A plain
+sub-agent, without `agent`, does not change.
+
+**The limit.** One conversation (the chat and thread in the messaging app) has
+at most four unfinished handovers. A fifth is refused until one ends.
+
+**Stopping.** Stopping the chat, or a turn of it that fails, does not stop a
+handover. Stop it with the stop call of its sub-agent run, also when no turn of
+it runs. Deleting the chat that started it stops it too. `wait_agents` reports a
+handover without waiting for it, and `wait_for` refuses one.
+
+A worker asks for nothing on screen: a command that needs your yes is not
+offered to it, as for every sub-agent. An incognito chat never makes a stored
+job.
+
+State mode: single-runner (advisory lock); tools on any process only write the
+job.
 
 ### Past chats
 
