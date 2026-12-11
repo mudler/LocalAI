@@ -87,9 +87,13 @@ static RPC workers use. llama.cpp reads it when it loads a model, so load the
 model again after a worker joins or leaves. A worker keeps its local port while
 the server runs, also when P2P restarts.
 
-A model can also name its workers itself with the `grpc_servers` option; see
+Every llama.cpp model the server loads uses its workers, even a small model
+that fits on the server alone. To keep such a model off the workers, set
+`grpc_servers:none` in its options. A model can also name its workers itself
+with the `grpc_servers` option; see
 [text generation]({{% relref "/models/capabilities/text/text-generation" %}}).
-The image-generation backend reads `LLAMACPP_GRPC_SERVERS` too.
+The image-generation backend reads `LLAMACPP_GRPC_SERVERS` too, and has no
+`none`.
 
 ### MLX
 
