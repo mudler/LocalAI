@@ -23,12 +23,12 @@ diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
 index 769eaab..d5dfc80 100644
 --- a/src/models/qwen4exp.cpp
 +++ b/src/models/qwen4exp.cpp
-@@ -5,6 +5,8 @@
+@@ -5,7 +5,8 @@
  
  #include <algorithm>
  #include <cinttypes>
 +#include <cstdlib>
-+#include <cstring>
+ #include <cstring>
  
  // bad metadata must be catchable: GGML_ASSERT aborts the whole process
  static void qwen4exp_require_nonzero(const llama_model_loader & ml, llm_kv kid, uint32_t value) {
