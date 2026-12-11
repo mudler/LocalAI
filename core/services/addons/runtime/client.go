@@ -180,6 +180,7 @@ func (c *Client) withHostFields(ctx context.Context, e *contract.Envelope) {
 		e.Request.Privacy = contract.PrivacyZeroRetention
 	}
 }
+
 // withAgentLimit puts the resource limit of the agent of the call, which ctx
 // carries, in the request. It is for the calls that run a tool on behalf of a
 // chat (read, act and preview). The apply that follows a confirmation, the
