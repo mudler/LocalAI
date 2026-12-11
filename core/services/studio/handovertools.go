@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/handover"
@@ -15,7 +16,11 @@ import (
 )
 
 // handoverFilesTimeout is how long the send of the files of one job may take.
-var handoverFilesTimeout = 2 * time.Minute
+var handoverFilesTimeout = func() *atomic.Int64 {
+	v := new(atomic.Int64)
+	v.Store(int64(2 * time.Minute))
+	return v
+}()
 
 // noticeFiles is the kind of the notice that sends the files of a job. It
 // follows the notice of the result.
@@ -272,7 +277,7 @@ func (h *Handovers) sendJobFiles(ctx context.Context, j handover.Job) (done bool
 	// that ran out of time may have sent some files, and sending them all again
 	// on every pass would never end, so the notice is done and the person is
 	// told which files may not have arrived.
-	sendCtx, cancel := context.WithTimeout(ctx, handoverFilesTimeout)
+	sendCtx, cancel := context.WithTimeout(ctx, time.Duration(handoverFilesTimeout.Load()))
 	defer cancel()
 	more, _ := c.sendList(sendCtx, v, b, token, m, x, files)
 	notes = append(notes, more...)

@@ -550,6 +550,8 @@ var _ = Describe("handover jobs that the server drives", func() {
 			return nil
 		})
 		Expect(err).NotTo(HaveOccurred())
+		// Old jobs are forgotten once an hour.
+		sh.clock.Advance(time.Hour)
 		Expect(r.handoff.Pass(ctx)).To(Succeed())
 		Expect(r.jobs(parent)).To(BeEmpty())
 	})

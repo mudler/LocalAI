@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -130,6 +131,26 @@ func (s *takenOnce) Add(ctx context.Context, j handover.Job, limit int) error {
 	return s.Store.Add(ctx, j, limit)
 }
 
+// countPrune counts the calls of Prune.
+type countPrune struct {
+	handover.Store
+	mu    sync.Mutex
+	calls int
+}
+
+func (s *countPrune) Prune(ctx context.Context, before time.Time) error {
+	s.mu.Lock()
+	s.calls++
+	s.mu.Unlock()
+	return s.Store.Prune(ctx, before)
+}
+
+func (s *countPrune) count() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.calls
+}
+
 // brokenLookup fails to find the job of a worker once err is set.
 type brokenLookup struct {
 	handover.Store
@@ -203,6 +224,23 @@ var _ = Describe("handover jobs", func() {
 		Expect(turn(r.svc, alice, j.WorkerChat).Last).To(BeEmpty())
 		Expect(r.h.Sent(j.WorkerChat)).To(BeEmpty())
 		Expect(r.h.ToolSchema(parent, "spawn_agent")).To(ContainSubstring(`"agent"`))
+	})
+
+	It("forgets old jobs about once an hour, not at each pass", func() {
+		counted := &countPrune{Store: hs}
+		hs = counted
+		r := rig()
+		for range 5 {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+		}
+		Expect(counted.count()).To(Equal(1))
+		sh.clock.Advance(59 * time.Minute)
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		Expect(counted.count()).To(Equal(1))
+		sh.clock.Advance(2 * time.Minute)
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		Expect(counted.count()).To(Equal(2))
 	})
 
 	It("takes another code when the store has it", func() {

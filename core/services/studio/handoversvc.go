@@ -65,6 +65,7 @@ type Handovers struct {
 
 	mu      sync.Mutex
 	failing map[string]time.Time // by job ID
+	pruned  time.Time            // the last time old jobs were forgotten here
 }
 
 // NewHandovers returns the handover host of a service. It does nothing until

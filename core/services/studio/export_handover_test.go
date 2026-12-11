@@ -92,7 +92,6 @@ func (s *Service) TurnContextForTest(ctx context.Context, user, conv string) (st
 // SetHandoverFilesTimeoutForTest changes how long the files of a job may take
 // to send, and returns a function that puts the old value back.
 func SetHandoverFilesTimeoutForTest(d time.Duration) func() {
-	old := handoverFilesTimeout
-	handoverFilesTimeout = d
-	return func() { handoverFilesTimeout = old }
+	old := handoverFilesTimeout.Swap(int64(d))
+	return func() { handoverFilesTimeout.Store(old) }
 }

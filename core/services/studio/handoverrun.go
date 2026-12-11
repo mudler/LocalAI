@@ -26,6 +26,8 @@ const (
 	handoverStartWindow = 10 * time.Minute
 	// handoverKept is how long a job that is over stays in the store.
 	handoverKept = 30 * 24 * time.Hour
+	// handoverPruneEvery is the time between two forgettings of old jobs.
+	handoverPruneEvery = time.Hour
 )
 
 var errHandoverMoved = errors.New("studio: the handover job changed")
@@ -60,10 +62,26 @@ func (h *Handovers) Pass(ctx context.Context) error {
 			errs = append(errs, fmt.Errorf("studio: handover job %s: %w", j.ID, err))
 		}
 	}
-	if err := h.o.Store.Prune(ctx, h.o.Clock().Add(-handoverKept)); err != nil {
-		errs = append(errs, err)
+	if h.pruneDue() {
+		if err := h.o.Store.Prune(ctx, h.o.Clock().Add(-handoverKept)); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	return errors.Join(errs...)
+}
+
+// pruneDue says whether the old jobs are to be forgotten now. They are forgotten
+// about once an hour, not at every pass: a job lives 30 days, and a delete at
+// each tick of every leader is load that buys nothing.
+func (h *Handovers) pruneDue() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := h.o.Clock()
+	if !h.pruned.IsZero() && now.Sub(h.pruned) < handoverPruneEvery {
+		return false
+	}
+	h.pruned = now
+	return true
 }
 
 // step moves one job that is not over. j is what the pass read; every change
