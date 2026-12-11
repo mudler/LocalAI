@@ -1224,6 +1224,10 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 		}
 		xlog.Debug("API job submitted to install", "galleryID", galleryID, "variant", variant, "context_size", contextSize)
 
+		if refused, err := localai.RefuseUnknownModel(c, appConfig.Galleries, appConfig.SystemState, galleryID); refused {
+			return err
+		}
+
 		if refused, err := localai.RefuseModelWithoutBackend(c, appConfig, appConfig.Galleries, galleryID, variant, galleryService.BackendManager().BackendAvailable); refused {
 			return err
 		}

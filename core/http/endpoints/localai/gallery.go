@@ -46,6 +46,24 @@ func RefuseModelWithoutBackend(c echo.Context, appConfig *config.ApplicationConf
 	})
 }
 
+// RefuseUnknownModel answers 404 when no configured gallery has an entry named
+// `name`. Such an install can only fail, and queueing it leaves a failed
+// operation whose Retry replays the same name forever: a model imported from a
+// URI (online search, Hugging Face) is installed under a name the importer
+// derived, and that name is not a gallery entry. It reports whether it wrote
+// the refusal. A gallery that cannot be listed is not a refusal; the install
+// path reports that in its own words.
+func RefuseUnknownModel(c echo.Context, galleries []config.Gallery, systemState *system.SystemState, name string) (bool, error) {
+	models, err := gallery.AvailableGalleryModels(galleries, systemState)
+	if err != nil || gallery.FindGalleryElement(models, name) != nil {
+		return false, nil
+	}
+	return true, c.JSON(http.StatusNotFound, map[string]any{
+		"error": fmt.Sprintf("Model %q is not in any configured gallery, so it cannot be installed by name. If it came from an online search or a URI import, start that import again instead of retrying; if the gallery entry was renamed or removed, pick the model again from the list.", name),
+		"code":  "model_not_in_gallery",
+	})
+}
+
 type GalleryModel struct {
 	ID string `json:"id"`
 	// Variant installs one specific build of an entry that declares variants,

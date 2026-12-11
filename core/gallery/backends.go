@@ -311,7 +311,7 @@ func RequiredBackendInstalled(ctx context.Context, galleries []config.Gallery, s
 	}
 	entry := FindGalleryElement(models, name)
 	if entry == nil {
-		return "", false, fmt.Errorf("no model found with name %q", name)
+		return "", false, fmt.Errorf("%w with name %q", ErrModelNotFound, name)
 	}
 	if entry.HasVariants() {
 		resolved, _, err := ResolveVariant(models, entry, HostResolveEnv(ctx, systemState), pin)
