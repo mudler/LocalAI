@@ -15,7 +15,11 @@ import (
 
 // ErrHandoverNotYours means a messaging chat asked for a saved agent in a turn
 // that is not the owner's own.
-var ErrHandoverNotYours = errors.New("only the owner can hand work to a saved agent from this chat")
+var ErrHandoverNotYours = errors.New("saved agents can be started " + handoverWhere)
+
+// handoverWhere is where a saved agent can be started from a messaging app. It
+// is said to the model and to the person in the same words.
+const handoverWhere = "only from a direct chat with an account the owner marked \"This is me\" in the connection settings"
 
 var errHandoverNoPlace = errors.New("this chat has no conversation that a result could be written in, so the work was not handed over")
 
@@ -30,7 +34,9 @@ const (
 
 // ownerTurn returns the grant of the running turn of a connector chat when
 // every sender of the grant, and of every message the turn carries, is an
-// account that the owner marked as their own. It is false when anything about
+// account that the owner marked as their own, in a direct chat. A group or a
+// shared thread keeps earlier words of other members in the context of the
+// model, so a handover never starts there. It is false when anything about
 // that is unknown, as for a turn that no message started.
 func (s *Service) ownerTurn(ctx context.Context, rec session.ChatRecord) (turnGrant, bool) {
 	h := s.handovers
@@ -48,7 +54,7 @@ func (s *Service) ownerTurn(ctx context.Context, rec session.ChatRecord) (turnGr
 	now := h.o.Clock()
 	other := func(id string) bool { return !b.IsMe(id, now) }
 	from := s.carriedNow(rec.Principal, rec.ID)
-	if from.unknown || len(from.senders) == 0 || slices.ContainsFunc(from.senders, other) || slices.ContainsFunc(g.Senders, other) {
+	if !g.Direct || from.unknown || len(from.senders) == 0 || slices.ContainsFunc(from.senders, other) || slices.ContainsFunc(g.Senders, other) {
 		return turnGrant{}, false
 	}
 	return g, true

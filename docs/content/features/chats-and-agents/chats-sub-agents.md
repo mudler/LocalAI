@@ -131,7 +131,16 @@ In a [messaging chat]({{% relref "/features/chat-apps" %}}), `spawn_agent` with
 once, whatever `wait` says, with a four-character code such as `#K7QF`. The
 saved agent works in a sub-agent chat of its own.
 
-**Who may start one.** Only you. Every message that the turn carries must come
+**Who may start one.** Only you, and only in a direct chat: a group or a shared
+thread keeps the earlier words of other members in the context of the model, so
+it never starts a handover. Where it is refused, the description of
+`spawn_agent` says so, and so does the refusal: saved agents can be started
+only from a direct chat with an account that you marked "This is me" in the
+connection settings. If a bot of yours could start saved agents in a group or
+from an account that is not marked before this release, it cannot now: mark
+your own account and write to the bot in a direct chat. A job also ends, as
+stopped, when the mark or the pairing of the account that started it ends.
+Every message that the turn carries must come
 from a paired account that you marked as your own ("this is me") in the
 settings of the connection. This includes a message that waited for the turn or
 joined it while it ran. It also includes the earlier messages of a thread that

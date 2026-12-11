@@ -13,7 +13,7 @@ import (
 // connector manager does when a message joins a running turn.
 func (s *Service) JoinSenderForTest(chat string, b connectors.Binding, senderID string, now time.Time) {
 	g, _ := s.access.get(chat)
-	s.access.set(chat, g.merge(turnGrant{Binding: b.ID, Kind: b.Kind, Senders: []string{senderID}, Paired: b.IsPaired(senderID, now)}))
+	s.access.set(chat, g.merge(turnGrant{Binding: b.ID, Kind: b.Kind, Senders: []string{senderID}, Direct: true, Paired: b.IsPaired(senderID, now)}))
 }
 
 // HandsOverForTest says whether a saved agent started by the chat becomes a

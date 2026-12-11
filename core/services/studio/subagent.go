@@ -242,7 +242,9 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 		// The agent argument is offered only when list_agents is: the chat
 		// switched the saved agents on and its user may use them. In a
 		// messaging chat the turn must also be the owner's.
-		tools = append(tools, s.spawnTool(x, hasTool(tools, listAgentsName) && s.mayHandOver(ctx, rec)))
+		saved := hasTool(tools, listAgentsName)
+		may := saved && s.mayHandOver(ctx, rec)
+		tools = append(tools, s.spawnTool(x, may, saved && !may && rec.Origin == session.OriginConnector))
 		// In a connector chat the wait needs the loops.wait capability of the
 		// sender, as wait_for does.
 		if s.loopAllowed(ctx, rec, contract.CapLoopsWait) {
@@ -389,13 +391,17 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 
 // spawnTool is spawn_agent for the chat of x: a generic sub-agent gets
 // tools built from x, so it reaches what the parent's turn reaches.
-func (s *Service) spawnTool(x session.Access, savedAgents bool) session.Tool {
+func (s *Service) spawnTool(x session.Access, savedAgents, onlyDirect bool) session.Tool {
 	desc := "Start a sub-agent that works on a task and reports back. Use it for a self-contained piece of work. " +
 		"By default you wait for its answer. With wait=false it runs in the background and its result arrives later as a message."
 	agent := ""
 	if savedAgents {
 		desc += " With agent, the sub-agent is one of the user's saved agents (see " + listAgentsName + "): it works with that agent's instructions, model and tools."
 		agent = `"agent":{"type":"string","description":"The id or name of a saved agent from ` + listAgentsName + `. Omit for a plain sub-agent with your tools. Cannot be combined with tools."},`
+	}
+	if onlyDirect {
+		// The saved agents of list_agents cannot be started from this chat.
+		desc += " Saved agents can be started " + handoverWhere + "; tell the person so if they ask for one."
 	}
 	return session.Tool{
 		Name:        "spawn_agent",

@@ -229,6 +229,41 @@ var _ = Describe("handover jobs", func() {
 		Expect(r.jobs(parent)).To(BeEmpty())
 	})
 
+	const upgrade = "only from a direct chat with an account the owner marked \"This is me\" in the connection settings"
+
+	It("tells the model where saved agents can be started when this chat may not", func() {
+		r := rig()
+		parent := r.message(22, "go")
+		Expect(r.h.ToolDescription(parent, "spawn_agent")).To(ContainSubstring(upgrade))
+		res := r.spawned(parent)
+		Expect(res).To(HaveLen(1))
+		Expect(res[0].Err).To(MatchError(studio.ErrHandoverNotYours))
+		Expect(res[0].Err.Error()).To(ContainSubstring(upgrade))
+	})
+
+	It("does not tell it in a chat that may start a saved agent", func() {
+		r := rig()
+		parent := r.message(11, "go")
+		Expect(r.h.ToolDescription(parent, "spawn_agent")).NotTo(ContainSubstring(upgrade))
+	})
+
+	It("offers no saved agent in a group, even to an account the owner marked", func() {
+		r := rig()
+		b, err := st.GetBinding(ctx, r.binding.ID)
+		Expect(err).NotTo(HaveOccurred())
+		b.Allow = append(b.Allow, "-500")
+		Expect(st.PutBinding(ctx, b)).To(Succeed())
+		r.bot.mention(1, -500, 11, "Ada", "go")
+		parent := r.chatOfBot()
+		idle(r.svc, alice, parent)
+		waitFor("the call", func() bool { return len(r.spawned(parent)) == 1 })
+		Expect(r.h.ToolSchema(parent, "spawn_agent")).NotTo(ContainSubstring(`"agent"`))
+		res := r.spawned(parent)
+		Expect(res[0].Err).To(MatchError(studio.ErrHandoverNotYours))
+		Expect(r.kids(parent)).To(BeEmpty())
+		Expect(r.jobs(parent)).To(BeEmpty())
+	})
+
 	DescribeTable("offers no saved agent when the senders of the turn are not all the owner",
 		func(hold func(r *handoverRig, chat string)) {
 			r := rig()
@@ -245,17 +280,17 @@ var _ = Describe("handover jobs", func() {
 		},
 		Entry("no turn grant", func(*handoverRig, string) {}),
 		Entry("a second sender joined the owner's turn", func(r *handoverRig, chat string) {
-			r.svc.HoldSenderForTest(chat, r.binding, "11", false, sh.clock.Now())
+			r.svc.HoldDirectSenderForTest(chat, r.binding, "11", false, sh.clock.Now())
 			r.svc.JoinSenderForTest(chat, r.binding, "22", sh.clock.Now())
 		}),
 		Entry("the owner joined another sender's turn", func(r *handoverRig, chat string) {
-			r.svc.HoldSenderForTest(chat, r.binding, "22", false, sh.clock.Now())
+			r.svc.HoldDirectSenderForTest(chat, r.binding, "22", false, sh.clock.Now())
 			r.svc.JoinSenderForTest(chat, r.binding, "11", sh.clock.Now())
 		}),
 		Entry("a grant of another connection", func(r *handoverRig, chat string) {
 			other := r.binding
 			other.ID = "other"
-			r.svc.HoldSenderForTest(chat, other, "11", false, sh.clock.Now())
+			r.svc.HoldDirectSenderForTest(chat, other, "11", false, sh.clock.Now())
 		}),
 	)
 
@@ -268,7 +303,7 @@ var _ = Describe("handover jobs", func() {
 		Expect(r.jobs(parent)).To(BeEmpty())
 	}
 	hold := func(r *handoverRig, chat, sender string) {
-		r.svc.HoldSenderForTest(chat, r.binding, sender, false, sh.clock.Now())
+		r.svc.HoldDirectSenderForTest(chat, r.binding, sender, false, sh.clock.Now())
 	}
 	say := func(r *handoverRig, chat, text string, sender ...string) {
 		Expect(r.svc.WakeForTest(ctx, alice, chat, text, sender...)).To(Succeed())
@@ -418,7 +453,7 @@ var _ = Describe("handover jobs", func() {
 			_, err = r.conns.SetPairedMe(ctx, alice, b.ID, "11", true)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(r.conns.Ingest(ctx, "chat-addon", contract.ConnectorInbound{BindingID: b.ID, ConnectorMessage: contract.ConnectorMessage{
-				Chat: "C1", Thread: "T1", Mention: true, MessageID: "now", SenderID: "11", SenderName: "Ada", Text: "go"}})).To(Succeed())
+				Chat: "C1", Thread: "T1", Mention: true, Direct: true, MessageID: "now", SenderID: "11", SenderName: "Ada", Text: "go"}})).To(Succeed())
 			waitFor("the call", func() bool { return len(r.h.ResultsFor("spawn_agent")) == 1 })
 			res := r.h.ResultsFor("spawn_agent")[0]
 			idle(r.svc, alice, res.Chat)
@@ -491,7 +526,7 @@ var _ = Describe("handover jobs", func() {
 	It("refuses a chat with no place to answer in and leaves no worker chat", func() {
 		r := rig()
 		parent := r.connectorChat(false)
-		r.svc.HoldSenderForTest(parent, r.binding, "11", false, sh.clock.Now())
+		r.svc.HoldDirectSenderForTest(parent, r.binding, "11", false, sh.clock.Now())
 		Expect(r.svc.WakeForTest(ctx, alice, parent, "go", "11")).To(Succeed())
 		idle(r.svc, alice, parent)
 		res := r.spawned(parent)
@@ -641,7 +676,7 @@ var _ = Describe("handover jobs", func() {
 		DeferCleanup(host.Close)
 		parent := r.message(11, "go")
 		j := r.jobs(parent)[0]
-		r.svc.HoldSenderForTest(parent, r.binding, "11", false, sh.clock.Now())
+		r.svc.HoldDirectSenderForTest(parent, r.binding, "11", false, sh.clock.Now())
 		_, err = host.StartWaitForTest(ctx, alice, parent, `{"job":"`+j.WorkerChat+`","then":"report"}`)
 		Expect(err).To(MatchError(ContainSubstring("writes the result")))
 	})
@@ -687,7 +722,7 @@ var _ = Describe("handover jobs", func() {
 		r := rig()
 		parent := r.message(11, "go")
 		worker := r.jobs(parent)[0].WorkerChat
-		r.svc.HoldSenderForTest(worker, r.binding, "11", false, sh.clock.Now())
+		r.svc.HoldDirectSenderForTest(worker, r.binding, "11", false, sh.clock.Now())
 		Expect(r.svc.WakeForTest(ctx, alice, worker, "work")).To(Succeed())
 		idle(r.svc, alice, worker)
 		Expect(r.h.ToolNames(worker)).NotTo(ContainElement("bash"))
