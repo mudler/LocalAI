@@ -677,13 +677,22 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		var validInvite *auth.InviteCode
 		var status string
 
-		txErr := db.Transaction(func(tx *gorm.DB) error {
+		txErr := auth.WithUserSeats(db, func(tx *gorm.DB) error {
 			// Check for duplicate email with local provider (#6: return generic response)
 			var existing auth.User
 			if err := tx.Where("email = ? AND provider = ?", body.Email, auth.ProviderLocal).First(&existing).Error; err == nil {
 				// Account exists — return nil to signal generic success
 				user = nil
 				return nil
+			}
+
+			// Refuse a new account when the user limit is reached. This runs
+			// before any invite is consumed.
+			if err := auth.LockUserSeats(tx); err != nil {
+				return err
+			}
+			if err := auth.CheckUserSeat(tx); err != nil {
+				return err
 			}
 
 			// Local registration proves control of a password, not of the email
@@ -734,6 +743,12 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		})
 
 		if txErr != nil {
+			if errors.Is(txErr, auth.ErrUserLimit) {
+				return c.JSON(http.StatusForbidden, map[string]string{
+					"error":   "user_limit_reached",
+					"message": "This server has reached its user limit. Ask an administrator.",
+				})
+			}
 			msg := txErr.Error()
 			if msg == "invite_required" {
 				return c.JSON(http.StatusBadRequest, map[string]string{"error": "an invite code is required to register"})

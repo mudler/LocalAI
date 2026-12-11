@@ -71,11 +71,12 @@ export default function Login() {
     }
   }, [urlInviteCode])
 
-  // An OAuth redirect can come back with an error (invite_required, or
-  // local_account_exists when a local account already has the email).
+  // An OAuth redirect can come back with an error (invite_required,
+  // user_limit_reached, or local_account_exists when a local account already has the email).
   useEffect(() => {
     const code = searchParams.get('error')
     if (code === 'invite_required') setError(t('login.errors.inviteRequired'))
+    else if (code === 'user_limit_reached') setError(t('login.errors.userLimit'))
     else if (code === 'local_account_exists') setError(t('login.errors.localAccountExists'))
   }, [searchParams, t])
 

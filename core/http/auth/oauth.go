@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -294,7 +295,14 @@ func (m *OAuthManager) CallbackHandler(providerName string, db *gorm.DB, adminEm
 		} else if user == nil {
 			// New user — validate invite BEFORE creating, inside a transaction
 			var validInvite *InviteCode
-			txErr := db.Transaction(func(tx *gorm.DB) error {
+			txErr := WithUserSeats(db, func(tx *gorm.DB) error {
+				// Refuse a first sign-in when the user limit is reached.
+				if err := LockUserSeats(tx); err != nil {
+					return err
+				}
+				if err := CheckUserSeat(tx); err != nil {
+					return err
+				}
 				email := ""
 				if userInfo.Email != "" {
 					email = strings.ToLower(strings.TrimSpace(userInfo.Email))
@@ -348,6 +356,9 @@ func (m *OAuthManager) CallbackHandler(providerName string, db *gorm.DB, adminEm
 			})
 
 			if txErr != nil {
+				if errors.Is(txErr, ErrUserLimit) {
+					return c.Redirect(http.StatusTemporaryRedirect, "/login?error=user_limit_reached")
+				}
 				msg := txErr.Error()
 				if msg == "invite_required" {
 					return c.Redirect(http.StatusTemporaryRedirect, "/login?error=invite_required")
