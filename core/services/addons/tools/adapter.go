@@ -157,6 +157,9 @@ type ToolDefinition struct {
 	// (capabilities.resources.agentScoped). A chat of a saved agent then
 	// reaches only the resources on the list of the agent.
 	ResourceScoped bool `json:"-"`
+	// ResourceDefaultAll is true when the manifest says that an agent with no
+	// list may use every resource (capabilities.resources.agentDefault).
+	ResourceDefaultAll bool `json:"-"`
 	// Title and SummaryFields come from the tool definition of the add-on
 	// (see contract.ToolDefinition). They shape what a chat repeats of a
 	// call that waits for a confirmation; the model never sees them.
@@ -865,7 +868,7 @@ func definition(a apps.App, d contract.ToolDefinition) (ToolDefinition, bool) {
 		return ToolDefinition{}, false
 	}
 	def := ToolDefinition{Name: name, AddonID: a.ID, Tool: d.Name, Kind: d.Kind, Description: d.Description, Parameters: params, ParameterOrder: slices.Clone(d.InputSchema), InstalledAt: a.InstalledAt, OwnerData: a.OwnerData, Permission: contract.ToolPermission(a.Credentialed || a.OwnerData || (a.Resources != nil && a.Resources.AgentScoped), d), Credentialed: a.Credentialed, ApprovalOverridable: d.ApprovalOverridable && d.Approval == contract.ApprovalAlways,
-		ResourceArgument: a.ResourceArgument, ResourceLabel: a.ResourceLabel, ResourceScoped: a.Resources != nil && a.Resources.AgentScoped,
+		ResourceArgument: a.ResourceArgument, ResourceLabel: a.ResourceLabel, ResourceScoped: a.Resources != nil && a.Resources.AgentScoped, ResourceDefaultAll: a.Resources != nil && a.Resources.AgentScoped && a.Resources.AgentDefault == contract.AgentDefaultAll,
 		Title: d.Title, SummaryFields: slices.Clone(d.SummaryFields), Deferred: d.Deferred, Effects: slices.Clone(d.Effects), ChatFiles: d.ChatFiles && d.Kind == contract.ToolKindWrite}
 	// Checked again for the same reason as the schema: a manifest that names a
 	// tool outside the list, or a shadow of the wrong kind or schema, never

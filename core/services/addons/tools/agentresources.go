@@ -4,6 +4,7 @@ package tools
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -20,6 +21,18 @@ const (
 // other add-on it has no effect. An add-on that opts in and has no entry gives
 // the agent no resource.
 type ResourceLimit map[string]map[string]string
+
+// AllResources is a reserved key in the inner map of a ResourceLimit. A layer
+// that holds it for an add-on is open for that add-on: the agent has no list
+// there and the add-on defaults to every resource
+// (contract.ResourceTools.AgentDefault). A resource ID can never be "*".
+const AllResources = "*"
+
+// open reports whether the layer puts no limit on the add-on.
+func (r ResourceLimit) open(addonID string) bool {
+	_, ok := r[addonID][AllResources]
+	return ok
+}
 
 // ResourceLimits are the limits that bind a call. A call must pass every
 // layer, so a sub-agent never reaches more than the agent that started it.
@@ -71,6 +84,9 @@ func (l ResourceLimits) Check(addonID, resourceID string, write bool) (mode, ref
 	for _, layer := range l.Layers {
 		m, ok := layer[addonID][resourceID]
 		if !ok {
+			if layer.open(addonID) {
+				continue
+			}
 			return "", refusedNotListed
 		}
 		if m != ResourceModeWrite {
@@ -123,16 +139,65 @@ func limitedResult(ctx context.Context, def ToolDefinition, name, resource strin
 // listed returns the resource IDs every layer lists for the add-on, sorted.
 func (l ResourceLimits) listed(addonID string) []string {
 	var out []string
-	for i, layer := range l.Layers {
+	first := true
+	for _, layer := range l.Layers {
+		if layer.open(addonID) {
+			continue
+		}
 		ids := make([]string, 0, len(layer[addonID]))
 		for id := range layer[addonID] {
-			if i == 0 || slices.Contains(out, id) {
+			if id != AllResources && (first || slices.Contains(out, id)) {
 				ids = append(ids, id)
 			}
 		}
-		out = ids
+		out, first = ids, false
 	}
 	slices.Sort(out)
+	return out
+}
+
+// Effective is the limit of one add-on that the call has to respect: nil when
+// no layer limits it (no layer at all, or every layer is open for the
+// add-on), else the resources every limiting layer lists, each with the lowest
+// mode. An empty result is a non-nil limit with no entry: the agent may use
+// nothing.
+func (l ResourceLimits) Effective(addonID string) *contract.AgentLimit {
+	var modes map[string]string
+	for _, layer := range l.Layers {
+		if layer.open(addonID) {
+			continue
+		}
+		cur := layer[addonID]
+		if modes == nil {
+			modes = make(map[string]string, len(cur))
+			for id, m := range cur {
+				modes[id] = m
+			}
+			continue
+		}
+		for id, m := range modes {
+			lm, ok := cur[id]
+			switch {
+			case !ok:
+				delete(modes, id)
+			case lm != ResourceModeWrite:
+				modes[id] = ResourceModeRead
+			default:
+				_ = m
+			}
+		}
+	}
+	if modes == nil {
+		return nil
+	}
+	out := &contract.AgentLimit{Resources: make([]contract.AgentLimitEntry, 0, len(modes))}
+	for id, m := range modes {
+		if m != ResourceModeWrite {
+			m = ResourceModeRead
+		}
+		out.Resources = append(out.Resources, contract.AgentLimitEntry{ResourceID: id, Mode: m})
+	}
+	slices.SortFunc(out.Resources, func(a, b contract.AgentLimitEntry) int { return strings.Compare(a.ResourceID, b.ResourceID) })
 	return out
 }
 

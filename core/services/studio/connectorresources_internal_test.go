@@ -29,6 +29,40 @@ func (switchAddons) Call(context.Context, string, string, string, json.RawMessag
 // an add-on tool. When the only add-ons of the agent that change things work
 // on resources, and the list of the agent leaves nothing to change, the
 // capability is off and the access view says which link refused.
+type switchAddonsAll struct{ switchAddons }
+
+func (switchAddonsAll) Tools(context.Context, string) ([]AddonTool, error) {
+	return []AddonTool{
+		{Name: "addon__tables__rows-insert", AddonID: "tables", Tool: "rows-insert", Action: true, ResourceScoped: true, ResourceDefaultAll: true},
+	}, nil
+}
+
+// An add-on that defaults an agent to every resource gives no block to an
+// agent with no list, and keeps the block of a list that cannot change
+// anything.
+func TestResourcesSwitchDefaultAll(t *testing.T) {
+	ctx := context.Background()
+	store, err := agents.NewJSON("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{d: Deps{Agents: store, AddonTools: switchAddonsAll{}}}
+	put := func(id string, res resourcesets.Sets) {
+		t.Helper()
+		if err := store.Put(ctx, agents.Agent{ID: id, Principal: principal("alice"), Name: id, Addons: []string{"tables"}, Resources: res, Created: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("open", nil)
+	put("read", resourcesets.Sets{"tables": {{ID: "db-a", Mode: "read"}}})
+	sw := resourcesSwitch(s)
+	for agent, code := range map[string]string{"open": "", "read": CodeAgentResourcesReadOnly} {
+		if got := sw(ctx, connectors.Binding{Owner: "alice", AgentID: agent}, contract.CapToolsWrite); got.Code != code {
+			t.Errorf("%s: code %q, want %q", agent, got.Code, code)
+		}
+	}
+}
+
 func TestResourcesSwitch(t *testing.T) {
 	ctx := context.Background()
 	store, err := agents.NewJSON("")

@@ -48,7 +48,7 @@ func resourceListingDefinition(a apps.App, l contract.ResourceList) ToolDefiniti
 	if noun == "" {
 		noun = "resource"
 	}
-	return ToolDefinition{Name: ToolName(a.ID, l.Tool), AddonID: a.ID, Tool: l.Tool, Kind: contract.ToolKindRead, ResourceScoped: a.Resources.AgentScoped,
+	return ToolDefinition{Name: ToolName(a.ID, l.Tool), AddonID: a.ID, Tool: l.Tool, Kind: contract.ToolKindRead, ResourceScoped: a.Resources.AgentScoped, ResourceDefaultAll: a.Resources.AgentScoped && a.Resources.AgentDefault == contract.AgentDefaultAll,
 		Description: fmt.Sprintf("List the %s resources you may read. At most %d, ordered by resource ID; truncated means incomplete. No pagination. Inspect a chosen %s before using it; never create one as a discovery fallback.", noun, contract.MaxListedResources, noun),
 		Parameters:  map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false}}
 }

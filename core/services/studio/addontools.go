@@ -65,6 +65,9 @@ type AddonTool struct {
 	// per-agent resources: a chat of a saved agent reaches only the resources
 	// on the list of the agent (see Agent.Resources).
 	ResourceScoped bool
+	// ResourceDefaultAll is true when an agent with no list of this add-on may
+	// use every resource (capabilities.resources.agentDefault).
+	ResourceDefaultAll bool
 	// Deferred is true for a tool the add-on marked deferred: a chat offers it
 	// through the tool search instead of as a typed tool (see
 	// contract.ToolDefinition.Deferred). A tool that shadows a built-in one is
@@ -794,9 +797,10 @@ func (s *Service) connectionRun(a workspace.Actor, addonID string, offered Conne
 const maxAgentChain = 8
 
 // limitOf turns the resources of an agent into the limit the add-on tools
-// read.
-func limitOf(r resourcesets.Sets) addontools.ResourceLimit {
-	out := make(addontools.ResourceLimit, len(r))
+// read. An add-on in open defaults to every resource: when the agent lists
+// none of it, the layer says so instead of leaving it empty.
+func limitOf(r resourcesets.Sets, open map[string]bool) addontools.ResourceLimit {
+	out := make(addontools.ResourceLimit, len(r)+len(open))
 	for addon, entries := range r {
 		m := make(map[string]string, len(entries))
 		for _, e := range entries {
@@ -804,7 +808,37 @@ func limitOf(r resourcesets.Sets) addontools.ResourceLimit {
 		}
 		out[addon] = m
 	}
+	for addon := range open {
+		if len(out[addon]) == 0 {
+			out[addon] = map[string]string{addontools.AllResources: resourcesets.ModeWrite}
+		}
+	}
 	return out
+}
+
+// scopedAddons returns the add-ons of the user whose manifest opts in to
+// per-agent resources, and among them the ones that give an agent with no list
+// every resource. A tool listing that cannot be read gives neither, so the
+// rule stays "no list means no resource".
+func (s *Service) scopedAddons(ctx context.Context, user string) (scoped, open map[string]bool) {
+	scoped, open = map[string]bool{}, map[string]bool{}
+	if s.d.AddonTools == nil {
+		return scoped, open
+	}
+	defs, err := s.d.AddonTools.Tools(ctx, principal(user))
+	if err != nil {
+		s.log.Warn("studio: add-on defaults unavailable", "error", err)
+		return scoped, open
+	}
+	for _, d := range defs {
+		if d.ResourceScoped {
+			scoped[d.AddonID] = true
+			if d.ResourceDefaultAll {
+				open[d.AddonID] = true
+			}
+		}
+	}
+	return scoped, open
 }
 
 // agentResourceLayers returns one limit for each saved agent that a chat works
@@ -816,6 +850,7 @@ func limitOf(r resourcesets.Sets) addontools.ResourceLimit {
 // of the list holds at once.
 func (s *Service) agentResourceLayers(ctx context.Context, user, chatID string) ([]addontools.ResourceLimit, error) {
 	var layers []addontools.ResourceLimit
+	var open map[string]bool
 	id := chatID
 	for range maxAgentChain {
 		rec, err := s.getChatEffective(ctx, user, id)
@@ -829,7 +864,10 @@ func (s *Service) agentResourceLayers(ctx context.Context, user, chatID string) 
 			var layer addontools.ResourceLimit
 			if s.d.Agents != nil {
 				if ag, aerr := s.chatAgent(ctx, rec.Principal, rec.AgentID); aerr == nil {
-					layer = limitOf(ag.Resources)
+					if open == nil {
+						_, open = s.scopedAddons(ctx, user)
+					}
+					layer = limitOf(ag.Resources, open)
 				} else if !errors.Is(aerr, agents.ErrNotFound) {
 					s.log.Warn("studio: agent resources unavailable", "chat", rec.ID, "agent", rec.AgentID, "error", aerr)
 				}

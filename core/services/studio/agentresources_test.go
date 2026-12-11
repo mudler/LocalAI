@@ -27,14 +27,15 @@ import (
 type resourceHost struct {
 	mu      sync.Mutex
 	scoped  bool
+	all     bool // the add-on defaults an agent with no list to every resource
 	reached []string
 }
 
 func (h *resourceHost) Tools(context.Context, string) ([]studio.AddonTool, error) {
 	read := addonTool("tables", "rows-query")
-	read.Tool, read.ResourceScoped = "rows-query", h.scoped
+	read.Tool, read.ResourceScoped, read.ResourceDefaultAll = "rows-query", h.scoped, h.all
 	write := addonTool("tables", "rows-insert")
-	write.Tool, write.ResourceScoped, write.Action = "rows-insert", h.scoped, true
+	write.Tool, write.ResourceScoped, write.ResourceDefaultAll, write.Action = "rows-insert", h.scoped, h.all, true
 	create := addonTool("tables", "databases-create")
 	create.Tool, create.ResourceScoped, create.Action = "databases-create", h.scoped, true
 	return []studio.AddonTool{read, write, create}, nil
@@ -66,15 +67,16 @@ var _ = Describe("the resource list of a saved agent, at the chats service", fun
 		call   func(tool, args string)
 	}
 	var steps []studiotest.ToolStep
-	setup := func(scoped bool) *rig {
+	setupWith := func(scoped, all bool) *rig {
 		as, err := agents.NewJSON("")
 		Expect(err).NotTo(HaveOccurred())
-		host := &resourceHost{scoped: scoped}
+		host := &resourceHost{scoped: scoped, all: all}
 		svc, h := newToolService(func(workspace.Actor, string) []studiotest.ToolStep { return steps }, func(d *studio.Deps) {
 			d.AddonTools, d.Agents = host, as
 		})
 		return &rig{svc: svc, h: h, host: host, agents: as}
 	}
+	setup := func(scoped bool) *rig { return setupWith(scoped, false) }
 	save := func(r *rig, id string, res resourcesets.Sets, addons ...string) {
 		Expect(r.agents.Put(ctx, agents.Agent{ID: id, Principal: alice, Name: id, Addons: addons, Resources: res, Created: time.Now().UTC(),
 			Builtins: []string{builtins.GrantSavedAgents}, BuiltinsOn: []string{builtins.GroupSavedAgents}})).To(Succeed())
@@ -205,6 +207,54 @@ var _ = Describe("the resource list of a saved agent, at the chats service", fun
 			outs = append(outs, res.Out)
 		}
 		Expect(outs).To(Equal([]string{"ok:db-write", "refused:db-other"}), "the child's own list adds nothing the parent lacks; spawn: %+v", r.h.ResultsFor("spawn_agent"))
+	})
+
+	Describe("an add-on that defaults an agent to every resource", func() {
+		It("gives an agent with no list every resource", func() {
+			r := setupWith(true, true)
+			save(r, "ag", nil, "tables")
+			Expect(run(r, chat(r, "ag"), read("db-any"), write("db-any"))).To(Equal([]string{"ok:db-any", "ok:db-any"}))
+		})
+		It("still limits an agent that has a list, and keeps a read only entry read only", func() {
+			r := setupWith(true, true)
+			save(r, "ag", scopedList, "tables")
+			Expect(run(r, chat(r, "ag"), read("db-other"), write("db-read"), write("db-write"))).To(Equal([]string{"refused:db-other", "refused:db-read", "ok:db-write"}))
+		})
+		It("limits a sub-agent with no list by the list of its parent", func() {
+			r := setupWith(true, true)
+			save(r, "parent", scopedList, "tables")
+			save(r, "child", nil, "tables")
+			id := chat(r, "parent")
+			steps = []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"task":"child task","agent":"child","wait":true}`}, {Say: "parent done"}}
+			r.h.Script = func(a workspace.Actor, text string) []studiotest.ToolStep {
+				if text == "child task" {
+					return []studiotest.ToolStep{
+						{Tool: "addon__tables__rows-insert", Args: `{"resourceId":"db-write"}`},
+						{Tool: "addon__tables__rows-insert", Args: `{"resourceId":"db-other"}`},
+						{Say: "child done"},
+					}
+				}
+				return steps
+			}
+			sent(r.svc, alice, id, "go")
+			idle(r.svc, alice, id)
+			var outs []string
+			for _, res := range r.h.ResultsFor("addon__tables__rows-insert") {
+				outs = append(outs, res.Out)
+			}
+			Expect(outs).To(Equal([]string{"ok:db-write", "refused:db-other"}))
+		})
+		It("lets a chat select any resource when the agent has no list, and only listed ones otherwise", func() {
+			r := setupWith(true, true)
+			save(r, "open", nil, "tables")
+			save(r, "ag", scopedList, "tables")
+			got, err := r.svc.ResourceSelectable(ctx, alice, chat(r, "open"), "tables", "db-any")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got).To(BeTrue())
+			got, err = r.svc.ResourceSelectable(ctx, alice, chat(r, "ag"), "tables", "db-any")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got).To(BeFalse())
+		})
 	})
 
 	Describe("the selection of a chat", func() {
