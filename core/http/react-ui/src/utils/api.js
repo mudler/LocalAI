@@ -1502,6 +1502,12 @@ export const clusterApi = {
 }
 
 export const nodesApi = {
+  // The storage reclaim of one worker. A field set to null removes its
+  // override; dry_run false deletes.
+  storage: (id) => fetchJSON(API_CONFIG.endpoints.nodeReclaim(id)),
+  setStorage: (id, body) => fetchJSON(API_CONFIG.endpoints.nodeReclaimSettings(id), { method: 'PUT', body: JSON.stringify(body) }),
+  clearStorage: (id, category) => fetchJSON(`${API_CONFIG.endpoints.nodeReclaimSettings(id)}?category=${enc(category)}`, { method: 'DELETE' }),
+  runStorage: (id, category, dryRun) => postJSON(API_CONFIG.endpoints.nodeReclaimRun(id), { category, dry_run: dryRun }),
   list: () => fetchJSON(API_CONFIG.endpoints.nodes),
   get: (id) => fetchJSON(API_CONFIG.endpoints.node(id)),
   delete: (id) => fetchJSON(API_CONFIG.endpoints.node(id), { method: 'DELETE' }),

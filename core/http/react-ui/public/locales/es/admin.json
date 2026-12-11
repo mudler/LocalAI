@@ -673,7 +673,13 @@
       "noLimit": "sin límite de tamaño",
       "floor": "mantiene {{floor}} libres",
       "ttl_models": "se eliminan los modelos sin usar durante {{span}}",
-      "ttl_outputs": "se eliminan los archivos de más de {{span}}"
+      "ttl_outputs": "se eliminan los archivos de más de {{span}}",
+      "staged_one": "en {{n}} modelo",
+      "staged_other": "en {{n}} modelos",
+      "staging_one": "en {{n}} archivo",
+      "staging_other": "en {{n}} archivos",
+      "ttl_staged": "se eliminan los modelos sin uso durante {{span}}",
+      "ttl_staging": "se eliminan los archivos con más de {{span}}"
     },
     "bar": {
       "label": "{{name}}: {{used}} usados del disco de {{total}}",
@@ -696,7 +702,7 @@
       "open": "Workers",
       "title": "Archivos preparados en los workers",
       "state": "Se configura en cada worker",
-      "body": "Estos archivos están en el disco del worker y esta página no puede cambiar sus límites. Un worker lee los flags y las variables de entorno al arrancar, así que cambiarlos requiere reiniciarlo. Un administrador también puede sobrescribir los límites de un worker concreto sin reiniciarlo, mediante la API de administración o LocalAI Assistant. Todavía no hay una página para ello.",
+      "body": "Estos archivos están en el disco del worker y esta página no puede cambiar sus límites. Un worker lee los flags y las variables de entorno al arrancar, así que cambiarlos requiere reiniciarlo. Para sobrescribir los límites de un worker sin reiniciarlo, ábrelo en Workers y usa su pestaña Almacenamiento.",
       "models": "Los workers liberan por defecto sus copias de modelos. Para desactivarlo, arranca el worker con"
     },
     "noStaging": "Los archivos preparados solo existen en workers distribuidos, así que aquí no hay nada que configurar.",
@@ -720,11 +726,15 @@
     "dialog": {
       "title": {
         "models": "Qué se eliminaría: modelos",
-        "outputs": "Qué se eliminaría: archivos generados"
+        "outputs": "Qué se eliminaría: archivos generados",
+        "staged": "Qué se eliminaría: modelos preparados",
+        "staging": "Qué se eliminaría: archivos preparados"
       },
       "desc": {
         "models": "Primero los usados hace más tiempo. No se elimina nada hasta que confirmes.",
-        "outputs": "Primero los más antiguos. Un archivo eliminado se pierde para siempre."
+        "outputs": "Primero los más antiguos. Un archivo eliminado se pierde para siempre.",
+        "staged": "Primero los menos usados recientemente. El modelo permanece en el frontend. No se elimina nada hasta que confirmes.",
+        "staging": "Primero los más antiguos. Un archivo eliminado no se puede recuperar."
       },
       "itemAndReason": "Elemento y motivo",
       "listed": "El servidor lista los primeros {{shown}} de {{total}}. Los totales incluyen todos.",
@@ -745,7 +755,9 @@
         "hint_outputs": "Cambia los límites o inténtalo más tarde: los archivos recientes están protegidos.",
         "max_size": "Aun eliminando todo lo no protegido, quedarían {{short}} por encima del límite de {{limit}}.",
         "min_free": "Aun eliminando todo lo no protegido, faltarían {{short}} para los {{limit}} que deben quedar libres.",
-        "disk_total": "Lo solicitado es mayor que todo el disco ({{limit}})."
+        "disk_total": "Lo solicitado es mayor que todo el disco ({{limit}}).",
+        "hint_staged": "Desfija o detén un modelo, o cambia los límites.",
+        "hint_staging": "Cambia los límites o inténtalo más tarde: los archivos recientes están protegidos."
       },
       "done": {
         "title": "Liberación terminada",
@@ -757,7 +769,11 @@
         "deleted_outputs_other": "{{n}} archivos eliminados.",
         "skipped_one": "{{n}} pasó a usarse y se omitió.",
         "skipped_other": "{{n}} pasaron a usarse y se omitieron.",
-        "failed": "Algunas eliminaciones fallaron."
+        "failed": "Algunas eliminaciones fallaron.",
+        "deleted_staged_one": "{{n}} modelo preparado eliminado.",
+        "deleted_staged_other": "{{n}} modelos preparados eliminados.",
+        "deleted_staging_one": "{{n}} archivo eliminado.",
+        "deleted_staging_other": "{{n}} archivos eliminados."
       },
       "close": "Cerrar",
       "cancel": "Cancelar",
@@ -772,12 +788,211 @@
       "error": "No se pudo completar el plan de liberación.",
       "offNote": {
         "models": "La liberación de modelos está desactivada. Esta vista previa usa los límites vigentes; no se elimina nada mientras tanto.",
-        "outputs": "La limpieza de archivos generados está desactivada. Esta vista previa usa los límites vigentes; no se elimina nada mientras tanto."
+        "outputs": "La limpieza de archivos generados está desactivada. Esta vista previa usa los límites vigentes; no se elimina nada mientras tanto.",
+        "staged": "La liberación de modelos preparados está desactivada aquí. Esta vista previa usa los límites vigentes; no se elimina nada mientras esté desactivada.",
+        "staging": "La liberación de archivos preparados está desactivada aquí. Esta vista previa usa los límites vigentes; no se elimina nada mientras esté desactivada."
       },
       "nothing": "Nada que eliminar: se cumplen todos los límites.",
       "recheck": {
         "models": "La ejecución vuelve a comprobar. Un modelo que pasó a usarse se omite.",
-        "outputs": "La ejecución vuelve a comprobar. Se conservan los archivos modificados en los últimos 10 minutos."
+        "outputs": "La ejecución vuelve a comprobar. Se conservan los archivos modificados en los últimos 10 minutos.",
+        "staged": "La ejecución vuelve a comprobar. Un modelo que pasó a usarse se omite.",
+        "staging": "La ejecución vuelve a comprobar. Se conservan los archivos modificados en los últimos 10 minutos."
+      },
+      "delete_staged_one": "Eliminar {{n}} modelo preparado",
+      "delete_staged_other": "Eliminar {{n}} modelos preparados",
+      "delete_staging_one": "Eliminar {{n}} archivo",
+      "delete_staging_other": "Eliminar {{n}} archivos",
+      "after": {
+        "staged": "Modelos preparados después",
+        "staging": "Archivos preparados después"
+      },
+      "refused": {
+        "title": "No se eliminó nada",
+        "desc": "El worker no puede eliminar ahora."
+      },
+      "unreachableError": "El worker no respondió. No se eliminó nada.",
+      "unknownError": "El worker no respondió a la ejecución. Puede que haya eliminado o no. Vuelve a comprobar antes de reintentar.",
+      "forbiddenError": "No tienes permiso para esto. No se eliminó nada."
+    },
+    "why": {
+      "staged": {
+        "in_use": "Lo retiene un proceso de backend o una carga en este worker",
+        "pinned": "Fijado, o destino de failover en caliente",
+        "replica": "El clúster registra una réplica suya en este worker",
+        "recent": "Preparado o consultado en los últimos 10 minutos",
+        "transferring": "Se están transfiriendo sus archivos",
+        "unknown": "El frontend no tiene configuración para él, así que no puede volver a enviarlo",
+        "cannot_resend": "El frontend no puede volver a enviar estos archivos",
+        "blocked": "Ahora no se puede eliminar nada en este worker"
+      },
+      "staging": {
+        "recent": "Modificado en los últimos 10 minutos",
+        "in_use": "Una solicitud lo está usando"
+      },
+      "outputs": {
+        "recent": "Modificado en los últimos 10 minutos",
+        "in_use": "Una solicitud lo está usando"
+      }
+    },
+    "node": {
+      "category": {
+        "staged": "Modelos preparados",
+        "staging": "Archivos preparados"
+      },
+      "intro": "Lo que este worker guarda en disco y lo que se elimina al superar un límite. Un valor guardado aquí tiene prioridad sobre el entorno del worker y se aplica sin reiniciar.",
+      "notSaved": "Sin guardar",
+      "source": {
+        "override": "Definido aquí",
+        "flag": "Entorno del worker",
+        "default": "Predeterminado"
+      },
+      "useWorker": "Usar el valor del worker",
+      "useWorkerAll": "Usar los valores del worker en todo",
+      "save": "Guardar para este worker",
+      "discard": "Descartar",
+      "unsaved_one": "{{count}} cambio sin guardar.",
+      "unsaved_other": "{{count}} cambios sin guardar.",
+      "useSaved": "Vista previa y Liberar ahora usan los límites guardados.",
+      "saved": "Límites de almacenamiento guardados en {{name}}",
+      "workerValue": "Ahora usa el valor del worker",
+      "workerValues": "Ahora usa los valores del worker",
+      "saveFailed": "No se guardó: {{message}}",
+      "empty": "vacío",
+      "reclaimOff": "Activa primero la categoría y guarda",
+      "reclaimBlocked": "Ahora no se puede eliminar nada",
+      "checkAgain": "Volver a comprobar",
+      "showLimits": "Mostrar límites",
+      "hideLimits": "Ocultar límites",
+      "readError": {
+        "staged": "No se pudieron leer los modelos preparados.",
+        "staging": "No se pudieron leer los archivos preparados."
+      },
+      "nothingStaged": "Aquí no hay nada preparado. Un worker recibe una copia de un modelo la primera vez que lo carga.",
+      "models": {
+        "caption": "Modelos preparados en este worker",
+        "model": "Modelo, primero los menos usados",
+        "kept": "Se conserva porque",
+        "deletable": "Se puede eliminar",
+        "frees": "libera {{size}}",
+        "tag": {
+          "in_use": "En uso",
+          "pinned": "Fijado",
+          "replica": "Tiene una réplica",
+          "recent": "Recién preparado",
+          "transferring": "Transfiriendo",
+          "unknown": "No está en el frontend",
+          "cannot_resend": "No se puede reenviar",
+          "blocked": "Bloqueado"
+        }
+      },
+      "setHere": {
+        "title": "Definido aquí para este worker",
+        "none": "No hay nada definido aquí. El worker usa sus propios valores.",
+        "setting": "Ajuste",
+        "value": "Valor",
+        "remove": "Quitar",
+        "hint": "Lo guarda el clúster. El worker lo recibe en menos de un minuto cuando vuelve."
+      },
+      "block": {
+        "disabled": {
+          "title": "La liberación está desactivada aquí, así que no se elimina nada.",
+          "hint": "Actívala abajo y guarda.",
+          "hintFolded": "Para activarla, muestra los límites."
+        },
+        "shared_directory": {
+          "title": "El directorio de modelos de este worker es compartido, así que no se elimina nada.",
+          "hint": "Dale al worker su propio directorio de modelos y reinícialo. Si se comparte a propósito, no hay nada que hacer."
+        },
+        "older_workers": {
+          "title": "Otro worker usa una versión anterior y podría compartir este directorio, así que no se elimina nada.",
+          "hint": "Actualiza o quita los workers antiguos. Uno desconectado deja de contar a las 24 horas."
+        },
+        "unverified": {
+          "title": "El worker no pudo comprobar si su directorio de modelos es compartido, así que no se elimina nada.",
+          "hint": "Comprueba que el worker pueda escribir y listar su directorio de modelos. Su registro indica el paso que falló."
+        },
+        "frontend_unreachable": {
+          "title": "El worker no llega al frontend, que indica qué se puede eliminar con seguridad. No se elimina nada.",
+          "hint": "Revisa la red del worker al frontend. El worker vuelve a preguntar cada minuto."
+        },
+        "overlapping_directories": {
+          "title": "Un directorio de staging de este worker se solapa con otro del que no debe eliminar, así que no se elimina nada.",
+          "hint": "Mueve el directorio de staging fuera de la ruta de modelos, del directorio personal y de la raíz del sistema de archivos, y reinicia el worker."
+        },
+        "offline": {
+          "title": "Este worker no respondió.",
+          "hint": "Su uso de disco, modelos preparados y límites vigentes aparecen cuando vuelva. Inicia el worker o revisa su conexión."
+        },
+        "other": {
+          "title": "Ahora no se puede eliminar nada en este worker.",
+          "hint": "El registro del worker dice por qué."
+        }
+      },
+      "unsupported": {
+        "updates": "Actualizaciones",
+        "older_worker": {
+          "title": "Este worker usa una versión sin control de liberación de espacio.",
+          "body": "Actualízalo para ver y cambiar su almacenamiento aquí."
+        },
+        "pending": {
+          "title": "Este worker aún no está aprobado.",
+          "body": "Apruébalo para ver y cambiar su almacenamiento aquí."
+        },
+        "not_a_backend_node": {
+          "title": "Este nodo no ejecuta modelos.",
+          "body": "No guarda almacenamiento preparado."
+        }
+      },
+      "forbidden": "No tienes permiso para ver el almacenamiento de este worker.",
+      "gone": "Este worker ya no está en el clúster.",
+      "loadError": "No se pudo leer el almacenamiento de este worker.",
+      "stale": "Se muestra lo leído anteriormente.",
+      "notApplied": "El worker aún no ha aplicado los valores guardados.",
+      "eventsHint": "Las últimas eliminaciones en este worker desde que arrancó.",
+      "fields": {
+        "staged": {
+          "enabled": {
+            "label": "Eliminar modelos preparados sin uso",
+            "desc": "Elimina las copias menos usadas cuando se supera un límite. El modelo sigue en el frontend y se transfiere de nuevo en su próxima carga."
+          },
+          "max_size": {
+            "label": "Tamaño máximo de los modelos preparados",
+            "desc": "Por ejemplo 200GB o 500GiB. Vacío significa sin límite.",
+            "placeholder": "Sin límite"
+          },
+          "min_free": {
+            "label": "Espacio libre a conservar",
+            "desc": "Un porcentaje o una cantidad. Vacío es el valor predeterminado, 10%. 0 lo desactiva.",
+            "placeholder": "10%"
+          },
+          "ttl": {
+            "label": "Eliminar modelos sin uso durante",
+            "desc": "Por ejemplo 30d. Vacío significa nunca. El valor mínimo es 1h.",
+            "placeholder": "Nunca"
+          }
+        },
+        "staging": {
+          "enabled": {
+            "label": "Eliminar archivos preparados antiguos",
+            "desc": "Archivos de salida temporales que nadie liberó. Se conservan los modificados en los últimos 10 minutos."
+          },
+          "max_size": {
+            "label": "Tamaño máximo de los archivos preparados",
+            "desc": "Por ejemplo 10GB. Vacío significa sin límite.",
+            "placeholder": "Sin límite"
+          },
+          "min_free": {
+            "label": "Espacio libre a conservar",
+            "desc": "Un porcentaje o una cantidad. Vacío significa sin mínimo.",
+            "placeholder": "Sin mínimo"
+          },
+          "ttl": {
+            "label": "Eliminar archivos preparados después de",
+            "desc": "Ponlo más largo que tu generación más larga. Vacío es el valor predeterminado, 6h. 0 lo desactiva.",
+            "placeholder": "6h"
+          }
+        }
       }
     }
   }

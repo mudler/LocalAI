@@ -27,6 +27,8 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import ActionMenu from '../components/ActionMenu'
 import CapacityEditor from '../components/nodes/CapacityEditor'
 import NodeLimitsPane from '../components/nodes/NodeLimitsPane'
+import NodeStorage, { NO_DRAFTS } from '../components/nodes/NodeStorage'
+import UnsavedChangesGuard from '../components/UnsavedChangesGuard'
 import KeyValueChips from '../components/nodes/KeyValueChips'
 import { canEditEviction, clusterEviction } from '../components/nodes/nodeEviction'
 import { formatVRAM, timeAgo } from '../components/nodes/nodeStatus'
@@ -41,7 +43,7 @@ import Icon from '../components/Icon'
 import './swarm.css'
 import './workers.css'
 
-const TABS = ['backends', 'history', 'logs', 'settings']
+const TABS = ['backends', 'storage', 'history', 'logs', 'settings']
 const TONES = { ok: 'ok', warn: 'warn', error: 'error', idle: 'idle' }
 
 // One worker, as a page: whether it is well, the last hour of what it does,
@@ -76,6 +78,9 @@ export default function NodeDetail() {
   const [confirmShrinkState, setConfirmShrinkState] = useState(null)
   const [cluster, setCluster] = useState({ nodes: null, rows: null, rules: null })
   const [clusterSettings, setClusterSettings] = useState(null)
+  // What was typed in the Storage tab and not saved. The page holds it, so
+  // looking at another tab does not lose it.
+  const [storageDrafts, setStorageDrafts] = useState(NO_DRAFTS)
 
   // "config" is the name an old link may hold.
   const asked = params.get('tab') === 'config' ? 'settings' : params.get('tab')
@@ -112,6 +117,7 @@ export default function NodeDetail() {
 
   // Another worker must not show what the last one had.
   useEffect(() => { setModels([]); setBackends({ list: [], error: '' }); refresh() }, [refresh])
+  useEffect(() => { setStorageDrafts(NO_DRAFTS) }, [id])
   usePolling(() => refresh({ quiet: true }), 10_000, { immediate: false, enabled: !!node })
 
   // The last hour of this worker's readings, while the page is open, and the
@@ -230,7 +236,8 @@ export default function NodeDetail() {
   const status = statusOf(node, reasons, t, { ageText: age, now })
   const summaryOfHour = history === undefined ? undefined : summarizeHistory(history)
   const untimed = Boolean(summaryOfHour && !summaryOfHour.seen.tps && summaryOfHour.untimed)
-  const tabs = TABS.filter(key => !(isAgent && key === 'backends'))
+  // An agent worker runs no backends and keeps no models.
+  const tabs = TABS.filter(key => !(isAgent && (key === 'backends' || key === 'storage')))
   const tab = tabs.includes(asked) ? asked : tabs[0]
   const setTab = value => setParams(current => {
     const next = new URLSearchParams(current)
@@ -420,6 +427,12 @@ export default function NodeDetail() {
         </div>
       )}
 
+      {tab === 'storage' && !isAgent && (
+        <div className="dk-tabpanel" role="tabpanel" id="sw-panel-storage" aria-labelledby="sw-tab-storage" tabIndex={0}>
+          <NodeStorage key={id} node={node} drafts={storageDrafts} setDrafts={setStorageDrafts} addToast={addToast} />
+        </div>
+      )}
+
       {tab === 'history' && !isAgent && (
         <div className="dk-tabpanel" role="tabpanel" id="sw-panel-history" aria-labelledby="sw-tab-history" tabIndex={0}>
           <DaysHistory source={id} />
@@ -496,6 +509,8 @@ export default function NodeDetail() {
           </div>
         </div>
       )}
+
+      <UnsavedChangesGuard when={Object.values(storageDrafts).some(d => Object.keys(d).length > 0)} />
 
       {dialog === 'drain' && (
         <SwarmDialog

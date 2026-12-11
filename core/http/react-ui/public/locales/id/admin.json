@@ -696,7 +696,13 @@
       "noLimit": "tanpa batas ukuran",
       "floor": "menjaga {{floor}} kosong",
       "ttl_models": "model yang tidak dipakai selama {{span}} dihapus",
-      "ttl_outputs": "berkas yang lebih lama dari {{span}} dihapus"
+      "ttl_outputs": "berkas yang lebih lama dari {{span}} dihapus",
+      "staged_one": "dalam {{n}} model",
+      "staged_other": "dalam {{n}} model",
+      "staging_one": "dalam {{n}} berkas",
+      "staging_other": "dalam {{n}} berkas",
+      "ttl_staged": "model yang tidak dipakai selama {{span}} dihapus",
+      "ttl_staging": "berkas yang lebih lama dari {{span}} dihapus"
     },
     "bar": {
       "label": "{{name}} memakai {{used}} dari disk {{total}}",
@@ -719,7 +725,7 @@
       "open": "Worker",
       "title": "Berkas staging di worker",
       "state": "Diatur di tiap worker",
-      "body": "Berkas ini ada di disk worker dan halaman ini tidak bisa mengubah batasnya. Worker membaca flag dan variabel lingkungan saat mulai, jadi mengubahnya perlu mulai ulang. Administrator juga dapat menimpa batas satu worker tanpa memulai ulang, melalui API admin atau Asisten LocalAI. Belum ada halaman untuk itu.",
+      "body": "Berkas ini ada di disk worker dan halaman ini tidak bisa mengubah batasnya. Worker membaca flag dan variabel lingkungan saat mulai, jadi mengubahnya perlu mulai ulang. Untuk menimpa batas satu worker tanpa memulai ulang, buka worker itu di Workers dan pakai tab Penyimpanan.",
       "models": "Secara bawaan worker membersihkan salinan modelnya sendiri. Untuk mematikannya, jalankan worker dengan"
     },
     "noStaging": "Berkas staging hanya ada di worker terdistribusi, jadi tidak ada yang perlu diatur di sini.",
@@ -743,11 +749,15 @@
     "dialog": {
       "title": {
         "models": "Yang akan dihapus: model",
-        "outputs": "Yang akan dihapus: berkas hasil"
+        "outputs": "Yang akan dihapus: berkas hasil",
+        "staged": "Yang akan dihapus: model staging",
+        "staging": "Yang akan dihapus: berkas staging"
       },
       "desc": {
         "models": "Yang paling lama tidak dipakai lebih dulu. Tidak ada yang dihapus sebelum Anda konfirmasi.",
-        "outputs": "Yang paling lama lebih dulu. Berkas yang dihapus hilang selamanya."
+        "outputs": "Yang paling lama lebih dulu. Berkas yang dihapus hilang selamanya.",
+        "staged": "Yang paling lama tidak dipakai lebih dulu. Model tetap ada di frontend. Tidak ada yang dihapus sebelum Anda mengonfirmasi.",
+        "staging": "Yang paling lama lebih dulu. Berkas yang dihapus hilang selamanya."
       },
       "itemAndReason": "Item dan alasan",
       "listed": "Server menampilkan {{shown}} pertama dari {{total}}. Totalnya mencakup semuanya.",
@@ -768,7 +778,9 @@
         "hint_outputs": "Ubah batas atau coba lagi nanti: berkas baru dilindungi.",
         "max_size": "Menghapus semua yang tidak dilindungi masih menyisakan {{short}} di atas batas ukuran {{limit}}.",
         "min_free": "Menghapus semua yang tidak dilindungi masih kurang {{short}} dari {{limit}} yang harus kosong.",
-        "disk_total": "Yang diminta lebih besar dari seluruh disk ({{limit}})."
+        "disk_total": "Yang diminta lebih besar dari seluruh disk ({{limit}}).",
+        "hint_staged": "Lepas sematan atau hentikan sebuah model, atau ubah batasnya.",
+        "hint_staging": "Ubah batasnya, atau coba lagi nanti: berkas baru dilindungi."
       },
       "done": {
         "title": "Pembersihan selesai",
@@ -780,7 +792,11 @@
         "deleted_outputs_other": "{{n}} berkas dihapus.",
         "skipped_one": "{{n}} mulai dipakai dan dilewati.",
         "skipped_other": "{{n}} mulai dipakai dan dilewati.",
-        "failed": "Sebagian penghapusan gagal."
+        "failed": "Sebagian penghapusan gagal.",
+        "deleted_staged_one": "{{n}} model staging dihapus.",
+        "deleted_staged_other": "{{n}} model staging dihapus.",
+        "deleted_staging_one": "{{n}} berkas dihapus.",
+        "deleted_staging_other": "{{n}} berkas dihapus."
       },
       "close": "Tutup",
       "cancel": "Batal",
@@ -795,12 +811,211 @@
       "error": "Rencana pembersihan tidak dapat diselesaikan.",
       "offNote": {
         "models": "Pembersihan model mati. Pratinjau ini memakai batas yang berlaku; tidak ada yang dihapus selama mati.",
-        "outputs": "Pembersihan berkas hasil mati. Pratinjau ini memakai batas yang berlaku; tidak ada yang dihapus selama mati."
+        "outputs": "Pembersihan berkas hasil mati. Pratinjau ini memakai batas yang berlaku; tidak ada yang dihapus selama mati.",
+        "staged": "Pembersihan model staging mati di sini. Pratinjau ini memakai batas yang berlaku; tidak ada yang dihapus selama mati.",
+        "staging": "Pembersihan berkas staging mati di sini. Pratinjau ini memakai batas yang berlaku; tidak ada yang dihapus selama mati."
       },
       "nothing": "Tidak ada yang perlu dihapus: semua batas terpenuhi.",
       "recheck": {
         "models": "Saat dijalankan diperiksa lagi. Model yang mulai dipakai dilewati.",
-        "outputs": "Saat dijalankan diperiksa lagi. Berkas yang berubah dalam 10 menit terakhir disimpan."
+        "outputs": "Saat dijalankan diperiksa lagi. Berkas yang berubah dalam 10 menit terakhir disimpan.",
+        "staged": "Saat dijalankan diperiksa lagi. Model yang mulai dipakai dilewati.",
+        "staging": "Saat dijalankan diperiksa lagi. Berkas yang diubah dalam 10 menit terakhir disimpan."
+      },
+      "delete_staged_one": "Hapus {{n}} model staging",
+      "delete_staged_other": "Hapus {{n}} model staging",
+      "delete_staging_one": "Hapus {{n}} berkas",
+      "delete_staging_other": "Hapus {{n}} berkas",
+      "after": {
+        "staged": "Model staging sesudahnya",
+        "staging": "Berkas staging sesudahnya"
+      },
+      "refused": {
+        "title": "Tidak ada yang dihapus",
+        "desc": "Worker tidak boleh menghapus sekarang."
+      },
+      "unreachableError": "Worker tidak menjawab. Tidak ada yang dihapus.",
+      "unknownError": "Worker tidak menjawab saat dijalankan. Mungkin sudah menghapus, mungkin belum. Periksa lagi sebelum mencoba ulang.",
+      "forbiddenError": "Anda tidak diizinkan melakukan ini. Tidak ada yang dihapus."
+    },
+    "why": {
+      "staged": {
+        "in_use": "Dipegang proses backend atau pemuatan di worker ini",
+        "pinned": "Disematkan, atau target failover siaga",
+        "replica": "Klaster mencatat replikanya di worker ini",
+        "recent": "Dipindahkan atau ditanyakan dalam 10 menit terakhir",
+        "transferring": "Berkasnya sedang ditransfer",
+        "unknown": "Frontend tidak punya konfigurasinya, jadi tidak bisa mengirimnya lagi",
+        "cannot_resend": "Frontend tidak bisa mengirim berkas ini lagi",
+        "blocked": "Sekarang tidak ada yang boleh dihapus di worker ini"
+      },
+      "staging": {
+        "recent": "Diubah dalam 10 menit terakhir",
+        "in_use": "Sedang dipakai sebuah permintaan"
+      },
+      "outputs": {
+        "recent": "Diubah dalam 10 menit terakhir",
+        "in_use": "Sedang dipakai sebuah permintaan"
+      }
+    },
+    "node": {
+      "category": {
+        "staged": "Model staging",
+        "staging": "Berkas staging"
+      },
+      "intro": "Apa yang disimpan worker ini di disk, dan apa yang dihapus saat batas terlewati. Nilai yang disimpan di sini mengalahkan lingkungan worker dan berlaku tanpa mulai ulang.",
+      "notSaved": "Belum disimpan",
+      "source": {
+        "override": "Diatur di sini",
+        "flag": "Lingkungan worker",
+        "default": "Bawaan"
+      },
+      "useWorker": "Pakai nilai worker",
+      "useWorkerAll": "Pakai nilai worker untuk semua",
+      "save": "Simpan untuk worker ini",
+      "discard": "Buang",
+      "unsaved_one": "{{count}} perubahan belum disimpan.",
+      "unsaved_other": "{{count}} perubahan belum disimpan.",
+      "useSaved": "Pratinjau dan Bersihkan sekarang memakai batas yang tersimpan.",
+      "saved": "Batas penyimpanan disimpan di {{name}}",
+      "workerValue": "Sekarang memakai nilai worker",
+      "workerValues": "Sekarang memakai nilai-nilai worker",
+      "saveFailed": "Tidak tersimpan: {{message}}",
+      "empty": "kosong",
+      "reclaimOff": "Nyalakan kategori dan simpan dulu",
+      "reclaimBlocked": "Sekarang tidak ada yang boleh dihapus",
+      "checkAgain": "Periksa lagi",
+      "showLimits": "Tampilkan batas",
+      "hideLimits": "Sembunyikan batas",
+      "readError": {
+        "staged": "Model staging tidak bisa dibaca.",
+        "staging": "Berkas staging tidak bisa dibaca."
+      },
+      "nothingStaged": "Belum ada yang dipindahkan ke sini. Worker menerima salinan model saat pertama kali memuatnya.",
+      "models": {
+        "caption": "Model staging di worker ini",
+        "model": "Model, yang paling lama tidak dipakai lebih dulu",
+        "kept": "Disimpan karena",
+        "deletable": "Bisa dihapus",
+        "frees": "membebaskan {{size}}",
+        "tag": {
+          "in_use": "Sedang dipakai",
+          "pinned": "Disematkan",
+          "replica": "Punya replika",
+          "recent": "Baru dipindahkan",
+          "transferring": "Sedang ditransfer",
+          "unknown": "Tidak ada di frontend",
+          "cannot_resend": "Tidak bisa dikirim ulang",
+          "blocked": "Diblokir"
+        }
+      },
+      "setHere": {
+        "title": "Diatur di sini untuk worker ini",
+        "none": "Tidak ada yang diatur di sini. Worker memakai nilainya sendiri.",
+        "setting": "Setelan",
+        "value": "Nilai",
+        "remove": "Hapus",
+        "hint": "Disimpan oleh klaster. Worker menerimanya dalam satu menit setelah kembali."
+      },
+      "block": {
+        "disabled": {
+          "title": "Pembersihan mati di sini, jadi tidak ada yang dihapus.",
+          "hint": "Nyalakan di bawah lalu simpan.",
+          "hintFolded": "Untuk menyalakannya, tampilkan batasnya."
+        },
+        "shared_directory": {
+          "title": "Direktori model worker ini dipakai bersama, jadi tidak ada yang dihapus.",
+          "hint": "Beri worker direktori model sendiri lalu mulai ulang. Jika memang sengaja dibagi, tidak perlu apa-apa."
+        },
+        "older_workers": {
+          "title": "Worker lain memakai versi lama dan mungkin berbagi direktori ini, jadi tidak ada yang dihapus.",
+          "hint": "Perbarui atau hapus worker lama. Yang offline tidak dihitung lagi setelah 24 jam."
+        },
+        "unverified": {
+          "title": "Worker tidak bisa memeriksa apakah direktori modelnya dipakai bersama, jadi tidak ada yang dihapus.",
+          "hint": "Pastikan worker bisa menulis dan membaca daftar direktori modelnya. Lognya menyebut langkah yang gagal."
+        },
+        "frontend_unreachable": {
+          "title": "Worker tidak bisa menjangkau frontend, yang menentukan apa yang aman dihapus. Tidak ada yang dihapus.",
+          "hint": "Periksa jaringan dari worker ke frontend. Worker bertanya lagi tiap menit."
+        },
+        "overlapping_directories": {
+          "title": "Direktori staging worker ini tumpang tindih dengan direktori yang tidak boleh dihapus isinya, jadi tidak ada yang dihapus.",
+          "hint": "Pindahkan direktori staging ke luar jalur model, direktori home, dan root sistem berkas, lalu mulai ulang worker."
+        },
+        "offline": {
+          "title": "Worker ini tidak menjawab.",
+          "hint": "Pemakaian disk, model staging, dan batas yang berlaku tampil saat worker kembali. Jalankan worker atau periksa koneksinya."
+        },
+        "other": {
+          "title": "Sekarang tidak ada yang boleh dihapus di worker ini.",
+          "hint": "Log worker menyebut alasannya."
+        }
+      },
+      "unsupported": {
+        "updates": "Pembaruan",
+        "older_worker": {
+          "title": "Versi worker ini belum punya kontrol pembersihan penyimpanan.",
+          "body": "Perbarui agar penyimpanannya bisa dilihat dan diubah di sini."
+        },
+        "pending": {
+          "title": "Worker ini belum disetujui.",
+          "body": "Setujui agar penyimpanannya bisa dilihat dan diubah di sini."
+        },
+        "not_a_backend_node": {
+          "title": "Node ini tidak menjalankan model.",
+          "body": "Node ini tidak menyimpan data staging."
+        }
+      },
+      "forbidden": "Anda tidak diizinkan melihat penyimpanan worker ini.",
+      "gone": "Worker ini sudah tidak ada di klaster.",
+      "loadError": "Penyimpanan worker ini tidak bisa dibaca.",
+      "stale": "Yang tampil adalah data sebelumnya.",
+      "notApplied": "Worker belum menerapkan nilai yang disimpan.",
+      "eventsHint": "Penghapusan terakhir di worker ini sejak dijalankan.",
+      "fields": {
+        "staged": {
+          "enabled": {
+            "label": "Hapus model staging yang tidak dipakai",
+            "desc": "Hapus salinan yang paling lama tidak dipakai saat batas terlewati. Model tetap di frontend dan ditransfer lagi saat dimuat berikutnya."
+          },
+          "max_size": {
+            "label": "Ukuran maksimum model staging",
+            "desc": "Misalnya 200GB atau 500GiB. Kosong berarti tanpa batas.",
+            "placeholder": "Tanpa batas"
+          },
+          "min_free": {
+            "label": "Ruang kosong yang disisakan",
+            "desc": "Persentase atau jumlah. Kosong berarti bawaan, 10%. 0 mematikannya.",
+            "placeholder": "10%"
+          },
+          "ttl": {
+            "label": "Hapus model yang tidak dipakai selama",
+            "desc": "Misalnya 30d. Kosong berarti tidak pernah. Nilai terpendek 1h.",
+            "placeholder": "Tidak pernah"
+          }
+        },
+        "staging": {
+          "enabled": {
+            "label": "Hapus berkas staging lama",
+            "desc": "Berkas keluaran sementara yang tidak dilepas siapa pun. Berkas yang diubah dalam 10 menit terakhir disimpan."
+          },
+          "max_size": {
+            "label": "Ukuran maksimum berkas staging",
+            "desc": "Misalnya 10GB. Kosong berarti tanpa batas.",
+            "placeholder": "Tanpa batas"
+          },
+          "min_free": {
+            "label": "Ruang kosong yang disisakan",
+            "desc": "Persentase atau jumlah. Kosong berarti tanpa batas bawah.",
+            "placeholder": "Tanpa batas bawah"
+          },
+          "ttl": {
+            "label": "Hapus berkas staging setelah",
+            "desc": "Atur lebih lama dari proses pembuatan terlama Anda. Kosong berarti bawaan, 6h. 0 mematikannya.",
+            "placeholder": "6h"
+          }
+        }
       }
     }
   }

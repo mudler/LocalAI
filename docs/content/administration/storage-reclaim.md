@@ -90,6 +90,21 @@ The frontend that answers can only look at its own disk. With several frontends 
 
 In distributed mode an administrator can change, for one worker, whether the `models` and `staging` categories are enabled and their `max_size`, `min_free` and `ttl`. The change needs no restart. An override beats the flags of the worker, and clearing it returns to the flags.
 
+#### The Storage tab of a worker
+
+Open **Workers**, choose a worker, then **Storage**. Agent workers have no Storage tab.
+
+For **Staged models** and **Staged files** the tab shows the space used, the free space of the disk, each setting with its source (**Default**, **Worker environment** or **Set here**) and the last deletions. For staged models it also lists up to 200 models, least recently used first, with the reason why a model is kept. The limits of staged files stay folded while that category is off: press **Show limits** to switch it on.
+
+- Change the fields and press **Save for this worker**. Each category saves on its own, and only the fields that you changed.
+- **Use the worker's value** removes one override and applies at once.
+- **Preview** shows what a run would delete, and why each protected item is kept. **Reclaim now** opens the same dialog, and only its **Delete** button deletes. Both use the saved limits.
+- When the worker may not delete, the tab says why and what to do, and there is no **Delete** button.
+- When the worker does not answer, the tab shows the overrides that the cluster keeps. You can remove them, but you cannot add or change one until the worker is back.
+- A worker of an older version has no storage to show. Upgrade it.
+
+#### API
+
 The override is stored with the node in the cluster database, so every frontend shows the same one and it survives restarts. The worker gets it at once when the frontend can reach it, and otherwise within a minute of its return. The worker also keeps the last override on its disk and applies it at start, before any frontend answers. If that file cannot be read, the worker deletes nothing until the frontend sends the override again. A worker that restarts or shuts down keeps its node and its override. Removing a node in the frontend removes its override: when the worker registers again it is a new node that starts with its flags, so an override that switched the reclaim off is gone. Set it again, or use the flag of the worker for a setting that must always hold.
 
 | Route | Does |
@@ -119,7 +134,9 @@ A `PUT` changes only the fields in its body:
 
 An empty `max_size` is no cap, an empty `min_free` or `ttl` is the default of the category, and `0` switches a floor or a `ttl` off.
 
-A worker of an older version answers `200` with `"supported": false` and `"reason": "older_worker"`, and a worker that cannot be reached with `"reachable": false`. A real run answers `409` with `storage_reclaim_disabled` for a category that is off, `409` with `storage_reclaim_blocked` when the worker may not delete now (the message names the reason, such as `shared_directory`), and `507` when the limits cannot be met. A dry run answers `200` and gives the reason in `reason`. The routes are for administrators. The LocalAI Assistant has the same operations as the `node_storage_status`, `set_node_storage_limits` and `reclaim_node_storage` tools.
+A worker of an older version answers `200` with `"supported": false` and `"reason": "older_worker"`, and a worker that cannot be reached with `"reachable": false`. A real run answers `409` with `storage_reclaim_disabled` for a category that is off, `409` with `storage_reclaim_blocked` when the worker may not delete now, and `507` when the limits cannot be met. The `error` of `storage_reclaim_blocked` has the reason code in `reason`, such as `shared_directory`. A dry run answers `200` and gives the reason in `reason`.
+
+Each item in `plan.protected` has a `protected_reason`: `in_use`, `pinned`, `replica`, `recent`, `transferring`, `unknown` or `blocked`. A worker that is older than this field sends none, and the item has no reason to show. The routes are for administrators. The LocalAI Assistant has the same operations as the `node_storage_status`, `set_node_storage_limits` and `reclaim_node_storage` tools.
 
 ## Limits
 
@@ -224,7 +241,7 @@ Open **Administration**, **Settings**, **Storage**. For models and for generated
 
 The page counts 1 GB as 1024 MB. When you type a size such as `300GB` (powers of 1000), the page shows under the field what it reads as.
 
-The page does not offer the `staging` settings, which only a worker enforces, or the policy, which has one value. In distributed mode it shows the `models` category as not available, and shows the flags that set the limits of a worker. It cannot change a worker: to override the limits of one worker without a restart, use the [admin API or the LocalAI Assistant](#control-a-worker-from-the-frontend). There is no page for that yet.
+The page does not offer the `staging` settings, which only a worker enforces, or the policy, which has one value. In distributed mode it shows the `models` category as not available, and shows the flags that set the limits of a worker. It cannot change a worker. To override the limits of one worker without a restart, use the [Storage tab of that worker](#the-storage-tab-of-a-worker).
 
 ### Models page
 

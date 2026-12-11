@@ -228,7 +228,8 @@
     "drainingEmpty": "Ya no queda nada en él. Ya puede detener el worker.",
     "tab": {
       "settings": "Ajustes",
-      "history": "Historial"
+      "history": "Historial",
+      "storage": "Almacenamiento"
     },
     "back": "Todos los workers"
   },

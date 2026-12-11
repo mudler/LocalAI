@@ -572,7 +572,13 @@
       "noLimit": "boyut sınırı yok",
       "floor": "{{floor}} boş tutulur",
       "ttl_models": "{{span}} kullanılmayan modeller silinir",
-      "ttl_outputs": "{{span}} süresinden eski dosyalar silinir"
+      "ttl_outputs": "{{span}} süresinden eski dosyalar silinir",
+      "staged_one": "{{n}} modelde",
+      "staged_other": "{{n}} modelde",
+      "staging_one": "{{n}} dosyada",
+      "staging_other": "{{n}} dosyada",
+      "ttl_staged": "{{span}} kullanılmayan modeller silinir",
+      "ttl_staging": "{{span}} süresinden eski dosyalar silinir"
     },
     "bar": {
       "label": "{{name}}: {{total}} diskin {{used}} kadarı kullanılıyor",
@@ -595,7 +601,7 @@
       "open": "Worker’lar",
       "title": "Worker’lardaki aktarılan dosyalar",
       "state": "Her worker’da ayarlanır",
-      "body": "Bu dosyalar worker diskindedir ve bu sayfa sınırlarını değiştiremez. Worker, bayrakları ve ortam değişkenlerini başlarken okur; bunları değiştirmek yeniden başlatma gerektirir. Yönetici ayrıca tek bir worker’ın sınırlarını yeniden başlatmadan, yönetici API’si veya LocalAI Asistanı üzerinden geçersiz kılabilir. Bunun için henüz bir sayfa yok.",
+      "body": "Bu dosyalar worker diskindedir ve bu sayfa sınırlarını değiştiremez. Worker, bayrakları ve ortam değişkenlerini başlarken okur; bunları değiştirmek yeniden başlatma gerektirir. Tek bir worker’ın sınırlarını yeniden başlatmadan geçersiz kılmak için onu Workers altında açıp Depolama sekmesini kullanın.",
       "models": "Worker’lar kendi model kopyalarını varsayılan olarak temizler. Kapatmak için worker’ı şununla başlatın:"
     },
     "noStaging": "Aktarılan dosyalar yalnızca dağıtık worker’larda bulunur; burada ayarlanacak bir şey yok.",
@@ -619,11 +625,15 @@
     "dialog": {
       "title": {
         "models": "Neler silinecek: modeller",
-        "outputs": "Neler silinecek: üretilen dosyalar"
+        "outputs": "Neler silinecek: üretilen dosyalar",
+        "staged": "Neler silinecek: aktarılan modeller",
+        "staging": "Neler silinecek: aktarılan dosyalar"
       },
       "desc": {
         "models": "En uzun süredir kullanılmayanlar önce. Onaylamadan hiçbir şey silinmez.",
-        "outputs": "En eskiler önce. Silinen dosya geri getirilemez."
+        "outputs": "En eskiler önce. Silinen dosya geri getirilemez.",
+        "staged": "En uzun süredir kullanılmayanlar önce. Model frontend’de kalır. Siz onaylayana kadar hiçbir şey silinmez.",
+        "staging": "En eskiler önce. Silinen dosya geri gelmez."
       },
       "itemAndReason": "Öğe ve neden",
       "listed": "Sunucu {{total}} öğeden ilk {{shown}} tanesini listeler. Toplamlar hepsini kapsar.",
@@ -644,7 +654,9 @@
         "hint_outputs": "Sınırları değiştirin veya sonra yeniden deneyin: yeni dosyalar korunur.",
         "max_size": "Korumasız her şey silinse de {{limit}} boyut sınırının {{short}} üzerinde kalınır.",
         "min_free": "Korumasız her şey silinse de boş tutulacak {{limit}} için {{short}} eksik kalır.",
-        "disk_total": "İstenen alan tüm diskten ({{limit}}) büyük."
+        "disk_total": "İstenen alan tüm diskten ({{limit}}) büyük.",
+        "hint_staged": "Bir modelin sabitlemesini kaldırın veya durdurun ya da sınırları değiştirin.",
+        "hint_staging": "Sınırları değiştirin veya sonra yeniden deneyin: yeni dosyalar korunur."
       },
       "done": {
         "title": "Temizleme bitti",
@@ -656,7 +668,11 @@
         "deleted_outputs_other": "{{n}} dosya silindi.",
         "skipped_one": "{{n}} kullanıma girdiği için atlandı.",
         "skipped_other": "{{n}} kullanıma girdiği için atlandı.",
-        "failed": "Bazı silmeler başarısız oldu."
+        "failed": "Bazı silmeler başarısız oldu.",
+        "deleted_staged_one": "{{n}} aktarılan model silindi.",
+        "deleted_staged_other": "{{n}} aktarılan model silindi.",
+        "deleted_staging_one": "{{n}} dosya silindi.",
+        "deleted_staging_other": "{{n}} dosya silindi."
       },
       "close": "Kapat",
       "cancel": "Vazgeç",
@@ -671,12 +687,211 @@
       "error": "Temizleme planı tamamlanamadı.",
       "offNote": {
         "models": "Model temizleme kapalı. Önizleme geçerli sınırları kullanır; kapalıyken hiçbir şey silinmez.",
-        "outputs": "Üretilen dosyaların temizliği kapalı. Önizleme geçerli sınırları kullanır; kapalıyken hiçbir şey silinmez."
+        "outputs": "Üretilen dosyaların temizliği kapalı. Önizleme geçerli sınırları kullanır; kapalıyken hiçbir şey silinmez.",
+        "staged": "Aktarılan modellerin temizlenmesi burada kapalı. Bu önizleme geçerli sınırları kullanır; kapalıyken hiçbir şey silinmez.",
+        "staging": "Aktarılan dosyaların temizlenmesi burada kapalı. Bu önizleme geçerli sınırları kullanır; kapalıyken hiçbir şey silinmez."
       },
       "nothing": "Silinecek bir şey yok: tüm sınırlar karşılanıyor.",
       "recheck": {
         "models": "Çalıştırırken yeniden denetlenir. Kullanıma giren model atlanır.",
-        "outputs": "Çalıştırırken yeniden denetlenir. Son 10 dakikada değişen dosyalar korunur."
+        "outputs": "Çalıştırırken yeniden denetlenir. Son 10 dakikada değişen dosyalar korunur.",
+        "staged": "Çalıştırırken yeniden denetlenir. Kullanıma giren model atlanır.",
+        "staging": "Çalıştırırken yeniden denetlenir. Son 10 dakikada değişen dosyalar korunur."
+      },
+      "delete_staged_one": "{{n}} aktarılan modeli sil",
+      "delete_staged_other": "{{n}} aktarılan modeli sil",
+      "delete_staging_one": "{{n}} dosyayı sil",
+      "delete_staging_other": "{{n}} dosyayı sil",
+      "after": {
+        "staged": "Sonrasında aktarılan modeller",
+        "staging": "Sonrasında aktarılan dosyalar"
+      },
+      "refused": {
+        "title": "Hiçbir şey silinmedi",
+        "desc": "Worker şu anda silemez."
+      },
+      "unreachableError": "Worker yanıt vermedi. Hiçbir şey silinmedi.",
+      "unknownError": "Worker çalıştırmaya yanıt vermedi. Silmiş olabilir de olmayabilir de. Yeniden denemeden önce tekrar denetleyin.",
+      "forbiddenError": "Bunu yapma izniniz yok. Hiçbir şey silinmedi."
+    },
+    "why": {
+      "staged": {
+        "in_use": "Bu worker’daki bir backend süreci veya yükleme tutuyor",
+        "pinned": "Sabitlenmiş veya hazır bekleyen yedek hedefi",
+        "replica": "Küme bu worker’da bir kopyasını listeliyor",
+        "recent": "Son 10 dakikada aktarıldı veya soruldu",
+        "transferring": "Dosyaları aktarılıyor",
+        "unknown": "Frontend’de yapılandırması yok, yeniden gönderemez",
+        "cannot_resend": "Frontend bu dosyaları yeniden gönderemez",
+        "blocked": "Bu worker’da şu anda hiçbir şey silinemez"
+      },
+      "staging": {
+        "recent": "Son 10 dakikada değişti",
+        "in_use": "Bir istek kullanıyor"
+      },
+      "outputs": {
+        "recent": "Son 10 dakikada değişti",
+        "in_use": "Bir istek kullanıyor"
+      }
+    },
+    "node": {
+      "category": {
+        "staged": "Aktarılan modeller",
+        "staging": "Aktarılan dosyalar"
+      },
+      "intro": "Bu worker’ın diskte tuttukları ve sınır aşıldığında silinenler. Burada kaydedilen değer worker ortamının önüne geçer ve yeniden başlatmadan uygulanır.",
+      "notSaved": "Kaydedilmedi",
+      "source": {
+        "override": "Burada ayarlandı",
+        "flag": "Worker ortamı",
+        "default": "Varsayılan"
+      },
+      "useWorker": "Worker değerini kullan",
+      "useWorkerAll": "Tümünde worker değerlerini kullan",
+      "save": "Bu worker için kaydet",
+      "discard": "Vazgeç",
+      "unsaved_one": "{{count}} değişiklik kaydedilmedi.",
+      "unsaved_other": "{{count}} değişiklik kaydedilmedi.",
+      "useSaved": "Önizle ve Şimdi temizle kayıtlı sınırları kullanır.",
+      "saved": "Depolama sınırları {{name}} üzerine kaydedildi",
+      "workerValue": "Artık worker değeri kullanılıyor",
+      "workerValues": "Artık worker değerleri kullanılıyor",
+      "saveFailed": "Kaydedilmedi: {{message}}",
+      "empty": "boş",
+      "reclaimOff": "Önce kategoriyi açıp kaydedin",
+      "reclaimBlocked": "Şu anda hiçbir şey silinemez",
+      "checkAgain": "Yeniden denetle",
+      "showLimits": "Sınırları göster",
+      "hideLimits": "Sınırları gizle",
+      "readError": {
+        "staged": "Aktarılan modeller okunamadı.",
+        "staging": "Aktarılan dosyalar okunamadı."
+      },
+      "nothingStaged": "Burada aktarılmış bir şey yok. Worker bir modeli ilk yüklediğinde kopyasını alır.",
+      "models": {
+        "caption": "Bu worker’daki aktarılan modeller",
+        "model": "Model, en uzun süredir kullanılmayan önce",
+        "kept": "Korunma nedeni",
+        "deletable": "Silinebilir",
+        "frees": "{{size}} boşaltır",
+        "tag": {
+          "in_use": "Kullanımda",
+          "pinned": "Sabitlenmiş",
+          "replica": "Kopyası var",
+          "recent": "Yeni aktarıldı",
+          "transferring": "Aktarılıyor",
+          "unknown": "Frontend’de yok",
+          "cannot_resend": "Yeniden gönderilemez",
+          "blocked": "Engellendi"
+        }
+      },
+      "setHere": {
+        "title": "Bu worker için burada ayarlananlar",
+        "none": "Burada ayarlanmış bir şey yok. Worker kendi değerlerini kullanır.",
+        "setting": "Ayar",
+        "value": "Değer",
+        "remove": "Kaldır",
+        "hint": "Küme saklar. Worker döndükten sonra bir dakika içinde alır."
+      },
+      "block": {
+        "disabled": {
+          "title": "Temizleme burada kapalı, bu yüzden hiçbir şey silinmez.",
+          "hint": "Aşağıdan açıp kaydedin.",
+          "hintFolded": "Açmak için sınırları gösterin."
+        },
+        "shared_directory": {
+          "title": "Bu worker’ın model dizini paylaşılıyor, bu yüzden hiçbir şey silinmez.",
+          "hint": "Worker’a kendi model dizinini verip yeniden başlatın. Paylaşım bilerek yapıldıysa bir şey yapmanız gerekmez."
+        },
+        "older_workers": {
+          "title": "Başka bir worker eski sürüm çalıştırıyor ve bu dizini paylaşıyor olabilir, bu yüzden hiçbir şey silinmez.",
+          "hint": "Eski worker’ları yükseltin veya kaldırın. Çevrimdışı olan 24 saat sonra sayılmaz."
+        },
+        "unverified": {
+          "title": "Worker model dizininin paylaşılıp paylaşılmadığını denetleyemedi, bu yüzden hiçbir şey silinmez.",
+          "hint": "Worker’ın model dizinine yazıp listeleyebildiğinden emin olun. Başarısız adım günlükte yazar."
+        },
+        "frontend_unreachable": {
+          "title": "Worker, neyin güvenle silinebileceğini söyleyen frontend’e ulaşamıyor. Hiçbir şey silinmez.",
+          "hint": "Worker’dan frontend’e olan ağı denetleyin. Worker her dakika yeniden sorar."
+        },
+        "overlapping_directories": {
+          "title": "Bu worker’ın bir staging dizini, silme yapmaması gereken bir dizinle çakışıyor, bu yüzden hiçbir şey silinmez.",
+          "hint": "Staging dizinini model yolunun, ev dizininin ve dosya sistemi kökünün dışına taşıyıp worker’ı yeniden başlatın."
+        },
+        "offline": {
+          "title": "Bu worker yanıt vermedi.",
+          "hint": "Disk kullanımı, aktarılan modeller ve geçerli sınırlar worker dönünce görünür. Worker’ı başlatın veya bağlantısını denetleyin."
+        },
+        "other": {
+          "title": "Bu worker’da şu anda hiçbir şey silinemez.",
+          "hint": "Nedeni worker günlüğünde yazar."
+        }
+      },
+      "unsupported": {
+        "updates": "Güncellemeler",
+        "older_worker": {
+          "title": "Bu worker’ın sürümünde depolama temizleme denetimi yok.",
+          "body": "Depolamasını burada görmek ve değiştirmek için yükseltin."
+        },
+        "pending": {
+          "title": "Bu worker henüz onaylanmadı.",
+          "body": "Depolamasını burada görmek ve değiştirmek için onaylayın."
+        },
+        "not_a_backend_node": {
+          "title": "Bu düğüm model çalıştırmaz.",
+          "body": "Aktarılan depolama tutmaz."
+        }
+      },
+      "forbidden": "Bu worker’ın depolamasını görme izniniz yok.",
+      "gone": "Bu worker artık kümede değil.",
+      "loadError": "Bu worker’ın depolaması okunamadı.",
+      "stale": "Daha önce okunan veriler gösteriliyor.",
+      "notApplied": "Worker kayıtlı değerleri henüz uygulamadı.",
+      "eventsHint": "Bu worker’da başladığından beri yapılan son silmeler.",
+      "fields": {
+        "staged": {
+          "enabled": {
+            "label": "Kullanılmayan aktarılan modelleri sil",
+            "desc": "Sınır aşıldığında en uzun süredir kullanılmayan kopyaları siler. Model frontend’de kalır ve sonraki yüklemede yeniden aktarılır."
+          },
+          "max_size": {
+            "label": "Aktarılan modellerin en büyük boyutu",
+            "desc": "Örneğin 200GB veya 500GiB. Boş bırakılırsa sınır yoktur.",
+            "placeholder": "Sınır yok"
+          },
+          "min_free": {
+            "label": "Boş bırakılacak alan",
+            "desc": "Yüzde veya miktar. Boşsa varsayılan 10% olur. 0 kapatır.",
+            "placeholder": "10%"
+          },
+          "ttl": {
+            "label": "Şu süre kullanılmayan modelleri sil",
+            "desc": "Örneğin 30d. Boşsa asla. En kısa değer 1h.",
+            "placeholder": "Asla"
+          }
+        },
+        "staging": {
+          "enabled": {
+            "label": "Eski aktarılan dosyaları sil",
+            "desc": "Kimsenin bırakmadığı geçici çıktı dosyaları. Son 10 dakikada değişen dosyalar korunur."
+          },
+          "max_size": {
+            "label": "Aktarılan dosyaların en büyük boyutu",
+            "desc": "Örneğin 10GB. Boş bırakılırsa sınır yoktur.",
+            "placeholder": "Sınır yok"
+          },
+          "min_free": {
+            "label": "Boş bırakılacak alan",
+            "desc": "Yüzde veya miktar. Boşsa alt sınır yoktur.",
+            "placeholder": "Alt sınır yok"
+          },
+          "ttl": {
+            "label": "Aktarılan dosyaları şu süreden sonra sil",
+            "desc": "En uzun üretiminizden daha uzun ayarlayın. Boşsa varsayılan 6h olur. 0 kapatır.",
+            "placeholder": "6h"
+          }
+        }
       }
     }
   }

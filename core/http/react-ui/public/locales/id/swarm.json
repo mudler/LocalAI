@@ -228,7 +228,8 @@
     "drainingEmpty": "Tidak ada lagi yang tersisa. Anda dapat menghentikan worker sekarang.",
     "tab": {
       "settings": "Pengaturan",
-      "history": "Riwayat"
+      "history": "Riwayat",
+      "storage": "Penyimpanan"
     },
     "back": "Semua worker"
   },

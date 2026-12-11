@@ -673,7 +673,13 @@
       "noLimit": "kein Größenlimit",
       "floor": "hält {{floor}} frei",
       "ttl_models": "Modelle, die {{span}} ungenutzt sind, werden gelöscht",
-      "ttl_outputs": "Dateien älter als {{span}} werden gelöscht"
+      "ttl_outputs": "Dateien älter als {{span}} werden gelöscht",
+      "staged_one": "in {{n}} Modell",
+      "staged_other": "in {{n}} Modellen",
+      "staging_one": "in {{n}} Datei",
+      "staging_other": "in {{n}} Dateien",
+      "ttl_staged": "Modelle, die {{span}} unbenutzt sind, werden gelöscht",
+      "ttl_staging": "Dateien, die älter als {{span}} sind, werden gelöscht"
     },
     "bar": {
       "label": "{{name}}: {{used}} vom {{total}} großen Datenträger belegt",
@@ -696,7 +702,7 @@
       "open": "Worker",
       "title": "Bereitgestellte Dateien auf Workern",
       "state": "Pro Worker einstellen",
-      "body": "Diese Dateien liegen auf dem Datenträger des Workers; diese Seite kann ihre Limits nicht ändern. Ein Worker liest Flags und Umgebungsvariablen beim Start, eine Änderung daran braucht also einen Neustart. Administratoren können die Limits eines einzelnen Workers auch ohne Neustart überschreiben, über die Admin-API oder den LocalAI Assistant. Eine Seite dafür gibt es noch nicht.",
+      "body": "Diese Dateien liegen auf dem Datenträger des Workers; diese Seite kann ihre Limits nicht ändern. Ein Worker liest Flags und Umgebungsvariablen beim Start, eine Änderung daran braucht also einen Neustart. Um die Limits eines Workers ohne Neustart zu überschreiben, öffne ihn unter Workers und nutze den Tab Speicher.",
       "models": "Worker geben ihre Modellkopien standardmäßig selbst frei. Zum Abschalten starten Sie den Worker mit"
     },
     "noStaging": "Bereitgestellte Dateien gibt es nur auf verteilten Workern, hier ist dafür nichts einzustellen.",
@@ -720,11 +726,15 @@
     "dialog": {
       "title": {
         "models": "Was gelöscht würde: Modelle",
-        "outputs": "Was gelöscht würde: erzeugte Dateien"
+        "outputs": "Was gelöscht würde: erzeugte Dateien",
+        "staged": "Was gelöscht würde: bereitgestellte Modelle",
+        "staging": "Was gelöscht würde: bereitgestellte Dateien"
       },
       "desc": {
         "models": "Die am längsten ungenutzten zuerst. Ohne Bestätigung wird nichts gelöscht.",
-        "outputs": "Die ältesten zuerst. Eine gelöschte Datei ist endgültig weg."
+        "outputs": "Die ältesten zuerst. Eine gelöschte Datei ist endgültig weg.",
+        "staged": "Am längsten unbenutzte zuerst. Das Modell bleibt auf dem Frontend. Nichts wird gelöscht, bevor du bestätigst.",
+        "staging": "Älteste zuerst. Eine gelöschte Datei ist endgültig weg."
       },
       "itemAndReason": "Element und Grund",
       "listed": "Der Server listet die ersten {{shown}} von {{total}}. Die Summen umfassen alle.",
@@ -745,7 +755,9 @@
         "hint_outputs": "Ändern Sie die Limits oder versuchen Sie es später: neue Dateien sind geschützt.",
         "max_size": "Selbst ohne alles Ungeschützte läge man noch {{short}} über dem Größenlimit von {{limit}}.",
         "min_free": "Selbst ohne alles Ungeschützte fehlten noch {{short}} zu den freizuhaltenden {{limit}}.",
-        "disk_total": "Das Angeforderte ist größer als der ganze Datenträger ({{limit}})."
+        "disk_total": "Das Angeforderte ist größer als der ganze Datenträger ({{limit}}).",
+        "hint_staged": "Löse eine Anheftung, stoppe ein Modell oder ändere die Limits.",
+        "hint_staging": "Ändere die Limits oder versuche es später: Neue Dateien sind geschützt."
       },
       "done": {
         "title": "Freigabe abgeschlossen",
@@ -757,7 +769,11 @@
         "deleted_outputs_other": "{{n}} Dateien gelöscht.",
         "skipped_one": "{{n}} wurde inzwischen verwendet und übersprungen.",
         "skipped_other": "{{n}} wurden inzwischen verwendet und übersprungen.",
-        "failed": "Einige Löschungen sind fehlgeschlagen."
+        "failed": "Einige Löschungen sind fehlgeschlagen.",
+        "deleted_staged_one": "{{n}} bereitgestelltes Modell gelöscht.",
+        "deleted_staged_other": "{{n}} bereitgestellte Modelle gelöscht.",
+        "deleted_staging_one": "{{n}} Datei gelöscht.",
+        "deleted_staging_other": "{{n}} Dateien gelöscht."
       },
       "close": "Schließen",
       "cancel": "Abbrechen",
@@ -772,12 +788,211 @@
       "error": "Der Freigabeplan konnte nicht ausgeführt werden.",
       "offNote": {
         "models": "Das Freigeben von Modellen ist aus. Die Vorschau nutzt die geltenden Limits; solange es aus ist, wird nichts gelöscht.",
-        "outputs": "Das Löschen erzeugter Dateien ist aus. Die Vorschau nutzt die geltenden Limits; solange es aus ist, wird nichts gelöscht."
+        "outputs": "Das Löschen erzeugter Dateien ist aus. Die Vorschau nutzt die geltenden Limits; solange es aus ist, wird nichts gelöscht.",
+        "staged": "Das Freigeben bereitgestellter Modelle ist hier aus. Diese Vorschau nutzt die geltenden Limits; solange es aus ist, wird nichts gelöscht.",
+        "staging": "Das Freigeben bereitgestellter Dateien ist hier aus. Diese Vorschau nutzt die geltenden Limits; solange es aus ist, wird nichts gelöscht."
       },
       "nothing": "Nichts zu löschen: alle Limits sind eingehalten.",
       "recheck": {
         "models": "Beim Ausführen wird erneut geprüft. Ein inzwischen verwendetes Modell wird übersprungen.",
-        "outputs": "Beim Ausführen wird erneut geprüft. In den letzten 10 Minuten geänderte Dateien bleiben."
+        "outputs": "Beim Ausführen wird erneut geprüft. In den letzten 10 Minuten geänderte Dateien bleiben.",
+        "staged": "Beim Ausführen wird erneut geprüft. Ein inzwischen verwendetes Modell wird übersprungen.",
+        "staging": "Beim Ausführen wird erneut geprüft. In den letzten 10 Minuten geänderte Dateien bleiben."
+      },
+      "delete_staged_one": "{{n}} bereitgestelltes Modell löschen",
+      "delete_staged_other": "{{n}} bereitgestellte Modelle löschen",
+      "delete_staging_one": "{{n}} Datei löschen",
+      "delete_staging_other": "{{n}} Dateien löschen",
+      "after": {
+        "staged": "Bereitgestellte Modelle danach",
+        "staging": "Bereitgestellte Dateien danach"
+      },
+      "refused": {
+        "title": "Nichts wurde gelöscht",
+        "desc": "Der Worker darf jetzt nicht löschen."
+      },
+      "unreachableError": "Der Worker hat nicht geantwortet. Nichts wurde gelöscht.",
+      "unknownError": "Der Worker hat auf die Ausführung nicht geantwortet. Vielleicht wurde gelöscht, vielleicht nicht. Prüfe erneut, bevor du es wiederholst.",
+      "forbiddenError": "Du darfst das nicht. Nichts wurde gelöscht."
+    },
+    "why": {
+      "staged": {
+        "in_use": "Ein Backend-Prozess oder ein Ladevorgang auf diesem Worker nutzt es",
+        "pinned": "Angeheftet oder ein warmes Failover-Ziel",
+        "replica": "Der Cluster führt eine Replik davon auf diesem Worker",
+        "recent": "In den letzten 10 Minuten übertragen oder angefragt",
+        "transferring": "Seine Dateien werden gerade übertragen",
+        "unknown": "Das Frontend hat keine Konfiguration dafür und kann es nicht erneut senden",
+        "cannot_resend": "Das Frontend kann diese Dateien nicht erneut senden",
+        "blocked": "Auf diesem Worker darf jetzt nichts gelöscht werden"
+      },
+      "staging": {
+        "recent": "In den letzten 10 Minuten geändert",
+        "in_use": "Eine Anfrage verwendet sie"
+      },
+      "outputs": {
+        "recent": "In den letzten 10 Minuten geändert",
+        "in_use": "Eine Anfrage verwendet sie"
+      }
+    },
+    "node": {
+      "category": {
+        "staged": "Bereitgestellte Modelle",
+        "staging": "Bereitgestellte Dateien"
+      },
+      "intro": "Was dieser Worker auf dem Datenträger behält und was gelöscht wird, wenn ein Limit überschritten ist. Ein hier gespeicherter Wert hat Vorrang vor der Umgebung des Workers und gilt ohne Neustart.",
+      "notSaved": "Nicht gespeichert",
+      "source": {
+        "override": "Hier gesetzt",
+        "flag": "Worker-Umgebung",
+        "default": "Standard"
+      },
+      "useWorker": "Wert des Workers verwenden",
+      "useWorkerAll": "Für alle die Werte des Workers verwenden",
+      "save": "Für diesen Worker speichern",
+      "discard": "Verwerfen",
+      "unsaved_one": "{{count}} Änderung nicht gespeichert.",
+      "unsaved_other": "{{count}} Änderungen nicht gespeichert.",
+      "useSaved": "Vorschau und Jetzt freigeben nutzen die gespeicherten Limits.",
+      "saved": "Speicherlimits für {{name}} gespeichert",
+      "workerValue": "Nutzt jetzt den Wert des Workers",
+      "workerValues": "Nutzt jetzt die Werte des Workers",
+      "saveFailed": "Nicht gespeichert: {{message}}",
+      "empty": "leer",
+      "reclaimOff": "Erst die Kategorie einschalten und speichern",
+      "reclaimBlocked": "Jetzt darf nichts gelöscht werden",
+      "checkAgain": "Erneut prüfen",
+      "showLimits": "Limits anzeigen",
+      "hideLimits": "Limits ausblenden",
+      "readError": {
+        "staged": "Bereitgestellte Modelle konnten nicht gelesen werden.",
+        "staging": "Bereitgestellte Dateien konnten nicht gelesen werden."
+      },
+      "nothingStaged": "Hier ist nichts bereitgestellt. Ein Worker erhält eine Kopie eines Modells, wenn er es zum ersten Mal lädt.",
+      "models": {
+        "caption": "Bereitgestellte Modelle auf diesem Worker",
+        "model": "Modell, am längsten unbenutzte zuerst",
+        "kept": "Behalten, weil",
+        "deletable": "Kann gelöscht werden",
+        "frees": "gibt {{size}} frei",
+        "tag": {
+          "in_use": "In Verwendung",
+          "pinned": "Angeheftet",
+          "replica": "Hat eine Replik",
+          "recent": "Gerade übertragen",
+          "transferring": "Wird übertragen",
+          "unknown": "Nicht auf dem Frontend",
+          "cannot_resend": "Nicht erneut sendbar",
+          "blocked": "Gesperrt"
+        }
+      },
+      "setHere": {
+        "title": "Hier für diesen Worker gesetzt",
+        "none": "Hier ist nichts gesetzt. Der Worker nutzt seine eigenen Werte.",
+        "setting": "Einstellung",
+        "value": "Wert",
+        "remove": "Entfernen",
+        "hint": "Vom Cluster gespeichert. Der Worker erhält es spätestens eine Minute nach seiner Rückkehr."
+      },
+      "block": {
+        "disabled": {
+          "title": "Das Freigeben ist hier aus, nichts wird gelöscht.",
+          "hint": "Schalte es unten ein und speichere.",
+          "hintFolded": "Zum Einschalten die Limits anzeigen."
+        },
+        "shared_directory": {
+          "title": "Das Modellverzeichnis dieses Workers ist geteilt, nichts wird gelöscht.",
+          "hint": "Gib dem Worker ein eigenes Modellverzeichnis und starte ihn neu. Ist das Teilen beabsichtigt, ist nichts zu tun."
+        },
+        "older_workers": {
+          "title": "Ein anderer Worker läuft mit einer älteren Version und könnte dieses Verzeichnis teilen, nichts wird gelöscht.",
+          "hint": "Aktualisiere oder entferne die älteren Worker. Ein Offline-Worker zählt nach 24 Stunden nicht mehr."
+        },
+        "unverified": {
+          "title": "Der Worker konnte nicht prüfen, ob sein Modellverzeichnis geteilt ist, nichts wird gelöscht.",
+          "hint": "Stelle sicher, dass der Worker in sein Modellverzeichnis schreiben und es auflisten kann. Sein Protokoll nennt den fehlgeschlagenen Schritt."
+        },
+        "frontend_unreachable": {
+          "title": "Der Worker erreicht das Frontend nicht, das sagt, was gefahrlos gelöscht werden kann. Nichts wird gelöscht.",
+          "hint": "Prüfe das Netzwerk vom Worker zum Frontend. Der Worker fragt jede Minute erneut."
+        },
+        "overlapping_directories": {
+          "title": "Ein Staging-Verzeichnis dieses Workers überschneidet sich mit einem Verzeichnis, aus dem er nicht löschen darf, nichts wird gelöscht.",
+          "hint": "Lege das Staging-Verzeichnis außerhalb des Modellpfads, des Home-Verzeichnisses und der Dateisystemwurzel an und starte den Worker neu."
+        },
+        "offline": {
+          "title": "Dieser Worker hat nicht geantwortet.",
+          "hint": "Belegung, bereitgestellte Modelle und geltende Limits erscheinen, sobald er zurück ist. Starte den Worker oder prüfe seine Verbindung."
+        },
+        "other": {
+          "title": "Auf diesem Worker darf jetzt nichts gelöscht werden.",
+          "hint": "Das Protokoll des Workers nennt den Grund."
+        }
+      },
+      "unsupported": {
+        "updates": "Updates",
+        "older_worker": {
+          "title": "Dieser Worker läuft mit einer Version ohne Steuerung der Speicherfreigabe.",
+          "body": "Aktualisiere ihn, um seinen Speicher hier zu sehen und zu ändern."
+        },
+        "pending": {
+          "title": "Dieser Worker ist noch nicht freigegeben.",
+          "body": "Gib ihn frei, um seinen Speicher hier zu sehen und zu ändern."
+        },
+        "not_a_backend_node": {
+          "title": "Dieser Knoten führt keine Modelle aus.",
+          "body": "Er hält keinen bereitgestellten Speicher."
+        }
+      },
+      "forbidden": "Du darfst den Speicher dieses Workers nicht sehen.",
+      "gone": "Dieser Worker ist nicht mehr im Cluster.",
+      "loadError": "Der Speicher dieses Workers konnte nicht gelesen werden.",
+      "stale": "Angezeigt wird der zuvor gelesene Stand.",
+      "notApplied": "Der Worker hat die gespeicherten Werte noch nicht übernommen.",
+      "eventsHint": "Die letzten Löschungen auf diesem Worker seit seinem Start.",
+      "fields": {
+        "staged": {
+          "enabled": {
+            "label": "Unbenutzte bereitgestellte Modelle löschen",
+            "desc": "Löscht die am längsten unbenutzten Kopien, wenn ein Limit überschritten ist. Das Modell bleibt auf dem Frontend und wird beim nächsten Laden erneut übertragen."
+          },
+          "max_size": {
+            "label": "Maximale Größe bereitgestellter Modelle",
+            "desc": "Zum Beispiel 200GB oder 500GiB. Leer bedeutet kein Limit.",
+            "placeholder": "Kein Limit"
+          },
+          "min_free": {
+            "label": "Freizuhaltender Speicher",
+            "desc": "Ein Prozentsatz oder eine Menge. Leer ist der Standard, 10%. 0 schaltet es aus.",
+            "placeholder": "10%"
+          },
+          "ttl": {
+            "label": "Modelle löschen, die unbenutzt sind seit",
+            "desc": "Zum Beispiel 30d. Leer bedeutet nie. Der kleinste Wert ist 1h.",
+            "placeholder": "Nie"
+          }
+        },
+        "staging": {
+          "enabled": {
+            "label": "Alte bereitgestellte Dateien löschen",
+            "desc": "Temporäre Ausgabedateien, die niemand freigegeben hat. In den letzten 10 Minuten geänderte Dateien bleiben."
+          },
+          "max_size": {
+            "label": "Maximale Größe bereitgestellter Dateien",
+            "desc": "Zum Beispiel 10GB. Leer bedeutet kein Limit.",
+            "placeholder": "Kein Limit"
+          },
+          "min_free": {
+            "label": "Freizuhaltender Speicher",
+            "desc": "Ein Prozentsatz oder eine Menge. Leer bedeutet keine Untergrenze.",
+            "placeholder": "Keine Untergrenze"
+          },
+          "ttl": {
+            "label": "Bereitgestellte Dateien löschen nach",
+            "desc": "Setze ihn länger als deine längste Generierung. Leer ist der Standard, 6h. 0 schaltet es aus.",
+            "placeholder": "6h"
+          }
+        }
       }
     }
   }

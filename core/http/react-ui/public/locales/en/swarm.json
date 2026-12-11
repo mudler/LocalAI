@@ -370,7 +370,8 @@
       "backends": "Backends",
       "logs": "Logs",
       "settings": "Settings",
-      "history": "History"
+      "history": "History",
+      "storage": "Storage"
     },
     "runningModels": "Running models",
     "noModels": "No models loaded yet. Replicas appear here when they are scheduled to this node.",

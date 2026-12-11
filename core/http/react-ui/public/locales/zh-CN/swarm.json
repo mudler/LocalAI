@@ -370,7 +370,8 @@
       "backends": "后端",
       "logs": "日志",
       "settings": "设置",
-      "history": "历史"
+      "history": "历史",
+      "storage": "存储"
     },
     "runningModels": "运行中的模型",
     "noModels": "尚未加载模型。副本调度到此节点后会显示在此处。",

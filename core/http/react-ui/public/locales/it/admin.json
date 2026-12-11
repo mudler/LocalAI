@@ -673,7 +673,13 @@
       "noLimit": "nessun limite di dimensione",
       "floor": "mantiene liberi {{floor}}",
       "ttl_models": "i modelli inutilizzati da {{span}} vengono eliminati",
-      "ttl_outputs": "i file più vecchi di {{span}} vengono eliminati"
+      "ttl_outputs": "i file più vecchi di {{span}} vengono eliminati",
+      "staged_one": "in {{n}} modello",
+      "staged_other": "in {{n}} modelli",
+      "staging_one": "in {{n}} file",
+      "staging_other": "in {{n}} file",
+      "ttl_staged": "i modelli inutilizzati da {{span}} vengono eliminati",
+      "ttl_staging": "i file più vecchi di {{span}} vengono eliminati"
     },
     "bar": {
       "label": "{{name}}: {{used}} usati su un disco da {{total}}",
@@ -696,7 +702,7 @@
       "open": "Worker",
       "title": "File in staging sui worker",
       "state": "Da impostare su ogni worker",
-      "body": "Questi file sono sul disco del worker e questa pagina non può cambiarne i limiti. Un worker legge flag e variabili d’ambiente all’avvio, quindi per modificarli serve un riavvio. Un amministratore può anche sovrascrivere i limiti di un singolo worker senza riavviarlo, tramite l’API di amministrazione o LocalAI Assistant. Per ora non esiste una pagina dedicata.",
+      "body": "Questi file sono sul disco del worker e questa pagina non può cambiarne i limiti. Un worker legge flag e variabili d’ambiente all’avvio, quindi per modificarli serve un riavvio. Per sovrascrivere i limiti di un worker senza riavviarlo, aprilo in Worker e usa la scheda Archiviazione.",
       "models": "Per impostazione predefinita i worker eliminano le proprie copie dei modelli quando serve spazio. Per disattivarlo, avvia il worker con"
     },
     "noStaging": "I file in staging esistono solo sui worker distribuiti, quindi qui non c’è nulla da impostare.",
@@ -720,11 +726,15 @@
     "dialog": {
       "title": {
         "models": "Cosa verrebbe eliminato: modelli",
-        "outputs": "Cosa verrebbe eliminato: file generati"
+        "outputs": "Cosa verrebbe eliminato: file generati",
+        "staged": "Cosa verrebbe eliminato: modelli in staging",
+        "staging": "Cosa verrebbe eliminato: file in staging"
       },
       "desc": {
         "models": "Prima i meno usati di recente. Nulla viene eliminato finché non confermi.",
-        "outputs": "Prima i più vecchi. Un file eliminato è perso per sempre."
+        "outputs": "Prima i più vecchi. Un file eliminato è perso per sempre.",
+        "staged": "Prima quelli usati meno di recente. Il modello resta sul frontend. Nulla viene eliminato finché non confermi.",
+        "staging": "Prima i più vecchi. Un file eliminato è perso per sempre."
       },
       "itemAndReason": "Elemento e motivo",
       "listed": "Il server elenca i primi {{shown}} di {{total}}. I totali li comprendono tutti.",
@@ -745,7 +755,9 @@
         "hint_outputs": "Cambia i limiti o riprova più tardi: i file recenti sono protetti.",
         "max_size": "Anche eliminando tutto ciò che non è protetto, si resterebbe {{short}} oltre il limite di {{limit}}.",
         "min_free": "Anche eliminando tutto ciò che non è protetto, mancherebbero {{short}} ai {{limit}} da mantenere liberi.",
-        "disk_total": "La richiesta è più grande dell’intero disco ({{limit}})."
+        "disk_total": "La richiesta è più grande dell’intero disco ({{limit}}).",
+        "hint_staged": "Rimuovi un blocco, arresta un modello o cambia i limiti.",
+        "hint_staging": "Cambia i limiti o riprova più tardi: i file recenti sono protetti."
       },
       "done": {
         "title": "Liberazione completata",
@@ -757,7 +769,11 @@
         "deleted_outputs_other": "{{n}} file eliminati.",
         "skipped_one": "{{n}} è entrato in uso ed è stato saltato.",
         "skipped_other": "{{n}} sono entrati in uso e sono stati saltati.",
-        "failed": "Alcune eliminazioni non sono riuscite."
+        "failed": "Alcune eliminazioni non sono riuscite.",
+        "deleted_staged_one": "{{n}} modello in staging eliminato.",
+        "deleted_staged_other": "{{n}} modelli in staging eliminati.",
+        "deleted_staging_one": "{{n}} file eliminato.",
+        "deleted_staging_other": "{{n}} file eliminati."
       },
       "close": "Chiudi",
       "cancel": "Annulla",
@@ -772,12 +788,211 @@
       "error": "Impossibile completare il piano di liberazione.",
       "offNote": {
         "models": "La liberazione dei modelli è disattivata. L’anteprima usa i limiti in vigore; finché è disattivata non si elimina nulla.",
-        "outputs": "L’eliminazione dei file generati è disattivata. L’anteprima usa i limiti in vigore; finché è disattivata non si elimina nulla."
+        "outputs": "L’eliminazione dei file generati è disattivata. L’anteprima usa i limiti in vigore; finché è disattivata non si elimina nulla.",
+        "staged": "La liberazione dei modelli in staging è disattivata qui. L’anteprima usa i limiti in vigore; finché è disattivata nulla viene eliminato.",
+        "staging": "La liberazione dei file in staging è disattivata qui. L’anteprima usa i limiti in vigore; finché è disattivata nulla viene eliminato."
       },
       "nothing": "Niente da eliminare: tutti i limiti sono rispettati.",
       "recheck": {
         "models": "L’esecuzione ricontrolla. Un modello entrato in uso viene saltato.",
-        "outputs": "L’esecuzione ricontrolla. I file modificati negli ultimi 10 minuti vengono conservati."
+        "outputs": "L’esecuzione ricontrolla. I file modificati negli ultimi 10 minuti vengono conservati.",
+        "staged": "L’esecuzione ricontrolla. Un modello entrato in uso viene saltato.",
+        "staging": "L’esecuzione ricontrolla. I file modificati negli ultimi 10 minuti vengono tenuti."
+      },
+      "delete_staged_one": "Elimina {{n}} modello in staging",
+      "delete_staged_other": "Elimina {{n}} modelli in staging",
+      "delete_staging_one": "Elimina {{n}} file",
+      "delete_staging_other": "Elimina {{n}} file",
+      "after": {
+        "staged": "Modelli in staging dopo",
+        "staging": "File in staging dopo"
+      },
+      "refused": {
+        "title": "Nulla è stato eliminato",
+        "desc": "Il worker ora non può eliminare."
+      },
+      "unreachableError": "Il worker non ha risposto. Nulla è stato eliminato.",
+      "unknownError": "Il worker non ha risposto all’esecuzione. Potrebbe aver eliminato o no. Ricontrolla prima di riprovare.",
+      "forbiddenError": "Non hai il permesso di farlo. Nulla è stato eliminato."
+    },
+    "why": {
+      "staged": {
+        "in_use": "Lo trattiene un processo backend o un caricamento su questo worker",
+        "pinned": "Fissato, o destinazione di failover a caldo",
+        "replica": "Il cluster ne registra una replica su questo worker",
+        "recent": "Trasferito o richiesto negli ultimi 10 minuti",
+        "transferring": "I suoi file sono in trasferimento",
+        "unknown": "Il frontend non ha una configurazione per esso, quindi non può rinviarlo",
+        "cannot_resend": "Il frontend non può rinviare questi file",
+        "blocked": "Ora non si può eliminare nulla su questo worker"
+      },
+      "staging": {
+        "recent": "Modificato negli ultimi 10 minuti",
+        "in_use": "Una richiesta lo sta usando"
+      },
+      "outputs": {
+        "recent": "Modificato negli ultimi 10 minuti",
+        "in_use": "Una richiesta lo sta usando"
+      }
+    },
+    "node": {
+      "category": {
+        "staged": "Modelli in staging",
+        "staging": "File in staging"
+      },
+      "intro": "Cosa questo worker tiene su disco e cosa viene eliminato quando si supera un limite. Un valore salvato qui prevale sull’ambiente del worker e vale senza riavvio.",
+      "notSaved": "Non salvato",
+      "source": {
+        "override": "Impostato qui",
+        "flag": "Ambiente del worker",
+        "default": "Predefinito"
+      },
+      "useWorker": "Usa il valore del worker",
+      "useWorkerAll": "Usa i valori del worker per tutto",
+      "save": "Salva per questo worker",
+      "discard": "Annulla modifiche",
+      "unsaved_one": "{{count}} modifica non salvata.",
+      "unsaved_other": "{{count}} modifiche non salvate.",
+      "useSaved": "Anteprima e Libera ora usano i limiti salvati.",
+      "saved": "Limiti di archiviazione salvati su {{name}}",
+      "workerValue": "Ora usa il valore del worker",
+      "workerValues": "Ora usa i valori del worker",
+      "saveFailed": "Non salvato: {{message}}",
+      "empty": "vuoto",
+      "reclaimOff": "Prima attiva la categoria e salva",
+      "reclaimBlocked": "Ora non si può eliminare nulla",
+      "checkAgain": "Ricontrolla",
+      "showLimits": "Mostra i limiti",
+      "hideLimits": "Nascondi i limiti",
+      "readError": {
+        "staged": "Impossibile leggere i modelli in staging.",
+        "staging": "Impossibile leggere i file in staging."
+      },
+      "nothingStaged": "Qui non c’è nulla in staging. Un worker riceve una copia di un modello la prima volta che lo carica.",
+      "models": {
+        "caption": "Modelli in staging su questo worker",
+        "model": "Modello, prima i meno usati",
+        "kept": "Tenuto perché",
+        "deletable": "Può essere eliminato",
+        "frees": "libera {{size}}",
+        "tag": {
+          "in_use": "In uso",
+          "pinned": "Fissato",
+          "replica": "Ha una replica",
+          "recent": "Appena trasferito",
+          "transferring": "In trasferimento",
+          "unknown": "Non sul frontend",
+          "cannot_resend": "Non reinviabile",
+          "blocked": "Bloccato"
+        }
+      },
+      "setHere": {
+        "title": "Impostato qui per questo worker",
+        "none": "Qui non è impostato nulla. Il worker usa i propri valori.",
+        "setting": "Impostazione",
+        "value": "Valore",
+        "remove": "Rimuovi",
+        "hint": "Conservato dal cluster. Il worker lo riceve entro un minuto dal suo ritorno."
+      },
+      "block": {
+        "disabled": {
+          "title": "La liberazione è disattivata qui, quindi nulla viene eliminato.",
+          "hint": "Attivala qui sotto e salva.",
+          "hintFolded": "Per attivarla, mostra i limiti."
+        },
+        "shared_directory": {
+          "title": "La directory dei modelli di questo worker è condivisa, quindi nulla viene eliminato.",
+          "hint": "Dai al worker una directory dei modelli propria e riavvialo. Se la condivisione è voluta, non c’è nulla da fare."
+        },
+        "older_workers": {
+          "title": "Un altro worker ha una versione precedente e potrebbe condividere questa directory, quindi nulla viene eliminato.",
+          "hint": "Aggiorna o rimuovi i worker vecchi. Uno offline smette di contare dopo 24 ore."
+        },
+        "unverified": {
+          "title": "Il worker non ha potuto verificare se la directory dei modelli è condivisa, quindi nulla viene eliminato.",
+          "hint": "Assicurati che il worker possa scrivere nella directory dei modelli ed elencarla. Il suo log indica il passaggio fallito."
+        },
+        "frontend_unreachable": {
+          "title": "Il worker non raggiunge il frontend, che indica cosa si può eliminare. Nulla viene eliminato.",
+          "hint": "Controlla la rete dal worker al frontend. Il worker richiede di nuovo ogni minuto."
+        },
+        "overlapping_directories": {
+          "title": "Una directory di staging di questo worker si sovrappone a una da cui non deve eliminare, quindi nulla viene eliminato.",
+          "hint": "Sposta la directory di staging fuori dal percorso dei modelli, dalla home e dalla radice del file system, poi riavvia il worker."
+        },
+        "offline": {
+          "title": "Questo worker non ha risposto.",
+          "hint": "Uso del disco, modelli in staging e limiti in vigore compaiono quando torna. Avvia il worker o controlla la connessione."
+        },
+        "other": {
+          "title": "Ora non si può eliminare nulla su questo worker.",
+          "hint": "Il log del worker spiega perché."
+        }
+      },
+      "unsupported": {
+        "updates": "Aggiornamenti",
+        "older_worker": {
+          "title": "Questo worker ha una versione senza controllo della liberazione dello spazio.",
+          "body": "Aggiornalo per vedere e modificare qui la sua archiviazione."
+        },
+        "pending": {
+          "title": "Questo worker non è ancora approvato.",
+          "body": "Approvalo per vedere e modificare qui la sua archiviazione."
+        },
+        "not_a_backend_node": {
+          "title": "Questo nodo non esegue modelli.",
+          "body": "Non conserva dati in staging."
+        }
+      },
+      "forbidden": "Non hai il permesso di vedere l’archiviazione di questo worker.",
+      "gone": "Questo worker non è più nel cluster.",
+      "loadError": "Impossibile leggere l’archiviazione di questo worker.",
+      "stale": "Vengono mostrati i dati letti prima.",
+      "notApplied": "Il worker non ha ancora applicato i valori salvati.",
+      "eventsHint": "Le ultime eliminazioni su questo worker dal suo avvio.",
+      "fields": {
+        "staged": {
+          "enabled": {
+            "label": "Elimina i modelli in staging inutilizzati",
+            "desc": "Elimina le copie usate meno di recente quando si supera un limite. Il modello resta sul frontend e viene ritrasferito al caricamento successivo."
+          },
+          "max_size": {
+            "label": "Dimensione massima dei modelli in staging",
+            "desc": "Ad esempio 200GB o 500GiB. Vuoto significa nessun limite.",
+            "placeholder": "Nessun limite"
+          },
+          "min_free": {
+            "label": "Spazio libero da mantenere",
+            "desc": "Una percentuale o una quantità. Vuoto è il predefinito, 10%. 0 la disattiva.",
+            "placeholder": "10%"
+          },
+          "ttl": {
+            "label": "Elimina i modelli inutilizzati da",
+            "desc": "Ad esempio 30d. Vuoto significa mai. Il valore minimo è 1h.",
+            "placeholder": "Mai"
+          }
+        },
+        "staging": {
+          "enabled": {
+            "label": "Elimina i vecchi file in staging",
+            "desc": "File di output temporanei che nessuno ha rilasciato. Quelli modificati negli ultimi 10 minuti vengono tenuti."
+          },
+          "max_size": {
+            "label": "Dimensione massima dei file in staging",
+            "desc": "Ad esempio 10GB. Vuoto significa nessun limite.",
+            "placeholder": "Nessun limite"
+          },
+          "min_free": {
+            "label": "Spazio libero da mantenere",
+            "desc": "Una percentuale o una quantità. Vuoto significa nessuna soglia.",
+            "placeholder": "Nessuna soglia"
+          },
+          "ttl": {
+            "label": "Elimina i file in staging dopo",
+            "desc": "Impostalo più lungo della generazione più lunga. Vuoto è il predefinito, 6h. 0 lo disattiva.",
+            "placeholder": "6h"
+          }
+        }
       }
     }
   }

@@ -572,7 +572,13 @@
       "noLimit": "无大小限制",
       "floor": "保留 {{floor}}",
       "ttl_models": "{{span}} 未使用的模型会被删除",
-      "ttl_outputs": "超过 {{span}} 的文件会被删除"
+      "ttl_outputs": "超过 {{span}} 的文件会被删除",
+      "staged_one": "共 {{n}} 个模型",
+      "staged_other": "共 {{n}} 个模型",
+      "staging_one": "共 {{n}} 个文件",
+      "staging_other": "共 {{n}} 个文件",
+      "ttl_staged": "{{span}} 未使用的模型会被删除",
+      "ttl_staging": "超过 {{span}} 的文件会被删除"
     },
     "bar": {
       "label": "{{name}}：占用 {{total}} 磁盘中的 {{used}}",
@@ -595,7 +601,7 @@
       "open": "Worker",
       "title": "Worker 上的暂存文件",
       "state": "在各 worker 上设置",
-      "body": "这些文件位于 worker 磁盘上，本页无法修改其限制。Worker 在启动时读取命令行参数和环境变量，修改它们需要重启。管理员也可以通过管理 API 或 LocalAI 助手覆盖单个 worker 的限制，无需重启。目前还没有对应的页面。",
+      "body": "这些文件位于 worker 磁盘上，本页无法修改其限制。Worker 在启动时读取命令行参数和环境变量，修改它们需要重启。要在不重启的情况下覆盖单个 worker 的限制，请在 Workers 中打开它并使用“存储”选项卡。",
       "models": "Worker 默认会回收自己的模型副本。如需关闭，请在启动 worker 时加上"
     },
     "noStaging": "暂存文件只存在于分布式 worker 上，此处无需设置。",
@@ -619,11 +625,15 @@
     "dialog": {
       "title": {
         "models": "将被删除的内容：模型",
-        "outputs": "将被删除的内容：生成文件"
+        "outputs": "将被删除的内容：生成文件",
+        "staged": "将被删除的内容：暂存模型",
+        "staging": "将被删除的内容：暂存文件"
       },
       "desc": {
         "models": "最久未使用的排在最前。确认之前不会删除任何内容。",
-        "outputs": "最旧的排在最前。删除的文件无法恢复。"
+        "outputs": "最旧的排在最前。删除的文件无法恢复。",
+        "staged": "最久未使用的优先。模型仍保留在前端。在你确认之前不会删除任何内容。",
+        "staging": "最旧的优先。删除的文件无法恢复。"
       },
       "itemAndReason": "项目与原因",
       "listed": "服务器仅列出 {{total}} 项中的前 {{shown}} 项。合计包含全部。",
@@ -644,7 +654,9 @@
         "hint_outputs": "请修改限制或稍后再试：最近的文件受保护。",
         "max_size": "即使删除所有未受保护的内容，仍超出 {{limit}} 大小限制 {{short}}。",
         "min_free": "即使删除所有未受保护的内容，距需保留的 {{limit}} 可用空间仍差 {{short}}。",
-        "disk_total": "请求的空间超过了整个磁盘（{{limit}}）。"
+        "disk_total": "请求的空间超过了整个磁盘（{{limit}}）。",
+        "hint_staged": "取消固定或停止某个模型，或修改限制。",
+        "hint_staging": "修改限制，或稍后重试：最近的文件受保护。"
       },
       "done": {
         "title": "回收完成",
@@ -656,7 +668,11 @@
         "deleted_outputs_other": "已删除 {{n}} 个文件。",
         "skipped_one": "{{n}} 项开始被使用，已跳过。",
         "skipped_other": "{{n}} 项开始被使用，已跳过。",
-        "failed": "部分删除失败。"
+        "failed": "部分删除失败。",
+        "deleted_staged_one": "已删除 {{n}} 个暂存模型。",
+        "deleted_staged_other": "已删除 {{n}} 个暂存模型。",
+        "deleted_staging_one": "已删除 {{n}} 个文件。",
+        "deleted_staging_other": "已删除 {{n}} 个文件。"
       },
       "close": "关闭",
       "cancel": "取消",
@@ -671,12 +687,211 @@
       "error": "无法完成回收计划。",
       "offNote": {
         "models": "模型回收已关闭。此预览使用当前限制；关闭时不会删除任何内容。",
-        "outputs": "生成文件回收已关闭。此预览使用当前限制；关闭时不会删除任何内容。"
+        "outputs": "生成文件回收已关闭。此预览使用当前限制；关闭时不会删除任何内容。",
+        "staged": "此处的暂存模型回收已关闭。本预览使用当前限制；关闭期间不会删除任何内容。",
+        "staging": "此处的暂存文件回收已关闭。本预览使用当前限制；关闭期间不会删除任何内容。"
       },
       "nothing": "无需删除：所有限制均已满足。",
       "recheck": {
         "models": "执行时会再次检查。已开始使用的模型会跳过。",
-        "outputs": "执行时会再次检查。最近 10 分钟内修改的文件会保留。"
+        "outputs": "执行时会再次检查。最近 10 分钟内修改的文件会保留。",
+        "staged": "执行时会再次检查。已开始使用的模型会跳过。",
+        "staging": "执行时会再次检查。最近 10 分钟内修改的文件会保留。"
+      },
+      "delete_staged_one": "删除 {{n}} 个暂存模型",
+      "delete_staged_other": "删除 {{n}} 个暂存模型",
+      "delete_staging_one": "删除 {{n}} 个文件",
+      "delete_staging_other": "删除 {{n}} 个文件",
+      "after": {
+        "staged": "回收后的暂存模型",
+        "staging": "回收后的暂存文件"
+      },
+      "refused": {
+        "title": "未删除任何内容",
+        "desc": "Worker 当前不允许删除。"
+      },
+      "unreachableError": "Worker 未响应。未删除任何内容。",
+      "unknownError": "Worker 未对执行作出响应。可能已删除，也可能未删除。重试前请再次检查。",
+      "forbiddenError": "你无权执行此操作。未删除任何内容。"
+    },
+    "why": {
+      "staged": {
+        "in_use": "此 worker 上的后端进程或加载任务正在占用",
+        "pinned": "已固定，或是热故障转移目标",
+        "replica": "集群记录此 worker 上有它的副本",
+        "recent": "最近 10 分钟内暂存或被查询过",
+        "transferring": "其文件正在传输",
+        "unknown": "前端没有它的配置，无法重新发送",
+        "cannot_resend": "前端无法重新发送这些文件",
+        "blocked": "此 worker 当前不能删除任何内容"
+      },
+      "staging": {
+        "recent": "最近 10 分钟内修改过",
+        "in_use": "某个请求正在使用"
+      },
+      "outputs": {
+        "recent": "最近 10 分钟内修改过",
+        "in_use": "某个请求正在使用"
+      }
+    },
+    "node": {
+      "category": {
+        "staged": "暂存模型",
+        "staging": "暂存文件"
+      },
+      "intro": "此 worker 在磁盘上保存的内容，以及超出限制时删除的内容。在此保存的值优先于 worker 环境，无需重启即可生效。",
+      "notSaved": "未保存",
+      "source": {
+        "override": "在此设置",
+        "flag": "Worker 环境",
+        "default": "默认"
+      },
+      "useWorker": "使用 worker 的值",
+      "useWorkerAll": "全部使用 worker 的值",
+      "save": "保存到此 worker",
+      "discard": "放弃",
+      "unsaved_one": "{{count}} 项更改未保存。",
+      "unsaved_other": "{{count}} 项更改未保存。",
+      "useSaved": "预览和立即回收使用已保存的限制。",
+      "saved": "已在 {{name}} 上保存存储限制",
+      "workerValue": "现在使用 worker 的值",
+      "workerValues": "现在使用 worker 的各项值",
+      "saveFailed": "未保存：{{message}}",
+      "empty": "空",
+      "reclaimOff": "请先启用该类别并保存",
+      "reclaimBlocked": "当前不能删除任何内容",
+      "checkAgain": "重新检查",
+      "showLimits": "显示限制",
+      "hideLimits": "隐藏限制",
+      "readError": {
+        "staged": "无法读取暂存模型。",
+        "staging": "无法读取暂存文件。"
+      },
+      "nothingStaged": "此处没有暂存内容。Worker 在首次加载模型时会收到它的副本。",
+      "models": {
+        "caption": "此 worker 上的暂存模型",
+        "model": "模型（最久未使用在前）",
+        "kept": "保留原因",
+        "deletable": "可删除",
+        "frees": "可释放 {{size}}",
+        "tag": {
+          "in_use": "使用中",
+          "pinned": "已固定",
+          "replica": "有副本",
+          "recent": "刚暂存",
+          "transferring": "传输中",
+          "unknown": "前端没有",
+          "cannot_resend": "无法重新发送",
+          "blocked": "已阻止"
+        }
+      },
+      "setHere": {
+        "title": "在此为该 worker 设置的值",
+        "none": "此处没有任何设置。Worker 使用自己的值。",
+        "setting": "设置项",
+        "value": "值",
+        "remove": "移除",
+        "hint": "由集群保存。Worker 恢复后一分钟内即可收到。"
+      },
+      "block": {
+        "disabled": {
+          "title": "此处回收已关闭，因此不会删除任何内容。",
+          "hint": "请在下方启用并保存。",
+          "hintFolded": "要启用，请先显示限制。"
+        },
+        "shared_directory": {
+          "title": "此 worker 的模型目录是共享的，因此不会删除任何内容。",
+          "hint": "为该 worker 配置独立的模型目录并重启。如果是有意共享，则无需处理。"
+        },
+        "older_workers": {
+          "title": "另一个 worker 运行旧版本且可能共享此目录，因此不会删除任何内容。",
+          "hint": "请升级或移除旧版 worker。离线超过 24 小时的不再计入。"
+        },
+        "unverified": {
+          "title": "Worker 无法确认其模型目录是否共享，因此不会删除任何内容。",
+          "hint": "请确保 worker 能写入并列出其模型目录。日志会指出失败的步骤。"
+        },
+        "frontend_unreachable": {
+          "title": "Worker 无法连接前端（由前端判断哪些内容可安全删除）。不会删除任何内容。",
+          "hint": "请检查从 worker 到前端的网络。Worker 每分钟会重试。"
+        },
+        "overlapping_directories": {
+          "title": "此 worker 的某个暂存目录与不可删除内容的目录重叠，因此不会删除任何内容。",
+          "hint": "请将暂存目录移到模型路径、主目录和文件系统根目录之外，然后重启 worker。"
+        },
+        "offline": {
+          "title": "此 worker 未响应。",
+          "hint": "其磁盘用量、暂存模型和当前限制会在它恢复后显示。请启动 worker 或检查其连接。"
+        },
+        "other": {
+          "title": "此 worker 当前不能删除任何内容。",
+          "hint": "原因见 worker 日志。"
+        }
+      },
+      "unsupported": {
+        "updates": "更新",
+        "older_worker": {
+          "title": "此 worker 的版本不支持存储回收控制。",
+          "body": "升级后即可在此查看和修改其存储。"
+        },
+        "pending": {
+          "title": "此 worker 尚未获批准。",
+          "body": "批准后即可在此查看和修改其存储。"
+        },
+        "not_a_backend_node": {
+          "title": "此节点不运行模型。",
+          "body": "它不保存任何暂存数据。"
+        }
+      },
+      "forbidden": "你无权查看此 worker 的存储。",
+      "gone": "此 worker 已不在集群中。",
+      "loadError": "无法读取此 worker 的存储。",
+      "stale": "显示的是之前读取的内容。",
+      "notApplied": "Worker 尚未应用已保存的值。",
+      "eventsHint": "此 worker 启动以来最近的删除记录。",
+      "fields": {
+        "staged": {
+          "enabled": {
+            "label": "删除未使用的暂存模型",
+            "desc": "超出限制时删除最久未使用的副本。模型仍保留在前端，下次加载时重新传输。"
+          },
+          "max_size": {
+            "label": "暂存模型的最大大小",
+            "desc": "例如 200GB 或 500GiB。留空表示不限制。",
+            "placeholder": "不限制"
+          },
+          "min_free": {
+            "label": "要保留的可用空间",
+            "desc": "百分比或容量。留空为默认值 10%。0 表示关闭。",
+            "placeholder": "10%"
+          },
+          "ttl": {
+            "label": "删除超过以下时间未使用的模型",
+            "desc": "例如 30d。留空表示从不。最小值为 1h。",
+            "placeholder": "从不"
+          }
+        },
+        "staging": {
+          "enabled": {
+            "label": "删除旧的暂存文件",
+            "desc": "无人释放的临时输出文件。最近 10 分钟内修改的文件会保留。"
+          },
+          "max_size": {
+            "label": "暂存文件的最大大小",
+            "desc": "例如 10GB。留空表示不限制。",
+            "placeholder": "不限制"
+          },
+          "min_free": {
+            "label": "要保留的可用空间",
+            "desc": "百分比或容量。留空表示没有下限。",
+            "placeholder": "无下限"
+          },
+          "ttl": {
+            "label": "超过以下时间删除暂存文件",
+            "desc": "请设为长于最长的生成任务。留空为默认值 6h。0 表示关闭。",
+            "placeholder": "6h"
+          }
+        }
       }
     }
   }

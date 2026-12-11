@@ -567,7 +567,13 @@
       "noLimit": "aucune limite de taille",
       "floor": "garde {{floor}} libres",
       "ttl_models": "les modèles inutilisés depuis {{span}} sont supprimés",
-      "ttl_outputs": "les fichiers de plus de {{span}} sont supprimés"
+      "ttl_outputs": "les fichiers de plus de {{span}} sont supprimés",
+      "staged_one": "dans {{n}} modèle",
+      "staged_other": "dans {{n}} modèles",
+      "staging_one": "dans {{n}} fichier",
+      "staging_other": "dans {{n}} fichiers",
+      "ttl_staged": "les modèles inutilisés depuis {{span}} sont supprimés",
+      "ttl_staging": "les fichiers de plus de {{span}} sont supprimés"
     },
     "bar": {
       "label": "{{name}} : {{used}} utilisés sur le disque de {{total}}",
@@ -590,7 +596,7 @@
       "open": "Workers",
       "title": "Fichiers transférés sur les workers",
       "state": "À régler sur chaque worker",
-      "body": "Ces fichiers sont sur le disque du worker et cette page ne peut pas changer leurs limites. Un worker lit ses options et variables d’environnement au démarrage : les modifier demande un redémarrage. Un administrateur peut aussi remplacer les limites d’un worker sans le redémarrer, via l’API d’administration ou l’Assistant LocalAI. Aucune page ne le propose pour l’instant.",
+      "body": "Ces fichiers sont sur le disque du worker et cette page ne peut pas changer leurs limites. Un worker lit ses options et variables d’environnement au démarrage : les modifier demande un redémarrage. Pour remplacer les limites d’un worker sans le redémarrer, ouvrez-le dans Workers et utilisez son onglet Stockage.",
       "models": "Les workers libèrent par défaut leurs copies de modèles. Pour désactiver cela, démarrez le worker avec"
     },
     "noStaging": "Les fichiers transférés n’existent que sur les workers distribués : rien à régler ici.",
@@ -614,11 +620,15 @@
     "dialog": {
       "title": {
         "models": "Ce qui serait supprimé : modèles",
-        "outputs": "Ce qui serait supprimé : fichiers générés"
+        "outputs": "Ce qui serait supprimé : fichiers générés",
+        "staged": "Ce qui serait supprimé : modèles transférés",
+        "staging": "Ce qui serait supprimé : fichiers transférés"
       },
       "desc": {
         "models": "Les moins récemment utilisés d’abord. Rien n’est supprimé sans votre confirmation.",
-        "outputs": "Les plus anciens d’abord. Un fichier supprimé l’est définitivement."
+        "outputs": "Les plus anciens d’abord. Un fichier supprimé l’est définitivement.",
+        "staged": "Les moins récemment utilisés d’abord. Le modèle reste sur le frontend. Rien n’est supprimé sans votre confirmation.",
+        "staging": "Les plus anciens d’abord. Un fichier supprimé est perdu."
       },
       "itemAndReason": "Élément et motif",
       "listed": "Le serveur liste les {{shown}} premiers sur {{total}}. Les totaux les incluent tous.",
@@ -639,7 +649,9 @@
         "hint_outputs": "Changez les limites ou réessayez plus tard : les fichiers récents sont protégés.",
         "max_size": "Même en supprimant tout ce qui n’est pas protégé, il resterait {{short}} au-dessus de la limite de {{limit}}.",
         "min_free": "Même en supprimant tout ce qui n’est pas protégé, il manquerait {{short}} pour les {{limit}} à garder libres.",
-        "disk_total": "La demande dépasse la taille totale du disque ({{limit}})."
+        "disk_total": "La demande dépasse la taille totale du disque ({{limit}}).",
+        "hint_staged": "Désépinglez ou arrêtez un modèle, ou changez les limites.",
+        "hint_staging": "Changez les limites ou réessayez plus tard : les fichiers récents sont protégés."
       },
       "done": {
         "title": "Libération terminée",
@@ -651,7 +663,11 @@
         "deleted_outputs_other": "{{n}} fichiers supprimés.",
         "skipped_one": "{{n}} est entré en service et a été ignoré.",
         "skipped_other": "{{n}} sont entrés en service et ont été ignorés.",
-        "failed": "Certaines suppressions ont échoué."
+        "failed": "Certaines suppressions ont échoué.",
+        "deleted_staged_one": "{{n}} modèle transféré supprimé.",
+        "deleted_staged_other": "{{n}} modèles transférés supprimés.",
+        "deleted_staging_one": "{{n}} fichier supprimé.",
+        "deleted_staging_other": "{{n}} fichiers supprimés."
       },
       "close": "Fermer",
       "cancel": "Annuler",
@@ -666,12 +682,211 @@
       "error": "Le plan de libération n’a pas pu aboutir.",
       "offNote": {
         "models": "La libération des modèles est désactivée. Cet aperçu utilise les limites en vigueur ; rien n’est supprimé tant qu’elle l’est.",
-        "outputs": "Le nettoyage des fichiers générés est désactivé. Cet aperçu utilise les limites en vigueur ; rien n’est supprimé tant qu’il l’est."
+        "outputs": "Le nettoyage des fichiers générés est désactivé. Cet aperçu utilise les limites en vigueur ; rien n’est supprimé tant qu’il l’est.",
+        "staged": "La libération des modèles transférés est désactivée ici. Cet aperçu utilise les limites en vigueur ; rien n’est supprimé tant qu’elle est désactivée.",
+        "staging": "La libération des fichiers transférés est désactivée ici. Cet aperçu utilise les limites en vigueur ; rien n’est supprimé tant qu’elle est désactivée."
       },
       "nothing": "Rien à supprimer : toutes les limites sont respectées.",
       "recheck": {
         "models": "L’exécution vérifie à nouveau. Un modèle entré en service est ignoré.",
-        "outputs": "L’exécution vérifie à nouveau. Les fichiers modifiés dans les 10 dernières minutes sont conservés."
+        "outputs": "L’exécution vérifie à nouveau. Les fichiers modifiés dans les 10 dernières minutes sont conservés.",
+        "staged": "L’exécution vérifie à nouveau. Un modèle entré en service est ignoré.",
+        "staging": "L’exécution vérifie à nouveau. Les fichiers modifiés depuis moins de 10 minutes sont conservés."
+      },
+      "delete_staged_one": "Supprimer {{n}} modèle transféré",
+      "delete_staged_other": "Supprimer {{n}} modèles transférés",
+      "delete_staging_one": "Supprimer {{n}} fichier",
+      "delete_staging_other": "Supprimer {{n}} fichiers",
+      "after": {
+        "staged": "Modèles transférés ensuite",
+        "staging": "Fichiers transférés ensuite"
+      },
+      "refused": {
+        "title": "Rien n’a été supprimé",
+        "desc": "Le worker ne peut pas supprimer pour l’instant."
+      },
+      "unreachableError": "Le worker n’a pas répondu. Rien n’a été supprimé.",
+      "unknownError": "Le worker n’a pas répondu à l’exécution. Des éléments ont peut-être été supprimés. Vérifiez avant de réessayer.",
+      "forbiddenError": "Vous n’êtes pas autorisé à faire cela. Rien n’a été supprimé."
+    },
+    "why": {
+      "staged": {
+        "in_use": "Un processus backend ou un chargement sur ce worker le retient",
+        "pinned": "Épinglé, ou cible de basculement à chaud",
+        "replica": "Le cluster en recense un réplica sur ce worker",
+        "recent": "Transféré ou demandé au cours des 10 dernières minutes",
+        "transferring": "Ses fichiers sont en cours de transfert",
+        "unknown": "Le frontend n’a pas de configuration pour lui et ne peut pas le renvoyer",
+        "cannot_resend": "Le frontend ne peut pas renvoyer ces fichiers",
+        "blocked": "Rien ne peut être supprimé sur ce worker pour l’instant"
+      },
+      "staging": {
+        "recent": "Modifié au cours des 10 dernières minutes",
+        "in_use": "Une requête l’utilise"
+      },
+      "outputs": {
+        "recent": "Modifié au cours des 10 dernières minutes",
+        "in_use": "Une requête l’utilise"
+      }
+    },
+    "node": {
+      "category": {
+        "staged": "Modèles transférés",
+        "staging": "Fichiers transférés"
+      },
+      "intro": "Ce que ce worker garde sur son disque, et ce qui est supprimé quand une limite est dépassée. Une valeur enregistrée ici l’emporte sur l’environnement du worker et s’applique sans redémarrage.",
+      "notSaved": "Non enregistré",
+      "source": {
+        "override": "Défini ici",
+        "flag": "Environnement du worker",
+        "default": "Par défaut"
+      },
+      "useWorker": "Utiliser la valeur du worker",
+      "useWorkerAll": "Utiliser les valeurs du worker pour tout",
+      "save": "Enregistrer pour ce worker",
+      "discard": "Abandonner",
+      "unsaved_one": "{{count}} modification non enregistrée.",
+      "unsaved_other": "{{count}} modifications non enregistrées.",
+      "useSaved": "Aperçu et Libérer maintenant utilisent les limites enregistrées.",
+      "saved": "Limites de stockage enregistrées sur {{name}}",
+      "workerValue": "Utilise désormais la valeur du worker",
+      "workerValues": "Utilise désormais les valeurs du worker",
+      "saveFailed": "Non enregistré : {{message}}",
+      "empty": "vide",
+      "reclaimOff": "Activez d’abord la catégorie et enregistrez",
+      "reclaimBlocked": "Rien ne peut être supprimé pour l’instant",
+      "checkAgain": "Vérifier à nouveau",
+      "showLimits": "Afficher les limites",
+      "hideLimits": "Masquer les limites",
+      "readError": {
+        "staged": "Impossible de lire les modèles transférés.",
+        "staging": "Impossible de lire les fichiers transférés."
+      },
+      "nothingStaged": "Rien n’a été transféré ici. Un worker reçoit une copie d’un modèle au premier chargement.",
+      "models": {
+        "caption": "Modèles transférés sur ce worker",
+        "model": "Modèle, le moins récemment utilisé d’abord",
+        "kept": "Conservé car",
+        "deletable": "Peut être supprimé",
+        "frees": "libère {{size}}",
+        "tag": {
+          "in_use": "En cours d’utilisation",
+          "pinned": "Épinglé",
+          "replica": "A un réplica",
+          "recent": "Tout juste transféré",
+          "transferring": "Transfert en cours",
+          "unknown": "Absent du frontend",
+          "cannot_resend": "Ne peut pas être renvoyé",
+          "blocked": "Bloqué"
+        }
+      },
+      "setHere": {
+        "title": "Défini ici pour ce worker",
+        "none": "Rien n’est défini ici. Le worker utilise ses propres valeurs.",
+        "setting": "Réglage",
+        "value": "Valeur",
+        "remove": "Retirer",
+        "hint": "Conservé par le cluster. Le worker le reçoit dans la minute qui suit son retour."
+      },
+      "block": {
+        "disabled": {
+          "title": "La libération est désactivée ici, rien n’est supprimé.",
+          "hint": "Activez-la ci-dessous et enregistrez.",
+          "hintFolded": "Pour l’activer, affichez les limites."
+        },
+        "shared_directory": {
+          "title": "Le répertoire de modèles de ce worker est partagé, rien n’est supprimé.",
+          "hint": "Donnez au worker son propre répertoire de modèles et redémarrez-le. Si le partage est voulu, il n’y a rien à faire."
+        },
+        "older_workers": {
+          "title": "Un autre worker utilise une version plus ancienne et pourrait partager ce répertoire, rien n’est supprimé.",
+          "hint": "Mettez à jour ou retirez les anciens workers. Un worker hors ligne ne compte plus après 24 heures."
+        },
+        "unverified": {
+          "title": "Le worker n’a pas pu vérifier si son répertoire de modèles est partagé, rien n’est supprimé.",
+          "hint": "Vérifiez que le worker peut écrire dans son répertoire de modèles et le lister. Son journal indique l’étape en échec."
+        },
+        "frontend_unreachable": {
+          "title": "Le worker ne joint pas le frontend, qui dit ce qui peut être supprimé sans risque. Rien n’est supprimé.",
+          "hint": "Vérifiez le réseau entre le worker et le frontend. Le worker redemande chaque minute."
+        },
+        "overlapping_directories": {
+          "title": "Un répertoire de transfert de ce worker chevauche un répertoire où il ne doit rien supprimer, rien n’est supprimé.",
+          "hint": "Placez le répertoire de transfert hors du chemin des modèles, du répertoire personnel et de la racine du système de fichiers, puis redémarrez le worker."
+        },
+        "offline": {
+          "title": "Ce worker n’a pas répondu.",
+          "hint": "Son usage disque, ses modèles transférés et les limites en vigueur s’afficheront à son retour. Démarrez le worker ou vérifiez sa connexion."
+        },
+        "other": {
+          "title": "Rien ne peut être supprimé sur ce worker pour l’instant.",
+          "hint": "Le journal du worker dit pourquoi."
+        }
+      },
+      "unsupported": {
+        "updates": "Mises à jour",
+        "older_worker": {
+          "title": "Ce worker utilise une version sans contrôle de la libération d’espace.",
+          "body": "Mettez-le à jour pour voir et modifier son stockage ici."
+        },
+        "pending": {
+          "title": "Ce worker n’est pas encore approuvé.",
+          "body": "Approuvez-le pour voir et modifier son stockage ici."
+        },
+        "not_a_backend_node": {
+          "title": "Ce nœud n’exécute aucun modèle.",
+          "body": "Il ne conserve aucun fichier transféré."
+        }
+      },
+      "forbidden": "Vous n’êtes pas autorisé à voir le stockage de ce worker.",
+      "gone": "Ce worker n’est plus dans le cluster.",
+      "loadError": "Impossible de lire le stockage de ce worker.",
+      "stale": "Les données affichées sont les précédentes.",
+      "notApplied": "Le worker n’a pas encore appliqué les valeurs enregistrées.",
+      "eventsHint": "Les dernières suppressions sur ce worker depuis son démarrage.",
+      "fields": {
+        "staged": {
+          "enabled": {
+            "label": "Supprimer les modèles transférés inutilisés",
+            "desc": "Supprime les copies les moins récemment utilisées quand une limite est dépassée. Le modèle reste sur le frontend et sera retransféré au prochain chargement."
+          },
+          "max_size": {
+            "label": "Taille maximale des modèles transférés",
+            "desc": "Par exemple 200GB ou 500GiB. Vide signifie aucune limite.",
+            "placeholder": "Aucune limite"
+          },
+          "min_free": {
+            "label": "Espace libre à conserver",
+            "desc": "Un pourcentage ou une quantité. Vide : valeur par défaut, 10%. 0 la désactive.",
+            "placeholder": "10%"
+          },
+          "ttl": {
+            "label": "Supprimer les modèles inutilisés depuis",
+            "desc": "Par exemple 30d. Vide signifie jamais. La valeur minimale est 1h.",
+            "placeholder": "Jamais"
+          }
+        },
+        "staging": {
+          "enabled": {
+            "label": "Supprimer les anciens fichiers transférés",
+            "desc": "Fichiers de sortie temporaires que personne n’a libérés. Ceux modifiés depuis moins de 10 minutes sont conservés."
+          },
+          "max_size": {
+            "label": "Taille maximale des fichiers transférés",
+            "desc": "Par exemple 10GB. Vide signifie aucune limite.",
+            "placeholder": "Aucune limite"
+          },
+          "min_free": {
+            "label": "Espace libre à conserver",
+            "desc": "Un pourcentage ou une quantité. Vide signifie aucun seuil.",
+            "placeholder": "Aucun seuil"
+          },
+          "ttl": {
+            "label": "Supprimer les fichiers transférés après",
+            "desc": "Choisissez plus long que votre plus longue génération. Vide : valeur par défaut, 6h. 0 la désactive.",
+            "placeholder": "6h"
+          }
+        }
       }
     }
   }

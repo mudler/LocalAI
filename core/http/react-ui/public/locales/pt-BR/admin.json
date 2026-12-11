@@ -696,7 +696,13 @@
       "noLimit": "sem limite de tamanho",
       "floor": "mantém {{floor}} livres",
       "ttl_models": "modelos sem uso há {{span}} são excluídos",
-      "ttl_outputs": "arquivos com mais de {{span}} são excluídos"
+      "ttl_outputs": "arquivos com mais de {{span}} são excluídos",
+      "staged_one": "em {{n}} modelo",
+      "staged_other": "em {{n}} modelos",
+      "staging_one": "em {{n}} arquivo",
+      "staging_other": "em {{n}} arquivos",
+      "ttl_staged": "modelos sem uso há {{span}} são excluídos",
+      "ttl_staging": "arquivos com mais de {{span}} são excluídos"
     },
     "bar": {
       "label": "{{name}}: {{used}} usados do disco de {{total}}",
@@ -719,7 +725,7 @@
       "open": "Workers",
       "title": "Arquivos preparados nos workers",
       "state": "Configurar em cada worker",
-      "body": "Esses arquivos ficam no disco do worker e esta página não altera seus limites. Um worker lê flags e variáveis de ambiente ao iniciar, então mudá-los exige reinício. Um administrador também pode sobrescrever os limites de um único worker sem reiniciá-lo, pela API de administração ou pelo Assistente LocalAI. Ainda não há uma página para isso.",
+      "body": "Esses arquivos ficam no disco do worker e esta página não altera seus limites. Um worker lê flags e variáveis de ambiente ao iniciar, então mudá-los exige reinício. Para sobrescrever os limites de um worker sem reiniciá-lo, abra-o em Workers e use a aba Armazenamento.",
       "models": "Por padrão, os workers liberam as próprias cópias de modelos. Para desativar, inicie o worker com"
     },
     "noStaging": "Arquivos preparados existem apenas em workers distribuídos, então não há o que configurar aqui.",
@@ -743,11 +749,15 @@
     "dialog": {
       "title": {
         "models": "O que seria excluído: modelos",
-        "outputs": "O que seria excluído: arquivos gerados"
+        "outputs": "O que seria excluído: arquivos gerados",
+        "staged": "O que seria excluído: modelos preparados",
+        "staging": "O que seria excluído: arquivos preparados"
       },
       "desc": {
         "models": "Os usados há mais tempo primeiro. Nada é excluído até você confirmar.",
-        "outputs": "Os mais antigos primeiro. Um arquivo excluído se perde para sempre."
+        "outputs": "Os mais antigos primeiro. Um arquivo excluído se perde para sempre.",
+        "staged": "Os menos usados recentemente primeiro. O modelo continua no frontend. Nada é excluído até você confirmar.",
+        "staging": "Os mais antigos primeiro. Um arquivo excluído não volta."
       },
       "itemAndReason": "Item e motivo",
       "listed": "O servidor lista os primeiros {{shown}} de {{total}}. Os totais abrangem todos.",
@@ -768,7 +778,9 @@
         "hint_outputs": "Altere os limites ou tente mais tarde: arquivos recentes são protegidos.",
         "max_size": "Mesmo excluindo tudo o que não é protegido, ainda ficariam {{short}} acima do limite de {{limit}}.",
         "min_free": "Mesmo excluindo tudo o que não é protegido, faltariam {{short}} para os {{limit}} a manter livres.",
-        "disk_total": "O solicitado é maior que o disco inteiro ({{limit}})."
+        "disk_total": "O solicitado é maior que o disco inteiro ({{limit}}).",
+        "hint_staged": "Desafixe ou pare um modelo, ou mude os limites.",
+        "hint_staging": "Mude os limites ou tente mais tarde: arquivos recentes são protegidos."
       },
       "done": {
         "title": "Liberação concluída",
@@ -780,7 +792,11 @@
         "deleted_outputs_other": "{{n}} arquivos excluídos.",
         "skipped_one": "{{n}} passou a ser usado e foi ignorado.",
         "skipped_other": "{{n}} passaram a ser usados e foram ignorados.",
-        "failed": "Algumas exclusões falharam."
+        "failed": "Algumas exclusões falharam.",
+        "deleted_staged_one": "{{n}} modelo preparado excluído.",
+        "deleted_staged_other": "{{n}} modelos preparados excluídos.",
+        "deleted_staging_one": "{{n}} arquivo excluído.",
+        "deleted_staging_other": "{{n}} arquivos excluídos."
       },
       "close": "Fechar",
       "cancel": "Cancelar",
@@ -795,12 +811,211 @@
       "error": "Não foi possível concluir o plano de liberação.",
       "offNote": {
         "models": "A liberação de modelos está desativada. A prévia usa os limites em vigor; nada é excluído enquanto estiver assim.",
-        "outputs": "A limpeza de arquivos gerados está desativada. A prévia usa os limites em vigor; nada é excluído enquanto estiver assim."
+        "outputs": "A limpeza de arquivos gerados está desativada. A prévia usa os limites em vigor; nada é excluído enquanto estiver assim.",
+        "staged": "A liberação de modelos preparados está desativada aqui. Esta prévia usa os limites em vigor; nada é excluído enquanto estiver desativada.",
+        "staging": "A liberação de arquivos preparados está desativada aqui. Esta prévia usa os limites em vigor; nada é excluído enquanto estiver desativada."
       },
       "nothing": "Nada a excluir: todos os limites são cumpridos.",
       "recheck": {
         "models": "A execução verifica de novo. Um modelo que passou a ser usado é ignorado.",
-        "outputs": "A execução verifica de novo. Arquivos alterados nos últimos 10 minutos são mantidos."
+        "outputs": "A execução verifica de novo. Arquivos alterados nos últimos 10 minutos são mantidos.",
+        "staged": "A execução verifica de novo. Um modelo que passou a ser usado é ignorado.",
+        "staging": "A execução verifica de novo. Arquivos alterados nos últimos 10 minutos são mantidos."
+      },
+      "delete_staged_one": "Excluir {{n}} modelo preparado",
+      "delete_staged_other": "Excluir {{n}} modelos preparados",
+      "delete_staging_one": "Excluir {{n}} arquivo",
+      "delete_staging_other": "Excluir {{n}} arquivos",
+      "after": {
+        "staged": "Modelos preparados depois",
+        "staging": "Arquivos preparados depois"
+      },
+      "refused": {
+        "title": "Nada foi excluído",
+        "desc": "O worker não pode excluir agora."
+      },
+      "unreachableError": "O worker não respondeu. Nada foi excluído.",
+      "unknownError": "O worker não respondeu à execução. Pode ou não ter excluído. Verifique de novo antes de tentar outra vez.",
+      "forbiddenError": "Você não tem permissão para isso. Nada foi excluído."
+    },
+    "why": {
+      "staged": {
+        "in_use": "Um processo de backend ou um carregamento neste worker o retém",
+        "pinned": "Fixado ou destino de failover ativo",
+        "replica": "O cluster lista uma réplica dele neste worker",
+        "recent": "Preparado ou consultado nos últimos 10 minutos",
+        "transferring": "Os arquivos dele estão sendo transferidos",
+        "unknown": "O frontend não tem configuração para ele, então não pode reenviá-lo",
+        "cannot_resend": "O frontend não pode reenviar esses arquivos",
+        "blocked": "Nada pode ser excluído neste worker agora"
+      },
+      "staging": {
+        "recent": "Alterado nos últimos 10 minutos",
+        "in_use": "Uma requisição está usando"
+      },
+      "outputs": {
+        "recent": "Alterado nos últimos 10 minutos",
+        "in_use": "Uma requisição está usando"
+      }
+    },
+    "node": {
+      "category": {
+        "staged": "Modelos preparados",
+        "staging": "Arquivos preparados"
+      },
+      "intro": "O que este worker mantém em disco e o que é excluído quando um limite é ultrapassado. Um valor salvo aqui vale mais que o ambiente do worker e é aplicado sem reiniciar.",
+      "notSaved": "Não salvo",
+      "source": {
+        "override": "Definido aqui",
+        "flag": "Ambiente do worker",
+        "default": "Padrão"
+      },
+      "useWorker": "Usar o valor do worker",
+      "useWorkerAll": "Usar os valores do worker em tudo",
+      "save": "Salvar para este worker",
+      "discard": "Descartar",
+      "unsaved_one": "{{count}} alteração não salva.",
+      "unsaved_other": "{{count}} alterações não salvas.",
+      "useSaved": "Prévia e Liberar agora usam os limites salvos.",
+      "saved": "Limites de armazenamento salvos em {{name}}",
+      "workerValue": "Agora usa o valor do worker",
+      "workerValues": "Agora usa os valores do worker",
+      "saveFailed": "Não salvo: {{message}}",
+      "empty": "vazio",
+      "reclaimOff": "Primeiro ative a categoria e salve",
+      "reclaimBlocked": "Nada pode ser excluído agora",
+      "checkAgain": "Verificar de novo",
+      "showLimits": "Mostrar limites",
+      "hideLimits": "Ocultar limites",
+      "readError": {
+        "staged": "Não foi possível ler os modelos preparados.",
+        "staging": "Não foi possível ler os arquivos preparados."
+      },
+      "nothingStaged": "Não há nada preparado aqui. Um worker recebe uma cópia de um modelo na primeira vez que o carrega.",
+      "models": {
+        "caption": "Modelos preparados neste worker",
+        "model": "Modelo, os menos usados primeiro",
+        "kept": "Mantido porque",
+        "deletable": "Pode ser excluído",
+        "frees": "libera {{size}}",
+        "tag": {
+          "in_use": "Em uso",
+          "pinned": "Fixado",
+          "replica": "Tem uma réplica",
+          "recent": "Recém-preparado",
+          "transferring": "Transferindo",
+          "unknown": "Não está no frontend",
+          "cannot_resend": "Não pode ser reenviado",
+          "blocked": "Bloqueado"
+        }
+      },
+      "setHere": {
+        "title": "Definido aqui para este worker",
+        "none": "Nada está definido aqui. O worker usa os próprios valores.",
+        "setting": "Configuração",
+        "value": "Valor",
+        "remove": "Remover",
+        "hint": "Guardado pelo cluster. O worker recebe em até um minuto depois de voltar."
+      },
+      "block": {
+        "disabled": {
+          "title": "A liberação está desativada aqui, então nada é excluído.",
+          "hint": "Ative abaixo e salve.",
+          "hintFolded": "Para ativar, mostre os limites."
+        },
+        "shared_directory": {
+          "title": "O diretório de modelos deste worker é compartilhado, então nada é excluído.",
+          "hint": "Dê ao worker um diretório de modelos próprio e reinicie. Se o compartilhamento for intencional, não há o que fazer."
+        },
+        "older_workers": {
+          "title": "Outro worker roda uma versão antiga e pode compartilhar este diretório, então nada é excluído.",
+          "hint": "Atualize ou remova os workers antigos. Um que está offline deixa de contar após 24 horas."
+        },
+        "unverified": {
+          "title": "O worker não conseguiu verificar se o diretório de modelos é compartilhado, então nada é excluído.",
+          "hint": "Garanta que o worker consiga gravar e listar o diretório de modelos. O log dele indica a etapa que falhou."
+        },
+        "frontend_unreachable": {
+          "title": "O worker não alcança o frontend, que informa o que é seguro excluir. Nada é excluído.",
+          "hint": "Verifique a rede do worker até o frontend. O worker pergunta de novo a cada minuto."
+        },
+        "overlapping_directories": {
+          "title": "Um diretório de staging deste worker se sobrepõe a um diretório do qual não pode excluir, então nada é excluído.",
+          "hint": "Mova o diretório de staging para fora do caminho dos modelos, do diretório pessoal e da raiz do sistema de arquivos e reinicie o worker."
+        },
+        "offline": {
+          "title": "Este worker não respondeu.",
+          "hint": "O uso de disco, os modelos preparados e os limites em vigor aparecem quando ele voltar. Inicie o worker ou verifique a conexão."
+        },
+        "other": {
+          "title": "Nada pode ser excluído neste worker agora.",
+          "hint": "O log do worker diz o motivo."
+        }
+      },
+      "unsupported": {
+        "updates": "Atualizações",
+        "older_worker": {
+          "title": "Este worker roda uma versão sem controle de liberação de espaço.",
+          "body": "Atualize-o para ver e alterar o armazenamento aqui."
+        },
+        "pending": {
+          "title": "Este worker ainda não foi aprovado.",
+          "body": "Aprove-o para ver e alterar o armazenamento aqui."
+        },
+        "not_a_backend_node": {
+          "title": "Este nó não executa modelos.",
+          "body": "Ele não guarda armazenamento preparado."
+        }
+      },
+      "forbidden": "Você não tem permissão para ver o armazenamento deste worker.",
+      "gone": "Este worker não está mais no cluster.",
+      "loadError": "Não foi possível ler o armazenamento deste worker.",
+      "stale": "Mostrando o que foi lido antes.",
+      "notApplied": "O worker ainda não aplicou os valores salvos.",
+      "eventsHint": "As últimas exclusões neste worker desde que iniciou.",
+      "fields": {
+        "staged": {
+          "enabled": {
+            "label": "Excluir modelos preparados sem uso",
+            "desc": "Exclui as cópias menos usadas quando um limite é ultrapassado. O modelo continua no frontend e é transferido de novo no próximo carregamento."
+          },
+          "max_size": {
+            "label": "Tamanho máximo dos modelos preparados",
+            "desc": "Como 200GB ou 500GiB. Vazio significa sem limite.",
+            "placeholder": "Sem limite"
+          },
+          "min_free": {
+            "label": "Espaço livre a manter",
+            "desc": "Uma porcentagem ou uma quantidade. Vazio é o padrão, 10%. 0 desativa.",
+            "placeholder": "10%"
+          },
+          "ttl": {
+            "label": "Excluir modelos sem uso há",
+            "desc": "Como 30d. Vazio significa nunca. O menor valor é 1h.",
+            "placeholder": "Nunca"
+          }
+        },
+        "staging": {
+          "enabled": {
+            "label": "Excluir arquivos preparados antigos",
+            "desc": "Arquivos de saída temporários que ninguém liberou. Os alterados nos últimos 10 minutos são mantidos."
+          },
+          "max_size": {
+            "label": "Tamanho máximo dos arquivos preparados",
+            "desc": "Como 10GB. Vazio significa sem limite.",
+            "placeholder": "Sem limite"
+          },
+          "min_free": {
+            "label": "Espaço livre a manter",
+            "desc": "Uma porcentagem ou uma quantidade. Vazio significa sem mínimo.",
+            "placeholder": "Sem mínimo"
+          },
+          "ttl": {
+            "label": "Excluir arquivos preparados após",
+            "desc": "Defina mais longo que sua geração mais longa. Vazio é o padrão, 6h. 0 desativa.",
+            "placeholder": "6h"
+          }
+        }
       }
     }
   }

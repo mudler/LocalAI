@@ -228,7 +228,8 @@
     "drainingEmpty": "남은 것이 없습니다. 이제 워커를 중지해도 됩니다.",
     "tab": {
       "settings": "설정",
-      "history": "기록"
+      "history": "기록",
+      "storage": "저장소"
     },
     "back": "모든 워커"
   },

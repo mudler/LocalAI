@@ -572,7 +572,13 @@
       "noLimit": "no size limit",
       "floor": "keeps {{floor}} free",
       "ttl_models": "models unused for {{span}} are deleted",
-      "ttl_outputs": "files older than {{span}} are deleted"
+      "ttl_outputs": "files older than {{span}} are deleted",
+      "staged_one": "in {{n}} model",
+      "staged_other": "in {{n}} models",
+      "staging_one": "in {{n}} file",
+      "staging_other": "in {{n}} files",
+      "ttl_staged": "models unused for {{span}} are deleted",
+      "ttl_staging": "files older than {{span}} are deleted"
     },
     "bar": {
       "label": "{{name}} use {{used}} of the {{total}} disk",
@@ -595,7 +601,7 @@
       "open": "Workers",
       "title": "Staged files on workers",
       "state": "Set on each worker",
-      "body": "These files are on the worker disk and this page cannot change their limits. A worker reads flags and environment variables when it starts, so a change to those needs a restart. An administrator can also override the limits of one worker without a restart, through the admin API or the LocalAI Assistant. There is no page for that yet.",
+      "body": "These files are on the worker disk and this page cannot change their limits. A worker reads flags and environment variables when it starts, so a change to those needs a restart. To override the limits of one worker without a restart, open it under Workers and use its Storage tab.",
       "models": "Workers reclaim their staged model copies by default. To turn that off, start the worker with"
     },
     "noStaging": "Staged files exist only on distributed workers, so there is nothing to set for them here.",
@@ -619,11 +625,15 @@
     "dialog": {
       "title": {
         "models": "What reclaim would delete: models",
-        "outputs": "What reclaim would delete: generated files"
+        "outputs": "What reclaim would delete: generated files",
+        "staged": "What reclaim would delete: staged models",
+        "staging": "What reclaim would delete: staged files"
       },
       "desc": {
         "models": "Least recently used first. Nothing is deleted until you confirm.",
-        "outputs": "Oldest first. A deleted file is gone for good."
+        "outputs": "Oldest first. A deleted file is gone for good.",
+        "staged": "Least recently used first. The model stays on the frontend. Nothing is deleted until you confirm.",
+        "staging": "Oldest first. A deleted file is gone for good."
       },
       "itemAndReason": "Item and reason",
       "listed": "The server lists the first {{shown}} of {{total}}. The totals cover all of them.",
@@ -644,7 +654,9 @@
         "hint_outputs": "Change the limits, or try again later: recent files are protected.",
         "max_size": "Deleting everything that is not protected would still leave {{short}} over the {{limit}} size limit.",
         "min_free": "Deleting everything that is not protected would still leave {{short}} less than the {{limit}} to keep free.",
-        "disk_total": "What is asked for is larger than the whole disk ({{limit}})."
+        "disk_total": "What is asked for is larger than the whole disk ({{limit}}).",
+        "hint_staged": "Unpin or stop a model, or change the limits.",
+        "hint_staging": "Change the limits, or try again later: recent files are protected."
       },
       "done": {
         "title": "Reclaim finished",
@@ -656,7 +668,11 @@
         "deleted_outputs_other": "{{n}} files deleted.",
         "skipped_one": "{{n}} came into use and was skipped.",
         "skipped_other": "{{n}} came into use and were skipped.",
-        "failed": "Some deletes failed."
+        "failed": "Some deletes failed.",
+        "deleted_staged_one": "{{n}} staged model deleted.",
+        "deleted_staged_other": "{{n}} staged models deleted.",
+        "deleted_staging_one": "{{n}} file deleted.",
+        "deleted_staging_other": "{{n}} files deleted."
       },
       "close": "Close",
       "cancel": "Cancel",
@@ -671,12 +687,211 @@
       "error": "The storage plan could not be completed.",
       "offNote": {
         "models": "Reclaim of models is off. This preview uses the limits in force; nothing is deleted while it is off.",
-        "outputs": "Reclaim of generated files is off. This preview uses the limits in force; nothing is deleted while it is off."
+        "outputs": "Reclaim of generated files is off. This preview uses the limits in force; nothing is deleted while it is off.",
+        "staged": "Reclaim of staged models is off here. This preview uses the limits in force; nothing is deleted while it is off.",
+        "staging": "Reclaim of staged files is off here. This preview uses the limits in force; nothing is deleted while it is off."
       },
       "nothing": "Nothing to delete: every limit is met.",
       "recheck": {
         "models": "The run checks again. A model that came into use is skipped.",
-        "outputs": "The run checks again. Files changed in the last 10 minutes are kept."
+        "outputs": "The run checks again. Files changed in the last 10 minutes are kept.",
+        "staged": "The run checks again. A model that came into use is skipped.",
+        "staging": "The run checks again. Files changed in the last 10 minutes are kept."
+      },
+      "delete_staged_one": "Delete {{n}} staged model",
+      "delete_staged_other": "Delete {{n}} staged models",
+      "delete_staging_one": "Delete {{n}} file",
+      "delete_staging_other": "Delete {{n}} files",
+      "after": {
+        "staged": "Staged models after",
+        "staging": "Staged files after"
+      },
+      "refused": {
+        "title": "Nothing was deleted",
+        "desc": "The worker may not delete now."
+      },
+      "unreachableError": "The worker did not answer. Nothing was deleted.",
+      "unknownError": "The worker did not answer the run. It may or may not have deleted. Check again before you retry.",
+      "forbiddenError": "You are not allowed to do this. Nothing was deleted."
+    },
+    "why": {
+      "staged": {
+        "in_use": "A backend process or a load on this worker holds it",
+        "pinned": "Pinned, or a warm failover target",
+        "replica": "The cluster lists a replica of it on this worker",
+        "recent": "Staged or asked about in the last 10 minutes",
+        "transferring": "Its files are being transferred",
+        "unknown": "The frontend has no configuration for it, so it cannot send it again",
+        "cannot_resend": "The frontend cannot send these files again",
+        "blocked": "Nothing may be deleted on this worker now"
+      },
+      "staging": {
+        "recent": "Changed in the last 10 minutes",
+        "in_use": "A request is using it"
+      },
+      "outputs": {
+        "recent": "Changed in the last 10 minutes",
+        "in_use": "A request is using it"
+      }
+    },
+    "node": {
+      "category": {
+        "staged": "Staged models",
+        "staging": "Staged files"
+      },
+      "intro": "What this worker keeps on disk, and what is deleted when a limit is passed. A value saved here wins over the worker’s environment and applies without a restart.",
+      "notSaved": "Not saved",
+      "source": {
+        "override": "Set here",
+        "flag": "Worker environment",
+        "default": "Default"
+      },
+      "useWorker": "Use the worker’s value",
+      "useWorkerAll": "Use the worker’s values for all",
+      "save": "Save for this worker",
+      "discard": "Discard",
+      "unsaved_one": "{{count}} change not saved.",
+      "unsaved_other": "{{count}} changes not saved.",
+      "useSaved": "Preview and Reclaim now use the saved limits.",
+      "saved": "Storage limits saved on {{name}}",
+      "workerValue": "Now uses the worker’s value",
+      "workerValues": "Now uses the worker’s values",
+      "saveFailed": "Not saved: {{message}}",
+      "empty": "empty",
+      "reclaimOff": "Switch the category on and save first",
+      "reclaimBlocked": "Nothing may be deleted now",
+      "checkAgain": "Check again",
+      "showLimits": "Show limits",
+      "hideLimits": "Hide limits",
+      "readError": {
+        "staged": "Staged models could not be read.",
+        "staging": "Staged files could not be read."
+      },
+      "nothingStaged": "Nothing is staged here. A worker receives a copy of a model the first time it loads it.",
+      "models": {
+        "caption": "Staged models on this worker",
+        "model": "Model, least recently used first",
+        "kept": "Kept because",
+        "deletable": "Can be deleted",
+        "frees": "frees {{size}}",
+        "tag": {
+          "in_use": "In use",
+          "pinned": "Pinned",
+          "replica": "Has a replica",
+          "recent": "Just staged",
+          "transferring": "Transferring",
+          "unknown": "Not on the frontend",
+          "cannot_resend": "Cannot be resent",
+          "blocked": "Blocked"
+        }
+      },
+      "setHere": {
+        "title": "Set here for this worker",
+        "none": "Nothing is set here. The worker uses its own values.",
+        "setting": "Setting",
+        "value": "Value",
+        "remove": "Remove",
+        "hint": "Kept by the cluster. The worker gets it within a minute of its return."
+      },
+      "block": {
+        "disabled": {
+          "title": "Reclaim is off here, so nothing is deleted.",
+          "hint": "Switch it on below and save.",
+          "hintFolded": "To switch it on, show the limits."
+        },
+        "shared_directory": {
+          "title": "This worker’s models directory is shared, so nothing is deleted.",
+          "hint": "Give the worker its own models directory and restart it. If the sharing is on purpose, there is nothing to do."
+        },
+        "older_workers": {
+          "title": "Another worker runs an older version and could share this directory, so nothing is deleted.",
+          "hint": "Upgrade or remove the older workers. One that is offline stops counting after 24 hours."
+        },
+        "unverified": {
+          "title": "The worker could not check whether its models directory is shared, so nothing is deleted.",
+          "hint": "Make sure the worker can write to and list its models directory. Its log names the failed step."
+        },
+        "frontend_unreachable": {
+          "title": "The worker cannot reach the frontend, which says what is safe to delete. Nothing is deleted.",
+          "hint": "Check the network from the worker to the frontend. The worker asks again every minute."
+        },
+        "overlapping_directories": {
+          "title": "A staging directory of this worker overlaps a directory it must not delete from, so nothing is deleted.",
+          "hint": "Move the staging directory outside the models path, the home directory and the file system root, then restart the worker."
+        },
+        "offline": {
+          "title": "This worker did not answer.",
+          "hint": "Its disk use, staged models and the limits in force show when it is back. Start the worker, or check its connection."
+        },
+        "other": {
+          "title": "Nothing may be deleted on this worker now.",
+          "hint": "The worker’s log says why."
+        }
+      },
+      "unsupported": {
+        "updates": "Updates",
+        "older_worker": {
+          "title": "This worker runs a version without storage reclaim control.",
+          "body": "Upgrade it to see and change its storage here."
+        },
+        "pending": {
+          "title": "This worker is not approved yet.",
+          "body": "Approve it to see and change its storage here."
+        },
+        "not_a_backend_node": {
+          "title": "This node runs no models.",
+          "body": "It keeps no staged storage."
+        }
+      },
+      "forbidden": "You are not allowed to see this worker’s storage.",
+      "gone": "This worker is no longer in the cluster.",
+      "loadError": "Could not read the storage of this worker.",
+      "stale": "This shows what was read before.",
+      "notApplied": "The worker has not applied the saved values yet.",
+      "eventsHint": "The last deletions on this worker since it started.",
+      "fields": {
+        "staged": {
+          "enabled": {
+            "label": "Delete unused staged models",
+            "desc": "Delete the least recently used copies when a limit is passed. The model stays on the frontend and is transferred again at its next load."
+          },
+          "max_size": {
+            "label": "Maximum size of staged models",
+            "desc": "Such as 200GB or 500GiB. Empty means no limit.",
+            "placeholder": "No limit"
+          },
+          "min_free": {
+            "label": "Free space to keep",
+            "desc": "A percentage or an amount. Empty is the default, 10%. 0 switches it off.",
+            "placeholder": "10%"
+          },
+          "ttl": {
+            "label": "Delete models unused for",
+            "desc": "Such as 30d. Empty means never. The shortest value is 1h.",
+            "placeholder": "Never"
+          }
+        },
+        "staging": {
+          "enabled": {
+            "label": "Delete old staged files",
+            "desc": "Temporary output files that nobody released. Files changed in the last 10 minutes are kept."
+          },
+          "max_size": {
+            "label": "Maximum size of staged files",
+            "desc": "Such as 10GB. Empty means no limit.",
+            "placeholder": "No limit"
+          },
+          "min_free": {
+            "label": "Free space to keep",
+            "desc": "A percentage or an amount. Empty means no floor.",
+            "placeholder": "No floor"
+          },
+          "ttl": {
+            "label": "Delete staged files after",
+            "desc": "Set it longer than your longest generation. Empty is the default, 6h. 0 switches it off.",
+            "placeholder": "6h"
+          }
+        }
       }
     }
   }

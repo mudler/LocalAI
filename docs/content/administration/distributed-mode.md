@@ -98,6 +98,8 @@ GPU energy, and a table of the workers over 7, 30 or 90 days.
 
 A value that is not of now is dimmed. When nothing is generating, the throughput is the last rate that was measured, with its age. A dash means that the worker does not report the value. The layout is the same with and without data.
 
+The **Storage** tab on the page of a worker shows what the worker keeps on disk, changes its storage limits without a restart and previews or runs a reclaim. See [the Storage tab of a worker]({{%relref "/administration/storage-reclaim#the-storage-tab-of-a-worker" %}}).
+
 The page of a worker has its status, hardware and version with **Drain**, **Approve** or **Resume**, and **Remove**; four charts (throughput, GPU, memory, GPU power) of the last hour, 6 hours, 24 hours or 7 days, each with a summary of that time, that share one cursor, which also moves with the arrow keys; the figures that have no chart (first token, prompt rate, energy, requests in flight, CPU, RAM, free models disk); and the running models with their rate and median time to first token. Its tabs are **Backends**, **History** (the [stored history](#stored-history) day by day), **Logs** and **Settings**. **Settings** shows the health of each connection (**NATS**, **WebSocket**, the tunnel over a websocket, or **P2P**, with the path, the round trip and *Limited* when the relay limits the connection), the labels, the capacity and limits, and the choice about unloading idle models. A model-split worker has a page of its own with its path, the node it is attached to and its actions.
 
 ## Prerequisites

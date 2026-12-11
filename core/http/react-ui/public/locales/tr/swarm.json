@@ -370,7 +370,8 @@
       "backends": "Backend'ler",
       "logs": "Günlükler",
       "settings": "Ayarlar",
-      "history": "Geçmiş"
+      "history": "Geçmiş",
+      "storage": "Depolama"
     },
     "runningModels": "Çalışan modeller",
     "noModels": "Henüz yüklü model yok. Replikalar bu düğüme zamanlandığında burada görünür.",

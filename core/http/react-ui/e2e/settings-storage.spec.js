@@ -168,7 +168,7 @@ test.describe('Settings: Storage', () => {
     const workers = page.getByTestId('storage-workers')
     await expect(workers).toContainText('Workers reclaim their staged model copies by default.')
     await expect(workers).toContainText('--reclaim-models-enabled=false')
-    await expect(workers).toContainText('without a restart, through the admin API or the LocalAI Assistant')
+    await expect(workers).toContainText('without a restart, open it under Workers and use its Storage tab')
     await expect(workers.locator('input, [role="switch"]')).toHaveCount(0)
     await page.getByRole('searchbox').fill('reclaim_models')
     await expect(page.getByTestId('settings-results-title')).toHaveText('No settings found')

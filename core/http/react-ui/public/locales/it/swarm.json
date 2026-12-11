@@ -228,7 +228,8 @@
     "drainingEmpty": "Non resta più nulla. Ora puoi fermare il worker.",
     "tab": {
       "settings": "Impostazioni",
-      "history": "Cronologia"
+      "history": "Cronologia",
+      "storage": "Archiviazione"
     },
     "back": "Tutti i worker"
   },
