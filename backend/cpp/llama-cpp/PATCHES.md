@@ -68,6 +68,7 @@ description. `patch` ignores all of it.
 | `0092-cuda-mmq-fused-gate-up-iq.patch` | CUDA, MoE with IQ2 or IQ3 experts: the gate and up matmuls and the GLU of a layer run as one fused MMQ kernel for IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS and IQ3_S, as upstream does for Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS and NVFP4. The five tile loaders take their rows through `ggml_cuda_mmq_x_row`, and `ggml_cuda_mmq_fusion_supported` lists the types. One expert sort and one activation quantization instead of two, and no GLU kernel. On GB10, Qwen3.8 Flash-Next IQ3_XXS read 3.9K and 5.8K token prompts 2.5% to 2.8% faster at ubatch 2048 and 4.0% to 4.8% at 4096; decode and streamed prompts did not change. The sum of each output is made in one block, so the last digits can differ from the unfused path. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_MMQ_FUSED_IQ=0`, or the model option `localai_mmq_fused_iq:false`, runs the upstream path. Drop it when the pin fuses these types. Rules below. |
 | `0094-cuda-fa-q4-0-sparse-rows.patch` | Backport of ggml-org/llama.cpp#34075 (open): `ggml_get_to_fp16_rows_cuda` gets a q4_0 row converter, the contract of the q8_0 one of #33682 (in the pin). The sparse flash attention decode of the qwen4exp layers (the `n_kv_max` hint) then converts only the listed rows of a q4_0 K/V cache to f16 and takes the sparse MMA kernel, where it took the dense vec kernel that reads every cell. Test cases of the pull request left out. On GB10, Qwen3.8 Flash-Next IQ3_XXS with q4_0 K/V decoded 10% faster at a 32K context and 21% faster at 64K; short contexts did not change. The kernel is not bit-identical to the dense one: a long greedy answer can diverge after a few dozen tokens. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_FA_Q4_0_ROWS=0`, or the model option `localai_fa_q4_0_rows:false`, runs the upstream path. Drop it when the pin contains #34075. Rules below. |
 | `0093-spec-ngram-auto.patch` | N-gram drafting by default, with a self-off rule: with automatic drafting on (`spec_auto`), no draft model and no MTP, the server drafts from the text itself (ngram-simple, upstream limits). A drafter that reads only the token history runs in the decode thread (the hand-over to the queue worker cost 1% to 3% of a step where nothing was drafted). `ngram_gate.h` times decode steps by streams and batch size, charges each drafting slot its share of what a verify costs all streams, cuts drafts to the length that pays, stops a slot whose drafts do not pay (probes of 4 tokens, one slot per step, after 8 to 64 steps), and tests the whole mode against plain steps for each number of streams from two. Not added for a mixture-of-experts model, except one that streams its experts (a MoE cache) with a single slot. Same output: the target verifies every token. On by default; no effect with a draft model, MTP or `spec_mode:off`. `LLAMA_LOCALAI_NGRAM_AUTO=0`, or the model option `localai_ngram_auto:false`, restores upstream behaviour. Rules below. |
+| `0095-dflash2-attn-mix-tap.patch` | DFlash2 drafter for Qwen4-35B-A3B: the target layers it reads are tapped at the gated attention pre-mix (`attn_mix.cur`), the tensor the drafter was trained on, instead of the plain mean of the hyper-connection streams. Same layers, same extraction path; about 15 lines in `src/models/qwen4exp.cpp`. Ideas of ggml-org/llama.cpp#33695 and #33879 (both open), without their other parts. On Thor, code drafts of 7 were accepted at a mean length of 5.0 instead of 3.5, and 92 instead of 65 tokens per second. On by default; `LLAMA_LOCALAI_DFLASH_TAP=mean` taps the stream mean as upstream (no model option). Drop it when the pin contains #33695 or #33879. Rules below. |
 
 ## Runtime switches
 
@@ -2918,6 +2919,87 @@ Thor and other GPUs, HIP, a q4_0 cache with a model that has no sparse layer
 (it does not reach the converter), and the pull request's own RTX 3090 table.
 
 Drop it when the pin contains #34075.
+
+## Rules for 0095 (DFlash2 drafter reads the attention pre-mix)
+
+The qwen4exp graph keeps several hyper-connection residual streams. Upstream
+hands a DFlash drafter the plain mean of the streams that enter each tapped
+layer (`hc_stream_mean`). The Qwen4-35B-A3B DFlash2 drafter was trained on
+the gated attention pre-mix, `attn_mix.cur` of `build_hc_mix`, which is built
+a few lines later in the same loop. 0095 stores that tensor in
+`t_layer_inp` for the tap layers. Layer ids, extraction and the drafter are
+unchanged. ggml-org/llama.cpp#33695 (open, qwen4exp only) does the same;
+#33879 (open, about 330 lines) makes the tap selectable per drafter. 0095 is
+the minimal part of both. Drop it when the pin contains either.
+
+### Variables
+
+`LLAMA_LOCALAI_DFLASH_TAP`, read once: unset or `mix` taps the attention
+pre-mix, `mean` the stream mean as upstream. No model option: it is listed
+under `notSwitches` in `patches_test.go`.
+
+### Measurements (NVIDIA Thor, our runs)
+
+Qwen4-35B-A3B I-Balanced, `llama-server` at the pin with the series and the
+switch, DFlash2 drafter (BF16), `-fa on --kv-unified -b 2048 -ub 2048 -c 16384
+-np 1`, greedy (temperature 0, top_k 1, seed 1), one stream, 256 new tokens,
+3 repetitions per cell (the spread between repetitions was 0.1 to 3 tok/s).
+Mean length is predicted tokens per target step. Plain decoding
+(`off`) ran at 52.5 (code), 52.2 (prose), 51.5 (copy of 1.5K tokens) and
+50.4 (copy of 4K tokens) tok/s; MTP with 3 drafts at 84.9, 54.9, 59.1 and 59.0.
+
+| Drafts (`n_max`) | Tap | Code length / tok/s | Prose length / tok/s | Copy 1.5K length / tok/s | Copy 4K length / tok/s |
+|---|---|---|---|---|---|
+| 2 | mean | 2.37 / 61.8 | 1.72 / 46.2 | 1.90 / 50.0 | 1.78 / 48.7 |
+| 2 | mix | 2.59 / 69.4 | 1.95 / 53.5 | 1.95 / 53.0 | 1.60 / 45.5 |
+| 3 | mean | 2.91 / 73.2 | 1.73 / 45.6 | 1.80 / 47.0 | 2.05 / 52.2 |
+| 3 | mix | 3.32 / 84.0 | 2.05 / 53.6 | 2.10 / 54.5 | 2.36 / 57.7 |
+| 4 | mean | 3.08 / 72.4 | 1.79 / 44.5 | 2.16 / 53.0 | 1.95 / 46.0 |
+| 4 | mix | 3.88 / 90.5 | 2.10 / 51.9 | 2.44 / 59.5 | 2.38 / 55.5 |
+| 5 | mean | 3.37 / 73.5 | 1.80 / 41.6 | 2.16 / 48.7 | 1.90 / 42.3 |
+| 5 | mix | 4.13 / 88.6 | 2.10 / 47.5 | 2.50 / 55.9 | 2.53 / 55.1 |
+| 6 | mean | 3.41 / 69.3 | 1.80 / 38.2 | 2.16 / 45.8 | 2.00 / 41.5 |
+| 6 | mix | 4.57 / 91.2 | 2.13 / 45.5 | 2.57 / 53.5 | 2.53 / 51.5 |
+| 7 | mean | 3.46 / 65.4 | 1.82 / 36.1 | 2.21 / 42.9 | 2.00 / 38.1 |
+| 7 | mix | 5.02 / 91.7 | 2.15 / 42.4 | 2.57 / 49.5 | 2.53 / 48.0 |
+| 7, p_min 0.3 | mean | 3.24 / 62.5 | 1.80 / 40.0 | 1.92 / 43.4 | 2.23 / 44.6 |
+| 7, p_min 0.3 | mix | 4.83 / 92.0 | 2.21 / 48.2 | 2.63 / 55.2 | 2.97 / 58.9 |
+| 7, p_min 0.5 | mean | 2.81 / 61.0 | 1.61 / 47.8 | 2.00 / 55.5 | 1.98 / 49.8 |
+| 7, p_min 0.5 | mix | 4.34 / 91.1 | 1.84 / 53.5 | 2.13 / 58.7 | 2.84 / 66.6 |
+
+- The mix tap is better than the mean tap in every cell but one (2 drafts on
+  the 4K copy prompt, where both are close to plain decoding): the mean
+  length is 9% to 54% longer on code, 14% to 22% on prose, 2% to 37% on the
+  1.5K copy and up to 44% on the 4K copy, and tokens per second are 12% to
+  49%, 12% to 20%, 6% to 27% and up to 34% higher.
+- Code at 7 drafts went from a length of 3.46 to 5.02. Prose went from 1.82
+  to only 2.15, so the drafter is not at the acceptance of its model card
+  there. On prose the drafter is still slower than plain decoding at 4 or more drafts; only 2 or 3 drafts, or 7
+  drafts with `p_min` 0.5, are level with it (53.5 against 52.2).
+- Best `n_max` with the mix tap: code 7 (91.7 tok/s, flat from 4 up), prose
+  2 or 3 (53.5), copy 4 (59.5), the 4K copy 3. With the mean tap: code 3 to
+  5 (about 73), prose and copy 2 to 4. `p_min` 0.5 on 7 drafts is the best
+  single setting with the mix tap on prose, copy and the 4K copy, and costs
+  nothing on code (91.1 against 91.7); `p_min` 0.3 is in between. DFlash2 with
+  the mix tap beats MTP with 3 drafts only on code (91.7 against 84.9) and on
+  the 4K copy with `p_min` 0.5 (66.6 against 59.0); on prose MTP is level
+  (54.9 against 53.5).
+- The default draft length and `p_min` are not changed by 0095.
+
+### Exactness
+
+The target verifies every token, but the greedy text of a drafting arm
+differs from plain decoding after 20 to 210 characters in every prompt, and
+the same way for both taps and for MTP. Verify batches have another shape
+than single-token steps, so the numbers differ in the last digits and a tie
+flips (the known batch-shape noise). The three repetitions of each arm gave
+the same text. This is not a proof of equal text; the tap only changes what
+the drafter sees, never what the target accepts.
+
+### Not measured
+
+GB10 and other GPUs, a drafter that declares another feature source,
+concurrent slots, contexts above 4K, other quantizations of the target.
 
 ## Measured and not carried (small upstream pull requests, December 2026)
 

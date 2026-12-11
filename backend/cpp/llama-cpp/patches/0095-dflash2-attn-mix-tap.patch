@@ -1,0 +1,60 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+DFlash2 drafter for Qwen4: tap the attention pre-mix, not the stream mean.
+
+The qwen4exp graph keeps several hyper-connection residual streams. For the
+DFlash target layers it handed the drafter the plain mean of those streams
+that enter the layer (hc_stream_mean). The Qwen4-35B-A3B DFlash2 drafter was
+trained on the gated attention pre-mix, the tensor build_hc_mix returns as
+attn_mix.cur a few lines below. With the mean the drafter sees the wrong
+features and its drafts are accepted far less often than the model card
+reports. This patch stores attn_mix.cur in t_layer_inp for the tap layers.
+Nothing else changes: same layers, same extraction path. It follows the idea
+of ggml-org/llama.cpp#33695 (open) and #33879 (open), without their other
+changes (a draft GGUF key for the source, tests, the converter).
+
+Switch: LLAMA_LOCALAI_DFLASH_TAP, read once. Unset or mix = the attention
+pre-mix, mean = the stream mean as upstream. No model option. Only the
+qwen4exp graph reads it, and only when a DFlash drafter turns the tap on.
+Drop this patch when the pin contains #33695 or #33879. See
+backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index 769eaab..d5dfc80 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -5,6 +5,8 @@
+ 
+ #include <algorithm>
+ #include <cinttypes>
++#include <cstdlib>
++#include <cstring>
+ 
+ // bad metadata must be catchable: GGML_ASSERT aborts the whole process
+ static void qwen4exp_require_nonzero(const llama_model_loader & ml, llm_kv kid, uint32_t value) {
+@@ -504,8 +506,13 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
+     // make sure hc_init is in the same graph split as the first layer (-sm tensor)
+     ggml_build_forward_expand(gf, res_hc);
+ 
++    // LocalAI: the DFlash2 drafter reads the attention pre-mix; LLAMA_LOCALAI_DFLASH_TAP=mean taps the stream mean as upstream does
++    static const char * tap_env = getenv("LLAMA_LOCALAI_DFLASH_TAP");
++    const bool tap_mix = !(tap_env && strcmp(tap_env, "mean") == 0);
++
+     for (int il = 0; il < n_layer; ++il) {
+-        if ((size_t) il < cparams.embeddings_layer_inp.size() && cparams.embeddings_layer_inp[il]) {
++        const bool tap_il = (size_t) il < cparams.embeddings_layer_inp.size() && cparams.embeddings_layer_inp[il];
++        if (tap_il && !tap_mix) {
+             res->t_layer_inp[il] = hc_stream_mean(ctx0, res_hc);
+             cb(res->t_layer_inp[il], "layer_inp", il);
+             ggml_build_forward_expand(gf, res->t_layer_inp[il]);
+@@ -523,6 +530,10 @@ llama_model_qwen4exp::graph::graph(const llm_graph_params & params) :
+                 model.layers[il].hc_attn_down_inject,
+                 il);
+         ggml_tensor * cur = attn_mix.cur;
++        if (tap_il && tap_mix) { // LocalAI: DFlash2 tap
++            res->t_layer_inp[il] = cur;
++            cb(cur, "layer_inp", il);
++        }
+ 
+         ggml_build_forward_expand(gf, cur);
+ 
