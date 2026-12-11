@@ -54,7 +54,7 @@ func RefuseModelWithoutBackend(c echo.Context, appConfig *config.ApplicationConf
 // the refusal. A gallery that cannot be listed is not a refusal; the install
 // path reports that in its own words.
 func RefuseUnknownModel(c echo.Context, galleries []config.Gallery, systemState *system.SystemState, name string) (bool, error) {
-	models, err := gallery.AvailableGalleryModels(galleries, systemState)
+	models, err := gallery.AvailableGalleryModelsComplete(galleries, systemState)
 	if err != nil || gallery.FindGalleryElement(models, name) != nil {
 		return false, nil
 	}
