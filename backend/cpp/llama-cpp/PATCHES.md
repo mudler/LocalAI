@@ -3468,9 +3468,9 @@ drafts; their gaps were not measured.
   `spec_type:none` or `spec_mode:off`.
 - LocalAI itself must not write `spec_type:none` into a model that did not ask
   for it, or the default drafter is gone without a word. Today only the editor
-  writes it: the 16 and 32 stream profiles, and Off on a model with an MTP
-  head. A configured n-gram type gets no default drafter, but it
-  does run in the decode thread, under the rule and with the paged serving
+  writes it: the 16 and 32 stream profiles, and the drafting choice Off (the
+  Automatic choice writes no type). A configured n-gram type gets no default
+  drafter, but it does run in the decode thread, under the rule and with the paged serving
   behaviour above.
 - A paged serving hook that tests `can_speculate()` must be checked for an
   n-gram drafter. Run `test-extra-backend-llama-cpp-paged` with the default on.

@@ -349,7 +349,11 @@
             "modes": {
                 "off": {
                     "label": "Kapalı",
-                    "doc": "Bir modelden veya MTP başlığından taslak yok. LocalAI yine de metinden öneri yapabilir; spec_type: none bunu da durdurur."
+                    "doc": "Hiç taslak yok: taslak model, MTP ve metinden öneri yok. spec_type: none yazar."
+                },
+                "auto": {
+                    "label": "Otomatik",
+                    "doc": "Hiçbir şey ayarlanmaz. LocalAI isteğin ve yanıtın metninden öneri üretebilir, işe yaramadığı yerde durur."
                 },
                 "ngram": {
                     "label": "N-gram",
@@ -554,9 +558,16 @@
             "draftOff": {
                 "name": "Kapalı",
                 "short": "Kapalı",
-                "text": "Bir modelden veya MTP başlığından taslak yok. LocalAI yine de metinden öneri yapabilir; spec_type: none bunu da durdurur.",
+                "text": "Hiç taslak yok: taslak model, MTP ve metinden öneri yok. spec_type: none yazar.",
                 "bestFor": "Çok sayıda paralel istek ve hız karşılaştırmaları.",
-                "line": "Taslak model ve MTP yok."
+                "line": "Hiç taslak yok."
+            },
+            "draftAuto": {
+                "name": "Otomatik",
+                "short": "Otomatik",
+                "text": "Hiçbir şey ayarlanmaz. LocalAI isteğin ve yanıtın metninden öneri üretebilir, işe yaramadığı yerde durur.",
+                "bestFor": "Normal sohbet.",
+                "line": "Ayar yok: LocalAI karar verir."
             },
             "draftChat": {
                 "name": "Sohbet: taslak model",

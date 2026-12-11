@@ -103,8 +103,9 @@ export function modeAvailable(mode, facts) {
  * The mode a value map holds: { mode, auto, kinds, file }.
  *
  *   - a draft model file: the mode that takes a model;
- *   - no kind: Off, or the automatic mode when the model has what it needs
- *     (`auto` true: the backend turns it on by itself);
+ *   - no kind: the unset mode (Automatic), or the automatic mode of a model
+ *     that has what it needs (`auto` true: the backend turns it on by
+ *     itself). An engine with neither reads Off;
  *   - the off kind ("none"): Off;
  *   - kinds that one mode reads back: that mode;
  *   - anything else: CUSTOM_MODE, kept as written.
@@ -122,16 +123,27 @@ export function readDraftMode(schema, values, facts) {
   }
   if (kinds.length === 0) {
     const auto = d.modes.find(m => m.auto && modeAvailable(m, facts))
-    return auto ? { mode: auto.id, auto: true, kinds, file } : { mode: off, auto: false, kinds, file }
+    if (auto) return { mode: auto.id, auto: true, kinds, file }
+    return { mode: d.modes.find(m => m.unset)?.id || off, auto: false, kinds, file }
   }
   if (kinds.every(k => k === 'none' || k === d.offType)) return { mode: off, auto: false, kinds, file }
   const hit = d.modes.find(m => m.types.length > 0 && kinds.every(k => m.types.includes(k)))
   return { mode: hit ? hit.id : CUSTOM_MODE, auto: false, kinds, file }
 }
 
-/** The modes the choice offers: every mode the model can run, and the current one. */
+/**
+ * Whether the choice offers a mode for the model. The unset mode is not
+ * offered where an automatic mode covers the model: there, no kind means
+ * that mode.
+ */
+export function modeOffered(schema, mode, facts) {
+  if (mode.unset) return !schema.drafting.modes.some(m => m.auto && modeAvailable(m, facts))
+  return modeAvailable(mode, facts)
+}
+
+/** The modes the choice offers: every mode offered for the model, and the current one. */
 export function offeredModes(schema, facts, current) {
-  return schema.drafting.modes.filter(m => modeAvailable(m, facts) || m.id === current)
+  return schema.drafting.modes.filter(m => modeOffered(schema, m, facts) || m.id === current)
 }
 
 const itemById = (schema, id) => schema.items.find(i => i.id === id)
@@ -139,9 +151,9 @@ const itemById = (schema, id) => schema.items.find(i => i.id === id)
 /**
  * Writes a mode into a draft value map.
  *
- *   off     no draft model, no kind (the off kind when the model would draft
- *           by itself), and none of the fields the modes draw or set, nor
- *           the streams limit or the draft length.
+ *   off     no draft model, the off kind, and none of the fields the modes
+ *           draw or set, nor the streams limit or the draft length.
+ *   unset   the same with no kind, so the backend decides.
  *   other   the mode's first kind, or no kind for a draft model (the backend
  *           reads it from the file; a draft-* kind already written stays),
  *           the draft model file for a mode that takes one, and the values
@@ -154,10 +166,9 @@ export function writeDraftMode(schema, draft, modeId, { facts, file } = {}) {
   const mode = d.modes.find(m => m.id === modeId)
   if (!mode) return
   const kinds = draftKinds(readItem(draft, d.typeItem))
-  if (mode === d.modes[0]) {
+  if (mode === d.modes[0] || mode.unset) {
     writeItem(draft, d.modelItem, undefined)
-    const drafts = d.modes.some(m => m.auto && modeAvailable(m, facts))
-    writeItem(draft, d.typeItem, drafts && d.offType ? d.offType : undefined)
+    writeItem(draft, d.typeItem, mode.unset ? undefined : d.offType || undefined)
     const touched = new Set(d.modes.flatMap(m => [...m.fields, ...Object.keys(m.set)]))
     if (d.streams) touched.add(d.streams.item.id)
     if (d.length) {

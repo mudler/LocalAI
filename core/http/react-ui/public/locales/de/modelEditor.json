@@ -380,9 +380,16 @@
             "draftOff": {
                 "name": "Aus",
                 "short": "Aus",
-                "text": "Keine Entwürfe von einem Modell oder MTP-Kopf. LocalAI kann trotzdem aus dem Text vorschlagen; spec_type: none schaltet auch das ab.",
+                "text": "Gar keine Entwürfe: kein Entwurfsmodell, kein MTP und kein Vorschlagen aus dem Text. Schreibt spec_type: none.",
                 "bestFor": "Viele parallele Anfragen und Geschwindigkeitsvergleiche.",
-                "line": "Kein Entwurfsmodell und kein MTP."
+                "line": "Gar keine Entwürfe."
+            },
+            "draftAuto": {
+                "name": "Automatisch",
+                "short": "Automatisch",
+                "text": "Nichts ist gesetzt. LocalAI kann aus dem Text der Anfrage und der Antwort vorschlagen und hört auf, wo sich das nicht lohnt.",
+                "bestFor": "Normaler Chat.",
+                "line": "Nichts gesetzt: LocalAI entscheidet."
             },
             "draftChat": {
                 "name": "Chat: Entwurfsmodell",
@@ -452,7 +459,11 @@
             "modes": {
                 "off": {
                     "label": "Aus",
-                    "doc": "Keine Entwürfe von einem Modell oder MTP-Kopf. LocalAI kann trotzdem aus dem Text vorschlagen; spec_type: none schaltet auch das ab."
+                    "doc": "Gar keine Entwürfe: kein Entwurfsmodell, kein MTP und kein Vorschlagen aus dem Text. Schreibt spec_type: none."
+                },
+                "auto": {
+                    "label": "Automatisch",
+                    "doc": "Nichts ist gesetzt. LocalAI kann aus dem Text der Anfrage und der Antwort vorschlagen und hört auf, wo sich das nicht lohnt."
                 },
                 "ngram": {
                     "label": "N-Gramm",

@@ -380,9 +380,16 @@
             "draftOff": {
                 "name": "끄기",
                 "short": "끄기",
-                "text": "모델이나 MTP 헤드의 초안은 없습니다. LocalAI는 여전히 텍스트에서 제안할 수 있으며, spec_type: none이면 그것도 멈춥니다.",
+                "text": "초안을 전혀 만들지 않습니다. 초안 모델, MTP, 텍스트 기반 초안이 모두 없습니다. spec_type: none을 씁니다.",
                 "bestFor": "많은 병렬 요청과 속도 비교.",
-                "line": "초안 모델과 MTP 없음."
+                "line": "초안 없음."
+            },
+            "draftAuto": {
+                "name": "자동",
+                "short": "자동",
+                "text": "아무것도 설정하지 않습니다. LocalAI가 요청과 답변의 텍스트에서 초안을 만들 수 있으며, 이득이 없으면 멈춥니다.",
+                "bestFor": "일반 채팅.",
+                "line": "설정 없음: LocalAI가 결정합니다."
             },
             "draftChat": {
                 "name": "채팅: 초안 모델",
@@ -452,7 +459,11 @@
             "modes": {
                 "off": {
                     "label": "끔",
-                    "doc": "모델이나 MTP 헤드의 초안은 없습니다. LocalAI는 여전히 텍스트에서 제안할 수 있으며, spec_type: none이면 그것도 멈춥니다."
+                    "doc": "초안을 전혀 만들지 않습니다. 초안 모델, MTP, 텍스트 기반 초안이 모두 없습니다. spec_type: none을 씁니다."
+                },
+                "auto": {
+                    "label": "자동",
+                    "doc": "아무것도 설정하지 않습니다. LocalAI가 요청과 답변의 텍스트에서 초안을 만들 수 있으며, 이득이 없으면 멈춥니다."
                 },
                 "ngram": {
                     "label": "N-gram",

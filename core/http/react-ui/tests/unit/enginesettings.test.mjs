@@ -373,7 +373,7 @@ test('engine settings: the quick setup profiles are apart from the presets', () 
   assert.deepEqual(schema.memory.kinds.map(k => k.kind), ['unified', 'discrete', 'system'])
   // Upstream llama.cpp is a profile of the patches set now, not a one-shot preset.
   assert.deepEqual(schema.presets.map(p => p.id), ['bigMoe', 'maxContext', 'lowVram'])
-  assert.deepEqual(schema.draftProfiles.map(p => [p.id, p.draftMode]), [['draftOff', 'off'], ['draftChat', 'model'], ['draftCode', 'ngram'], ['draftMtp', 'mtp']])
+  assert.deepEqual(schema.draftProfiles.map(p => [p.id, p.draftMode]), [['draftOff', 'off'], ['draftAuto', 'auto'], ['draftChat', 'model'], ['draftCode', 'ngram'], ['draftMtp', 'mtp']])
   assert.ok(schema.profiles.every(p => p.profile && p.placement === undefined))
   assert.deepEqual(schema.estimate, {
     batch: 'parameters.batch', ubatch: 'options.ubatch', cache_type_k: 'cache_type_k', cache_type_v: 'cache_type_v',

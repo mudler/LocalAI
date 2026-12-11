@@ -172,8 +172,9 @@ var drafting = &es.Drafting{
 	Group:    GroupSpeculative,
 	TypeKey:  "spec_type",
 	ModelKey: "draft_model",
-	// LocalAI turns MTP on for a model with an MTP head when the file names
-	// no kind (core/config ApplyMTPDefaults), so Off must say none.
+	// With no kind in the file LocalAI turns MTP on for a model with an MTP
+	// head (core/config ApplyMTPDefaults), and the backend drafts from the
+	// text for other models (patches/0093), so Off must say none.
 	OffType: "none",
 	// spec_max_streams is read by builds with paged serving and ignored by
 	// the others, so it is a plain option here.
@@ -196,7 +197,11 @@ var drafting = &es.Drafting{
 	Modes: []es.DraftMode{
 		{
 			ID: "off", Label: "Off",
-			Doc: "No drafting from a model or an MTP head. LocalAI can still draft from the text; spec_type: none stops that too.",
+			Doc: "No drafting at all: no draft model, no MTP and no drafting from the text. Writes spec_type: none.",
+		},
+		{
+			ID: "auto", Label: "Automatic", Unset: true,
+			Doc: "Nothing is set. LocalAI can draft from the text of the request and the answer, and stops where that does not pay.",
 		},
 		{
 			ID: "ngram", Label: "N-gram",
@@ -252,8 +257,14 @@ var placementProfiles = []es.Preset{
 var draftProfiles = []es.Preset{
 	{
 		ID: "draftOff", Name: "Off", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "off",
-		Description: "No drafting from a model or an MTP head. LocalAI can still draft from the text; spec_type: none stops that too.",
+		Description: "No drafting at all: no draft model, no MTP and no drafting from the text. Writes spec_type: none.",
 		BestFor:     "Many parallel requests, and speed comparisons.",
+	},
+	{
+		ID: "draftAuto", Name: "Automatic", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "auto",
+		Description: "Nothing is set. LocalAI can draft from the text of the request and the answer, and stops where that does not pay.",
+		BestFor:     "Normal chat.",
+		Settings:    map[string]any{"spec_mode": nil, "spec_adaptive": nil},
 	},
 	{
 		ID: "draftChat", Name: "Chat: draft model", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "model",

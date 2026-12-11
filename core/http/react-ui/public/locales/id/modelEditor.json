@@ -416,9 +416,16 @@
             "draftOff": {
                 "name": "Mati",
                 "short": "Mati",
-                "text": "Tanpa draf dari model atau head MTP. LocalAI masih bisa mengusulkan dari teks; spec_type: none juga menghentikannya.",
+                "text": "Tanpa draf sama sekali: tanpa model draf, tanpa MTP, dan tanpa usulan dari teks. Menulis spec_type: none.",
                 "bestFor": "Banyak permintaan paralel, dan perbandingan kecepatan.",
-                "line": "Tanpa model draf dan tanpa MTP."
+                "line": "Tanpa draf sama sekali."
+            },
+            "draftAuto": {
+                "name": "Otomatis",
+                "short": "Otomatis",
+                "text": "Tidak ada yang disetel. LocalAI dapat mengusulkan dari teks permintaan dan jawaban, dan berhenti bila itu tidak menguntungkan.",
+                "bestFor": "Obrolan biasa.",
+                "line": "Tidak disetel: LocalAI yang menentukan."
             },
             "draftChat": {
                 "name": "Obrolan: model draf",
@@ -488,7 +495,11 @@
             "modes": {
                 "off": {
                     "label": "Mati",
-                    "doc": "Tanpa draf dari model atau head MTP. LocalAI masih bisa mengusulkan dari teks; spec_type: none juga menghentikannya."
+                    "doc": "Tanpa draf sama sekali: tanpa model draf, tanpa MTP, dan tanpa usulan dari teks. Menulis spec_type: none."
+                },
+                "auto": {
+                    "label": "Otomatis",
+                    "doc": "Tidak ada yang disetel. LocalAI dapat mengusulkan dari teks permintaan dan jawaban, dan berhenti bila itu tidak menguntungkan."
                 },
                 "ngram": {
                     "label": "N-gram",

@@ -416,9 +416,16 @@
       "draftOff": {
         "name": "Desligado",
         "short": "Não",
-        "text": "Sem rascunho de um modelo ou de uma cabeça MTP. O LocalAI ainda pode propor a partir do texto; spec_type: none também impede isso.",
+        "text": "Nenhum rascunho: sem modelo rascunho, sem MTP e sem propostas a partir do texto. Grava spec_type: none.",
         "bestFor": "Muitas requisições em paralelo e comparações de velocidade.",
-        "line": "Sem modelo rascunho e sem MTP."
+        "line": "Nenhum rascunho."
+      },
+      "draftAuto": {
+          "name": "Automático",
+          "short": "Automático",
+          "text": "Nada é definido. O LocalAI pode propor a partir do texto da requisição e da resposta, e para onde isso não compensa.",
+          "bestFor": "Chat comum.",
+          "line": "Nada definido: o LocalAI decide."
       },
       "draftChat": {
         "name": "Chat: modelo de rascunho",
@@ -488,7 +495,11 @@
       "modes": {
         "off": {
           "label": "Desligado",
-          "doc": "Sem rascunho de um modelo ou de uma cabeça MTP. O LocalAI ainda pode propor a partir do texto; spec_type: none também impede isso."
+          "doc": "Nenhum rascunho: sem modelo rascunho, sem MTP e sem propostas a partir do texto. Grava spec_type: none."
+        },
+        "auto": {
+            "label": "Automático",
+            "doc": "Nada é definido. O LocalAI pode propor a partir do texto da requisição e da resposta, e para onde isso não compensa."
         },
         "ngram": {
           "label": "N-grama",

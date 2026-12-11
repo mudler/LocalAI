@@ -135,7 +135,8 @@ export default function DraftingSection({ schema, engine, model, values, more, p
       : { default: String(reportedStreams) })),
     ...(fixedStreams && { default: d.streams.fixedDefault }),
   }
-  const active = Boolean(mode) && shown !== d.modes[0].id
+  // Off and Automatic have no fields: there is no drafter of the file to set.
+  const active = Boolean(mode) && shown !== d.modes[0].id && !mode.unset
   const fields = active ? [...mode.fields.map(fieldOf).filter(Boolean), ...(streamsItem ? [streamsItem] : [])] : []
   const withLength = active && Boolean(d.length)
 

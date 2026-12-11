@@ -416,9 +416,16 @@
       "draftOff": {
         "name": "关闭",
         "short": "关闭",
-        "text": "不使用来自草稿模型或 MTP 头的草稿。LocalAI 仍可能根据文本起草；spec_type: none 会一并关闭。",
+        "text": "完全不起草：没有草稿模型，没有 MTP，也不从文本起草。写入 spec_type: none。",
         "bestFor": "大量并行请求，以及速度对比。",
-        "line": "没有草稿模型，也没有 MTP。"
+        "line": "完全不起草。"
+      },
+      "draftAuto": {
+          "name": "自动",
+          "short": "自动",
+          "text": "不做任何设置。LocalAI 可以从请求和回答的文本中起草，在没有收益时停止。",
+          "bestFor": "普通聊天。",
+          "line": "未设置：由 LocalAI 决定。"
       },
       "draftChat": {
         "name": "聊天：草稿模型",
@@ -488,7 +495,11 @@
       "modes": {
         "off": {
           "label": "关闭",
-          "doc": "不使用来自草稿模型或 MTP 头的草稿。LocalAI 仍可能根据文本起草；spec_type: none 会一并关闭。"
+          "doc": "完全不起草：没有草稿模型，没有 MTP，也不从文本起草。写入 spec_type: none。"
+        },
+        "auto": {
+            "label": "自动",
+            "doc": "不做任何设置。LocalAI 可以从请求和回答的文本中起草，在没有收益时停止。"
         },
         "ngram": {
           "label": "N-gram",

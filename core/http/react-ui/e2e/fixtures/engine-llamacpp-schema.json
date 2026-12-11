@@ -2491,12 +2491,25 @@
     {
       "id": "draftOff",
       "name": "Off",
-      "description": "No drafting from a model or an MTP head. LocalAI can still draft from the text; spec_type: none stops that too.",
+      "description": "No drafting at all: no draft model, no MTP and no drafting from the text. Writes spec_type: none.",
       "settings": null,
       "profile": true,
       "set": "drafting",
       "draft_mode": "off",
       "best_for": "Many parallel requests, and speed comparisons."
+    },
+    {
+      "id": "draftAuto",
+      "name": "Automatic",
+      "description": "Nothing is set. LocalAI can draft from the text of the request and the answer, and stops where that does not pay.",
+      "settings": {
+        "spec_adaptive": null,
+        "spec_mode": null
+      },
+      "profile": true,
+      "set": "drafting",
+      "draft_mode": "auto",
+      "best_for": "Normal chat."
     },
     {
       "id": "draftChat",
@@ -2696,7 +2709,13 @@
       {
         "id": "off",
         "label": "Off",
-        "doc": "No drafting from a model or an MTP head. LocalAI can still draft from the text; spec_type: none stops that too."
+        "doc": "No drafting at all: no draft model, no MTP and no drafting from the text. Writes spec_type: none."
+      },
+      {
+        "id": "auto",
+        "label": "Automatic",
+        "doc": "Nothing is set. LocalAI can draft from the text of the request and the answer, and stops where that does not pay.",
+        "unset": true
       },
       {
         "id": "ngram",

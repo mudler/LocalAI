@@ -31,15 +31,16 @@ type Drafting struct {
 	TypeKey string `json:"type_key"`
 	// ModelKey is the flag key of the draft model file.
 	ModelKey string `json:"model_key"`
-	// OffType is the kind Off writes when the model would draft without
-	// one (a mode with Auto). Empty: Off always writes no kind.
+	// OffType is the kind Off writes, for an engine that can draft when no
+	// kind is named (a mode with Auto or Unset). Empty: Off writes no kind.
 	OffType string `json:"off_type,omitempty"`
 	// Streams is the load limit of drafting. Optional.
 	Streams *DraftStreams `json:"streams,omitempty"`
 	// Length is the choice of how long drafts are, which a client draws
 	// under every mode but Off. Optional.
 	Length *DraftLength `json:"length,omitempty"`
-	// Modes are the choices, the first one being Off (no kind, no model).
+	// Modes are the choices, the first one being Off (no model, and no kind
+	// but OffType).
 	Modes []DraftMode `json:"modes"`
 }
 
@@ -100,6 +101,10 @@ type DraftMode struct {
 	// Auto: the backend turns the mode on by itself for a model that has
 	// what Needs names when the file sets no kind.
 	Auto bool `json:"auto,omitempty"`
+	// Unset: the mode is a file that names no kind and no model, where the
+	// backend decides. Picking it writes neither. A client offers it only
+	// for a model that no Auto mode covers.
+	Unset bool `json:"unset,omitempty"`
 	// Set lists flag values written when the mode is picked and the flag
 	// is unset, such as the window LocalAI uses for MTP.
 	Set map[string]any `json:"set,omitempty"`
@@ -170,6 +175,9 @@ func (e *Engine) validateDrafting(groups map[Group]bool, keys map[string]bool) e
 			bad("engine %s: drafting mode %q needs a new id, a label and a doc", e.ID, m.ID)
 		}
 		ids[m.ID] = true
+		if m.Unset && (len(m.Types) > 0 || m.Model || m.Needs != "" || d.OffType == "") {
+			bad("engine %s: drafting mode %s is the unset one, so it has no kind, model or need, and Off needs an off kind", e.ID, m.ID)
+		}
 		if m.Auto && m.Needs == "" {
 			bad("engine %s: drafting mode %s is automatic but needs nothing", e.ID, m.ID)
 		}

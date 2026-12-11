@@ -5,7 +5,7 @@ import { Button, Callout } from '../../ui'
 import {
   CONCURRENCY_SET, DRAFTING_SET, MEMORY_KINDS, PLACEMENT_SET, readCombined, resolveProfile, withProfile,
 } from '../../../utils/engineSettings'
-import { modeAvailable, modelFacts, shownDraftMode } from '../../../utils/drafting'
+import { modeOffered, modelFacts, shownDraftMode } from '../../../utils/drafting'
 import { estimateBody, memoryKind, memoryNow, tokensPerStream } from '../../../utils/runtimeMemory'
 import { formatBytes } from '../../../utils/format'
 import Icon from '../../Icon'
@@ -21,7 +21,7 @@ const KIND_KEY = 'localai.runtime.memoryKind'
 // Quick setup: the exclusive profiles of the engine as up to four choices,
 // the placement (Auto, the recommended default, or Custom), the batch
 // (Balanced, Long prompts), the concurrency (Default, 8, 16, 32+ streams) and
-// the drafting (Off, Chat, Code, MTP), plus Custom for the fields below. Each choice shows the profile the values
+// the drafting (Off, Automatic, Chat, Code, MTP), plus Custom for the fields below. Each choice shows the profile the values
 // hold, so a file saved with one opens on it. Each profile shows how much more
 // or less memory it needs than the current values, from the VRAM estimate of
 // the server; nothing is applied until the person picks one.
@@ -85,7 +85,7 @@ export default function QuickSetup({ schema, model, values, onPick, readOnly = f
   // (MTP without an MTP head) is offered only when the file already uses it.
   const draftOffered = (schema.draftProfiles || []).filter(p => {
     const m = schema.drafting?.modes.find(x => x.id === p.draftMode)
-    return p.draftMode === draftMode || (Boolean(m) && modeAvailable(m, facts))
+    return p.draftMode === draftMode || (Boolean(m) && modeOffered(schema, m, facts))
   })
   const drafting = useProfileSet({
     t, set: DRAFTING_SET, schema, values, kind, profiles: draftOffered, estimates, hasEstimate,

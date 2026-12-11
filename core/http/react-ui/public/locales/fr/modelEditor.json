@@ -380,9 +380,16 @@
             "draftOff": {
                 "name": "Désactivé",
                 "short": "Non",
-                "text": "Pas de brouillon d'un modèle ni d'une tête MTP. LocalAI peut encore proposer à partir du texte ; spec_type: none l'arrête aussi.",
+                "text": "Aucun brouillon : ni modèle brouillon, ni MTP, ni propositions tirées du texte. Écrit spec_type: none.",
                 "bestFor": "Beaucoup de requêtes en parallèle, et les comparaisons de vitesse.",
-                "line": "Ni modèle brouillon ni MTP."
+                "line": "Aucun brouillon."
+            },
+            "draftAuto": {
+                "name": "Automatique",
+                "short": "Automatique",
+                "text": "Rien n'est défini. LocalAI peut proposer à partir du texte de la requête et de la réponse, et s'arrête là où cela ne rapporte pas.",
+                "bestFor": "Chat courant.",
+                "line": "Rien de défini : LocalAI décide."
             },
             "draftChat": {
                 "name": "Chat : modèle brouillon",
@@ -452,7 +459,11 @@
             "modes": {
                 "off": {
                     "label": "Désactivé",
-                    "doc": "Pas de brouillon d'un modèle ni d'une tête MTP. LocalAI peut encore proposer à partir du texte ; spec_type: none l'arrête aussi."
+                    "doc": "Aucun brouillon : ni modèle brouillon, ni MTP, ni propositions tirées du texte. Écrit spec_type: none."
+                },
+                "auto": {
+                    "label": "Automatique",
+                    "doc": "Rien n'est défini. LocalAI peut proposer à partir du texte de la requête et de la réponse, et s'arrête là où cela ne rapporte pas."
                 },
                 "ngram": {
                     "label": "N-gramme",

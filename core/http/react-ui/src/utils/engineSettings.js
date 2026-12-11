@@ -347,6 +347,7 @@ function normalizeDrafting(raw, byName, aliases, items) {
     model: Boolean(m.model),
     needs: m.needs ? String(m.needs) : '',
     auto: Boolean(m.auto),
+    unset: Boolean(m.unset),
     set: Object.fromEntries(Object.entries(m.set || {}).filter(([k]) => idOf(k)).map(([k, v]) => [idOf(k), v])),
     fields: (Array.isArray(m.fields) ? m.fields : []).map(idOf).filter(Boolean),
   }))

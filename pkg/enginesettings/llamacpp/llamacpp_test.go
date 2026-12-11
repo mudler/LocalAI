@@ -481,7 +481,7 @@ var _ = Describe("the llama.cpp engine", func() {
 		Expect(s.Placement.Group).To(Equal(lc.GroupPlacement))
 		Expect(s.Combined).To(HaveLen(2))
 		Expect(s.Combined[0].Keys).To(Equal([]string{"mmap", "mmlock", "direct_io"}))
-		Expect(s.Presets).To(HaveLen(16))
+		Expect(s.Presets).To(HaveLen(17))
 		byID := map[string]es.Preset{}
 		for _, p := range s.Presets {
 			byID[p.ID] = p
@@ -798,12 +798,14 @@ var _ = Describe("the llama.cpp engine", func() {
 			for _, m := range d.Modes {
 				ids = append(ids, m.ID)
 			}
-			Expect(ids).To(Equal([]string{"off", "ngram", "model", "mtp"}))
-			Expect(d.Modes[1].Types[0]).To(Equal("ngram-mod"))
-			Expect(d.Modes[2].Model).To(BeTrue())
-			Expect(d.Modes[3].Types).To(Equal([]string{"draft-mtp"}))
-			Expect(d.Modes[3].Needs).To(Equal(es.NeedsMTPHead))
-			Expect(d.Modes[3].Auto).To(BeTrue())
+			Expect(ids).To(Equal([]string{"off", "auto", "ngram", "model", "mtp"}))
+			Expect(d.Modes[1].Unset).To(BeTrue())
+			Expect(d.Modes[1].Types).To(BeEmpty())
+			Expect(d.Modes[2].Types[0]).To(Equal("ngram-mod"))
+			Expect(d.Modes[3].Model).To(BeTrue())
+			Expect(d.Modes[4].Types).To(Equal([]string{"draft-mtp"}))
+			Expect(d.Modes[4].Needs).To(Equal(es.NeedsMTPHead))
+			Expect(d.Modes[4].Auto).To(BeTrue())
 		})
 
 		It("writes spec_max_streams as a plain option that builds without paged serving ignore", func() {
@@ -875,8 +877,8 @@ var _ = Describe("the llama.cpp engine", func() {
 						modes = append(modes, p.DraftMode)
 					}
 				}
-				Expect(ids).To(Equal([]string{"draftOff", "draftChat", "draftCode", "draftMtp"}))
-				Expect(modes).To(Equal([]string{"off", "model", "ngram", "mtp"}))
+				Expect(ids).To(Equal([]string{"draftOff", "draftAuto", "draftChat", "draftCode", "draftMtp"}))
+				Expect(modes).To(Equal([]string{"off", "auto", "model", "ngram", "mtp"}))
 			})
 
 			It("leave the draft length automatic for chat and fix it for code edits", func() {

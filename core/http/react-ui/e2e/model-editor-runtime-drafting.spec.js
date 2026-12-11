@@ -2,7 +2,7 @@ import { test, expect } from './coverage-fixtures.js'
 import { CONFIGS, mockRuntime } from './engine-runtime-fixtures.js'
 
 // The Drafting section of Runtime tuning: one choice of how tokens are
-// drafted (Off, N-gram, Draft model, MTP), read back from the file, written
+// drafted (Off, Automatic, N-gram, Draft model, MTP), read back from the file, written
 // as spec_type, draft_model and options entries, the draft model picked from
 // the installed models with a fit and a memory line from the VRAM estimate,
 // and MTP offered only for a model with an MTP head.
@@ -33,6 +33,7 @@ const CONFIGS_DRAFT = {
   'qwen3-32b': 'name: qwen3-32b\nbackend: llama-cpp\nparameters:\n  model: Qwen3-32B-Q4_K_M.gguf\ncontext_size: 16384\noptions:\n  - keep_me:true\n',
   'qwen3-saved': 'name: qwen3-saved\nbackend: llama-cpp\nparameters:\n  model: Qwen3-32B-Q4_K_M.gguf\ndraft_model: Qwen3-0.6B-Q8_0.gguf\noptions:\n  - draft_max:8\n',
   'qwen3-mtp': 'name: qwen3-mtp\nbackend: llama-cpp\nparameters:\n  model: Qwen3.5-MTP.gguf\n',
+  'qwen3-none': 'name: qwen3-none\nbackend: llama-cpp\nparameters:\n  model: Qwen3-32B-Q4_K_M.gguf\noptions:\n  - spec_type:none\n',
   'qwen3-custom': 'name: qwen3-custom\nbackend: llama-cpp\nparameters:\n  model: Qwen3-32B-Q4_K_M.gguf\noptions:\n  - spec_type:ngram-mod,draft-mtp\n',
 }
 
@@ -66,11 +67,12 @@ async function open(page, name = 'qwen3-32b') {
 }
 
 test.describe('Runtime tuning: drafting', () => {
-  test('starts Off, offers no MTP without a head, and writes n-gram drafting with its fields', async ({ page }) => {
+  test('starts on Automatic, offers no MTP without a head, and writes n-gram drafting with its fields', async ({ page }) => {
     const state = await open(page)
-    await expect(mode(page, 'off')).toHaveAttribute('aria-checked', 'true')
+    await expect(mode(page, 'auto')).toHaveAttribute('aria-checked', 'true')
     await expect(mode(page, 'mtp')).toHaveCount(0)
-    await expect(page.getByTestId('rt-draft-panel-off')).toContainText('No drafting')
+    await expect(page.getByTestId('rt-draft-panel-auto')).toContainText('Nothing is set')
+    await expect(page.getByTestId('rt-draft-length')).toHaveCount(0)
     // The old collapsed group is gone; its rare flags are folded in the section.
     await expect(page.getByTestId('rt-group-speculative')).toHaveCount(0)
     await expect(page.getByTestId('rt-draft-more')).toBeVisible()
@@ -89,7 +91,7 @@ test.describe('Runtime tuning: drafting', () => {
 
   test('draws the draft length under every mode but Off, and writes it', async ({ page }) => {
     const state = await open(page)
-    // Off: no choice, and the flags are not among the folded options either.
+    // Automatic: no choice, and the flags are not among the folded options either.
     await expect(page.getByTestId('rt-draft-length')).toHaveCount(0)
     await page.getByTestId('rt-draft-more-toggle').click()
     await expect(page.getByTestId('rt-draft-more')).not.toContainText('spec_mode')
@@ -107,7 +109,7 @@ test.describe('Runtime tuning: drafting', () => {
   test('the drafting setups of the quick setup pick a mode with its settings', async ({ page }) => {
     const state = await open(page)
     const setup = (id) => page.getByTestId(`rt-drafting-${id}`)
-    await expect(setup('draftOff')).toHaveAttribute('aria-checked', 'true')
+    await expect(setup('draftAuto')).toHaveAttribute('aria-checked', 'true')
     // No MTP head, no MTP setup.
     await expect(setup('draftMtp')).toHaveCount(0)
 
@@ -193,13 +195,41 @@ test.describe('Runtime tuning: drafting', () => {
     const patch = lastPatch(state)
     // The editor's patch removes a key with null.
     expect(patch.draft_model ?? null).toBeNull()
-    expect(patch.options ?? null).toBeNull()
+    expect(patch.options).toEqual(['spec_type:none'])
+  })
+
+  test('Off writes none without an MTP head, and Automatic removes it', async ({ page }) => {
+    const state = await open(page)
+    await mode(page, 'off').click()
+    await expect(page.getByTestId('rt-draft-panel-off')).toContainText('spec_type: none')
+    await expect(page.getByTestId('rt-drafting-draftOff')).toHaveAttribute('aria-checked', 'true')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBeGreaterThan(0)
+    expect(lastPatch(state).options).toEqual(['keep_me:true', 'spec_type:none'])
+
+    await mode(page, 'auto').click()
+    await expect(page.getByTestId('rt-drafting-draftAuto')).toHaveAttribute('aria-checked', 'true')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBeGreaterThan(1)
+    expect(lastPatch(state).options).toEqual(['keep_me:true'])
+  })
+
+  test('reads a saved none back as Off, and the Automatic setup removes it', async ({ page }) => {
+    const state = await open(page, 'qwen3-none')
+    await expect(mode(page, 'off')).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('rt-drafting-draftOff')).toHaveAttribute('aria-checked', 'true')
+    await page.getByTestId('rt-drafting-draftAuto').click()
+    await expect(mode(page, 'auto')).toHaveAttribute('aria-checked', 'true')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBeGreaterThan(0)
+    expect(lastPatch(state).options ?? null).toBeNull()
   })
 
   test('shows MTP on by default for a model with a head, and Off writes none', async ({ page }) => {
     const state = await open(page, 'qwen3-mtp')
     await expect(mode(page, 'mtp')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('rt-draft-auto')).toContainText('on by default')
+    await expect(mode(page, 'auto')).toHaveCount(0)
     // LocalAI sets no length for an MTP head: Automatic picks it in the backend, and the
     // editor does not claim a number (or llama.cpp's default of 3) before the model loads.
     await expect(field(page, 'options-spec_n_max')).toHaveAttribute('placeholder', 'Default')

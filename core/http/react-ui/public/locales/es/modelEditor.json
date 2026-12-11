@@ -380,9 +380,16 @@
             "draftOff": {
                 "name": "Desactivado",
                 "short": "No",
-                "text": "Sin borrador de un modelo ni de una cabeza MTP. LocalAI aún puede proponer a partir del texto; spec_type: none también lo detiene.",
+                "text": "Ningún borrador: ni modelo borrador, ni MTP, ni propuestas a partir del texto. Escribe spec_type: none.",
                 "bestFor": "Muchas solicitudes en paralelo y comparaciones de velocidad.",
-                "line": "Sin modelo borrador ni MTP."
+                "line": "Ningún borrador."
+            },
+            "draftAuto": {
+                "name": "Automático",
+                "short": "Automático",
+                "text": "No se fija nada. LocalAI puede proponer a partir del texto de la solicitud y de la respuesta, y deja de hacerlo donde no compensa.",
+                "bestFor": "Chat normal.",
+                "line": "Nada fijado: LocalAI decide."
             },
             "draftChat": {
                 "name": "Chat: modelo borrador",
@@ -452,7 +459,11 @@
             "modes": {
                 "off": {
                     "label": "Desactivado",
-                    "doc": "Sin borrador de un modelo ni de una cabeza MTP. LocalAI aún puede proponer a partir del texto; spec_type: none también lo detiene."
+                    "doc": "Ningún borrador: ni modelo borrador, ni MTP, ni propuestas a partir del texto. Escribe spec_type: none."
+                },
+                "auto": {
+                    "label": "Automático",
+                    "doc": "No se fija nada. LocalAI puede proponer a partir del texto de la solicitud y de la respuesta, y deja de hacerlo donde no compensa."
                 },
                 "ngram": {
                     "label": "N-grama",

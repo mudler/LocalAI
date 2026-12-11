@@ -217,7 +217,7 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
 - **Quick setup.** Four choices at the top of the section: the **Placement**
   (**Auto (recommended)** or **Custom**), the **Batch** (Balanced, Long prompts
   or **Custom**), the **Concurrency** (Default, 8, 16 or 32+ streams) and the
-  **Drafting** (Off, Chat, Code or MTP, see
+  **Drafting** (Off, Automatic, Chat, Code or MTP, see
   [Drafting setups](#drafting-setups)). The chosen setup has one line that says what it is for.
   Each other setup shows how much more (+) or less (−) memory it needs than
   the current values; a setup with about the same memory shows no figure. The
@@ -332,7 +332,8 @@ tuning sets it up with one choice, so you do not need the llama.cpp flags.
 
 | Mode | What it writes | When to use it |
 |---|---|---|
-| **Off** (default) | Removes `spec_type`, `draft_model` and the drafting fields. For a model with an MTP head, it writes `spec_type:none`. | Normal chat. With no `spec_type`, no draft model and no MTP, the backend still drafts from the text by itself and stops where that does not pay; see `localai_ngram_auto` below. `spec_type:none` stops that too. |
+| **Off** | Removes `draft_model` and the drafting fields, and writes `options: [spec_type:none]`. | No drafting at all, for example for speed comparisons or many parallel requests. |
+| **Automatic** (default) | Removes `spec_type`, `draft_model` and the drafting fields. | Normal chat. The backend can draft from the text by itself and stops where that does not pay; see `localai_ngram_auto` below. A model with an MTP head has no Automatic choice: with no `spec_type` it shows **MTP**, on by default. |
 | **N-gram** | `options: [spec_type:ngram-mod]` | Output that repeats its input, such as code edits or long quotes. It needs no extra model and no extra memory. On normal chat it gains little and can cost a few percent. |
 | **Draft model** | `draft_model: <file of the model you pick>`. llama.cpp reads the kind from the draft file. | A small model of the same family, for example a 0.6B or 1B model for a large model of the same series. It loads beside the model and uses its own memory. |
 | **MTP** | `options: [spec_type:draft-mtp]` | Only for a model whose file has a multi-token prediction head. LocalAI turns MTP on for such a model when the file sets no `spec_type`, and the section shows it as on by default. |
@@ -345,7 +346,10 @@ never pauses; on Automatic it defaults to 1 for MTP and to 0 for the other
 drafters, since Automatic already decides per number of streams; on Adaptive
 and Fixed it defaults to 4). On Automatic, the field shows the value the loaded
 model reports. To let more requests draft with MTP, type a higher number, or 0
-to never pause. To stop drafting, choose **Off**. The other drafting options are under **More drafting options**.
+to never pause. To stop drafting, choose **Off**. A file with `spec_type:none`
+shows as **Off**, and a file with no `spec_type` and no draft model as
+**Automatic** (or **MTP**). The other drafting options are under **More
+drafting options**.
 
 **Draft vocabulary** (`spec_vocab_trim`) shows under MTP. The head that drafts
 scores every token of the vocabulary for each drafted token, which on a model
@@ -426,6 +430,7 @@ suit one kind of use. The choice shows the setup the file holds, and
 | Setup | What it writes | Best for |
 |---|---|---|
 | **Off** | The Off mode. | Many parallel requests, and speed comparisons. |
+| **Automatic** | The Automatic mode with the draft length on Automatic. Not offered for a model with an MTP head. | Normal chat. |
 | **Chat: draft model** | The Draft model mode with the draft length on Automatic. You pick the draft model in the Drafting section, which asks for it. | Chat and prose. |
 | **Code editing: n-gram** | `spec_type:ngram-mod` and `spec_mode:fixed`. | Code edits and other output that repeats its input. |
 | **MTP** | The MTP mode with its values. Offered only for a model with an MTP head. | Models with an MTP head: no second model to load. |

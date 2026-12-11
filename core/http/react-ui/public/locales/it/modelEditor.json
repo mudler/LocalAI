@@ -380,9 +380,16 @@
             "draftOff": {
                 "name": "Disattivate",
                 "short": "No",
-                "text": "Nessuna bozza da un modello o da una testa MTP. LocalAI può comunque proporre dal testo; spec_type: none ferma anche questo.",
+                "text": "Nessuna bozza: niente modello bozza, niente MTP e niente proposte dal testo. Scrive spec_type: none.",
                 "bestFor": "Molte richieste in parallelo e confronti di velocità.",
-                "line": "Nessun modello bozza e niente MTP."
+                "line": "Nessuna bozza."
+            },
+            "draftAuto": {
+                "name": "Automatico",
+                "short": "Automatico",
+                "text": "Non è impostato nulla. LocalAI può proporre a partire dal testo della richiesta e della risposta, e smette dove non conviene.",
+                "bestFor": "Chat normale.",
+                "line": "Nulla impostato: decide LocalAI."
             },
             "draftChat": {
                 "name": "Chat: modello bozza",
@@ -452,7 +459,11 @@
             "modes": {
                 "off": {
                     "label": "Disattivato",
-                    "doc": "Nessuna bozza da un modello o da una testa MTP. LocalAI può comunque proporre dal testo; spec_type: none ferma anche questo."
+                    "doc": "Nessuna bozza: niente modello bozza, niente MTP e niente proposte dal testo. Scrive spec_type: none."
+                },
+                "auto": {
+                    "label": "Automatico",
+                    "doc": "Non è impostato nulla. LocalAI può proporre a partire dal testo della richiesta e della risposta, e smette dove non conviene."
                 },
                 "ngram": {
                     "label": "N-gram",
