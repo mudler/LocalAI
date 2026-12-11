@@ -10,6 +10,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/xlog"
 	"gorm.io/gorm"
 )
 
@@ -60,30 +61,59 @@ func pageContext(c echo.Context, s settings, a contract.Actor) context.Context {
 
 // ownTab is every rule of humanSurface but the confirmation header.
 func ownTab(c echo.Context, s settings, a contract.Actor) bool {
+	rule := ownTabRefusal(c, s, a)
+	if rule != "" {
+		// The answer stays the same for every rule. The rule goes to the
+		// debug log only, and never with a credential value.
+		xlog.Debug("add-on request refused: not from the person's own browser tab", "rule", rule, "path", c.Request().URL.Path)
+	}
+	return rule == ""
+}
+
+// ownTabRefusal names the first rule of ownTab that the request breaks, or
+// returns an empty string when the request comes from the person's own tab.
+func ownTabRefusal(c echo.Context, s settings, a contract.Actor) string {
 	h := c.Request().Header
 	for _, name := range []string{"Authorization", "X-Api-Key", "Xi-Api-Key"} {
 		if h.Get(name) != "" {
-			return false
+			return "api credential header"
 		}
 	}
-	if cookie, err := c.Cookie("token"); err == nil && cookie.Value != "" && !launcherTab(c, s) {
-		return false
+	// A token cookie counts only when it is what authenticated the request.
+	// When a session cookie did, a leftover token cookie (from an earlier
+	// API-key sign-in, or from another server on another port of the same
+	// host, because cookies ignore ports) is not the credential in use.
+	if cookie, err := c.Cookie("token"); err == nil && cookie.Value != "" && !sessionAuthenticated(c) && !launcherTab(c, s) {
+		return "token cookie authenticated the request"
 	}
 	if auth.GetAPIKey(c) != nil {
-		return false
+		return "api key authenticated the request"
 	}
 	// The tool markers are a second line: the credential rules above
 	// already exclude every caller that has no browser session.
 	if auth.HasToolContext(h) {
-		return false
+		return "tool, agent or MCP marker"
 	}
 	if !auth.SameOriginFetch(c.Request()) {
-		return false
+		return "not a same-origin fetch"
 	}
 	if s.mode == auth.AddonModeLocalOwner {
-		return a.CredentialID == auth.AddonLocalOwnerID
+		if a.CredentialID != auth.AddonLocalOwnerID {
+			return "not the local owner"
+		}
+		return ""
 	}
-	return strings.HasPrefix(a.CredentialID, "session:") && len(a.CredentialID) > len("session:")
+	if !strings.HasPrefix(a.CredentialID, "session:") || len(a.CredentialID) <= len("session:") {
+		return "not a session credential"
+	}
+	return ""
+}
+
+// sessionAuthenticated reports whether a session cookie authenticated the
+// request.
+func sessionAuthenticated(c echo.Context) bool {
+	_, ok := c.Get("_auth_session").(*auth.Session)
+	return ok
 }
 
 // launcherTab reports whether the token cookie is the server's own key set by
