@@ -7,12 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/core/services/addons/policy"
@@ -267,6 +268,12 @@ func adminOnly(a contract.Actor) error {
 
 func (r *rig) admin() contract.Actor { return named("admin") }
 
+// fileDSN is the URI of a database file. The path is escaped, so a ? or a #
+// in it is not read as the start of the options.
+func fileDSN(path string) string {
+	return "file:" + strings.ReplaceAll(url.PathEscape(path), "%2F", "/")
+}
+
 // tick moves the clock, so backups have distinct creation times.
 func (r *rig) tick() { r.now = r.now.Add(time.Minute) }
 
@@ -277,7 +284,8 @@ func (r *rig) seed(rows int) string {
 	dir := filepath.Join(r.root, "data", addon, "tables", "databases")
 	Expect(os.MkdirAll(dir, 0o700)).To(Succeed())
 	path := filepath.Join(dir, "r1.db")
-	db, e := sql.Open("sqlite3", "file:"+path+"?_journal_mode=WAL&_synchronous=FULL")
+	// Each driver reads its own options and ignores those of the other.
+	db, e := sql.Open(recovery.SQLiteDriver, fileDSN(path)+"?_journal_mode=WAL&_synchronous=FULL&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)")
 	Expect(e).NotTo(HaveOccurred())
 	db.SetMaxOpenConns(1)
 	r.dbs = append(r.dbs, db)
@@ -303,7 +311,7 @@ func (r *rig) closeDBs() {
 
 func (r *rig) rowsIn(path string) int {
 	GinkgoHelper()
-	db, e := sql.Open("sqlite3", "file:"+path+"?mode=ro")
+	db, e := sql.Open(recovery.SQLiteDriver, fileDSN(path)+"?mode=ro")
 	Expect(e).NotTo(HaveOccurred())
 	defer func() { _ = db.Close() }()
 	var n int
@@ -319,7 +327,7 @@ func (r *rig) dbPath() string {
 // migrating) does.
 func (r *rig) addRow(v string) {
 	GinkgoHelper()
-	db, e := sql.Open("sqlite3", "file:"+r.dbPath())
+	db, e := sql.Open(recovery.SQLiteDriver, fileDSN(r.dbPath()))
 	Expect(e).NotTo(HaveOccurred())
 	defer func() { _ = db.Close() }()
 	_, e = db.Exec("INSERT INTO t(v) VALUES(?)", v)

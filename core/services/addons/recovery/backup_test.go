@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/addons/policy"
@@ -55,6 +56,25 @@ var _ = Describe("Backup of add-on data", func() {
 		Expect(r.host.resumes).To(Equal(1))
 		entries, _ := os.ReadDir(filepath.Join(r.root, "backups", addon))
 		Expect(entries).To(HaveLen(1))
+	})
+
+	It("backs up and restores a database under a path with URI characters", func() {
+		if runtime.GOOS == "windows" {
+			Skip("Windows does not allow ? in a file name")
+		}
+		root := filepath.Join(GinkgoT().TempDir(), "a b?mode=rwc#c%41")
+		Expect(os.Mkdir(root, 0o700)).To(Succeed())
+		r := newRigAt(root, policy.ModeNamedUser, "admin")
+		DeferCleanup(r.closeDBs)
+		r.seed(4)
+		rc, e := r.rec.Backup(context.Background(), addon)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(r.rowsIn(filepath.Join(r.root, "backups", addon, rc.ID, "data", "tables", "databases", "r1.db"))).To(Equal(4))
+		r.closeDBs()
+		r.addRow("after")
+		r.host.set(func(i *recovery.Info) { i.Running = false })
+		Expect(r.rec.Restore(context.Background(), r.admin(), rc.ID, nil)).To(Succeed())
+		Expect(r.rowsIn(r.dbPath())).To(Equal(4))
 	})
 
 	It("holds admission and invalidates pending proposals for the add-on while it copies", func() {

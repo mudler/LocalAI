@@ -7374,6 +7374,8 @@
       "go: restores the backup itself when a migration that keeps the format fails halfway",
       "go: keeps a running add-on unavailable and recoverable when the backup cannot be verified at rollback",
       "go: copies a WAL database consistently with a manifest, digests, restricted permissions and the owner state",
+      "go: backs up and restores a database under a path with URI characters",
+      "go: backs up a database that uses features of a recent SQLite",
       "go: holds admission and invalidates pending proposals for the add-on while it copies",
       "go: reports a corrupt backup and refuses to use it",
       "go: stops before copying when the storage is too small and leaves no partial backup",

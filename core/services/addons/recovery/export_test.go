@@ -11,3 +11,7 @@ func (r *Recovery) SetFailpoint(f func(phase string) error) { r.fail = f }
 
 // SetFree replaces the free-space probe of a test.
 func (r *Recovery) SetFree(f func(path string) (uint64, error)) { r.free = f }
+
+// SQLiteDriver is the driver the package was built with. The specs write with
+// it too: two SQLite libraries in one process do not see each other's locks.
+const SQLiteDriver = sqliteDriver
