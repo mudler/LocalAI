@@ -6905,6 +6905,7 @@
       "unit: tools: a confirmation names the displayed proposal and its digest and nothing a model supplied",
       "go: accepts the Tables definitions and classifies every model-facing tool",
       "go: keeps the schema bytes of a parsed manifest equal to what the runtime echoes back",
+      "go: keeps the order of the manifest in the definition a model gets",
       "go: rejects a definition that declares an identity, role, approval or operation property",
       "go: rejects an undeclared tool, a repeated tool, an unknown kind and a missing or unbounded schema",
       "go: binds every tool kind of a chat call to the chat",
