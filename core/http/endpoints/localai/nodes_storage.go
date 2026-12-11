@@ -78,7 +78,9 @@ func nodeStorageFailure(c echo.Context, category string, err error) error {
 	var blocked *nodes.StorageBlockedError
 	switch {
 	case errors.As(err, &blocked):
-		return storageError(c, http.StatusConflict, "storage_reclaim_blocked", blocked.Error())
+		return c.JSON(http.StatusConflict, StorageBlocked{Error: StorageBlockedDetail{
+			Type: "storage_reclaim_blocked", Message: blocked.Error(), Reason: blocked.Reason,
+		}})
 	case errors.As(err, &limitErr):
 		return c.JSON(http.StatusInsufficientStorage, StorageLimitError{Error: StorageLimitDetail{
 			Type: "storage_limit", Message: limitErr.Error(), Category: string(limitErr.Category),
@@ -167,7 +169,7 @@ func ClearNodeStorageSettingsEndpoint(options ...RegisterOption) echo.HandlerFun
 // RunNodeStorageEndpoint plans or runs the storage reclaim of a node.
 //
 // @Summary Preview or run the storage reclaim of a node
-// @Description dry_run defaults to true. A real run deletes the least recently used items of one category of one worker. It answers 409 storage_reclaim_disabled when the category is off, and 409 storage_reclaim_blocked, naming the reason, when the worker may not delete now.
+// @Description dry_run defaults to true. A real run deletes the least recently used items of one category of one worker. It answers 409 storage_reclaim_disabled when the category is off, and 409 storage_reclaim_blocked, with the reason code in error.reason, when the worker may not delete now. A dry run lists why each protected item is kept in plan.protected[].protected_reason; a worker of an older version leaves it out.
 // @Tags storage
 // @Accept json
 // @Produce json
@@ -176,7 +178,7 @@ func ClearNodeStorageSettingsEndpoint(options ...RegisterOption) echo.HandlerFun
 // @Success 200 {object} nodes.NodeStorageRunView
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any
-// @Failure 409 {object} map[string]any
+// @Failure 409 {object} StorageBlocked "storage_reclaim_blocked; storage_reclaim_disabled has no reason"
 // @Failure 507 {object} StorageLimitError
 // @Router /api/nodes/{id}/reclaim/run [post]
 func RunNodeStorageEndpoint(options ...RegisterOption) echo.HandlerFunc {

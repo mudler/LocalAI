@@ -55,6 +55,20 @@ type StorageLimitDetail struct {
 	LargerThanLimit bool  `json:"larger_than_limit,omitempty"`
 }
 
+// StorageBlocked is the body of a 409 for a worker that may not delete now.
+type StorageBlocked struct {
+	Error StorageBlockedDetail `json:"error"`
+}
+
+// StorageBlockedDetail is the error object of StorageBlocked.
+type StorageBlockedDetail struct {
+	Type    string `json:"type"`
+	Message string `json:"message"`
+	// Reason is shared_directory, older_workers, unverified,
+	// frontend_unreachable or overlapping_directories.
+	Reason string `json:"reason"`
+}
+
 func storageError(c echo.Context, status int, typ, msg string) error {
 	return c.JSON(status, map[string]any{"error": map[string]any{"type": typ, "message": msg}})
 }

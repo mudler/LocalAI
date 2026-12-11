@@ -105,6 +105,9 @@ type Item struct {
 	// Protected items are never in a plan: a model that is loaded or
 	// downloading, a file of a request that is still running.
 	Protected bool
+	// ProtectedReason is a code for why the item is protected, when the
+	// collector knows it. It is empty for an item that is not protected.
+	ProtectedReason string
 }
 
 // MinFree is the free-space floor of the disk. It is either an amount of

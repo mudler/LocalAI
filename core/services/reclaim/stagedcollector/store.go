@@ -890,7 +890,12 @@ func (s *Store) itemsLocked(answer *workerctl.StagedModelsAnswer) ([]reclaim.Ite
 			st, known = answer.Models[model]
 		}
 		why := s.protectedLocked(model, r, st, known)
-		it := reclaim.Item{ID: model, LastUsed: r.LastUsed, Protected: why != ""}
+		// Without an answer the frontend is not known to lack the model:
+		// nothing may be deleted, which is a different thing to say.
+		if answer == nil && why == workerctl.ProtectedUnknown {
+			why = workerctl.ProtectedBlocked
+		}
+		it := reclaim.Item{ID: model, LastUsed: r.LastUsed, Protected: why != "", ProtectedReason: why}
 		if it.LastUsed.IsZero() {
 			it.LastUsed = s.o.Now()
 		}

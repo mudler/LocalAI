@@ -3,6 +3,7 @@ package localai
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/mudler/LocalAI/core/services/nodes"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/testutil"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 )
@@ -110,6 +112,29 @@ var _ = Describe("The storage reclaim of a backend node over HTTP", func() {
 		Expect(rec.Code).To(Equal(http.StatusConflict))
 		Expect(rec.Body.String()).To(And(ContainSubstring("storage_reclaim_blocked"),
 			ContainSubstring("shared_directory"), ContainSubstring("another worker uses it")))
+		var body StorageBlocked
+		Expect(json.Unmarshal(rec.Body.Bytes(), &body)).To(Succeed())
+		Expect(body.Error.Type).To(Equal("storage_reclaim_blocked"))
+		Expect(body.Error.Reason).To(Equal(workerctl.BlockedShared))
+		Expect(body.Error.Message).To(ContainSubstring("nothing was deleted"))
+	})
+
+	It("passes on why the worker keeps each protected item, and invents nothing for an older worker", func() {
+		worker.reply = workerctl.ReclaimRunReply{Plan: &reclaim.PlanView{DryRun: true, Protected: []reclaim.ItemView{
+			{ID: "new-worker", ProtectedReason: workerctl.ProtectedPinned},
+		}}}
+		rec := send(RunNodeStorageEndpoint(opt), http.MethodPost, `{"category":"models"}`)
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		Expect(rec.Body.String()).To(ContainSubstring(`"protected_reason":"pinned"`))
+
+		// What a worker of the version before sends: no protected_reason.
+		var old workerctl.ReclaimRunReply
+		Expect(json.Unmarshal([]byte(`{"plan":{"dry_run":true,"protected":[{"id":"old-worker","size_bytes":1}],"protected_total":1}}`), &old)).To(Succeed())
+		worker.reply = old
+		rec = send(RunNodeStorageEndpoint(opt), http.MethodPost, `{"category":"models"}`)
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		Expect(rec.Body.String()).To(ContainSubstring(`"id":"old-worker"`))
+		Expect(rec.Body.String()).ToNot(ContainSubstring("protected_reason"))
 	})
 
 	It("takes the reclaim protocol of every heartbeat, also none", func() {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/reclaim"
+	"github.com/mudler/LocalAI/core/services/workerctl"
 )
 
 // DefaultGracePeriod is how long after its last modification a file stays
@@ -71,16 +72,20 @@ func (l *fileLister) Items(ctx context.Context) ([]reclaim.Item, error) {
 				return
 			}
 			seen[path] = struct{}{}
-			protected := info.ModTime().After(cutoff)
-			if !protected && l.inUse != nil && l.inUse(path) {
-				protected = true
+			var why string
+			switch {
+			case info.ModTime().After(cutoff):
+				why = workerctl.ProtectedRecent
+			case l.inUse != nil && l.inUse(path):
+				why = workerctl.ProtectedInUse
 			}
 			items = append(items, reclaim.Item{
-				ID:        path,
-				Name:      relativeName(dir, path),
-				Size:      info.Size(),
-				LastUsed:  info.ModTime(),
-				Protected: protected,
+				ID:              path,
+				Name:            relativeName(dir, path),
+				Size:            info.Size(),
+				LastUsed:        info.ModTime(),
+				Protected:       why != "",
+				ProtectedReason: why,
 			})
 		}); err != nil {
 			return nil, err

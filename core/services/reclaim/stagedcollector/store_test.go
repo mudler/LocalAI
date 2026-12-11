@@ -371,6 +371,25 @@ var _ = Describe("Staged models of a worker", func() {
 			Expect(extra).To(BeAnExistingFile())
 		})
 
+		DescribeTable("says in the dry run why a staged model is kept", func(want string, protect func()) {
+			protect()
+			view, err := reclaim.Run(ctx, s.Enforcer(), reclaim.CategoryModels, true)
+			Expect(err).ToNot(HaveOccurred())
+			reasons := map[string]string{}
+			for _, it := range view.Protected {
+				reasons[it.ID] = it.ProtectedReason
+			}
+			Expect(reasons).To(HaveKeyWithValue("a", want))
+		},
+			Entry("in use", workerctl.ProtectedInUse, func() { setBusy("a", true) }),
+			Entry("pinned", workerctl.ProtectedPinned, func() { fe.pinned["a"] = true }),
+			Entry("a replica", workerctl.ProtectedReplica, func() { fe.active["a"] = true }),
+			Entry("just asked about", workerctl.ProtectedRecent, func() { s.Touch("a", a) }),
+			Entry("a shared directory", workerctl.ProtectedBlocked, func() { fe.shared = true }),
+			// Without an answer nothing is known about the frontend's files.
+			Entry("a frontend that does not answer", workerctl.ProtectedBlocked, func() { fe.down = true }),
+		)
+
 		It("deletes nothing when the frontend does not answer", func() {
 			fe.down = true
 			Expect(run(s)).To(BeEmpty())

@@ -20655,7 +20655,7 @@ const docTemplate = `{
         },
         "/api/nodes/{id}/reclaim/run": {
             "post": {
-                "description": "dry_run defaults to true. A real run deletes the least recently used items of one category of one worker. It answers 409 storage_reclaim_disabled when the category is off, and 409 storage_reclaim_blocked, naming the reason, when the worker may not delete now.",
+                "description": "dry_run defaults to true. A real run deletes the least recently used items of one category of one worker. It answers 409 storage_reclaim_disabled when the category is off, and 409 storage_reclaim_blocked, with the reason code in error.reason, when the worker may not delete now. A dry run lists why each protected item is kept in plan.protected[].protected_reason; a worker of an older version leaves it out.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20706,10 +20706,9 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "Conflict",
+                        "description": "storage_reclaim_blocked; storage_reclaim_disabled has no reason",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": true
+                            "$ref": "#/definitions/localai.StorageBlocked"
                         }
                     },
                     "507": {
@@ -31799,14 +31798,14 @@ const docTemplate = `{
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
+                "drafting",
                 "command-line",
-                "tensor-placement",
-                "drafting"
+                "tensor-placement"
             ],
             "x-enum-varnames": [
+                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement",
-                "CapabilityDrafting"
+                "CapabilityTensorPlacement"
             ]
         },
         "enginesettings.Choice": {
@@ -36274,6 +36273,29 @@ const docTemplate = `{
                 }
             }
         },
+        "localai.StorageBlocked": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "$ref": "#/definitions/localai.StorageBlockedDetail"
+                }
+            }
+        },
+        "localai.StorageBlockedDetail": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason is shared_directory, older_workers, unverified,\nfrontend_unreachable or overlapping_directories.",
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "localai.StorageLimitDetail": {
             "type": "object",
             "properties": {
@@ -40037,6 +40059,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "last_used": {
+                    "type": "string"
+                },
+                "protected_reason": {
+                    "description": "ProtectedReason says why a protected item is kept: in_use, pinned,\nreplica, recent, transferring, unknown or blocked. It is empty for an\nitem that is not protected, and when the reason is not known, such as\nin the answer of a worker of an older version.",
                     "type": "string"
                 },
                 "reason": {

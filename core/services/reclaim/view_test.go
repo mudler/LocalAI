@@ -2,7 +2,9 @@ package reclaim_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -42,6 +44,7 @@ var _ = Describe("the JSON view", func() {
 		Expect(view.Evict[0].ID).To(HavePrefix("audio/"))
 		Expect(view.ProtectedTotal).To(Equal(1))
 		Expect(view.Protected[0].ID).To(Equal("busy.wav"))
+		Expect(view.Protected[0].ProtectedReason).To(BeEmpty(), "a collector that gives no reason gets none invented")
 		Expect(view.BytesFreed).To(Equal(int64(2500)), "the total is not capped")
 
 		view, err = reclaim.Run(ctx, enf, reclaim.CategoryOutputs, false)
@@ -176,5 +179,30 @@ var _ = Describe("the JSON view", func() {
 			Category: "models", Needed: 5, LimitKind: "max_size", Limit: 3, ShortfallBytes: 2, KeptBytes: 1,
 		}))
 		Expect(reclaim.LimitFailureOf(fmt.Errorf("network"))).To(BeNil())
+	})
+
+	It("says why each protected item is kept, also when the plan carries other items", func() {
+		src := &fakeSource{interval: time.Minute, cats: map[reclaim.Category]reclaim.Settings{
+			reclaim.CategoryStaging: {Enabled: true, MaxSize: "10", MinFree: "0", TTL: "0"},
+		}}
+		col := &fakeCollector{cat: reclaim.CategoryStaging, items: []reclaim.Item{
+			{ID: "old", Size: 20, LastUsed: at.Add(-time.Hour)},
+			{ID: "new", Size: 5, LastUsed: at, Protected: true, ProtectedReason: "recent"},
+		}}
+		enf := reclaim.NewEnforcer(src, reclaim.WithClock(func() time.Time { return at }),
+			reclaim.WithDiskStat(func(string) (int64, int64, error) { return 1 << 30, 1 << 40, nil }))
+		enf.Register(col)
+
+		view, err := reclaim.Run(ctx, enf, reclaim.CategoryStaging, true)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(view.Protected).To(HaveLen(1))
+		Expect(view.Protected[0].ProtectedReason).To(Equal("recent"))
+		Expect(view.Protected[0].Reason).To(BeEmpty(), "reason stays what it was: why an item is in the plan")
+		Expect(view.Evict[0].ProtectedReason).To(BeEmpty())
+
+		body, err := json.Marshal(view)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(body)).To(ContainSubstring(`"protected_reason":"recent"`))
+		Expect(strings.Count(string(body), "protected_reason")).To(Equal(1), "an item with no reason has no key")
 	})
 })

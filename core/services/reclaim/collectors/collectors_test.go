@@ -11,6 +11,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/reclaim/collectors"
+	"github.com/mudler/LocalAI/core/services/workerctl"
 )
 
 // write creates a file of size bytes whose modification time is age ago.
@@ -256,6 +257,9 @@ var _ = Describe("staging collector", func() {
 		Expect(got[filepath.Join(staging, "localai-output-new.tmp")].Protected).To(BeTrue())
 		Expect(got[filepath.Join(staging, "localai-output-old.tmp")].Protected).To(BeFalse())
 		Expect(got[busy].Protected).To(BeTrue())
+		Expect(got[filepath.Join(staging, "localai-output-new.tmp")].ProtectedReason).To(Equal(workerctl.ProtectedRecent))
+		Expect(got[filepath.Join(staging, "localai-output-old.tmp")].ProtectedReason).To(BeEmpty())
+		Expect(got[busy].ProtectedReason).To(Equal(workerctl.ProtectedInUse))
 	})
 
 	It("deletes an output file and tolerates a missing one", func() {

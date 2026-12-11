@@ -96,6 +96,11 @@ type ItemView struct {
 	LastUsed  time.Time `json:"last_used"`
 	// Reason is ttl, size_cap or free_space. It is empty for a protected item.
 	Reason string `json:"reason,omitempty"`
+	// ProtectedReason says why a protected item is kept: in_use, pinned,
+	// replica, recent, transferring, unknown or blocked. It is empty for an
+	// item that is not protected, and when the reason is not known, such as
+	// in the answer of a worker of an older version.
+	ProtectedReason string `json:"protected_reason,omitempty"`
 }
 
 // PlanView is a plan, and what was deleted when the run was not a dry run.
@@ -218,7 +223,7 @@ func limitsView(l Limits) LimitsView {
 }
 
 func itemView(it Item, reason Reason) ItemView {
-	return ItemView{ID: itemName(it), SizeBytes: it.Size, LastUsed: it.LastUsed, Reason: string(reason)}
+	return ItemView{ID: itemName(it), SizeBytes: it.Size, LastUsed: it.LastUsed, Reason: string(reason), ProtectedReason: it.ProtectedReason}
 }
 
 // BuildStatus reads the state of every category and the recent events.

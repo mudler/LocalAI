@@ -2913,14 +2913,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
+    - drafting
     - command-line
     - tensor-placement
-    - drafting
     type: string
     x-enum-varnames:
+    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
-    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -6368,6 +6368,23 @@ definitions:
       run_id:
         type: string
     type: object
+  localai.StorageBlocked:
+    properties:
+      error:
+        $ref: '#/definitions/localai.StorageBlockedDetail'
+    type: object
+  localai.StorageBlockedDetail:
+    properties:
+      message:
+        type: string
+      reason:
+        description: |-
+          Reason is shared_directory, older_workers, unverified,
+          frontend_unreachable or overlapping_directories.
+        type: string
+      type:
+        type: string
+    type: object
   localai.StorageLimitDetail:
     properties:
       category:
@@ -9228,6 +9245,13 @@ definitions:
           its category.
         type: string
       last_used:
+        type: string
+      protected_reason:
+        description: |-
+          ProtectedReason says why a protected item is kept: in_use, pinned,
+          replica, recent, transferring, unknown or blocked. It is empty for an
+          item that is not protected, and when the reason is not known, such as
+          in the answer of a worker of an older version.
         type: string
       reason:
         description: Reason is ttl, size_cap or free_space. It is empty for a protected
@@ -39149,8 +39173,10 @@ paths:
       - application/json
       description: dry_run defaults to true. A real run deletes the least recently
         used items of one category of one worker. It answers 409 storage_reclaim_disabled
-        when the category is off, and 409 storage_reclaim_blocked, naming the reason,
-        when the worker may not delete now.
+        when the category is off, and 409 storage_reclaim_blocked, with the reason
+        code in error.reason, when the worker may not delete now. A dry run lists
+        why each protected item is kept in plan.protected[].protected_reason; a worker
+        of an older version leaves it out.
       parameters:
       - description: Node ID
         in: path
@@ -39181,10 +39207,9 @@ paths:
             additionalProperties: true
             type: object
         "409":
-          description: Conflict
+          description: storage_reclaim_blocked; storage_reclaim_disabled has no reason
           schema:
-            additionalProperties: true
-            type: object
+            $ref: '#/definitions/localai.StorageBlocked'
         "507":
           description: Insufficient Storage
           schema:
