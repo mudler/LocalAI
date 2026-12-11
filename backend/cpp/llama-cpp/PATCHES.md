@@ -3300,6 +3300,41 @@ median. Same binary, the pull request's path on and off.
 | ggml-org/llama.cpp#34046 | qwen35 and qwen35moe: crop the output rows before `wo` of the last layer | Qwen3.8-27B Q4_K_M, prompt 4096 at ubatch 2048: 1024 to 1027 tok/s (+0.4%); prompt 512: +0.2% | one layer of the model; under the 2% bar. Exactness of the text was not checked |
 | ggml-org/llama.cpp#33856 | ngram-mod stores a check value and returns nothing for a slot of another n-gram | read only, not run | drafts only, the target verifies, so output is unchanged; the author's own table shows about one point fewer useful draft tokens, twice the table memory and slower table calls |
 
+### ggml-org/llama.cpp#34348 (CUDA: MMVF for F32 matrices of few rows)
+
+Open pull request, read at the time of the Qwen4 patch scan. It moves the
+few-rows rule that BF16 already has in front of the type switch of
+`ggml_cuda_should_use_mmvf`, so that F32 routers with 4 or more columns can
+take the mat-vec kernel instead of MMF. It applies on top of the series.
+
+Measured on NVIDIA Thor (compute capability 11.0, 20 SMs), Qwen4-35B-A3B,
+series without and with the pull request. `test-backend-ops -o MUL_MAT`:
+2898 of 2898 on both, with the pull request's F32 cases.
+
+| Setting | Without | With | Change |
+|---|---:|---:|---:|
+| `llama-bench -p 256 -ub 4`, tok/s, 3 alternated rounds | 150.1 | 150.9 | +0.5% |
+| `llama-bench -p 256 -ub 8` | 205.4 | 205.3 | 0.0% |
+| decode, 256 tokens, 9 requests | 56.2 (55.8 to 56.6) | 56.3 (55.5 to 56.6) | +0.1% |
+| decode, `draft-mtp`, 3 draft tokens, 9 requests | 66.0 (65.2 to 66.3) | 66.5 (65.5 to 67.0) | +0.7% |
+
+Greedy text was identical in all requests of each setting, with the same
+accepted draft count (158 of 288).
+
+Why not carried: the rule never fires for this model on this GPU, so the
+differences above are noise. A debug print showed the router (256 rows, K
+2048) at 4 and 8 columns failing the budget `rows x columns x 256 <= SMs x K`:
+at 4 columns it needs at least 128 SMs. GB10 was not run.
+
+Open, if someone asks again:
+
+- Discrete GPUs: the pull request reports +5.6% at `-ub 4` for this model on
+  an RTX 5090 (170 SMs). LocalAI has not measured it.
+- Routers with few rows (gpt-oss, 32 experts) can pass the budget on small
+  GPUs too. Not measured by LocalAI.
+- Where the rule fires, F32 runs in FP32 instead of TF32, so the pull request
+  says its output differs slightly from upstream. It is not bit-identical.
+
 ## Rules for 0002
 
 - Scope: server scheduling policy and small getters. The hooks live in
