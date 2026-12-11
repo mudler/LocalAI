@@ -68,7 +68,7 @@ description. `patch` ignores all of it.
 | `0091-moe-cache-preload.patch` | MoE cache, fill at load: at the end of the warmup of `common_init_from_params`, with a MoE cache on, one batch of 512 tokens runs with usage counting on. The copy callback counts the experts each layer selects and, once a layer's experts are on the device for the batch, copies the most used ones (the slots of the group divided by its layers) into the cache, device to device. The fill reads nothing more from the model file. Same output. On by default when a MoE cache is on; no effect without one. `LLAMA_LOCALAI_MOE_CACHE_PRELOAD=0`, or the model option `localai_moe_cache_preload:false`, leaves the cache empty at load as before. Rules below. |
 | `0092-cuda-mmq-fused-gate-up-iq.patch` | CUDA, MoE with IQ2 or IQ3 experts: the gate and up matmuls and the GLU of a layer run as one fused MMQ kernel for IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS and IQ3_S, as upstream does for Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS and NVFP4. The five tile loaders take their rows through `ggml_cuda_mmq_x_row`, and `ggml_cuda_mmq_fusion_supported` lists the types. One expert sort and one activation quantization instead of two, and no GLU kernel. On GB10, Qwen3.8 Flash-Next IQ3_XXS read 3.9K and 5.8K token prompts 2.5% to 2.8% faster at ubatch 2048 and 4.0% to 4.8% at 4096; decode and streamed prompts did not change. The sum of each output is made in one block, so the last digits can differ from the unfused path. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_MMQ_FUSED_IQ=0`, or the model option `localai_mmq_fused_iq:false`, runs the upstream path. Drop it when the pin fuses these types. Rules below. |
 | `0094-cuda-fa-q4-0-sparse-rows.patch` | Backport of ggml-org/llama.cpp#34075 (open): `ggml_get_to_fp16_rows_cuda` gets a q4_0 row converter, the contract of the q8_0 one of #33682 (in the pin). The sparse flash attention decode of the qwen4exp layers (the `n_kv_max` hint) then converts only the listed rows of a q4_0 K/V cache to f16 and takes the sparse MMA kernel, where it took the dense vec kernel that reads every cell. Test cases of the pull request left out. On GB10, Qwen3.8 Flash-Next IQ3_XXS with q4_0 K/V decoded 10% faster at a 32K context and 21% faster at 64K; short contexts did not change. The kernel is not bit-identical to the dense one: a long greedy answer can diverge after a few dozen tokens. On by default on NVIDIA CUDA; `LLAMA_LOCALAI_FA_Q4_0_ROWS=0`, or the model option `localai_fa_q4_0_rows:false`, runs the upstream path. Drop it when the pin contains #34075. Rules below. |
-| `0093-spec-ngram-auto.patch` | N-gram drafting by default, with a self-off rule: with automatic drafting on (`spec_auto`), no draft model and no MTP, the server drafts from the text itself (ngram-simple, upstream limits). A drafter that reads only the token history runs in the decode thread (the hand-over to the queue worker cost 1% to 3% of a step where nothing was drafted). `ngram_gate.h` times decode steps by streams and batch size, charges each drafting slot its share of what a verify costs all streams, cuts drafts to the length that pays, stops a slot whose drafts do not pay (probes of 4 tokens, one slot per step, after 8 to 64 steps), and tests the whole mode against plain steps for each number of streams from two. Not added for a mixture-of-experts model, except one that streams its experts (a MoE cache) with a single slot. Same output: the target verifies every token. On by default; no effect with a draft model, MTP or `spec_mode:off`. `LLAMA_LOCALAI_NGRAM_AUTO=0`, or the model option `localai_ngram_auto:false`, restores upstream behaviour. Rules below. |
+| `0093-spec-ngram-auto.patch` | N-gram drafting by default, with a self-off rule: with automatic drafting on (`spec_auto`), no draft model and no MTP, the server drafts from the text itself (ngram-simple, upstream limits). A drafter that reads only the token history runs in the decode thread (the hand-over to the queue worker cost 1% to 3% of a step where nothing was drafted). `ngram_gate.h` times decode steps by streams and batch size, charges each drafting slot its share of what a verify costs all streams, cuts drafts to the length that pays, stops a slot whose drafts do not pay (probes of 4 tokens, one slot per step, after 8 to 64 steps), and tests the whole mode against plain steps for each number of streams from two. A mixture-of-experts model drafts while one stream decodes (`spec_max_streams` 1 unless the model sets it); one that streams its experts (a MoE cache) gets the drafter only with a single slot. Same output: the target verifies every token. On by default; no effect with a draft model, MTP or `spec_mode:off`. `LLAMA_LOCALAI_NGRAM_AUTO=0`, or the model option `localai_ngram_auto:false`, restores upstream behaviour. Rules below. |
 | `0095-dflash2-attn-mix-tap.patch` | DFlash2 drafter for Qwen4-35B-A3B: the target layers it reads are tapped at the gated attention pre-mix (`attn_mix.cur`), the tensor the drafter was trained on, instead of the plain mean of the hyper-connection streams. Same layers, same extraction path; about 15 lines in `src/models/qwen4exp.cpp`. Ideas of ggml-org/llama.cpp#33695 and #33879 (both open), without their other parts. On Thor, code drafts of 7 were accepted at a mean length of 5.0 instead of 3.5, and 92 instead of 65 tokens per second. On by default; `LLAMA_LOCALAI_DFLASH_TAP=mean` taps the stream mean as upstream (no model option). Drop it when the pin contains #33695 or #33879. Rules below. |
 | `0096-cuda-lightning-indexer-small-tile.patch` | **Changes output: greedy results can differ from upstream (keys rounded to half precision for batches of 2 to 7 tokens); seen on GB10 with MTP at 8K and 100K.** Backport of ggml-org/llama.cpp#33993 (open): for 2 to 7 tokens (a speculative verify window, several decoding sequences) the 4-head lightning indexer of the qwen4exp layers runs the tile kernel, which reads the keys once for several tokens. The prompt path does not change. On Thor, Qwen4-35B-A3B decoding 4 or 6 sequences at a 32K context was 2.6% to 4.8% faster, and 4 sequences at 100K 11% faster; with MTP, one stream, 0% to 1.6%. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_LI_SMALL_TILE=0` or the model option `localai_li_small_tile:false` turns it off, `LLAMA_LOCALAI_LI_SMALL_TILE=1` or `localai_li_small_tile:true` turns it on for every GPU. On GB10, 6 sequences decoded 5% faster at 32K and 34% faster at 100K, 4 sequences 18% faster at 100K. Drop it when the pin contains #33993. Rules below. |
 
@@ -3464,23 +3464,33 @@ batch and on some engines that cost is large.
      a hybrid model with a streamed MoE the verify batches of 8 streams left
      the fast expert-cache path (it serves up to 32 tokens) and the model
      predicted a gain that was a loss of 15% to 28%.
-4. **Mixture-of-experts: no default drafter, except streamed with one slot.**
-   After the model loads, a server that got the default drafter from step 1
-   drops it when the model metadata has an expert count above 0
-   (`<architecture>.expert_count`), unless the model streams its experts (a
-   MoE cache: `moe_cache_size`, `moe_cache_host_size`, or the fit record of
-   `fit_stream`) and `n_parallel` is 1. Two costs the rule cannot see well:
-   the MoE expert cache serves batches of 32 tokens or less, so the verify
-   batch of 4 or 8 streams leaves that path (about 25 plain steps on the
-   streamed Flash-Next model); and a hybrid model that undoes a partly
-   accepted draft with a checkpoint restore replays it one step later.
-   Measured without this step: streamed Flash-Next story -3.0% at 4 streams
-   and code -8.2% at 8 streams; resident Flash-Next doc6k -5.7% (the rule
-   before the replay charge) and -4.4% (with it) at 4 streams. Dense models
-   keep the drafter at any number of slots. The gate charges one token for
-   each draft that is undone by a restore (`rollback_cost`) once the server
-   has seen one, and a slot for which no draft length pays waits and probes
-   as one that fell back.
+4. **Mixture-of-experts: drafting for one stream at a time.** After the model
+   loads, a server that got the default drafter from step 1 and finds an expert
+   count above 0 (`<architecture>.expert_count`) in the metadata does one of
+   two things.
+   - Experts in memory: it sets `spec_max_streams` to 1 (0002), so drafting
+     pauses while more than one stream decodes. For the default drafter the
+     patch skips the hysteresis of 0002, which with a limit of 1 resumes only
+     once no stream decodes: the drafter has no state, so it drafts again at
+     the first step with one stream, also under a limit the model sets. A
+     `spec_max_streams` of the model wins. An explicit 0 arrives as -1, which
+     0002 reads as never pause too: `grpc-server.cpp` writes it, because 0 is
+     also the value of a model that set nothing.
+   - Streamed experts (a MoE cache: `moe_cache_size`, `moe_cache_host_size`,
+     or the fit record of `fit_stream`): the drafter stays with `n_parallel` 1
+     and is dropped with several slots.
+   Why: several streams that verify drafts together cost what the rule cannot
+   see well. The MoE expert cache serves batches of 32 tokens or less, so the
+   verify batch of 4 or 8 streams leaves that path (about 25 plain steps on the
+   streamed Flash-Next model); a hybrid model that undoes a partly accepted
+   draft with a checkpoint restore replays it one step later. Measured with the
+   drafter at several streams: streamed Flash-Next story -3.0% at 4 streams and
+   code -8.2% at 8 streams; resident Flash-Next doc6k -5.7% (the rule before
+   the replay charge) and -4.4% (with it) at 4 streams; resident
+   Qwen4-35B-A3B code -8% at 4 and 8 streams. Dense models draft at any number
+   of streams. The gate charges one token for each draft that is undone by a
+   restore (`rollback_cost`) once the server has seen one, and a slot for which
+   no draft length pays waits and probes as one that fell back.
 5. A request with `n_probs > 0` gets no draft (upstream returns none for it
    with a draft).
 
@@ -3523,8 +3533,15 @@ Measured: GB10, greedy, n=3, new default against no drafting. Dense Qwen3-8B,
 1 stream: no-draft cells -0.9% to +0.7%, code +306%, edit +170%, quote +444%.
 Streamed Flash-Next, 1 slot: no-draft cells +0.2% to +1.5%, code +65%, edit
 +127%, quote +145%; 4 and 8 slots: no drafter, all cells within +2.4% of
-no drafting. Resident MoE with several slots was not measured here (it takes
-the same path as the dense model: no MoE cache, the drafter is added).
+no drafting. Resident MoE, one stream decoding at a time (Gemma 4 26B-A4B,
+GB10, through the server, `parallel: 8`, median of three): code +192%, edit
++241%, quote +260%, other cells within +-1%. At 2, 4 and 8 streams the drafter
+pauses and every cell is within +-2% of no drafting. Second request arriving
+while the first drafts: the first slows to the plain 2-stream rate while both
+decode, then drafting resumes (code, 208 to 401 tokens/s after the second
+request ends); outputs match the solo runs, no errors. A model that ships its
+own MTP head (Qwen3.5-35B-A3B) never takes this path; its numbers are the same
+on the old and new code within run-to-run noise.
 
 GB10, llama.cpp at the pin with the seriesGB10, llama.cpp at the pin with the series, greedy, three rounds with the arms
 rotated, `none` = `LLAMA_LOCALAI_NGRAM_AUTO=0`, `old` = ngram-simple with

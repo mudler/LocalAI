@@ -498,7 +498,7 @@ var flags = []es.Flag{
 		Key: "spec_max_streams", Target: es.TargetOption, Path: "options", Option: "spec_max_streams",
 		Type: es.TypeInt, Min: es.F64(0), Default: "on Automatic 1 for MTP and 0 for other drafters, else 4", Group: GroupSpeculative, LocalAIOnly: true,
 		Doc: "Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. 0 never pauses. " +
-			"With spec_mode auto (the default) LocalAI drafts with MTP for one request at a time and leaves other drafters unpaused; set a higher number to let more requests draft, or spec_mode off to stop drafting.",
+			"With spec_mode auto (the default) LocalAI drafts with MTP for one request at a time and leaves other drafters unpaused, except the text drafter it adds on its own to a mixture-of-experts model, which drafts for one request at a time; set a higher number to let more requests draft, or spec_mode off to stop drafting.",
 	},
 	{
 		Key: "spec_mode", Target: es.TargetOption, Path: "options", Option: "spec_mode",

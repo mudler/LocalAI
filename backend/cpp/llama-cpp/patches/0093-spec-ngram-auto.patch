@@ -23,13 +23,15 @@ switch, six parts:
   second. The verdict holds for 128 steps, then 256 and so on while it repeats.
   It catches costs that the model does not see (state checkpoints and replays
   of recurrent models, engines that are slow above some batch size).
-- No default drafter for a mixture-of-experts model, except one that streams
-  its experts (a device or host MoE cache) with a single slot. Verify batches
-  of several streams pass the 32 tokens that the expert cache serves, and a
-  hybrid model replays a draft that is not accepted whole; both measured 4% to
-  8% slower than plain decoding on long prompts. A streamed MoE with one slot
-  keeps the drafter (24% to 145% faster on text that repeats its input).
-  Dense models keep it at any number of slots.
+- A mixture-of-experts model drafts while one stream decodes: the server sets
+  spec_max_streams to 1 unless the model sets it. Several streams that verify
+  drafts together measured up to 8% slower than plain decoding on some models,
+  one stream 85% to 263% faster on text that repeats its input. A model that
+  streams its experts (a device or host MoE cache) keeps its rule: the
+  drafter with a single slot, none with several (verify batches pass the 32
+  tokens that the expert cache serves). Dense models draft at any number of
+  streams. The default drafter keeps no state, so its pause has no hysteresis:
+  it drafts again as soon as the count is back at the limit.
 - A request that wants probabilities after sampling is not drafted (upstream
   returns none for it with a draft).
 - Paged serving treats a slot with an n-gram drafter as one that does not draft:
@@ -46,7 +48,7 @@ cheap and safe by default.
 See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
 
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 0bf2532..ed4ecd5 100644
+index 0bf2532..8abd890 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1,6 +1,7 @@
@@ -78,13 +80,13 @@ index 0bf2532..ed4ecd5 100644
          const auto output_limits = server_output_limits(params_base);
          params_base.n_outputs_max = output_limits.total;
          params_base.n_outputs_max_per_seq = output_limits.per_seq;
-@@ -1653,7 +1668,33 @@ private:
+@@ -1653,7 +1668,36 @@ private:
          // try speculative decoding
          if (ctx_tgt_seq_rm_type != COMMON_CONTEXT_SEQ_RM_TYPE_NO) {
              try {
-+                // LocalAI: ngram_auto. Mixture-of-experts models get no default drafter, except one that streams its experts
-+                // (a MoE cache) with a single slot: a verify batch reads more experts, and on a hybrid model a draft that is
-+                // not accepted whole costs a restore and a replay. Measured losses of 4% to 8% on long prompts.
++                // LocalAI: ngram_auto. Mixture-of-experts models: a verify batch of several streams reads more experts, and
++                // on a hybrid model a draft that is not accepted whole costs a restore and a replay, so the default drafter
++                // drafts only while one stream decodes. With streamed experts (a MoE cache) and several slots there is none.
 +                int n_expert = 0;
 +                if (ngram_auto_injected) { // the expert count is in the model metadata: "<architecture>.expert_count"
 +                    char arch[128] = { 0 }, count[32] = { 0 };
@@ -96,9 +98,12 @@ index 0bf2532..ed4ecd5 100644
 +                if (ngram_auto_injected && n_expert > 0) {
 +                    const bool streamed = params_base.moe_cache_size != 0 || params_base.moe_cache_host_size != 0 ||
 +                                          params_base.localai_fit.moe_cache_mib != 0 || params_base.localai_fit.moe_cache_host_mib != 0;
-+                    if (!streamed || params_base.n_parallel > 1) {
++                    if (streamed && params_base.n_parallel > 1) {
 +                        params_base.speculative.types = { COMMON_SPECULATIVE_TYPE_NONE };
-+                        SRV_INF("%s", "ngram_auto: mixture-of-experts model, no default drafting (kept for streamed experts with one slot)\n");
++                        SRV_INF("%s", "ngram_auto: mixture-of-experts model with streamed experts and several slots, no default drafting\n");
++                    } else if (!streamed && params_base.spec_max_streams == 0) { // -1: the model asked never to pause
++                        params_base.spec_max_streams = 1;
++                        SRV_INF("%s", "ngram_auto: mixture-of-experts model, drafting pauses while more than one stream decodes (spec_max_streams changes it)\n");
 +                    }
 +                }
                  spec.reset(common_speculative_init(params_base.speculative, params_base.n_parallel));
@@ -112,7 +117,7 @@ index 0bf2532..ed4ecd5 100644
                  if (params_base.spec_auto) { // LocalAI: spec_auto measures drafting against plain decoding
                      params_base.spec_adaptive = true;
                      spec_catch_up = ctx_dft != nullptr;
-@@ -2191,6 +2232,13 @@ private:
+@@ -2191,6 +2235,13 @@ private:
      }
      bool    spec_paused_now = false; // LocalAI: drafting paused by spec_max_streams
      draft_policy::policy spec_policy;  // LocalAI: spec_adaptive draft lengths
@@ -126,7 +131,7 @@ index 0bf2532..ed4ecd5 100644
      int32_t spec_n_decode = 0;         // LocalAI: decode tokens of this step's batch (spec_adaptive)
      draft_vocab_policy::controller spec_vocab; // LocalAI: shortlist or full draft head (spec_vocab_trim auto)
      int32_t spec_vocab_tokens = 0;     // LocalAI: tokens the verifies of this step produced
-@@ -2200,7 +2248,8 @@ private:
+@@ -2200,7 +2251,8 @@ private:
      // seq_cp shares the cells, nothing is copied or computed again. Returns the new n_past.
      int32_t paged_attach(server_slot & slot, int32_t n_past) {
          if (!params_base.paged_attach || ctx_tgt_seq_rm_type != COMMON_CONTEXT_SEQ_RM_TYPE_PART || n_swa > 0 || mctx ||
@@ -136,7 +141,7 @@ index 0bf2532..ed4ecd5 100644
              return n_past;
          }
          server_slot * best   = nullptr;
-@@ -2459,7 +2508,11 @@ private:
+@@ -2459,7 +2511,11 @@ private:
                      continue;
                  }
                  const bool gen = slot.state == SLOT_STATE_GENERATING;
@@ -149,7 +154,7 @@ index 0bf2532..ed4ecd5 100644
                  const auto type = slot.task->type;
                  // score requests are short forks of one prompt: never a victim
                  if (type != SERVER_TASK_TYPE_TTS && type != SERVER_TASK_TYPE_REALTIME && type != SERVER_TASK_TYPE_TRANSCRIBE_RT &&
-@@ -2467,6 +2520,7 @@ private:
+@@ -2467,6 +2523,7 @@ private:
                      cands.push_back({ slot.id, slot.task->id, paged_resumable(slot), slot.paged_n_preempted, paged_n_cells(slot) });
                  }
              }
@@ -157,7 +162,7 @@ index 0bf2532..ed4ecd5 100644
              if (!serving_policy::pool_short(llama_n_ctx(ctx_tgt), n_used, n_demand)) {
                  return;
              }
-@@ -4603,6 +4657,10 @@ private:
+@@ -4603,6 +4660,10 @@ private:
          int32_t off_next = 0;
          int32_t n_batch = llama_n_batch(ctx_tgt);
          const int64_t t_step = ggml_time_us(); // LocalAI: spec_adaptive
@@ -168,7 +173,7 @@ index 0bf2532..ed4ecd5 100644
          for (int32_t off = 0; off < batch.size(); off = off_next) {
              const int32_t n_tokens = std::min(n_batch, batch.size() - off);
              try {
-@@ -4641,6 +4699,27 @@ private:
+@@ -4641,6 +4702,27 @@ private:
              }
          }
          spec_policy.observe_step(ggml_time_us() - t_step, batch.size(), batch.size() == spec_n_decode); // LocalAI: spec_adaptive
@@ -196,7 +201,19 @@ index 0bf2532..ed4ecd5 100644
          if (params_base.speculative.draft.vocab_auto && ctx_dft && spec_vocab_tokens > 0 && batch.size() == spec_n_decode) { // LocalAI: spec_vocab_trim auto
              if (spec_vocab.observe(spec_vocab_tokens, (double) (ggml_time_us() - t_step + spec_vocab_us))) {
                  llama_set_draft_vocab(ctx_dft, spec_vocab.head());
-@@ -4864,6 +4943,16 @@ private:
+@@ -4832,7 +4914,10 @@ private:
+             for (const auto & slot : slots) {
+                 n_streams += slot.state == SLOT_STATE_GENERATING;
+             }
+-            const bool paused = serving_policy::spec_paused(spec_paused_now, n_streams, params_base.spec_max_streams);
++            // LocalAI: ngram_auto. The default n-gram drafter keeps no state, so a pause needs no hysteresis; with it,
++            // a limit of 1 would resume drafting only once no stream decodes
++            const bool paused = ngram_auto_injected ? n_streams > params_base.spec_max_streams
++                                                    : serving_policy::spec_paused(spec_paused_now, n_streams, params_base.spec_max_streams);
+             if (paused != spec_paused_now) {
+                 SRV_INF("speculative drafting %s at %d decoding streams\n", paused ? "paused" : "resumed", n_streams);
+                 spec_paused_now = paused;
+@@ -4864,6 +4949,16 @@ private:
          std::vector<server_slot *> generating;
          std::vector<server_slot *> drafting;
  
@@ -213,7 +230,7 @@ index 0bf2532..ed4ecd5 100644
          // determine which slots are generating and drafting
          iterate(slots, [&](server_slot & slot) {
              if (slot.state != SLOT_STATE_GENERATING || slot.task->type == SERVER_TASK_TYPE_TTS || slot.task->type == SERVER_TASK_TYPE_REALTIME) {
-@@ -4893,6 +4982,19 @@ private:
+@@ -4893,6 +4988,19 @@ private:
                  if (spec_k[slot.id] >= 0 && slot.spec_draft.empty()) {
                      n_draft_max = std::min(n_draft_max, spec_k[slot.id]); // LocalAI: spec_adaptive
                  }
@@ -233,7 +250,7 @@ index 0bf2532..ed4ecd5 100644
  
                  if (n_draft_max > 0) {
                      GGML_ASSERT(slot.can_speculate());
-@@ -4947,12 +5049,17 @@ private:
+@@ -4947,12 +5055,17 @@ private:
  
          // generate the actual drafts (if any)
          if (!drafting.empty()) {
@@ -253,7 +270,7 @@ index 0bf2532..ed4ecd5 100644
          }
  
          // LocalAI: spec_adaptive cuts each fresh draft by the drafter's probabilities
-@@ -5021,6 +5128,14 @@ private:
+@@ -5021,6 +5134,14 @@ private:
              slot.handle_last_sampled_token(batch);
          });
          spec_n_decode = batch.size(); // LocalAI: spec_adaptive times only decode-only steps
@@ -268,7 +285,7 @@ index 0bf2532..ed4ecd5 100644
          spec_idle_step = ctx_dft && spec_policy.idle() && drafting.empty(); // LocalAI: spec_auto, no fresh draft and (cap 0) no replay
          for (const auto * s : generating) {
              spec_idle_step = spec_idle_step && s->spec_draft.empty();
-@@ -5938,7 +6053,7 @@ private:
+@@ -5938,7 +6059,7 @@ private:
          //       ref: https://github.com/ggml-org/llama.cpp/pull/22728#issuecomment-4400925384
          if (spec) {
              bool ok = true;
@@ -277,7 +294,7 @@ index 0bf2532..ed4ecd5 100644
              if (params_base.spec_auto) {
                  spec_fill_gaps(batch.view); // LocalAI: spec_auto
              }
-@@ -6178,6 +6293,9 @@ private:
+@@ -6178,6 +6299,9 @@ private:
                  if (params_base.spec_adaptive && !slot.spec_is_replay && synth_probs.empty()) { // LocalAI: spec_adaptive
                      spec_policy.observe_accept(slot.id, (int32_t) n_draft, (int32_t) accepted.size() - 1, slot.spec_draft_p.size() >= n_draft ? slot.spec_draft_p.data() : nullptr);
                  }
@@ -287,7 +304,7 @@ index 0bf2532..ed4ecd5 100644
  
                  const uint32_t n_rollback = slot.spec_draft.size() + 1 - accepted.size();
  
-@@ -6194,6 +6312,9 @@ private:
+@@ -6194,6 +6318,9 @@ private:
                          }
  
                          // partial acceptance is not supported by the context -> truncate the draft and restore the state

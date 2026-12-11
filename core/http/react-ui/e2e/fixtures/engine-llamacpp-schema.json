@@ -1236,7 +1236,7 @@
       "type": "int",
       "min": 0,
       "default": "on Automatic 1 for MTP and 0 for other drafters, else 4",
-      "doc": "Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. 0 never pauses. With spec_mode auto (the default) LocalAI drafts with MTP for one request at a time and leaves other drafters unpaused; set a higher number to let more requests draft, or spec_mode off to stop drafting.",
+      "doc": "Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. 0 never pauses. With spec_mode auto (the default) LocalAI drafts with MTP for one request at a time and leaves other drafters unpaused, except the text drafter it adds on its own to a mixture-of-experts model, which drafts for one request at a time; set a higher number to let more requests draft, or spec_mode off to stop drafting.",
       "group": "speculative",
       "localai_only": true
     },
@@ -2173,7 +2173,7 @@
       "option": "localai_ngram_auto",
       "type": "bool",
       "default": "on",
-      "doc": "With no draft model and no MTP, the server drafts from the text itself: it copies what followed the last time the current words appeared, and the model checks every drafted token, so the output is the same. It times what drafting costs and stops it where it does not pay, so models that run partly from disk lose nothing. On GB10 with Qwen3-8B at 1 stream, answers that repeat their input (code edits, quotes) ran 2.7x to 5.4x faster; other text ran within 1% of the speed without it. Mixture-of-experts models are left alone, except one that streams its experts from disk with a single slot. A model with spec_type: none never gets this drafter, also with this switch on. Off keeps upstream behaviour: no drafting without a draft model.",
+      "doc": "With no draft model and no MTP, the server drafts from the text itself: it copies what followed the last time the current words appeared, and the model checks every drafted token, so the output is the same. It times what drafting costs and stops it where it does not pay, so models that run partly from disk lose nothing. On GB10 with Qwen3-8B at 1 stream, answers that repeat their input (code edits, quotes) ran 2.7x to 5.4x faster; other text ran within 1% of the speed without it. A mixture-of-experts model drafts only while one request generates (spec_max_streams changes that); one that streams its experts from disk gets this drafter only with a single slot. A model with spec_type: none never gets this drafter, also with this switch on. Off keeps upstream behaviour: no drafting without a draft model.",
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_NGRAM_AUTO",

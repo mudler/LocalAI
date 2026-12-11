@@ -2599,6 +2599,11 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             // drafter needs it (MTP above one stream). An explicit spec_max_streams still applies.
             if (!spec_max_streams) {
                 params.spec_max_streams = c.max_streams;
+            } else if (*spec_max_streams == 0 && drafters.empty()) {
+                // No drafter named: the server may add the n-gram one, and pauses it
+                // for a mixture-of-experts model when this is 0 (patches/0093). An
+                // explicit 0 must stay "never pause", which any value below 1 is.
+                params.spec_max_streams = -1;
             }
 #endif
         }
