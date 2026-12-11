@@ -4,6 +4,8 @@ import { Octokit } from "@octokit/core";
 
 import {
   getAllBackendPaths,
+  loadBackendIndex,
+  BACKEND_INDEX_FILE,
   filterMatrix,
   BACKEND_MATRIX_FILE,
   BACKEND_PROTO_FILE,
@@ -21,7 +23,11 @@ const includesWindows = matrixYml.includeWindows || [];
 const eventPath = process.env.GITHUB_EVENT_PATH;
 const event = JSON.parse(fs.readFileSync(eventPath, "utf8"));
 
-const allBackendPaths = getAllBackendPaths(includes, includesDarwin, includesWindows);
+// The backend index lists every backend the CI builds and the source tree that
+// retriggers it; matrix entries whose backend is missing from it fail loudly in
+// filterMatrix instead of being silently skipped.
+const backendIndex = loadBackendIndex(BACKEND_INDEX_FILE);
+const allBackendPaths = getAllBackendPaths(backendIndex);
 
 const token = process.env.GITHUB_TOKEN;
 const octokit = new Octokit({ auth: token });
@@ -291,6 +297,7 @@ function emitFilteredMatrix(changedFiles, previousMatrix, protoRevisions) {
     changedFiles,
     previousMatrix,
     protoRevisions,
+    index: backendIndex,
   });
 
   console.log("Filtered files:", filtered);
