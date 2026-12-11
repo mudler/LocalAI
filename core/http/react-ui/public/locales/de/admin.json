@@ -824,7 +824,8 @@
         "transferring": "Seine Dateien werden gerade übertragen",
         "unknown": "Das Frontend hat keine Konfiguration dafür und kann es nicht erneut senden",
         "cannot_resend": "Das Frontend kann diese Dateien nicht erneut senden",
-        "blocked": "Auf diesem Worker darf jetzt nichts gelöscht werden"
+        "blocked": "Auf diesem Worker darf jetzt nichts gelöscht werden",
+        "off": "Solange das Freigeben aus ist, wird nichts gelöscht"
       },
       "staging": {
         "recent": "In den letzten 10 Minuten geändert",
@@ -883,7 +884,8 @@
           "transferring": "Wird übertragen",
           "unknown": "Nicht auf dem Frontend",
           "cannot_resend": "Nicht erneut sendbar",
-          "blocked": "Gesperrt"
+          "blocked": "Gesperrt",
+          "off": "Freigeben ist aus"
         }
       },
       "setHere": {

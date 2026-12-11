@@ -73,6 +73,15 @@ export function overrideRows(override) {
 
 export const hasOverride = (override, category) => overrideRows(override).some(r => r.category === category)
 
+// Why a staged model stays: its own reason, else what keeps every model of the
+// category. A worker gives no reason of its own while the category is off, and
+// then no model may read as one that goes.
+export function keptCode(state, model) {
+  if (model.protected_reason) return model.protected_reason
+  if (!state?.unavailable_reason) return ''
+  return state.unavailable_reason === 'disabled' ? 'off' : 'blocked'
+}
+
 // The answer of a run, as the dry run dialog reads a plan. A worker that did
 // not answer a real run may or may not have deleted, which is its own error.
 export function planOfRun(view, dryRun) {

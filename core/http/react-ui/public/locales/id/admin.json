@@ -847,7 +847,8 @@
         "transferring": "Berkasnya sedang ditransfer",
         "unknown": "Frontend tidak punya konfigurasinya, jadi tidak bisa mengirimnya lagi",
         "cannot_resend": "Frontend tidak bisa mengirim berkas ini lagi",
-        "blocked": "Sekarang tidak ada yang boleh dihapus di worker ini"
+        "blocked": "Sekarang tidak ada yang boleh dihapus di worker ini",
+        "off": "Tidak ada yang dihapus selama pembersihan nonaktif"
       },
       "staging": {
         "recent": "Diubah dalam 10 menit terakhir",
@@ -906,7 +907,8 @@
           "transferring": "Sedang ditransfer",
           "unknown": "Tidak ada di frontend",
           "cannot_resend": "Tidak bisa dikirim ulang",
-          "blocked": "Diblokir"
+          "blocked": "Diblokir",
+          "off": "Pembersihan nonaktif"
         }
       },
       "setHere": {

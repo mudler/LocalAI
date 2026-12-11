@@ -723,7 +723,8 @@
         "transferring": "其文件正在传输",
         "unknown": "前端没有它的配置，无法重新发送",
         "cannot_resend": "前端无法重新发送这些文件",
-        "blocked": "此 worker 当前不能删除任何内容"
+        "blocked": "此 worker 当前不能删除任何内容",
+        "off": "回收关闭期间不会删除任何内容"
       },
       "staging": {
         "recent": "最近 10 分钟内修改过",
@@ -782,7 +783,8 @@
           "transferring": "传输中",
           "unknown": "前端没有",
           "cannot_resend": "无法重新发送",
-          "blocked": "已阻止"
+          "blocked": "已阻止",
+          "off": "回收已关闭"
         }
       },
       "setHere": {

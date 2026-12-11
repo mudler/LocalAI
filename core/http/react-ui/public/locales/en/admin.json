@@ -723,7 +723,8 @@
         "transferring": "Its files are being transferred",
         "unknown": "The frontend has no configuration for it, so it cannot send it again",
         "cannot_resend": "The frontend cannot send these files again",
-        "blocked": "Nothing may be deleted on this worker now"
+        "blocked": "Nothing may be deleted on this worker now",
+        "off": "Nothing is deleted while reclaim is off"
       },
       "staging": {
         "recent": "Changed in the last 10 minutes",
@@ -782,7 +783,8 @@
           "transferring": "Transferring",
           "unknown": "Not on the frontend",
           "cannot_resend": "Cannot be resent",
-          "blocked": "Blocked"
+          "blocked": "Blocked",
+          "off": "Reclaim is off"
         }
       },
       "setHere": {

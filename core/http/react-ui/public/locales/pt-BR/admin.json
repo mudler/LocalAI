@@ -847,7 +847,8 @@
         "transferring": "Os arquivos dele estão sendo transferidos",
         "unknown": "O frontend não tem configuração para ele, então não pode reenviá-lo",
         "cannot_resend": "O frontend não pode reenviar esses arquivos",
-        "blocked": "Nada pode ser excluído neste worker agora"
+        "blocked": "Nada pode ser excluído neste worker agora",
+        "off": "Nada é excluído enquanto a liberação está desativada"
       },
       "staging": {
         "recent": "Alterado nos últimos 10 minutos",
@@ -906,7 +907,8 @@
           "transferring": "Transferindo",
           "unknown": "Não está no frontend",
           "cannot_resend": "Não pode ser reenviado",
-          "blocked": "Bloqueado"
+          "blocked": "Bloqueado",
+          "off": "Liberação desativada"
         }
       },
       "setHere": {

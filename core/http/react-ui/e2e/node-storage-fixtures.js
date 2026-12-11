@@ -87,6 +87,7 @@ export const run = (overrides = {}) => ({ node_id: NODE_ID, supported: true, rea
 export async function mockNodeStorage(page, { view = storageView(), dry = null, real = null, node = {} } = {}) {
   const state = { view, dry, real, node, settingsReply: null, sent: [], reads: 0 }
   const json = (body) => ({ json: body })
+  await page.route('**/api/features', r => r.fulfill(json({ distributed: true, agents: true, mcp: true })))
   await page.route(`**/api/nodes/${NODE_ID}`, r => r.fulfill(json({
     id: NODE_ID, name: 'alpha', node_type: 'backend', address: 'alpha.example:50051', status: 'healthy',
     total_disk: DISK, available_disk: 97 * GB, ...state.node,

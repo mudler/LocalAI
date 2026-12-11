@@ -723,7 +723,8 @@
         "transferring": "Dosyaları aktarılıyor",
         "unknown": "Frontend’de yapılandırması yok, yeniden gönderemez",
         "cannot_resend": "Frontend bu dosyaları yeniden gönderemez",
-        "blocked": "Bu worker’da şu anda hiçbir şey silinemez"
+        "blocked": "Bu worker’da şu anda hiçbir şey silinemez",
+        "off": "Temizleme kapalıyken hiçbir şey silinmez"
       },
       "staging": {
         "recent": "Son 10 dakikada değişti",
@@ -782,7 +783,8 @@
           "transferring": "Aktarılıyor",
           "unknown": "Frontend’de yok",
           "cannot_resend": "Yeniden gönderilemez",
-          "blocked": "Engellendi"
+          "blocked": "Engellendi",
+          "off": "Temizleme kapalı"
         }
       },
       "setHere": {

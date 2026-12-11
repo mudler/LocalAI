@@ -718,7 +718,8 @@
         "transferring": "Ses fichiers sont en cours de transfert",
         "unknown": "Le frontend n’a pas de configuration pour lui et ne peut pas le renvoyer",
         "cannot_resend": "Le frontend ne peut pas renvoyer ces fichiers",
-        "blocked": "Rien ne peut être supprimé sur ce worker pour l’instant"
+        "blocked": "Rien ne peut être supprimé sur ce worker pour l’instant",
+        "off": "Rien n’est supprimé tant que la libération est désactivée"
       },
       "staging": {
         "recent": "Modifié au cours des 10 dernières minutes",
@@ -777,7 +778,8 @@
           "transferring": "Transfert en cours",
           "unknown": "Absent du frontend",
           "cannot_resend": "Ne peut pas être renvoyé",
-          "blocked": "Bloqué"
+          "blocked": "Bloqué",
+          "off": "Libération désactivée"
         }
       },
       "setHere": {

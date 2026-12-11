@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  afterSave, categoryOf, draftErrors, hasOverride, overrideRows, planOfRun, textIdOf, withDraft,
+  afterSave, categoryOf, draftErrors, hasOverride, keptCode, overrideRows, planOfRun, textIdOf, withDraft,
 } from '../../src/utils/nodeStorage.js'
 
 const state = { settings: { enabled: { value: true, source: 'default' }, max_size: { value: '', source: 'default' }, ttl: { value: '6h', source: 'flag' } } }
@@ -55,4 +55,11 @@ test('worker storage: only a reason that stops a delete is a block', () => {
   assert.equal(run('disabled').block, null)
   assert.equal(run(undefined).block, null)
   assert.deepEqual(run(undefined).protected, [])
+})
+
+test('worker storage: no model reads as deletable while the category deletes nothing', () => {
+  assert.equal(keptCode({}, {}), '')
+  assert.equal(keptCode({ unavailable_reason: 'disabled' }, {}), 'off')
+  assert.equal(keptCode({ unavailable_reason: 'shared_directory' }, {}), 'blocked')
+  assert.equal(keptCode({ unavailable_reason: 'disabled' }, { protected_reason: 'pinned' }), 'pinned')
 })

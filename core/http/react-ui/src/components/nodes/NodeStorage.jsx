@@ -14,7 +14,7 @@ import { Button, Callout, LoadError, SkeletonRows, StatusChip, Tag } from '../ui
 import { agoText, bytes, overLimit, sizeConversion } from '../../utils/storageReclaim'
 import {
   NODE_CATEGORIES, NODE_FIELDS, PROTECTED_CODES, afterSave, categoryOf, draftErrors, fieldCheck, hasOverride,
-  overrideRows, planOfRun, sourceOf, textIdOf, valueOf, withDraft,
+  keptCode, overrideRows, planOfRun, sourceOf, textIdOf, valueOf, withDraft,
 } from '../../utils/nodeStorage'
 import ReclaimDialog from '../settings/ReclaimDialog'
 import BlockedText from '../settings/BlockedText'
@@ -134,8 +134,8 @@ function ModelList({ state }) {
           </thead>
           <tbody>
             {models.map(model => {
-              const why = model.protected_reason
-              const known = PROTECTED_CODES.includes(why)
+              const why = keptCode(state, model)
+              const known = why === 'off' || PROTECTED_CODES.includes(why)
               return (
                 <tr key={model.id}>
                   <td className="nst-models__name"><span className="stg-name">{model.id}</span></td>

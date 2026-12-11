@@ -824,7 +824,8 @@
         "transferring": "I suoi file sono in trasferimento",
         "unknown": "Il frontend non ha una configurazione per esso, quindi non può rinviarlo",
         "cannot_resend": "Il frontend non può rinviare questi file",
-        "blocked": "Ora non si può eliminare nulla su questo worker"
+        "blocked": "Ora non si può eliminare nulla su questo worker",
+        "off": "Nulla viene eliminato finché la liberazione è disattivata"
       },
       "staging": {
         "recent": "Modificato negli ultimi 10 minuti",
@@ -883,7 +884,8 @@
           "transferring": "In trasferimento",
           "unknown": "Non sul frontend",
           "cannot_resend": "Non reinviabile",
-          "blocked": "Bloccato"
+          "blocked": "Bloccato",
+          "off": "Liberazione disattivata"
         }
       },
       "setHere": {

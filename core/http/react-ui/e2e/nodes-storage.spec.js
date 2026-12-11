@@ -1,6 +1,6 @@
 import { test, expect } from './coverage-fixtures.js'
 import {
-  GB, NODE_ID, mockNodeStorage, storageView, modelsCategory, stagingCategory, nodePlan, run,
+  GB, NODE_ID, mockNodeStorage, storageView, modelsCategory, stagingCategory, stagedModels, nodePlan, run,
 } from './node-storage-fixtures.js'
 
 const models = (page) => page.getByTestId('node-storage-models')
@@ -18,8 +18,12 @@ async function open(page, options) {
   return state
 }
 
+// A worker that may not delete keeps every staged model and says so for each.
 const blocked = (code, message) => storageView({
-  categories: [modelsCategory({ available: false, unavailable_reason: code, message }), stagingCategory()],
+  categories: [modelsCategory({
+    available: false, unavailable_reason: code, message, protected_count: 8,
+    models: stagedModels().map(m => ({ ...m, reclaimable_bytes: 0, protected_reason: m.protected_reason || 'blocked' })),
+  }), stagingCategory()],
 })
 
 test.describe('Worker storage tab', () => {
@@ -290,4 +294,24 @@ test.describe('Worker storage tab', () => {
       expect(await overflow()).toBeLessThanOrEqual(0)
     })
   }
+
+  test('calls no staged model deletable while reclaim is off', async ({ page }) => {
+    // With the category off the worker gives a free model no reason of its own.
+    const off = modelsCategory({ available: false, unavailable_reason: 'disabled', settings: { ...modelsCategory().settings, enabled: { value: false, source: 'override' } } })
+    await open(page, { view: storageView({ categories: [off, stagingCategory()] }) })
+    const table = models(page).getByRole('table', { name: 'Staged models on this worker' })
+    await expect(table.getByRole('row', { name: /driftwood/ })).toContainText('Reclaim is off')
+    await expect(table.getByRole('row', { name: /juniper/ })).toContainText('Pinned')
+    await expect(table).not.toContainText('Can be deleted')
+    await expect(table).not.toContainText('frees ')
+  })
+
+  test('has no Storage tab outside distributed mode', async ({ page }) => {
+    await page.route('**/api/features', r => r.fulfill({ json: { distributed: false } }))
+    await page.route(`**/api/nodes/${NODE_ID}`, r => r.fulfill({ status: 503, json: { error: 'distributed mode not enabled' } }))
+    await page.goto(`/app/nodes/${NODE_ID}?tab=storage`)
+    await expect(page.getByTestId('node-error')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('tab')).toHaveCount(0)
+    await expect(page.getByTestId('node-storage')).toHaveCount(0)
+  })
 })
