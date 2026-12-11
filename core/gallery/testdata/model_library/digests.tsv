@@ -47,7 +47,6 @@ arcee-ai_arcee-maestro-7b-preview	6a46cc0196f574fd	d81362b6917248cf
 arcee-ai_homunculus	0c74880b29babddf	b779494b8a4df8d1
 arch-router-1.5b-q4	c3f7452784c5c316	85afac7a0afd632d
 arch-router-1.5b-q8	b5acf0c86072b146	733d58c9a6271805
-archangel_sft_pythia2-8b	f9c31ee314feeb4b	5a5dae68f0e9fbe7
 arex-2	4539fe7668009c87	aef5f68eae0abaef
 arex-2-q8	74bc164d51870747	b66e9d734db5735e
 arex-turbo	8dd90b2d247319b1	497bed98f4d43c92
@@ -147,12 +146,10 @@ cognitivecomputations_dolphin3.0-mistral-24b	f525b4bf759e69d9	6188cfe896fdbab5
 cognitivecomputations_dolphin3.0-r1-mistral-24b	c547e81e38b589b1	b15a748fcb4d0f88
 cohere-crispasr	af0a369061d29d2a	204fc975290a74ed
 comet_12b_v.5-i1	7825968dc427c235	28e09597e5abd8ff
-command-r-v01:q1_s	b7aa5cdc98f75987	16834ea44a1a3202
 compumacy-experimental-32b	18ad7b46de97cf14	a941576b75773a3b
 cross-encoder	aff77421f3fdacca	7856ea0157b0d511
 cua-s1-forms-vllm-cpp	c754bc2fb6cc390c	713d8ad9f7e92cbd
 cursorcore-ds-6.7b-i1	c6a9956e00b11043	700593379ce77045
-cursorcore-yi-9b	ba677bcc0312a5dd	8fc0c17b099295ef
 cyber-ornith-1.5-9b-obliterated	80e70a4227a78846	5cb7996f7641b296
 cyber-ornith-1.5-9b-obliterated-q6	2d5733a0cbb550dc	2a5c2b56dd0f8ae0
 cyber-tiel-coder-35b-a3b-q4-mtp	5d94e468d9697681	81b560b892a3e7cf
@@ -227,14 +224,11 @@ dirk-qwen3.8-27b-q4	2a30844fe075148f	9706c9191b40c4c0
 dirk-qwen3.8-27b-q5	fada57a81047bf93	0b2345699f48eba0
 dirk-qwen3.8-27b-q6	310de57cb6fddece	0d9f55afc78138a5
 dirk-qwen3.8-27b-q8	7e02dc8b81c3054e	b6ef24c0a3302102
-dolphin-2.9.2-phi-3-Medium-abliterated	0e44fc8c322e5ce4	345a17ed50e41bfb
-dolphin-2.9.2-phi-3-medium	d4b0ba9953e36253	8b8648913f82abed
 dream-org_dream-v0-instruct-7b	df56e12c872d1751	d4daab10f01f8f85
 dreamgen_lucid-v1-nemo	9845e9b6591a5eee	59a181fe4010fdc0
 dreamshaper	8b7f45ffb62bb63b	cd5e7fdef86c24d2
 ds-r1-qwen3-8b-arliai-rpr-v4-small-iq-imatrix	095bec9644a16d52	7f7cbd629cc41849
 edgetam	14b1c73d9642679d	30029cadcc070902
-einstein-v4-7b	d998a5a891cf6501	c7bc48d16ab30d9e
 embeddinggemma-2	a9ef7ac0f94ad4d3	cca9995ead4d1782
 embeddinggemma-2-bf16	a7b718b57d61cf67	0f5dd63cd27a8719
 embeddinggemma-2-ud-q4-k-xl	fe3341f7fc8491d3	1f9cc54d88539583
@@ -662,10 +656,6 @@ liquidai_lfm2-350m-math	ee118f5f56320542	f302e2695c34c538
 liquidai_lfm2-8b-a1b	4a4cc7331512131c	a7aaa6cb67379069
 llama-guard-3-8b	8f986e1ab6a6d6cd	72fac383ea3e7eeb
 llama-mesh	6f8459af7c71ceab	6fd597ddad8e6db4
-llm-compiler-13b-ftd	bbd0b77003e124da	932ce2693015806e
-llm-compiler-13b-imat	0b5d5bd4de87452a	7035f5be67020dd3
-llm-compiler-7b-ftd-imat	5992d0b55eb48a44	48ae9ed5eab3ff3f
-llm-compiler-7b-imat-GGUF	9cd9acbf091a3125	681c01e11895f1b5
 llm-jp-4-33b-thinking-bf16	3884dbe59b9b1009	36901c8291d41e30
 llm-jp-4-33b-thinking-q4	e699a13d8d4318be	fd30e188b308a6cb
 localvqe-v1.1-1.3m	06e86024a64a19e8	e4aecb648dd39119
@@ -697,13 +687,10 @@ magnum-v3-34b	85ad2e8b73dd01b8	9f36b55924ee2f1e
 magnusintellectus-12b-v1-i1	235dfd66e8c736e9	43246a3284632c08
 magpie-tts-cpp-357m-f16	0bb72a2e63133d3c	1fc4d3894e48e2b8
 magpie-tts-cpp-357m-q8_0	02495273fb8808f0	13d686d45f9a2a54
-mahou-1.3d-mistral-7b-i1	7f3bf70d34a3860d	d6b20fdc7239af7a
 maple-preview-tq1-0-head-f16	54858d86c272c72b	ebfacf1b6fd11a57
 maple-preview-tq1-0-head-q4-k	be53d7c606aaba43	c1d82835b908763f
 maple-preview-tq2-0-head-f16	278ad0d695a71bcd	775f4ac4b578e910
 maple-preview-tq2-0-head-q4-k	cbd65d5e12fa4eec	a8163499c56129d4
-master-yi-9b	18d43c1ea0e1a9f6	c27d5ad2fbc4b9c6
-mathstral-7b-v0.1-imat	a1b87c24d0c5e5e4	f8bd0c15bd724806
 mawdistical_mawdistic-nightlife-24b	bf155aca6eea1b8c	78786e05d2a1467d
 medgemma-27b-text-it	5f3fb4fb58719442	8e88774278881de0
 medgemma-4b-it	99713e54af76548a	993688bf7e0c3fac
@@ -767,7 +754,6 @@ minimax-m2.7-ud-q6-k	8e447fa89416bf3c	f45046aaec77f99b
 mira-v1.23-27b-rlvr	ab46f9e0c62fc321	c16433f54d77f571
 mira-v1.23-27b-rlvr-q8	1c4ac032f5763252	944ade9940cf930d
 mira-v1.7-27b-i1	d3e3e4b8e27301b2	22c168a8b28ef8aa
-mistral-7b-instruct-v0.3	5456f8a3d9b14aa8	07d3d93478caff0c
 mistral-community_pixtral-12b	f6860064785ecdb2	9b1a53314b9ef63a
 mistral-nemo-instruct-2407	c085d63b45dc2230	0813f33c4769826a
 mistral-nemo-instruct-2407-12b-thinking-m-claude-opus-high-reasoning-i1	267a98a9f20a4283	4e39b8de07c7815d
@@ -936,9 +922,6 @@ openresearcher-30b-a3b-q4	4701d22c6c5d089a	420f530e9bbacb0e
 openresearcher-30b-a3b-q8	dda243beca3f86ed	a6eaa832e181e0f1
 openvino-all-MiniLM-L6-v2	973d87f6cc22ad3c	38ec84edfbf2af61
 openvino-multilingual-e5-base	defec6539b4c163a	879bd12bf32c3809
-openvino-phi3	1869f7b3b43b4720	61c7196c44575f2f
-openvino-starling-lm-7b-beta-openvino-int8	f567bbae42a7402f	65922558573a1280
-openvino-wizardlm2	1e6655446123909f	8332b51c0f78724a
 orca-agent-v0.1	6cdc68dfb306e726	9d5ec6108f4d525c
 orca-agent-v0.1-i1	f54506793d16c9c4	e22db86f93a7e920
 ornith-1.0-35b	96c935c7453ce3d1	ff72d15351236eca
@@ -1035,9 +1018,6 @@ parakeet-tdt_ctc-110m-crispasr	2d7d071c52c2e506	6123ff2e414f72f9
 parakeet-v2-crispasr	18e922649c54748e	26273d9bb1bd7bf1
 parler-tts-mini-v0.1	bf913b80d56ec80f	618df425ca75d017
 perplexity-ai_r1-1776-distill-llama-70b	a5e3a8b78437d5fb	e28363a0e582dbc1
-phi-2-chat	77afdc83e6d3b204	3a0d8fb1053caf9c
-phi-2-chat:Q8_0	cdde3dfabffb82bb	05d31b7398eb6c9d
-phi-2-orange	c1a91028f2c0fc59	21a3fd8feb137f56
 phonellm-alpha-1:sglang	0e3f774130e4d2ec	a7cb416dd055f77d
 phonellm-alpha-1:vllm	8fbba54922585094	b749acd385a8ef1a
 pinkpixel_crystal-think-v2	f000a7dad99eae22	0d5671932dba19b8
@@ -1526,7 +1506,6 @@ rfdetr-cpp-small	ef32da6cd034c681	9ff955e653182fa0
 rocinante-12b-v1.1	9f437bc18987281b	8063fac91ab6393c
 runtimelabs-kayak-qwen3-vl-4b-q4	6d07dd576f0dea01	4b57480af304b892
 runtimelabs-kayak-qwen3-vl-4b-q8	0fca7b0aed9c622f	6b4a9e9196add912
-rwkv-6-world-7b	bdd67c9360a721ce	efee0e47843b500c
 rwkv7-g1c-13.3b	0f6167568fb9e5e0	5f893409d8158504
 s1-mini-f16	c4e8fc4b2ce7da7e	2afabd1395a1d046
 s1-mini-q4	0d13277f75e3381e	0bd88668534d6440
@@ -1682,10 +1661,8 @@ ui-mate-9b	ab62426d397f6a1e	87418bf572d0892f
 ui-mate-9b-q8	24d2408032575708	7d4b3ee0b7535485
 ultravox-v0_5-llama-3_1-8b	2dd04a0bae1d01d7	bfb01114b36a5e32
 ultravox-v0_5-llama-3_2-1b	8a3bcf76546a916d	576e3f1855c904cf
-una-thepitbull-21.4b-v2	b2407f6b506aab20	10fe83946dfbd6e5
 uncensoredai_uncensoredlm-deepseek-r1-distill-qwen-14b	08326528b073d757	237f7b61e410bf31
 underdog-saluki-27b-1.0	113811d234f7599d	4e72e819089b3e55
-valor-7b-v0.1	296eb2942f89e342	ba26c9495637a77e
 verbamaxima-12b-i1	98d1ff2a80002eaa	9c457acae64b7e82
 vibevoice	5b54eff117ad9d8d	0107d912f7c49ac9
 vibevoice-asr-bitnet-aggro-crispasr	c37ce98f466ea424	9390620127cba74f
