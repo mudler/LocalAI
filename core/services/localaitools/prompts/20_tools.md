@@ -21,7 +21,7 @@ The MCP `tools/list` endpoint also exposes the full input schema for each of the
 - `preview_engine_command` — Write the engine command line for a model config.
 - `system_info` — LocalAI version, paths, distributed flag, loaded models, installed backends.
 - `list_nodes` — List federated worker nodes (only useful in distributed mode).
-- `get_worker_history` — Tokens, speed, first-token time and GPU energy per day, and this week against the one before.
+- `get_worker_history` — Past tokens, speed and GPU energy per day.
 - `list_scheduling` — List distributed per-model scheduling configs.
 - `get_scheduling` — Read the distributed scheduling config for one model.
 - `list_shared_folders` — List the shared folders with their id, page count and members (a user or `@everyone`, mode `read` or `write`).
