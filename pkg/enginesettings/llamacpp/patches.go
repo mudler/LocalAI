@@ -105,6 +105,11 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Decode of models whose rows are exactly at the short-row limit (2048 values for Q4_K, for example): they also take the short-row mat-vec kernel. From an earlier revision of an open llama.cpp pull request, with identical results. Auto runs it only on Jetson Thor, where Qwen2.5-3B Q4_K_M decoded 18% faster and OLMoE 7% faster, or 22% and 18% together with the gate weight loop. On runs it on every GPU that has this kernel: on GB10 it was 1% to 3% slower. Off runs the upstream code.",
 	},
 	{
+		Option: "localai_mmvq_geom", Env: "LLAMA_LOCALAI_MMVQ_GEOM",
+		Patch: "0026-cuda-mmvq-thor-geometry.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Decode and speculative verify of mixture-of-experts models with Q5_K, Q6_K and Q8_0 weights: the mat-vec kernel runs a block of 1 or 2 warps on 4 rows instead of 4 warps on one row, for one token of an expert matmul and for 1 to 3 columns of the other matmuls. Auto runs it only on Jetson Thor, where decode of a 35B-A3B model with 3B active parameters was 5% to 8% faster, a window of 2 or 3 tokens 7% to 9% faster in llama-bench, and decode with MTP up to 1% faster. It has not been measured on GB10. On runs it on every NVIDIA GPU. Off runs the upstream code. The sum of a row is added in another order, so the last bit of a result can differ.",
+	},
+	{
 		Option: "localai_rdna35_q6k_mmq", Env: "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
 		Patch: "0040-hip-rdna35-q6k-mmq.patch", Default: PatchOn, Hardware: "AMD ROCm, RDNA3.5",
 		Doc: "Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. " +

@@ -6,7 +6,7 @@ The backend registry of ggml-cuda hands out one more function under the name
 "ggml_backend_localai_patch_report": a JSON object with, per device, its
 name, architecture (sm_121, gfx1151), whether it is integrated (shares the
 system memory), and for each runtime switch of LocalAI's CUDA and HIP
-patches (0010, 0012, 0014, 0015, 0016, 0024, 0025, 0040,
+patches (0010, 0012, 0014, 0015, 0016, 0024, 0025, 0026, 0040,
 0041) whether the patch runs there: on,
 off (switched off, or its automatic choice is off for this GPU) or not_used
 (the GPU has nothing the patch changes). Every answer comes from the
@@ -46,7 +46,7 @@ new file mode 100644
 index 000000000..7f6bb8883
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,163 @@
 +// LocalAI: per-device report of LocalAI's CUDA and HIP patches (see localai-patch-report.cuh).
 +
 +#include "common.cuh"
@@ -57,6 +57,7 @@ index 000000000..7f6bb8883
 +#include "localai-mmq-few-start.cuh"  // 0015
 +#include "localai-mmvq-split-gate.cuh"   // 0024
 +#include "localai-mmvq-small-k-limit.cuh" // 0025
++#include "localai-mmvq-geom.cuh"         // 0026
 +#include "localai-rdna35-q6k.cuh"     // 0040
 +#include "localai-rdna35-fa.cuh"      // 0041
 +
@@ -189,6 +190,11 @@ index 000000000..7f6bb8883
 +                    !hw ? "not_used" : localai_small_k_inclusive(id) ? "on" : "off");
 +            }
 +
++            // 0026: the launch geometry of the mat-vec kernel, NVIDIA only (it needs the kernel's warp size of 32);
++            // the automatic choice runs it on Thor only.
++            localai_report_switch(out, first, "localai_mmvq_geom",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
++
 +            // 0040 and 0041: RDNA3.5 only, the same test as their hooks in mmq.cu and fattn.cu.
 +            {
 +                const bool rdna35 = GGML_CUDA_CC_IS_RDNA3_5(cc);
@@ -234,7 +240,7 @@ diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
 index df35fead6..35be6bce3 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -1778,3 +1778,25 @@ void ggml_cuda_op_mul_mat_vec_q(
+@@ -1790,3 +1790,25 @@ void ggml_cuda_op_mul_mat_vec_q(
  
      GGML_UNUSED_VARS(src1, dst, src1_ddf_i, src1_ncols, src1_padded_row_size);
  }

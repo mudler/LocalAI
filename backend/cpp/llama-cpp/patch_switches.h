@@ -38,6 +38,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_graph_arenas",         "LLAMA_LOCALAI_GRAPH_ARENAS"         }, // patches/0022
     { "localai_split_gate",           "LLAMA_LOCALAI_SPLIT_GATE"           }, // patches/0024
     { "localai_small_k_inclusive",    "LLAMA_LOCALAI_SMALL_K_INCLUSIVE"    }, // patches/0025
+    { "localai_mmvq_geom",            "LLAMA_LOCALAI_MMVQ_GEOM"            }, // patches/0026
     { "localai_rdna35_q6k_mmq",       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ"       }, // patches/0040
     { "localai_rdna35_fa_wmma_nogqa", "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA" }, // patches/0041
     { "localai_metal_moe_fewrow",     "LLAMA_LOCALAI_METAL_MOE_FEWROW"     }, // patches/0070

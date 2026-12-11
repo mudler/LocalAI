@@ -47,6 +47,7 @@ description. `patch` ignores all of it.
 | `0023-cuda-mmvq-small-k-row-bounds.patch` | The row-bounds fix of ggml-org/llama.cpp#33019 (open), without its speed change: the single-token quantized mat-vec kernel guards a partial last row block with the row count, not with the output column stride, so `MUL_MAT_ID` no longer writes into the next expert's output or past the buffer. No switch. Drop it when the pin contains a fix. Rules below. |
 | `0024-cuda-mmvq-split-gate-weights.patch` | The gate/up read split of ggml-org/llama.cpp#33019 (open): with short rows (`small_k`) the fused mat-vec kernel reads the gate weights in a loop of their own. Bit-identical. Runs by default on NVIDIA Thor only (compute capability 11.0, shared memory); `LLAMA_LOCALAI_SPLIT_GATE=0` or the model option `localai_split_gate:false` turns it off, `LLAMA_LOCALAI_SPLIT_GATE=1` or `localai_split_gate:true` turns it on for every GPU that has the kernel. Thor decode 3% to 4% faster, no change on GB10; the discrete-GPU numbers are the pull request's, not measured by LocalAI. | Drop when the pin contains #33019. |
 | `0025-cuda-mmvq-small-k-inclusive.patch` | The `<=` cutoff of the first revision of #33019: rows exactly at the short-row limit also take the `small_k` mat-vec kernel. Bit-identical. Needs 0023. Runs by default on NVIDIA Thor only; `LLAMA_LOCALAI_SMALL_K_INCLUSIVE=0` or the model option `localai_small_k_inclusive:false` turns it off, `LLAMA_LOCALAI_SMALL_K_INCLUSIVE=1` or `localai_small_k_inclusive:true` turns it on for every GPU that has the kernel. Thor decode up to 18% faster, 1% to 3% slower on GB10. | Drop when upstream takes the same cutoff, or the pin retunes it for Thor. |
+| `0026-cuda-mmvq-thor-geometry.patch` | CUDA, NVIDIA Thor: the quantized mat-vec kernel (MMVQ) runs a block of 1 or 2 warps on 4 rows, not 4 warps on one row, for one token of an expert matmul (`MUL_MAT_ID`, rows up to 2048 long) and for 1 to 3 columns of the dense matmuls with at least 2048 rows (Q6_K, Q8_0; 1 warp up to 2048 long, 2 warps up to 4096). Q5_K, Q6_K and Q8_0 only. Another order of the sum of a row, so the last bit can differ. Runs by default on NVIDIA Thor only (compute capability 11.0, shared memory); `LLAMA_LOCALAI_MMVQ_GEOM=0` or the model option `localai_mmvq_geom:false` turns it off, `LLAMA_LOCALAI_MMVQ_GEOM=1` or `localai_mmvq_geom:true` turns it on for every NVIDIA GPU. Thor-measured, GB10 check pending: it has not run on GB10, which has its own table row upstream. Drop it when upstream takes a geometry of this kind for Thor. Rules below. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
 | `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
 | `0060-fit-report.patch` | A record of what the memory fit (`--fit`, `common/fit.cpp`) decided: status, the reason when it gave up, `n_gpu_layers` and the context before and after, in `common_params::localai_fit`. `grpc-server.cpp` returns it with the load result (`fit_report.h`). Changes no decision. Rules below. |
@@ -2429,6 +2430,122 @@ an RTX 5090 and a slowdown of the cutoff alone on all six models tried on GB10.
 Why Thor only: GB10 gains nothing from the split and loses 1% to 3% with the
 cutoff. Discrete cards stay on the upstream code because LocalAI has not
 measured one.
+
+## Rules for 0026 (MMVQ launch geometry on Thor)
+
+Status: **Thor-measured, GB10 check pending.** Everything below was measured on
+NVIDIA Thor. GB10 has its own row in the mat-vec table at the pin (a doubled
+warp count for one column, and a weight prefetch that only runs on GB10), so the
+change must be measured there before it is called a win for GB10. It runs only on
+Thor until then.
+
+Scope: the single-column and few-column quantized mat-vec kernel (MMVQ), CUDA,
+types Q5_K, Q6_K and Q8_0. Thor uses the generic table at the pin (4 warps, one
+row per block for one column; 4 warps and 2 rows for 2 to 4 columns). The
+patch gives the kernel two template parameters (fixed warps and rows, 0 keeps the
+table) and launches it with a block of 1 or 2 warps and 4 rows for these shapes:
+
+| Shape | Types | Warps | Rows per block |
+|---|---|---|---|
+| `MUL_MAT_ID`, one token, row length up to 2048 | Q5_K, Q6_K, Q8_0 | 1 | 4 |
+| `MUL_MAT`, 1 to 3 columns, at least 2048 rows, row length up to 2048 | Q6_K, Q8_0 | 1 | 4 |
+| `MUL_MAT`, 1 to 3 columns, at least 2048 rows, row length up to 4096 | Q6_K, Q8_0 | 2 | 4 |
+
+Other shapes, 4 or more columns (MMQ takes over there) and the grouped
+`MUL_MAT_ID` kernels for 2 or more tokens (0016 and the upstream kernel) keep
+their geometry. The row of a matmul is added in another order (fewer warps add
+up the partial sums), so the last bit of a result can differ from upstream.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| K1 | `localai_nwarps` in `mmvq.cu` | Two template parameters of `mul_mat_vec_q` and its `__launch_bounds__`: fixed warps and rows (0 = the table). |
+| L1 | `localai_mmvq_geom_launch<type>` in `mul_mat_vec_q_switch_ncols_dst` | Launches the kernel with the fixed geometry and returns, or returns false and the upstream code runs. It sits after the 0016 and `moe` branches. |
+| H1 | `localai-mmvq-geom.cuh` | The switch (`localai_mmvq_geom_enabled`) and the shape rule (`localai_mmvq_geom_nwarps`). 0090 reports the switch. |
+| H2 | `localai-mmvq-geom-launch.cuh` | The launcher. It includes the kernel, so only `mmvq.cu` includes it. |
+
+Default: unset runs it on Jetson Thor only (compute capability 11.0 and a
+device of type IGPU, as 0024 and 0025), `0` runs the upstream geometry, `1` runs
+it on every NVIDIA GPU. The report of 0090 says `on` or `off` per device.
+
+Upstream invariants: `mul_mat_vec_q` takes `nwarps` and `rows_per_cuda_block`
+from `calc_nwarps` and `calc_rows_per_block`, the shared array
+`tmp_shared[nwarps-1][ncols][rows][warp]` stays under 48 KiB for these shapes
+(at most 2 warps, 4 rows, 3 columns), and `ggml_cuda_kernel_launch` takes the
+kernel as a function pointer. Check all three after a bump, and check that
+upstream has not added a Thor row to the table.
+
+Measured on Thor with `test-backend-ops perf` (the weights fit the L2 cache, so
+this shows the latency of the kernel, not its bandwidth), microseconds per
+call, the table geometry against 1 warp and 4 rows (`2/4` is 2 warps, 4 rows),
+one run per cell, shapes of Qwen4-35B-A3B (hidden 2048, 256 experts, 8 used,
+expert rows 512 and 2048):
+
+| Case | Columns | Table | New |
+|---|---|---|---|
+| `MUL_MAT_ID` Q5_K, 512 rows, row length 2048 | 1 | 22.4 | 19.2 |
+| `MUL_MAT_ID` Q5_K, 2048 rows, row length 512 | 1 | 50.0 | 23.3 |
+| `MUL_MAT_ID` Q6_K, 512 rows, row length 2048 | 1 | 23.7 | 21.4 |
+| `MUL_MAT_ID` Q6_K, 2048 rows, row length 512 | 1 | 64.6 | 23.4 |
+| `MUL_MAT_ID` Q8_0, 512 rows, row length 2048 | 1 | 38.0 | 21.9 |
+| `MUL_MAT_ID` Q8_0, 2048 rows, row length 512 | 1 | 37.1 | 23.9 |
+| `MUL_MAT` Q6_K, 12288 rows, row length 2048 | 1 / 2 / 3 | 60.8 / 81.2 / 100.9 | 52.6 / 62.1 / 74.5 |
+| `MUL_MAT` Q6_K, 8192 rows, row length 2048 | 1 / 2 / 3 | 40.2 / 55.1 / 68.1 | 36.1 / 43.0 / 51.4 |
+| `MUL_MAT` Q6_K, 2048 rows, row length 4096 (`2/4`) | 1 / 2 / 3 | 25.5 / 25.8 / 31.2 | 19.8 / 23.7 / 27.4 |
+| `MUL_MAT` Q8_0, 8192 rows, row length 256 | 1 / 2 / 3 | 16.5 / 26.5 / 29.8 | 9.1 / 11.6 / 13.8 |
+| `MUL_MAT` Q8_0, 2048 rows, row length 512 | 1 / 2 / 3 | 6.5 / 9.6 / 10.5 | 5.7 / 6.6 / 7.3 |
+| `MUL_MAT` Q8_0, 2048 rows, row length 4096 (`2/4`) | 1 / 2 / 3 | 25.4 / 25.6 / 30.4 | 22.2 / 22.0 / 24.8 |
+
+Where the geometry is not used, the sweep of 1, 2, 4 and 8 warps with 1, 2 and 4
+rows per block found no gain, or a loss: Q8_0 with 260 rows and row length 8192
+(1 warp is 2 to 4 times slower), Q6_K with 512 or 64 rows (up to 20% slower),
+and every setting with 8 warps (2 to 4 times slower). 4 warps with 4 rows
+matches the table. From 4 columns the kernel is not used on Thor (MMQ), and every
+setting gives the same time. The grouped expert kernel for 2 or more tokens is
+not reached by the sweep.
+
+Measured end to end on Thor, `iBalanced-v2` Qwen4-35B-A3B (Q5_K and Q6_K
+experts, Q6_K and Q8_0 dense), `llama-bench -ngl 99 -fa 1 -ub 2048 -n 128 -p 2,3,4
+-r 3`, 3 alternated rounds, medians, tokens per second (switch off against unset):
+
+| Cell | Off | On | Change | Range of both |
+|---|---|---|---|---|
+| tg128 | 54.64 | 58.41 | +6.9% | 54.6 to 55.0, 58.3 to 58.5 |
+| pp2 | 71.18 | 77.64 | +9.1% | 71.1 to 72.2, 77.6 to 77.7 |
+| pp3 | 93.32 | 100.13 | +7.3% | 93.0 to 93.6, 99.7 to 100.5 |
+| pp4 | 110.87 | 111.01 | +0.1% | 110.4 to 111.3, 110.7 to 111.3 |
+
+Parts (a build with a runtime override instead of the final patch): the
+expert part alone gave +2.3% (tg128) and the dense part alone +2.2% (tg128), +6.7%
+(pp2), +9.9% (pp3).
+
+`llama-server -np 1 -c 16384 -fa on`, temperature 0, 256 tokens, 3 prompts (code,
+prose, question), 3 alternated rounds each, tokens per second:
+
+| Mode | Prompt | Off | On | Change |
+|---|---|---|---|---|
+| plain | code | 52.09 | 56.28 | +8.0% |
+| plain | prose | 52.16 | 55.78 | +6.9% |
+| plain | question | 52.33 | 55.13 | +5.4% |
+| MTP, 3 drafts | code | 75.32 | 76.12 | +1.1% |
+| MTP, 3 drafts | prose | 57.46 | 57.44 | 0.0% |
+| MTP, 3 drafts | question | 79.72 | 80.77 | +1.3% |
+
+The MTP gain is small because most of a verify window is the expert matmul for 2
+to 4 tokens, which this patch does not change. Acceptance is identical with the
+switch on and off (1398 of 2319 drafts).
+
+Exactness: `test-backend-ops test -o MUL_MAT,MUL_MAT_ID` passes 4401 of 4401 cases
+with the switch on and off. Greedy output is identical with and without the
+switch in the 3 MTP runs, and **differs in the 3 plain-decode runs** (after 9,
+283 and 566 characters, at a token where two choices were close): the sum of a
+row is added in another order. Each setting repeats itself exactly across
+rounds. No perplexity run was made. The owner decides whether a change in the
+last bit of a kernel result is acceptable before this is carried by default.
+
+Not measured: GB10 (the target), a discrete NVIDIA card, other models. A GB10
+check needs `LLAMA_LOCALAI_MMVQ_GEOM=1` against `0` with the same cells, on GB10
+where the table already has its own row; if it is flat or worse, keep the
+default as it is (Thor only).
 
 ## Rules for 0040 (HIP Q6_K on MMQ on RDNA3.5)
 
