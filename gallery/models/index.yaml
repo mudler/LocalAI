@@ -8712,7 +8712,7 @@
     files:
       - filename: ds4flash.gguf
         uri: https://huggingface.co/unsloth/DeepSeek-V4-Flash-Vision-Exp-GGUF
-        sha256: fc322b629778d90c0217feba7deed0b95f4ad31c00f4e0df3047f17d7622942d
+        sha256: 64e45ddaebfabfabe9b224e018f82b28c9966b44fcaf361aa37dc87db8073195
     overrides:
       backend: ds4
       function:
@@ -16541,8 +16541,8 @@
     url: github:mudler/LocalAI/gallery/virtual.yaml@master
     files:
       - filename: llama-cpp/models/qwen3.8-27b/Qwen3.8-27B-NVFP4-MTP-MEDIUM.gguf
-        sha256: f0b4c538c75037f026bde3b650f0ca639d382c128a4572769dce1183db86253a
         uri: huggingface://esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF/Qwen3.8-27B-NVFP4-MTP-MEDIUM.gguf
+        sha256: abbe38d2ca86959510b3f74c2658da47da0b55a7c7ef15bc0877e2d0c0bd578e
       - filename: llama-cpp/mmproj/qwen3.8-27b/mmproj-Qwen3.8-27B-BF16.gguf
         sha256: 83ee4f4f205fa514161778c41df1ea14144faa0f713510893b63c2395f5c2d53
         uri: huggingface://esatapedico/Qwen3.8-27B-NVFP4-MTP-GGUF/mmproj-BF16.gguf
