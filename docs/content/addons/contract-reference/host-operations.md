@@ -1427,18 +1427,24 @@ the name `token` in the arguments of any call.
 of the instance: the whole list that the P2P page shows, also the relays an
 administrator added by hand. LocalAI keeps no list per add-on. The host audit
 records the number of relays replaced and the new number, and no address.
+Every relay of the list must be at a host the deployment named for this add-on,
+by the same rule as the tokens below: an add-on that could point the list at a
+relay of its own would see which devices connect and the pass codes of the
+invites. A list with a relay at any other host, or at an address that has no
+host, is refused with `not allowed`, recorded in the audit and changes nothing.
 Tokens of relays that left the list, or that now have another host, are removed
 with the call. Each `addr` is a multiaddr that ends in
 `/p2p/<relay peer ID>`, and each relay is known by that peer ID, so a peer ID
 may appear once. An empty list gives back the default relay. A list set this
-way is explicit configuration: the default relay is not used next to it. The
+way is explicit configuration: the default relay is not used next to it. An
+empty list needs no host. The
 host restarts its P2P layer once when the list changed, and not when it did not.
 A list given with `--p2p-relay` or `LOCALAI_P2P_RELAYS` when the server started
 takes precedence: the call is refused with `conflict` and changes nothing.
 
 **Tokens.** `p2p.relays.credential.set` accepts a token only for a relay of the
-list whose host the deployment named for this add-on. The rule is the one of
-`credentials.set`: the hosts of `credentialHosts` in the preinstall entry when the
+list whose host the deployment named for this add-on. The rule, for both
+operations, is the one of `credentials.set`: the hosts of `credentialHosts` in the preinstall entry when the
 policy file grants the operation, or those that an administrator approved in
 the install or upgrade review (see [Registry credentials](#registry-credentials)).
 The host of a relay is the DNS name or the IP address of its address, without

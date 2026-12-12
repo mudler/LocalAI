@@ -19,10 +19,12 @@ const (
 	OpP2PStatus = "p2p.status"
 )
 
-// CredentialSetOps are the operations that store a secret for a host the
-// deployment named for the add-on (capabilities.credentialHosts, or the
-// preinstall entry). Holding any of them makes those hosts count.
-var CredentialSetOps = []string{CredentialSetOp, OpP2PRelayCredentialSet}
+// CredentialSetOps are the operations bound to the hosts the deployment named
+// for the add-on (capabilities.credentialHosts, or the preinstall entry), or a
+// person approved: those that store a secret for a host, and the relay list,
+// whose relays must be at such a host. Holding any of them makes those hosts
+// count.
+var CredentialSetOps = []string{CredentialSetOp, OpP2PRelayCredentialSet, OpP2PRelaysSet}
 
 // IsCredentialSetOp reports whether op is one of CredentialSetOps.
 func IsCredentialSetOp(op string) bool { return slices.Contains(CredentialSetOps, op) }

@@ -19,4 +19,12 @@ var _ = Describe("the relay operations", func() {
 		m.Capabilities.HostOperations = &HostOperations{Optional: []string{OpP2PStatus}}
 		Expect(m.validateCredentialHosts()).To(HaveOccurred())
 	})
+
+	It("bind the relay list to the credential hosts too", func() {
+		Expect(IsCredentialSetOp(OpP2PRelaysSet)).To(BeTrue())
+		m := Manifest{FeatureLevel: 17}
+		m.Capabilities.CredentialHosts = []string{"relay.example.test"}
+		m.Capabilities.HostOperations = &HostOperations{Required: []string{OpP2PRelaysSet}}
+		Expect(m.validateCredentialHosts()).To(Succeed())
+	})
 })

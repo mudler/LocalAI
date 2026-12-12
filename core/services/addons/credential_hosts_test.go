@@ -99,6 +99,18 @@ var _ = Describe("registry hosts of a release", func() {
 		Expect(m.approvedCredentialHosts(cmd, r, []string{contract.OpP2PRelayCredentialSet})).To(Equal([]string{covered, added}))
 	})
 
+	It("holds a release of an add-on that holds only the relay list operation, and names it", func() {
+		m := manager(hostops.CredentialScope{Key: "k", Hosts: []string{covered}}, contract.OpP2PRelaysSet)
+		_, _, err := m.approvedGrant(ctx, upgrade, release(covered, added))
+		var refusal *HostRequirementsRefusal
+		Expect(errors.As(err, &refusal)).To(BeTrue(), "got %v", err)
+		Expect(refusal.CredentialHosts).To(Equal([]string{added}))
+		Expect(refusal.CredentialOp).To(Equal(contract.OpP2PRelaysSet))
+		r := release(covered, added)
+		cmd := LifecycleCommand{Action: "install", AddonID: id, Approval: &HostApproval{Digest: r.Digest}}
+		Expect(m.approvedCredentialHosts(cmd, r, []string{contract.OpP2PRelaysSet})).To(Equal([]string{covered, added}))
+	})
+
 	It("leaves the hosts of a deployment entry to the deployment", func() {
 		m := manager(hostops.CredentialScope{Key: "k", Hosts: []string{covered}, Deployment: true})
 		_, _, err := m.approvedGrant(ctx, upgrade, release(covered, added))

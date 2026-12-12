@@ -4,15 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/addons/hostgrants"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
-	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
-	ma "github.com/multiformats/go-multiaddr"
 )
 
 // p2pCredentialSource gives the relay manager the enrolment token an add-on
@@ -97,7 +94,7 @@ func (h addonP2PHost) dropStaleTokens() {
 	}
 	hosts := map[string]string{}
 	for _, r := range h.a.p2pRelays() {
-		if host, ok := relayAddrHost(r.Addr); ok {
+		if host, ok := hostops.RelayAddrHost(r.Addr); ok {
 			hosts[r.ID] = host
 		}
 	}
@@ -124,33 +121,8 @@ func relayHostIn(relays []config.P2PRelay, relayID string) (string, bool) {
 		if r.ID != relayID {
 			continue
 		}
-		host, ok := relayAddrHost(r.Addr)
+		host, ok := hostops.RelayAddrHost(r.Addr)
 		return host, ok
-	}
-	return "", false
-}
-
-// relayAddrHost is the host of the first component of a relay address. An
-// address with a second host component, a circuit, or a dnsaddr (resolved
-// later to hosts nobody named) has no host here: the dial host must be the one
-// that a deployment granted.
-func relayAddrHost(addr string) (string, bool) {
-	m, err := ma.NewMultiaddr(addr)
-	if err != nil || len(m) == 0 {
-		return "", false
-	}
-	hostCodes := []int{ma.P_DNS, ma.P_DNS4, ma.P_DNS6, ma.P_DNSADDR, ma.P_IP4, ma.P_IP6, ma.P_IP6ZONE}
-	for _, c := range m[1:] {
-		if c.Protocol().Code == ma.P_CIRCUIT || slices.Contains(hostCodes, c.Protocol().Code) {
-			return "", false
-		}
-	}
-	first := m[0]
-	switch first.Protocol().Code {
-	case ma.P_DNS, ma.P_DNS4, ma.P_DNS6, ma.P_IP4:
-		return contract.NormalizeCredentialHost(first.Value())
-	case ma.P_IP6:
-		return contract.NormalizeCredentialHost("[" + first.Value() + "]")
 	}
 	return "", false
 }

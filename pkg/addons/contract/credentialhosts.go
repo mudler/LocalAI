@@ -101,7 +101,7 @@ func (m Manifest) validateCredentialHosts() error {
 	if ops == nil || !slices.ContainsFunc(CredentialSetOps, func(op string) bool {
 		return slices.Contains(ops.Required, op) || slices.Contains(ops.Optional, op)
 	}) {
-		return fmt.Errorf("credential hosts need the %s or %s host operation", CredentialSetOp, OpP2PRelayCredentialSet)
+		return fmt.Errorf("credential hosts need one of the host operations %s", strings.Join(CredentialSetOps, ", "))
 	}
 	for i, h := range hosts {
 		// The value is not echoed: a pasted URL may hold a password.

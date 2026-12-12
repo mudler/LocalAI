@@ -72,33 +72,6 @@ func (s *storeRelays) Remove(_ context.Context, id string) error {
 	return s.rt.saveManagedRelays(next)
 }
 
-var _ = DescribeTable("the host of a relay address",
-	func(addr, want string) {
-		got, ok := relayAddrHost(addr)
-		if want == "" {
-			Expect(ok).To(BeFalse(), "got %q", got)
-			return
-		}
-		Expect(ok).To(BeTrue())
-		Expect(got).To(Equal(want))
-	},
-	Entry("a dns4 name", "/dns4/relay.example.test/tcp/4001", "relay.example.test"),
-	Entry("a dns name", "/dns/relay.example.test/tcp/4001/p2p/12D3KooWAxp4cWo1adPxAptWJtXWHY4XvGfHA6VUwRirfwFdzWSp", "relay.example.test"),
-	Entry("an ip4 address", "/ip4/127.0.0.1/udp/4001/quic-v1", "127.0.0.1"),
-	Entry("an ip6 address", "/ip6/::1/tcp/4001", "[::1]"),
-	Entry("upper case is the same host", "/dns4/Relay.Example.Test/tcp/4001", "relay.example.test"),
-	Entry("punycode in ASCII form", "/dns4/xn--bcher-kva.example.test/tcp/4001", "xn--bcher-kva.example.test"),
-	Entry("a dns name before an ip", "/dns4/a.example.test/ip4/1.2.3.4/tcp/4001", ""),
-	Entry("an ip before a dns name", "/ip4/1.2.3.4/dns4/a.example.test/tcp/4001", ""),
-	Entry("two names", "/dns4/a.example.test/dns6/b.example.test/tcp/4001", ""),
-	Entry("a circuit address", "/ip4/1.2.3.4/tcp/4001/p2p/12D3KooWAxp4cWo1adPxAptWJtXWHY4XvGfHA6VUwRirfwFdzWSp/p2p-circuit", ""),
-	Entry("a circuit address with no host before it", "/p2p-circuit/dns4/a.example.test/tcp/4001", ""),
-	Entry("a trailing dot", "/dns4/relay.example.test./tcp/4001", ""),
-	Entry("dnsaddr", "/dnsaddr/relay.example.test", ""),
-	Entry("no host at all", "/tcp/4001", ""),
-	Entry("not an address", "relay.example.test", ""),
-)
-
 var _ = Describe("relay operations of an add-on", func() {
 	const (
 		id      = "fixture-distro"
@@ -106,7 +79,11 @@ var _ = Describe("relay operations of an add-on", func() {
 		relayID = "12D3KooWDpJ7As7BWAwRMfu1VU2WCqNjvq387JEYKDBj4kx6nXTN"
 		otherID = "12D3KooWAxp4cWo1adPxAptWJtXWHY4XvGfHA6VUwRirfwFdzWSp"
 		relayAt = "/dns4/relay.example.test/tcp/4001/p2p/" + relayID
-		otherAt = "/dns4/elsewhere.example.test/tcp/4001/p2p/" + otherID
+		otherAt = "/dns4/relay2.example.test/tcp/4001/p2p/" + otherID
+		// strayID is a relay at a host nobody granted the add-on. Only the
+		// operator can list it, as p2p.relays.set refuses it.
+		strayID = "12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"
+		strayAt = "/dns4/elsewhere.example.test/tcp/4001/p2p/" + strayID
 	)
 	var (
 		a        *Application
@@ -153,7 +130,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		a.openAddonHostGrants(root)
 		DeferCleanup(func() { _ = a.addonGrants.store.Close() })
 		l := entry.Library
-		owner = &fakeCredentialOwner{pkg: hostops.Package{Library: packages.LibraryIdentity(l.ID, l.URL, l.Channel, l.Issuer, l.Identity), Key: "signer:a", CredentialHosts: "relay.example.test"}}
+		owner = &fakeCredentialOwner{pkg: hostops.Package{Library: packages.LibraryIdentity(l.ID, l.URL, l.Channel, l.Issuer, l.Identity), Key: "signer:a", CredentialHosts: "relay.example.test relay2.example.test"}}
 		a.openAddonCredentials(owner, nil)
 		Expect(a.addonCredentials).NotTo(BeNil())
 
@@ -247,7 +224,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("refuses a list with a bad or repeated address", func() {
-			status, _ := serve("p2p.relays.set", `{"relays":[{"addr":"/ip4/192.0.2.1/tcp/4001"}]}`)
+			status, _ := serve("p2p.relays.set", `{"relays":[{"addr":"/dns4/relay.example.test/tcp/4001"}]}`)
 			Expect(status).To(Equal(http.StatusBadRequest))
 			status, _ = serve("p2p.relays.set", `{"relays":[{"addr":"`+relayAt+`"},{"addr":"`+relayAt+`"}]}`)
 			Expect(status).To(Equal(http.StatusBadRequest))
@@ -293,14 +270,30 @@ var _ = Describe("relay operations of an add-on", func() {
 
 		It("refuses a token for a relay whose host the add-on was not granted", func() {
 			setRelays(setList)
-			status, body := setToken(otherID)
+			// A relay the server does not list is no relay at all.
+			status, _ := setToken(strayID)
+			Expect(status).To(Equal(http.StatusNotFound))
+			// The operator lists a relay at a host the add-on was not granted.
+			a.applicationConfig.P2P.Relays = append(a.p2pRelays(), config.P2PRelay{ID: strayID, Addr: strayAt})
+			status, body := setToken(strayID)
 			Expect(status).To(Equal(http.StatusForbidden), body)
-			_, ok := source().RelayCredential(context.Background(), otherID)
+			_, ok := source().RelayCredential(context.Background(), strayID)
 			Expect(ok).To(BeFalse())
 			Expect(logs.String()).NotTo(ContainSubstring(token))
-			// A relay the server does not list is no relay at all.
-			status, _ = setToken("12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm")
-			Expect(status).To(Equal(http.StatusNotFound))
+		})
+
+		It("refuses a relay list at a host the add-on was not granted, audits it and keeps the list", func() {
+			setRelays(setList)
+			before := a.p2pRelays()
+			status, body := serve("p2p.relays.set", `{"relays":[{"addr":"`+relayAt+`"},{"addr":"`+strayAt+`"}]}`)
+			Expect(status).To(Equal(http.StatusForbidden), body)
+			Expect(body).NotTo(ContainSubstring("elsewhere"))
+			Expect(a.p2pRelays()).To(Equal(before))
+			Consistently(restarts.Load, "300ms").Should(Equal(int32(1)))
+			Expect(auditLog()).To(ContainSubstring("refused"))
+			// An empty list needs no host: the server goes back to the default.
+			setRelays(`{"relays":[]}`)
+			Expect(a.p2pRelays()).To(BeEmpty())
 		})
 
 		It("returns the relay to the no-credential behaviour when the token is deleted", func() {
@@ -368,7 +361,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		It("drops a token and sends nothing when the relay moves to another host", func() {
 			setRelays(setList)
 			succeed("p2p.relays.credential.set", tokenArgs(relayID))
-			moved := `{"relays":[{"addr":"/dns4/other.example.test/tcp/4001/p2p/` + relayID + `"}]}`
+			moved := `{"relays":[{"addr":"/dns4/relay2.example.test/tcp/4001/p2p/` + relayID + `"}]}`
 			succeed("p2p.relays.set", moved)
 			_, ok := source().RelayCredential(context.Background(), relayID)
 			Expect(ok).To(BeFalse())

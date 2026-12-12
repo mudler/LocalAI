@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"unicode"
 
+	ma "github.com/multiformats/go-multiaddr"
+
 	"github.com/mudler/LocalAI/core/services/addons/managedcreds"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -121,7 +123,20 @@ func (o p2pOps) setRelays(ctx context.Context, call Call) (json.RawMessage, erro
 		return nil, errNotCommitted
 	}
 	target := "replace " + strconv.Itoa(o.host.RelayCount()) + " relays with " + strconv.Itoa(len(entries))
-	if err := change(o.audit, OpP2PRelaysSet, call, target, func() error { return o.host.SetRelays(ctx, entries) }); err != nil {
+	if err := change(o.audit, OpP2PRelaysSet, call, target, func() error {
+		// The rule of credentials.set: every relay is at a host the deployment
+		// named for the add-on, or a person approved. A relay the add-on runs
+		// elsewhere would see the devices of the server and the pass codes of
+		// its invites. An empty list goes back to the default relay and needs
+		// no host.
+		for _, e := range entries {
+			h, ok := RelayAddrHost(e.Addr)
+			if !ok || call.Credential.Key == "" || !slices.Contains(call.Credential.Hosts, h) {
+				return errNotAllowed
+			}
+		}
+		return o.host.SetRelays(ctx, entries)
+	}); err != nil {
 		return nil, err
 	}
 	return json.Marshal(map[string]int{"relays": len(entries)})
@@ -247,4 +262,29 @@ func (o p2pOps) status(ctx context.Context, call Call) (json.RawMessage, error) 
 		relays = append(relays, v)
 	}
 	return json.Marshal(map[string]any{"peerId": info.PeerID, "relays": relays})
+}
+
+// RelayAddrHost is the host of the first component of a relay address, in the
+// spelling of a credential host. An address with a second host component, a
+// circuit, or a dnsaddr (resolved later to hosts nobody named) has no host
+// here: the dial host must be the one that a deployment granted.
+func RelayAddrHost(addr string) (string, bool) {
+	m, err := ma.NewMultiaddr(addr)
+	if err != nil || len(m) == 0 {
+		return "", false
+	}
+	hostCodes := []int{ma.P_DNS, ma.P_DNS4, ma.P_DNS6, ma.P_DNSADDR, ma.P_IP4, ma.P_IP6, ma.P_IP6ZONE}
+	for _, c := range m[1:] {
+		if c.Protocol().Code == ma.P_CIRCUIT || slices.Contains(hostCodes, c.Protocol().Code) {
+			return "", false
+		}
+	}
+	first := m[0]
+	switch first.Protocol().Code {
+	case ma.P_DNS, ma.P_DNS4, ma.P_DNS6, ma.P_IP4:
+		return contract.NormalizeCredentialHost(first.Value())
+	case ma.P_IP6:
+		return contract.NormalizeCredentialHost("[" + first.Value() + "]")
+	}
+	return "", false
 }

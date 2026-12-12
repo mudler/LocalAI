@@ -3,6 +3,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Callout, Switch } from '../ui'
 
+// The operations bound to the credential hosts (contract.CredentialSetOps):
+// the server takes the hosts with any of them, and only then.
+const HOST_BOUND_OPS = ['credentials.set', 'p2p.relays.credential.set', 'p2p.relays.set']
+
 export default function ManualFileReview({ review, act, dismiss, busy }) {
   const { t } = useTranslation('addons')
   const [ops, setOps] = useState([])
@@ -28,6 +32,6 @@ export default function ManualFileReview({ review, act, dismiss, busy }) {
     </>}
     <Button disabled={busy} onClick={() => act('cancel')}>{t('manual.cancel')}</Button>
     {state === 'review' ? <Button disabled={busy} onClick={() => act('allow')}>{t('manual.allow')}</Button> :
-      <Button disabled={busy || !consent || !required.every(op => ops.includes(op))} onClick={() => act('commit', { digest: review.digest, operations: ops, credentialHosts: ops.includes('credentials.set') ? credentialHosts : [], confirmInstall: true })}>{t('manual.install')}</Button>}
+      <Button disabled={busy || !consent || !required.every(op => ops.includes(op))} onClick={() => act('commit', { digest: review.digest, operations: ops, credentialHosts: ops.some(op => HOST_BOUND_OPS.includes(op)) ? credentialHosts : [], confirmInstall: true })}>{t('manual.install')}</Button>}
   </Callout>
 }

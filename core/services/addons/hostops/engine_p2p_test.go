@@ -125,14 +125,14 @@ var _ = Describe("Relay operations", func() {
 	)
 
 	Describe("p2p.relays.set", func() {
-		const two = `{"relays":[{"addr":"/dns4/relay.example.test/tcp/4001/p2p/` + relayID + `","label":"main"},{"addr":"/ip4/127.0.0.1/tcp/4002/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"}]}`
+		const two = `{"relays":[{"addr":"/dns4/relay.example.test/tcp/4001/p2p/` + relayID + `","label":"main"},{"addr":"/dns4/Relay.Example.Test/udp/4002/quic-v1/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"}]}`
 		It("replaces the list and records it first", func() {
 			status, body := call(OpP2PRelaysSet, two)
 			Expect(status).To(Equal(http.StatusOK), body)
 			Expect(host.set).To(HaveLen(1))
 			Expect(host.set[0]).To(Equal([]P2PRelayEntry{
 				{Addr: "/dns4/relay.example.test/tcp/4001/p2p/" + relayID, Label: "main"},
-				{Addr: "/ip4/127.0.0.1/tcp/4002/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"},
+				{Addr: "/dns4/Relay.Example.Test/udp/4002/quic-v1/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"},
 			}))
 			Expect(audited).To(Equal([]string{
 				"p2p.relays.set " + addon + " [replace 3 relays with 2] requested",
@@ -158,6 +158,37 @@ var _ = Describe("Relay operations", func() {
 			Entry("an empty address", `{"relays":[{"addr":""}]}`),
 			Entry("too many relays", `{"relays":[`+strings.TrimSuffix(strings.Repeat(`{"addr":"/ip4/127.0.0.1/tcp/1/p2p/x"},`, 40), ",")+`]}`),
 		)
+		// The rule of credentials.set: a relay the add-on sets is at a host
+		// the deployment named for it, or a person approved. Otherwise an
+		// add-on with this operation alone could send the server, its devices
+		// and its invites to a relay it runs.
+		DescribeTable("refuses a relay at a host the add-on was not granted, records it and changes nothing",
+			func(addr string) {
+				status, body := call(OpP2PRelaysSet, `{"relays":[{"addr":"/dns4/relay.example.test/tcp/4001/p2p/`+relayID+`"},{"addr":"`+addr+`"}]}`)
+				Expect(status).To(Equal(http.StatusForbidden), body)
+				Expect(body).To(ContainSubstring("not allowed"))
+				Expect(body).NotTo(ContainSubstring("192.0.2"))
+				Expect(host.set).To(BeEmpty())
+				Expect(audited).To(Equal([]string{
+					"p2p.relays.set " + addon + " [replace 3 relays with 2] requested",
+					"p2p.relays.set " + addon + " [replace 3 relays with 2] refused",
+				}))
+			},
+			Entry("another name", "/dns4/other.example.test/tcp/4001/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"),
+			Entry("an address", "/ip4/192.0.2.1/tcp/4001/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"),
+			Entry("a dnsaddr, resolved to hosts nobody named", "/dnsaddr/relay.example.test/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"),
+			Entry("a circuit", "/dns4/relay.example.test/tcp/4001/p2p/"+relayID+"/p2p-circuit/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"),
+		)
+		It("refuses every relay to a package with no identity and still lets it clear the list", func() {
+			auth.scope.Key = ""
+			f.h = f.b.HandlerForRuntime(addon, "secret", auth, 1, "")
+			status, _ := call(OpP2PRelaysSet, two)
+			Expect(status).To(Equal(http.StatusForbidden))
+			Expect(host.set).To(BeEmpty())
+			status, _ = call(OpP2PRelaysSet, `{"relays":[]}`)
+			Expect(status).To(Equal(http.StatusOK))
+			Expect(host.set).To(Equal([][]P2PRelayEntry{{}}))
+		})
 		It("tells the add-on when the operator fixed the list", func() {
 			host.setErr = Refuse("the relays were set when the server started; they take precedence")
 			status, body := call(OpP2PRelaysSet, two)
@@ -316,3 +347,30 @@ var _ = Describe("Relay operations", func() {
 		})
 	})
 })
+
+var _ = DescribeTable("the host of a relay address",
+	func(addr, want string) {
+		got, ok := RelayAddrHost(addr)
+		if want == "" {
+			Expect(ok).To(BeFalse(), "got %q", got)
+			return
+		}
+		Expect(ok).To(BeTrue())
+		Expect(got).To(Equal(want))
+	},
+	Entry("a dns4 name", "/dns4/relay.example.test/tcp/4001", "relay.example.test"),
+	Entry("a dns name", "/dns/relay.example.test/tcp/4001/p2p/12D3KooWAxp4cWo1adPxAptWJtXWHY4XvGfHA6VUwRirfwFdzWSp", "relay.example.test"),
+	Entry("an ip4 address", "/ip4/127.0.0.1/udp/4001/quic-v1", "127.0.0.1"),
+	Entry("an ip6 address", "/ip6/::1/tcp/4001", "[::1]"),
+	Entry("upper case is the same host", "/dns4/Relay.Example.Test/tcp/4001", "relay.example.test"),
+	Entry("punycode in ASCII form", "/dns4/xn--bcher-kva.example.test/tcp/4001", "xn--bcher-kva.example.test"),
+	Entry("a dns name before an ip", "/dns4/a.example.test/ip4/192.0.2.1/tcp/4001", ""),
+	Entry("an ip before a dns name", "/ip4/192.0.2.1/dns4/a.example.test/tcp/4001", ""),
+	Entry("two names", "/dns4/a.example.test/dns6/b.example.test/tcp/4001", ""),
+	Entry("a circuit address", "/ip4/192.0.2.1/tcp/4001/p2p/12D3KooWAxp4cWo1adPxAptWJtXWHY4XvGfHA6VUwRirfwFdzWSp/p2p-circuit", ""),
+	Entry("a circuit address with no host before it", "/p2p-circuit/dns4/a.example.test/tcp/4001", ""),
+	Entry("a trailing dot", "/dns4/relay.example.test./tcp/4001", ""),
+	Entry("dnsaddr", "/dnsaddr/relay.example.test", ""),
+	Entry("no host at all", "/tcp/4001", ""),
+	Entry("not an address", "relay.example.test", ""),
+)
