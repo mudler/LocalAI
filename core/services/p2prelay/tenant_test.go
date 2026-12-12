@@ -114,9 +114,12 @@ var _ = Describe("tenant gate", func() {
 
 	It("drops an expired tenant at load", func() {
 		p, m := newID(), newID()
-		Expect(g.enrol(p, claims("acme", now.Add(50*time.Millisecond)), now)).To(Succeed())
+		Expect(g.enrol(p, claims("acme", time.Now().Add(time.Hour)), now)).To(Succeed())
 		add(p, 1, m)
-		time.Sleep(100 * time.Millisecond)
+		// Write the state as it would be after the token ended.
+		past := time.Now().Add(-time.Minute)
+		g.st.Admins[p.String()].Expires = &past
+		Expect(g.save()).To(Succeed())
 		g2, err := newGate(&cfg)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(g2.isAdmin(p)).To(BeFalse())
@@ -135,6 +138,49 @@ var _ = Describe("tenant gate", func() {
 		Expect(g.admitted(m)).To(BeFalse())
 		_, _, ok := g.tenantOf(p)
 		Expect(ok).To(BeFalse())
+	})
+
+	It("treats an expired admin as gone before the sweep runs", func() {
+		p, m, q := newID(), newID(), newID()
+		Expect(g.enrol(p, claims("acme", now.Add(time.Hour)), now)).To(Succeed())
+		add(p, 1, m)
+		resp, _ := g.apply(p, relayproto.Request{Op: relayproto.OpPass,
+			Pass: &relayproto.Pass{Code: "code-0123456789", TTLSeconds: 86400}}, now)
+		Expect(resp.OK).To(BeTrue())
+		later := now.Add(2 * time.Hour)
+		g.mu.RLock()
+		Expect(g.vouchers(m, later)).To(BeEmpty())
+		Expect(g.vouchers(p, later)).To(BeEmpty())
+		Expect(g.passesPendingLocked(later)).To(BeFalse())
+		g.mu.RUnlock()
+		_, _, ok := g.usePass(q, "code-0123456789", later)
+		Expect(ok).To(BeFalse())
+		Expect(g.st.Admins[p.String()].Peers).ToNot(HaveKey(q.String()))
+		r, _ := g.apply(p, relayproto.Request{Op: relayproto.OpList}, later)
+		Expect(r.Err).To(Equal("not an admin"))
+	})
+
+	It("refuses a circuit of an expired tenant before the sweep", func() {
+		p, m1, m2 := newID(), newID(), newID()
+		Expect(g.enrol(p, claims("acme", time.Now().Add(time.Hour)), now)).To(Succeed())
+		add(p, 1, m1, m2)
+		Expect(g.AllowConnect(m1, nil, m2)).To(BeTrue())
+		past := time.Now().Add(-time.Second)
+		g.mu.Lock()
+		g.tenants[p] = tenantInfo{Tenant: "acme", Expires: past}
+		g.mu.Unlock()
+		Expect(g.AllowConnect(m1, nil, m2)).To(BeFalse())
+		Expect(g.admitted(m1)).To(BeFalse())
+		Expect(g.AllowReserve(m1, nil)).To(BeFalse())
+	})
+
+	It("skips an enrolled admin of a denied tenant at load", func() {
+		p := newID()
+		Expect(g.enrol(p, claims("acme", now.Add(time.Hour)), now)).To(Succeed())
+		cfg.DenyTenants = func() map[string]bool { return map[string]bool{"acme": true} }
+		g2, err := newGate(&cfg)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(g2.isAdmin(p)).To(BeFalse())
 	})
 
 	It("sweeps the admins of a denied tenant", func() {

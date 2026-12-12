@@ -110,7 +110,7 @@ func newGate(cfg *Config) (*gate, error) {
 	now := time.Now()
 	for k, set := range g.st.Admins {
 		p, err := peer.Decode(k)
-		if err != nil || g.admins[p] || set.Expires == nil || !token || !now.Before(*set.Expires) || set.Tenant == "" {
+		if err != nil || g.admins[p] || set.Expires == nil || !token || g.denied(set.Tenant) || !now.Before(*set.Expires) || set.Tenant == "" {
 			continue
 		}
 		g.admins[p] = true
@@ -215,7 +215,7 @@ func (g *gate) canSetLimits(p peer.ID) bool {
 	if g.token || len(g.operators) > 0 {
 		return g.operators[p]
 	}
-	return g.admins[p]
+	return g.adminLocked(p, time.Now())
 }
 
 // vouchers returns the admins that vouch for p at now, p itself if it is an
@@ -226,6 +226,10 @@ func (g *gate) vouchers(p peer.ID, now time.Time) []peer.ID {
 		out = append(out, p)
 	}
 	for a, until := range g.members[p] {
+		// An expired admin no longer vouches, before the sweep removes it.
+		if !g.adminLocked(a, now) {
+			continue
+		}
 		if until.IsZero() || now.Before(until) {
 			out = append(out, a)
 		}
@@ -243,6 +247,9 @@ func (g *gate) admitted(p peer.ID) bool {
 // passesPendingLocked reports whether some pass can still be used.
 func (g *gate) passesPendingLocked(now time.Time) bool {
 	for _, set := range g.st.Admins {
+		if set.Expires != nil && !now.Before(*set.Expires) {
+			continue
+		}
 		for _, ps := range set.Passes {
 			if ps.UsedBy == "" && now.Before(ps.Expires) {
 				return true
@@ -420,7 +427,7 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 		set.Peers, set.Seq = next, req.Seq
 		changed = true
 		for _, id := range removed {
-			if !g.admins[id] {
+			if !g.adminLocked(id, now) {
 				drop = append(drop, id)
 			}
 		}
@@ -439,7 +446,7 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 			delete(set.Passes, h)
 			if m, ok := set.Peers[ps.UsedBy]; ok && m.pending() {
 				delete(set.Peers, ps.UsedBy)
-				if id, err := peer.Decode(ps.UsedBy); err == nil && !g.admins[id] {
+				if id, err := peer.Decode(ps.UsedBy); err == nil && !g.adminLocked(id, now) {
 					drop = append(drop, id)
 				}
 			}
@@ -533,7 +540,7 @@ func (g *gate) usePass(p peer.ID, code string, now time.Time) (peer.ID, time.Dur
 	defer g.mu.Unlock()
 	h := passHash(code)
 	a, ok := g.passes[h]
-	if !ok || !g.admins[a] {
+	if !ok || !g.adminLocked(a, now) {
 		return "", 0, false
 	}
 	set := g.st.Admins[a.String()]
