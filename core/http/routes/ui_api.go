@@ -954,6 +954,11 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			// with nil reports "no loaded replicas" vs. nil reports "not in
 			// cluster mode" — the frontend treats both as "no distribution info".
 			LoadedOn []loadedOn `json:"loaded_on,omitempty"`
+			// Loaded is true when the model is resident now, in this process
+			// or, in distributed mode, on a healthy node. Clients that pick a
+			// model for the user prefer a loaded one: another may take
+			// minutes to start.
+			Loaded bool `json:"loaded,omitempty"`
 			// Source="registry-only" marks models adopted from the cluster that
 			// have no local config yet (ghosts that the reconciler discovered).
 			Source string `json:"source,omitempty"`
@@ -1028,6 +1033,10 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			}
 		}
 
+		resident := map[string]bool{}
+		for _, m := range ml.ListLoadedModels() {
+			resident[m.ID] = true
+		}
 		result := make([]modelCapability, 0, len(modelConfigs)+len(modelsWithoutConfig))
 		seen := make(map[string]bool, len(modelConfigs)+len(modelsWithoutConfig))
 		for _, cfg := range modelConfigs {
@@ -1066,6 +1075,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			entry.ContextSize = corebackend.EffectiveRequestContextSize(sized)
 			entry.VoiceCloning = config.VoiceCloningForModel(effective)
 			entry.LoadedOn = loadedByModel[effective.Name]
+			entry.Loaded = resident[effective.Name] || len(entry.LoadedOn) > 0
 			entry.MCP = !appConfig.DisableMCP && effective.MCP.HasMCPServers()
 			result = append(result, entry)
 		}
@@ -1075,6 +1085,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 				ID:           name,
 				Capabilities: []string{},
 				LoadedOn:     loadedByModel[name],
+				Loaded:       resident[name] || len(loadedByModel[name]) > 0,
 			})
 		}
 		// Emit entries for cluster models that have no local config — these
@@ -1089,6 +1100,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 				ID:           name,
 				Capabilities: []string{},
 				LoadedOn:     loc,
+				Loaded:       true,
 				Source:       "registry-only",
 			})
 		}

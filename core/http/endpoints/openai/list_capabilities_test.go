@@ -76,6 +76,19 @@ var _ = Describe("ListModelCapabilitiesEndpoint", func() {
 		return nil
 	}
 
+	It("marks the models that are resident as loaded", func() {
+		writeConfig("resident", "name: resident\nbackend: llama-cpp\nknown_usecases: [chat]\n")
+		writeConfig("cold", "name: cold\nbackend: llama-cpp\nknown_usecases: [chat]\n")
+		store := model.NewInMemoryModelStore()
+		store.Set("resident", model.NewModel("resident", "", nil))
+		ml.SetModelStore(store)
+		resp := call()
+		Expect(entryFor(resp, "resident")).NotTo(BeNil())
+		Expect(entryFor(resp, "resident").Loaded).To(BeTrue())
+		Expect(entryFor(resp, "cold")).NotTo(BeNil())
+		Expect(entryFor(resp, "cold").Loaded).To(BeFalse())
+	})
+
 	It("does not inherit native decisions eligibility through aliases", func() {
 		writeConfig("native", "name: native\nbackend: llama-cpp\nknown_usecases: [decisions]\n")
 		writeConfig("native-vllm", "name: native-vllm\nbackend: vllm-cpp\nknown_usecases: [decisions]\n")

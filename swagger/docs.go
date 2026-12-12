@@ -54280,6 +54280,10 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "loaded": {
+                    "description": "Loaded is true when the model is resident now: a request for it does not\nwait for a load. In distributed mode it means loaded on a healthy node.",
+                    "type": "boolean"
+                },
                 "object": {
                     "type": "string"
                 },

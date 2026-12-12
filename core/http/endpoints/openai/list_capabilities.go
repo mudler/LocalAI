@@ -33,9 +33,10 @@ func ListModelCapabilitiesEndpoint(bcl *config.ModelConfigLoader, ml *model.Mode
 			return err
 		}
 
+		loaded := loadedModelIDs(ml)
 		dataModels := []schema.ModelCapabilities{}
 		for _, m := range modelNames {
-			entry := schema.ModelCapabilities{ID: m, Object: "model"}
+			entry := schema.ModelCapabilities{ID: m, Object: "model", Loaded: loaded[m]}
 			if cfg, ok := modelConfigFor(bcl, m); ok {
 				// Mirror the request path: SetDefaults applies the application
 				// default only when the model leaves context_size unset. An
@@ -88,4 +89,20 @@ func modelConfigFor(bcl *config.ModelConfigLoader, name string) (config.ModelCon
 		return config.ModelConfig{}, false
 	}
 	return *resolved, true
+}
+
+// loadedModelIDs returns the models that are resident now. The loader's store
+// lists the models of this process and, in distributed mode, the models the
+// node registry holds as loaded on healthy nodes, so one call serves both.
+// It reads memory (and one registry query in distributed mode), so it is cheap
+// enough for each listing.
+func loadedModelIDs(ml *model.ModelLoader) map[string]bool {
+	out := map[string]bool{}
+	if ml == nil {
+		return out
+	}
+	for _, m := range ml.ListLoadedModels() {
+		out[m.ID] = true
+	}
+	return out
 }
