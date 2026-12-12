@@ -493,4 +493,60 @@ var _ = Describe("a chat that is written from two threads", func() {
 		idle()
 	})
 
+	It("tells the other thread when its turn cannot start after the running one finished", func() {
+		setup(nil, thread)
+		both()
+		harness.broken.Store(true)
+		openA()
+		waitFor("the notice", func() bool { return strings.Contains(fake.said("8"), "because of an error") })
+		idle()
+		Expect(queued()).To(BeEmpty())
+		harness.broken.Store(false)
+		ingest(msg("U1", "8", "m9", "/new", ""))
+		waitFor("the answer of /new", func() bool { return strings.Contains(fake.said("8"), "starts a new chat") })
+		Expect(fake.said("8")).NotTo(ContainSubstring("still answering"))
+	})
+
+	// The frontend that ran the turn of alpha is gone before the connectors
+	// of this one are up, so nothing could be told when the turn was reaped.
+	It("tells the senders after a start that found the turn already lost", func() {
+		h := studiotest.NewGateHarness()
+		setup(h, studio.ConnectorInput{Conversation: connectors.ConversationThread})
+		ingest(msg("11", "7", "m1", "warm", ""))
+		waitFor("the turn", func() bool { return len(h.Sent()) == 1 })
+		h.Gate <- struct{}{}
+		idle()
+		ingest(msg("11", "7", "m2", "alpha", ""))
+		waitFor("the second turn", func() bool { return len(h.Sent()) == 2 })
+		ingest(msg("U1", "8", "m4", "bravo", answerID("warm")))
+		Expect(queued()).To(HaveLen(1))
+		_, err := sh.chats.AddPendingTo(ctx, alice, chatID(), "a report", &session.Destination{Chat: "G9", Thread: "9"})
+		Expect(err).NotTo(HaveOccurred())
+		r.svc.SetConnectors(nil)
+		_, err = r.svc.ReapStale(ctx, -time.Minute)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(queued()).To(HaveLen(2))
+		r.svc.SetConnectors(r.conns)
+		r.conns.RecoverWaiting(ctx)
+		waitFor("the notice", func() bool { return strings.Contains(fake.said("8"), "send your message again") })
+		Expect(queued()).To(BeEmpty())
+		Expect(fake.said("9")).To(BeEmpty(), "nobody sent the report")
+		h.Gate <- struct{}{}
+	})
+
+	It("sends no file when files were turned off while the turn ran", func() {
+		setup(nil, thread)
+		warm()
+		ingest(msg("11", "7", "m2", "alpha", ""))
+		waitFor("the turn of alpha", func() bool { return len(r.h.Sent(chatID())) == 2 })
+		cur, err := places.GetBinding(ctx, b.ID)
+		Expect(err).NotTo(HaveOccurred())
+		cur.FilesOff = true
+		Expect(places.PutBinding(ctx, cur)).To(Succeed())
+		before := len(fake.at("7", contract.ConnectorOpSendFile))
+		openA()
+		idle()
+		Expect(fake.at("7", contract.ConnectorOpSendFile)).To(HaveLen(before))
+	})
+
 })

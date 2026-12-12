@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // A connector chat can be written from several places: a reply to an answer
@@ -101,6 +103,9 @@ func (s *Service) waitingElsewhere(ctx context.Context, p, conv string) bool {
 // would answer them. The caller holds the lock of the chat.
 func (s *Service) startElsewhere(ctx context.Context, p, conv string, ended session.Destination) {
 	for {
+		if _, ok := s.deleting.Load(key(p, conv)); ok {
+			return
+		}
 		waiting, err := s.d.Store.Pending(ctx, p, conv)
 		if err != nil || len(elsewhere(waiting, ended)) == 0 {
 			return
@@ -143,7 +148,7 @@ func (s *Service) startElsewhere(ctx context.Context, p, conv string, ended sess
 			// it again.
 			s.access.drop(conv, ids)
 			s.confirm(p, conv, ids)
-			s.connectors.tellWaiting(ctx, p, conv, taken, "failed", err)
+			_ = s.connectors.tellWaiting(ctx, p, conv, taken, "failed", err)
 			continue
 		}
 		s.access.drop(conv, ids)
@@ -194,35 +199,96 @@ func (s *Service) dropElsewhere(ctx context.Context, p, conv string, not session
 		ids := pendingIDs(taken)
 		s.access.drop(conv, ids)
 		s.confirm(p, conv, ids)
-		s.connectors.tellWaiting(ctx, p, conv, taken, sentence, cause)
+		_ = s.connectors.tellWaiting(ctx, p, conv, taken, sentence, cause)
 	}
 }
 
 // tellWaiting tells the senders of the waiting messages, at their place, why
-// no answer comes. sentence is a key of the host's sentences.
-func (c *Connectors) tellWaiting(ctx context.Context, p, chatID string, waiting []store.Pending, sentence string, cause error) {
-	to := destinationOf(waiting[0])
-	rec, err := c.svc.getChatEffective(ctx, p, chatID)
-	if to == nil || err != nil {
-		c.log.Warn("studio: could not tell a sender that a message is not answered", "chat", chatID, "cause", cause, "error", err)
-		return
+// no answer comes. sentence is a key of the host's sentences. Messages that no
+// person sent, such as the report of a sub-agent, are dropped without a word:
+// there is nobody to ask to send them again.
+func (c *Connectors) tellWaiting(ctx context.Context, p, chatID string, waiting []store.Pending, sentence string, cause error) error {
+	if c == nil {
+		return nil
 	}
-	b, err := c.o.Store.GetBinding(ctx, rec.OriginID)
+	i := slices.IndexFunc(waiting, func(t store.Pending) bool { return t.Sender != nil && t.Sender.To != nil })
+	if i < 0 {
+		c.log.Info("studio: a message that no person sent is not answered", "chat", chatID, "cause", cause)
+		return nil
+	}
+	to := waiting[i].Sender.To
+	err := func() error {
+		rec, err := c.svc.getChatEffective(ctx, p, chatID)
+		if err != nil {
+			return err
+		}
+		b, err := c.o.Store.GetBinding(ctx, rec.OriginID)
+		if err != nil {
+			return err
+		}
+		token, err := c.openToken(ctx, b)
+		if err != nil {
+			return err
+		}
+		v := c.voice(ctx, b, to.Sender, to.Chat)
+		text := v.T(sentence)
+		if sentence == "failed" {
+			text = c.failureText(v, b, cause)
+		}
+		sctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		return c.send(sctx, b, contract.ConnectorRequest{Op: contract.ConnectorOpSend, Token: token, Chat: to.Chat, Thread: to.Thread, Text: text})
+	}()
 	if err != nil {
 		c.log.Warn("studio: could not tell a sender that a message is not answered", "chat", chatID, "error", err)
-		return
 	}
-	token, err := c.openToken(ctx, b)
+	return err
+}
+
+// RecoverWaiting takes the messages of other places out of the chats whose turn
+// was lost, and asks their senders to send them again. The application calls it
+// once the connectors are up: a start that finds a turn lost has no reply for
+// them, and could not tell anybody before.
+func (c *Connectors) RecoverWaiting(ctx context.Context) {
+	s := c.svc
+	chats, err := s.d.Store.Stranded(ctx)
 	if err != nil {
-		c.log.Warn("studio: could not read a bot token to tell a sender", "binding", b.ID)
+		c.log.Warn("studio: could not look for messages that no turn will answer", "error", err)
 		return
 	}
-	v := c.voice(ctx, b, to.Sender, to.Chat)
-	text := v.T(sentence)
-	if sentence == "failed" {
-		text = c.failureText(v, b, cause)
+	for _, r := range chats {
+		here, ok := s.chatDestination(ctx, r.Principal, r.ChatID)
+		if !ok {
+			continue
+		}
+		for {
+			taken, _, err := s.takeElsewhere(ctx, r.Principal, r.ChatID, here)
+			if err != nil || len(taken) == 0 {
+				break
+			}
+			ids := pendingIDs(taken)
+			s.access.drop(r.ChatID, ids)
+			s.confirm(r.Principal, r.ChatID, ids)
+			// The add-ons may still be starting.
+			go c.tellRestarted(ctx, r.Principal, r.ChatID, taken)
+		}
 	}
-	c.say(b, token, to.Chat, to.Thread, text)
+}
+
+// tellRestarted is tellWaiting after a restart, tried again for a while.
+func (c *Connectors) tellRestarted(ctx context.Context, p, chatID string, waiting []store.Pending) {
+	for range 12 {
+		if c.tellWaiting(ctx, p, chatID, waiting, "interrupted", nil) == nil {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-c.done:
+			return
+		case <-time.After(5 * time.Second):
+		}
+	}
 }
 
 func pendingIDs(ps []store.Pending) []string {

@@ -105,11 +105,18 @@ func (c *Connectors) outgoing(ctx context.Context, b connectors.Binding, m contr
 // in one plain message, with the reason. When the answer presents a file and
 // none went, the message says so.
 func (c *Connectors) sendFiles(b connectors.Binding, token string, m contract.ConnectorMessage, chatID string, turn int, since time.Time, answer string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	// Read again: the reply holds the binding of when it began, and files may
+	// have been turned off since.
+	b, err := c.o.Store.GetBinding(ctx, b.ID)
+	if err != nil {
+		c.log.Warn("studio: the files of a connector turn are not sent", "chat", chatID, "error", err)
+		return
+	}
 	if !b.SendsFiles() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
 	limits := c.FileLimits(ctx, b)
 	if limits.Send.Bytes <= 0 {
 		return // the kind declares no way to send files

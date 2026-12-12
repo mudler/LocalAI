@@ -267,12 +267,14 @@ func (a *Application) initStudioService() {
 	if err := a.RegisterShareKinds(svc); err != nil {
 		xlog.Warn("Chats: saved agents cannot be shared", "error", err)
 	}
-	a.startStudioReaper(svc)
 	a.startStudioEgressPrune(svc)
 	// Before the return of a chat worker: its turns write handover jobs.
 	a.startStudioHandover(svc)
 	// Before the return of a chat worker: its turns write to connections.
 	a.startStudioConnectors(svc)
+	// After the connectors: a turn that is reaped may hold messages whose
+	// senders must be told.
+	a.startStudioReaper(svc)
 	if a.applicationConfig.Distributed.ChatWorker {
 		// The hosts that start unattended runs keep their leader locks on the
 		// frontends; this process runs the turns they send (StartChatWorker).

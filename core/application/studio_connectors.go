@@ -217,6 +217,9 @@ func (a *Application) startStudioConnectors(svc *studio.Service) {
 		a.studioConnectors = c
 		return
 	}
+	// Turns that a start found lost, also the ones the JSON store ended when
+	// it loaded.
+	c.RecoverWaiting(a.backgroundContext())
 	if a.applicationConfig.SkipBindingCapsMigration {
 		xlog.Info("Connectors: the grant of the usual permissions to old bindings is skipped (LOCALAI_SKIP_BINDING_CAPS_MIGRATION)")
 	} else {

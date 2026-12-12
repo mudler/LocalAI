@@ -190,6 +190,9 @@ type Store interface {
 	// AddPendingFrom is AddPending for a message with a known sender (nil:
 	// the same as AddPending).
 	AddPendingFrom(ctx context.Context, principal, chatID, text string, sender *session.Sender) (Pending, error)
+	// Stranded lists the chats whose turn was interrupted and that hold
+	// messages not yet delivered. RunID is empty.
+	Stranded(ctx context.Context) ([]ReapedTurn, error)
 	// AddPendingTo is AddPending for a message with a destination and no
 	// sender.
 	AddPendingTo(ctx context.Context, principal, chatID, text string, to *session.Destination) (Pending, error)

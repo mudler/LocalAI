@@ -1393,6 +1393,19 @@ func (s *jsonStore) ReapTurns(_ context.Context, idle time.Duration) ([]ReapedTu
 	return out, nil
 }
 
+func (s *jsonStore) Stranded(context.Context) ([]ReapedTurn, error) {
+	var out []ReapedTurn
+	for _, c := range s.slots() {
+		c.mu.Lock()
+		if !c.gone && c.Run == "" && c.Last == TurnInterrupted &&
+			slices.ContainsFunc(c.Pending, func(p Pending) bool { return !p.Delivered }) {
+			out = append(out, ReapedTurn{Principal: c.Rec.Principal, ChatID: c.Rec.ID})
+		}
+		c.mu.Unlock()
+	}
+	return out, nil
+}
+
 // reapTurn ends the turn of c when it has not beaten since olderThan.
 func (s *jsonStore) reapTurn(c *chatSlot, olderThan time.Time) (*ReapedTurn, error) {
 	c.mu.Lock()

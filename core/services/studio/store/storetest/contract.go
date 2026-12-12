@@ -828,6 +828,21 @@ func Run(newStore New) {
 		Expect(got[0].Sender).To(BeNil())
 	})
 
+	It("lists the interrupted chats that hold waiting messages", func() {
+		s := newStore()
+		for _, id := range []string{"c1", "c2", "c3"} {
+			chat(s, id, "alice")
+			Expect(s.ClaimTurn(ctx(), "alice", id, "run-"+id)).To(Succeed())
+		}
+		Expect(s.AddPending(ctx(), "alice", "c1", "waits")).Error().NotTo(HaveOccurred())
+		Expect(s.AddPending(ctx(), "alice", "c3", "waits")).Error().NotTo(HaveOccurred())
+		Expect(s.Stranded(ctx())).To(BeEmpty(), "a running turn takes its messages itself")
+		Expect(s.ReleaseTurn(ctx(), "alice", "c1", "run-c1", store.TurnInterrupted)).To(Succeed())
+		Expect(s.ReleaseTurn(ctx(), "alice", "c2", "run-c2", store.TurnInterrupted)).To(Succeed())
+		Expect(s.ReleaseTurn(ctx(), "alice", "c3", "run-c3", store.TurnDone)).To(Succeed())
+		Expect(s.Stranded(ctx())).To(Equal([]store.ReapedTurn{{Principal: "alice", ChatID: "c1"}}))
+	})
+
 	It("edit and cancel work until the message is taken", func() {
 		s := newStore()
 		chat(s, "c1", "alice")

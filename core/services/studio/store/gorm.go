@@ -1754,6 +1754,22 @@ func (s *gormStore) TouchTurn(ctx context.Context, principal, id, runID string) 
 	return ErrNotClaimed
 }
 
+func (s *gormStore) Stranded(ctx context.Context) ([]ReapedTurn, error) {
+	db := s.db.WithContext(ctx)
+	waiting := db.Model(&pendingRow{}).Select("chat_id").Where("delivered = ?", false)
+	var rows []chatRow
+	err := db.Where("(run_id = ? OR run_id IS NULL) AND last_turn = ? AND id IN (?)", "", string(TurnInterrupted), waiting).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	var out []ReapedTurn
+	for _, r := range rows {
+		out = append(out, ReapedTurn{Principal: r.Principal, ChatID: r.ID})
+	}
+	return out, nil
+}
+
 func (s *gormStore) ReapTurns(ctx context.Context, idle time.Duration) ([]ReapedTurn, error) {
 	now, err := s.now(ctx)
 	if err != nil {

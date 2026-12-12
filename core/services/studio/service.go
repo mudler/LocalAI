@@ -461,7 +461,9 @@ type SendResult struct {
 // Service runs conversations.
 type Service struct {
 	// takeMu guards the moment in which takeFor puts messages back.
-	takeMu sync.Mutex
+	// deleting holds the keys of the chats that Delete is removing.
+	deleting sync.Map
+	takeMu   sync.Mutex
 	// waitersBusy is set while a pass over the lines of the agents runs here.
 	waitersBusy atomic.Bool
 	// scopeChecks, when set, is called each time chatProjectScopeOpen runs. Specs
@@ -1722,6 +1724,16 @@ func (s *Service) startFromPending(ctx context.Context, p, conv string) (bool, e
 // chat's agent was free: the chat then waits in the line of the agent, with its
 // messages, and starts when a run ends.
 func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (started, busy bool, err error) {
+	// A start that fails leaves messages that no turn will take. Those of
+	// another place are tried once more, and their senders told.
+	defer func() {
+		if err == nil {
+			return
+		}
+		if here, ok := s.chatDestination(ctx, p, conv); ok {
+			s.startElsewhere(ctx, p, conv, here)
+		}
+	}()
 	runID := newID()
 	// A claim that finds nothing to run gives the chat back as it was: a
 	// paused turn must still read as paused.
@@ -2358,6 +2370,9 @@ func (s *Service) Delete(ctx context.Context, user, conv string) error {
 	if err != nil {
 		return err
 	}
+	// The stop of the turn must not start what waits in the chat.
+	s.deleting.Store(key(p, conv), true)
+	defer s.deleting.Delete(key(p, conv))
 	// Not Stop: the jobs end below, as ended by the delete.
 	if err := s.stop(ctx, p, conv); err != nil {
 		return err

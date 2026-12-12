@@ -220,6 +220,15 @@ func (s *Incognito) AddPendingFrom(ctx context.Context, principal, chatID, text 
 	return s.pick(chatID).AddPendingFrom(ctx, principal, chatID, text, sender)
 }
 
+func (s *Incognito) Stranded(ctx context.Context) ([]ReapedTurn, error) {
+	out, err := s.Store.Stranded(ctx)
+	if err != nil {
+		return nil, err
+	}
+	private, err := s.mem.Stranded(ctx)
+	return append(out, private...), err
+}
+
 func (s *Incognito) AddPendingTo(ctx context.Context, principal, chatID, text string, to *session.Destination) (Pending, error) {
 	return s.pick(chatID).AddPendingTo(ctx, principal, chatID, text, to)
 }
