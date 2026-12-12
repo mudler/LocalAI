@@ -438,6 +438,7 @@
         "error": "Não foi possível ler a lista.",
         "empty": "Você ainda não tem <n>{{plural}}</n> para dar.",
         "truncated": "A lista foi cortada.",
+        "full": "Você pode listar no máximo {{max}} por add-on. Desmarque um para adicionar outro.",
         "gone": "indisponível",
         "access": "Acesso a {{name}}",
         "read": "Leitura",

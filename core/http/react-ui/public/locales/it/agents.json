@@ -438,6 +438,7 @@
         "error": "Impossibile leggere l'elenco.",
         "empty": "Non hai ancora <n>{{plural}}</n> da assegnare.",
         "truncated": "L'elenco è troncato.",
+        "full": "Si possono elencare al massimo {{max}} per componente. Deseleziona una voce per aggiungerne un'altra.",
         "gone": "non disponibile",
         "access": "Accesso a {{name}}",
         "read": "Lettura",

@@ -5,7 +5,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import Icon from '../Icon'
 import { SwitchPanel } from '../chat/SwitchMenu'
 import { SwitchRow } from '../chat/SwitchList'
-import { addonNow, addonSkillRows } from '../../utils/agentUses'
+import { addonNow, addonSkillRows, MAX_RESOURCES_PER_ADDON } from '../../utils/agentUses'
 import { skillKey } from '../../utils/chatSkills'
 import './agentuses.css'
 
@@ -72,6 +72,7 @@ function Resources({ a, choice, onResource }) {
   const { t } = useTranslation('agents')
   const r = a.resources
   const picked = a.agent_resources || []
+  const full = picked.length >= MAX_RESOURCES_PER_ADDON
   const modeOf = (id) => picked.find((e) => e.id === id)?.mode
   const items = choice?.items || []
   // A ticked resource the list no longer shows (deleted, or no access now).
@@ -96,7 +97,7 @@ function Resources({ a, choice, onResource }) {
         return (
           <span key={x.id} className="au-res" data-testid="agent-addon-resource">
             <label className="dk-choice au-opt">
-              <input type="checkbox" className="dk-check" checked={Boolean(mode)} onChange={(e) => onResource(a.id, x.id, e.target.checked ? 'read' : null)} />
+              <input type="checkbox" className="dk-check" checked={Boolean(mode)} disabled={!mode && full} onChange={(e) => onResource(a.id, x.id, e.target.checked ? 'read' : null)} />
               <span>{x.name || x.id}</span>
               {x.gone && <span className="au-tag">{t('create.uses.res.gone')}</span>}
             </label>
@@ -113,6 +114,7 @@ function Resources({ a, choice, onResource }) {
         )
       })}
       {choice?.truncated && <span className="au-field__none">{t('create.uses.res.truncated')}</span>}
+      {full && <span className="au-field__none" role="alert" data-testid="agent-addon-resources-full">{t('create.uses.res.full', { max: MAX_RESOURCES_PER_ADDON })}</span>}
       <span className="au-field__none" data-testid="agent-addon-resources-help">
         {picked.length
           ? t('create.uses.res.some')

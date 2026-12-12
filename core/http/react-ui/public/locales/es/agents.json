@@ -438,6 +438,7 @@
         "error": "No se pudo leer la lista.",
         "empty": "Aún no tienes <n>{{plural}}</n> que dar.",
         "truncated": "La lista está recortada.",
+        "full": "Se pueden listar como máximo {{max}} por complemento. Desmarca uno para añadir otro.",
         "gone": "no disponible",
         "access": "Acceso a {{name}}",
         "read": "Lectura",

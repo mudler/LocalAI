@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filterMcp, mcpRows, mcpUnknown, accountsAfter, addonNow, addonSkillRows, addonSkillState, addonSwitch, grantedSkills, memorySkillsState, pickedResources, resourcesAfter, resourcesPayload, switchableSkills } from '../../src/utils/agentUses.js'
+import { filterMcp, mcpRows, mcpUnknown, accountsAfter, addonNow, addonSkillRows, addonSkillState, addonSwitch, grantedSkills, memorySkillsState, MAX_RESOURCES_PER_ADDON, pickedResources, resourcesAfter, resourcesPayload, switchableSkills } from '../../src/utils/agentUses.js'
 import { agentAddons } from '../../src/utils/agentTools.js'
 import { agentPayload, emptyAgent } from '../../src/utils/chatAgents.js'
 import { effectiveLines, flatRows } from '../../src/utils/agentEffective.js'
@@ -286,4 +286,15 @@ test('effective: an MCP name that nothing defined matches is blocked as ignored,
   const l = lines.find((x) => x.id === 'mcp-gone')
   assert.deepEqual([l.state, l.code, l.text, l.vars.name], ['blocked', 'mcp_not_defined', 'mcp.ignored', 'gone'])
   assert.deepEqual(l.fix, { kind: 'section', section: 'capabilities' })
+})
+
+test('resources: the list stops at the bound the server enforces, and a listed entry can still change or go', () => {
+  let form = { resources: {} }
+  for (let i = 0; i < MAX_RESOURCES_PER_ADDON + 5; i++) form = { resources: resourcesAfter(form, 'res', `r${i}`, 'read') }
+  assert.equal(pickedResources(form, 'res').length, MAX_RESOURCES_PER_ADDON)
+  assert.equal(MAX_RESOURCES_PER_ADDON, 100)
+  form = { resources: resourcesAfter(form, 'res', 'r0', 'write') }
+  assert.equal(pickedResources(form, 'res').find((e) => e.id === 'r0').mode, 'write')
+  form = { resources: resourcesAfter(form, 'res', 'r1', null) }
+  assert.equal(pickedResources(form, 'res').length, MAX_RESOURCES_PER_ADDON - 1)
 })

@@ -545,6 +545,7 @@
         "error": "Liste okunamadı.",
         "empty": "Henüz verebileceğin <n>{{plural}}</n> yok.",
         "truncated": "Liste kısaltıldı.",
+        "full": "Bir eklenti için en fazla {{max}} öğe seçilebilir. Başka birini eklemek için bir seçimi kaldırın.",
         "gone": "kullanılamıyor",
         "access": "{{name}} erişimi",
         "read": "Okuma",

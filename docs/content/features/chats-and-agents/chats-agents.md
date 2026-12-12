@@ -257,7 +257,11 @@ all of them, and ticking some limits it. The words come from the add-on's manife
 (`noun`, `noun_plural` and their translation); the form names no add-on.
 
 Over the API an agent has `resources`, an object from add-on ID to a list of
-`{"id": "<resource id>", "mode": "read" | "write"}`. A `PUT` that does not name
+`{"id": "<resource id>", "mode": "read" | "write"}`, at most 100 entries for each add-on. A
+longer list is refused with a `400` when you save the agent, and the form stops you at 100.
+A list that is too long for any other reason (for example one stored by an older version)
+makes the calls of the agent to that add-on fail with a clear error; it never makes the
+agent unlimited. A `PUT` that does not name
 `resources` keeps the stored list, and `{}` clears it. For an add-on that defaults to
 all, an empty list means every resource, and the add-on row in `GET /api/chats/{id}/addons`
 carries `agent_default: "all"`. A mode other than `read` or

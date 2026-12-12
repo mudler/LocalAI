@@ -438,6 +438,7 @@
         "error": "Daftar tidak bisa dibaca.",
         "empty": "Anda belum punya <n>{{plural}}</n> untuk diberikan.",
         "truncated": "Daftar dipotong.",
+        "full": "Maksimal {{max}} yang bisa didaftarkan untuk satu add-on. Hapus centang satu untuk menambah yang lain.",
         "gone": "tidak tersedia",
         "access": "Akses ke {{name}}",
         "read": "Baca",

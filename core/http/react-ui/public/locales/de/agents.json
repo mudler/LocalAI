@@ -438,6 +438,7 @@
         "error": "Die Liste konnte nicht gelesen werden.",
         "empty": "Du hast noch keine <n>{{plural}}</n> zum Vergeben.",
         "truncated": "Die Liste ist gekürzt.",
+        "full": "Pro Add-on lassen sich höchstens {{max}} eintragen. Entfernen Sie einen Haken, um einen anderen zu wählen.",
         "gone": "nicht verfügbar",
         "access": "Zugriff auf {{name}}",
         "read": "Lesen",

@@ -548,6 +548,7 @@
         "error": "The list could not be read.",
         "empty": "You have no <n>{{plural}}</n> to give yet.",
         "truncated": "The list is cut short.",
+        "full": "You can list at most {{max}} for one add-on. Untick one to add another.",
         "gone": "not available",
         "access": "Access to {{name}}",
         "read": "Read",

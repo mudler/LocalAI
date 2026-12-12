@@ -438,6 +438,7 @@
         "error": "La liste n'a pas pu être lue.",
         "empty": "Vous n'avez pas encore de <n>{{plural}}</n> à attribuer.",
         "truncated": "La liste est tronquée.",
+        "full": "Vous pouvez en lister {{max}} au plus par module. Décochez-en un pour en ajouter un autre.",
         "gone": "indisponible",
         "access": "Accès à {{name}}",
         "read": "Lecture",

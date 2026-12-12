@@ -12,6 +12,11 @@ const dedupe = (l) => l.filter((x, i) => l.indexOf(x) === i)
 
 export const RESOURCE_MODES = ['read', 'write']
 
+// The most resources one agent may list for one add-on. The server refuses a
+// longer list (core/services/studio/resourcesets MaxEntriesPerAddon), so the
+// form stops at it instead of failing at save.
+export const MAX_RESOURCES_PER_ADDON = 100
+
 // --- Right now ---
 //
 // One sentence per add-on row: what applies to a chat of this agent. It
@@ -138,6 +143,8 @@ export const pickedResources = (form, addonId) => list(form.resources?.[addonId]
 export function resourcesAfter(form, addonId, resourceId, mode) {
   const rest = pickedResources(form, addonId).filter((e) => e.id !== resourceId)
   const had = pickedResources(form, addonId).find((e) => e.id === resourceId)
+  // A new entry past the bound is not added: the list would not save.
+  if (!had && RESOURCE_MODES.includes(mode) && rest.length >= MAX_RESOURCES_PER_ADDON) return form.resources || {}
   const next = { ...(form.resources || {}) }
   const entries = RESOURCE_MODES.includes(mode)
     ? (had ? pickedResources(form, addonId).map((e) => (e.id === resourceId ? { id: e.id, mode } : e)) : [...rest, { id: resourceId, mode }])
