@@ -7215,7 +7215,21 @@
       "go: lists the same tools with the same wire form whether or not they are deferred (MCP, agents, triggers)",
       "go: never lists a page-only tool, deferred or not",
       "go: still runs a deferred tool through the broker like any other",
-      "go: takes the custom key of the call"
+      "go: takes the custom key of the call",
+      "go: does not list the reserved key and ignores an open layer when it lists allowed resources",
+      "go: gives the child list under an open parent and the parent list under an open child",
+      "go: gives the list of a single listed layer",
+      "go: intersects layers and takes the lowest mode",
+      "go: is a limit to nothing for an agent that lists nothing of an add-on that does not default to all",
+      "go: is a limit to nothing when the layers share no resource",
+      "go: is nil for a chat with no agent and for an open layer",
+      "go: is nil with no layer and with only open layers",
+      "go: keeps a model-written argument named agentLimit out of the limit",
+      "go: lets an open layer allow any resource",
+      "go: reaches a read tool",
+      "go: reaches an action tool although its resource is the chat",
+      "go: refuses the call, and does not reach the add-on, when the limit has too many entries",
+      "go: sets nothing for an add-on that did not opt in"
     ]
   },
   "tables-admin": {
