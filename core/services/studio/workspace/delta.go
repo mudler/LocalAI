@@ -34,7 +34,9 @@ func (d Delta) Rev() int64 {
 }
 
 // Paths returns the paths of every set, without duplicates and without a path
-// that lies under another one of the list, sorted.
+// that lies under another one of the list, sorted. A sibling whose name sorts
+// between a folder and what is under it ("dir", "dir-x.txt", "dir/new.txt")
+// does not hide the nesting: each path is tested against every folder kept.
 func (d Delta) Paths() []string {
 	var all []string
 	for _, s := range d.Sets {
@@ -42,14 +44,31 @@ func (d Delta) Paths() []string {
 	}
 	slices.Sort(all)
 	all = slices.Compact(all)
+	kept := make(map[string]bool, len(all))
 	var out []string
 	for _, p := range all {
-		if n := len(out); n > 0 && (out[n-1] == p || strings.HasPrefix(p, out[n-1]+"/")) {
+		if underKept(kept, p) {
 			continue
 		}
+		kept[p] = true
 		out = append(out, p)
 	}
 	return out
+}
+
+// underKept reports whether p or a folder above it is in kept.
+func underKept(kept map[string]bool, p string) bool {
+	for q := p; q != "" && q != "." && q != "/"; {
+		if kept[q] {
+			return true
+		}
+		i := strings.LastIndex(q, "/")
+		if i < 0 {
+			break
+		}
+		q = q[:i]
+	}
+	return false
 }
 
 // DeltaStore is a Store that can tell what changed in a view, and build only

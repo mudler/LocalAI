@@ -82,6 +82,39 @@ var _ = Describe("SyncLower", func() {
 		Expect(os.IsNotExist(err)).To(BeTrue(), "the scratch folder is removed")
 	})
 
+	It("keeps a file under a folder that was replaced when a sibling sorts between them", func() {
+		// "dir-x.txt" sorts between "dir" and "dir/new.txt" as plain strings.
+		Expect(st.Delete(ctx, sbtest.Admin, "/w/dir")).To(Succeed())
+		put("/w/dir-x.txt", "sibling")
+		put("/w/dir/new.txt", "new")
+		res, err := sandbox.SyncLower(ctx, st, view, base, lower, work)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res.Applied).To(Equal([]string{"home/dir", "home/dir-x.txt"}))
+		Expect(read("home/dir/new.txt")).To(Equal("new"))
+		Expect(read("home/dir-x.txt")).To(Equal("sibling"))
+		_, err = read("home/dir/inner.txt")
+		Expect(os.IsNotExist(err)).To(BeTrue(), "the old content of the folder is gone")
+	})
+
+	It("replaces a file by a folder of the same name", func() {
+		Expect(st.Delete(ctx, sbtest.Admin, "/w/edit.txt")).To(Succeed())
+		put("/w/edit.txt/in.txt", "inside")
+		put("/w/edit.txt.bak", "bak")
+		_, err := sandbox.SyncLower(ctx, st, view, base, lower, work)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(read("home/edit.txt/in.txt")).To(Equal("inside"))
+		Expect(read("home/edit.txt.bak")).To(Equal("bak"))
+	})
+
+	It("lists a folder once when a store names it in a later set too", func() {
+		put("/w/dir/new.txt", "new")
+		put("/w/dir-x.txt", "sibling")
+		res, err := sandbox.SyncLower(ctx, nested{Store: st}, view, base, lower, work)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res.Applied).To(Equal([]string{"home/dir", "home/dir-x.txt"}))
+		Expect(read("home/dir/new.txt")).To(Equal("new"))
+	})
+
 	It("tells a store wrapper which revision the tree is current to", func() {
 		put("/w/edit.txt", "new")
 		w := &syncedStore{Store: st}
@@ -142,4 +175,21 @@ func (s *syncedStore) ViewDelta(ctx context.Context, v workspace.View, since int
 
 func (s *syncedStore) MaterializePaths(ctx context.Context, v workspace.View, dir string, paths []string) (int64, error) {
 	return s.Store.(workspace.DeltaStore).MaterializePaths(ctx, v, dir, paths)
+}
+
+// nested is a store whose delta lists a folder, a sibling and a path under the
+// folder, in that order, as a store with no care for nesting may.
+type nested struct{ workspace.Store }
+
+func (n nested) ViewDelta(ctx context.Context, v workspace.View, since int64, limit int) (workspace.Delta, error) {
+	d, err := n.Store.(workspace.DeltaStore).ViewDelta(ctx, v, since, limit)
+	if err != nil {
+		return d, err
+	}
+	d.Sets = append(d.Sets, workspace.DeltaSet{Rev: d.Rev(), Paths: []string{"home/dir"}})
+	return d, nil
+}
+
+func (n nested) MaterializePaths(ctx context.Context, v workspace.View, dir string, paths []string) (int64, error) {
+	return n.Store.(workspace.DeltaStore).MaterializePaths(ctx, v, dir, paths)
 }

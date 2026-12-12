@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
@@ -92,10 +93,18 @@ func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, b
 		return SyncResult{}, fmt.Errorf("reading the changed paths: %w", err)
 	}
 	res = SyncResult{Rev: d.Rev(), Paths: len(paths), Applied: paths}
+	done := make(map[string]bool, len(paths))
 	for _, p := range paths { // sorted: a folder comes before what is under it
 		if err := ctx.Err(); err != nil {
 			return SyncResult{}, err
 		}
+		if underApplied(done, p) {
+			// Its folder was moved in whole, with this path in it. Removing it
+			// now would delete what was just put in place, and the source is
+			// gone from scratch.
+			continue
+		}
+		done[p] = true
 		rel := filepath.FromSlash(p)
 		dst, src := filepath.Join(lower, rel), filepath.Join(scratch, rel)
 		if err := removeTree(dst); err != nil {
@@ -130,6 +139,20 @@ func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, b
 		}
 	}
 	return res, nil
+}
+
+// underApplied reports whether a folder above p is in done.
+func underApplied(done map[string]bool, p string) bool {
+	for q := p; ; {
+		i := strings.LastIndex(q, "/")
+		if i < 0 {
+			return false
+		}
+		q = q[:i]
+		if done[q] {
+			return true
+		}
+	}
 }
 
 // CopyPaths makes the paths of the folder to equal those of the folder from:
