@@ -79,6 +79,13 @@ type p2pNet struct {
 	newHost      func(context.Context, p2pnet.Config) (*p2pnet.Host, error)
 	// restartHook replaces restart for a change of the relays, in tests.
 	restartHook func() error
+	// relayGen counts the changes of the relay list that need a restart of the
+	// host; relayApplied is the highest one that a restart finished for. The
+	// running relay manager dials the addresses it started with, so while
+	// relayApplied is behind, a token must go nowhere (see relaysPending).
+	relayGen, relayApplied atomic.Uint64
+	// relaySetMu serialises the replacement of the relay list by add-ons.
+	relaySetMu sync.Mutex
 	// reloadInterval overrides p2pReloadInterval in tests.
 	reloadInterval time.Duration
 	// isLANAddr overrides p2pnet.IsLANAddr in tests, which have no private
@@ -266,10 +273,16 @@ func (a *Application) CheckP2PMode(requested string) error {
 	return err
 }
 
+// relaysPending reports that the relay list changed and no restart that
+// started after the change has finished. The relay manager of the running host
+// dials the old addresses, so no token may be given until it is false.
+func (n *p2pNet) relaysPending() bool { return n.relayApplied.Load() < n.relayGen.Load() }
+
 // restartForRelays restarts the host after the relay set changed: its static
 // relays are fixed when it starts. It runs apart from the caller, so a request
 // is not cut by its own restart.
 func (n *p2pNet) restartForRelays() {
+	gen := n.relayGen.Load()
 	restart := n.restart
 	if n.restartHook != nil {
 		restart = n.restartHook
@@ -277,7 +290,15 @@ func (n *p2pNet) restartForRelays() {
 	go func() {
 		if err := restart(); err != nil {
 			xlog.Error("P2P: could not restart the host after the relays changed", "error", err)
+			// The old runtime may still dial the old addresses: relaysPending
+			// stays true until a later restart succeeds.
 			return
+		}
+		for {
+			cur := n.relayApplied.Load()
+			if cur >= gen || n.relayApplied.CompareAndSwap(cur, gen) {
+				break
+			}
 		}
 		// A token set while the host restarted was not seen by the new relay
 		// manager, which read none when it started: enrol again now.

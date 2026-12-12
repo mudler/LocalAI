@@ -27,6 +27,12 @@ func (s p2pCredentialSource) RelayCredential(_ context.Context, relayID string) 
 	if s.a == nil || s.a.addonCredentials == nil {
 		return "", false
 	}
+	// The relay manager dials the addresses of the host that runs, which may
+	// not be those of the list yet. A token set for the new host must not go
+	// to the old one.
+	if s.a.p2p().relaysPending() {
+		return "", false
+	}
 	// The host is the one of the relay's address now. A token set for a relay
 	// at one host is not sent to the same peer ID listed at another.
 	host, ok := addonP2PHost{s.a}.RelayHost(relayID)
@@ -59,10 +65,17 @@ func (h addonP2PHost) SetRelays(_ context.Context, entries []hostops.P2PRelayEnt
 	if err := config.ValidateP2PRelays(relays); err != nil {
 		return fmt.Errorf("%w: relays", hostops.ErrBadRequest)
 	}
+	n := h.a.p2p()
+	n.relaySetMu.Lock()
+	defer n.relaySetMu.Unlock()
 	if config.P2PRelaysEqual(h.a.p2pRelays(), relays) {
 		return nil
 	}
+	// Pending from before the list changes, so that no reader sees the new
+	// list with the old run.
+	n.relayGen.Add(1)
 	if err := h.a.saveP2PRelays(relays); err != nil {
+		n.relayGen.Add(^uint64(0))
 		return err
 	}
 	h.dropStaleTokens()

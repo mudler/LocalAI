@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -78,7 +79,9 @@ var _ = Describe("relay operations of an add-on", func() {
 		logs     *syncBuffer
 		data     string
 		restarts atomic.Int32
-		serve    func(op, args string) (int, string)
+		// gate holds a restart open while it is not closed.
+		gate  chan struct{}
+		serve func(op, args string) (int, string)
 	)
 
 	// open starts an application whose add-on holds the operations of ops.
@@ -92,7 +95,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		data = realTempDir()
 		root := filepath.Join(data, "addons")
 		Expect(os.MkdirAll(root, 0700)).To(Succeed())
-		entry := config.AddonPreinstallEntry{ID: id, CredentialHosts: []string{"relay.example.test"},
+		entry := config.AddonPreinstallEntry{ID: id, CredentialHosts: []string{"relay.example.test", "relay2.example.test"},
 			Library: config.AddonPreinstallLibrary{ID: "fixture", URL: "oci://registry.example/addons:latest", Issuer: "https://issuer.invalid", Identity: "builder@example.invalid"}}
 		a = newP2PTestApp("connect", data, nil)
 		c := a.applicationConfig
@@ -110,7 +113,9 @@ var _ = Describe("relay operations of an add-on", func() {
 		Expect(a.addonCredentials).NotTo(BeNil())
 
 		restarts.Store(0)
-		a.p2p().restartHook = func() error { restarts.Add(1); return nil }
+		gate = make(chan struct{})
+		close(gate)
+		a.p2p().restartHook = func() error { restarts.Add(1); <-gate; return nil }
 		Expect(a.StartP2PNet()).To(Succeed())
 
 		broker := hostops.New(hostops.NewInFlight(), nil, contract.DefaultLimits())
@@ -367,6 +372,49 @@ var _ = Describe("relay operations of an add-on", func() {
 			Expect(log).To(ContainSubstring("replace 0 relays with 2"))
 			Expect(log).To(ContainSubstring("replace 2 relays with 1"))
 			Expect(log).NotTo(ContainSubstring("example.test"))
+		})
+
+		It("serves no token while a restart for a new list is pending, then serves it to the new run", func() {
+			rt, _ := a.p2p().runtime()
+			rm := &statesRelays{}
+			rt.relays = rm
+			succeed("p2p.relays.set", setList)
+			Eventually(restarts.Load).Should(Equal(int32(1)))
+			Eventually(func() int32 { return rm.resynced.Load() }).Should(BeNumerically(">=", 1))
+			Eventually(a.p2p().relaysPending).Should(BeFalse())
+
+			// The restart of the next list is held open: the running manager
+			// still dials the old address.
+			gate = make(chan struct{})
+			moved := `{"relays":[{"addr":"/dns4/relay2.example.test/tcp/4001/p2p/` + relayID + `"}]}`
+			succeed("p2p.relays.set", moved)
+			Eventually(restarts.Load).Should(Equal(int32(2)))
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			_, ok := source().RelayCredential(context.Background(), relayID)
+			Expect(ok).To(BeFalse(), "the old manager must not get a token for the new host")
+			before := rm.resynced.Load()
+
+			close(gate)
+			Eventually(func() bool { _, ok := source().RelayCredential(context.Background(), relayID); return ok }).Should(BeTrue())
+			Eventually(func() int32 { return rm.resynced.Load() }).Should(BeNumerically(">", before))
+		})
+
+		It("serves no token after a restart that failed, until a restart succeeds", func() {
+			failing := true
+			a.p2p().restartHook = func() error {
+				restarts.Add(1)
+				if failing {
+					return errors.New("start failed")
+				}
+				return nil
+			}
+			succeed("p2p.relays.set", setList)
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			Eventually(restarts.Load).Should(Equal(int32(1)))
+			Consistently(func() bool { _, ok := source().RelayCredential(context.Background(), relayID); return ok }, "300ms").Should(BeFalse())
+			failing = false
+			a.p2p().restartForRelays()
+			Eventually(func() bool { _, ok := source().RelayCredential(context.Background(), relayID); return ok }).Should(BeTrue())
 		})
 
 		It("has the relay manager enrol again after the restart for a new list", func() {
