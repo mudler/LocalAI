@@ -2,6 +2,7 @@ package p2prelay
 
 import (
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/libp2p/go-libp2p/core/peer"
@@ -92,4 +93,191 @@ func (g *gate) deniedSet() map[string]bool {
 		return nil
 	}
 	return g.deny()
+}
+
+// pendingCircuitTTL is how long AllowConnect holds the slot of a circuit while
+// the relay opens the destination leg. The relay gives up on a connect after
+// a minute, so a slot that nobody claimed by then belongs to a dead attempt.
+const pendingCircuitTTL = time.Minute
+
+// circuitBook counts the open circuits of each tenant. AllowConnect cannot see
+// when a circuit ends, so it books a slot and the relay claims it when it
+// opens the destination leg (see rateLimitedHost); closing that leg frees it.
+type circuitBook struct {
+	mu      sync.Mutex
+	open    map[string]int
+	pending []pendingCircuit
+}
+
+type pendingCircuit struct {
+	tenant string
+	dest   peer.ID
+	at     time.Time
+}
+
+func newCircuitBook() *circuitBook { return &circuitBook{open: map[string]int{}} }
+
+// used returns the open and the booked circuits of tenant at now.
+func (b *circuitBook) used(tenant string, now time.Time) int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.usedLocked(tenant, now)
+}
+
+func (b *circuitBook) usedLocked(tenant string, now time.Time) int {
+	live := b.pending[:0]
+	n := b.open[tenant]
+	for _, p := range b.pending {
+		if now.Sub(p.at) >= pendingCircuitTTL {
+			continue
+		}
+		live = append(live, p)
+		if p.tenant == tenant {
+			n++
+		}
+	}
+	b.pending = live
+	return n
+}
+
+// book takes a slot for a circuit to dest if tenant has fewer than limit
+// circuits; a limit of 0 books without a cap.
+func (b *circuitBook) book(tenant string, dest peer.ID, limit int, now time.Time) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if limit > 0 && b.usedLocked(tenant, now) >= limit {
+		return false
+	}
+	b.pending = append(b.pending, pendingCircuit{tenant: tenant, dest: dest, at: now})
+	return true
+}
+
+// claim turns the oldest booked slot for dest into an open circuit. It returns
+// the tenant, or "" when no slot was booked (the circuit is not a tenant's).
+func (b *circuitBook) claim(dest peer.ID, now time.Time) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for i, p := range b.pending {
+		if p.dest != dest || now.Sub(p.at) >= pendingCircuitTTL {
+			continue
+		}
+		b.pending = append(b.pending[:i], b.pending[i+1:]...)
+		b.open[p.tenant]++
+		return p.tenant
+	}
+	return ""
+}
+
+// unbook drops the oldest booked slot for dest, for a destination leg that
+// failed to open.
+func (b *circuitBook) unbook(dest peer.ID) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for i, p := range b.pending {
+		if p.dest == dest {
+			b.pending = append(b.pending[:i], b.pending[i+1:]...)
+			return
+		}
+	}
+}
+
+func (b *circuitBook) release(tenant string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.open[tenant] > 0 {
+		b.open[tenant]--
+	}
+	if b.open[tenant] == 0 {
+		delete(b.open, tenant)
+	}
+}
+
+// circuitOpened is called when the relay has opened the destination leg of a
+// circuit that AllowConnect allowed. The returned function frees the slot of
+// the tenant, once, when the leg ends.
+func (g *gate) circuitOpened(dest peer.ID) func() {
+	tenant := g.book.claim(dest, time.Now())
+	if tenant == "" {
+		return func() {}
+	}
+	var once sync.Once
+	return func() { once.Do(func() { g.book.release(tenant) }) }
+}
+
+// circuitFailed is called when the destination leg of an allowed circuit
+// could not be opened.
+func (g *gate) circuitFailed(dest peer.ID) { g.book.unbook(dest) }
+
+// memberCapLocked is the number of members, pending ones included, that the
+// tenant of set may hold in all its sets. A token can lower the relay default
+// and never raise it; 0 means the default. Callers hold mu.
+func (g *gate) memberCapLocked(set *adminSet) int {
+	if set.Tenant != "" && set.MaxMembers > 0 && set.MaxMembers < g.maxPerSet {
+		return set.MaxMembers
+	}
+	return g.maxPerSet
+}
+
+// passCapLocked is memberCapLocked for the open passes.
+func (g *gate) passCapLocked(set *adminSet) int {
+	if set.Tenant != "" && set.MaxPasses > 0 && set.MaxPasses < g.maxPasses {
+		return set.MaxPasses
+	}
+	return g.maxPasses
+}
+
+// othersLocked sums f over the sets of the tenant of set, apart from the set
+// stored under skip. It is 0 for a set that is not a tenant's. Callers hold mu.
+func (g *gate) othersLocked(set *adminSet, skip string, f func(*adminSet) int) int {
+	if set.Tenant == "" {
+		return 0
+	}
+	n := 0
+	for k, o := range g.st.Admins {
+		if k != skip && o.Tenant == set.Tenant {
+			n += f(o)
+		}
+	}
+	return n
+}
+
+func memberCount(s *adminSet) int { return len(s.Peers) }
+
+func (g *gate) openPassesLocked(s *adminSet, now time.Time) int {
+	n := 0
+	for _, ps := range s.Passes {
+		if ps.UsedBy == "" && now.Before(ps.Expires) {
+			n++
+		}
+	}
+	return n
+}
+
+// tenantRate returns the rate limit in bytes per second that the tokens of
+// the admins vouching for p set, or 0 for none. It is 0 when some admin of p
+// sets no rate, as that admin may carry p's circuits without a limit.
+func (g *gate) tenantRate(p peer.ID) int64 {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	now := time.Now()
+	var rate int64
+	for _, a := range g.vouchers(p, now) {
+		set := g.st.Admins[a.String()]
+		if _, ok := g.tenants[a]; !ok || set == nil || set.RateBPS <= 0 {
+			return 0
+		}
+		if rate == 0 || set.RateBPS < rate {
+			rate = set.RateBPS
+		}
+	}
+	return rate
+}
+
+// effectiveRate combines the relay-wide rate of one circuit with the rate of a
+// token: the token can lower the relay rate, never raise it.
+func effectiveRate(relay, token int64) int64 {
+	if token <= 0 || (relay > 0 && relay <= token) {
+		return relay
+	}
+	return token
 }

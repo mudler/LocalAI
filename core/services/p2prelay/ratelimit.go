@@ -49,6 +49,9 @@ type rateLimitedHost struct {
 	// circuit and leaves the running ones alone.
 	perCircuit atomic.Int64
 	total      *rate.Limiter
+	// gate, when set, adds the rate of a tenant's token to each leg and counts
+	// the circuits of each tenant.
+	gate *gate
 }
 
 func (r *rateLimitedHost) setPerCircuit(bps int64) { r.perCircuit.Store(bps) }
@@ -59,21 +62,39 @@ func (r *rateLimitedHost) SetStreamHandler(pid protocol.ID, handler network.Stre
 		r.Host.SetStreamHandler(pid, handler)
 		return
 	}
-	r.Host.SetStreamHandler(pid, func(s network.Stream) { handler(r.wrap(s)) })
+	r.Host.SetStreamHandler(pid, func(s network.Stream) { handler(r.wrap(s, s.Conn().RemotePeer())) })
 }
 
 // NewStream wraps the streams of the stop protocol.
 func (r *rateLimitedHost) NewStream(ctx context.Context, p peer.ID, pids ...protocol.ID) (network.Stream, error) {
 	s, err := r.Host.NewStream(ctx, p, pids...)
-	if err != nil || !slices.Contains(pids, proto.ProtoIDv2Stop) {
+	if !slices.Contains(pids, proto.ProtoIDv2Stop) {
 		return s, err
 	}
-	return r.wrap(s), nil
+	if err != nil {
+		if r.gate != nil {
+			r.gate.circuitFailed(p)
+		}
+		return s, err
+	}
+	ls := r.wrap(s, p)
+	if r.gate != nil {
+		// The destination leg lives as long as the circuit, and the relay
+		// closes or resets it on every path that ends the circuit.
+		ls.(*limitedStream).release = r.gate.circuitOpened(p)
+	}
+	return ls, nil
 }
 
-func (r *rateLimitedHost) wrap(s network.Stream) network.Stream {
-	ls := &limitedStream{Stream: s, total: r.total}
-	if bps := r.perCircuit.Load(); bps > 0 {
+// wrap limits s, a leg of a circuit of peer p. The token rate of p's tenant
+// lowers the rate of the relay and never raises it.
+func (r *rateLimitedHost) wrap(s network.Stream, p peer.ID) network.Stream {
+	ls := &limitedStream{Stream: s, total: r.total, release: func() {}}
+	bps := r.perCircuit.Load()
+	if r.gate != nil {
+		bps = effectiveRate(bps, r.gate.tenantRate(p))
+	}
+	if bps > 0 {
 		ls.own = newLimiter(bps)
 	}
 	ls.chunk = burst(ls.own, ls.total)
@@ -109,6 +130,8 @@ type limitedStream struct {
 
 	ctx    context.Context
 	cancel context.CancelFunc
+	// release frees the circuit slot of a tenant; it runs once.
+	release func()
 }
 
 func (s *limitedStream) Read(p []byte) (int, error) {
@@ -131,16 +154,19 @@ func (s *limitedStream) Read(p []byte) (int, error) {
 
 func (s *limitedStream) Close() error {
 	s.cancel()
+	s.release()
 	return s.Stream.Close()
 }
 
 func (s *limitedStream) Reset() error {
 	s.cancel()
+	s.release()
 	return s.Stream.Reset()
 }
 
 func (s *limitedStream) ResetWithError(code network.StreamErrorCode) error {
 	s.cancel()
+	s.release()
 	return s.Stream.ResetWithError(code)
 }
 

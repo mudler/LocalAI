@@ -244,4 +244,278 @@ var _ = Describe("tenant gate", func() {
 		Expect(string(b)).To(ContainSubstring(`"tenant": "acme"`))
 		Expect(string(b)).To(ContainSubstring(`"expires"`))
 	})
+
+	Describe("quotas", func() {
+		withQuota := func(tenant string, exp time.Time, mod func(*relaytoken.Claims)) relaytoken.Claims {
+			c := claims(tenant, exp)
+			mod(&c)
+			return c
+		}
+		pass := func(a peer.ID, code string, ttl int, at time.Time) relayproto.Response {
+			resp, _ := g.apply(a, relayproto.Request{Op: relayproto.OpPass,
+				Pass: &relayproto.Pass{Code: code, TTLSeconds: ttl}}, at)
+			return resp
+		}
+
+		It("caps the members of a tenant over all its admins, pending ones included", func() {
+			c := withQuota("acme", now.Add(time.Hour), func(c *relaytoken.Claims) { c.MaxMembers = 3 })
+			a, b, o := newID(), newID(), newID()
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			Expect(g.enrol(b, c, now)).To(Succeed())
+			Expect(g.enrol(o, claims("other", now.Add(time.Hour)), now)).To(Succeed())
+			add(a, 1, newID(), newID())
+			add(b, 1, newID())
+			resp, _ := g.apply(b, relayproto.Request{Op: relayproto.OpAdd, Seq: 2, Peers: peers(newID())}, now)
+			Expect(resp.OK).To(BeFalse())
+			Expect(resp.Err).To(ContainSubstring("too many peers"))
+			Expect(resp.MaxPeers).To(Equal(3))
+			// Another tenant is not affected.
+			add(o, 1, newID(), newID(), newID(), newID())
+		})
+
+		It("counts a pending member and refuses a pass redeemed beyond the quota", func() {
+			c := withQuota("acme", now.Add(time.Hour), func(c *relaytoken.Claims) { c.MaxMembers = 2 })
+			a := newID()
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			add(a, 1, newID())
+			Expect(pass(a, "code-0123456789", 60, now).OK).To(BeTrue())
+			Expect(pass(a, "code-9876543210", 60, now).OK).To(BeTrue())
+			_, _, ok := g.usePass(newID(), "code-0123456789", now)
+			Expect(ok).To(BeTrue())
+			q := newID()
+			_, _, ok = g.usePass(q, "code-9876543210", now)
+			Expect(ok).To(BeFalse())
+			Expect(g.st.Admins[a.String()].Peers).ToNot(HaveKey(q.String()))
+		})
+
+		It("lets a token lower the member cap but never raise it past the relay default", func() {
+			cfg.MaxPeersPerAdmin = 2
+			g2, err := newGate(&cfg)
+			Expect(err).ToNot(HaveOccurred())
+			a, b := newID(), newID()
+			Expect(g2.enrol(a, withQuota("acme", now.Add(time.Hour), func(c *relaytoken.Claims) { c.MaxMembers = 50 }), now)).To(Succeed())
+			Expect(g2.enrol(b, withQuota("zero", now.Add(time.Hour), func(c *relaytoken.Claims) { c.MaxMembers = 0 }), now)).To(Succeed())
+			for _, p := range []peer.ID{a, b} {
+				resp, _ := g2.apply(p, relayproto.Request{Op: relayproto.OpAdd, Seq: 1, Peers: peers(newID(), newID(), newID())}, now)
+				Expect(resp.OK).To(BeFalse())
+				Expect(resp.MaxPeers).To(Equal(2))
+				resp, _ = g2.apply(p, relayproto.Request{Op: relayproto.OpAdd, Seq: 1, Peers: peers(newID(), newID())}, now)
+				Expect(resp.OK).To(BeTrue(), resp.Err)
+			}
+		})
+
+		It("lets a tenant that is over its quota remove members", func() {
+			a := newID()
+			Expect(g.enrol(a, withQuota("acme", now.Add(time.Hour), func(c *relaytoken.Claims) { c.MaxMembers = 3 }), now)).To(Succeed())
+			m1, m2, m3 := newID(), newID(), newID()
+			add(a, 1, m1, m2, m3)
+			Expect(g.enrol(a, withQuota("acme", now.Add(time.Hour), func(c *relaytoken.Claims) { c.MaxMembers = 1 }), now)).To(Succeed())
+			resp, _ := g.apply(a, relayproto.Request{Op: relayproto.OpRemove, Seq: 2, Peers: peers(m1)}, now)
+			Expect(resp.OK).To(BeTrue(), resp.Err)
+			resp, _ = g.apply(a, relayproto.Request{Op: relayproto.OpAdd, Seq: 3, Peers: peers(newID())}, now)
+			Expect(resp.OK).To(BeFalse())
+		})
+
+		It("caps the open passes of a tenant over all its admins", func() {
+			c := withQuota("acme", now.Add(time.Hour), func(c *relaytoken.Claims) { c.MaxPasses = 2 })
+			a, b := newID(), newID()
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			Expect(g.enrol(b, c, now)).To(Succeed())
+			Expect(pass(a, "code-aaaaaaaa", 60, now).OK).To(BeTrue())
+			Expect(pass(b, "code-bbbbbbbb", 60, now).OK).To(BeTrue())
+			resp := pass(b, "code-cccccccc", 60, now)
+			Expect(resp.OK).To(BeFalse())
+			Expect(resp.Err).To(ContainSubstring("too many open passes"))
+			// The same code again is no new pass.
+			Expect(pass(a, "code-aaaaaaaa", 60, now).OK).To(BeTrue())
+			// After one expires, there is room.
+			Expect(pass(b, "code-cccccccc", 60, now.Add(2*time.Minute)).OK).To(BeTrue())
+		})
+
+		It("keeps the pass count of a token at the relay default when it is 0", func() {
+			cfg.MaxPassesPerAdmin = 1
+			g2, err := newGate(&cfg)
+			Expect(err).ToNot(HaveOccurred())
+			a := newID()
+			Expect(g2.enrol(a, withQuota("acme", now.Add(time.Hour), func(c *relaytoken.Claims) { c.MaxPasses = 0 }), now)).To(Succeed())
+			resp, _ := g2.apply(a, relayproto.Request{Op: relayproto.OpPass, Pass: &relayproto.Pass{Code: "code-aaaaaaaa", TTLSeconds: 60}}, now)
+			Expect(resp.OK).To(BeTrue())
+			resp, _ = g2.apply(a, relayproto.Request{Op: relayproto.OpPass, Pass: &relayproto.Pass{Code: "code-bbbbbbbb", TTLSeconds: 60}}, now)
+			Expect(resp.OK).To(BeFalse())
+			Expect(resp.Err).To(ContainSubstring("too many open passes"))
+		})
+
+		It("caps the TTL of a pass to the expiry of the token", func() {
+			a := newID()
+			exp := now.Add(10 * time.Minute)
+			Expect(g.enrol(a, claims("acme", exp), now)).To(Succeed())
+			Expect(pass(a, "code-0123456789", 3600, now).OK).To(BeTrue())
+			for _, ps := range g.st.Admins[a.String()].Passes {
+				Expect(ps.Expires).To(BeTemporally("==", exp))
+				Expect(ps.Keep).To(BeTemporally("==", exp))
+			}
+			// A pass of an operator keeps its TTL.
+			Expect(pass(operator, "code-operator-1", 3600, now).OK).To(BeTrue())
+			Expect(g.st.Admins[operator.String()].Passes[passHash("code-operator-1")].Expires).To(BeTemporally("==", now.Add(time.Hour)))
+		})
+
+		It("refuses a pass redeemed after the expiry of the token and leaves no pending member", func() {
+			a, q := newID(), newID()
+			Expect(g.enrol(a, claims("acme", now.Add(10*time.Minute)), now)).To(Succeed())
+			Expect(pass(a, "code-0123456789", 3600, now).OK).To(BeTrue())
+			_, _, ok := g.usePass(q, "code-0123456789", now.Add(11*time.Minute))
+			Expect(ok).To(BeFalse())
+			Expect(g.st.Admins[a.String()].Peers).To(BeEmpty())
+		})
+
+		It("sweeps members, pending members and passes of an expired admin", func() {
+			a, m, q, other := newID(), newID(), newID(), newID()
+			Expect(g.enrol(a, claims("acme", now.Add(time.Hour)), now)).To(Succeed())
+			Expect(g.enrol(other, claims("other", now.Add(3*time.Hour)), now)).To(Succeed())
+			add(a, 1, m)
+			Expect(pass(a, "code-0123456789", 60, now).OK).To(BeTrue())
+			Expect(pass(a, "code-9876543210", 60, now).OK).To(BeTrue())
+			_, _, ok := g.usePass(q, "code-0123456789", now)
+			Expect(ok).To(BeTrue())
+			drop := g.sweep(now.Add(2 * time.Hour))
+			Expect(drop).To(ConsistOf(a, m, q))
+			Expect(g.st.Admins).ToNot(HaveKey(a.String()))
+			Expect(g.passes).To(BeEmpty())
+			Expect(g.admitted(m)).To(BeFalse())
+			Expect(g.admitted(q)).To(BeFalse())
+			Expect(g.isAdmin(other)).To(BeTrue())
+		})
+
+		It("keeps members and does not sweep them when the token is renewed before expiry", func() {
+			a, m := newID(), newID()
+			Expect(g.enrol(a, claims("acme", now.Add(time.Hour)), now)).To(Succeed())
+			add(a, 1, m)
+			Expect(g.enrol(a, claims("acme", now.Add(24*time.Hour)), now.Add(30*time.Minute))).To(Succeed())
+			Expect(g.sweep(now.Add(2 * time.Hour))).To(BeEmpty())
+			Expect(g.admitted(m)).To(BeTrue())
+			Expect(g.isAdmin(a)).To(BeTrue())
+		})
+	})
+
+	Describe("circuits", func() {
+		// open simulates the relay opening the destination leg of a circuit.
+		open := func(src, dest peer.ID) func() {
+			Expect(g.AllowConnect(src, nil, dest)).To(BeTrue())
+			release := g.circuitOpened(dest)
+			return release
+		}
+
+		It("refuses circuits beyond the cap of a tenant and leaves another tenant alone", func() {
+			a, o := newID(), newID()
+			c := claims("acme", time.Now().Add(time.Hour))
+			c.MaxCircuits = 2
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			Expect(g.enrol(o, claims("other", time.Now().Add(time.Hour)), now)).To(Succeed())
+			m1, m2, m3, m4 := newID(), newID(), newID(), newID()
+			add(a, 1, m1, m2, m3, m4)
+			p1, p2 := newID(), newID()
+			add(o, 1, p1, p2)
+			r1 := open(m1, m2)
+			open(m1, m3)
+			Expect(g.AllowConnect(m1, nil, m4)).To(BeFalse())
+			Expect(g.AllowConnect(p1, nil, p2)).To(BeTrue())
+			// A closed circuit frees its slot, and releasing twice frees one.
+			r1()
+			r1()
+			Expect(g.AllowConnect(m1, nil, m4)).To(BeTrue())
+			Expect(g.AllowConnect(m2, nil, m4)).To(BeFalse())
+		})
+
+		It("counts a circuit before its stream opens, so a burst cannot pass the cap", func() {
+			a := newID()
+			c := claims("acme", time.Now().Add(time.Hour))
+			c.MaxCircuits = 1
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			m1, m2, m3 := newID(), newID(), newID()
+			add(a, 1, m1, m2, m3)
+			Expect(g.AllowConnect(m1, nil, m2)).To(BeTrue())
+			Expect(g.AllowConnect(m1, nil, m3)).To(BeFalse())
+			// A circuit whose destination leg failed to open frees the slot.
+			g.circuitFailed(m2)
+			Expect(g.AllowConnect(m1, nil, m3)).To(BeTrue())
+		})
+
+		It("sums the circuits over the admins of one tenant", func() {
+			a, b := newID(), newID()
+			c := claims("acme", time.Now().Add(time.Hour))
+			c.MaxCircuits = 1
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			Expect(g.enrol(b, c, now)).To(Succeed())
+			a1, a2, b1, b2 := newID(), newID(), newID(), newID()
+			add(a, 1, a1, a2)
+			add(b, 1, b1, b2)
+			open(a1, a2)
+			Expect(g.AllowConnect(b1, nil, b2)).To(BeFalse())
+		})
+
+		It("puts no tenant cap on a token with 0 circuits and none on the operator", func() {
+			a := newID()
+			c := claims("acme", time.Now().Add(time.Hour))
+			c.MaxCircuits = 0
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			ms := []peer.ID{newID(), newID(), newID(), newID()}
+			add(a, 1, ms...)
+			open(ms[0], ms[1])
+			open(ms[0], ms[2])
+			open(ms[0], ms[3])
+			x, y := newID(), newID()
+			add(operator, 1, x, y)
+			open(x, y)
+		})
+
+		It("never gives two tenants a circuit between them", func() {
+			a, b := newID(), newID()
+			Expect(g.enrol(a, claims("acme", time.Now().Add(time.Hour)), now)).To(Succeed())
+			Expect(g.enrol(b, claims("other", time.Now().Add(time.Hour)), now)).To(Succeed())
+			ma, mb := newID(), newID()
+			add(a, 1, ma)
+			add(b, 1, mb)
+			Expect(g.AllowConnect(ma, nil, mb)).To(BeFalse())
+			Expect(g.AllowConnect(mb, nil, ma)).To(BeFalse())
+			Expect(g.AllowConnect(a, nil, mb)).To(BeFalse())
+		})
+
+		It("leaves the relay-wide cap and non-token gates as they were", func() {
+			plain := DefaultConfig(false)
+			plain.DataDir = GinkgoT().TempDir()
+			plain.Admins = []peer.ID{operator}
+			pg, err := newGate(&plain)
+			Expect(err).ToNot(HaveOccurred())
+			x, y := newID(), newID()
+			resp, _ := pg.apply(operator, relayproto.Request{Op: relayproto.OpAdd, Seq: 1, Peers: peers(x, y)}, now)
+			Expect(resp.OK).To(BeTrue())
+			Expect(pg.AllowConnect(x, nil, y)).To(BeTrue())
+			Expect(pg.circuitOpened(y)).ToNot(BeNil())
+		})
+	})
+
+	Describe("rate", func() {
+		It("gives the members of a tenant the rate of its token, the lowest of its admins", func() {
+			a := newID()
+			c := claims("acme", now.Add(time.Hour))
+			c.RateBPS = 5000
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			m := newID()
+			add(a, 1, m)
+			Expect(g.tenantRate(m)).To(BeEquivalentTo(5000))
+			Expect(g.tenantRate(a)).To(BeEquivalentTo(5000))
+			Expect(g.tenantRate(newID())).To(BeZero())
+			x := newID()
+			add(operator, 1, x)
+			Expect(g.tenantRate(x)).To(BeZero())
+		})
+
+		It("applies the lower of the relay rate and the token rate to a circuit leg", func() {
+			Expect(effectiveRate(0, 0)).To(BeZero())
+			Expect(effectiveRate(1000, 0)).To(BeEquivalentTo(1000))
+			Expect(effectiveRate(0, 500)).To(BeEquivalentTo(500))
+			Expect(effectiveRate(1000, 500)).To(BeEquivalentTo(500))
+			Expect(effectiveRate(300, 500)).To(BeEquivalentTo(300))
+		})
+	})
 })

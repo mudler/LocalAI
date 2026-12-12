@@ -201,6 +201,7 @@ func (r *Relay) Start(h host.Host) error {
 	}
 	r.h = h
 	r.rl = newRateLimitedHost(h, r.cfg.RateLimit, r.cfg.TotalRateLimit)
+	r.rl.gate = r.gate
 	rel, err := r.newCircuitRelayLocked()
 	if err != nil {
 		r.h, r.rl = nil, nil

@@ -62,6 +62,8 @@ type gate struct {
 	maxCircuits int64
 	// circuits reports the open circuits, for the relay-wide cap.
 	circuits func() int64
+	// book counts the open circuits of each tenant.
+	book *circuitBook
 }
 
 var errClaimRefused = errors.New("claim refused")
@@ -93,6 +95,7 @@ func newGate(cfg *Config) (*gate, error) {
 		pendingTTL:  cfg.PendingTTL,
 		maxCircuits: int64(cfg.MaxCircuits),
 		circuits:    func() int64 { return 0 },
+		book:        newCircuitBook(),
 	}
 	for _, p := range cfg.Admins {
 		g.admins[p] = true
@@ -306,11 +309,26 @@ func (g *gate) AllowConnect(src peer.ID, _ ma.Multiaddr, dest peer.ID) bool {
 	}
 	now := time.Now()
 	vd := g.vouchers(dest, now)
+	full := false
 	for _, a := range g.vouchers(src, now) {
-		if slices.Contains(vd, a) {
-			xlog.Debug("relay: allow circuit", "src", src, "dest", dest, "admin", a)
-			return true
+		if !slices.Contains(vd, a) {
+			continue
 		}
+		if _, ok := g.tenants[a]; ok {
+			// The circuit counts for the tenant of the admin that vouches
+			// for both ends, over all the admins of that tenant.
+			set := g.st.Admins[a.String()]
+			if !g.book.book(set.Tenant, dest, set.MaxCircuits, now) {
+				full = true
+				continue
+			}
+		}
+		xlog.Debug("relay: allow circuit", "src", src, "dest", dest, "admin", a)
+		return true
+	}
+	if full {
+		xlog.Debug("relay: deny circuit", "src", src, "dest", dest, "reason", "tenant full")
+		return false
 	}
 	xlog.Debug("relay: deny circuit", "src", src, "dest", dest, "reason", "no common admin")
 	return false
@@ -421,9 +439,13 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 				}
 			}
 		}
-		if len(next) > g.maxPerSet {
-			r := fail(fmt.Sprintf("too many peers: %d > %d", len(next), g.maxPerSet))
-			r.MaxPeers = g.maxPerSet
+		// A tenant's quota is summed over all its admins. A tenant whose
+		// token was lowered may still remove members to get back under it.
+		limit := g.memberCapLocked(set)
+		total := len(next) + g.othersLocked(set, key, memberCount)
+		if total > limit && (set.Tenant == "" || len(next) > len(set.Peers)) {
+			r := fail(fmt.Sprintf("too many peers: %d > %d", total, limit))
+			r.MaxPeers = limit
 			return r, nil
 		}
 		set.Peers, set.Seq = next, req.Seq
@@ -473,7 +495,7 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 		}
 		xlog.Info("relay: admin operation", "admin", p, "op", req.Op, "members", len(set.Peers), "seq", set.Seq, "revoked", len(drop))
 	}
-	resp := relayproto.Response{V: relayproto.Version, OK: true, Admin: true, Seq: set.Seq, MaxPeers: g.maxPerSet}
+	resp := relayproto.Response{V: relayproto.Version, OK: true, Admin: true, Seq: set.Seq, MaxPeers: g.memberCapLocked(set)}
 	var ids []peer.ID
 	for k, m := range set.Peers {
 		id, err := peer.Decode(k)
@@ -517,19 +539,19 @@ func (g *gate) addPass(admin peer.ID, set *adminSet, p *relayproto.Pass, now tim
 		return errors.New("pass code in use")
 	}
 	if _, ok := set.Passes[h]; !ok {
-		open := 0
-		for _, ps := range set.Passes {
-			if ps.UsedBy == "" && now.Before(ps.Expires) {
-				open++
-			}
-		}
-		if open >= g.maxPasses {
+		open := g.openPassesLocked(set, now) +
+			g.othersLocked(set, admin.String(), func(s *adminSet) int { return g.openPassesLocked(s, now) })
+		if open >= g.passCapLocked(set) {
 			return fmt.Errorf("too many open passes: %d", open)
 		}
 	} else if set.Passes[h].UsedBy != "" {
 		return errors.New("pass already used")
 	}
 	exp := now.Add(ttl)
+	// A pass never outlives the token of its admin.
+	if set.Expires != nil && exp.After(*set.Expires) {
+		exp = *set.Expires
+	}
 	set.Passes[h] = pass{Label: p.Label, Expires: exp, Keep: exp}
 	return nil
 }
@@ -551,7 +573,7 @@ func (g *gate) usePass(p peer.ID, code string, now time.Time) (peer.ID, time.Dur
 		return "", 0, false
 	}
 	m, exists := set.Peers[p.String()]
-	if !exists && len(set.Peers) >= g.maxPerSet {
+	if !exists && len(set.Peers)+g.othersLocked(set, a.String(), memberCount) >= g.memberCapLocked(set) {
 		return "", 0, false
 	}
 	until := now.Add(g.pendingTTL)
