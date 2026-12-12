@@ -80,6 +80,9 @@ func noteProbeFiles(ctx context.Context, files []mcpconns.File) bool {
 // tool and not as uploaded by the person, and undoing that change removes the
 // one file. A turn that is answered again keeps them, as every changed file.
 //
+// A messaging chat does not send these files with its answer: the model did
+// not write them. attach_file sends one.
+//
 // The files of one chat together stay within a limit. A file that would pass
 // it is not written; its size is checked under the chat's lock, so calls that
 // run at once cannot pass it together.
@@ -116,11 +119,12 @@ func (s *Service) saveToolFiles(ctx context.Context, a workspace.Actor, files []
 	}
 	var saved, failed []string
 	var made []session.ToolFile
+	var over []string // the files past the limit of the chat
+	limitMB := DefaultToolFilesTotalMB
+	if s.d.ToolFilesTotalMB != nil {
+		limitMB = s.d.ToolFilesTotalMB()
+	}
 	err = s.lockToolFiles(ctx, holder, func() error {
-		limitMB := DefaultToolFilesTotalMB
-		if s.d.ToolFilesTotalMB != nil {
-			limitMB = s.d.ToolFilesTotalMB()
-		}
 		used, err := s.toolFilesSize(ctx, a.Principal, folder)
 		if err != nil {
 			return err
@@ -138,7 +142,7 @@ func (s *Service) saveToolFiles(ctx context.Context, a workspace.Actor, files []
 		madeDir := false
 		for _, f := range files {
 			if used+int64(len(f.Data)) > int64(limitMB)<<20 {
-				failed = append(failed, fmt.Sprintf("The file %s was not saved: the files of connector tools in one chat may hold %d MiB together (setting chats_mcp_result_total_mb). Delete files in work/%s to make room.", f.Name, limitMB, toolFilesDir))
+				over = append(over, f.Name)
 				continue
 			}
 			if !madeDir {
@@ -148,7 +152,7 @@ func (s *Service) saveToolFiles(ctx context.Context, a workspace.Actor, files []
 				madeDir = true
 			}
 			n, err := s.d.Files.Store().Put(ctx, writer, dir+f.Name, bytes.NewReader(f.Data),
-				workspace.PutOptions{Title: "Chat saved " + f.Name})
+				workspace.PutOptions{Title: session.ToolResultTitle + f.Name})
 			if err != nil {
 				s.log.Warn("studio: could not save a file of a connector tool", "chat", a.ChatID, "error", err)
 				failed = append(failed, fmt.Sprintf("The file %s was not saved.", f.Name))
@@ -166,6 +170,13 @@ func (s *Service) saveToolFiles(ctx context.Context, a workspace.Actor, files []
 		// the first file.
 		s.log.Warn("studio: could not save the files of a connector tool", "chat", a.ChatID, "error", err)
 		return cannotWrite
+	}
+	if len(over) > 0 {
+		subject := "The file " + over[0] + " was"
+		if len(over) > 1 {
+			subject = "The files " + strings.Join(over, ", ") + " were"
+		}
+		failed = append(failed, fmt.Sprintf("%s not saved: the files of connector tools in one chat may hold %d MiB together (setting chats_mcp_result_total_mb). Delete files in work/%s to make room.", subject, limitMB, toolFilesDir))
 	}
 	var lines []string
 	if len(saved) > 0 {

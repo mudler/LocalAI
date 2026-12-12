@@ -107,6 +107,22 @@ func (s *Service) workerFiles(ctx context.Context, x session.Access, p, chatID s
 	return out
 }
 
+// received says whether the file at p is one that a connector tool returned to
+// the chat of x (session.ChatFile.Received).
+func (s *Service) received(ctx context.Context, x session.Access, p string) bool {
+	t, err := x.Place().Resolve(strings.TrimSpace(p))
+	if err != nil {
+		return false
+	}
+	a := x.Actor()
+	cf, err := s.mgr.FilesIn(ctx, a.Principal, a.ChatID, x.Place())
+	if err != nil {
+		s.log.Warn("studio: could not list the files of a chat", "chat", a.ChatID, "error", err)
+		return false
+	}
+	return slices.ContainsFunc(cf.Files, func(f session.ChatFile) bool { return f.Received && f.Path == t.Abs })
+}
+
 // workerFileTools gives the worker of a job what it needs to send files with
 // its result. The worker works in the files of its parent chat, so a change it
 // makes is recorded there as the parent's, and the job keeps a list of its own:
@@ -132,6 +148,11 @@ func (h *Handovers) workerFileTools(x session.Access, j handover.Job, tools []se
 			p, _ := in[field].(string)
 			p = strings.TrimSpace(p)
 			added := false
+			// A move of a file that a connector tool returned keeps it
+			// that: only attach_file sends it.
+			if from, _ := in["from"].(string); tool.Name == "move_file" && h.svc.received(ctx, x, from) {
+				p = ""
+			}
 			if p != "" {
 				if _, rerr := x.Place().Resolve(p); rerr == nil {
 					// A file beyond the limit stays in the files of the chat;

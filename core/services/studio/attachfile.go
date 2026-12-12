@@ -17,7 +17,7 @@ import (
 const attachFileName = "attach_file"
 
 const attachFileDescription = "Give the person a file that already exists in your files: it is sent to them with your answer. " +
-	"Files you make or change in a turn are attached without this call; use it for a file from an earlier turn or from a folder you were given. " +
+	"Files you make or change in a turn are attached without this call; use it for a file from an earlier turn, from a folder you were given, or one that a tool returned. " +
 	"path is the exact path that your file tools or bash showed, such as /workspace/home/Docs/plan.pdf. " +
 	"Only this call sends a file: never write a file name or a paperclip line as if it were sent. " +
 	"A file that cannot be attached comes back with the reason: tell the person plainly."

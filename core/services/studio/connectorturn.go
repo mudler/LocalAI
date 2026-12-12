@@ -49,7 +49,7 @@ func (s *Service) connectorBlock(ctx context.Context, rec session.ChatRecord, ca
 	case turnsOnly:
 		sb.WriteString(" Files you make or change in a turn are attached to your answer automatically. A file that this turn did not change cannot be sent from here. Never tell them a file path.")
 	default:
-		fmt.Fprintf(&sb, " Files you make or change in a turn are attached to your answer automatically. To give them a file that already exists, call %s with its path."+
+		fmt.Fprintf(&sb, " Files you make or change in a turn are attached to your answer automatically. To give them an existing file, or one a tool saved for you, call %s with its path."+
 			" Use the exact path your file tools or bash showed, for a file in a folder you were given too."+
 			" Say the file is attached only after the call worked; never write a file name or a paperclip line yourself, never say you cannot send files, and never tell them a path."+
 			" Up to %d files per turn, %s each; documents, data, images, audio, video and zip only, no scripts or HTML. If one cannot be attached, say so.",

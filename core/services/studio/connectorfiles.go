@@ -46,7 +46,8 @@ func outboundType(name string) (string, bool) {
 var errFileTooLarge = errors.New("the file is too large")
 
 // turnFiles are the files that a turn of a chat made or changed, among those
-// the chat's access reaches. turn is the number of the turn; 0 means it is
+// the chat's access reaches. A file that a connector tool returned is not one
+// of them: the model did not choose to send it (see attach_file). turn is the number of the turn; 0 means it is
 // not known, and the files changed since the turn began are taken instead.
 func (c *Connectors) turnFiles(ctx context.Context, b connectors.Binding, x session.Access, chatID string, turn int, since time.Time) []session.ChatFile {
 	if !c.svc.d.Files.Available() {
@@ -59,7 +60,7 @@ func (c *Connectors) turnFiles(ctx context.Context, b connectors.Binding, x sess
 	}
 	var out []session.ChatFile
 	for _, f := range cf.Files {
-		if f.Origin == session.FileFromUser {
+		if f.Origin == session.FileFromUser || f.Received {
 			continue
 		}
 		if (turn > 0 && f.Turn == turn) || (turn == 0 && !f.At.Before(since)) {

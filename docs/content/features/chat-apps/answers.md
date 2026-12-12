@@ -288,7 +288,14 @@ content. The files of one message may add up to three times the limit.
 
 On by default. After the answer, the files that the turn wrote or changed go to the
 sender: the files listed in the chat's **Files** with the turn's number, not the files
-the sender attached.
+the sender attached, and not the files that a tool of a connector returned.
+
+The files of [connector tools]({{% relref "/features/chat-apps/mcp-servers" %}}) are saved in
+the chat's files, but they are not sent with the answer, and no note names them. One goes
+only when the agent sends it with `attach_file`. This holds for the calls of sub-agents and
+of the worker of a task handed to another agent too. A move or a rename does not change
+this. A file whose content the agent writes or edits itself in the turn, or a copy that it
+makes, goes like any other file of the agent.
 
 - At most 5 files a turn, each within the [file limit](#file-limits). A larger file
   stays in the chat's files, and the sender gets a sentence that names it and the limit.

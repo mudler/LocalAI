@@ -176,6 +176,8 @@ with `***` first. The API returns it as `output` in the answer of
   and they are part of the chat's changes (the parent's, for a sub-agent). Each
   file is one change, so you can undo it alone in the history of **Files**. When
   you answer a message again or edit it, the files stay.
+  A chat on a messaging app does not send them with its answer, unless the agent
+  attaches one (see [Files the agent makes]({{% relref "/features/chat-apps/answers#files-the-agent-makes-send_files" %}})).
 - **Limits of files.** One result keeps at most 10 files and 64 MiB in all. An
   administrator sets both in **Settings > Tools**
   (`chats_mcp_result_max_files` and `chats_mcp_result_max_mb`, see
