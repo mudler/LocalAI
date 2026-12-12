@@ -435,7 +435,7 @@ index 815e64574..ab643acb2 100644
              ggml_backend_event_free(sched->events[b][c]);
 @@ -2581,6 +2648,7 @@ bool ggml_backend_sched_reserve(ggml_backend_sched_t sched, struct ggml_cgraph *
      GGML_ASSERT(sched);
-     GGML_ASSERT((int)sched->hash_set.size >= measure_graph->n_nodes + measure_graph->n_leafs);
+     ggml_backend_sched_fit_graph(sched, measure_graph);
  
 +    ggml_backend_sched_use_buffers(sched);
      ggml_backend_sched_synchronize(sched);
@@ -485,7 +485,7 @@ index 815e64574..ab643acb2 100644
 +
  bool ggml_backend_sched_alloc_graph(ggml_backend_sched_t sched, struct ggml_cgraph * graph) {
      GGML_ASSERT(sched);
-     GGML_ASSERT((int)sched->hash_set.size >= graph->n_nodes + graph->n_leafs);
+     ggml_backend_sched_fit_graph(sched, graph);
      GGML_ASSERT(!sched->is_alloc);
  
 +    ggml_backend_sched_use_buffers(sched);

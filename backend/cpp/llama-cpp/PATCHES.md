@@ -2335,6 +2335,13 @@ Upstream invariants it relies on. Check them after a bump:
    `ggml-backend.cpp`) apply before 0022, 0082 (`llama-context.cpp`) after it.
    Regenerate 0022 on top of 0018 and 0019, and check that 0082 still applies
    without fuzz.
+5. Pin 87fc32a54: upstream replaced the `hash_set.size` assert at the top of
+   `ggml_backend_sched_reserve` and `ggml_backend_sched_alloc_graph` with
+   `ggml_backend_sched_fit_graph(sched, graph)`. Only the context lines of two
+   hunks of `ggml-backend.cpp` changed (the added `use_buffers` calls are the
+   same), because the patch used the old assert as context. The new
+   `ggml_backend_sched_reserve_size` only measures and does not allocate, so it
+   has no `use_buffers` call.
 
 Measured on NVIDIA GB10 with `llama-server -np 8 -c 32768 -fa on`, Qwen3-8B
 Q4_K_M, 8 prose prompts of 192 tokens per round, alternated rounds, total
