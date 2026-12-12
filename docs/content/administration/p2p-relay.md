@@ -367,6 +367,29 @@ leaves the lists of other tenants and joins the tenant of the pass. A server
 whose token names a new tenant starts with an empty list. So a tenant cannot
 reach, slow down or disconnect the peers of another tenant.
 
+### The token format
+
+The `core/services/p2prelay/relaytoken` package of LocalAI signs and checks
+tokens; an issuer written in Go can use it. An issuer in another language
+writes the same form:
+
+- A token is `base64url(payload) "." base64url(signature)`, both without
+  padding.
+- The payload is a JSON object with these fields and no others: `v` (always
+  `1`), `iss` (the name of the issuer), `kid` (the key id, required), `ten`
+  (the tenant id, required), `peer` (the peer ID of the server, required),
+  `iat` and `exp` (the issue and expiry times, in Unix seconds), and the
+  optional quotas `mm` (devices), `mp` (open passes), `mc` (circuits at
+  once) and `rate` (bytes per second for each circuit). A quota of 0 or a
+  missing quota means the default of the relay.
+- The signature is the Ed25519 signature of the bytes
+  `localai-relay-enrolment-v1` and a newline, followed by the payload bytes
+  exactly as they are sent.
+
+The relay refuses a token with an unknown field, an unknown key id, an
+expiry that is not after the issue time, or an expiry further away than
+`--max-token-life`.
+
 ### The key file
 
 One key for each line: a key id, a space, and the base64 of the 32-byte Ed25519
