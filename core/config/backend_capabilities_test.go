@@ -57,6 +57,13 @@ var _ = Describe("BackendCapabilities", func() {
 })
 
 var _ = Describe("GetBackendCapability", func() {
+	It("advertises BlueTTS streaming and TTS discovery", func() {
+		capability := GetBackendCapability("bluetts")
+		Expect(capability).NotTo(BeNil())
+		Expect(capability.GRPCMethods).To(ContainElements(MethodTTS, MethodTTSStream))
+		Expect(capability.DefaultUsecases).To(ContainElement(UsecaseTTS))
+	})
+
 	It("advertises diffusers sound generation", func() {
 		capability := GetBackendCapability("diffusers")
 		Expect(capability.GRPCMethods).To(ContainElement(MethodSoundGeneration))
