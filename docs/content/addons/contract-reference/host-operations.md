@@ -1464,9 +1464,10 @@ off, and when it loses the grant or the host.
 
 `p2p.status` answers `peerId` of this server, so that the add-on can issue a
 token for the right peer, and `state` of each relay: `in_sync`, `out_of_sync`,
-`open`, `unclaimed`, `not_admin`, `denied`, `unreachable`, `checking`,
-`unauthorised` (the relay refused the token) or `no_tokens` (the relay takes no
-tokens). It answers `unavailable` while P2P does not run on this server.
+`open`, `unclaimed`, `not_admin`, `denied`, `unreachable` (also when the relay
+did not answer the enrolment), `checking`, `unauthorised` (the relay refused the
+token) or `no_tokens` (the relay takes no tokens). It answers `unavailable`
+(HTTP 503) while P2P does not run on this server.
 
 **During an upgrade.** Until the commit, the operations that change something
 answer `not_committed` (HTTP 409). Retry with a pause. Each change is written to the

@@ -3,10 +3,11 @@ package p2prelaymgr
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
+	"github.com/libp2p/go-libp2p/core/protocol"
 	"github.com/mudler/xlog"
+	"github.com/multiformats/go-multistream"
 
 	"github.com/mudler/LocalAI/core/services/p2prelay/relayproto"
 )
@@ -23,6 +24,10 @@ var (
 	// errEnrolRefused is all the manager keeps of a refusal. The relay gives
 	// the same answer for every reason, and the error never has the token.
 	errEnrolRefused = errors.New("the relay refused the enrolment token")
+	// errEnrolNoAnswer means the stream broke before the relay answered. It
+	// is not a refusal: the connection dropped, or the relay was busy or
+	// went down, so the manager shows the relay as unreachable.
+	errEnrolNoAnswer = errors.New("the relay did not answer the enrolment")
 )
 
 func (m *manager) now() time.Time {
@@ -62,6 +67,8 @@ type enrolState struct {
 	// of the next try that the loop makes by itself.
 	fails   int
 	nextTry time.Time
+	// noAnswer says the last failed try got no answer, not a refusal.
+	noAnswer bool
 	// note is shown with the state while a renewal fails and the old
 	// enrolment still holds.
 	note string
@@ -95,7 +102,12 @@ func (m *manager) enrolCall(ctx context.Context, e *entry, token string, v int) 
 		if ctx.Err() != nil {
 			return time.Time{}, ctx.Err()
 		}
-		return time.Time{}, errNoEnrolStream
+		// Only a relay that does not speak the protocol has no enrolment; a
+		// connection that failed to open the stream is tried again later.
+		if errors.Is(err, multistream.ErrNotSupported[protocol.ID]{}) {
+			return time.Time{}, errNoEnrolStream
+		}
+		return time.Time{}, errEnrolNoAnswer
 	}
 	defer func() { _ = s.Close() }()
 	if dl, ok := ctx.Deadline(); ok {
@@ -115,7 +127,7 @@ func (m *manager) enrolCall(ctx context.Context, e *entry, token string, v int) 
 		if ctx.Err() != nil {
 			return time.Time{}, ctx.Err()
 		}
-		return time.Time{}, fmt.Errorf("no answer to the enrolment token: %w", errEnrolRefused)
+		return time.Time{}, errEnrolNoAnswer
 	}
 	if !resp.OK || resp.ExpiresUnix <= 0 {
 		return time.Time{}, errEnrolRefused
@@ -181,6 +193,7 @@ func (m *manager) enrol(ctx context.Context, e *entry, token string, v int, forc
 	valid := e.enr.valid(now)
 	need := force || o.enrol || !valid || !now.Before(e.enr.renewAt)
 	wait := e.enr.fails > 0 && now.Before(e.enr.nextTry) && !o.enrol
+	noAnswer := e.enr.noAnswer
 	e.mu.Unlock()
 	if !need {
 		return enrolContinue, nil
@@ -190,6 +203,10 @@ func (m *manager) enrol(ctx context.Context, e *entry, token string, v int, forc
 			return enrolContinue, nil
 		}
 		m.set(e, func(r *Relay) {
+			if noAnswer {
+				r.State, r.Health = StateUnreachable, "the relay did not answer the enrolment; trying again later"
+				return
+			}
 			r.State, r.Health = StateUnauthorised, "the relay refused the enrolment token; trying again later"
 		})
 		return enrolStop, nil
@@ -206,6 +223,7 @@ func (m *manager) enrol(ctx context.Context, e *entry, token string, v int, forc
 	e.mu.Lock()
 	if err != nil {
 		e.enr.fails++
+		e.enr.noAnswer = errors.Is(err, errEnrolNoAnswer)
 		e.enr.nextTry = now.Add(m.enrolBackoff(e.enr.fails))
 		valid = e.enr.valid(now) && !force
 		if valid {
@@ -215,6 +233,12 @@ func (m *manager) enrol(ctx context.Context, e *entry, token string, v int, forc
 		xlog.Debug("relay enrolment failed", "relay", e.relay.ID, "error", err)
 		if valid {
 			return enrolContinue, nil
+		}
+		if errors.Is(err, errEnrolNoAnswer) {
+			m.set(e, func(r *Relay) {
+				r.State, r.Health = StateUnreachable, "the relay did not answer the enrolment; trying again later"
+			})
+			return enrolStop, nil
 		}
 		m.set(e, func(r *Relay) {
 			r.State, r.Health = StateUnauthorised, "the relay refused the enrolment token: "+shorten(err)

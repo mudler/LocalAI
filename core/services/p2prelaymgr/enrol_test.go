@@ -48,8 +48,10 @@ type fakeRelay struct {
 	// enrol, as a relay in token mode does.
 	closedToStrangers bool
 	// accept is whether an enrol succeeds; lifetime is what it grants.
-	accept   bool
-	lifetime time.Duration
+	accept bool
+	// resetEnrol resets the enrol stream after the request, with no answer.
+	resetEnrol bool
+	lifetime   time.Duration
 	// clock gives the expiry that the relay returns.
 	clock *fakeClock
 
@@ -127,6 +129,10 @@ func (f *fakeRelay) handleEnrol(s network.Stream) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.enrols = append(f.enrols, req)
+	if f.resetEnrol {
+		_ = s.Reset()
+		return
+	}
 	if !f.accept {
 		_ = relayproto.Write(s, relayproto.EnrolResponse{V: req.V, Err: "enrol refused"})
 		return
@@ -307,6 +313,23 @@ var _ = Describe("Manager with enrolment tokens", func() {
 		clock.Advance(time.Hour)
 		Eventually(func() string { return state(m, f.id()) }).WithTimeout(10 * time.Second).Should(Equal(p2prelaymgr.StateInSync))
 		Expect(f.replaceCount()).To(Equal(1))
+	})
+
+	It("does not show a relay that reset the enrolment as one that refused the token", func() {
+		f := newFakeRelay(true, clock)
+		f.set(func(f *fakeRelay) { f.resetEnrol, f.closedToStrangers = true, true })
+		c := &creds{tokens: map[string]string{f.id(): secret}}
+		m := srv.managerWith(nil, c, clock)
+		r, err := m.Add(ctx10(), f.addr(), "", "")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(f.enrolCount()).To(Equal(1))
+		Expect(r.State).To(Equal(p2prelaymgr.StateUnreachable), r.Health)
+		Expect(r.Health).ToNot(ContainSubstring("refused"))
+		Expect(r.Health).ToNot(ContainSubstring(secret))
+		// The next try gets in.
+		f.set(func(f *fakeRelay) { f.resetEnrol = false })
+		m.Resync()
+		Eventually(func() string { return state(m, f.id()) }).WithTimeout(5 * time.Second).Should(Equal(p2prelaymgr.StateInSync))
 	})
 
 	It("renews at half the lifetime, keeps in_sync and writes no new set", func() {
