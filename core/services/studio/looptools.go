@@ -441,6 +441,9 @@ func (h *Loops) startLoop(ctx context.Context, a workspace.Actor, raw json.RawMe
 		return "", err
 	}
 	report, err := h.checkReport(ctx, a.Principal, listAgent(rec), args.Report)
+	if err == nil && report != nil && h.svc.reportBlocked(ctx, rec) {
+		err = fmt.Errorf("report: %w; leave report out", errReportBlocked)
+	}
 	if err != nil {
 		return "", fmt.Errorf("no loop was started: %w", err)
 	}

@@ -3,6 +3,7 @@ package studio_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -90,8 +91,10 @@ var _ = Describe("the destinations an agent can send to", func() {
 		do()
 	})
 
+	names := 0
 	save := func(list []agents.SendTarget, grants ...string) agents.Agent {
-		a, err := r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Reporter", Model: "m", SendTo: list, Builtins: grants})
+		names++
+		a, err := r.svc.SaveAgent(ctx, alice, agents.Agent{Name: fmt.Sprintf("Reporter %d", names), Model: "m", SendTo: list, Builtins: grants})
 		ExpectWithOffset(1, err).NotTo(HaveOccurred())
 		return a
 	}
@@ -320,6 +323,38 @@ var _ = Describe("the destinations an agent can send to", func() {
 			res := r.h.ResultsFor("start_loop")
 			Expect(res).To(HaveLen(1))
 			Expect(res[0].Err).To(MatchError(ContainSubstring("may send only to")))
+		})
+
+		It("does not get around the switch of an automation, nor let a job or a sub-agent send", func() {
+			ls, err := loops.NewJSON("")
+			Expect(err).NotTo(HaveOccurred())
+			h, err := studio.NewLoops(r.svc, studio.LoopOptions{Store: ls, Clock: r.sh.clock.Now, Tick: time.Hour})
+			Expect(err).NotTo(HaveOccurred())
+			r.svc.SetLoops(h)
+			DeferCleanup(h.Close)
+			a := save(to(team.ID, "G1"), "act.send")
+			report := studiotest.ToolStep{Tool: "start_loop", Args: `{"prompt":"watch","interval":"1h","report":{"connection":"` + team.ID + `","channel":"G1","mode":"on_done"}}`}
+			do(report)
+			tr := r.schedule(studio.TriggerInput{Prompt: "CHECK the service", AgentID: a.ID})
+			r.due()
+			chat := r.waitEnded(tr.ID).ChatID
+			res := r.h.ResultsFor("start_loop")
+			Expect(res).To(HaveLen(1))
+			Expect(res[0].Err).To(MatchError(ContainSubstring("may not send")))
+
+			trigger, err := r.sh.chats.GetChat(ctx, alice, chat)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(r.svc.ReportBlockedForTest(ctx, trigger)).To(BeTrue(), "no act.send")
+			mine := chatOf(alice, a.ID)
+			own, err := r.sh.chats.GetChat(ctx, alice, mine)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(r.svc.ReportBlockedForTest(ctx, own)).To(BeFalse())
+			job := session.ChatRecord{ID: "job", Principal: alice, AgentID: a.ID, Origin: session.OriginJob}
+			Expect(r.svc.ReportBlockedForTest(ctx, job)).To(BeTrue())
+			for _, agentID := range []string{"", a.ID, save(nil).ID} {
+				kid := session.ChatRecord{ID: "kid", Principal: alice, Kind: session.KindSubAgent, ParentID: mine, AgentID: agentID}
+				Expect(r.svc.ReportBlockedForTest(ctx, kid)).To(BeTrue(), "sub-agent running as %q", agentID)
+			}
 		})
 	})
 })

@@ -2,10 +2,12 @@ package studio
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 )
@@ -52,6 +54,38 @@ func listAgent(rec session.ChatRecord) string {
 	}
 	return rec.AgentID
 }
+
+// reportBlocked says that the chat rec may send no loop report, because a list
+// of destinations applies to it and it is not a chat that may send. A listing
+// picks where to send, never whether: a job and a sub-agent do not send, and a
+// run that nobody watches needs act.send, as its send_message does. A chat
+// without a list keeps the rules it had. A parent that cannot be read blocks.
+func (s *Service) reportBlocked(ctx context.Context, rec session.ChatRecord) bool {
+	if rec.Origin == session.OriginConnector {
+		return false
+	}
+	limited := s.sendListOf(ctx, rec.Principal, rec.AgentID).limited
+	if rec.Kind == session.KindSubAgent {
+		if limited {
+			return true
+		}
+		// The sub-agent may run as no agent, or as one without a list: the
+		// list of the agent that started it still holds.
+		parent, err := s.getChatEffective(ctx, rec.Principal, rec.ParentID)
+		return err != nil || s.sendListOf(ctx, rec.Principal, listAgent(parent)).limited
+	}
+	if !limited {
+		return false
+	}
+	if rec.Origin == session.OriginJob {
+		return true
+	}
+	pol, unattended := s.actPolicy(ctx, rec)
+	return unattended && !pol.Decide(builtins.ActTool{Name: SendMessageName, Class: builtins.ClassSend}).Allowed
+}
+
+// errReportBlocked is the refusal of a loop report by reportBlocked.
+var errReportBlocked = errors.New("this chat may not send: the agent lists where it may send, and a sub-agent, a job or an automation without the permission to send does not send")
 
 // narrow returns b with only the channels that the list names, and false when
 // none is left.

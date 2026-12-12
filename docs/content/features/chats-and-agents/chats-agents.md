@@ -261,6 +261,8 @@ own messaging connections and one channel you approved for it.
   the server has talk-back on, and the rate limits.
 - A removed or unapproved channel stays in the list and is shown as such. A list with no
   usable entry sends nowhere; it never falls back to "anywhere".
+- A loop report follows the same rule. With a list, a background job and a sub-agent
+  send no report, and a run that nobody watches needs `act.send` to send one.
 - A chat that a connection started (a bot's own chat) is not affected by the list.
 - The delivery target of a trigger, and the **Send message** step of a workflow, are your
   own choices and are not limited by the list.
