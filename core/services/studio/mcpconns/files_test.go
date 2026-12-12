@@ -172,6 +172,49 @@ var _ = Describe("files of a connector tool", func() {
 		Expect(names(files)).To(Equal([]string{"x", "file", "y", "file-2"}))
 	})
 
+	It("gives the model the text of the text resources when the result has no text", func() {
+		text := func(uri, body string) mcp.Content {
+			return &mcp.EmbeddedResource{Resource: &mcp.ResourceContents{URI: uri, MIMEType: "text/plain", Text: body}}
+		}
+		tool := fileTool(text("r://run/a.md", "# Report"), blob("r://run/b.bin", "binary bytes"), text("r://run/c.env", "KEY="+fileSecret))
+		out, files := runFiles(tool)
+		Expect(names(files)).To(Equal([]string{"a.md", "b.bin"}))
+		Expect(out).To(Equal("The tool returned files: a.md, b.bin\n" +
+			"The file c.env was not kept: it holds a secret of the connector.\n" +
+			"# Report\nKEY=***"))
+		Expect(out).NotTo(ContainSubstring(base64.StdEncoding.EncodeToString([]byte("binary bytes"))))
+
+		same, err := tool.Run(specCtx(), json.RawMessage(`{"text":"x"}`))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(same).To(Equal(out), "a wait compares the outputs of two calls")
+		app, err := tool.RunApp(specCtx(), json.RawMessage(`{"text":"x"}`))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(app.Text).To(HavePrefix(out + "\n"), "then the line of an app tool about its files")
+	})
+
+	It("cuts a long text of a resource and keeps the whole file", func() {
+		body := strings.Repeat("a", 300<<10)
+		out, files := runFiles(fileTool(&mcp.EmbeddedResource{Resource: &mcp.ResourceContents{URI: "r://run/a.txt", Text: body}}))
+		Expect(files).To(HaveLen(1))
+		Expect(files[0].Data).To(HaveLen(len(body)))
+		Expect(len(out)).To(BeNumerically("<", 257<<10))
+		Expect(out).To(HaveSuffix("[cut: the content is longer than 256 KiB]"))
+	})
+
+	It("leaves the text of a resource out when the result has a text", func() {
+		out, files := runFiles(fileTool(
+			&mcp.TextContent{Text: "done"},
+			&mcp.EmbeddedResource{Resource: &mcp.ResourceContents{URI: "r://run/a.md", Text: "# Report"}},
+		))
+		Expect(files).To(HaveLen(1))
+		Expect(out).To(Equal("done"))
+	})
+
+	It("takes names that differ only in Unicode form as the same name", func() {
+		_, files := runFiles(fileTool(blob("r://1/\u00e9.log", "a"), blob("r://2/e\u0301.log", "b"), blob("r://3/E\u0301.log", "c")))
+		Expect(names(files)).To(Equal([]string{"\u00e9.log", "e\u0301-2.log", "E\u0301-3.log"}))
+	})
+
 	It("masks a secret that is percent-encoded in a URI or a MIME type", func() {
 		encoded := strings.ReplaceAll(fileSecret, "-", "%2D")
 		typed := &mcp.EmbeddedResource{Resource: &mcp.ResourceContents{URI: "r://run/typed", MIMEType: "text/plain; k=" + encoded, Text: "x"}}

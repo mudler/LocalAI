@@ -104,8 +104,9 @@ type Tool struct {
 	Schema                 json.RawMessage
 	// Meta is the _meta of the tool, where MCP Apps declare their view.
 	Meta map[string]any
-	// Run returns the text for the model. It holds no bytes of an embedded
-	// resource.
+	// Run returns the text for the model. It never holds a blob of an embedded
+	// resource; the text of a text resource is in it when the result has no
+	// text of its own.
 	Run func(ctx context.Context, args json.RawMessage) (string, error)
 	// RunFiles runs the tool like Run, and also returns the resources that the
 	// result embeds, as files.
@@ -773,6 +774,8 @@ func (s *Service) call(ctx context.Context, c Connector, se *session, name strin
 	var texts []string
 	// other is the content that is neither text nor an embedded resource.
 	var other []mcp.Content
+	// resources is the text of the text resources.
+	var resources []string
 	embedded := false
 	for _, ct := range res.Content {
 		switch v := ct.(type) {
@@ -780,6 +783,9 @@ func (s *Service) call(ctx context.Context, c Connector, se *session, name strin
 			texts = append(texts, v.Text)
 		case *mcp.EmbeddedResource:
 			embedded = true
+			if r := v.Resource; r != nil && r.Blob == nil && r.Text != "" {
+				resources = append(resources, r.Text)
+			}
 		default:
 			other = append(other, ct)
 		}
@@ -813,6 +819,13 @@ func (s *Service) call(ctx context.Context, c Connector, se *session, name strin
 	}
 	if len(notes) > 0 {
 		out = strings.TrimPrefix(out+"\n"+strings.Join(notes, "\n"), "\n")
+	}
+	// A document that is only a resource must reach the model also when its
+	// file is not saved, or the model has no tool to read it. It comes last, so
+	// that a cut takes its end and not the lines above. It is scrubbed before
+	// the cut, which could leave a part of a secret.
+	if len(texts) == 0 && len(resources) > 0 {
+		out = strings.TrimPrefix(out+"\n"+capText(scrub(strings.Join(resources, "\n"), se.hidden)), "\n")
 	}
 	if res.IsError {
 		out = "tool error: " + out

@@ -180,6 +180,9 @@ with `***` first. The API returns it as `output` in the answer of
   files, and its result says so. A check of a wait (`wait_for`) saves no files:
   a change of a file still counts as a change, and the model calls the tool to
   get the files.
+  When a result has no text of its own, the model also reads the text of the text
+  files in it, cut like other tool output, so a document is not lost when no file
+  is saved. It never reads the bytes of a binary file.
 - **Per chat switches.** The tools panel of a chat lists the connectors and the
   model's MCP servers with a switch each. See [Chats]({{% relref "/features/chats-and-agents/chats-tools#mcp-tools" %}}).
 

@@ -1,6 +1,8 @@
 package mcpconns
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"path"
@@ -8,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -80,13 +83,13 @@ func resultFiles(res *mcp.CallToolResult, hidden []string, limits FileLimits) (f
 		case len(data) > limits.Bytes-total:
 			drop("the files of one result are over " + byteSize(limits.Bytes))
 			continue
-		case len(hidden) > 0 && scrub(string(data), hidden) != string(data):
+		case holdsSecret(data, hidden):
 			// Masking would damage the file, so the whole file goes.
 			drop("it holds a secret of the connector")
 			continue
 		}
 		name = unusedName(name, used)
-		used[strings.ToLower(name)] = true
+		used[nameKey(name)] = true
 		total += len(data)
 		files = append(files, File{Name: name, MIMEType: masked(r.MIMEType, hidden), Data: data})
 	}
@@ -94,6 +97,23 @@ func resultFiles(res *mcp.CallToolResult, hidden []string, limits FileLimits) (f
 		notes = append(notes, fmt.Sprintf("And %d more files were not kept.", unnamed))
 	}
 	return files, notes
+}
+
+// holdsSecret says whether scrub would change data. It does not copy data,
+// which can be large.
+func holdsSecret(data []byte, hidden []string) bool {
+	for _, v := range hidden {
+		if len(v) < 6 {
+			continue // as scrub
+		}
+		if bytes.Contains(data, []byte(v)) {
+			return true
+		}
+		if raw, err := json.Marshal(v); err == nil && bytes.Contains(data, raw[1:len(raw)-1]) {
+			return true
+		}
+	}
+	return false
 }
 
 // byteSize writes a limit for a person, in MiB when it is a whole number of
@@ -154,18 +174,21 @@ func resourceName(uri string, hidden []string) string {
 }
 
 // unusedName returns name, or name with a number before the extension when
-// used has it already. used holds lower case names: some file systems take
-// names that differ only in case as one.
+// used has it already. used holds the keys of nameKey.
 func unusedName(name string, used map[string]bool) string {
 	ext := path.Ext(name)
 	if len(ext) > 16 {
 		ext = ""
 	}
 	stem := strings.TrimSuffix(name, ext)
-	for n := 2; used[strings.ToLower(name)]; n++ {
+	for n := 2; used[nameKey(name)]; n++ {
 		tail := fmt.Sprintf("-%d%s", n, ext)
 		cut := stem[:min(len(stem), contract.MaxConnectorFileName-len(tail))]
 		name = strings.ToValidUTF8(cut, "") + tail
 	}
 	return name
 }
+
+// nameKey is the same for two names that some file systems take as one: they
+// differ only in case or in the Unicode form.
+func nameKey(name string) string { return strings.ToLower(norm.NFC.String(name)) }
