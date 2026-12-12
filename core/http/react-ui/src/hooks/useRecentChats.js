@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { chatNotificationsApi, chatsApi } from '../utils/api'
 import { menuChats } from '../utils/chatThread'
+import { orderRecentChats } from '../utils/groupRecentChats'
 import { needsYouIds } from '../utils/originChats'
 import { pendingChatDeletes } from './useChatDelete'
 import { usePolling } from './usePolling'
@@ -20,8 +21,9 @@ export function announceChats(chats) {
   window.dispatchEvent(new CustomEvent(EVENT, { detail: chats }))
 }
 
+// Running chats first, then the most recently active (see orderRecentChats).
 export function newestChats(chats, limit) {
-  return [...(chats || [])].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, limit)
+  return orderRecentChats(chats).slice(0, limit)
 }
 
 // The newest chats of the signed-in user, for the sidebar. Only the chats a
