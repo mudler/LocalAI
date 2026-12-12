@@ -270,6 +270,21 @@ func RunStoreSuite(newStore NewStore) {
 		Expect(s.Delete(ctx, "nope")).To(Succeed())
 	})
 
+	It("does not bring a job that is over back to a state that is not", func() {
+		Expect(s.Add(ctx, job("a", route, ""), 9)).To(Succeed())
+		setState(s, "a", handover.StateDone)
+		_, err := s.Update(ctx, "a", func(j *handover.Job) error {
+			j.State = handover.StateWaitingAnswer
+			return nil
+		})
+		Expect(err).To(MatchError(handover.ErrOver))
+		got, err := s.Get(ctx, "a")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.State).To(Equal(handover.StateDone))
+		// A change that keeps it over is fine.
+		setState(s, "a", handover.StateStopped)
+	})
+
 	It("lists the jobs of a route and of a parent chat, oldest first", func() {
 		for _, id := range []string{"c", "a", "b"} {
 			Expect(s.Add(ctx, job(id, route, ""), 9)).To(Succeed())

@@ -226,6 +226,8 @@
   "handover.files_unsure": "I file di #{code} potrebbero non essere arrivati: {names}",
   "handover.failed": "{agent} non è riuscito (#{code}): {reason}",
   "handover.stopped": "{agent} è stato fermato (#{code}): {reason}",
+  "handover.asks": "{agent} chiede (#{code}): {question}",
+  "handover.expired": "{agent} ha smesso di aspettare (#{code}): nessuna risposta in 24 ore.",
   "handover.reason.interrupted": "il server si è riavviato troppe volte mentre lavorava",
   "handover.reason.error": "è finito con un errore",
   "handover.reason.user": "lo hai fermato tu",

@@ -176,6 +176,9 @@ func (s *jsonStore) Update(_ context.Context, id string, change func(*Job) error
 		return Job{}, err
 	}
 	keepIdentity(&next, cur)
+	if err := checkRevive(cur, next); err != nil {
+		return Job{}, err
+	}
 	raw, err := json.Marshal(next)
 	if err != nil {
 		return Job{}, err

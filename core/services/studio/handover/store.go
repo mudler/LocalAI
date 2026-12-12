@@ -65,3 +65,12 @@ func decode(raw []byte) (Job, error) {
 	}
 	return j, nil
 }
+
+// checkRevive refuses a change that moves a job that is over back to a state
+// that is not: a late call of a worker must not bring it to life.
+func checkRevive(cur, next Job) error {
+	if cur.State.Final() && !next.State.Final() {
+		return ErrOver
+	}
+	return nil
+}

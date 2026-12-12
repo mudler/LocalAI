@@ -24,7 +24,21 @@ var (
 	ErrLimit = errors.New("handover: this conversation has as many jobs as it may")
 	// ErrCodeTaken means an unfinished job of the owner has the code.
 	ErrCodeTaken = errors.New("handover: the code is taken")
+	// ErrOver means a change would bring a job that is over back to life.
+	ErrOver = errors.New("handover: the job is over")
 )
+
+// Request statuses.
+const (
+	RequestOpen      = "open"
+	RequestAnswering = "answering"
+	RequestAnswered  = "answered"
+	// RequestGiven is an answer that the worker has been given.
+	RequestGiven = "given"
+)
+
+// Pending reports whether the request still waits for a person.
+func (r Request) Pending() bool { return r.Status == RequestOpen || r.Status == RequestAnswering }
 
 // State is where a job is in its life.
 type State string
@@ -71,9 +85,12 @@ type Request struct {
 	// Proposal and Digest name the held change of an add-on.
 	Proposal string `json:"proposal,omitempty"`
 	Digest   string `json:"digest,omitempty"`
-	// Status is "open", "answering" or "answered".
-	Status  string    `json:"status"`
-	Answer  string    `json:"answer,omitempty"`
+	// Status is "open", "answering", "answered" or "given" (the answer went
+	// to the worker).
+	Status string `json:"status"`
+	Answer string `json:"answer,omitempty"`
+	// By is the account that answered.
+	By      string    `json:"by,omitempty"`
 	Asked   time.Time `json:"asked"`
 	Expires time.Time `json:"expires"`
 	Claimed time.Time `json:"claimed"`

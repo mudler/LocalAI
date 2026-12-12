@@ -166,6 +166,9 @@ func (s *gormStore) Update(ctx context.Context, id string, change func(*Job) err
 			return err
 		}
 		keepIdentity(&next, cur)
+		if err := checkRevive(cur, next); err != nil {
+			return err
+		}
 		row, err := toRow(next)
 		if err != nil {
 			return err

@@ -716,7 +716,7 @@ var _ = Describe("the files of a handover job", func() {
 		It("does not let a result pass a notice that it does not send", func() {
 			r, parent := start()
 			ended(r, parent, "K2K2", func(j *handover.Job) {
-				j.Notices = []handover.Notice{{ID: "n1", Kind: "question"}, {ID: "n2", Kind: "done"}}
+				j.Notices = []handover.Notice{{ID: "n1", Kind: "approval"}, {ID: "n2", Kind: "done"}}
 			})
 			Expect(r.handoff.Pass(ctx)).To(Succeed())
 			Consistently(func() int { return said(r, "(#K2K2)") }, "200ms").Should(BeZero())

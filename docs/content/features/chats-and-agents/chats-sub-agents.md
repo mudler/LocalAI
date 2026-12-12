@@ -229,6 +229,22 @@ not sent is named in one plain message. The server keeps the paths only, not the
 file contents. A connection with **Send the files the agent makes** off sends no
 file of a job.
 
+**Questions to you.** A worker can ask you with `ask_person` when it cannot go on
+without an answer. The call returns at once; the server sends the question to
+the conversation in your language ("Researcher asks (#M4PX): ...", cut to 1000
+characters, with the same breaking of mentions and answer words as a result) and
+the worker ends its turn. The handover then waits for an answer and starts no
+turn. Each question has its own four-character code, which no other open
+question or unfinished handover of the connection has. A worker may have 5
+open questions at once. When no question is open any more, the worker gets all
+the answers in one message and goes on. A handover that waits still counts
+toward the limit of four. A question that nobody answers in 24 hours ends the
+handover as expired, with the sentence "Researcher stopped waiting (#K7QF): no
+answer in 24 hours." Everything a waiting handover needs is in the store, so a
+restart or another frontend loses nothing. A call on a handover that is over
+adds nothing, and an answer to a question that is closed is refused. Only the
+worker of a handover has `ask_person`; a plain chat and the bot do not.
+
 State mode: single-runner (advisory lock); tools on any process only write the
 job. The frontend that leads runs the passes over the jobs and starts the
 worker's turn on a chat worker when there is one. Only one thing lives in the

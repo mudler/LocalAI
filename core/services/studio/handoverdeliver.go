@@ -37,10 +37,12 @@ var handoverEnds = map[string]bool{
 	string(handover.StateStopped): true, string(handover.StateExpired): true,
 }
 
-// handoverSends are the kinds of notice that deliver sends: the ends and the
-// files of a job. A notice of another kind is not its business, but it is not
+// handoverSends are the kinds of notice that deliver sends: the ends, the
+// questions and the files of a job. A notice of another kind is not its business, but it is not
 // passed either: see nextNotice.
-func handoverSends(kind string) bool { return handoverEnds[kind] || kind == noticeFiles }
+func handoverSends(kind string) bool {
+	return handoverEnds[kind] || kind == noticeFiles || kind == noticeQuestion
+}
 
 // deliver sends the notices that job j owes to its conversation, in order. It
 // sends a notice through the outbox of the binding, so the rules of the binding
@@ -190,7 +192,7 @@ func (h *Handovers) fallback(ctx context.Context, j handover.Job, n handover.Not
 	}
 	if nf := h.svc.d.Notify; nf != nil {
 		status := notify.StatusFailed
-		if n.Kind == string(handover.StateDone) {
+		if n.Kind == string(handover.StateDone) || n.Kind == noticeQuestion {
 			status = notify.StatusOK
 		}
 		title, _, _ := strings.Cut(sentence, "\n")
@@ -265,6 +267,16 @@ func (h *Handovers) sentence(ctx context.Context, j handover.Job, n handover.Not
 		}
 	case string(handover.StateFailed):
 		text = v.T("handover.failed", "agent", agent, "code", j.Code, "reason", v.T("handover.reason."+reasonOf(j.Reason)))
+	case string(handover.StateExpired):
+		text = v.T("handover.expired", "agent", agent, "code", j.Code)
+	case noticeQuestion:
+		var q string
+		for _, r := range j.Requests {
+			if r.Code == n.Request {
+				q = r.Text
+			}
+		}
+		text = v.T("handover.asks", "agent", agent, "code", n.Request, "question", plainWorkerText(cutRunes(strings.TrimSpace(q), handoverAskRunes)))
 	default:
 		text = v.T("handover.stopped", "agent", agent, "code", j.Code, "reason", v.T("handover.reason."+reasonOf(j.Reason)))
 	}

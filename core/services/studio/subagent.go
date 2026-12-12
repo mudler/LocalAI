@@ -138,6 +138,7 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	} else {
 		// The worker of a handover job marks its files on the job.
 		tools = s.handoverFileTools(ctx, fx, rec, tools)
+		tools = s.handoverAskTools(ctx, rec, tools)
 	}
 	if s.d.Media != nil {
 		tools = append(tools, s.skillHintTools(fa, dropHidden(s.d.Media.Tools(s.d.Files, x, rec.Model), hidden))...)

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/mudler/LocalAI/core/services/studio/agents"
@@ -134,6 +135,8 @@ func (h *Handovers) start(ctx context.Context, parent, child session.ChatRecord,
 		Created: now, Updated: now,
 	}
 	taken := h.svc.takenCodes(ctx, parent.Principal, parent.OriginID)
+	// An open question of another job has its code too.
+	maps.Copy(taken, h.codes(ctx, parent.Principal, parent.OriginID))
 	for range handoverCodeTries {
 		if j.Code, err = newHandoverCode(); err != nil {
 			return handover.Job{}, err

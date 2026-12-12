@@ -94,6 +94,29 @@ func (h *Handovers) step(ctx context.Context, j handover.Job) error {
 	if why != "" {
 		return h.StopWorker(ctx, j.Owner, j.WorkerChat, why)
 	}
+	// A request that nobody answered in time ends the job, whatever it does.
+	if h.overdue(j) {
+		if err := h.finish(ctx, j.ID, handover.StateExpired, "", ""); err != nil {
+			return err
+		}
+		if j.State == handover.StateRunning {
+			if err := h.svc.Stop(ctx, j.Owner, j.WorkerChat); err != nil && !errors.Is(err, session.ErrNotFound) {
+				return err
+			}
+		}
+		return nil
+	}
+	if j.State == handover.StateWaitingAnswer || j.State == handover.StateWaitingApproval {
+		// Everything a waiting job needs is in the store: no turn runs, and an
+		// answer that another process wrote is read here.
+		if _, err := h.settle(ctx, j); err != nil {
+			return err
+		}
+		if !hasPending(j.Requests) && !hasAnswers(j.Requests) {
+			return h.change(ctx, j, func(cur *handover.Job) { cur.State = handover.StateRunning })
+		}
+		return nil
+	}
 	if j.State != handover.StateRunning {
 		return nil
 	}
@@ -129,6 +152,10 @@ func (h *Handovers) step(ctx context.Context, j handover.Job) error {
 	}
 	switch info.Last {
 	case store.TurnDone, store.TurnPaused:
+		// A worker that asked the person waits for them instead of ending.
+		if moved, err := h.settle(ctx, j); err != nil || moved {
+			return err
+		}
 		return h.finish(ctx, j.ID, handover.StateDone, "", h.svc.finalText(ctx, j.WorkerChat))
 	case store.TurnStopped:
 		return h.finish(ctx, j.ID, handover.StateStopped, handoverStoppedByUser, "")
@@ -179,12 +206,11 @@ func (h *Handovers) finish(ctx context.Context, id string, state handover.State,
 		now := h.o.Clock().UTC()
 		cur.State, cur.Reason, cur.Result, cur.Input = state, reason, result, ""
 		cur.Updated, cur.Ended = now, now
-		// A notice that deliver does not send (a question that a later phase
-		// puts to the person) is moot once the job is over: nobody can answer
-		// it, and it must not hold the end notice or keep the job from being
-		// forgotten.
+		// A question that was not sent yet, or a notice that deliver does not
+		// send, is moot once the job is over: nobody can answer it, and it must
+		// not hold the end notice or keep the job from being forgotten.
 		for i := range cur.Notices {
-			if cur.Notices[i].Sent.IsZero() && !handoverSends(cur.Notices[i].Kind) {
+			if cur.Notices[i].Sent.IsZero() && (!handoverSends(cur.Notices[i].Kind) || cur.Notices[i].Kind == noticeQuestion) {
 				cur.Notices[i].Sent = now
 			}
 		}

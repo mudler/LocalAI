@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
@@ -95,3 +96,16 @@ func SetHandoverFilesTimeoutForTest(d time.Duration) func() {
 	old := handoverFilesTimeout.Swap(int64(d))
 	return func() { handoverFilesTimeout.Store(old) }
 }
+
+// AnswerForTest records an answer to a request of a job, as the reply path does.
+func (h *Handovers) AnswerForTest(ctx context.Context, jobID, code, text, by string) error {
+	return h.answer(ctx, jobID, code, text, by)
+}
+
+// AskForTest records a question of the worker of a job, as ask_person does.
+func (h *Handovers) AskForTest(ctx context.Context, jobID, question string) (string, error) {
+	return h.ask(ctx, jobID, question)
+}
+
+// ComposeAnswersForTest is the message that gives a worker its answers.
+func ComposeAnswersForTest(reqs []handover.Request) string { return composeAnswers(reqs) }

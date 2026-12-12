@@ -203,7 +203,8 @@ func (h *Handovers) stopParent(ctx context.Context, p, conv string) {
 	}
 }
 
-// codes are the codes of the unfinished jobs of a binding.
+// codes are the codes of the unfinished jobs of a binding and of the requests
+// that wait for an answer in them.
 func (h *Handovers) codes(ctx context.Context, owner, binding string) map[string]bool {
 	list, err := h.o.Store.Working(ctx)
 	if err != nil {
@@ -213,6 +214,11 @@ func (h *Handovers) codes(ctx context.Context, owner, binding string) map[string
 	for _, j := range list {
 		if j.Owner == owner && j.Route.Binding == binding && !j.State.Final() {
 			out[j.Code] = true
+			for _, r := range j.Requests {
+				if r.Pending() {
+					out[r.Code] = true
+				}
+			}
 		}
 	}
 	return out

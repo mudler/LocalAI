@@ -1,0 +1,308 @@
+package studio_test
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/handover"
+	"github.com/mudler/LocalAI/core/services/studio/studiotest"
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
+)
+
+var _ = Describe("handover jobs that ask the person", func() {
+	const task = "research the thing"
+	ctx := context.Background()
+
+	var (
+		sh    *shared
+		st    connectors.Store
+		hs    handover.Store
+		mu    sync.Mutex
+		steps map[string][]studiotest.ToolStep
+	)
+	on := func(text string, s ...studiotest.ToolStep) {
+		mu.Lock()
+		defer mu.Unlock()
+		steps[text] = s
+	}
+	script := func(_ workspace.Actor, text string) []studiotest.ToolStep {
+		mu.Lock()
+		defer mu.Unlock()
+		for suffix, s := range steps {
+			if strings.HasSuffix(text, suffix) {
+				return s
+			}
+		}
+		return []studiotest.ToolStep{{Say: "ok"}}
+	}
+	askStep := func(q string) studiotest.ToolStep {
+		return studiotest.ToolStep{Tool: "ask_person", Args: fmt.Sprintf(`{"question":%q}`, q)}
+	}
+
+	BeforeEach(func() {
+		sh, st = newShared(), connStore()
+		var err error
+		hs, err = handover.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		steps = map[string][]studiotest.ToolStep{}
+		on("go", studiotest.ToolStep{Tool: "spawn_agent", Args: `{"agent":"Researcher","task":"` + task + `"}`}, studiotest.ToolStep{Say: "handed"})
+		on(task, askStep("Which colour?"), studiotest.ToolStep{Say: "asked"})
+	})
+
+	start := func() (*handoverRig, string, handover.Job) {
+		r := newHandoverRig(sh, st, hs, script)
+		parent := r.message(11, "go")
+		return r, parent, r.job(parent)
+	}
+	// waiting makes passes until the job waits for an answer.
+	waiting := func(r *handoverRig, parent string) handover.Job {
+		GinkgoHelper()
+		waitFor("the job to wait", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			return r.job(parent).State == handover.StateWaitingAnswer
+		})
+		return r.job(parent)
+	}
+	asked := func(r *handoverRig, n int) {
+		GinkgoHelper()
+		waitFor("the questions", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			c := 0
+			for _, a := range r.bot.answers() {
+				if strings.Contains(a, " asks (#") {
+					c++
+				}
+			}
+			return c >= n
+		})
+	}
+
+	It("posts the question while the job waits and runs no turn", func() {
+		r, parent, j := start()
+		got := waiting(r, parent)
+		Expect(got.Requests).To(HaveLen(1))
+		q := got.Requests[0]
+		Expect(q.Kind).To(Equal("question"))
+		Expect(q.Status).To(Equal("open"))
+		Expect(q.Text).To(Equal("Which colour?"))
+		Expect(q.Code).To(HaveLen(4))
+		Expect(q.Code).NotTo(Equal(got.Code))
+		Expect(q.Expires).To(Equal(q.Asked.Add(24 * time.Hour)))
+		asked(r, 1)
+		Expect(r.bot.answers()).To(ContainElement("Researcher asks (#" + q.Code + "): Which colour?"))
+		waitFor("the notice to be sent", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			n := r.job(parent).Notices
+			return len(n) == 1 && !n[0].Sent.IsZero()
+		})
+		Expect(r.job(parent).Notices[0].Kind).To(Equal("question"))
+		Expect(turn(r.svc, alice, j.WorkerChat).Running).To(BeFalse())
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		Expect(r.words(j.WorkerChat)).To(Equal([]string{task}), "a waiting job starts no turn")
+	})
+
+	It("keeps the message of the question for the reply", func() {
+		r, parent, _ := start()
+		waiting(r, parent)
+		var got handover.Job
+		waitFor("the notice to be sent", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			got = r.job(parent)
+			return len(got.Notices) == 1 && !got.Notices[0].Sent.IsZero()
+		})
+		for _, m := range got.Messages {
+			Expect(m.Request).To(Equal(got.Requests[0].Code))
+		}
+	})
+
+	It("resumes the worker with the answer after a restart", func() {
+		on("blue", studiotest.ToolStep{Say: "painted it blue"})
+		a, parent, _ := start()
+		j := waiting(a, parent)
+		b := a.frontend(script)
+		Expect(a.svc.Close(ctx)).To(Succeed())
+		Expect(b.handoff.AnswerForTest(ctx, j.ID, j.Requests[0].Code, "blue", "11")).To(Succeed())
+		Expect(b.job(parent).Requests[0].By).To(Equal("11"))
+		got := b.drive(parent)
+		Expect(got.State).To(Equal(handover.StateDone))
+		Expect(got.Result).To(Equal("painted it blue"))
+		words := b.words(j.WorkerChat)
+		Expect(words).To(HaveLen(2))
+		Expect(words[1]).To(HaveSuffix("blue"))
+		Expect(words[1]).To(ContainSubstring("Which colour?"))
+	})
+
+	It("waits for every question and then gives the worker all the answers in one turn", func() {
+		on(task, askStep("First?"), askStep("Second?"), studiotest.ToolStep{Say: "asked"})
+		on("green", studiotest.ToolStep{Say: "got both"})
+		r, parent, j := start()
+		got := waiting(r, parent)
+		Expect(got.Requests).To(HaveLen(2))
+		Expect(got.Requests[0].Code).NotTo(Equal(got.Requests[1].Code))
+		Expect(r.handoff.AnswerForTest(ctx, j.ID, got.Requests[0].Code, "red", "11")).To(Succeed())
+		for range 3 {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+		}
+		Expect(r.job(parent).State).To(Equal(handover.StateWaitingAnswer))
+		Expect(r.words(j.WorkerChat)).To(HaveLen(1))
+		Expect(r.handoff.AnswerForTest(ctx, j.ID, got.Requests[1].Code, "green", "11")).To(Succeed())
+		done := r.drive(parent)
+		Expect(done.State).To(Equal(handover.StateDone))
+		words := r.words(j.WorkerChat)
+		Expect(words).To(HaveLen(2))
+		Expect(words[1]).To(And(ContainSubstring("First?"), ContainSubstring("red"), ContainSubstring("Second?"), HaveSuffix("green")))
+		for _, q := range done.Requests {
+			Expect(q.Status).To(Equal("given"))
+		}
+	})
+
+	It("closes a request that is answered or expired, and one that is not there", func() {
+		r, parent, j := start()
+		got := waiting(r, parent)
+		code := got.Requests[0].Code
+		Expect(r.handoff.AnswerForTest(ctx, j.ID, "ZZZZ", "x", "11")).To(MatchError(studio.ErrRequestClosed))
+		Expect(r.handoff.AnswerForTest(ctx, j.ID, code, "one", "11")).To(Succeed())
+		Expect(r.handoff.AnswerForTest(ctx, j.ID, code, "two", "22")).To(MatchError(studio.ErrRequestClosed))
+		Expect(r.job(parent).Requests[0].Answer).To(Equal("one"))
+		Expect(r.handoff.AnswerForTest(ctx, "nope", code, "x", "11")).To(MatchError(handover.ErrNotFound))
+	})
+
+	It("counts a job that waits toward the limit of four", func() {
+		var four []studiotest.ToolStep
+		for i := range 4 {
+			on(fmt.Sprintf("task %d", i), askStep("Which?"), studiotest.ToolStep{Say: "asked"})
+			four = append(four, studiotest.ToolStep{Tool: "spawn_agent", Args: fmt.Sprintf(`{"agent":"Researcher","task":"task %d"}`, i)})
+		}
+		on("go", append(four, studiotest.ToolStep{Say: "handed"})...)
+		on("again", studiotest.ToolStep{Tool: "spawn_agent", Args: `{"agent":"Researcher","task":"fifth"}`}, studiotest.ToolStep{Say: "no"})
+		r := newHandoverRig(sh, st, hs, script)
+		parent := r.message(11, "go")
+		waitFor("four waiting jobs", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			n := 0
+			for _, j := range r.jobs(parent) {
+				if j.State == handover.StateWaitingAnswer {
+					n++
+				}
+			}
+			return n == 4
+		})
+		r.bot.say(2, 11, "Ada", "ada", "again")
+		idle(r.svc, alice, parent)
+		var fifth error
+		waitFor("the fifth call", func() bool {
+			for _, res := range r.spawned(parent) {
+				if res.Err != nil {
+					fifth = res.Err
+				}
+			}
+			return fifth != nil
+		})
+		Expect(fifth).To(MatchError(studio.ErrSubAgentLimit))
+	})
+
+	It("ends the job as expired after 24 hours and says so", func() {
+		r, parent, _ := start()
+		waiting(r, parent)
+		asked(r, 1)
+		sh.clock.Advance(25 * time.Hour)
+		got := r.drive(parent)
+		Expect(got.State).To(Equal(handover.StateExpired))
+		waitFor("the notice", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			return len(r.bot.answers()) > 1
+		})
+		Expect(r.bot.answers()).To(ContainElement("Researcher stopped waiting (#" + got.Code + "): no answer in 24 hours."))
+		Expect(r.handoff.AnswerForTest(ctx, got.ID, got.Requests[0].Code, "late", "11")).To(MatchError(studio.ErrRequestClosed))
+	})
+
+	It("refuses a sixth open question", func() {
+		var six []studiotest.ToolStep
+		for i := range 6 {
+			six = append(six, askStep(fmt.Sprintf("Q%d?", i)))
+		}
+		on(task, append(six, studiotest.ToolStep{Say: "asked"})...)
+		r, parent, j := start()
+		got := waiting(r, parent)
+		Expect(got.Requests).To(HaveLen(5))
+		var res []studiotest.ToolResult
+		for _, x := range r.h.ResultsFor("ask_person") {
+			if x.Chat == j.WorkerChat {
+				res = append(res, x)
+			}
+		}
+		Expect(res).To(HaveLen(6))
+		Expect(res[4].Err).NotTo(HaveOccurred())
+		Expect(res[4].Out).To(Equal("The question was sent. End your turn now; the answer arrives as your next message."))
+		Expect(res[5].Err).To(MatchError(ContainSubstring("5 questions wait")))
+	})
+
+	It("adds nothing to a job that is over", func() {
+		on(task, studiotest.ToolStep{Say: "done"})
+		r, parent, j := start()
+		got := r.drive(parent)
+		_, err := r.handoff.AskForTest(ctx, j.ID, "too late?")
+		Expect(err).To(HaveOccurred())
+		after := r.job(parent)
+		Expect(after.Requests).To(BeEmpty())
+		Expect(after.State).To(Equal(got.State))
+		Expect(after.Notices).To(Equal(got.Notices))
+	})
+
+	It("caps the question and breaks a mass mention", func() {
+		on(task, askStep("@everyone "+strings.Repeat("x", 1500)), studiotest.ToolStep{Say: "asked"})
+		r, parent, _ := start()
+		got := waiting(r, parent)
+		Expect([]rune(got.Requests[0].Text)).To(HaveLen(1001))
+		asked(r, 1)
+		for _, a := range r.bot.answers() {
+			if strings.Contains(a, " asks (#") {
+				Expect(a).NotTo(ContainSubstring("@everyone"))
+			}
+		}
+	})
+
+	It("offers ask_person to the worker of a job and to no other chat", func() {
+		r, parent, j := start()
+		waiting(r, parent)
+		Expect(r.h.ToolNames(j.WorkerChat)).To(ContainElement("ask_person"))
+		Expect(r.h.ToolNames(parent)).NotTo(ContainElement("ask_person"))
+	})
+
+	It("gives a question a code that no other open request or job has", func() {
+		r, parent, j := start()
+		got := waiting(r, parent)
+		codes := r.svc.JobCodesForTest(ctx, alice, r.binding.ID)
+		Expect(codes).To(HaveKey(got.Code))
+		Expect(codes).To(HaveKey(got.Requests[0].Code))
+		for range 4 {
+			_, err := r.handoff.AskForTest(ctx, j.ID, "again?")
+			Expect(err).NotTo(HaveOccurred())
+		}
+		seen := map[string]bool{got.Code: true}
+		for _, q := range r.job(parent).Requests {
+			Expect(seen[q.Code]).To(BeFalse())
+			seen[q.Code] = true
+		}
+	})
+
+	It("composes the answers of the requests that are answered", func() {
+		text := studio.ComposeAnswersForTest([]handover.Request{
+			{Code: "AAAA", Text: "One?", Status: "given", Answer: "old"},
+			{Code: "BBBB", Text: "Two?", Status: "answered", Answer: "yes"},
+			{Code: "CCCC", Text: "Three?", Status: "open"},
+		})
+		Expect(text).To(And(ContainSubstring("Two?"), HaveSuffix("yes")))
+		Expect(text).NotTo(ContainSubstring("old"))
+		Expect(text).NotTo(ContainSubstring("Three?"))
+		Expect(studio.ComposeAnswersForTest(nil)).To(BeEmpty())
+	})
+})
