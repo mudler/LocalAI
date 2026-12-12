@@ -185,6 +185,11 @@ var _ = Describe("relay enrolment tokens", func() {
 			_, err := relaytoken.Sign(priv, claims)
 			Expect(err).To(HaveOccurred())
 		})
+		It("rejects an empty key id", func() {
+			claims.KeyID = ""
+			_, err := relaytoken.Sign(priv, claims)
+			Expect(err).To(MatchError(ContainSubstring("key id")))
+		})
 		It("rejects an empty peer", func() {
 			claims.Peer = ""
 			_, err := relaytoken.Sign(priv, claims)

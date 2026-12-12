@@ -53,6 +53,9 @@ func (g *gate) enrolAndDrop(p peer.ID, c relaytoken.Claims, now time.Time) ([]pe
 	if !now.Before(c.Expires) {
 		return nil, errors.New("p2prelay: enrolment already expired")
 	}
+	if c.Expires.Sub(now) > g.maxTokenLife {
+		return nil, errors.New("p2prelay: token lifetime over the maximum")
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.operators[p] {
@@ -79,6 +82,7 @@ func (g *gate) enrolAndDrop(p peer.ID, c relaytoken.Claims, now time.Time) ([]pe
 	exp := c.Expires
 	set.Tenant, set.Expires = c.Tenant, &exp
 	set.MaxMembers, set.MaxPasses, set.MaxCircuits, set.RateBPS = c.MaxMembers, c.MaxPasses, c.MaxCircuits, c.RateBPS
+	set.KeyID = c.KeyID
 	set.Updated = now
 	evicted := g.evictLocked(p, c.Tenant, now)
 	g.st.Admins[key] = set

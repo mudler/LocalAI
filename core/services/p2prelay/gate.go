@@ -53,6 +53,8 @@ type gate struct {
 	tenants map[peer.ID]tenantInfo
 	// deny returns the denied tenants, or is nil.
 	deny func() map[string]bool
+	// maxTokenLife caps the time from now to the expiry of an enrolment.
+	maxTokenLife time.Duration
 
 	claimCode string
 
@@ -82,20 +84,21 @@ func newGate(cfg *Config) (*gate, error) {
 		return nil, err
 	}
 	g := &gate{
-		path:        path,
-		st:          st,
-		open:        cfg.Open,
-		admins:      map[peer.ID]bool{},
-		operators:   map[peer.ID]bool{},
-		token:       token,
-		tenants:     map[peer.ID]tenantInfo{},
-		deny:        cfg.DenyTenants,
-		maxPerSet:   cfg.MaxPeersPerAdmin,
-		maxPasses:   cfg.MaxPassesPerAdmin,
-		pendingTTL:  cfg.PendingTTL,
-		maxCircuits: int64(cfg.MaxCircuits),
-		circuits:    func() int64 { return 0 },
-		book:        newCircuitBook(),
+		path:         path,
+		st:           st,
+		open:         cfg.Open,
+		admins:       map[peer.ID]bool{},
+		operators:    map[peer.ID]bool{},
+		token:        token,
+		tenants:      map[peer.ID]tenantInfo{},
+		deny:         cfg.DenyTenants,
+		maxTokenLife: cfg.MaxTokenLife,
+		maxPerSet:    cfg.MaxPeersPerAdmin,
+		maxPasses:    cfg.MaxPassesPerAdmin,
+		pendingTTL:   cfg.PendingTTL,
+		maxCircuits:  int64(cfg.MaxCircuits),
+		circuits:     func() int64 { return 0 },
+		book:         newCircuitBook(),
 	}
 	for _, p := range cfg.Admins {
 		g.admins[p] = true
@@ -110,10 +113,17 @@ func newGate(cfg *Config) (*gate, error) {
 	}
 	// An enrolled admin keeps its set until its expiry. A token only counts
 	// in token mode, so leaving that mode drops the sets of enrolled admins.
+	// An enrolment also ends when the key that signed its token is no longer
+	// trusted, or when it lasts longer than the relay now allows: that is
+	// how an operator ends what a leaked key enrolled.
 	now := time.Now()
 	for k, set := range g.st.Admins {
 		p, err := peer.Decode(k)
 		if err != nil || g.admins[p] || set.Expires == nil || !token || g.denied(set.Tenant) || !now.Before(*set.Expires) || set.Tenant == "" {
+			continue
+		}
+		if _, trusted := cfg.IssuerKeys[set.KeyID]; !trusted || set.Expires.Sub(now) > cfg.MaxTokenLife {
+			xlog.Info("relay: dropping an enrolment of a retired key or beyond the maximum token lifetime", "admin", k, "tenant", set.Tenant)
 			continue
 		}
 		g.admins[p] = true

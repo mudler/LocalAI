@@ -118,6 +118,14 @@ var _ = Describe("relay enrolment", func() {
 		Expect(r.Status().Admins).To(Equal(1))
 	})
 
+	It("refuses a token that lives longer than the maximum lifetime of the relay", func() {
+		resp, err := enrol(stranger, relayproto.EnrolRequest{V: 2, Token: sign(stranger, "acme", p2prelay.DefaultMaxTokenLife+time.Hour, priv)})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(resp.OK).To(BeFalse())
+		Expect(resp.Err).To(Equal(refused))
+		Expect(r.Status().Admins).To(Equal(1))
+	})
+
 	It("refuses a peer after too many tries", func() {
 		var last relayproto.EnrolResponse
 		for range 8 {

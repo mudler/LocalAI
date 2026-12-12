@@ -28,6 +28,7 @@ type Command struct {
 	IssuerKeys           string        `name:"issuer-keys" env:"LOCALAI_RELAY_ISSUER_KEYS" type:"path" help:"Token mode: file of issuer public keys, one 'key-id base64-public-key' per line. The relay then admits only servers that present a signed, short-lived enrolment token. Needs --admin and excludes --open"`
 	DenyTenants          string        `name:"deny-tenants" env:"LOCALAI_RELAY_DENY_TENANTS" type:"path" help:"Token mode: file of tenant ids to refuse, one per line (# starts a comment). The relay re-reads it when it changes, at most every 30 seconds"`
 	TokenSkew            time.Duration `name:"token-skew" env:"LOCALAI_RELAY_TOKEN_SKEW" default:"2m" help:"Token mode: clock difference tolerated when a token is checked"`
+	MaxTokenLife         time.Duration `name:"max-token-life" env:"LOCALAI_RELAY_MAX_TOKEN_LIFE" default:"168h" help:"Token mode: longest time from now to the expiry of a token that the relay accepts. Enrolments beyond it are dropped at start. It bounds what a leaked issuer key can do once it is removed"`
 	Open                 bool          `env:"LOCALAI_RELAY_OPEN" help:"Run an open relay that anyone can use. Not recommended: it is logged as a warning at start and every 10 minutes, and it has a bandwidth limit of 64 KiB/s per circuit unless you change --rate-limit"`
 	CircuitMaxBytes      int64         `default:"1073741824" help:"Data one circuit may carry in each direction, in bytes (0: no limit)"`
 	CircuitMaxDuration   time.Duration `default:"30m" help:"Time one circuit may stay open (0: no limit)"`
@@ -85,8 +86,12 @@ func (c *Command) Config() (p2prelay.RunConfig, error) {
 		if len(keys) == 0 {
 			return cfg, fmt.Errorf("--issuer-keys: %s holds no key", c.IssuerKeys)
 		}
+		if c.MaxTokenLife <= 0 {
+			return cfg, errors.New("--max-token-life must be positive")
+		}
 		cfg.IssuerKeys = keys
 		cfg.Skew = c.TokenSkew
+		cfg.MaxTokenLife = c.MaxTokenLife
 	} else if c.DenyTenants != "" {
 		return cfg, errors.New("--deny-tenants needs --issuer-keys: only token mode has tenants")
 	}

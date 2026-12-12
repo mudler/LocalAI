@@ -315,9 +315,7 @@ are not part of the limits that a server can change.
 | `--public-ip <address>` | `LOCALAI_RELAY_PUBLIC_IP` | Public IPv4 address to announce. |
 | `--announce <multiaddr>` | `LOCALAI_RELAY_ANNOUNCE` | Exact addresses to announce. |
 | `--open` | `LOCALAI_RELAY_OPEN` | Open mode. See below. |
-| `--issuer-keys <file>` | `LOCALAI_RELAY_ISSUER_KEYS` | Token mode. File of issuer public keys. See [Token mode](#token-mode). |
-| `--deny-tenants <file>` | `LOCALAI_RELAY_DENY_TENANTS` | Token mode. File of tenant ids to refuse. |
-| `--token-skew <duration>` | `LOCALAI_RELAY_TOKEN_SKEW` | Token mode. Clock difference to tolerate. Default 2m. |
+| `--issuer-keys`, `--deny-tenants`, `--token-skew`, `--max-token-life` | | Token mode. See the options in [Token mode](#token-mode). |
 | `--allow-private-addrs` | | Hand out private addresses too. For a relay on a local network. It turns on by itself when the relay has no public address. |
 | `--reset-admins` | | Forget the admins and their lists, and start unclaimed. |
 | `--json` | | Print the banner as one JSON line. |
@@ -356,6 +354,7 @@ token from your issuer.
 | `--issuer-keys <file>` | `LOCALAI_RELAY_ISSUER_KEYS` | File of issuer public keys. This turns token mode on. |
 | `--deny-tenants <file>` | `LOCALAI_RELAY_DENY_TENANTS` | File of tenant ids that the relay refuses. |
 | `--token-skew <duration>` | `LOCALAI_RELAY_TOKEN_SKEW` | Clock difference to tolerate when the relay checks a token. Default 2m. It widens the start of the validity window only. A token is never valid after its expiry time. |
+| `--max-token-life <duration>` | `LOCALAI_RELAY_MAX_TOKEN_LIFE` | Longest time from now to the expiry of a token that the relay accepts. Default 168h (7 days). A token that lives longer is refused. At start, the relay drops the enrolments that last longer than this. |
 
 ### Tenants are kept apart
 
@@ -390,13 +389,18 @@ The id in the token selects the key that checks it. To rotate without a break:
 1. Add the new public key under a new id (for example `2027-01`) next to the old
    one, and restart the relay.
 2. Make the issuer sign with the new key.
-3. Wait until the last token that the old key signed has expired (24 hours by
-   default). Servers renew their tokens by themselves.
+3. Wait until the last token that the old key signed has expired. That is the
+   lifetime your issuer sets, up to the maximum of the relay
+   (`--max-token-life`). Servers renew their tokens by themselves.
 4. Remove the old id from the file and restart the relay. A token that names a
    removed id is refused.
 
-To retire a key at once, for example after a leak, remove its id right away. The
-servers that hold a token of this key must enrol again with a new one.
+To retire a key at once, for example after a leak, remove its id right away and
+restart the relay. The relay records the key id of each enrolment, and at start
+it drops the enrolments of a key that is no longer in the file, with their
+devices. The servers that hold a token of this key must enrol again with a new
+one. Because of `--max-token-life`, a token that a leaked key signed cannot
+outlive that time, even if it names a later expiry.
 
 ### Refuse a tenant
 

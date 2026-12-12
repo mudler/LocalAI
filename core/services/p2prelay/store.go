@@ -60,6 +60,10 @@ type adminSet struct {
 	MaxPasses   int        `json:"max_passes,omitempty"`
 	MaxCircuits int        `json:"max_circuits,omitempty"`
 	RateBPS     int64      `json:"rate_bps,omitempty"`
+	// KeyID is the id of the issuer key that signed the token, so that
+	// removing a key from the configuration ends its enrolments at the next
+	// start.
+	KeyID string `json:"key_id,omitempty"`
 }
 
 func newAdminSet() *adminSet {

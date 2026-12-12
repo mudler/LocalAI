@@ -78,6 +78,11 @@ func Sign(priv ed25519.PrivateKey, c Claims) (string, error) {
 	if len(priv) != ed25519.PrivateKeySize {
 		return "", errors.New("relaytoken: invalid private key length")
 	}
+	if c.KeyID == "" {
+		// The relay picks the key by this id and records it with the
+		// enrolment, so that removing the key ends the enrolment.
+		return "", errors.New("relaytoken: key id is required")
+	}
 	if c.Tenant == "" {
 		return "", errors.New("relaytoken: tenant is required")
 	}

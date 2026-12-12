@@ -35,6 +35,9 @@ const (
 	DefaultStrangerTimeout            = 10 * time.Second
 	// DefaultSkew is the clock difference tolerated when a token is checked.
 	DefaultSkew = 2 * time.Minute
+	// DefaultMaxTokenLife is the longest time from now to the expiry of a
+	// token that the relay accepts.
+	DefaultMaxTokenLife = 7 * 24 * time.Hour
 
 	// DefaultCeilingCircuitMaxBytes and DefaultCeilingCircuitMaxDuration are
 	// the most data and time per circuit that an admin may set at runtime:
@@ -210,6 +213,11 @@ type Config struct {
 	DenyTenants func() map[string]bool
 	// Skew is the clock difference tolerated when a token is checked.
 	Skew time.Duration
+	// MaxTokenLife caps the time from now to the expiry of a token. It
+	// bounds what a leaked signing key can do: once the key is removed, no
+	// enrolment made with it outlives this time, whatever expiry the token
+	// claims. Enrolments beyond it are also dropped when the relay starts.
+	MaxTokenLife time.Duration
 	// StrangerTimeout closes the connection of a peer that is not a member
 	// (it may only present a pass or claim the relay) after this time.
 	StrangerTimeout time.Duration
@@ -233,6 +241,7 @@ func DefaultConfig(open bool) Config {
 		PendingTTL:        DefaultPendingTTL,
 		StrangerTimeout:   DefaultStrangerTimeout,
 		Skew:              DefaultSkew,
+		MaxTokenLife:      DefaultMaxTokenLife,
 	}
 	if open {
 		c.RateLimit = DefaultOpenRateLimit
@@ -270,6 +279,9 @@ func (c *Config) validate() error {
 	}
 	if c.Skew < 0 {
 		return errors.New("p2prelay: Skew must not be negative")
+	}
+	if len(c.IssuerKeys) > 0 && c.MaxTokenLife <= 0 {
+		return errors.New("p2prelay: MaxTokenLife must be positive in token mode")
 	}
 	if c.PublicIP != nil && c.PublicIP.To4() == nil {
 		return fmt.Errorf("p2prelay: PublicIP %s is not an IPv4 address", c.PublicIP)

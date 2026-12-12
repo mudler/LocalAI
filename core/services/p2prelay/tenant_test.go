@@ -22,7 +22,7 @@ var _ = Describe("tenant gate", func() {
 	)
 
 	claims := func(tenant string, exp time.Time) relaytoken.Claims {
-		return relaytoken.Claims{Tenant: tenant, Expires: exp, MaxMembers: 10, MaxPasses: 2, MaxCircuits: 4, RateBPS: 1000}
+		return relaytoken.Claims{KeyID: "k1", Tenant: tenant, Expires: exp, MaxMembers: 10, MaxPasses: 2, MaxCircuits: 4, RateBPS: 1000}
 	}
 
 	BeforeEach(func() {
@@ -187,6 +187,55 @@ var _ = Describe("tenant gate", func() {
 		Expect(g.AllowConnect(m1, nil, m2)).To(BeFalse())
 		Expect(g.admitted(m1)).To(BeFalse())
 		Expect(g.AllowReserve(m1, nil)).To(BeFalse())
+	})
+
+	It("drops at load an enrolment whose key the relay no longer trusts", func() {
+		p, q, m := newID(), newID(), newID()
+		Expect(g.enrol(p, claims("acme", now.Add(time.Hour)), now)).To(Succeed())
+		c := claims("acme", now.Add(time.Hour))
+		c.KeyID = "k2"
+		Expect(g.enrol(q, c, now)).To(Succeed())
+		add(q, 1, m)
+		b, err := os.ReadFile(filepath.Join(cfg.DataDir, stateFile))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(b)).To(ContainSubstring(`"key_id": "k2"`))
+		// The operator removes k2, for example after a leak, and restarts.
+		g2, err := newGate(&cfg)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(g2.isAdmin(p)).To(BeTrue())
+		Expect(g2.isAdmin(q)).To(BeFalse())
+		Expect(g2.admitted(m)).To(BeFalse())
+		Expect(g2.st.Admins).ToNot(HaveKey(q.String()))
+	})
+
+	It("drops at load an enrolment that names no key", func() {
+		p := newID()
+		Expect(g.enrol(p, claims("acme", now.Add(time.Hour)), now)).To(Succeed())
+		g.st.Admins[p.String()].KeyID = ""
+		Expect(g.save()).To(Succeed())
+		g2, err := newGate(&cfg)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(g2.isAdmin(p)).To(BeFalse())
+	})
+
+	It("refuses a token that lives longer than the maximum lifetime", func() {
+		Expect(cfg.MaxTokenLife).To(Equal(DefaultMaxTokenLife))
+		Expect(DefaultMaxTokenLife).To(Equal(7 * 24 * time.Hour))
+		p := newID()
+		Expect(g.enrol(p, claims("acme", now.Add(DefaultMaxTokenLife+time.Minute)), now)).ToNot(Succeed())
+		Expect(g.isAdmin(p)).To(BeFalse())
+		Expect(g.enrol(p, claims("acme", now.Add(DefaultMaxTokenLife)), now)).To(Succeed())
+	})
+
+	It("drops at load an enrolment that outlives a lowered maximum lifetime", func() {
+		p, q := newID(), newID()
+		Expect(g.enrol(p, claims("acme", now.Add(48*time.Hour)), now)).To(Succeed())
+		Expect(g.enrol(q, claims("acme", now.Add(time.Hour)), now)).To(Succeed())
+		cfg.MaxTokenLife = 24 * time.Hour
+		g2, err := newGate(&cfg)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(g2.isAdmin(p)).To(BeFalse())
+		Expect(g2.isAdmin(q)).To(BeTrue())
 	})
 
 	It("skips an enrolled admin of a denied tenant at load", func() {

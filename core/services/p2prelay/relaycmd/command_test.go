@@ -173,6 +173,16 @@ var _ = Describe("token mode flags", func() {
 		Expect(cfg.IssuerKeys).To(BeEmpty())
 		Expect(cfg.DenyTenants).To(BeNil())
 		Expect(cfg.Skew).To(Equal(p2prelay.DefaultSkew))
+		Expect(cfg.MaxTokenLife).To(Equal(p2prelay.DefaultMaxTokenLife))
+	})
+
+	It("reads the maximum token lifetime and refuses one that is not positive", func() {
+		dir := GinkgoT().TempDir()
+		cfg, err := parse("--admin", fixtureAdmin(), "--issuer-keys", fixtureKeys(dir), "--max-token-life", "48h").Config()
+		Expect(err).ToNot(HaveOccurred())
+		Expect(cfg.MaxTokenLife).To(Equal(48 * time.Hour))
+		_, err = parse("--admin", fixtureAdmin(), "--issuer-keys", fixtureKeys(dir), "--max-token-life", "0s").Config()
+		Expect(err).To(MatchError(ContainSubstring("--max-token-life")))
 	})
 
 	It("refuses --issuer-keys with --open", func() {
