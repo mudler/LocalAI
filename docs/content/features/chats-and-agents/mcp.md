@@ -493,6 +493,34 @@ agent:
   max_iterations: 10
 ```
 
+### Floo (deploy and run web apps)
+
+[Floo](https://getfloo.com/docs/guides/mcp) is a platform that runs agents' web apps in production: hosting, Postgres, sign-in for people and agents, scheduled jobs, file storage, secrets and logs. Its MCP server is remote and hosted, so there is nothing to install or run locally. It speaks Streamable HTTP at `https://api.getfloo.com/mcp` and authenticates with a Floo API key, which LocalAI sends as the bearer `token` below. Set the token to your own key (the value of `FLOO_KEY` in Floo's own documentation) and keep it out of version control, as with any other server token.
+
+```yaml
+name: floo-agent
+backend: llama-cpp
+parameters:
+  model: qwen3-4b.gguf
+
+mcp:
+  auto: true
+  remote: |
+    {
+      "mcpServers": {
+        "floo": {
+          "url": "https://api.getfloo.com/mcp",
+          "token": "your-floo-api-key"
+        }
+      }
+    }
+
+agent:
+  max_iterations: 10
+```
+
+With `auto: true`, requests that name no server use Floo's tools; otherwise select it per request with `"metadata": {"mcp_servers": "floo"}`, as in [Selecting MCP Servers via `metadata`](#selecting-mcp-servers-via-metadata). The model can then call Floo's tools (for example `list_orgs`, `list_apps`, `create_app`, `plan_deploy`, `list_deploys`, `get_logs` and `set_env_var`) to create an app, deploy it, set its secrets and read its logs, for example in answer to: "Create a Floo app for this project, deploy it, and show me the latest deploy logs."
+
 ## How It Works
 
 1. **Tool Discovery**: LocalAI connects to configured MCP servers and discovers available tools
