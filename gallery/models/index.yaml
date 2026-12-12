@@ -99728,3 +99728,68 @@
         model: llama-cpp/models/Qwen4-35B-A3B-UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf
       template:
         use_tokenizer_template: true
+- kind: model
+  id: qwen4-35b-a3b-abliterated-ud
+  name: qwen4-35b-a3b-abliterated-ud
+  version: 0.0.0-gallery.7836ff17f5c2
+  description: |
+    # Read our How to Run Qwen4-35B-A3B Guide!
+
+    Unsloth Dynamic v3.1 GGUFs achieve superior accuracy for local inference.
+
+    Qwen4’s Engram offloads to SSD, reducing RAM/VRAM use. Unsloth Desktop automates this, enabling 3-bit GGUF run on 18GB RAM. You can swap n-grams. Engram Guide
+    MTP (optional) is built into every quant for faster inference. Read MTP Guide
+    To run, use Unsloth Desktop app or llama.cpp. See Qwen4-35B-A3B running in Unsloth Desktop:
+
+    # Qwen4-35B-A3B
+
+    Since the release of Qwen3.8-Flash-Next, the community has embraced the Qwen4 architecture with remarkable creativity. Built for efficient inference, the Qwen4 architecture has already found its way into a wide range of new use cases through community-driven work, especially in local, self-hosted deployment.
+
+    Meanwhile, we've been pushing hard to unlock the full potential of this next-generation architecture, culminating in Qwen4-Max, the flagship of the Qwen4 series: an ultra-sparse model designed for long-horizon agentic applications, with cost-effectiveness optimized across the board.
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+  tags:
+    - llm
+    - gguf
+    - reasoning
+  icon: https://github.com/unslothai/unsloth/raw/main/images/unsloth%20new%20logo.png
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf
+        sha256: 93808e18f16e4b34ed3a40d016f1eaa4464e520ccc4b247cba1d842d71137f4a
+        uri: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf
+      - filename: llama-cpp/models/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00002-of-00002.gguf
+        sha256: 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
+        uri: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00002-of-00002.gguf
+      - filename: llama-cpp/mmproj/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/mmproj-BF16.gguf
+        sha256: db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e
+        uri: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/mmproj-BF16.gguf
+    overrides:
+      backend: llama-cpp
+      function:
+        automatic_tool_parsing_fallback: true
+        grammar:
+          disable: true
+      known_usecases:
+        - chat
+      mmproj: llama-cpp/mmproj/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/mmproj-BF16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-mtp
+      parameters:
+        min_p: 0
+        model: llama-cpp/models/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf
+        repeat_penalty: 1
+        temperature: 1
+        top_k: 20
+        top_p: 0.95
+      template:
+        use_tokenizer_template: true
