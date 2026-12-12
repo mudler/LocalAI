@@ -118,7 +118,7 @@ With authentication on, add `-H "Authorization: Bearer $API_KEY"` to each reques
 `takes` and `gives` are what the agent takes and gives as a step of a [workflow]({{% relref "/features/chats-and-agents/workflows" %}}): at most 32 fields each, as `{path, type, items, label, description, example, fields}`, with the types `text`, `number`, `yesno`, `time`, `list` and `record`. An agent with no `gives` gives its last answer as the text `answer`. On the agent's edit page, **In automations** edits both lists. The agent page lists the workflows with a step of the agent under **Used by automations**; `GET /api/chats/agents/{id}/automations` lists them, with the one-step automations that ask the agent. While any of them uses the agent, `DELETE /api/chats/agents/{id}` is refused with `409` (`agent_in_use`) unless it has `force=true`: the page shows the list and asks before it deletes.
 
 `GET`, `PUT` and `DELETE /api/chats/agents/{id}` read, replace and delete one.
-A `PUT` replaces every field except `folders` (see below), the tool switches `builtins_off` and `builtins_on`, the [connections](#connections-of-an-agent) and `takes` and `gives`, which it keeps when the body does not name them (an empty list or object clears them). Chats that already run with the agent use the new
+A `PUT` replaces every field except `folders` (see below), the tool switches `builtins_off` and `builtins_on`, the [connections](#connections-of-an-agent), [`send_to`](#can-send-to) and `takes` and `gives`, which it keeps when the body does not name them (an empty list or object clears them). Chats that already run with the agent use the new
 definition from their next turn. Another user's agent is `404`, unless it is
 [shared with you](#share-an-agent): then you may read it and chat with it, and
 an edit, a delete or an export is `403`.
@@ -243,6 +243,40 @@ list is read as a set of one. A `PUT` that does not name `connections` keeps
 them, and `{}` clears them. The export file never carries them: a binding ID
 belongs to one server, so the format and its version are unchanged, and an
 imported agent has no connections until you choose some.
+
+### Can send to
+
+An agent can list the only destinations it may send messages to. In the agent editor,
+open **Where this agent is connected** and use **Can send to**: each entry is one of your
+own messaging connections and one channel you approved for it.
+
+- With no entry, nothing changes: `send_message` follows the permissions of your
+  connections.
+- With entries, the agent sends only there, in its chats, in the trigger runs and the
+  workflow agent steps that run as it, and in the reports of its loops. Listing a
+  destination is what lets this agent send there, so the agent that answers on that
+  connection needs no **Post to other channels** grant for these sends. Everything else
+  still applies: the connection is yours, is on and can receive messages, its own
+  permissions allow it, the channel is still approved, the add-on is available to you,
+  the server has talk-back on, and the rate limits.
+- A removed or unapproved channel stays in the list and is shown as such. A list with no
+  usable entry sends nowhere; it never falls back to "anywhere".
+- A chat that a connection started (a bot's own chat) is not affected by the list.
+- The delivery target of a trigger, and the **Send message** step of a workflow, are your
+  own choices and are not limited by the list.
+- A person you share the agent with never gets your connections, so their chats with an
+  agent that has a list send nothing.
+
+The switch **May send during automations** is the `act.send` grant of the agent. It is off
+by default, and choosing a destination does not turn it on. A trigger also needs
+`act.send` in its `acts`; the automation editor has the same switch next to where the
+answer goes. A run that reads mail or web pages can be tricked into sending your data, so
+turn it on only when the automation has to send.
+
+Over the API the list is `send_to`, a list of `{"connection": <binding id>, "channel":
+<channel id>}`. A write refuses a new entry that is not an approved channel of one of your
+connections that can receive messages. A `PUT` without `send_to` keeps the list, and `[]`
+removes it.
 
 ### Resources of an agent
 
@@ -535,6 +569,7 @@ a file it cannot read safely instead of importing an agent with more access:
 | 3 | Has several folders. The file carries `folders`, a list of the same `{path, mode}` entries. |
 | 4 | Has tool switches (`builtins_off`, `builtins_on`). A server that does not know them refuses the file instead of giving the agent every tool. |
 | 5 | Belongs to a project. The file carries `projectRef` (the project name, as a hint only) and the two project folders as the project-relative paths `files` and `memory`. It carries no folder ID and no path of your files. |
+| 6 | Has a list in [Can send to](#can-send-to). The connection IDs are never written: the file says only that there is a list. The imported agent has one destination that is not chosen, so it sends nowhere until you choose destinations or remove the entry. A server that does not know version 6 refuses the file. |
 
 A server that reads only version 1 refuses a version 2 file, and one that
 reads only version 2 refuses a version 3 file, so an agent limited to folders

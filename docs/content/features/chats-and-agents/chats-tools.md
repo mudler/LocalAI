@@ -285,6 +285,10 @@ the sender used; see [Chat apps]({{% relref "/features/chat-apps/actions" %}}).
 
 ### From a trigger run
 
+An agent with a list in [Can send to]({{% relref "/features/chats-and-agents/chats-agents#can-send-to" %}})
+is offered only the listed destinations, in Studio chats, loops, trigger runs and workflow
+agent steps.
+
 A trigger run gets `send_message` only when the trigger holds `act.send` (see
 [Action policy of unattended runs]({{% relref "/features/chats-and-agents/chats-agents#action-policy-of-unattended-runs" %}})).
 Without it the run does not see the tool. The run still reports to the delivery
