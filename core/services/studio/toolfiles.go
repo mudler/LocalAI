@@ -6,9 +6,11 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"path"
 	"strings"
+	"sync"
 
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
@@ -17,7 +19,14 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/workspace/workfiles"
 )
 
-const keptNoFiles = "The files were not saved: this chat keeps no files."
+const (
+	keptNoFiles = "The files were not saved: this chat keeps no files."
+	cannotWrite = "The files were not saved: the work folder of this chat could not be written."
+)
+
+// DefaultToolFilesTotalMB is the most MiB that the files of connector tools
+// hold together in one chat, when Deps.ToolFilesTotalMB gives none.
+const DefaultToolFilesTotalMB = 1024
 
 // toolFilesFolder is the chat that holds the files of the tools of rec, itself
 // or its parent for a sub-agent, and the name of its folder. It makes the
@@ -70,6 +79,10 @@ func noteProbeFiles(ctx context.Context, files []mcpconns.File) bool {
 // and is listed on the card of the call. So the chat shows it as made by a
 // tool and not as uploaded by the person, and undoing that change removes the
 // one file. A turn that is answered again keeps them, as every changed file.
+//
+// The files of one chat together stay within a limit. A file that would pass
+// it is not written; its size is checked under the chat's lock, so calls that
+// run at once cannot pass it together.
 func (s *Service) saveToolFiles(ctx context.Context, a workspace.Actor, files []mcpconns.File) string {
 	const none = "The files were not saved: this chat has no work folder."
 	if !privacy.Allows(ctx, privacy.StoreContent) {
@@ -101,31 +114,58 @@ func (s *Service) saveToolFiles(ctx context.Context, a workspace.Actor, files []
 	if workspace.HasFence(a) {
 		guest = workfiles.ChatGuestFolder
 	}
-	// The folder of the call is made first, as makeWorkFolder makes it: a
-	// change set of no chat. The change set of each file then holds that file
-	// alone, and can be undone while the others stay.
-	user := a
-	user.ChatID = ""
-	if _, err := s.d.Files.Store().Mkdir(ctx, user, strings.TrimSuffix(dir, "/")); err != nil {
-		s.log.Warn("studio: could not make the folder of the files of a connector tool", "chat", a.ChatID, "error", err)
-		return "The files were not saved: the work folder of this chat could not be written."
-	}
-	// With the fence kept: only the chat that the change belongs to differs.
-	writer := a
-	writer.ChatID = holder
 	var saved, failed []string
 	var made []session.ToolFile
-	for _, f := range files {
-		n, err := s.d.Files.Store().Put(ctx, writer, dir+f.Name, bytes.NewReader(f.Data),
-			workspace.PutOptions{Title: "Chat saved " + f.Name})
-		if err != nil {
-			s.log.Warn("studio: could not save a file of a connector tool", "chat", a.ChatID, "error", err)
-			failed = append(failed, fmt.Sprintf("The file %s was not saved.", f.Name))
-			continue
+	err = s.lockToolFiles(ctx, holder, func() error {
+		limitMB := DefaultToolFilesTotalMB
+		if s.d.ToolFilesTotalMB != nil {
+			limitMB = s.d.ToolFilesTotalMB()
 		}
-		s.d.Files.Written(ctx, n, a.Principal)
-		saved = append(saved, guest+sub+f.Name)
-		made = append(made, session.ToolFile{Path: s.d.Files.Rel(a.Principal, n.Path), Rev: n.Rev, Op: session.ToolFileCreated})
+		used, err := s.toolFilesSize(ctx, a.Principal, folder)
+		if err != nil {
+			return err
+		}
+		// The folder of the call is made before its first file, as
+		// makeWorkFolder makes it: a change set of no chat. The change set of
+		// each file then holds that file alone, and can be undone while the
+		// others stay.
+		user := a
+		user.ChatID = ""
+		// With the fence kept: only the chat that the change belongs to
+		// differs.
+		writer := a
+		writer.ChatID = holder
+		madeDir := false
+		for _, f := range files {
+			if used+int64(len(f.Data)) > int64(limitMB)<<20 {
+				failed = append(failed, fmt.Sprintf("The file %s was not saved: the files of connector tools in one chat may hold %d MiB together (setting chats_mcp_result_total_mb). Delete files in work/%s to make room.", f.Name, limitMB, toolFilesDir))
+				continue
+			}
+			if !madeDir {
+				if _, err := s.d.Files.Store().Mkdir(ctx, user, strings.TrimSuffix(dir, "/")); err != nil {
+					return err
+				}
+				madeDir = true
+			}
+			n, err := s.d.Files.Store().Put(ctx, writer, dir+f.Name, bytes.NewReader(f.Data),
+				workspace.PutOptions{Title: "Chat saved " + f.Name})
+			if err != nil {
+				s.log.Warn("studio: could not save a file of a connector tool", "chat", a.ChatID, "error", err)
+				failed = append(failed, fmt.Sprintf("The file %s was not saved.", f.Name))
+				continue
+			}
+			used += n.Size
+			s.d.Files.Written(ctx, n, a.Principal)
+			saved = append(saved, guest+sub+f.Name)
+			made = append(made, session.ToolFile{Path: s.d.Files.Rel(a.Principal, n.Path), Rev: n.Rev, Op: session.ToolFileCreated})
+		}
+		return nil
+	})
+	if err != nil {
+		// Nothing was written yet: each error that ends the save comes before
+		// the first file.
+		s.log.Warn("studio: could not save the files of a connector tool", "chat", a.ChatID, "error", err)
+		return cannotWrite
 	}
 	var lines []string
 	if len(saved) > 0 {
@@ -137,4 +177,44 @@ func (s *Service) saveToolFiles(ctx context.Context, a workspace.Actor, files []
 		lines = append([]string{"Files saved:"}, saved...)
 	}
 	return strings.Join(append(lines, failed...), "\n")
+}
+
+// lockToolFiles runs fn under the lock of the tool files of one chat.
+func (s *Service) lockToolFiles(ctx context.Context, chatID string, fn func() error) error {
+	if s.d.ToolFilesLock != nil {
+		return s.d.ToolFilesLock(ctx, chatID, fn)
+	}
+	m, _ := s.toolFileLocks.LoadOrStore(chatID, &sync.Mutex{})
+	mu := m.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
+	return fn()
+}
+
+// toolFilesSize is the size of the live files in the tool-files folder of the
+// chat folder, read from the shared store so that every frontend counts the
+// same. A deleted file is not listed and does not count.
+func (s *Service) toolFilesSize(ctx context.Context, principal, folder string) (int64, error) {
+	// As the user: the whole folder counts, whatever this run may reach.
+	a := userChatActor(principal, "")
+	queue := []string{session.HomePath(principal) + workfiles.Folder(folder) + "/" + toolFilesDir}
+	var total int64
+	for len(queue) > 0 {
+		nodes, err := s.d.Files.Store().List(ctx, a, queue[0])
+		queue = queue[1:]
+		if errors.Is(err, workspace.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return 0, err
+		}
+		for _, n := range nodes {
+			if n.Kind == workspace.KindDir {
+				queue = append(queue, n.Path)
+				continue
+			}
+			total += n.Size
+		}
+	}
+	return total, nil
 }

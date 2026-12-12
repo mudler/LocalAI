@@ -435,6 +435,9 @@ export const FIELDS = [
   { key: 'chats_mcp_result_max_mb', group: 'tools', was: 'chats', kind: 'int', label: 'Size of the files of a connector tool',
     desc: 'The most MiB that the kept files of one result may hold together (1 to 1024). The server holds a result in memory while it saves the files.',
     placeholder: '64', default: 64, min: 1, max: 1024, unit: 'MiB', apply: 'live' },
+  { key: 'chats_mcp_result_total_mb', group: 'tools', was: 'chats', kind: 'int', label: 'Connector tool files in one chat',
+    desc: 'The most MiB that the files of connector tools may hold together in one chat (1 to 102400). Past it, a file is not saved and the result says so.',
+    placeholder: '1024', default: 1024, min: 1, max: 102400, unit: 'MiB', apply: 'live' },
   // The approvals of the automations (core/config/runtime_settings_registry.go;
   // read before each step of a run, so live).
   { key: 'automations_skip_approvals', group: 'tools', was: 'chats', kind: 'bool', label: 'Automations run without approval',

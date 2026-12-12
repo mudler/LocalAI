@@ -242,6 +242,13 @@ func (a *Application) initStudioService() {
 		}
 	}
 	deps.WorkFolderOn = func() bool { return !a.applicationConfig.DisableChatsWorkFolder }
+	deps.ToolFilesTotalMB = a.applicationConfig.EffectiveChatsMCPResultTotalMB
+	if db := a.authDB; a.Distributed() != nil && db != nil {
+		// Parallel saves of one chat on different frontends take one lock.
+		deps.ToolFilesLock = func(ctx context.Context, chatID string, fn func() error) error {
+			return advisorylock.WithLockCtx(ctx, db, advisorylock.KeyFromString("studio-tool-files:"+chatID), fn)
+		}
+	}
 	deps.GoalLimits = func() (int, int) {
 		return a.applicationConfig.EffectiveChatsGoalMaxTurns(), a.applicationConfig.EffectiveChatsGoalMaxSteps()
 	}

@@ -249,6 +249,7 @@ The **Tools** tab lists the built-in chat tools, from `GET /api/chats/admin/tool
 - **Files of connector tools** (apply at the next call; see [MCP servers]({{% relref "/features/chat-apps/mcp-servers" %}})), per tool result:
   - `chats_mcp_result_max_files` (1 to 100, default 10): how many files are kept.
   - `chats_mcp_result_max_mb` (1 to 1024, default 64): the most MiB that the kept files may hold together. The server holds a result in memory while it saves the files.
+  - `chats_mcp_result_total_mb` (1 to 102400, default 1024): the most MiB that the files of connector tools may hold together in one chat, under its `work/tool-files/` folder. This one is per chat, not per result.
 - **Add-ons that replace a built-in tool** (`chats_tool_providers`, a map such as `{"bash": "sandbox", "xlsx": "office"}`, applies at once): when several add-ons replace one tool, the one that serves it. The keys are the replaceable tools (`bash`, `web_search`, `web_fetch`) and the replaceable built-in skills (`xlsx`, `docx`, `pptx`, `pdf`). A chosen add-on that cannot serve a chat (stopped, off for the chat) leaves the name to the built-in, not to another add-on. With none chosen, the add-on installed first serves (ties go by add-on ID), and the tab marks it as the default and says that you should choose. See [Tools that replace a built-in tool]({{% relref "/addons/contract-reference/owner-forwarding#tools-that-replace-a-built-in-tool" %}}).
 
 ### Plugins

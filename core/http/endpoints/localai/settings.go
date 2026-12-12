@@ -605,6 +605,7 @@ func validateEgressSettings(s config.RuntimeSettings, body []byte, privateOn boo
 		{"chats_addon_tool_calls_at_once", s.ChatsAddonToolCallsAtOnce, config.MaxChatsAddonToolCallsAtOnce},
 		{"chats_mcp_result_max_files", s.ChatsMCPResultMaxFiles, config.MaxChatsMCPResultMaxFiles},
 		{"chats_mcp_result_max_mb", s.ChatsMCPResultMaxMB, config.MaxChatsMCPResultMaxMB},
+		{"chats_mcp_result_total_mb", s.ChatsMCPResultTotalMB, config.MaxChatsMCPResultTotalMB},
 		{"chats_loop_max_runs", s.ChatsLoopMaxRuns, config.MaxChatsLoopMaxRuns},
 		{"chats_loop_max_per_chat", s.ChatsLoopMaxPerChat, config.MaxChatsLoopMaxPerChat},
 		{"chats_loop_max_per_user", s.ChatsLoopMaxPerUser, config.MaxChatsLoopMaxPerUser},

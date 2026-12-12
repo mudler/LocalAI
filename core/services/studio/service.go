@@ -272,6 +272,14 @@ type Deps struct {
 	// chat names its work folder for scripts and other working files, and a
 	// helper file saved elsewhere gets a nudge. Read at each turn. Nil: on.
 	WorkFolderOn func() bool
+	// ToolFilesTotalMB is the setting chats_mcp_result_total_mb: the most MiB
+	// that the files of connector tools hold together in one chat. Read at
+	// each save. Nil: DefaultToolFilesTotalMB.
+	ToolFilesTotalMB func() int
+	// ToolFilesLock runs fn under a lock that every frontend shares for one
+	// chat (an advisory lock), so calls that save at once cannot pass that
+	// limit together. Nil: a mutex of this process.
+	ToolFilesLock func(ctx context.Context, chatID string, fn func() error) error
 	// IsAdmin says whether a user is an administrator. Nil: everyone is (a
 	// server without accounts).
 	IsAdmin func(ctx context.Context, user string) bool
@@ -568,6 +576,9 @@ type Service struct {
 	admin workspace.Actor
 
 	nudged nudges // the turns whose results said where helper files go
+	// toolFileLocks holds a *sync.Mutex per chat whose connector tool files
+	// are being saved, when the deployment gives no shared lock.
+	toolFileLocks sync.Map
 	// refusedActs holds, for each chat of an unattended run, the first grant a
 	// refused action lacked, until the run ends and its status is set.
 	refusedActs sync.Map

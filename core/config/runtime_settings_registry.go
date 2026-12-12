@@ -1198,6 +1198,14 @@ var runtimeSettingsFields = []fieldSpec{
 			o.ChatsMCPResultMaxMB = v
 			o.chatsLimitsMu.Unlock()
 		}),
+	loopIntField("chats_mcp_result_total_mb", MaxChatsMCPResultTotalMB,
+		func(s *RuntimeSettings) **int { return &s.ChatsMCPResultTotalMB },
+		(*ApplicationConfig).EffectiveChatsMCPResultTotalMB,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsMCPResultTotalMB = v
+			o.chatsLimitsMu.Unlock()
+		}),
 
 	// Offers from the assistant: stored as the negation for UI clarity. Read
 	// at each turn, so no restart.

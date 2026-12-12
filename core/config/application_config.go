@@ -618,6 +618,11 @@ type ApplicationConfig struct {
 	// chats_mcp_result_max_mb); read at each call.
 	ChatsMCPResultMaxFiles int
 	ChatsMCPResultMaxMB    int
+	// ChatsMCPResultTotalMB bounds the files of connector tools that one chat
+	// holds together. Zero takes the default (see
+	// EffectiveChatsMCPResultTotalMB). Runtime-settable via /api/settings
+	// (chats_mcp_result_total_mb); read at each call.
+	ChatsMCPResultTotalMB int
 
 	// DisableChatsSavedAgents switches off, for every chat, the saved agents
 	// as sub-agents (list_agents and the agent argument of spawn_agent).
@@ -2081,6 +2086,9 @@ const (
 	// A result is held in memory while its files are saved.
 	DefaultChatsMCPResultMaxMB = 64
 	MaxChatsMCPResultMaxMB     = 1024
+
+	DefaultChatsMCPResultTotalMB = 1024
+	MaxChatsMCPResultTotalMB     = 102400
 )
 
 // EffectiveChatsMCPResultMaxFiles is chats_mcp_result_max_files as it applies
@@ -2097,6 +2105,14 @@ func (o *ApplicationConfig) EffectiveChatsMCPResultMaxMB() int {
 	o.chatsLimitsMu.RLock()
 	defer o.chatsLimitsMu.RUnlock()
 	return inRange(o.ChatsMCPResultMaxMB, MaxChatsMCPResultMaxMB, DefaultChatsMCPResultMaxMB)
+}
+
+// EffectiveChatsMCPResultTotalMB is chats_mcp_result_total_mb as it applies
+// now: the most MiB of files of connector tools that one chat holds.
+func (o *ApplicationConfig) EffectiveChatsMCPResultTotalMB() int {
+	o.chatsLimitsMu.RLock()
+	defer o.chatsLimitsMu.RUnlock()
+	return inRange(o.ChatsMCPResultTotalMB, MaxChatsMCPResultTotalMB, DefaultChatsMCPResultTotalMB)
 }
 
 // EffectiveChatsAddonToolCallsPerHour is chats_addon_tool_calls_per_hour as it

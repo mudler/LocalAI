@@ -179,7 +179,10 @@ with `***` first. The API returns it as `output` in the answer of
 - **Limits of files.** One result keeps at most 10 files and 64 MiB in all. An
   administrator sets both in **Settings > Tools**
   (`chats_mcp_result_max_files` and `chats_mcp_result_max_mb`, see
-  [Runtime settings]({{% relref "/administration/runtime-settings" %}})). The
+  [Runtime settings]({{% relref "/administration/runtime-settings" %}})). One
+  chat also holds at most 1024 MiB of such files under `work/tool-files/`, its
+  sub-agents' included (`chats_mcp_result_total_mb`). Past it, a file is not
+  saved and the result says so. Files you delete no longer count. The
   result names a file that is not kept or cannot be saved. A file that holds a
   secret of the connector is not kept. A tool with an MCP App page does not save
   files, and its result says so. A check of a wait (`wait_for`) saves no files:

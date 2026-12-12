@@ -222,6 +222,7 @@ type RuntimeSettings struct {
 	// Read at each call.
 	ChatsMCPResultMaxFiles *int `json:"chats_mcp_result_max_files,omitempty"`
 	ChatsMCPResultMaxMB    *int `json:"chats_mcp_result_max_mb,omitempty"`
+	ChatsMCPResultTotalMB  *int `json:"chats_mcp_result_total_mb,omitempty"`
 	// Let a chat that switches it on call the user's saved agents as
 	// sub-agents (default: true). Read at each turn.
 	ChatsSavedAgents *bool `json:"chats_saved_agents,omitempty"`

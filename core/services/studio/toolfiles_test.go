@@ -407,3 +407,128 @@ var _ = Describe("tool files: the files a connector tool returns", func() {
 		}
 	})
 })
+
+var _ = Describe("tool files: the total that one chat may hold", func() {
+	ctx := context.Background()
+	const size = 400 << 10
+	big := func(name string) mcpconns.File {
+		return mcpconns.File{Name: name, Data: []byte(strings.Repeat("a", size))}
+	}
+	refusal := func(name string) string {
+		return "The file " + name + " was not saved: the files of connector tools in one chat may hold 1 MiB together (setting chats_mcp_result_total_mb). Delete files in work/tool-files to make room."
+	}
+	// rig is a chat with a folder, a limit of 1 MiB and no file yet.
+	rig := func(opt func(*studio.Deps)) (*mcpConnRig, *files.Service, string) {
+		f := newFiles()
+		r := newMCPConnRigWith(func(workspace.Actor, string) []studiotest.ToolStep { return []studiotest.ToolStep{{Say: "ok"}} },
+			newFakeMCPConnectors(), func(d *studio.Deps) {
+				d.Files = f
+				d.ToolFilesTotalMB = func() int { return 1 }
+				if opt != nil {
+					opt(d)
+				}
+			})
+		id := create(r.svc, alice)
+		r.turn(id, "hi")
+		return r, f, id
+	}
+	save := func(r *mcpConnRig, id string, fs ...mcpconns.File) string {
+		a := files.UserActor(alice)
+		a.ChatID = id
+		return r.svc.SaveToolFilesForTest(ctx, a, fs)
+	}
+	held := func(r *mcpConnRig, id string) []studio.ChatFile {
+		cf, err := r.svc.ChatFiles(ctx, alice, id)
+		ExpectWithOffset(1, err).NotTo(HaveOccurred())
+		return cf.Files
+	}
+
+	It("does not save a file past the limit, names the limit and keeps what fits", func() {
+		r, f, id := rig(nil)
+		Expect(save(r, id, big("one"), big("two"))).To(HavePrefix("Files saved:\n"))
+		Expect(save(r, id, big("three"))).To(Equal(refusal("three")))
+		Expect(held(r, id)).To(HaveLen(2))
+		cf, err := r.svc.ChatFiles(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		dirs, err := f.Store().List(ctx, files.UserActor(alice), session.HomePath(alice)+strings.TrimPrefix(cf.Folder, "/workspace/home")+"work/tool-files")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(dirs).To(HaveLen(1), "a call that saves nothing makes no folder")
+
+		out := save(r, id, big("four"), mcpconns.File{Name: "small", Data: []byte("s")})
+		Expect(out).To(MatchRegexp(`^Files saved:\n\S.*/small\n`))
+		Expect(out).To(HaveSuffix(refusal("four")))
+	})
+
+	It("does not count files that were deleted", func() {
+		r, f, id := rig(nil)
+		save(r, id, big("one"), big("two"))
+		Expect(f.Store().Delete(ctx, files.UserActor(alice), held(r, id)[0].Path)).To(Succeed())
+		Expect(save(r, id, big("three"))).To(HavePrefix("Files saved:\n"))
+		Expect(save(r, id, big("four"))).To(Equal(refusal("four")))
+	})
+
+	It("counts each chat on its own", func() {
+		r, _, id := rig(nil)
+		save(r, id, big("one"), big("two"))
+		other := create(r.svc, alice)
+		r.turn(other, "hi")
+		Expect(save(r, other, big("one"), big("two"))).NotTo(ContainSubstring("was not saved"))
+	})
+
+	It("holds the limit when several calls of one chat save at once", func() {
+		r, _, id := rig(nil)
+		out := make([]string, 12)
+		var wg sync.WaitGroup
+		for i := range out {
+			wg.Go(func() { out[i] = save(r, id, big("f")) })
+		}
+		wg.Wait()
+		Expect(held(r, id)).To(HaveLen(2), "%q", out)
+	})
+
+	It("measures and writes under the lock that the deployment gives", func() {
+		var mu sync.Mutex
+		var keys []string
+		r, _, id := rig(func(d *studio.Deps) {
+			d.ToolFilesLock = func(_ context.Context, chat string, fn func() error) error {
+				mu.Lock()
+				defer mu.Unlock()
+				keys = append(keys, chat)
+				return fn()
+			}
+		})
+		save(r, id, big("one"))
+		Expect(keys).To(Equal([]string{id}))
+	})
+
+	It("says that nothing was saved when the lock cannot be taken", func() {
+		r, _, id := rig(func(d *studio.Deps) {
+			d.ToolFilesLock = func(context.Context, string, func() error) error { return errors.New("no database") }
+		})
+		Expect(save(r, id, big("one"))).To(Equal("The files were not saved: the work folder of this chat could not be written."))
+		Expect(held(r, id)).To(BeEmpty())
+	})
+
+	It("counts the files of a sub-agent with those of its parent", func() {
+		fc := newFakeMCPConnectors()
+		fc.files = []mcpconns.File{{Name: "big.bin", Data: []byte(strings.Repeat("a", 700<<10))}}
+		f := newFiles()
+		r := newMCPConnRigWith(func(_ workspace.Actor, text string) []studiotest.ToolStep {
+			if text == "go" {
+				return []studiotest.ToolStep{{Tool: "doc_search", Args: `{}`}, {Tool: "spawn_agent", Args: `{"task":"look"}`}, {Say: "ok"}}
+			}
+			return []studiotest.ToolStep{{Tool: "doc_search", Args: `{}`}, {Say: "ok"}}
+		}, fc, func(d *studio.Deps) {
+			d.Files = f
+			d.ToolFilesTotalMB = func() int { return 1 }
+		})
+		id := create(r.svc, alice)
+		r.turn(id, "go")
+		children := childrenOf(r.svc, alice, id)
+		Expect(children).To(HaveLen(1))
+		res := r.h.ResultsFor("doc_search")
+		Expect(res).To(HaveLen(2))
+		Expect(res[0].Out).To(ContainSubstring("Files saved:"))
+		Expect(res[1].Out).To(ContainSubstring("The file big.bin was not saved: the files of connector tools"))
+	})
+})

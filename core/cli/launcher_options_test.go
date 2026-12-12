@@ -208,6 +208,7 @@ var launcherNoFlagRuntimeKeys = []string{
 	"chats_addon_tool_calls_at_once",
 	"chats_mcp_result_max_files",
 	"chats_mcp_result_max_mb",
+	"chats_mcp_result_total_mb",
 	"chats_saved_agents",
 	"plugins_user_installs",
 	"plugins_model_tiers",
