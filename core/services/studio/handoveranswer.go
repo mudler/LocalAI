@@ -74,6 +74,11 @@ func (c *Connectors) answerHandover(ctx context.Context, b connectors.Binding, m
 			return false
 		}
 		req = job.Requests[i]
+		// A held write is not answered with words: the answer path for it is
+		// its own.
+		if req.Kind != requestQuestion {
+			return false
+		}
 		if job.State.Final() {
 			// The job ended with the question still open: say it no longer waits.
 			if req.Status != handover.RequestOpen && req.Status != handover.RequestAnswering {

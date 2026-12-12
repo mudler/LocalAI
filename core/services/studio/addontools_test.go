@@ -34,8 +34,12 @@ type fakeAddons struct {
 	// held, when set, makes a call of the tool it names leave a write waiting,
 	// as the broker does for a connection that asks first. The fields below
 	// stand for the owner's proposal store.
-	held          *addontools.HeldProposal
-	heldTool      string
+	held     *addontools.HeldProposal
+	heldTool string
+	// heldSeq gives each held call its own proposal ID (the ID, a dash and the
+	// number of the call).
+	heldSeq       bool
+	heldCalls     int
 	heldState     map[string]string
 	outputResult  string
 	confirmedChat string
@@ -111,11 +115,16 @@ func (f *fakeAddons) Call(ctx context.Context, user, conv, name string, args jso
 	f.calls = append(f.calls, fmt.Sprintf("%s|%s|%s|%s", user, conv, name, args))
 	f.bindings = append(f.bindings, gateway.ConnectionOverride(ctx))
 	if f.held != nil && name == f.heldTool {
-		addontools.OutcomeFrom(ctx).Held(*f.held)
+		h := *f.held
+		if f.heldSeq {
+			f.heldCalls++
+			h.ID = fmt.Sprintf("%s-%d", h.ID, f.heldCalls)
+		}
+		addontools.OutcomeFrom(ctx).Held(h)
 		// The form the host gives a chat for a held write (studioAddonText): a
 		// proposal document with the reference and a note for the model.
 		return addontools.ToolResult{Kind: addontools.ResultProposal, Tool: name,
-			Proposal: &addontools.ProposalRef{ID: f.held.ID, AddonID: f.held.AddonID, Action: "write", State: "pending", Hold: f.held.Hold},
+			Proposal: &addontools.ProposalRef{ID: h.ID, AddonID: f.held.AddonID, Action: "write", State: "pending", Hold: f.held.Hold},
 			Note:     "The add-on proposed a change. Nothing has been changed."}.JSON(), nil
 	}
 	return "result of " + name, nil

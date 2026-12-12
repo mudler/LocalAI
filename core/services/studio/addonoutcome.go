@@ -79,7 +79,20 @@ func (s *Service) outcomeRun(rec session.ChatRecord, a workspace.Actor, d AddonT
 		}
 		start := s.now()
 		text, err := run(ctx, args)
-		if h := out.HeldProposal(); h != nil && err == nil && rec.Origin == session.OriginConnector && s.connectors != nil {
+		held := out.HeldProposal()
+		if held != nil && err == nil {
+			// A worker of a handover job reports a held write to the job, not
+			// to the chat: the job posts it and the worker waits for the outcome.
+			if note, taken, herr := s.workerHold(ctx, rec, *held); taken {
+				if herr != nil {
+					text, err = "", herr
+				} else {
+					text = note
+				}
+				held = nil
+			}
+		}
+		if h := held; h != nil && err == nil && rec.Origin == session.OriginConnector && s.connectors != nil {
 			// The write waits. When a paired sender can answer in the chat, the
 			// host asks there and tells the model so; otherwise the text of the
 			// tool stands and the owner answers in the web UI.

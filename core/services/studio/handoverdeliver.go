@@ -14,6 +14,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 const (
@@ -39,10 +40,16 @@ var handoverEnds = map[string]bool{
 }
 
 // handoverSends are the kinds of notice that deliver sends: the ends, the
-// questions and the files of a job. A notice of another kind is not its business, but it is not
-// passed either: see nextNotice.
+// questions, the held writes and the files of a job. A notice of another kind
+// is not its business, but it is not passed either: see nextNotice.
 func handoverSends(kind string) bool {
-	return handoverEnds[kind] || kind == noticeFiles || kind == noticeQuestion
+	return handoverEnds[kind] || kind == noticeFiles || handoverAsks(kind)
+}
+
+// handoverAsks says whether a notice kind puts something to the person: a
+// question, a held write the chat can answer, or one that waits in the web UI.
+func handoverAsks(kind string) bool {
+	return kind == noticeQuestion || kind == noticeApproval || kind == noticeWeb
 }
 
 // deliver sends the notices that job j owes to its conversation, in order. It
@@ -106,9 +113,10 @@ func (h *Handovers) deliver(ctx context.Context, j handover.Job) error {
 			}
 			continue
 		}
-		sentence := h.sentence(ctx, cur, n)
+		sentence, actions, hint := h.sentenceWith(ctx, cur, n)
 		post := Post{
 			Binding: cur.Route.Binding, Chat: cur.Route.Chat, Thread: cur.Route.Thread, Text: sentence, Private: true,
+			Actions: actions, Hint: hint,
 			Delivered: func(id string) { h.sent(context.WithoutCancel(ctx), cur, n, sentence, id) },
 			OnFail: func(err error) {
 				h.log.Warn("studio: could not send a handover notice", "job", cur.ID, "error", err)
@@ -193,7 +201,7 @@ func (h *Handovers) fallback(ctx context.Context, j handover.Job, n handover.Not
 	}
 	if nf := h.svc.d.Notify; nf != nil {
 		status := notify.StatusFailed
-		if n.Kind == string(handover.StateDone) || n.Kind == noticeQuestion {
+		if n.Kind == string(handover.StateDone) || handoverAsks(n.Kind) {
 			status = notify.StatusOK
 		}
 		title, _, _ := strings.Cut(sentence, "\n")
@@ -253,12 +261,23 @@ func (h *Handovers) noteParent(ctx context.Context, j handover.Job, n handover.N
 // worker wrote is untrusted: it is capped, its mass mentions are broken and it
 // cannot pass for a sentence of the host.
 func (h *Handovers) sentence(ctx context.Context, j handover.Job, n handover.Notice) string {
+	text, _, _ := h.sentenceWith(ctx, j, n)
+	return text
+}
+
+// sentenceWith is sentence with the buttons that go with it, and the line that
+// stands for them on a platform without buttons.
+func (h *Handovers) sentenceWith(ctx context.Context, j handover.Job, n handover.Notice) (string, []contract.MessageAction, string) {
 	var v hostmsg.Voice
 	if c := h.svc.connectors; c != nil {
 		v = c.voiceOf(ctx, j.Route.Binding, j.Sender.ID, j.Route.Chat)
 	}
 	agent := cutRunes(flatten(j.AgentName), handoverAgentRunes)
-	var text string
+	var (
+		text    string
+		actions []contract.MessageAction
+		hint    string
+	)
 	switch n.Kind {
 	case string(handover.StateDone):
 		if result := strings.TrimSpace(j.Result); result != "" {
@@ -278,10 +297,12 @@ func (h *Handovers) sentence(ctx context.Context, j handover.Job, n handover.Not
 			}
 		}
 		text = v.T("handover.asks", "agent", agent, "code", n.Request, "question", plainWorkerText(cutRunes(strings.TrimSpace(q), handoverAskRunes)))
+	case noticeApproval, noticeWeb:
+		text, actions, hint = h.approvalText(v, j, n, agent)
 	default:
 		text = v.T("handover.stopped", "agent", agent, "code", j.Code, "reason", v.T("handover.reason."+reasonOf(j.Reason)))
 	}
-	return reportText(text)
+	return reportText(text), actions, hint
 }
 
 // reasonOf is the name of the catalog key for why a job ended; a reason that
@@ -339,6 +360,11 @@ func plainWorkerText(s string) string {
 				return m
 			}
 			return sub[1] + breakAfterFirst(sub[2]) + m[len(sub[1])+len(sub[2]):]
+		})
+		// The words of the host's own approval message, with any code.
+		l = hostWords.ReplaceAllStringFunc(l, func(m string) string {
+			sub := hostWords.FindStringSubmatch(m)
+			return sub[1] + breakAfterFirst(sub[2]) + sub[3]
 		})
 		lines[i] = strings.ReplaceAll(l, "(#", "("+zeroWidth+"#")
 	}

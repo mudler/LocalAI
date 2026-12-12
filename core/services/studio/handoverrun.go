@@ -109,6 +109,10 @@ func (h *Handovers) step(ctx context.Context, j handover.Job) error {
 	if j.State == handover.StateWaitingAnswer || j.State == handover.StateWaitingApproval {
 		// Everything a waiting job needs is in the store: no turn runs, and an
 		// answer that another process wrote is read here.
+		j, err := h.closeHolds(ctx, j)
+		if err != nil {
+			return err
+		}
 		if _, err := h.settle(ctx, j); err != nil {
 			return err
 		}
@@ -153,6 +157,10 @@ func (h *Handovers) step(ctx context.Context, j handover.Job) error {
 	switch info.Last {
 	case store.TurnDone, store.TurnPaused:
 		// A worker that asked the person waits for them instead of ending.
+		j, err := h.closeHolds(ctx, j)
+		if err != nil {
+			return err
+		}
 		if moved, err := h.settle(ctx, j); err != nil || moved {
 			return err
 		}
@@ -206,13 +214,13 @@ func (h *Handovers) finish(ctx context.Context, id string, state handover.State,
 		now := h.o.Clock().UTC()
 		cur.State, cur.Reason, cur.Result, cur.Input = state, reason, result, ""
 		cur.Updated, cur.Ended = now, now
-		// A question that was not sent yet, or a notice that deliver does not
-		// send, is moot once the job is over: nobody can answer it, and it must
-		// not hold the end notice or keep the job from being forgotten. A
-		// question that a pass claimed already may still go out once, in the
-		// narrow window between its claim and this change.
+		// A question or a held write that was not sent yet, or a notice that
+		// deliver does not send, is moot once the job is over: nobody can answer
+		// it, and it must not hold the end notice or keep the job from being
+		// forgotten. A question that a pass claimed already may still go out
+		// once, in the narrow window between its claim and this change.
 		for i := range cur.Notices {
-			if cur.Notices[i].Sent.IsZero() && (!handoverSends(cur.Notices[i].Kind) || cur.Notices[i].Kind == noticeQuestion) {
+			if cur.Notices[i].Sent.IsZero() && (!handoverSends(cur.Notices[i].Kind) || handoverAsks(cur.Notices[i].Kind)) {
 				cur.Notices[i].Sent = now
 			}
 		}

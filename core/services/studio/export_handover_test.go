@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
@@ -120,4 +121,14 @@ func (c *Connectors) AnswerHandoverForTest(ctx context.Context, b connectors.Bin
 	var said []string
 	ok := c.answerHandover(ctx, b, m, func(s string) { said = append(said, s) }, v)
 	return strings.Join(said, "\n"), ok
+}
+
+// HoldForTest records the held write of the worker of a job, as the tool
+// wrapper does.
+func (h *Handovers) HoldForTest(ctx context.Context, jobID string, p addontools.HeldProposal) (string, error) {
+	j, err := h.o.Store.Get(ctx, jobID)
+	if err != nil {
+		return "", err
+	}
+	return h.holdForJob(ctx, j, p)
 }

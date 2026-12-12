@@ -80,6 +80,10 @@ A worker that a [handover]({{% relref "/features/chats-and-agents/chats-sub-agen
 - **Limits.** An answer is cut at 2,000 characters. A message with files or voice is not an answer. The server does not log your answer.
 - **Language.** The bot answers in the reply language of the connection, as in the sections above.
 
+## Changes that a worker waits for
+
+A worker of a handover can hold a write of an add-on. The bot then writes `Researcher wants to (#K7QF): <what>` with the facts of the change, and the buttons Approve and Deny (or the line `Reply "approve CODE" or "deny CODE".` where the app has no buttons), or says that you confirm it in the web UI. The text of the change comes from the add-on and the worker; the server cuts it and breaks mentions and answer words in it. Answering from the chat ships next: for now confirm or cancel the change in the web UI, and the worker gets the outcome. A reply to such a message goes to the bot as an ordinary message. See [Handover from a messaging app]({{% relref "/features/chats-and-agents/chats-sub-agents#handover-from-a-messaging-app" %}}).
+
 ## Triggers from a connector chat
 
 When the binding holds the capability `triggers.propose`, the agent can propose a

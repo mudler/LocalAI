@@ -246,6 +246,24 @@ adds nothing, and an answer to a question that is closed is refused. You answer 
 ([Answering a question of a worker]({{% relref "/features/chat-apps/actions#answering-a-question-of-a-worker" %}})). Only the
 worker of a handover has `ask_person`; a plain chat and the bot do not.
 
+**Changes that wait for you.** When a worker calls a write tool of an add-on and
+the connection asks first, the write is held. The server sends one message to
+the conversation, in your language: "Researcher wants to (#K7QF): Open an issue
+(acme/widgets)", one line `- key: value` for each fact that the add-on lists
+(at most 8 lines, each cut short, with the same breaking of mentions and answer
+words as a result), and the buttons Approve and Deny. A platform without buttons
+gets the line `Reply "approve CODE" or "deny CODE".` instead. The change has its
+own four-character code. The worker is told that the change waits and ends its
+turn; the handover then waits and starts no turn. A change that is held for another
+reason (the tool always asks, the connection does not let a chat confirm, or no
+paired account is marked as yours) is not asked in the chat: the message says
+"Researcher waits (#K7QF): Open an issue. Confirm or cancel it in the web UI, on
+the Add-ons page." When you confirm or cancel it there, or it expires, the worker
+gets the outcome as its next message and goes on. A job has at most 5 open
+requests, questions and changes together. Answering an approval in the chat
+ships next: until then the server does not act on the buttons or the words, and a bare "yes" never
+approves a change.
+
 **The bot's `handover_jobs` tool.** The bot of a messaging chat can list, answer
 and stop the handovers of its conversation with one tool, `handover_jobs`, with
 `action` set to `list`, `answer` or `stop`. The chat has the tool only for a turn
