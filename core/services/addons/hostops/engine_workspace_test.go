@@ -452,3 +452,16 @@ var _ = Describe("Workspace host operations", func() {
 		Expect(out.Error.Code).To(Equal("unknown_op"))
 	})
 })
+
+var _ = Describe("The time of workspace.materialize", func() {
+	It("leaves the add-on's own deadline in charge for as long as an action call runs", func() {
+		b := &Broker{specs: map[string]Spec{}}
+		Expect(RegisterWorkspace(b, &WorkspaceHost{
+			Store:     &admissionWorkspaceStore{},
+			Principal: func(contract.Actor) string { return "" },
+			DataDir:   func(string) string { return "" },
+			Access:    func(context.Context, string, string) (session.Access, error) { return session.Access{}, nil },
+		})).To(Succeed())
+		Expect(b.specs["workspace.materialize"].Timeout).To(BeNumerically(">=", contract.ActTimeout))
+	})
+})

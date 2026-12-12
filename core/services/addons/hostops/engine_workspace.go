@@ -23,6 +23,11 @@ const (
 	featureAddons = "addons"
 	// actOpTimeout bounds the host operations that move a whole sandbox layer.
 	actOpTimeout = 10 * time.Minute
+	// materializeTimeout is only the backstop of workspace.materialize: how
+	// long to wait for the tree is the add-on's choice, which ends the request
+	// by its own deadline. A shorter value here would cut a limit that an
+	// administrator of the add-on set.
+	materializeTimeout = contract.ActTimeout
 	// upperName is the archive an add-on leaves in its data directory.
 	upperName    = "upper.tar"
 	maxMounts    = 16
@@ -236,7 +241,7 @@ func RegisterWorkspace(b *Broker, h *WorkspaceHost) error {
 		return nil
 	}
 	specs := []Spec{
-		{Op: "workspace.materialize", Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.materialize},
+		{Op: "workspace.materialize", Scope: "read", Feature: featureChats, Timeout: materializeTimeout, Handler: h.materialize},
 		{Op: "workspace.commit", Scope: "act", Feature: featureChats, Idempotent: true, Timeout: actOpTimeout, Handler: h.commit},
 		{Op: "workspace.export", Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.export},
 		{Op: contract.WorkspaceExportChatOp, Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.exportChat},

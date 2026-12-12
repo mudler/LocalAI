@@ -8853,7 +8853,8 @@
       "is an error, not an agent with no limit, when the limit of an agent is too long to be one",
       "names the changed paths in the terms of the mounts, and leaves out what no mount reaches",
       "materializes only the paths it is given",
-      "refuses paths that leave the tree"
+      "refuses paths that leave the tree",
+      "leaves the add-on's own deadline in charge for as long as an action call runs"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
