@@ -45,6 +45,10 @@ var (
 	// SyncLower brings a materialized tree up to date from the change sets
 	// after its base revision.
 	SyncLower = coresandbox.SyncLower
+	// SyncLowerBudget is SyncLower under the time limit the refresh carries
+	// in its context. A sync that ran out of it returns ErrSyncBudget.
+	SyncLowerBudget = coresandbox.SyncLowerBudget
+	ErrSyncBudget   = coresandbox.ErrSyncBudget
 )
 
 // CheckPorts reports a port outside 1 to 65535, the reserved AgentPort or a

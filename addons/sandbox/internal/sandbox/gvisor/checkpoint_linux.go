@@ -273,10 +273,10 @@ func (s *sbx) Refresh(ctx context.Context) error {
 // any path whose content is older.
 func (s *sbx) refreshByPaths(ctx context.Context, lower, upper, upperNew, upperOld string) (done bool, err error) {
 	started := time.Now()
-	res, serr := sandbox.SyncLower(ctx, s.env.Store, s.st.View, s.st.Base, lower, filepath.Join(s.dir, "scratch"))
+	res, serr := sandbox.SyncLowerBudget(ctx, s.env.Store, s.st.View, s.st.Base, lower, filepath.Join(s.dir, "scratch"))
 	switch {
 	case serr == nil:
-	case ctx.Err() != nil:
+	case ctx.Err() != nil || errors.Is(serr, sandbox.ErrSyncBudget):
 		return true, errors.Join(fmt.Errorf("gvisor: refresh: %w", serr), s.revive(ctx))
 	default:
 		if !errors.Is(serr, sandbox.ErrFullSync) {

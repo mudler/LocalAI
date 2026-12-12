@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
@@ -43,6 +44,37 @@ type SyncResult struct {
 // handed out was brought up to date to a revision, as it knows after a
 // Materialize. SyncLower calls it after a successful sync.
 type Syncer interface{ Synced(rev int64) }
+
+// ErrSyncBudget means a sync of the changed paths ran out of the time its
+// caller gave it (see WithSyncBudget) while the caller's own context was still
+// alive. It is a deadline error: errors.Is(err, context.DeadlineExceeded)
+// holds. A backend does not read the whole view then, which is slower still.
+var ErrSyncBudget = fmt.Errorf("the sync of the changed paths ran out of its time: %w", context.DeadlineExceeded)
+
+type syncBudgetKey struct{}
+
+// WithSyncBudget returns ctx with a time limit for the sync of the changed
+// paths alone. A refresh may have a larger limit overall, for the case that
+// the whole view must be read; a backend bounds the sync by this one.
+func WithSyncBudget(ctx context.Context, d time.Duration) context.Context {
+	return context.WithValue(ctx, syncBudgetKey{}, d)
+}
+
+// SyncLowerBudget is SyncLower under the budget of WithSyncBudget, if ctx has
+// one. When the budget is spent and ctx is not, it returns ErrSyncBudget.
+func SyncLowerBudget(ctx context.Context, st workspace.Store, v workspace.View, base int64, lower, scratch string) (SyncResult, error) {
+	d, ok := ctx.Value(syncBudgetKey{}).(time.Duration)
+	if !ok || d <= 0 {
+		return SyncLower(ctx, st, v, base, lower, scratch)
+	}
+	sctx, cancel := context.WithTimeout(ctx, d)
+	defer cancel()
+	res, err := SyncLower(sctx, st, v, base, lower, scratch)
+	if err != nil && sctx.Err() != nil && ctx.Err() == nil {
+		return SyncResult{}, errors.Join(ErrSyncBudget, err)
+	}
+	return res, err
+}
 
 // SyncLower brings the tree at lower, which Materialize built at revision
 // base, up to date with the view v. It asks the store what changed after base

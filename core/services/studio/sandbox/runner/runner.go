@@ -130,6 +130,10 @@ type Options struct {
 	// after its output, and RefreshBackoff passes before the next try. Zero:
 	// DefaultRefreshBudget.
 	RefreshBudget time.Duration
+	// FullRefreshBudget bounds a refresh that has to read the whole view, as
+	// when the host cannot list what changed or too much changed. Zero:
+	// DefaultFullRefreshBudget.
+	FullRefreshBudget time.Duration
 	// RefreshBackoff is the time between a refresh that ran out of budget and the
 	// next one. Zero: DefaultRefreshWait.
 	RefreshBackoff time.Duration
@@ -238,7 +242,7 @@ func New(o Options) (*Manager, error) {
 	for _, d := range []struct {
 		v *time.Duration
 		d time.Duration
-	}{{&o.PrepareBudget, DefaultPrepareBudget}, {&o.LockBudget, DefaultLockBudget}, {&o.CheckBudget, DefaultCheckBudget}, {&o.RefreshBudget, DefaultRefreshBudget}, {&o.RefreshBackoff, DefaultRefreshWait}} {
+	}{{&o.PrepareBudget, DefaultPrepareBudget}, {&o.LockBudget, DefaultLockBudget}, {&o.CheckBudget, DefaultCheckBudget}, {&o.RefreshBudget, DefaultRefreshBudget}, {&o.FullRefreshBudget, DefaultFullRefreshBudget}, {&o.RefreshBackoff, DefaultRefreshWait}} {
 		if *d.v <= 0 {
 			*d.v = d.d
 		}
@@ -552,22 +556,25 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 		default:
 			pp.enter(stageSyncing)
 			var rerr error
-			var rctx context.Context
 			rerr = m.stage(ctx, "refresh", stageSyncing, []any{"user", e.user, "conversation", e.conv}, func() error {
-				var cancel context.CancelFunc
-				rctx, cancel = context.WithTimeout(ctx, m.o.RefreshBudget)
+				// The refresh may read the whole view, which takes longer than
+				// a sync of the changed paths: the backend bounds the sync by
+				// RefreshBudget, and the whole refresh ends at FullRefreshBudget.
+				rctx, cancel := context.WithTimeout(ctx, m.o.FullRefreshBudget)
 				defer cancel()
-				return e.sb.Refresh(rctx)
+				return e.sb.Refresh(sandbox.WithSyncBudget(rctx, m.o.RefreshBudget))
 			})
 			switch {
 			case rerr == nil:
-			case ctx.Err() == nil && rctx.Err() != nil && !errors.Is(rerr, sandbox.ErrGone):
-				// The refresh ran out of its own budget. The sandbox is as it
-				// was, so the command runs on what it has, and the user is told.
+			case ctx.Err() == nil && errors.Is(rerr, context.DeadlineExceeded) && !errors.Is(rerr, sandbox.ErrGone):
+				// The refresh ran out of a budget of its own, while the call is
+				// still alive. A refresh that ends early leaves the sandbox as
+				// it was (a sync that was past its read has finished by itself),
+				// so the command runs on what it has, and the user is told.
 				e.noRefreshUntil = m.o.Now().Add(m.o.RefreshBackoff)
 				e.tail = OutOfDateNote
 				xlog.Warn("sandbox: a refresh ran out of time, running the call on the older files", "user", e.user, "conversation", e.conv,
-					"budget", m.o.RefreshBudget, "retry_after", e.noRefreshUntil, "error", rerr)
+					"sync_budget", m.o.RefreshBudget, "full_budget", m.o.FullRefreshBudget, "retry_after", e.noRefreshUntil, "error", rerr)
 			default:
 				return pp.fail(ctx, fmt.Errorf("could not bring the sandbox up to date with your files: %w", rerr))
 			}

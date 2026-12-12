@@ -137,7 +137,7 @@ func (s *fakeSandbox) materialize(ctx context.Context) error {
 // files. It reads only the paths that changed when the store can say which,
 // and the whole view otherwise.
 func (s *fakeSandbox) refreshTree(ctx context.Context) error {
-	res, err := sandbox.SyncLower(ctx, s.env.Store, s.view, s.base, s.lower(), filepath.Join(s.dir, "scratch"))
+	res, err := sandbox.SyncLowerBudget(ctx, s.env.Store, s.view, s.base, s.lower(), filepath.Join(s.dir, "scratch"))
 	if err == nil {
 		if err = sandbox.CopyPaths(s.lower(), s.work(), res.Applied); err == nil {
 			s.base, s.own, s.index = res.Rev, nil, sandbox.UpperIndex{}
@@ -145,7 +145,7 @@ func (s *fakeSandbox) refreshTree(ctx context.Context) error {
 			return nil
 		}
 	}
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || errors.Is(err, sandbox.ErrSyncBudget) {
 		return err
 	}
 	if !errors.Is(err, sandbox.ErrFullSync) {

@@ -24,11 +24,37 @@ import (
 type countStore struct {
 	workspace.DeltaStore
 	whole, partial atomic.Int32
+	// slowWhole, when set, is how long a read of the whole view takes after
+	// the first one; it ends early with the context. deltas counts ViewDelta
+	// calls; from blockDeltaFrom on (when not zero) they wait for the context.
+	slowWhole      time.Duration
+	deltas         atomic.Int32
+	blockDeltaFrom int32
+	forceFull      atomic.Bool
 }
 
 func (s *countStore) Materialize(ctx context.Context, v workspace.View, dir string) (int64, error) {
-	s.whole.Add(1)
+	if s.whole.Add(1) > 1 && s.slowWhole > 0 {
+		select {
+		case <-time.After(s.slowWhole):
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		}
+	}
 	return s.DeltaStore.Materialize(ctx, v, dir)
+}
+
+func (s *countStore) ViewDelta(ctx context.Context, v workspace.View, since int64, limit int) (workspace.Delta, error) {
+	n := s.deltas.Add(1)
+	if s.blockDeltaFrom > 0 && n >= s.blockDeltaFrom {
+		<-ctx.Done()
+		return workspace.Delta{}, ctx.Err()
+	}
+	d, err := s.DeltaStore.ViewDelta(ctx, v, since, limit)
+	if s.forceFull.Load() && n > 1 {
+		d.Truncated = true // the sync asks for the whole view
+	}
+	return d, err
 }
 
 func (s *countStore) MaterializePaths(ctx context.Context, v workspace.View, dir string, paths []string) (int64, error) {
@@ -154,7 +180,7 @@ var _ = Describe("a call that finds the files changed elsewhere", func() {
 	})
 
 	It("runs on the files it has and says so when the refresh runs out of time, and waits before it tries again", func() {
-		opt.RefreshBudget, opt.RefreshBackoff = 80*time.Millisecond, time.Hour
+		opt.RefreshBudget, opt.FullRefreshBudget, opt.RefreshBackoff = 80*time.Millisecond, 80*time.Millisecond, time.Hour
 		be.refresh = untilDone
 		m := newManager()
 		_, err := run(m, ctx, "true")
@@ -167,6 +193,53 @@ var _ = Describe("a call that finds the files changed elsewhere", func() {
 		_, err = run(m, ctx, "true")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(be.refreshes.Load()).To(BeEquivalentTo(1), "no second try within the wait")
+	})
+
+	It("tells the real cause when the refresh fails for another reason than time", func() {
+		be.refresh = func(context.Context) error { return errors.New("no room left on the disk") }
+		m := newManager()
+		_, err := run(m, ctx, "true")
+		Expect(err).NotTo(HaveOccurred())
+		put("/users/alice/Proj/in.txt", "newer\n")
+		out, err := run(m, ctx, "cat in.txt")
+		Expect(err).To(HaveOccurred(), "out: %q", out)
+		Expect(err.Error()).To(ContainSubstring("no room left on the disk"))
+		Expect(err.Error()).NotTo(ContainSubstring("in time"))
+		Expect(out).NotTo(ContainSubstring(runner.OutOfDateNote))
+		// A failure that is not a timeout does not block the next try.
+		_, _ = run(m, ctx, "true")
+		Expect(be.refreshes.Load()).To(BeEquivalentTo(2))
+	})
+
+	It("gives a read of the whole view more time than a sync of the changed paths", func() {
+		opt.RefreshBudget, opt.FullRefreshBudget = 60*time.Millisecond, 5*time.Second
+		st.slowWhole = 300 * time.Millisecond
+		m := newManager()
+		_, err := run(m, ctx, "true")
+		Expect(err).NotTo(HaveOccurred())
+		put("/users/alice/Proj/in.txt", "newer\n")
+		st.forceFull.Store(true) // as for a host that cannot list the changes
+		out, err := run(m, ctx, "cat in.txt")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(ContainSubstring("newer"), "the whole view was read in the end")
+		Expect(out).NotTo(ContainSubstring(runner.OutOfDateNote))
+		Expect(st.whole.Load()).To(BeEquivalentTo(2))
+	})
+
+	It("stops a sync of the changed paths at its own budget, and does not read the whole view instead", func() {
+		opt.RefreshBudget, opt.FullRefreshBudget = 80*time.Millisecond, 20*time.Second
+		st.blockDeltaFrom = 2 // the first call is the check for changes
+		m := newManager()
+		_, err := run(m, ctx, "true")
+		Expect(err).NotTo(HaveOccurred())
+		put("/users/alice/Proj/in.txt", "newer\n")
+		start := time.Now()
+		out, err := run(m, ctx, "cat in.txt")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(time.Since(start)).To(BeNumerically("<", 5*time.Second))
+		Expect(out).To(ContainSubstring("inside"))
+		Expect(out).To(ContainSubstring(runner.OutOfDateNote))
+		Expect(st.whole.Load()).To(BeEquivalentTo(1), "no full copy after a sync that ran out of time")
 	})
 
 	It("fails with words when the sandbox is not ready in time", func() {

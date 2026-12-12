@@ -20,7 +20,12 @@ const (
 	DefaultLockBudget    = 2 * time.Minute
 	DefaultCheckBudget   = 15 * time.Second
 	DefaultRefreshBudget = time.Minute
-	DefaultRefreshWait   = 5 * time.Minute
+	// DefaultFullRefreshBudget is for a refresh that must read the whole
+	// view, so it is close to the budget of a new sandbox, which copies the
+	// same files. It is below DefaultPrepareBudget, so that the call still has
+	// time to run its command on the old files when it ends.
+	DefaultFullRefreshBudget = 7 * time.Minute
+	DefaultRefreshWait       = 5 * time.Minute
 )
 
 // OutOfDateNote ends the output of a call that ran on files older than the
