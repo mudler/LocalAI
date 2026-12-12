@@ -71,7 +71,8 @@
     "copy": "Copier",
     "regenerate": "Régénérer",
     "jumpToLatest": "Aller au plus récent",
-    "reuse": "Modifier et renvoyer"
+    "reuse": "Modifier et renvoyer",
+    "editResend": "Renvoyer"
   },
   "streaming": {
     "transferring": "Transfert du modèle...",
