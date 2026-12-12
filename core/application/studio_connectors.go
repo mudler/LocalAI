@@ -97,7 +97,8 @@ func (a *Application) RegisterAddonConnector() error {
 	if err := hostops.RegisterConnectorTransfer(a.addonHostOps.Broker, a.transfers()); err != nil {
 		return err
 	}
-	if a.studioConnectors == nil {
+	// A chat worker takes no messages: the frontends answer them.
+	if a.studioConnectors == nil || a.applicationConfig.Distributed.ChatWorker {
 		return nil
 	}
 	if a.ownsAddonsOnly() {
@@ -145,7 +146,9 @@ func (a *Application) StudioConnectors() *studio.Connectors { return a.studioCon
 
 // startStudioConnectors builds the connector manager and starts its loop. In a
 // cluster the polling runs on the one frontend that holds the advisory lock. A
-// dedicated add-on owner builds the manager but never starts the loop.
+// dedicated add-on owner builds the manager but never starts the loop. A chat
+// worker builds it for the turns it runs (their permissions, send_message and
+// the choice of a connection) and starts no background work.
 func (a *Application) startStudioConnectors(svc *studio.Service) {
 	if a.studioConnStore == nil {
 		return
@@ -184,7 +187,9 @@ func (a *Application) startStudioConnectors(svc *studio.Service) {
 	} else {
 		xlog.Warn("Connectors: the buttons of add-on reminders are unavailable", "error", err)
 	}
-	if a.Distributed() != nil && a.authDB != nil {
+	chatWorker := a.applicationConfig.Distributed.ChatWorker
+	opts.TurnsOnly = chatWorker
+	if a.Distributed() != nil && a.authDB != nil && !chatWorker {
 		opts.Lead = a.studioLeader(advisorylock.KeyChatsConnectors, "Connectors")
 	}
 	if connectorOptionsForTests != nil {
@@ -206,6 +211,12 @@ func (a *Application) startStudioConnectors(svc *studio.Service) {
 		c.AddCapabilitySwitch(studio.TriggersSwitch("triggers are turned off on this server (LOCALAI_DISABLE_TRIGGERS)"))
 	}
 	a.studioConnectorsHook.Store(c)
+	if chatWorker {
+		// A message that this process queues for the rate limit is sent by
+		// this process. The frontends poll and migrate.
+		a.studioConnectors = c
+		return
+	}
 	if a.applicationConfig.SkipBindingCapsMigration {
 		xlog.Info("Connectors: the grant of the usual permissions to old bindings is skipped (LOCALAI_SKIP_BINDING_CAPS_MIGRATION)")
 	} else {

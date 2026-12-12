@@ -28,10 +28,11 @@ const attachFileSchema = `{"type":"object","properties":{"path":{"type":"string"
 // binding sends files. Any other chat has no such tool: a person in Studio
 // sees the files of the chat there. The tool only marks the file; sendFiles
 // reads and sends it after the answer, through the send_file op that any
-// connector add-on serves.
+// connector add-on serves. The mark is in the memory of this process, so a
+// process that writes no answers (ConnectorOptions.TurnsOnly) has no such tool.
 func (s *Service) attachTools(ctx context.Context, x session.Access, rec session.ChatRecord) []session.Tool {
 	c := s.connectors
-	if c == nil || rec.Origin != session.OriginConnector || rec.Kind == session.KindSubAgent || !s.d.Files.Available() {
+	if c == nil || c.o.TurnsOnly || rec.Origin != session.OriginConnector || rec.Kind == session.KindSubAgent || !s.d.Files.Available() {
 		return nil
 	}
 	b, err := c.o.Store.GetBinding(ctx, rec.OriginID)

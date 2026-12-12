@@ -117,6 +117,11 @@ type ConnectorOptions struct {
 	OAuthDescriptor func(ctx context.Context, addonID string) (contract.OAuthDescriptor, error)
 	// TokenClient calls the token endpoints. Nil: oauthtoken.New.
 	TokenClient *oauthtoken.Client
+	// TurnsOnly is set in a process that runs turns and no bindings (a chat
+	// worker): Run is never called there, and the answers that senders get are
+	// written by another process, which cannot see the files a turn here marks.
+	// So attach_file is not offered.
+	TurnsOnly bool
 	// InstanceID names this process in the lease of a grant. Empty: a
 	// random name.
 	InstanceID string

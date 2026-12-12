@@ -271,13 +271,14 @@ func (a *Application) initStudioService() {
 	a.startStudioEgressPrune(svc)
 	// Before the return of a chat worker: its turns write handover jobs.
 	a.startStudioHandover(svc)
+	// Before the return of a chat worker: its turns write to connections.
+	a.startStudioConnectors(svc)
 	if a.applicationConfig.Distributed.ChatWorker {
 		// The hosts that start unattended runs keep their leader locks on the
 		// frontends; this process runs the turns they send (StartChatWorker).
 		xlog.Info("Chats: this is a chat worker; triggers, connectors and agent jobs start on the frontends")
 		return
 	}
-	a.startStudioConnectors(svc)
 	if a.ownsAddonsOnly() {
 		xlog.Info("Chats: this is the add-on owner; connectors, triggers, loops and agent jobs run on the frontends")
 	} else {
