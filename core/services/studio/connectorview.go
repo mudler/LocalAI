@@ -131,6 +131,7 @@ func (c *Connectors) senderFor(b connectors.Binding, m contract.ConnectorMessage
 		Name:     cutRunes(flatten(m.SenderName), threadNameRunes),
 		Username: cutRunes(flatten(m.SenderUsername), threadNameRunes),
 		Standing: c.standingOf(b, m),
+		To:       &session.Destination{Chat: m.Chat, Thread: m.Thread, Direct: m.Direct, Sender: m.SenderID},
 	}
 }
 

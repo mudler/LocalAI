@@ -78,7 +78,7 @@ type outFile struct {
 
 // outgoing lists what goes with the answer: the files the turn made or
 // changed, then the files the agent attached, each path once.
-func (c *Connectors) outgoing(ctx context.Context, b connectors.Binding, x session.Access, chatID string, turn int, since time.Time) []outFile {
+func (c *Connectors) outgoing(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, x session.Access, chatID string, turn int, since time.Time) []outFile {
 	var out []outFile
 	// The files of a handover worker go with the notice of its job, once.
 	seen := c.svc.workerFiles(ctx, x, principal(b.Owner), chatID, since)
@@ -91,7 +91,7 @@ func (c *Connectors) outgoing(ctx context.Context, b connectors.Binding, x sessi
 			out = append(out, outFile{path: f.Path, name: contract.SafeFileName(f.Name), made: true})
 		}
 	}
-	for _, p := range c.takeAttached(x.Actor().Principal, chatID) {
+	for _, p := range c.takeAttached(x.Actor().Principal, chatID, m.Chat, m.Thread) {
 		if !seen[p] {
 			seen[p] = true
 			out = append(out, outFile{path: p, name: contract.SafeFileName(path.Base(p))})
@@ -121,7 +121,7 @@ func (c *Connectors) sendFiles(b connectors.Binding, token string, m contract.Co
 		c.log.Warn("studio: the files of a connector turn are not sent", "binding", b.ID, "error", err)
 		return
 	}
-	files := c.outgoing(ctx, b, x, chatID, turn, since)
+	files := c.outgoing(ctx, b, m, x, chatID, turn, since)
 	v := c.voice(ctx, b, m.SenderID, m.Chat)
 	notes, sent := c.sendList(ctx, v, b, token, m, x, files)
 	if sent == 0 && len(notes) == 0 && promisesFile(answer) {

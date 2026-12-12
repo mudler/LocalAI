@@ -4,12 +4,11 @@ import (
 	"context"
 	"strings"
 
-	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // The place of a connector chat is where the platform shows it: the chat and
-// the thread of the last message the bot answered. A tool that runs in the
+// the thread that its latest turn answers. A tool that runs in the
 // turn, and the host when a run reports back, need it to write to the same
 // place. A connector chat is made for a sender or a thread, not for one
 // platform chat, so the host keeps the place of each chat next to the chat
@@ -31,19 +30,18 @@ func decodePlace(v string) (chat, thread string, ok bool) {
 	return chat, thread, ok && chat != ""
 }
 
-// rememberPlace keeps where the message m was written, for the chat chatID of
-// binding b. A place that does not fit the store is not kept: the chat then
+// rememberPlace keeps where the chat chatID of the binding is answered. A place that does not fit the store is not kept: the chat then
 // has no place, and what needs one falls back to the Inbox.
-func (c *Connectors) rememberPlace(ctx context.Context, b connectors.Binding, chatID string, m contract.ConnectorMessage) {
-	key, val := placeKey(chatID), encodePlace(m.Chat, m.Thread)
+func (c *Connectors) rememberPlace(ctx context.Context, bindingID, chatID, chat, thread string) {
+	key, val := placeKey(chatID), encodePlace(chat, thread)
 	if len(key) > contract.MaxConnectorSender || len(val) > maxPlaceValue {
 		return
 	}
-	if cur, ok, err := c.o.Store.ChatOf(ctx, b.ID, key); err == nil && ok && cur == val {
+	if cur, ok, err := c.o.Store.ChatOf(ctx, bindingID, key); err == nil && ok && cur == val {
 		return
 	}
-	if err := c.o.Store.SetChat(ctx, b.ID, key, val); err != nil {
-		c.log.Warn("studio: could not keep the place of a connector chat", "binding", b.ID, "error", err)
+	if err := c.o.Store.SetChat(ctx, bindingID, key, val); err != nil {
+		c.log.Warn("studio: could not keep the place of a connector chat", "binding", bindingID, "error", err)
 	}
 }
 

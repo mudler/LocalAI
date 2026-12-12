@@ -460,6 +460,8 @@ type SendResult struct {
 
 // Service runs conversations.
 type Service struct {
+	// takeMu guards the moment in which takeFor puts messages back.
+	takeMu sync.Mutex
 	// waitersBusy is set while a pass over the lines of the agents runs here.
 	waitersBusy atomic.Bool
 	// scopeChecks, when set, is called each time chatProjectScopeOpen runs. Specs
@@ -618,6 +620,8 @@ type carried struct {
 	// unknown is set by a message with no sender: one of the web UI, of the
 	// server itself or of a turn that runs again.
 	unknown bool
+	// to is where the turn answers; nil outside connector chats.
+	to *session.Destination
 }
 
 func (c *carried) add(from *session.Sender) {
@@ -1487,9 +1491,11 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 			// taken the message already; it used the expected grant, so keep
 			// nothing then.
 			s.access.hold(conv, pend.ID, grant)
+			s.takeMu.Lock()
 			if left, perr := s.d.Store.Pending(ctx, p, conv); perr == nil && !slices.ContainsFunc(left, func(x store.Pending) bool { return x.ID == pend.ID }) {
 				s.access.drop(conv, []string{pend.ID})
 			}
+			s.takeMu.Unlock()
 		}
 		doneExpect()
 		// The turn may have ended on another frontend between the claim and the
@@ -1512,7 +1518,11 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 // messages that wait: the new one must not overtake them. The caller holds the
 // lock of the chat.
 func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg session.Message) error {
-	taken, err := s.d.Store.TakePending(ctx, p, conv)
+	var to *session.Destination
+	if msg.Sender != nil {
+		to = msg.Sender.To
+	}
+	taken, to, err := s.takeFor(ctx, p, conv, to)
 	if err != nil {
 		_ = s.d.Store.ReleaseTurn(ctx, p, conv, runID, store.TurnFailed)
 		return err
@@ -1538,6 +1548,7 @@ func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg s
 		// The directive quotes the thread, so its authors wrote this turn too.
 		from.merge(w.ThreadFrom)
 	}
+	from.to = to
 	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, msg), from); err != nil {
 		if carried {
 			s.access.clear(conv)
@@ -1738,7 +1749,7 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 		}
 		return false, false, err
 	}
-	taken, err := s.d.Store.TakePending(ctx, p, conv)
+	taken, to, err := s.takeFor(ctx, p, conv, nil)
 	if err != nil || len(taken) == 0 {
 		_ = s.d.Store.ReleaseTurn(ctx, p, conv, runID, last)
 		if err == nil {
@@ -1759,7 +1770,9 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 	if carried {
 		s.access.set(conv, grant)
 	}
-	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, session.Message{}), carriedBy(taken)); err != nil {
+	from := carriedBy(taken)
+	from.to = to
+	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, session.Message{}), from); err != nil {
 		if carried {
 			s.access.clear(conv)
 		}
@@ -1789,6 +1802,8 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 		return err
 	}
 	k := key(p, conv)
+	// Before the turn: its tools write to the place of the chat.
+	from.to = s.turnDestination(ctx, p, conv, from.to)
 	// While the turn runs, tell the store it is alive and listen for a stop
 	// requested on another frontend.
 	hbCtx, stopBeat := context.WithCancel(context.Background())
@@ -1807,6 +1822,7 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 	s.mu.Lock()
 	s.runs[k] = &run{id: runID, started: time.Now(), end: end, chat: chat, from: from}
 	s.rings[k] = newEventRing(runID, ringMaxEvents, ringMaxBytes)
+	s.rings[k].to = from.to
 	s.mu.Unlock()
 	recheck()
 	s.recordOwner(ctx, p, conv, runID)
@@ -2115,11 +2131,13 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 		// The harness asks before each model request: that is one step of the
 		// turn, which the chat's goal counts.
 		s.mu.Lock()
+		var to *session.Destination
 		if r := s.runs[key(a.Principal, a.ChatID)]; r != nil {
 			r.steps++
+			to = r.from.to
 		}
 		s.mu.Unlock()
-		taken, err := s.d.Store.TakePending(ctx, a.Principal, a.ChatID)
+		taken, _, err := s.takeFor(ctx, a.Principal, a.ChatID, to)
 		if err != nil || len(taken) == 0 {
 			return nil, nil
 		}

@@ -195,6 +195,12 @@ that part.
 | `window` | As `sender`, but a message that comes `window_minutes` (1 to 10,080) or more after the same person's previous message starts a new chat. A thread keeps its chat. |
 | `thread` | Each message starts a new chat. A reply to an answer of the bot, or to the message that started a chat, goes on in that chat; on Slack, so does a thread under either one. |
 
+An answer goes to the chat and thread of the message that asked for it, and so do its preview, its
+files and what the host writes there during that turn. A chat can be written from two places, for
+example when a reply in another thread goes on in it. A message from another place does not join the
+running turn: it waits and gets a turn of its own. A turn that no message starts, such as a scheduled
+run or a goal, answers where the chat was answered last.
+
 #### Start a new chat with `/new`
 
 A person can ask for a new chat at any time. The person sends `/new` as a message to the

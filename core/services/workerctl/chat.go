@@ -41,6 +41,10 @@ type ChatSender struct {
 	Name     string `json:"name,omitempty"`
 	Username string `json:"username,omitempty"`
 	Standing string `json:"standing,omitempty"`
+	// ToChat, ToThread and ToDirect are where the answer goes.
+	ToChat   string `json:"to_chat,omitempty"`
+	ToThread string `json:"to_thread,omitempty"`
+	ToDirect bool   `json:"to_direct,omitempty"`
 }
 
 // ChatGrant is the outcome of the permission check for the senders of one

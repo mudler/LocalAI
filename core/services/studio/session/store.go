@@ -319,6 +319,32 @@ type Sender struct {
 	Username string `json:"username,omitempty"`
 	// Standing is one of the Standing* constants.
 	Standing string `json:"standing,omitempty"`
+	// To is where the answer to the message goes. It stays with a message that
+	// waits, so that no turn carries messages of two destinations. It is not
+	// part of the transcript (see Shown).
+	To *Destination `json:"to,omitempty"`
+}
+
+// Destination is the place in a messaging app where a turn's answer goes.
+type Destination struct {
+	Chat   string `json:"chat"`
+	Thread string `json:"thread,omitempty"`
+	Direct bool   `json:"direct,omitempty"`
+	// Sender is who asked, for the language of the host's sentences.
+	Sender string `json:"sender,omitempty"`
+}
+
+// SamePlace reports whether a and b are the same chat and thread.
+func (d Destination) SamePlace(o Destination) bool { return d.Chat == o.Chat && d.Thread == o.Thread }
+
+// Shown is the sender as a transcript keeps it.
+func (s *Sender) Shown() *Sender {
+	if s == nil || s.To == nil {
+		return s
+	}
+	out := *s
+	out.To = nil
+	return &out
 }
 
 // How the host saw the sender of a connector message. The values are stable:

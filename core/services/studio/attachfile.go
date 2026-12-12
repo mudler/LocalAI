@@ -114,31 +114,51 @@ func (c *Connectors) attachFile(ctx context.Context, x session.Access, b connect
 	if err != nil {
 		return "", err
 	}
+	// The place of the running turn: the answer of another destination must not
+	// take this file.
+	chat, thread, _ := c.PlaceOf(ctx, b.ID, x.Actor().ChatID)
+	mark := attachMark{path: abs, chat: chat, thread: thread}
 	key := key(x.Actor().Principal, x.Actor().ChatID)
 	c.amu.Lock()
 	defer c.amu.Unlock()
 	marked := c.attached[key]
-	if slices.Contains(marked, abs) {
+	if slices.Contains(marked, mark) {
 		return name + " is attached already.", nil
 	}
 	if len(marked) >= maxFilesPerTurn {
 		return "", fmt.Errorf("at most %d files go with one answer, and %d are marked already; tell the person which one is left out", maxFilesPerTurn, len(marked))
 	}
 	if c.attached == nil {
-		c.attached = map[string][]string{}
+		c.attached = map[string][]attachMark{}
 	}
-	c.attached[key] = append(marked, abs)
+	c.attached[key] = append(marked, mark)
 	return name + " is attached: it is sent to the person after your answer. Do not give them a path.", nil
 }
 
-// takeAttached returns the files that the chat's turn marked, in the order of
-// the calls, and forgets them.
-func (c *Connectors) takeAttached(principal, chatID string) []string {
+// attachMark is a file that attach_file marked, and where the turn that marked
+// it answers.
+type attachMark struct{ path, chat, thread string }
+
+// takeAttached returns the files that the turns of a chat marked for the place
+// chat and thread, in the order of the calls, and forgets them.
+func (c *Connectors) takeAttached(principal, chatID, chat, thread string) []string {
 	c.amu.Lock()
 	defer c.amu.Unlock()
 	k := key(principal, chatID)
-	out := c.attached[k]
-	delete(c.attached, k)
+	var out []string
+	var rest []attachMark
+	for _, m := range c.attached[k] {
+		if m.chat == "" || (m.chat == chat && m.thread == thread) {
+			out = append(out, m.path)
+		} else {
+			rest = append(rest, m)
+		}
+	}
+	if len(rest) == 0 {
+		delete(c.attached, k)
+	} else {
+		c.attached[k] = rest
+	}
 	return out
 }
 

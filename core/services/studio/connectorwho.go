@@ -39,14 +39,22 @@ func senderWire(s *session.Sender) *workerctl.ChatSender {
 	if s == nil {
 		return nil
 	}
-	return &workerctl.ChatSender{ID: s.ID, Name: s.Name, Username: s.Username, Standing: s.Standing}
+	w := &workerctl.ChatSender{ID: s.ID, Name: s.Name, Username: s.Username, Standing: s.Standing}
+	if s.To != nil {
+		w.ToChat, w.ToThread, w.ToDirect = s.To.Chat, s.To.Thread, s.To.Direct
+	}
+	return w
 }
 
 func senderOf(w *workerctl.ChatSender) *session.Sender {
 	if w == nil {
 		return nil
 	}
-	return &session.Sender{ID: w.ID, Name: w.Name, Username: w.Username, Standing: w.Standing}
+	s := &session.Sender{ID: w.ID, Name: w.Name, Username: w.Username, Standing: w.Standing}
+	if w.ToChat != "" {
+		s.To = &session.Destination{Chat: w.ToChat, Thread: w.ToThread, Direct: w.ToDirect, Sender: w.ID}
+	}
+	return s
 }
 
 // sameSender reports whether a and b name the same sender; two unknown
