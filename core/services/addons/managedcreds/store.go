@@ -41,6 +41,8 @@ const (
 	maxPassword = 4096
 	maxRules    = 256
 	maxFile     = 2 << 20
+	// KindRelay marks the rule of a relay enrolment token.
+	KindRelay = "relay"
 )
 
 // rule is one stored credential. It is comparable, so a change of the active
@@ -48,7 +50,11 @@ const (
 type rule struct {
 	AddonID string `yaml:"addon"`
 	// Key is the grant key of the package that set it.
-	Key       string `yaml:"key,omitempty"`
+	Key string `yaml:"key,omitempty"`
+	// Kind is "" for a registry credential and KindRelay for the enrolment
+	// token of a relay. A relay rule is never a registry credential: its
+	// username is the relay peer ID and its password the token.
+	Kind      string `yaml:"kind,omitempty"`
 	Host      string `yaml:"host"`
 	Username  string `yaml:"username"`
 	Password  string `yaml:"password"`
@@ -165,7 +171,7 @@ func (m *Manager) load() error {
 		return fmt.Errorf("%w: it is not a valid document", ErrUnavailable)
 	}
 	for _, r := range d.Rules {
-		if h, err := NormalizeHost(r.Host); err != nil || h != r.Host || r.AddonID == "" || !validSecret(r.Username, r.Password) {
+		if h, err := NormalizeHost(r.Host); err != nil || h != r.Host || r.AddonID == "" || !validSecret(r.Username, r.Password) || (r.Kind != "" && r.Kind != KindRelay) {
 			return fmt.Errorf("%w: it holds an invalid rule", ErrUnavailable)
 		}
 	}
@@ -239,8 +245,8 @@ func (m *Manager) SetFor(addonID, key, host, username, password string) error {
 	if m.allowed != nil && !slices.Contains(m.allowed(addonID, key), host) {
 		return ErrForbidden
 	}
-	next := slices.DeleteFunc(slices.Clone(m.rules), func(r rule) bool { return r.AddonID == addonID && r.Host == host })
-	if slices.ContainsFunc(next, func(r rule) bool { return r.Host == host }) {
+	next := slices.DeleteFunc(slices.Clone(m.rules), func(r rule) bool { return r.Kind == "" && r.AddonID == addonID && r.Host == host })
+	if slices.ContainsFunc(next, func(r rule) bool { return r.Kind == "" && r.Host == host }) {
 		return ErrConflict
 	}
 	if len(next) >= maxRules {
@@ -267,7 +273,7 @@ func (m *Manager) Delete(addonID, host string) error {
 	if m.broken {
 		return ErrUnavailable
 	}
-	next := slices.DeleteFunc(slices.Clone(m.rules), func(r rule) bool { return r.AddonID == addonID && r.Host == host })
+	next := slices.DeleteFunc(slices.Clone(m.rules), func(r rule) bool { return r.Kind == "" && r.AddonID == addonID && r.Host == host })
 	if len(next) == len(m.rules) {
 		return nil
 	}
@@ -294,7 +300,7 @@ func (m *Manager) status(match func(rule) bool) []HostStatus {
 	defer m.mu.Unlock()
 	var out []HostStatus
 	for _, r := range m.rules {
-		if match(r) {
+		if r.Kind == "" && match(r) {
 			out = append(out, HostStatus{Host: r.Host, Present: Sendable(r.Host), ChangedAt: r.ChangedAt})
 		}
 	}
@@ -354,6 +360,10 @@ func (m *Manager) Refresh() {
 func (m *Manager) apply() {
 	var active []activeRule
 	for _, r := range m.rules {
+		if r.Kind != "" {
+			// Not a registry rule: RelayToken reads it.
+			continue
+		}
 		a := activeRule{rule: r}
 		if m.allowed != nil {
 			hosts := m.allowed(r.AddonID, r.Key)

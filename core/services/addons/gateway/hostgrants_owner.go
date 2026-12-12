@@ -987,7 +987,9 @@ func (o *HostGrantsOwner) edit(ctx context.Context, a contract.Actor, id string,
 		}
 	}
 	// The approved hosts belong to the credential operations and go with them.
-	if slices.ContainsFunc(next.Ops, func(g hostgrants.OpGrant) bool { return strings.HasPrefix(g.Name, "credentials.") }) {
+	if slices.ContainsFunc(next.Ops, func(g hostgrants.OpGrant) bool {
+		return strings.HasPrefix(g.Name, "credentials.") || strings.HasPrefix(g.Name, "p2p.relays.credential.")
+	}) {
 		if hosts := entry.ApprovedCredentialHosts(in.Key); hosts != nil {
 			next.CredentialHosts, next.CredentialKey = hosts, in.Key
 		}

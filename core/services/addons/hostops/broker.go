@@ -449,7 +449,7 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 		// request that expired, or that two actors share, is still a request.
 		var credential CredentialScope
 		// Both families bind what they store to the package that calls.
-		if strings.HasPrefix(req.Op, "credentials.") || strings.HasPrefix(req.Op, "branding.") || strings.HasPrefix(req.Op, "setup.") || strings.HasPrefix(req.Op, "users.limit.") {
+		if strings.HasPrefix(req.Op, "credentials.") || strings.HasPrefix(req.Op, "branding.") || strings.HasPrefix(req.Op, "setup.") || strings.HasPrefix(req.Op, "users.limit.") || strings.HasPrefix(req.Op, "p2p.") {
 			credential = CredentialScopeOf(auth, addonID)
 		}
 		if !live && spec.System && !got.known {

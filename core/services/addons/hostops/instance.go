@@ -35,7 +35,8 @@ func decodeArguments(raw json.RawMessage, into any) error {
 var instanceOps = []string{OpSystemInfo, OpModelsRecommend, OpModelsInstall, OpModelsStatus,
 	OpBackendsList, OpBackendsInstall, OpBackendsUpgrade, OpBackendsStatus,
 	OpUpdateSettingsGet, OpUpdateSettingsSet, OpBrandingSet, OpBrandingClear,
-	OpSetupComplete, OpSetupReopen, OpUsersLimitSet, OpUsersLimitClear, OpUsersLimitStatus}
+	OpSetupComplete, OpSetupReopen, OpUsersLimitSet, OpUsersLimitClear, OpUsersLimitStatus,
+	OpP2PRelaysSet, OpP2PRelayCredentialSet, OpP2PRelayCredentialDelete, OpP2PStatus}
 
 // answersCandidate reports whether op is answered to the process of an upgrade
 // that has not committed, as it will be after. Without it that process would

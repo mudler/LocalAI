@@ -1526,6 +1526,9 @@ func (a *Application) startAddons() error {
 		if err := a.registerAddonInstanceOps(a.addonHostOps.Broker); err != nil {
 			return err
 		}
+		if err := a.registerAddonP2POps(a.addonHostOps.Broker); err != nil {
+			return err
+		}
 		a.addonDataRoot = filepath.Join(c.Root, "data")
 		supervisor, err := addonruntime.NewSupervisor(addonruntime.Config{StateRoot: filepath.Join(c.Root, "runtime"), DataRoot: filepath.Join(c.Root, "data"), Limits: limits, ReadyTimeout: limits.ReadTimeout, StableHealth: limits.BackoffMax, HostOps: a.addonHostOps, Preparation: a.addonHostSettings.PreparationHint, WSL: addonWSL(c.WSLDistro)})
 		if err != nil {

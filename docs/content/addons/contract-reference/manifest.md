@@ -102,9 +102,9 @@ level**: one integer that counts the additive manifest features it understands.
   `chatFiles` on a write tool definition (see
   [Save a file into the chat's files]({{% relref "/features/addon-sdk#save-a-file-into-the-chats-files" %}})) is level 16.
 - Level 17 adds `capabilities.credentialHosts`: the registry hosts for which the add-on
-  asks to set a username and password with `credentials.set`. Each is a `host` or
+  asks to set a username and password with `credentials.set` or `p2p.relays.credential.set`. Each is a `host` or
   `host:port` name in lower case, without scheme, path, wildcard, user or the port 443.
-  The list holds at most 32 hosts and needs `credentials.set` in `hostOperations`.
+  The list holds at most 32 hosts and needs `credentials.set` or `p2p.relays.credential.set` in `hostOperations`.
   See [Registry credentials]({{% relref "/addons/contract-reference/host-operations#registry-credentials" %}}).
 - Level 18 adds `ui.setup`: the page of the add-on that sets up the server.
   See [Setup page]({{% relref "/addons/contract-reference/host-operations#setup-page" %}}).
@@ -156,6 +156,10 @@ level**: one integer that counts the additive manifest features it understands.
   `resources.release`, `limit` on each agent of `delegation.get` and `resourceId` on
   `connector.notify`. See
   [Resources of an agent]({{% relref "/addons/contract-reference/owner-forwarding#resources-of-an-agent-feature-level-33" %}}).
+- Level 34 adds no manifest field. An add-on that declares it can use the P2P relay
+  operations `p2p.relays.set`, `p2p.relays.credential.set`, `p2p.relays.credential.delete`
+  and `p2p.status`, and an older host refuses to install it. `capabilities.credentialHosts`
+  also stands on `p2p.relays.credential.set`, in place of `credentials.set`.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with

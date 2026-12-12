@@ -1403,6 +1403,59 @@ removed when the add-on is uninstalled or turned off, or when its grant is revok
 A stored value applies from the start of the server, before the add-on journal is
 read. The first add-on sync then removes the values that are stale.
 
+### P2P relays
+
+An add-on can set the relays this server uses for P2P, give this server a token
+for a relay, and read the peer ID and the state of each relay. Request the
+operations. They are privileged: the deployment grants them, or an administrator
+grants them for the package. A blanket approval never covers them. They need
+feature level 34 and a server that runs P2P.
+
+| Operation | Arguments | Result |
+|---|---|---|
+| `p2p.relays.set` | `relays`: a list of `{addr, label}` (at most 16) | `relays`: the number set |
+| `p2p.relays.credential.set` | `relayId`, `enrolmentToken` | `relayId`, `present` |
+| `p2p.relays.credential.delete` | `relayId` | `relayId`, `present` |
+| `p2p.status` | none | `peerId`, `relays`: `id`, `label`, `state`, `credential`: `present`, `changedAt` |
+
+All four are System operations. No result, audit line, log line or error holds a
+token. The status says whether this add-on holds a token for a relay and when it
+changed, never the token. The field is `enrolmentToken` because the host refuses
+the name `token` in the arguments of any call.
+
+**The relay list.** `p2p.relays.set` replaces the whole list of relays of this
+server, the one that the P2P page shows. Each `addr` is a multiaddr that ends in
+`/p2p/<relay peer ID>`, and each relay is known by that peer ID, so a peer ID
+may appear once. An empty list gives back the default relay. A list set this
+way is explicit configuration: the default relay is not used next to it. The
+host restarts its P2P layer once when the list changed, and not when it did not.
+A list given with `--p2p-relay` or `LOCALAI_P2P_RELAYS` when the server started
+takes precedence: the call is refused with `conflict` and changes nothing.
+
+**Tokens.** `p2p.relays.credential.set` accepts a token only for a relay of the
+list whose host the deployment named for this add-on. The rule is the one of
+`credentials.set`: the hosts of `credentialHosts` in the preinstall entry when the
+policy file grants the operation, or those that an administrator approved in
+the install or upgrade review (see [Registry credentials](#registry-credentials)).
+The host of a relay is the DNS name or the IP address of its address, without
+a port. Any other relay is refused with `not allowed`, and a relay that is not in
+the list with `not_found`. The token is kept in the managed credential file, apart
+from the registry credentials, and only the relay manager reads it. It is sent
+to that relay and to no other. `p2p.relays.credential.delete` removes it, also for
+a relay that left the list; the relay then behaves as one for which this server
+holds no token. A token is removed with the add-on, when the add-on is turned
+off, and when it loses the grant or the host.
+
+`p2p.status` answers `peerId` of this server, so that the add-on can issue a
+token for the right peer, and `state` of each relay: `in_sync`, `out_of_sync`,
+`open`, `unclaimed`, `not_admin`, `denied`, `unreachable`, `checking`,
+`unauthorised` (the relay refused the token) or `no_tokens` (the relay takes no
+tokens). It answers `unavailable` while P2P does not run on this server.
+
+**During an upgrade.** Until the commit, the operations that change something
+answer `not_committed` (HTTP 409). Retry with a pause. Each change is written to the
+host audit with the add-on and the relay, or the number of relays.
+
 ### Events
 
 An add-on that keeps the owner's own data (a calendar, a task list, a table)

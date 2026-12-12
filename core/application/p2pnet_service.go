@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mudler/xlog"
-
 	"github.com/mudler/LocalAI/core/config"
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
@@ -382,13 +380,7 @@ func (s p2pService) RemoveRelay(ctx context.Context, id string) error {
 // restartForRelays restarts the host after the relay set changed: its static
 // relays are fixed when it starts. It runs after the answer is sent, so the
 // request is not cut by its own restart.
-func (s p2pService) restartForRelays() {
-	go func() {
-		if err := s.n.restart(); err != nil {
-			xlog.Error("P2P: could not restart the host after the relays changed", "error", err)
-		}
-	}()
-}
+func (s p2pService) restartForRelays() { s.n.restartForRelays() }
 
 func (s p2pService) CheckRelay(ctx context.Context, id string) (p2papi.RelayCheck, error) {
 	rm, err := s.relayManager()

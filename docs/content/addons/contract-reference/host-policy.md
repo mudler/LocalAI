@@ -297,7 +297,7 @@ read-only floor in the UI.
 
 Some operations control the instance itself. Their names start with `system.`,
 `models.recommend`, `models.install`, `models.status`, `backends.`,
-`settings.updates.`, `credentials.`, `branding.`, `setup.` or `users.limit.`. This version
+`settings.updates.`, `credentials.`, `branding.`, `setup.`, `users.limit.` or `p2p.`. This version
 registers only the
 [registry credential operations]({{% relref "/addons/contract-reference/host-operations" %}}#registry-credentials).
 The rules for their grants apply to all these names, and so do the rules for

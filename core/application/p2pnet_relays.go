@@ -7,6 +7,7 @@ import (
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/core/services/p2ppair"
+	"github.com/mudler/LocalAI/core/services/p2prelaymgr"
 )
 
 // relayManager is what the P2P layer needs from the relay manager: the list of
@@ -43,6 +44,8 @@ type relayManagerConfig struct {
 	LoadRelays func() []config.P2PRelay
 	// SaveRelays stores the relays in the p2p_relays setting.
 	SaveRelays func([]config.P2PRelay) error
+	// Credentials gives the enrolment token of a relay; nil holds none.
+	Credentials p2prelaymgr.CredentialSource
 	// PairedPeers lists the peer IDs of the active devices.
 	PairedPeers func() []string
 	// NodePeers lists the peer IDs of the split hosts of the backend nodes

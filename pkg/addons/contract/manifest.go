@@ -196,7 +196,10 @@ func (r VersionRange) isHostAPI() bool {
 // every resource), and, not manifest fields, Request.AgentLimit,
 // DelegationAgentRef.Limit, resources.register and resources.release, and
 // NotifyRequest.ResourceID, see AgentScopeFeatureLevel.
-const HostFeatureLevel uint64 = 33
+// Level 34: p2p.relays.set, p2p.relays.credential.set,
+// p2p.relays.credential.delete and p2p.status. Not a manifest field, see
+// P2PRelaysFeatureLevel.
+const HostFeatureLevel uint64 = 34
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22

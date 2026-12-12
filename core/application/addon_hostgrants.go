@@ -527,7 +527,7 @@ func (g *addonHostGrants) stage(ctx context.Context, s addons.GrantStage, defaul
 		// together, and take effect with the operation.
 		hostsChanged := false
 		if len(s.CredentialHosts) > 0 && s.Key != "" &&
-			slices.ContainsFunc(entry.Ops, func(o hostgrants.OpGrant) bool { return o.Name == contract.CredentialSetOp }) {
+			slices.ContainsFunc(entry.Ops, func(o hostgrants.OpGrant) bool { return contract.IsCredentialSetOp(o.Name) }) {
 			hosts := slices.Clone(s.CredentialHosts)
 			slices.Sort(hosts)
 			if entry.CredentialKey != s.Key || !slices.Equal(entry.CredentialHosts, hosts) {

@@ -20,6 +20,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/managedcreds"
 	"github.com/mudler/LocalAI/core/services/addons/setupstate"
 	"github.com/mudler/LocalAI/core/services/addons/userlimit"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/credentials"
 	"github.com/mudler/xlog"
 )
@@ -250,7 +251,8 @@ func (a *Application) addonCredentialHosts(m addonCredentialOwner) func(string, 
 			return nil
 		}
 		auth := hostops.ForPackage(a.addonAuthority(), pkg)
-		if ok, _ := auth.Allows(addonID, hostops.OpCredentialsSet); !ok {
+		// A relay token is kept for the hosts of the same scope.
+		if !slices.ContainsFunc(contract.CredentialSetOps, func(op string) bool { ok, _ := auth.Allows(addonID, op); return ok }) {
 			return nil
 		}
 		scope := hostops.CredentialScopeOf(auth, addonID)

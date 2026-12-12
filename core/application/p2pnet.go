@@ -77,6 +77,8 @@ type p2pNet struct {
 	// (relay operations then answer 503).
 	relayFactory func(relayManagerConfig) (relayManager, error)
 	newHost      func(context.Context, p2pnet.Config) (*p2pnet.Host, error)
+	// restartHook replaces restart for a change of the relays, in tests.
+	restartHook func() error
 	// reloadInterval overrides p2pReloadInterval in tests.
 	reloadInterval time.Duration
 	// isLANAddr overrides p2pnet.IsLANAddr in tests, which have no private
@@ -262,6 +264,21 @@ func (a *Application) CheckP2PMode(requested string) error {
 	cfg := a.ApplicationConfig()
 	_, err = config.ResolveP2PIdentityPath(cfg.P2P.IdentityPath, cfg.DataPath)
 	return err
+}
+
+// restartForRelays restarts the host after the relay set changed: its static
+// relays are fixed when it starts. It runs apart from the caller, so a request
+// is not cut by its own restart.
+func (n *p2pNet) restartForRelays() {
+	restart := n.restart
+	if n.restartHook != nil {
+		restart = n.restartHook
+	}
+	go func() {
+		if err := restart(); err != nil {
+			xlog.Error("P2P: could not restart the host after the relays changed", "error", err)
+		}
+	}()
 }
 
 func (n *p2pNet) restart() error {
@@ -533,6 +550,7 @@ func (rt *p2pRuntime) startShare() error {
 			Host:        rt.host,
 			LoadRelays:  func() []config.P2PRelay { return slices.Clone(rt.cfg.Relays) },
 			SaveRelays:  app.saveP2PRelays,
+			Credentials: p2pCredentialSource{app},
 			PairedPeers: rt.pairedPeerStrings,
 			NodePeers:   rt.splitNodePeers,
 		})

@@ -1,0 +1,137 @@
+package application
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/services/addons/hostgrants"
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/p2pnet"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+	ma "github.com/multiformats/go-multiaddr"
+)
+
+// p2pCredentialSource gives the relay manager the enrolment token an add-on
+// set for a relay. The token lives in the managed credential file and nowhere
+// else: the manager asks for it each time it enrols and never keeps it.
+type p2pCredentialSource struct{ a *Application }
+
+// RelayCredential implements p2prelaymgr.CredentialSource. It answers false
+// when no add-on holds a token for the relay, or when the add-on that set it
+// was removed, turned off or lost the grant or the host.
+func (s p2pCredentialSource) RelayCredential(_ context.Context, relayID string) (string, bool) {
+	if s.a == nil || s.a.addonCredentials == nil {
+		return "", false
+	}
+	return s.a.addonCredentials.RelayToken(relayID)
+}
+
+// addonP2PHost is what the relay operations of an add-on do on this server.
+type addonP2PHost struct{ a *Application }
+
+// SetRelays replaces the relay list of the p2p_relays setting and restarts the
+// P2P host once for it, through the path of the relay API. A list set here is
+// explicit configuration, so the default relay is no longer used. A relay
+// list that the operator gave with a flag or an environment variable wins.
+func (h addonP2PHost) SetRelays(_ context.Context, entries []hostops.P2PRelayEntry) error {
+	cfg := h.a.ApplicationConfig()
+	if cfg.P2PRelayOverrides != nil {
+		return hostops.Refuse("the relays were set when the server started; they take precedence")
+	}
+	relays := make([]config.P2PRelay, 0, len(entries))
+	for _, e := range entries {
+		ai, err := p2pnet.ParsePeerAddr(e.Addr)
+		if err != nil || len(ai.Addrs) == 0 || p2pnet.ValidateRelayAddr(e.Addr) != nil {
+			return fmt.Errorf("%w: relays", hostops.ErrBadRequest)
+		}
+		relays = append(relays, config.P2PRelay{ID: ai.ID.String(), Addr: e.Addr, Label: e.Label})
+	}
+	if err := config.ValidateP2PRelays(relays); err != nil {
+		return fmt.Errorf("%w: relays", hostops.ErrBadRequest)
+	}
+	if config.P2PRelaysEqual(h.a.p2pRelays(), relays) {
+		return nil
+	}
+	if err := h.a.saveP2PRelays(relays); err != nil {
+		return err
+	}
+	h.a.p2p().restartForRelays()
+	return nil
+}
+
+// RelayHost is the host name in the address of a relay of the list: a name,
+// or an address in the spelling of a credential host.
+func (h addonP2PHost) RelayHost(relayID string) (string, bool) {
+	for _, r := range h.a.p2pRelays() {
+		if r.ID != relayID {
+			continue
+		}
+		host, ok := relayAddrHost(r.Addr)
+		return host, ok
+	}
+	return "", false
+}
+
+func relayAddrHost(addr string) (string, bool) {
+	m, err := ma.NewMultiaddr(addr)
+	if err != nil {
+		return "", false
+	}
+	for _, code := range []int{ma.P_DNS, ma.P_DNS4, ma.P_DNS6, ma.P_IP4, ma.P_IP6} {
+		v, err := m.ValueForProtocol(code)
+		if err != nil {
+			continue
+		}
+		if code == ma.P_IP6 {
+			v = "[" + v + "]"
+		}
+		return contract.NormalizeCredentialHost(v)
+	}
+	return "", false
+}
+
+// P2PStatus gives the peer ID of the running host and the state of each relay.
+func (h addonP2PHost) P2PStatus(context.Context) (hostops.P2PStatusInfo, error) {
+	rt, _ := h.a.p2p().runtime()
+	if rt == nil || rt.host == nil {
+		return hostops.P2PStatusInfo{}, errors.New("P2P does not run")
+	}
+	info := hostops.P2PStatusInfo{PeerID: rt.host.ID().String()}
+	for _, r := range rt.relayList() {
+		info.Relays = append(info.Relays, hostops.P2PRelayState{ID: r.ID, Label: r.Label, State: r.State})
+	}
+	return info, nil
+}
+
+// CredentialChanged has the relay manager enrol again, so a token that was
+// just set is used, or one that was removed is dropped, without a wait.
+func (h addonP2PHost) CredentialChanged() {
+	if rt, _ := h.a.p2p().runtime(); rt != nil && rt.relays != nil {
+		rt.relays.Resync()
+	}
+}
+
+// registerAddonP2POps registers the relay operations: p2p.relays.set,
+// p2p.relays.credential.set, p2p.relays.credential.delete and p2p.status.
+func (a *Application) registerAddonP2POps(b *hostops.Broker) error {
+	var audit hostops.InstanceAudit
+	if g := a.addonGrants; g != nil && g.audit != nil {
+		audit = func(op, addonID, target, operationID, outcome string) error {
+			events := map[string]string{
+				hostops.OpP2PRelaysSet:             hostgrants.AuditP2PRelaysSet,
+				hostops.OpP2PRelayCredentialSet:    hostgrants.AuditP2PCredentialSet,
+				hostops.OpP2PRelayCredentialDelete: hostgrants.AuditP2PCredentialDelete,
+			}
+			// The target is a count or a relay ID, never a token. No By: a
+			// System operation is recorded with a zero actor.
+			return g.audit.Append(hostgrants.AuditEntry{Event: events[op], AddonID: addonID, Ops: []string{op}, Target: target, OperationID: operationID, Reason: outcome})
+		}
+	}
+	var tokens hostops.P2PTokenStore
+	if a.addonCredentials != nil {
+		tokens = a.addonCredentials
+	}
+	return hostops.RegisterP2P(b, addonP2PHost{a}, tokens, audit)
+}

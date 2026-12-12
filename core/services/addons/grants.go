@@ -539,7 +539,7 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 	// is held like one that asks for a new operation.
 	if hosts := r.Manifest.Capabilities.CredentialHosts; cmd.Approval == nil && st.Installed && store != nil && !m.grantsLocked.Load() && len(hosts) > 0 {
 		auth := hostops.ForPackage(m.hostAuthority(), r.HostPackage())
-		if held, _ := auth.Allows(r.Manifest.ID, contract.CredentialSetOp); held {
+		if held := slices.ContainsFunc(contract.CredentialSetOps, func(op string) bool { ok, _ := auth.Allows(r.Manifest.ID, op); return ok }); held {
 			if scope := hostops.CredentialScopeOf(auth, r.Manifest.ID); !scope.Deployment {
 				missing := slices.DeleteFunc(slices.Clone(hosts), func(h string) bool { return slices.Contains(scope.Hosts, h) })
 				if len(missing) > 0 {
@@ -661,7 +661,7 @@ func approvalMatches(a HostApproval, r packages.PackageReceipt) bool {
 
 // approvedCredentialHosts are the hosts this operation's approval covers: the
 // ones of the very package the person reviewed, when it holds or is granted
-// credentials.set. An answer from the library index names no host, and a
+// credentials.set or p2p.relays.credential.set. An answer from the library index names no host, and a
 // locked UI approves none.
 func (m *Manager) approvedCredentialHosts(cmd LifecycleCommand, r packages.PackageReceipt, grant []string) []string {
 	ap := cmd.Approval
@@ -669,9 +669,9 @@ func (m *Manager) approvedCredentialHosts(cmd LifecycleCommand, r packages.Packa
 	if ap == nil || ap.FromIndex || ap.Digest != r.Digest || m.grantsLocked.Load() || m.grantStore() == nil || len(hosts) == 0 {
 		return nil
 	}
-	if !slices.Contains(grant, contract.CredentialSetOp) {
-		held, _ := hostops.ForPackage(m.hostAuthority(), r.HostPackage()).Allows(r.Manifest.ID, contract.CredentialSetOp)
-		if !held {
+	if !slices.ContainsFunc(grant, contract.IsCredentialSetOp) {
+		auth := hostops.ForPackage(m.hostAuthority(), r.HostPackage())
+		if !slices.ContainsFunc(contract.CredentialSetOps, func(op string) bool { ok, _ := auth.Allows(r.Manifest.ID, op); return ok }) {
 			return nil
 		}
 	}

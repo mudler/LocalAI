@@ -364,7 +364,7 @@ export function withDenyRule(ui, { target, entry }, add) {
   return next
 }
 
-const ENTRY = /^[a-z]+(\.[a-z]+)*\.?$/
+const ENTRY = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*\.?$/
 
 // What the form can know before it asks the owner. The owner decides.
 export function validateDenyDraft({ target, entry }) {
