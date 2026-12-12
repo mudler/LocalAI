@@ -1253,7 +1253,14 @@
     "answerLabel": "Yanıtınız",
     "send": "Yanıtla",
     "approve": "Onayla",
-    "deny": "Reddet"
+    "deny": "Reddet",
+    "summaryOnly": "Bu bir özettir. Değişikliğin tamamı için Eklentiler sayfasına bakın.",
+    "connection": "Bağlantı: {{name}}",
+    "ended": {
+      "stopped": "Durduruldu",
+      "failed": "Başarısız",
+      "expired": "Süresi doldu"
+    }
   },
   "vision": {
     "describedBy": "Bu model görsellere bakamaz. Başka bir model seç, yoksa görseli {{model}} betimler.",

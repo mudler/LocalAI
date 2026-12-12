@@ -1637,7 +1637,14 @@
     "answerLabel": "Jawaban Anda",
     "send": "Jawab",
     "approve": "Setujui",
-    "deny": "Tolak"
+    "deny": "Tolak",
+    "summaryOnly": "Ini adalah ringkasan. Lihat halaman Add-on untuk perubahan lengkapnya.",
+    "connection": "Koneksi: {{name}}",
+    "ended": {
+      "stopped": "Dihentikan",
+      "failed": "Gagal",
+      "expired": "Kedaluwarsa"
+    }
   },
   "connectionsTabs": {
     "label": "Bagian koneksi",

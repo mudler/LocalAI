@@ -1637,7 +1637,14 @@
     "answerLabel": "Sua resposta",
     "send": "Responder",
     "approve": "Aprovar",
-    "deny": "Negar"
+    "deny": "Negar",
+    "summaryOnly": "Este é um resumo. Veja a alteração completa na página de complementos.",
+    "connection": "Conexão: {{name}}",
+    "ended": {
+      "stopped": "Interrompido",
+      "failed": "Falhou",
+      "expired": "Expirado"
+    }
   },
   "connectionsTabs": {
     "label": "Seções de conexões",

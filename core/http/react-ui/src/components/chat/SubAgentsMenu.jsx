@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { chatsApi } from '../../utils/api'
 import Icon from '../Icon'
 import { Button } from '../ui'
@@ -18,6 +19,9 @@ import { isWait, loopSummary } from '../../utils/chatLoops'
 // and its question or change is answered here.
 const WAITING = ['waiting_answer', 'waiting_approval']
 const OPEN_JOB = ['running', ...WAITING]
+// A job that ended without its result: the run of its worker may still read
+// as done, which would pass for success.
+const ENDED_JOB = ['stopped', 'failed', 'expired']
 const isActive = (r) => r.running || OPEN_JOB.includes(r.handover?.state)
 
 // One thing a job asks. Its text comes from an agent or an add-on, so it is
@@ -45,6 +49,14 @@ function HandoverRequest({ request, onAnswer, onDecide }) {
         {t(question ? 'subAgents.question' : 'subAgents.change', { code: request.code })}
       </span>
       <div className="cx-subagents__asked">{request.text}</div>
+      {!question && (
+        // Outside the box that scrolls: the text above can be a cut summary,
+        // and the person must see that before they approve.
+        <div className="cx-subagents__whole">
+          {request.connection && <span>{t('subAgents.connection', { name: request.connection })}</span>}
+          <Link to="/app/addons">{t('subAgents.summaryOnly')}</Link>
+        </div>
+      )}
       {question ? (
         // No form: the list sits inside the composer's form, which a submit
         // would reach.
@@ -123,6 +135,7 @@ export default function SubAgentsMenu({ chatId, tick = 0 }) {
   }
   const state = (r) => {
     if (WAITING.includes(r.handover?.state)) return t('subAgents.waitingForYou')
+    if (ENDED_JOB.includes(r.handover?.state)) return t(`subAgents.ended.${r.handover.state}`)
     return isActive(r) ? t('subAgents.running') : t(`status.${r.last_turn || 'done'}`, r.last_turn || '')
   }
 

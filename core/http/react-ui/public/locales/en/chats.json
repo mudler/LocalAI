@@ -1253,7 +1253,14 @@
     "answerLabel": "Your answer",
     "send": "Answer",
     "approve": "Approve",
-    "deny": "Deny"
+    "deny": "Deny",
+    "summaryOnly": "This is a summary. See the Add-ons page for the whole change.",
+    "connection": "Connection: {{name}}",
+    "ended": {
+      "stopped": "Stopped",
+      "failed": "Failed",
+      "expired": "Expired"
+    }
   },
   "vision": {
     "describedBy": "This model can't look at images. Pick another model, or the image will be described by {{model}}.",

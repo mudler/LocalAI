@@ -1637,7 +1637,14 @@
     "answerLabel": "Deine Antwort",
     "send": "Antworten",
     "approve": "Freigeben",
-    "deny": "Ablehnen"
+    "deny": "Ablehnen",
+    "summaryOnly": "Dies ist eine Zusammenfassung. Die ganze Änderung steht auf der Seite „Add-ons“.",
+    "connection": "Verbindung: {{name}}",
+    "ended": {
+      "stopped": "Gestoppt",
+      "failed": "Fehlgeschlagen",
+      "expired": "Abgelaufen"
+    }
   },
   "connectionsTabs": {
     "label": "Bereiche von Verbindungen",

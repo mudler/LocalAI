@@ -1637,7 +1637,14 @@
     "answerLabel": "답변",
     "send": "답변하기",
     "approve": "승인",
-    "deny": "거부"
+    "deny": "거부",
+    "summaryOnly": "요약된 내용입니다. 전체 변경 사항은 애드온 페이지에서 확인하세요.",
+    "connection": "연결: {{name}}",
+    "ended": {
+      "stopped": "중지됨",
+      "failed": "실패",
+      "expired": "만료됨"
+    }
   },
   "connectionsTabs": {
     "label": "연결 섹션",

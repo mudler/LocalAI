@@ -15,7 +15,7 @@ const HISTORY = [
 
 const request = (extra) => ({ status: 'open', expires: '2026-11-01T09:00:00Z', ...extra })
 const QUESTION = request({ code: 'Q1AB', kind: 'question', text: '<img src=x onerror=alert(1)> only 2025 onwards?' })
-const APPROVAL = request({ code: 'AP2C', kind: 'approval', text: 'Write a doc (acme/docs)\n- title: <b>Q3 plan</b>' })
+const APPROVAL = request({ code: 'AP2C', kind: 'approval', text: 'Write a doc (acme/docs)\n- title: <b>Q3 plan</b>', connection: 'Team notes' })
 const WEB = request({ code: 'WB3D', kind: 'web', text: 'Delete a row' })
 
 const run = (id, state, requests, extra = {}) => ({
@@ -91,6 +91,13 @@ for (const [name, size] of [['desktop', { width: 1440, height: 900 }], ['phone',
       await expect(reqs).toHaveCount(2)
       await expect(reqs.nth(0)).toContainText('- title: <b>Q3 plan</b>')
       await expect(reqs.nth(0).locator('b')).toHaveCount(0)
+      await expect(reqs.nth(0)).toContainText('Connection: Team notes')
+      // Every change says, outside the box that scrolls, that it is a summary.
+      for (const i of [0, 1]) {
+        const whole = reqs.nth(i).getByRole('link', { name: 'This is a summary. See the Add-ons page for the whole change.' })
+        await expect(whole).toBeVisible()
+        await expect(whole).toHaveAttribute('href', /\/app\/addons$/)
+      }
       await shot(page, `approval-${name}`)
       await reqs.nth(0).getByRole('button', { name: 'Approve' }).click()
       await expect(reqs).toHaveCount(1)
@@ -109,6 +116,8 @@ for (const [name, size] of [['desktop', { width: 1440, height: 900 }], ['phone',
       await row.getByRole('button', { name: 'Stop' }).click()
       await expect(row.getByTestId('chat-subagent-request')).toHaveCount(0)
       await expect(row.getByRole('button', { name: 'Stop' })).toHaveCount(0)
+      await expect(row).toContainText('Stopped')
+      await expect(row).not.toContainText('Done')
       await expect(page.getByTestId('chat-subagents-button').locator('.home-dot')).toHaveCount(0)
       expect(s.calls.map(c => c.action)).toEqual(['stop'])
     })

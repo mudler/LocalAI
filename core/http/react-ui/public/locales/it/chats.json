@@ -1637,7 +1637,14 @@
     "answerLabel": "La tua risposta",
     "send": "Rispondi",
     "approve": "Approva",
-    "deny": "Rifiuta"
+    "deny": "Rifiuta",
+    "summaryOnly": "Questo è un riepilogo. La modifica completa è nella pagina dei componenti aggiuntivi.",
+    "connection": "Connessione: {{name}}",
+    "ended": {
+      "stopped": "Interrotto",
+      "failed": "Non riuscito",
+      "expired": "Scaduto"
+    }
   },
   "connectionsTabs": {
     "label": "Sezioni delle connessioni",

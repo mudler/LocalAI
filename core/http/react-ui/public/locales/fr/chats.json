@@ -1637,7 +1637,14 @@
     "answerLabel": "Votre réponse",
     "send": "Répondre",
     "approve": "Approuver",
-    "deny": "Refuser"
+    "deny": "Refuser",
+    "summaryOnly": "Ceci est un résumé. Consultez la page des modules pour voir la modification complète.",
+    "connection": "Connexion : {{name}}",
+    "ended": {
+      "stopped": "Arrêté",
+      "failed": "Échec",
+      "expired": "Expiré"
+    }
   },
   "connectionsTabs": {
     "label": "Sections des connexions",

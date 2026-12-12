@@ -1253,7 +1253,14 @@
     "answerLabel": "你的回答",
     "send": "回答",
     "approve": "批准",
-    "deny": "拒绝"
+    "deny": "拒绝",
+    "summaryOnly": "这只是摘要。完整的更改请查看插件页面。",
+    "connection": "连接：{{name}}",
+    "ended": {
+      "stopped": "已停止",
+      "failed": "失败",
+      "expired": "已过期"
+    }
   },
   "vision": {
     "describedBy": "此模型无法查看图片。请选择其他模型，否则图片将由 {{model}} 描述。",
