@@ -544,6 +544,8 @@ See the [Model Configuration]({{% relref "/models/model-configuration" %}}) guid
 
 Ollama clients can list configured models with `GET /api/tags` and loaded models with `GET /api/ps`. Each entry includes `size` in bytes when LocalAI can resolve a non-empty primary weights file on disk. This is the size of that file, not the total size of a multi-file model or its memory use. Unknown sizes are omitted; `/api/ps` also omits `size_vram` because per-model VRAM use is not available.
 
+Model details and capabilities in these lists come from the exact configured model name, including any tag. Use the listed name with `POST /api/show` to get that model's configuration details. If no exact match exists, only the default `:latest` tag can fall back to an untagged configuration; other unknown tags return HTTP 404.
+
 ```bash
 # Via API
 curl http://localhost:8080/v1/models

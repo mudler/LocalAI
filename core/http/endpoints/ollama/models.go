@@ -67,10 +67,10 @@ func ShowModelEndpoint(bcl *config.ModelConfigLoader) echo.HandlerFunc {
 			return ollamaError(c, 400, "name is required")
 		}
 
-		// Strip tag suffix for config lookup
-		configName := strings.Split(name, ":")[0]
-
-		cfg, exists := bcl.GetModelConfig(configName)
+		cfg, exists := bcl.GetModelConfig(name)
+		if untagged := config.TrimLatestTag(name); !exists && untagged != name {
+			cfg, exists = bcl.GetModelConfig(untagged)
+		}
 		if !exists {
 			return ollamaError(c, 404, fmt.Sprintf("model '%s' not found", name))
 		}
@@ -139,8 +139,7 @@ func HeartbeatEndpoint() echo.HandlerFunc {
 // Ollama details block and capability list. Returns zero values when the model
 // is not configured.
 func modelMetaFromConfig(bcl *config.ModelConfigLoader, name string) (schema.OllamaModelDetails, []string) {
-	configName := strings.Split(name, ":")[0]
-	cfg, exists := bcl.GetModelConfig(configName)
+	cfg, exists := bcl.GetModelConfig(name)
 	if !exists {
 		return schema.OllamaModelDetails{}, nil
 	}
