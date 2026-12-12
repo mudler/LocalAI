@@ -27,6 +27,11 @@ func (s *Service) HandsOverForTest(ctx context.Context, rec session.ChatRecord) 
 	return s.handsOver(ctx, rec, true)
 }
 
+// BusyWithTaskForTest says whether the chat is in the middle of a task.
+func (s *Service) BusyWithTaskForTest(ctx context.Context, user, conv string) bool {
+	return s.busyWithTask(ctx, principal(user), conv)
+}
+
 // BuiltinRefusalForTest is why the built-in tool is not in a sub-agent chat,
 // or "" when it is.
 func (s *Service) BuiltinRefusalForTest(ctx context.Context, user, conv, name string) string {

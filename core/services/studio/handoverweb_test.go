@@ -365,6 +365,121 @@ var _ = Describe("handover jobs of web chats", func() {
 		r.until("the question", func() bool { return r.job(id).State == handover.StateWaitingAnswer })
 		_, err := host.StartWaitForTest(ctx, alice, id, `{"job":"`+r.job(id).WorkerChat+`","then":"report it"}`)
 		Expect(err).NotTo(HaveOccurred())
+		Consistently(func() bool {
+			sh.clock.Advance(time.Minute)
+			host.Pass(ctx)
+			return slices.ContainsFunc(r.h.Sent(id), func(m string) bool { return strings.Contains(m, "[Wait ended") })
+		}, "300ms", "30ms").Should(BeFalse(), "the job waits for the person, so it is not finished")
+	})
+
+	DescribeTable("ends a job that waits for the person",
+		func(end func(r *webRig, parent, worker string), state handover.State) {
+			on("research", studiotest.ToolStep{Tool: "ask_person", Args: `{"question":"Which year?"}`}, studiotest.ToolStep{Say: "asked"})
+			r := rig()
+			host := loopHost(r)
+			id := r.hand()
+			r.until("the question", func() bool { return r.job(id).State == handover.StateWaitingAnswer })
+			worker := r.job(id).WorkerChat
+			idle(r.svc, alice, worker)
+			_, err := host.StartWaitForTest(ctx, alice, id, `{"job":"`+worker+`","then":"report it"}`)
+			Expect(err).NotTo(HaveOccurred())
+
+			end(r, id, worker)
+			r.until("the job to end", func() bool { return r.job(id).State == state })
+			var wake string
+			waitFor("the wait to wake the parent", func() bool {
+				sh.clock.Advance(time.Minute)
+				host.Pass(ctx)
+				for _, m := range r.h.Sent(id) {
+					if strings.Contains(m, "[Wait ended") {
+						wake = m
+					}
+				}
+				return wake != ""
+			})
+			Expect(wake).To(ContainSubstring("finished: " + string(state)))
+			Expect(wake).NotTo(ContainSubstring("asked"), "the last words of a dead job are not its result")
+			j := r.job(id)
+			Expect(r.handoff.AnswerForTest(ctx, j.ID, j.Requests[0].Code, "2026", alice)).To(MatchError(studio.ErrRequestClosed))
+			Expect(r.reports(id)).To(BeZero())
+		},
+		Entry("by a stop", func(r *webRig, parent, worker string) {
+			Expect(r.svc.StopSubAgent(ctx, alice, parent, worker)).To(Succeed())
+		}, handover.StateStopped),
+		Entry("when the question expires", func(*webRig, string, string) {
+			sh.clock.Advance(25 * time.Hour)
+		}, handover.StateExpired),
+	)
+
+	It("shows a job that waits for the person as running, with its task still open", func() {
+		on("research", studiotest.ToolStep{Tool: "ask_person", Args: `{"question":"Which year?"}`}, studiotest.ToolStep{Say: "asked"})
+		r := rig()
+		id := r.hand()
+		r.until("the question", func() bool { return r.job(id).State == handover.StateWaitingAnswer })
+		worker := r.job(id).WorkerChat
+		idle(r.svc, alice, worker)
+		running := func() bool {
+			list, err := r.svc.SubAgents(ctx, alice, id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list).To(HaveLen(1))
+			return list[0].Turn.Running
+		}
+		Expect(running()).To(BeTrue())
+		Expect(r.svc.BusyWithTaskForTest(ctx, alice, id)).To(BeTrue())
+		Expect(r.svc.StopSubAgent(ctx, alice, id, worker)).To(Succeed())
+		Expect(running()).To(BeFalse())
+		Expect(r.svc.BusyWithTaskForTest(ctx, alice, id)).To(BeFalse())
+	})
+
+	DescribeTable("has nothing to tell a chat that was deleted",
+		func(claimed bool) {
+			hs = &lostMark{Store: hs}
+			r := rig()
+			id := r.hand()
+			r.until("the result", func() bool { return r.reports(id) == 1 })
+			idle(r.svc, alice, id)
+			j := r.job(id)
+			Expect(j.State).To(Equal(handover.StateDone))
+			Expect(j.Notices[0].Sent.IsZero()).To(BeTrue())
+			if !claimed {
+				_, err := hs.Update(ctx, j.ID, func(w *handover.Job) error {
+					w.Notices[0].Claimed, w.Notices[0].After = time.Time{}, 0
+					return nil
+				})
+				Expect(err).NotTo(HaveOccurred())
+			}
+			Expect(r.svc.Delete(ctx, alice, id)).To(Succeed())
+			sh.clock.Advance(11 * time.Minute)
+			r.pass()
+			got, err := hs.Get(ctx, j.ID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got.Notices[0].Sent.IsZero()).To(BeFalse(), "the notice is closed, not tried for ever")
+		},
+		Entry("after a claim", true),
+		Entry("before a claim", false),
+	)
+
+	It("lines the result up behind a running turn that has a confirmed tool result", func() {
+		work, turnHeld := block(), block()
+		on("research", studiotest.ToolStep{Block: work}, studiotest.ToolStep{Say: "child done: 7"})
+		on("hold", studiotest.ToolStep{Block: turnHeld}, studiotest.ToolStep{Say: "held"})
+		r := rig()
+		id := r.hand()
+		r.until("the worker to run", func() bool { return len(r.h.Sent(r.job(id).WorkerChat)) == 1 })
+		sent(r.svc, alice, id, "hold")
+		waitFor("the parent turn", func() bool { return len(r.h.Sent(id)) == 2 })
+		Expect(sh.chats.AppendOutputOnce(ctx, alice, id, "op1", "written")).To(Succeed())
+		close(work)
+		r.until("the result to be given", func() bool {
+			j := r.job(id)
+			return j.State == handover.StateDone && !j.Notices[0].Sent.IsZero()
+		})
+		waiting, err := sh.chats.Pending(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(waiting).To(HaveLen(1))
+		Expect(waiting[0].Text).To(Equal(webDone))
+		close(turnHeld)
+		waitFor("the result", func() bool { return r.reports(id) == 1 })
 	})
 
 	It("waits for a web job with wait_agents", func() {

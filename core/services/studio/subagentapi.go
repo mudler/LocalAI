@@ -34,6 +34,12 @@ func (s *Service) SubAgents(ctx context.Context, user, parent string) ([]SubAgen
 	if err != nil {
 		return nil, err
 	}
+	// The worker of an open web job is at work until the job is over, also
+	// between turns while it waits for a person: the list offers its stop.
+	open, err := s.webJobs(ctx, p, parent)
+	if err != nil {
+		s.log.Warn("studio: could not read the handover jobs of a chat", "chat", parent, "error", err)
+	}
 	out := make([]SubAgent, 0, len(kids))
 	for _, k := range kids {
 		info, err := s.d.Store.Turn(ctx, p, k.ID)
@@ -42,7 +48,7 @@ func (s *Service) SubAgents(ctx context.Context, user, parent string) ([]SubAgen
 		}
 		// A sub-agent that waits for its loop is not finished.
 		holder := s.holdingLoop(ctx, p, k.ID)
-		if !info.Running && holder != nil {
+		if _, job := open[k.ID]; job || holder != nil {
 			info.Running = true
 		}
 		out = append(out, SubAgent{Chat: k, Turn: info, Loop: holder})

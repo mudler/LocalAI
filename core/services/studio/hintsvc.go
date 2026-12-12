@@ -78,6 +78,10 @@ func (s *Service) busyWithTask(ctx context.Context, principal, chatID string) bo
 	if running {
 		return true
 	}
+	// A job of a web chat is such a sub-agent too. Unknown holds the offer back.
+	if jobs, err := s.webJobs(ctx, principal, chatID); err != nil || len(jobs) > 0 {
+		return true
+	}
 	if s.triggers == nil {
 		return false
 	}

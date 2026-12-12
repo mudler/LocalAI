@@ -35,8 +35,15 @@ func (h *Handovers) deliverWeb(ctx context.Context, j handover.Job) error {
 		if !ok || (!n.Claimed.IsZero() && h.o.Clock().Sub(n.Claimed) < handoverClaimTTL) {
 			return nil
 		}
+		// A chat that was deleted has nothing to hear: the notice is closed, or
+		// the job would be tried at every pass.
+		_, err = h.svc.getChatEffective(ctx, cur.Owner, cur.ParentChat)
+		gone := errors.Is(err, session.ErrNotFound)
+		if err != nil && !gone {
+			return err
+		}
 		last := int64(0)
-		if n.Kind == string(handover.StateDone) && n.After == 0 {
+		if !gone && n.Kind == string(handover.StateDone) && n.After == 0 {
 			if last, _, err = h.svc.lastSeq(ctx, cur.ParentChat, 0); err != nil {
 				return err
 			}
@@ -49,6 +56,7 @@ func (h *Handovers) deliverWeb(ctx context.Context, j handover.Job) error {
 		}
 		n = cur.Notices[noticeIndex(&cur, n.ID)]
 		switch {
+		case gone:
 		case n.Kind == string(handover.StateDone):
 			if err := h.deliverResult(ctx, cur, n, again); err != nil {
 				h.release(ctx, cur.ID, n.ID, claim)
@@ -85,9 +93,10 @@ func (h *Handovers) deliverResult(ctx context.Context, j handover.Job, n handove
 			return err
 		}
 	}
-	// SendBackground runs the turn where an unattended message runs: on a chat
-	// worker when there is one, not on the frontend that leads.
-	_, err := h.svc.SendBackground(context.WithoutCancel(ctx), j.Owner, j.ParentChat, msg, nil)
+	// send, as at the end of a background sub-agent: the message waits behind a
+	// running turn. SendWithFiles would add the result of a confirmed tool as a
+	// directive, and a message with one cannot wait.
+	_, err := h.svc.send(context.WithoutCancel(ctx), j.Owner, j.ParentChat, session.Message{Text: msg})
 	if errors.Is(err, session.ErrNotFound) {
 		return nil
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/mudler/nib/watch"
 
+	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/loops"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
@@ -147,7 +148,8 @@ func (h *Loops) observeAgent(ctx context.Context, user, parent string, rec sessi
 	switch {
 	case job && webJob(j) && !j.State.Final():
 		return o, nil
-	case job && webJob(j) && info.Last == "" && !info.Running:
+	case job && webJob(j) && (j.State != handover.StateDone || info.Last == "" && !info.Running):
+		// What a job that failed or was stopped wrote last is not its result.
 		o.Finished, o.State = true, string(j.State)
 		return o, nil
 	}

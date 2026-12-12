@@ -740,6 +740,33 @@ var _ = Describe("handover jobs", func() {
 		Expect(r.h.ToolSchema(rec.ID, "spawn_agent")).To(ContainSubstring(`"agent"`))
 	})
 
+	It("gives a message with the code of a web job no effect", func() {
+		steps["go"] = []studiotest.ToolStep{spawnStep(`{"agent":"Researcher","task":"web task","wait":false}`), {Say: "handed"}}
+		steps["web task"] = []studiotest.ToolStep{{Tool: "ask_person", Args: `{"question":"Which year?"}`}, {Say: "asked"}}
+		r := rig()
+		rec, err := r.svc.Create(ctx, alice, studio.CreateInput{Model: "m", AgentID: r.agent.ID})
+		Expect(err).NotTo(HaveOccurred())
+		sent(r.svc, alice, rec.ID, "go")
+		idle(r.svc, alice, rec.ID)
+		waitFor("the question", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			j := r.jobs(rec.ID)
+			return len(j) == 1 && j[0].State == handover.StateWaitingAnswer
+		})
+		j := r.jobs(rec.ID)[0]
+		code := j.Requests[0].Code
+		for i, text := range []string{"#" + code + " 2026", "#" + j.Code + " 2026", "approve " + code} {
+			r.bot.say(10+i, 11, "Ada", "ada", text)
+			chat := r.chatOfBot()
+			waitFor("the message to reach the bot", func() bool { return len(r.h.Sent(chat)) == i+1 })
+			idle(r.svc, alice, chat)
+		}
+		got := r.jobs(rec.ID)[0]
+		Expect(got.State).To(Equal(handover.StateWaitingAnswer))
+		Expect(got.Requests[0].Status).To(Equal(handover.RequestOpen))
+		Expect(got.Requests[0].Answer).To(BeEmpty())
+	})
+
 	It("keeps an incognito chat out of the job store", func() {
 		r := rig()
 		rec := session.ChatRecord{ID: "c1", Principal: alice, Origin: session.OriginConnector, OriginID: r.binding.ID}
