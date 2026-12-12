@@ -1,6 +1,8 @@
 package wstest
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -52,6 +54,35 @@ func describeMaterialize(newStore NewStore) {
 			}
 			_, err = os.Stat(filepath.Join(dir, "work", "gone.txt"))
 			Expect(os.IsNotExist(err)).To(BeTrue(), "deleted file is in the view: %v", err)
+		})
+		It("writes every file of a tree with more files than it writes at once", func() {
+			s := newStore()
+			want := map[string]string{}
+			for i := range 60 {
+				p := fmt.Sprintf("d%d/e/f%d.txt", i%4, i)
+				want[p] = fmt.Sprint(i % 7) // files share contents
+				MustPut(s, AdminActor, "/w/"+p, want[p])
+			}
+			v, err := s.View(Ctx(), AdminActor, []workspace.MountRequest{{Path: "/w", At: "w", Mode: workspace.ModeRead}})
+			Expect(err).ToNot(HaveOccurred())
+			dir := filepath.Join(GinkgoT().TempDir(), "v")
+			_, err = s.Materialize(Ctx(), v, dir)
+			Expect(err).ToNot(HaveOccurred())
+			for rel, content := range want {
+				got, err := os.ReadFile(filepath.Join(dir, "w", filepath.FromSlash(rel))) // #nosec G304 -- a test reads a file it wrote in its own temp directory
+				Expect(err).ToNot(HaveOccurred(), rel)
+				Expect(string(got)).To(Equal(content), rel)
+			}
+		})
+		It("returns the error of a context that ended", func() {
+			s := newStore()
+			MustPut(s, AdminActor, "/w/a.txt", "a")
+			v, err := s.View(Ctx(), AdminActor, []workspace.MountRequest{{Path: "/w", At: "w", Mode: workspace.ModeRead}})
+			Expect(err).ToNot(HaveOccurred())
+			ctx, cancel := context.WithCancel(Ctx())
+			cancel()
+			_, err = s.Materialize(ctx, v, filepath.Join(GinkgoT().TempDir(), "v"))
+			Expect(err).To(MatchError(context.Canceled))
 		})
 		It("refuses a folder that is not empty", func() {
 			s := newStore()

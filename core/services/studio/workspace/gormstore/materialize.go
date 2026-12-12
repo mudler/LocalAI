@@ -15,7 +15,7 @@ func (s *Workspace) currentRev(ctx context.Context, q querier) (int64, error) {
 }
 
 // MaterializeRoot builds the view in dir: one folder per mount, named by its At,
-// with folders as real folders and files as hard links to their blobs. dir
+// with folders as real folders and files with the bytes of their blobs. dir
 // must be empty. It returns the revision it used.
 func (s *Workspace) MaterializeRoot(ctx context.Context, v View, dir *os.Root) (int64, error) {
 	return s.materializeRoot(ctx, v, dir, nil)
@@ -120,9 +120,14 @@ func (s *Workspace) materializeRoot(ctx context.Context, v View, dir *os.Root, k
 	if err != nil {
 		return 0, err
 	}
+	// Folders first, in tree order, then the files, several at a time.
+	var files []FileLink
 	for _, it := range items {
 		if keep != nil && !keep(it.path) {
 			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return 0, err
 		}
 		if it.dir {
 			if err := dir.MkdirAll(it.path, 0o755); err != nil { // #nosec G301 -- the materialized tree is read by the sandbox process
@@ -130,9 +135,10 @@ func (s *Workspace) materializeRoot(ctx context.Context, v View, dir *os.Root, k
 			}
 			continue
 		}
-		if err := s.blobs.LinkTo(ctx, it.blob, dir, it.path); err != nil {
-			return 0, err
-		}
+		files = append(files, FileLink{Blob: it.blob, Path: it.path})
+	}
+	if err := LinkFiles(ctx, s.blobs.LinkTo, dir, files); err != nil {
+		return 0, err
 	}
 	return base, nil
 }
