@@ -60,7 +60,7 @@ type P2PRelays interface {
 	// RelayHost is the host name of the address of a listed relay, by the
 	// relay's peer ID.
 	RelayHost(relayID string) (string, bool)
-	// P2PStatus answers errInstanceUnavailable while P2P does not run.
+	// P2PStatus answers ErrUnavailable while P2P does not run.
 	P2PStatus(ctx context.Context) (P2PStatusInfo, error)
 	// CredentialChanged tells the host that a token was set or removed, so
 	// that it enrols again without waiting.

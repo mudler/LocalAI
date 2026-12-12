@@ -307,7 +307,8 @@ func (n *p2pNet) setAppliedRelays(rt *p2pRuntime, relays []config.P2PRelay) {
 }
 
 // clearAppliedRelays records that no relay manager runs. Nothing asks for a
-// token then, and a later start records its own list.
+// token then, and only a later start that builds a relay manager records a
+// list again. Every stop and every start calls it, under n.mu.
 func (n *p2pNet) clearAppliedRelays() {
 	n.relayMu.Lock()
 	defer n.relayMu.Unlock()
@@ -445,7 +446,6 @@ func (n *p2pNet) stopLocked(keep bool) *heldIdentity {
 	}
 	keep = keep && n.rt.idLock != nil && n.verifyLock(context.Background(), n.rt.idLock)
 	n.tunnels.stop()
-	// Its relay manager stops dialling with it.
 	n.clearAppliedRelays()
 	held := n.rt.close(keep)
 	n.rt = nil
@@ -513,8 +513,6 @@ func p2pHostConfig(mode config.P2PMode, s config.P2PSettings, idPath string, ove
 // still the same, and released on every other path.
 func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, error) {
 	defer func() { n.releaseIdentity(held) }()
-	// No runtime runs here (n.mu is held and the previous one is stopped);
-	// only a start that builds a relay manager records a list again.
 	n.clearAppliedRelays()
 	appCfg := n.app.ApplicationConfig()
 	s := appCfg.P2P

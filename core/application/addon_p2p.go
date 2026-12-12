@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/mudler/LocalAI/core/config"
@@ -131,7 +130,7 @@ func relayHostIn(relays []config.P2PRelay, relayID string) (string, bool) {
 func (h addonP2PHost) P2PStatus(context.Context) (hostops.P2PStatusInfo, error) {
 	rt, _ := h.a.p2p().runtime()
 	if rt == nil || rt.host == nil {
-		return hostops.P2PStatusInfo{}, errors.New("P2P does not run")
+		return hostops.P2PStatusInfo{}, fmt.Errorf("P2P does not run: %w", hostops.ErrUnavailable)
 	}
 	info := hostops.P2PStatusInfo{PeerID: rt.host.ID().String()}
 	for _, r := range rt.relayList() {

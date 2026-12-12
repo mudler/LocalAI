@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/mudler/LocalAI/core/services/addons/managedcreds"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -336,9 +338,11 @@ var _ = Describe("Relay operations", func() {
 			Expect(got.Result.Relays[2].State).To(Equal("no_tokens"))
 		})
 		It("answers unavailable while P2P does not run", func() {
-			host.statusErr = errInstanceUnavailable
-			status, _ := call(OpP2PStatus, `{}`)
+			host.statusErr = fmt.Errorf("P2P does not run: %w", ErrUnavailable)
+			status, body := call(OpP2PStatus, `{}`)
 			Expect(status).To(Equal(http.StatusServiceUnavailable))
+			Expect(body).To(ContainSubstring(contract.HostUnavailable))
+			Expect(body).ToNot(ContainSubstring("P2P does not run"))
 		})
 		It("answers an empty relay list as a list", func() {
 			host.status = P2PStatusInfo{PeerID: "p"}

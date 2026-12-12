@@ -17,7 +17,12 @@ import (
 	"github.com/mudler/xlog"
 )
 
-var errInstanceUnavailable = errors.New("not available on this server")
+// ErrUnavailable is what a host interface answers when the feature does not
+// run on this server, for example P2P while it is off. The broker answers it
+// with HTTP 503 and the code unavailable.
+var ErrUnavailable = errors.New("not available on this server")
+
+var errInstanceUnavailable = ErrUnavailable
 
 // decodeArguments refuses unknown fields and trailing values. The decoder's
 // own error can quote a value of the add-on, so it is dropped.
