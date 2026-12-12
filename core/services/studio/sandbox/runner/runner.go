@@ -535,13 +535,22 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 	switch {
 	case e.sb != nil:
 		var stale bool
+		var checkErr error
 		pp.enter(stageChecking)
 		_ = m.stage(ctx, "check for changed files", stageChecking, nil, func() error {
 			cctx, cancel := context.WithTimeout(ctx, m.o.CheckBudget)
 			defer cancel()
-			stale = e.trk.stale(cctx, a, v)
+			stale, checkErr = e.trk.stale(cctx, a, v)
 			return nil
 		})
+		if checkErr != nil && ctx.Err() == nil {
+			// The check took too long or failed. What the command saves is
+			// safe (the commit-back reports a conflict), but it runs on files
+			// that may be older, and the model is told.
+			xlog.Warn("sandbox: could not check whether the files changed, running the call without knowing", "user", e.user, "conversation", e.conv, "error", checkErr)
+			e.tail = UncheckedNote
+			return nil
+		}
 		if !stale {
 			return nil
 		}
@@ -973,9 +982,9 @@ func (t *tracker) Synced(rev int64) {
 
 // stale reports whether somebody else changed the files the sandbox's view
 // reaches after the sandbox read them. A change outside every folder of the
-// view does not count. A host that cannot answer says "not stale": the
-// sandbox keeps working with what it has.
-func (t *tracker) stale(ctx context.Context, a workspace.Actor, v workspace.View) bool {
+// view does not count. A host that cannot answer returns an error: the sandbox
+// keeps working with what it has, and the caller says it could not check.
+func (t *tracker) stale(ctx context.Context, a workspace.Actor, v workspace.View) (bool, error) {
 	t.mu.Lock()
 	base := t.base
 	t.mu.Unlock()
@@ -986,26 +995,29 @@ func (t *tracker) stale(ctx context.Context, a workspace.Actor, v workspace.View
 			defer t.mu.Unlock()
 			for _, s := range d.Sets {
 				if !t.own[s.Rev] {
-					return true
+					return true, nil
 				}
 			}
-			return d.Truncated // more than one page: do not guess
+			return d.Truncated, nil // more than one page: do not guess
 		}
 		// A store or a host that cannot scope the answer to the view: ask
 		// for every change, as before.
 	}
 	changes, err := t.Store.ChangesSince(ctx, a, base, 200)
 	if err != nil {
-		return false
+		return false, err
+	}
+	if err := ctx.Err(); err != nil {
+		return false, err
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, c := range changes {
 		if !t.own[c.Rev] {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 type requestKey struct{}

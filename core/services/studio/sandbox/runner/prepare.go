@@ -33,6 +33,11 @@ const (
 // longer than the budget, so the command ran on what the sandbox had.
 const OutOfDateNote = "[some of your files changed elsewhere and the sandbox could not be brought up to date in time, so this command ran on older copies of them; the sandbox tries again on a later call]"
 
+// UncheckedNote ends the output of a call that ran without knowing whether the
+// user's files had changed: the check took too long or failed. The files may be
+// older than the user's; nothing the command saves is lost.
+const UncheckedNote = "[the sandbox could not check in time whether your files changed elsewhere, so this command ran on the copies it has, which may be older; the check is made again on the next call]"
+
 // The stages of the wait before a command, in the words a person reads after
 // "it was still".
 const (

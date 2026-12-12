@@ -242,6 +242,20 @@ var _ = Describe("a call that finds the files changed elsewhere", func() {
 		Expect(st.whole.Load()).To(BeEquivalentTo(1), "no full copy after a sync that ran out of time")
 	})
 
+	It("says so when it could not check whether the files changed", func() {
+		opt.CheckBudget = 80 * time.Millisecond
+		st.blockDeltaFrom = 1 // the first call to the store is the check of the second run
+		m := newManager()
+		_, err := run(m, ctx, "true")
+		Expect(err).NotTo(HaveOccurred())
+		put("/users/alice/Proj/in.txt", "newer\n")
+		out, err := run(m, ctx, "cat in.txt")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(ContainSubstring("inside"), "the command ran on the files it has")
+		Expect(out).To(ContainSubstring(runner.UncheckedNote))
+		Expect(be.refreshes.Load()).To(BeZero())
+	})
+
 	It("fails with words when the sandbox is not ready in time", func() {
 		opt.PrepareBudget = 100 * time.Millisecond
 		be.create = untilDone
