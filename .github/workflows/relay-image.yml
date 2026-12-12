@@ -1,0 +1,135 @@
+---
+name: 'relay image'
+
+# Builds relay/Dockerfile for linux/amd64 and linux/arm64 and publishes it as
+# localai/relay (Docker Hub) and quay.io/go-skynet/local-ai-relay, with the
+# registries, secrets and tags of the LocalAI image (image_build.yml and
+# image_merge.yml). A pull request builds and publishes nothing. That build is
+# also the check that the Dockerfile copies everything the relay imports.
+#
+# One job cross compiles both architectures (no cgo), so it needs no per-arch
+# runners, digest artifacts or manifest merge.
+
+on:
+  push:
+    branches:
+      - master
+    # GitHub does not evaluate path filters for tag pushes: every tag builds.
+    paths: &paths
+      - 'relay/**'
+      - 'cmd/localai-relay/**'
+      - 'core/services/p2p*/**'
+      - 'pkg/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/relay-image.yml'
+    tags:
+      - '*'
+      - '!dev-master'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+# As in image.yml: a newer push to master cancels the in-flight master run, and
+# a tag push keeps its own group, so a release build is never cancelled.
+concurrency:
+  group: ci-relay-image-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/master' && 'master') || github.sha }}-${{ github.repository }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master') }}
+
+jobs:
+  relay-image:
+    if: github.repository == 'mudler/LocalAI'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # The path filters above are a list. When the relay imports a package
+      # outside it, a change to that package would publish no new image.
+      - name: Check that the path filters cover the relay
+        run: |
+          set -euo pipefail
+          deps=$(go list -deps -f '{{with .Module}}{{if .Main}}{{$.ImportPath}}{{end}}{{end}}' ./cmd/localai-relay)
+          missing=$(sed 's|^github.com/mudler/LocalAI/||' <<< "$deps" \
+            | grep -vE '^(cmd/localai-relay|core/services/p2p[^/]*|pkg/.+)(/|$)' || true)
+          if [ -n "$missing" ]; then
+            echo "::error::add these packages to the path filters of relay-image.yml (and to this check):"
+            echo "$missing"
+            exit 1
+          fi
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            quay.io/go-skynet/local-ai-relay
+            localai/relay
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{raw}}
+            type=sha
+            type=raw,value={{branch}}-{{date 'X'}}-{{sha}},enable={{is_default_branch}}
+          flavor: |
+            latest=auto
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@master
+
+      - name: Login to DockerHub
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+
+      - name: Login to Quay.io
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: quay.io
+          username: ${{ secrets.LOCALAI_REGISTRY_USERNAME }}
+          password: ${{ secrets.LOCALAI_REGISTRY_PASSWORD }}
+
+      # Start the relay before anything is published.
+      - name: Build for the smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./relay/Dockerfile
+          load: true
+          tags: localai-relay:smoke
+          cache-from: type=registry,ref=quay.io/go-skynet/ci-cache:cache-localai-relay
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          docker run -d --name relay-smoke localai-relay:smoke
+          for _ in $(seq 30); do
+            if docker logs relay-smoke 2>&1 | grep -q '^PEERID '; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs relay-smoke
+          exit 1
+
+      - name: Build both architectures, and push outside pull requests
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./relay/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          # Without it the two registries can store different list digests.
+          # See .agents/ci-caching.md.
+          provenance: false
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=quay.io/go-skynet/ci-cache:cache-localai-relay
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=registry,ref=quay.io/go-skynet/ci-cache:cache-localai-relay,mode=max,ignore-error=true' || '' }}

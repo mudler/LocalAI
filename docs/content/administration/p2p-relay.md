@@ -24,7 +24,9 @@ connects.
 
 ## Start a relay
 
-Use the `localai/relay` image. It holds one small program and nothing else.
+Use the `localai/relay` image. It holds one small program and nothing else, for
+`linux/amd64` and `linux/arm64`. The same image is at
+`quay.io/go-skynet/local-ai-relay`.
 
 ```bash
 docker run -d --name localai-relay --restart unless-stopped --network host \
@@ -53,8 +55,21 @@ docker run -d --name localai-relay --restart unless-stopped \
 ```
 
 The `relay` folder of the source tree has a Dockerfile, a Compose file, a systemd
-unit and a cloud-init file. The image is not published yet: build it with
-`docker build -f relay/Dockerfile -t localai/relay .`.
+unit and a cloud-init file.
+
+### Image tags
+
+| Tag | Content |
+|---|---|
+| `latest` | The newest release. |
+| `v<version>` | One release, for example `v5.0.0`. |
+| `master` | The development version. |
+
+To build the image from a source tree, run this command in its root folder:
+
+```bash
+docker build -f relay/Dockerfile -t localai/relay .
+```
 
 ### Ports and the firewall
 
