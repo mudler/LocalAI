@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"path"
-	"sort"
 	"strings"
 
 	"github.com/mudler/LocalAI/core/config"
@@ -84,6 +84,8 @@ func (c *Client) doAsUser(ctx context.Context) func(*http.Request) (*http.Respon
 				return statusResponse(req, http.StatusForbidden), nil
 			case strings.Contains(msg, session.MarkQuota):
 				return statusResponse(req, http.StatusTooManyRequests), nil
+			case isModelLoadFailure(msg):
+				return nil, fmt.Errorf("%w. %s", err, loadFailureHint)
 			}
 			return nil, err
 		}
@@ -91,12 +93,26 @@ func (c *Client) doAsUser(ctx context.Context) func(*http.Request) (*http.Respon
 	}
 }
 
+// loadFailureHint tells the assistant what to do when the model of a tool did
+// not start: another model, one that is loaded, may answer.
+const loadFailureHint = "Nothing was made. Call list_models and try again with a model marked loaded, or ask the user which model to use."
+
+// isModelLoadFailure reports whether the transport refused the call because
+// the model's backend could not be started.
+func isModelLoadFailure(msg string) bool {
+	return strings.Contains(msg, session.MarkLoadFailed) ||
+		strings.Contains(msg, session.MarkBackendMissing) ||
+		strings.Contains(msg, session.MarkBackendOutdated) ||
+		strings.Contains(msg, "the model could not be loaded")
+}
+
 func statusResponse(req *http.Request, code int) *http.Response {
 	return &http.Response{StatusCode: code, Status: http.StatusText(code), Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(nil)), Request: req}
 }
 
 // FirstModel implements localaitools.ModelChooser: the first installed model
-// by name that is not disabled and has the use case. Set Models to replace it.
+// by name that is not disabled and has the use case, preferring one that is
+// loaded now. Set Models to replace it.
 func (c *Client) FirstModel(ctx context.Context, use config.ModelConfigUsecase) (string, error) {
 	if c.Models != nil {
 		return c.Models.FirstModel(ctx, use)
@@ -110,11 +126,22 @@ func (c *Client) FirstModel(ctx context.Context, use config.ModelConfigUsecase) 
 			names = append(names, m.Name)
 		}
 	}
-	if len(names) == 0 {
-		return "", nil
+	return localaitools.FirstPreferLoaded(names, c.loadedModels()), nil
+}
+
+// loadedModels is the set of models that are resident now. The loader's store
+// covers this process and, in distributed mode, the models the node registry
+// holds as loaded. Without a loader the set is empty and the order stays by
+// name.
+func (c *Client) loadedModels() map[string]bool {
+	out := map[string]bool{}
+	if c.ModelLoader == nil {
+		return out
 	}
-	sort.Strings(names)
-	return names[0], nil
+	for _, m := range c.ModelLoader.ListLoadedModels() {
+		out[m.ID] = true
+	}
+	return out
 }
 
 func (c *Client) clientFiles() localaitools.FileStore {

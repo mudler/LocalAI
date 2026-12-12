@@ -88,7 +88,14 @@ import (
 // of its defaults, so the model can read and set the tools that its chats and
 // agents get; it shares the one domain of the tool; the group measures 11,202
 // bytes.
-const clientBudgetBytes = 11250
+//
+// 11,250 to 11,700: the text of the model argument of 19 client tool inputs
+// ("Omit for default. Prefer one loaded (list_models).") and the loaded note
+// of list_models, about 480 bytes. A model that is not loaded can take minutes
+// to start or fail, and the assistant picked such models by name; the hint is
+// the one place the assistant learns that list_models marks the loaded ones.
+// The group measures 11,685 bytes.
+const clientBudgetBytes = 11700
 
 var _ = Describe("Client tool surface", func() {
 	It("stays inside the byte budget of an always-sent group", func() {
