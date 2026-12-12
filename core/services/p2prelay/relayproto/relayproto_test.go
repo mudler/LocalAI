@@ -127,3 +127,46 @@ var _ = Describe("limits ceiling", func() {
 		Expect(got.Limits.Ceiling.RateBPS).To(BeZero())
 	})
 })
+
+var _ = Describe("version 2 additions", func() {
+	It("supports versions 1 and 2 only", func() {
+		Expect(relayproto.Supported(1)).To(BeTrue())
+		Expect(relayproto.Supported(2)).To(BeTrue())
+		Expect(relayproto.Supported(0)).To(BeFalse())
+		Expect(relayproto.Supported(3)).To(BeFalse())
+		Expect(relayproto.Version).To(Equal(2))
+		Expect(relayproto.MinVersion).To(Equal(1))
+	})
+
+	It("round-trips the enrol messages", func() {
+		var buf bytes.Buffer
+		Expect(string(relayproto.EnrolID)).To(Equal("/localai/relay-enrol/1"))
+		req := relayproto.EnrolRequest{V: 2, Token: "tok"}
+		resp := relayproto.EnrolResponse{V: 2, OK: true, ExpiresUnix: 1234}
+		Expect(relayproto.Write(&buf, req)).To(Succeed())
+		Expect(relayproto.Write(&buf, resp)).To(Succeed())
+		var gotReq relayproto.EnrolRequest
+		var gotResp relayproto.EnrolResponse
+		Expect(relayproto.Read(&buf, &gotReq)).To(Succeed())
+		Expect(relayproto.Read(&buf, &gotResp)).To(Succeed())
+		Expect(gotReq).To(Equal(req))
+		Expect(gotResp).To(Equal(resp))
+	})
+
+	It("decodes a v1 request unchanged", func() {
+		var got relayproto.Request
+		Expect(json.Unmarshal([]byte(`{"v":1,"op":"status"}`), &got)).To(Succeed())
+		Expect(got).To(Equal(relayproto.Request{V: 1, Op: relayproto.OpStatus}))
+	})
+
+	It("decodes a status without tokens to false and omits it when false", func() {
+		var st relayproto.Status
+		Expect(json.Unmarshal([]byte(`{"version":"x","mode":"gated"}`), &st)).To(Succeed())
+		Expect(st.Tokens).To(BeFalse())
+		b, err := json.Marshal(st)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(b)).ToNot(ContainSubstring("tokens"))
+		b, _ = json.Marshal(relayproto.Status{Tokens: true})
+		Expect(string(b)).To(ContainSubstring(`"tokens":true`))
+	})
+})

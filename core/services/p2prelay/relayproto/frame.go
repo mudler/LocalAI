@@ -85,11 +85,13 @@ func (b *byteReader) ReadByte() (byte, error) {
 // error that carries its Err text.
 func Call(ctx context.Context, h host.Host, relay peer.ID, req Request) (Response, error) {
 	var resp Response
-	req.V = Version
+	// Send the oldest version: a version 1 relay refuses any other value and
+	// nothing in Request needs version 2.
+	req.V = MinVersion
 	if err := roundTrip(ctx, h, relay, AdminID, req, &resp); err != nil {
 		return resp, err
 	}
-	if resp.V != Version {
+	if !Supported(resp.V) {
 		return resp, fmt.Errorf("relayproto: unsupported response version %d", resp.V)
 	}
 	if !resp.OK {
@@ -103,7 +105,7 @@ func Call(ctx context.Context, h host.Host, relay peer.ID, req Request) (Respons
 // carries the same error, whatever the reason.
 func UsePass(ctx context.Context, h host.Host, relay peer.ID, code string) (time.Duration, error) {
 	var resp PassResponse
-	if err := roundTrip(ctx, h, relay, PassID, PassRequest{V: Version, Code: code}, &resp); err != nil {
+	if err := roundTrip(ctx, h, relay, PassID, PassRequest{V: MinVersion, Code: code}, &resp); err != nil {
 		return 0, err
 	}
 	if !resp.OK {

@@ -30,7 +30,7 @@ func (r *Relay) handleAdmin(s network.Stream) {
 		r.reply(s, fail("bad request"))
 		return
 	}
-	if req.V != relayproto.Version {
+	if !relayproto.Supported(req.V) {
 		r.reply(s, fail("unsupported version"))
 		return
 	}
@@ -136,7 +136,7 @@ func (r *Relay) handlePass(s network.Stream) {
 	r.mu.Unlock()
 
 	var req relayproto.PassRequest
-	if err := relayproto.Read(s, &req); err != nil || req.V != relayproto.Version || !first {
+	if err := relayproto.Read(s, &req); err != nil || !relayproto.Supported(req.V) || !first {
 		r.reply(s, refused)
 		return
 	}
