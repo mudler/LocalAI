@@ -43,14 +43,20 @@ const (
 // Telemetry is the live reading of one machine. A field that is nil is
 // omitted: there is no reading for it.
 type Telemetry struct {
-	TokensPerSecond       *float64  `json:"tokens_per_second,omitempty"`
-	PromptTokensPerSecond *float64  `json:"prompt_tokens_per_second,omitempty"`
-	TTFTP50Ms             *float64  `json:"ttft_p50_ms,omitempty"`
-	TTFTP95Ms             *float64  `json:"ttft_p95_ms,omitempty"`
-	GPUUtilizationPercent *float64  `json:"gpu_utilization_percent,omitempty"`
-	PowerWatts            *float64  `json:"power_watts,omitempty"`
-	GPUTemperatureC       *float64  `json:"gpu_temperature_c,omitempty"`
-	SampledAt             time.Time `json:"sampled_at"`
+	// TokensPerSecond is the total generation rate of the machine: the
+	// requests that run at once add up.
+	TokensPerSecond *float64 `json:"tokens_per_second,omitempty"`
+	// RequestTokensPerSecond is the mean rate of one request, over the
+	// requests that finished in the window. With concurrent requests it is
+	// lower than TokensPerSecond.
+	RequestTokensPerSecond *float64  `json:"request_tokens_per_second,omitempty"`
+	PromptTokensPerSecond  *float64  `json:"prompt_tokens_per_second,omitempty"`
+	TTFTP50Ms              *float64  `json:"ttft_p50_ms,omitempty"`
+	TTFTP95Ms              *float64  `json:"ttft_p95_ms,omitempty"`
+	GPUUtilizationPercent  *float64  `json:"gpu_utilization_percent,omitempty"`
+	PowerWatts             *float64  `json:"power_watts,omitempty"`
+	GPUTemperatureC        *float64  `json:"gpu_temperature_c,omitempty"`
+	SampledAt              time.Time `json:"sampled_at"`
 }
 
 // Point is one entry of the history. A value that was not known at that time
@@ -203,6 +209,27 @@ func (r *rolling) tokensPerSecond(now time.Time) *float64 {
 		return nil
 	}
 	v := tokens / busy.Seconds()
+	return &v
+}
+
+// requestTokensPerSecond is the mean generation rate of one request, over the
+// requests that finished in the last ThroughputWindow. Unlike tokensPerSecond
+// it does not add up requests that ran at once.
+func (r *rolling) requestTokensPerSecond(now time.Time) *float64 {
+	from := now.Add(-ThroughputWindow)
+	var sum float64
+	var n int
+	for _, s := range r.samples {
+		if s.At.Before(from) || s.CompletionTokens <= 0 || s.GenDuration <= 0 {
+			continue
+		}
+		sum += float64(s.CompletionTokens) / s.GenDuration.Seconds()
+		n++
+	}
+	if n == 0 {
+		return nil
+	}
+	v := sum / float64(n)
 	return &v
 }
 
@@ -573,8 +600,9 @@ func (h *Hub) telemetryLocked(id string) *Telemetry {
 	}
 	now := h.now()
 	t := &Telemetry{
-		TokensPerSecond:       e.all.tokensPerSecond(now),
-		PromptTokensPerSecond: e.all.promptTokensPerSecond(now),
+		TokensPerSecond:        e.all.tokensPerSecond(now),
+		RequestTokensPerSecond: e.all.requestTokensPerSecond(now),
+		PromptTokensPerSecond:  e.all.promptTokensPerSecond(now),
 	}
 	t.TTFTP50Ms, t.TTFTP95Ms = e.all.ttft(now)
 	var newest time.Time
