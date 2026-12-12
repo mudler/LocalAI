@@ -243,7 +243,7 @@ var _ = Describe("the sentences the host writes to a chat", func() {
 	// English text except in a log, an audit line or an error for the log.
 	producers := []string{
 		"newChat", "tryPairing", "answerPhrase", "answerChange", "undoChange", "answerChanges", "proposalChatText",
-		"sendFiles", "sendHandled", "media", "transcribe", "sentFileTooBig", "noteSendTooBig", "answerOf", "inputs",
+		"answerHandover", "sendFiles", "sendHandled", "media", "transcribe", "sentFileTooBig", "noteSendTooBig", "answerOf", "inputs",
 		"AnswerByPhrase", "answerBare", "answerProposal", "cancelAuto", "proposalText", "autoText", "costText", "whenTextIn",
 		"summaryIn", "scheduleWords", "actsText", "actWords", "actLabel", "TextIn", "autoVerdict", "actsVerdict",
 		"resultsGo", "gapTextIn", "formatFileSizeIn", "whyIn", "sentenceIn", "kindWords", "scopeWords", "view", "observe",

@@ -23,6 +23,12 @@ func (c *Connectors) answerPhrase(ctx context.Context, b connectors.Binding, m c
 		say(c.answerAddonTap(ctx, b, m, v))
 		return true
 	}
+	// A reply to a question of a worker, or a message that starts with the code
+	// of one, answers it. The host writes the answer to the job and the model
+	// never reads the message. The caller passes no message with media.
+	if c.answerHandover(ctx, b, m, say, v) {
+		return true
+	}
 	if c.answerHostPhrase(ctx, b, m, say, v) {
 		return true
 	}

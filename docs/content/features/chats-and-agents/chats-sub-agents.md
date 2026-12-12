@@ -242,7 +242,8 @@ toward the limit of four. A question that nobody answers in 24 hours ends the
 handover as expired, with the sentence "Researcher stopped waiting (#K7QF): no
 answer in 24 hours." Everything a waiting handover needs is in the store, so a
 restart or another frontend loses nothing. A call on a handover that is over
-adds nothing, and an answer to a question that is closed is refused. Only the
+adds nothing, and an answer to a question that is closed is refused. You answer in the chat, with a reply to the question or a message that starts with its code
+([Answering a question of a worker]({{% relref "/features/chat-apps/actions#answering-a-question-of-a-worker" %}})). Only the
 worker of a handover has `ask_person`; a plain chat and the bot do not.
 
 State mode: single-runner (advisory lock); tools on any process only write the

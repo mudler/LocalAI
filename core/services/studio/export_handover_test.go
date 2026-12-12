@@ -2,12 +2,15 @@ package studio
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/handover"
+	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // JoinSenderForTest narrows the grant of a chat by a second sender, as the
@@ -109,3 +112,12 @@ func (h *Handovers) AskForTest(ctx context.Context, jobID, question string) (str
 
 // ComposeAnswersForTest is the message that gives a worker its answers.
 func ComposeAnswersForTest(reqs []handover.Request) string { return composeAnswers(reqs) }
+
+// AnswerHandoverForTest runs the reply path of a handover question on a
+// message, with the sentences it would say, and reports whether it took the
+// message.
+func (c *Connectors) AnswerHandoverForTest(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, v hostmsg.Voice) (string, bool) {
+	var said []string
+	ok := c.answerHandover(ctx, b, m, func(s string) { said = append(said, s) }, v)
+	return strings.Join(said, "\n"), ok
+}
