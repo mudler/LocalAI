@@ -208,7 +208,9 @@ func (h *Handovers) finish(ctx context.Context, id string, state handover.State,
 		cur.Updated, cur.Ended = now, now
 		// A question that was not sent yet, or a notice that deliver does not
 		// send, is moot once the job is over: nobody can answer it, and it must
-		// not hold the end notice or keep the job from being forgotten.
+		// not hold the end notice or keep the job from being forgotten. A
+		// question that a pass claimed already may still go out once, in the
+		// narrow window between its claim and this change.
 		for i := range cur.Notices {
 			if cur.Notices[i].Sent.IsZero() && (!handoverSends(cur.Notices[i].Kind) || cur.Notices[i].Kind == noticeQuestion) {
 				cur.Notices[i].Sent = now
