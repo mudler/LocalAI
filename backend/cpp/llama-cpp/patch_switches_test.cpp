@@ -46,6 +46,7 @@ int main() {
         { "localai_small_k_inclusive",    "LLAMA_LOCALAI_SMALL_K_INCLUSIVE",    "0025" },
         { "localai_mmvq_geom",            "LLAMA_LOCALAI_MMVQ_GEOM",            "0026" },
         { "localai_li_small_tile",        "LLAMA_LOCALAI_LI_SMALL_TILE",        "0096" },
+        { "localai_hc_norm",              "LLAMA_LOCALAI_HC_NORM",              "0097" },
         { "localai_rdna35_q6k_mmq",       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",       "0040" },
         { "localai_rdna35_fa_wmma_nogqa", "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA", "0041" },
         { "localai_metal_moe_fewrow",     "LLAMA_LOCALAI_METAL_MOE_FEWROW",     "0070" },

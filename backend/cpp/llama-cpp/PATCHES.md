@@ -71,6 +71,7 @@ description. `patch` ignores all of it.
 | `0093-spec-ngram-auto.patch` | N-gram drafting by default, with a self-off rule: with automatic drafting on (`spec_auto`), no draft model and no MTP, the server drafts from the text itself (ngram-simple, upstream limits). A drafter that reads only the token history runs in the decode thread (the hand-over to the queue worker cost 1% to 3% of a step where nothing was drafted). `ngram_gate.h` times decode steps by streams and batch size, charges each drafting slot its share of what a verify costs all streams, cuts drafts to the length that pays, stops a slot whose drafts do not pay (probes of 4 tokens, one slot per step, after 8 to 64 steps), and tests the whole mode against plain steps for each number of streams from two. A mixture-of-experts model drafts while one stream decodes (`spec_max_streams` 1 unless the model sets it); one that streams its experts (a MoE cache) gets the drafter only with a single slot. Same output: the target verifies every token. On by default; no effect with a draft model, MTP or `spec_mode:off`. `LLAMA_LOCALAI_NGRAM_AUTO=0`, or the model option `localai_ngram_auto:false`, restores upstream behaviour. Rules below. |
 | `0095-dflash2-attn-mix-tap.patch` | DFlash2 drafter for Qwen4-35B-A3B: the target layers it reads are tapped at the gated attention pre-mix (`attn_mix.cur`), the tensor the drafter was trained on, instead of the plain mean of the hyper-connection streams. Same layers, same extraction path; about 15 lines in `src/models/qwen4exp.cpp`. Ideas of ggml-org/llama.cpp#33695 and #33879 (both open), without their other parts. On Thor, code drafts of 7 were accepted at a mean length of 5.0 instead of 3.5, and 92 instead of 65 tokens per second. On by default; `LLAMA_LOCALAI_DFLASH_TAP=mean` taps the stream mean as upstream (no model option). Drop it when the pin contains #33695 or #33879. Rules below. |
 | `0096-cuda-lightning-indexer-small-tile.patch` | **Changes output: greedy results can differ from upstream (keys rounded to half precision for batches of 2 to 7 tokens); seen on GB10 with MTP at 8K and 100K.** Backport of ggml-org/llama.cpp#33993 (open): for 2 to 7 tokens (a speculative verify window, several decoding sequences) the 4-head lightning indexer of the qwen4exp layers runs the tile kernel, which reads the keys once for several tokens. The prompt path does not change. On Thor, Qwen4-35B-A3B decoding 4 or 6 sequences at a 32K context was 2.6% to 4.8% faster, and 4 sequences at 100K 11% faster; with MTP, one stream, 0% to 1.6%. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_LI_SMALL_TILE=0` or the model option `localai_li_small_tile:false` turns it off, `LLAMA_LOCALAI_LI_SMALL_TILE=1` or `localai_li_small_tile:true` turns it on for every GPU. On GB10, 6 sequences decoded 5% faster at 32K and 34% faster at 100K, 4 sequences 18% faster at 100K. Drop it when the pin contains #33993. Rules below. |
+| `0097-cuda-hc-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, models with hyper-connection residual streams (qwen4exp): the RMS_NORM and MUL in front of each mix are not run. The matmul quantises its input straight from the raw stream and the DSV4_HC_PRE computes the norm again. Same arithmetic, bit-identical output. On GB10, Qwen4-35B-A3B read 4K, 16K and 100K token prompts 4% to 5% faster; on Thor, 4K and 16K prompts about 2% faster. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_HC_NORM=0` or the model option `localai_hc_norm:false` turns it off, `LLAMA_LOCALAI_HC_NORM=1` or `localai_hc_norm:true` turns it on for every NVIDIA GPU. Rules below. |
 
 ## Runtime switches
 
@@ -86,8 +87,8 @@ checks the row), the hint translations of the model editor and a row in the
 switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
-are on when unset, so `false` is the only useful value. 0010, 0012, 0016, 0024, 0025, 0026 and
-0096 are `auto` when unset (on only where they measured faster), so `true` forces
+are on when unset, so `false` is the only useful value. 0010, 0012, 0016, 0024, 0025, 0026, 0096
+and 0097 are `auto` when unset (on only where they measured faster), so `true` forces
 them on and `false` off. 0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
@@ -3296,6 +3297,71 @@ Exactness on GB10:
   differ (210 and 213, 290 and 279). The tile kernel rounds the F32 keys to
   half precision, as the pull request says, so a near tie can resolve the
   other way. Thor gave identical output in the same test.
+
+## Rules for 0097 (norm of a hyper-connection mix without the normalised stream)
+
+A qwen4exp layer reads its parallel residual streams twice per mix through a
+norm: `xn = RMS_NORM(x) * w`, then `MUL_MAT(w_down_inject, xn)` and
+`DSV4_HC_PRE(xn, gate)`. Upstream writes `xn`, reads it to quantise it to
+q8_1, and reads it again in `DSV4_HC_PRE`. 0097 skips the `RMS_NORM` and `MUL`
+nodes: one kernel computes the row scale, multiplies and writes the q8_1 blocks
+of the matmul straight from `x`, and the `DSV4_HC_PRE` kernel computes `xn`
+again from `x` and the row scale. An allocation dependency keeps `x` alive
+until then.
+
+It runs only when the graph matches exactly: the norm output has no other
+reader, the matmul would take the unfused MMQ path, `x` is a contiguous F32
+tensor and the batch has 32 tokens or more. Decode does not change.
+
+### Hooks
+
+The kernels and the matcher are in `ggml/src/ggml-cuda/localai-hc-norm.cu`, the
+switch in `localai-hc-norm.cuh`. Small hooks with "LocalAI:" comments are in
+`fusion.cu`, `ggml-cuda.cu`, `mmq.cu`, `mmq.cuh`, `dsv4-hc.cu` and
+`common.cuh`. `localai-patch-report.cu` (0090) has a row for it.
+
+The kernels repeat the arithmetic of `rms_norm_f32`, `quantize_mmq_q8_1` and
+the gated `dsv4_hc_pre`. When a pin bump changes one of these, change the copy
+too, or `HC_NORM_MIX_EXACT` fails. ggml-org/llama.cpp#34207 (open) computes the
+`dsv4_hc_pre` weights inside its kernel; check this patch when the pin
+contains it.
+
+### Variables
+
+`LLAMA_LOCALAI_HC_NORM`, set by the model option `localai_hc_norm`. Unset = on
+for NVIDIA GB10 and Thor only, `0` = the upstream nodes, `1` = on for every
+NVIDIA GPU. Other cards are not measured and stay off.
+
+### Exactness
+
+The cases live in `patches/tests/0097-cuda-hc-norm-fusion-tests.diff`.
+
+- `HC_NORM_MIX` (7 cases, whole graph against the CPU) passes with `0` and `1`
+  on Thor and GB10. The limit is 1e-3: CPU and GPU round the q8_1 input
+  differently, with or without the patch.
+- `HC_NORM_MIX_EXACT` (32, 257 and 2048 tokens) builds a fused and an unfused
+  copy of the mix in one graph on the GPU and fails on any value that differs.
+  It passes on Thor and GB10.
+- `llama-perplexity`, 4 chunks of 2048 tokens: on against off has the same
+  maximum KLD as off against off (0.000059 on Thor, 0.000064 on GB10) and the
+  same top token in 100% of the positions.
+
+### Measurements (our runs)
+
+Qwen4-35B-A3B APEX I-Balanced, `llama-bench -ngl 99 -fa 1 -b 2048 -ub 2048
+-ctk f16 -ctv f16 -n 0`, prompt tokens per second, `0` against `1`. 512 to 16K:
+two alternated rounds of 3 runs, mean of the two. 100K: two alternated rounds
+of 1 run.
+
+| Hardware | Prompt | off | on | on/off |
+|---|---|---|---|---|
+| GB10 | 512 | 2234 | 2297 | +2.8% |
+| GB10 | 4096 | 2523 | 2649 | +5.0% |
+| GB10 | 16384 | 2463 | 2574 | +4.5% |
+| GB10 | 102400 | 2206 | 2287 | +3.7% |
+| Thor | 512 | 1020 | 1023 | +0.3% (noise) |
+| Thor | 4096 | 1219 | 1245 | +2.1% |
+| Thor | 16384 | 1190 | 1212 | +1.8% |
 
 ## Measured and not carried (small upstream pull requests, December 2026)
 

@@ -113,6 +113,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_small_k_inclusive",    report_rule::cuda           }, // 0025
         { "localai_mmvq_geom",            report_rule::cuda           }, // 0026
         { "localai_li_small_tile",        report_rule::cuda           }, // 0096
+        { "localai_hc_norm",              report_rule::cuda           }, // 0097
         { "localai_rdna35_q6k_mmq",       report_rule::cuda           }, // 0040 (HIP, through the CUDA report)
         { "localai_rdna35_fa_wmma_nogqa", report_rule::cuda           }, // 0041 (HIP, through the CUDA report)
         { "localai_metal_moe_fewrow",     report_rule::metal          }, // 0070

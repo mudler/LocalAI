@@ -2050,6 +2050,19 @@
       "hardware": "NVIDIA CUDA and AMD ROCm"
     },
     {
+      "key": "localai_hc_norm",
+      "target": "option",
+      "path": "options",
+      "option": "localai_hc_norm",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt reading of models with hyper-connection residual streams (Qwen4): the norm in front of each mix does not write its normalised stream. The matmul quantises its input straight from the raw stream and the mix computes the norm again, so each mix moves less memory. The output is bit-identical to the upstream nodes. Auto runs it only on DGX Spark (GB10) and Jetson Thor. With a 35B-A3B model, GB10 read prompts of 4K, 16K and 100K tokens 4% to 5% faster and Thor prompts of 4K and 16K tokens about 2% faster. On runs it on every NVIDIA GPU. Off runs the upstream code. Decode and prompts below 32 tokens do not change.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_HC_NORM",
+      "hardware": "NVIDIA CUDA"
+    },
+    {
       "key": "localai_rdna35_q6k_mmq",
       "target": "option",
       "path": "options",
@@ -2565,6 +2578,7 @@
         "localai_mmq_stream_k_order": null,
         "localai_mmvq_geom": null,
         "localai_li_small_tile": null,
+        "localai_hc_norm": null,
         "localai_moe_group_small": null,
         "localai_moe_cache_preload": null,
         "localai_ngram_auto": null,
@@ -2597,6 +2611,7 @@
         "localai_mmq_stream_k_order": false,
         "localai_mmvq_geom": false,
         "localai_li_small_tile": false,
+        "localai_hc_norm": false,
         "localai_moe_group_small": false,
         "localai_moe_cache_preload": false,
         "localai_ngram_auto": false,
