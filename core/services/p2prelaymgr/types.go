@@ -26,7 +26,23 @@ const (
 	StateUnreachable = "unreachable"
 	// StateChecking: a check is running.
 	StateChecking = "checking"
+	// StateUnauthorised: the relay takes enrolment tokens and refused this
+	// server's token, or the enrolment ended and could not be renewed. The
+	// server tries again with a growing delay and uses no other relay in its
+	// place.
+	StateUnauthorised = "unauthorised"
+	// StateNoTokens: this server holds an enrolment token for the relay, but
+	// the relay does not take tokens (an older relay). Nothing is sent to it.
+	StateNoTokens = "no_tokens"
 )
+
+// CredentialSource gives the enrolment token of a relay. It returns false
+// when the server holds none for that relay. The token is a secret: the
+// manager sends it to that relay only and never keeps it in an Entry, a Relay,
+// the stored list, an error or a log line.
+type CredentialSource interface {
+	RelayCredential(ctx context.Context, relayID string) (token string, ok bool)
+}
 
 // Relay modes, as the relay reports them.
 const (

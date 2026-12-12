@@ -57,6 +57,12 @@ type Config struct {
 	// Retry is how long a queued change waits before it is sent again after a
 	// failure. Zero means DefaultRetry.
 	Retry time.Duration
+	// Credentials gives the enrolment token of a relay. Nil means this
+	// server holds no token for any relay, and every relay is handled as
+	// before.
+	Credentials CredentialSource
+	// Now is the clock of the enrolment timing. Nil means time.Now.
+	Now func() time.Time
 }
 
 type setOp struct {
@@ -83,6 +89,9 @@ type entry struct {
 	// refused the node peers left out of it, with the reason.
 	admitted map[string]bool
 	refused  map[string]string
+
+	// enr is the enrolment with the relay. It holds no token.
+	enr enrolState
 
 	kick chan struct{}
 	// stopDrain ends the goroutine that sends the queue of this entry. Remove
@@ -235,7 +244,7 @@ func (m *manager) Add(ctx context.Context, addr, label, claimCode string) (Relay
 	if err := m.persist(ctx); err != nil {
 		return Relay{}, err
 	}
-	return m.refresh(ctx, e, refreshOpts{claim: claimCode, repair: true})
+	return m.refresh(ctx, e, refreshOpts{claim: claimCode, repair: true, enrol: true})
 }
 
 // Remove implements Manager.
@@ -264,7 +273,7 @@ func (m *manager) Sync(ctx context.Context, id string) (Relay, error) {
 	if err != nil {
 		return Relay{}, err
 	}
-	return m.refresh(ctx, e, refreshOpts{repair: true, force: true})
+	return m.refresh(ctx, e, refreshOpts{repair: true, force: true, enrol: true})
 }
 
 // Claim implements Manager.
@@ -273,7 +282,7 @@ func (m *manager) Claim(ctx context.Context, id, code string) (Relay, error) {
 	if err != nil {
 		return Relay{}, err
 	}
-	return m.refresh(ctx, e, refreshOpts{claim: code, repair: true})
+	return m.refresh(ctx, e, refreshOpts{claim: code, repair: true, enrol: true})
 }
 
 // PeerAdded implements Manager.
@@ -328,7 +337,7 @@ func (m *manager) Close() error {
 func (m *manager) Resync() {
 	m.wg.Go(func() {
 		for _, e := range m.entries() {
-			if _, err := m.refresh(m.life, e, refreshOpts{repair: true}); err != nil && m.life.Err() == nil {
+			if _, err := m.refresh(m.life, e, refreshOpts{repair: true, enrol: true}); err != nil && m.life.Err() == nil {
 				xlog.Debug("relay sync failed", "relay", e.relay.ID, "error", err)
 			}
 		}
@@ -350,6 +359,8 @@ func (m *manager) NodeAdmission(p string) []Admission {
 			a.State, a.Reason = AdmissionSkipped, "the relay is open; this server keeps no list there"
 		case e.relay.State == StateNotAdmin || e.relay.State == StateDenied || e.relay.State == StateUnclaimed:
 			a.State, a.Reason = AdmissionSkipped, "this server is not an admin of the relay"
+		case e.relay.State == StateUnauthorised || e.relay.State == StateNoTokens:
+			a.State, a.Reason = AdmissionSkipped, "this server is not enrolled with the relay"
 		case e.relay.State == StateUnreachable:
 			a.State, a.Reason = AdmissionPending, "this server cannot reach the relay"
 		case e.refused[p] != "":
@@ -407,7 +418,7 @@ func (m *manager) refreshAll() {
 	var wg sync.WaitGroup
 	for _, e := range m.entries() {
 		e.mu.Lock()
-		due := time.Since(e.lastCheck) >= m.cfg.SyncInterval
+		due := time.Since(e.lastCheck) >= m.cfg.SyncInterval || e.enr.due(m.now(), e.relay.State)
 		e.mu.Unlock()
 		connected := m.lh().Network().Connectedness(e.info.ID) == network.Connected
 		if connected && !due {
@@ -518,7 +529,7 @@ func (m *manager) flush(ctx context.Context, e *entry) {
 		}
 		head := e.queue[0]
 		switch e.relay.State {
-		case StateOpen, StateNotAdmin, StateDenied, StateUnclaimed:
+		case StateOpen, StateNotAdmin, StateDenied, StateUnclaimed, StateUnauthorised, StateNoTokens:
 			// Nothing to push: this server is not an admin of the relay. A
 			// later claim or fix makes the next full push carry the change.
 			e.queue = nil
@@ -576,6 +587,10 @@ type refreshOpts struct {
 	force bool
 	// readOnly changes nothing on the relay: no claim, no push.
 	readOnly bool
+	// enrol presents the credential again even when the enrolment is not
+	// due, and even inside the backoff after a refusal. Set for the calls
+	// that a person or a change of the node peers starts.
+	enrol bool
 }
 
 // refresh reads the state of a relay and, for an admin, brings its set in
@@ -585,6 +600,11 @@ func (m *manager) refresh(ctx context.Context, e *entry, o refreshOpts) (Relay, 
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
 	err := m.refreshLocked(ctx, e, o)
+	e.mu.Lock()
+	if note := e.enr.note; note != "" && e.relay.State != StateUnauthorised && e.relay.State != StateNoTokens {
+		e.relay.Health += "; " + note
+	}
+	e.mu.Unlock()
 	return e.snapshot(), err
 }
 
@@ -612,6 +632,14 @@ func (m *manager) refreshLocked(ctx context.Context, e *entry, o refreshOpts) er
 		return nil
 	}
 	resp, err := m.status(ctx, e)
+	if token, ok := m.credential(ctx, e.relay.ID); ok {
+		switch outcome, cerr := m.enrolStep(ctx, e, token, resp, err, o); outcome {
+		case enrolStop:
+			return cerr
+		case enrolRetry:
+			resp, err = m.status(ctx, e)
+		}
+	}
 	if err != nil {
 		return m.statusFailed(ctx, e, resp, err)
 	}

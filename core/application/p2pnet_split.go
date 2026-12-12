@@ -494,7 +494,8 @@ func (rt *p2pRuntime) ownRelay(relay p2pnet.ID) bool {
 		if err != nil || ai.ID != relay {
 			continue
 		}
-		return r.Mode == "gated" && r.State != "not_admin" && r.State != "denied"
+		return r.Mode == "gated" && r.State != "not_admin" && r.State != "denied" &&
+			r.State != "unauthorised" && r.State != "no_tokens"
 	}
 	return false
 }

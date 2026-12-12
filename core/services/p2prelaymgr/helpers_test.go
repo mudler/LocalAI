@@ -3,6 +3,7 @@ package p2prelaymgr_test
 import (
 	"context"
 	"net"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -206,3 +207,16 @@ func (s *server) members(relayID string) []string {
 	}
 	return out
 }
+
+func portFromAddrs(h host.Host) string {
+	_, p, _ := net.SplitHostPort(tcpHostPort(h.Addrs()))
+	return p
+}
+
+func peerID(s string) peer.ID {
+	id, err := peer.Decode(s)
+	Expect(err).ToNot(HaveOccurred())
+	return id
+}
+
+func readFile(path string) ([]byte, error) { return os.ReadFile(path) }

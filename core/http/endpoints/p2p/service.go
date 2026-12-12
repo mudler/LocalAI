@@ -371,7 +371,7 @@ type Relay struct {
 	// Mode is gated, open, unclaimed or unknown.
 	Mode string `json:"mode"`
 	// State is in_sync, out_of_sync, open, unclaimed, not_admin, denied,
-	// unreachable or checking.
+	// unauthorised, no_tokens, unreachable or checking.
 	State     string      `json:"state"`
 	Health    string      `json:"health,omitempty"`
 	LatencyMS int64       `json:"latency_ms,omitempty"`
