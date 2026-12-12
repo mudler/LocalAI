@@ -74,11 +74,13 @@ func (r *Relay) handleEnrol(s network.Stream) {
 		refuse("tenant denied", nil)
 		return
 	}
-	if err := r.gate.enrol(p, claims, now); err != nil {
+	drop, err := r.gate.enrolAndDrop(p, claims, now)
+	if err != nil {
 		refuse("gate refused", err)
 		return
 	}
 	r.reply(s, relayproto.EnrolResponse{V: req.V, OK: true, ExpiresUnix: claims.Expires.Unix()})
+	r.disconnect(drop, "tenant changed")
 }
 
 var errNotTokenMode = errors.New("p2prelay: relay is not in token mode")

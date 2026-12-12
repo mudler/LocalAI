@@ -128,6 +128,12 @@ func newGate(cfg *Config) (*gate, error) {
 		}
 	}
 	g.reindex()
+	if g.exclusiveLocked() {
+		g.reindex()
+		if err := g.save(); err != nil {
+			xlog.Error("relay: cannot save the repaired allowlist", "error", err)
+		}
+	}
 	if g.unclaimedLocked() {
 		g.claimCode, err = newClaimCode()
 		if err != nil {
@@ -419,6 +425,9 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 		switch req.Op {
 		case relayproto.OpAdd:
 			for i, id := range ids {
+				if g.foreignLocked(id, set.Tenant) {
+					return fail(fmt.Sprintf("peer %s is not available", id)), nil
+				}
 				next[id.String()] = confirm(next[id.String()], req.Peers[i].Label, now)
 			}
 		case relayproto.OpRemove:
@@ -431,6 +440,15 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 		case relayproto.OpReplace:
 			want := map[string]bool{}
 			for i, id := range ids {
+				// A replace carries the whole list of an instance and runs
+				// again and again: refusing it for one peer that another
+				// tenant holds would stop the instance from keeping its own
+				// set. That peer is left out and the digest tells the
+				// instance its list differs.
+				if g.foreignLocked(id, set.Tenant) {
+					xlog.Debug("relay: replace leaves out a peer of another tenant", "admin", p, "peer", id)
+					continue
+				}
 				want[id.String()] = true
 				next[id.String()] = confirm(next[id.String()], req.Peers[i].Label, now)
 			}
@@ -456,11 +474,7 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 		}
 		set.Peers, set.Seq = next, req.Seq
 		changed = true
-		for _, id := range removed {
-			if !g.adminLocked(id, now) {
-				drop = append(drop, id)
-			}
-		}
+		drop = removed
 	case relayproto.OpPass:
 		if err := g.addPass(p, set, req.Pass, now); err != nil {
 			return fail(err.Error()), nil
@@ -476,7 +490,7 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 			delete(set.Passes, h)
 			if m, ok := set.Peers[ps.UsedBy]; ok && m.pending() {
 				delete(set.Peers, ps.UsedBy)
-				if id, err := peer.Decode(ps.UsedBy); err == nil && !g.adminLocked(id, now) {
+				if id, err := peer.Decode(ps.UsedBy); err == nil {
 					drop = append(drop, id)
 				}
 			}
@@ -499,6 +513,9 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 			g.reindex()
 			return fail("state not saved: " + err.Error()), nil
 		}
+		// A removed peer keeps its connections while another admin of its
+		// tenant still vouches for it.
+		drop = g.unvouchedLocked(drop, now)
 		xlog.Info("relay: admin operation", "admin", p, "op", req.Op, "members", len(set.Peers), "seq", set.Seq, "revoked", len(drop))
 	}
 	resp := relayproto.Response{V: relayproto.Version, OK: true, Admin: true, Seq: set.Seq, MaxPeers: g.memberCapLocked(set)}
@@ -582,6 +599,15 @@ func (g *gate) usePass(p peer.ID, code string, now time.Time) (peer.ID, time.Dur
 	if !exists && len(set.Peers)+g.othersLocked(set, a.String(), memberCount) >= g.memberCapLocked(set) {
 		return "", 0, false
 	}
+	// An instance belongs to the tenant of its token and is never a member
+	// of another one.
+	if g.admins[p] && g.groupLocked(p) != set.Tenant {
+		return "", 0, false
+	}
+	// The peer proves with the code that it wants to join this tenant, so
+	// it leaves the sets of any other: a tenant that added its ID first
+	// cannot keep it.
+	g.evictLocked(p, set.Tenant, now)
 	until := now.Add(g.pendingTTL)
 	ps.UsedBy = p.String()
 	ps.Keep = until

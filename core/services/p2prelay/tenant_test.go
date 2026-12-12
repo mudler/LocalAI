@@ -554,6 +554,195 @@ var _ = Describe("tenant gate", func() {
 		})
 	})
 
+	// A hostile tenant knows the peer IDs of other tenants (an invite carries
+	// the instance's ID) and uses every admin operation it has against them.
+	Describe("hostile tenant", func() {
+		var (
+			a, b   peer.ID // instances of tenant acme (hostile) and other
+			ma, mb peer.ID // a device of each
+		)
+		BeforeEach(func() {
+			a, b, ma, mb = newID(), newID(), newID(), newID()
+			ca := claims("acme", now.Add(time.Hour))
+			ca.RateBPS = 10
+			cb := claims("other", now.Add(time.Hour))
+			cb.RateBPS = 5000
+			Expect(g.enrol(a, ca, now)).To(Succeed())
+			Expect(g.enrol(b, cb, now)).To(Succeed())
+			add(a, 1, ma)
+			add(b, 1, mb)
+		})
+
+		apply := func(admin peer.ID, op string, seq int64, ids ...peer.ID) (relayproto.Response, []peer.ID) {
+			return g.apply(admin, relayproto.Request{Op: op, Seq: seq, Peers: peers(ids...)}, now)
+		}
+
+		It("cannot add the instance or a device of another tenant", func() {
+			for _, id := range []peer.ID{b, mb, operator} {
+				resp, drop := apply(a, relayproto.OpAdd, 2, id)
+				Expect(resp.OK).To(BeFalse(), "add of %s", id)
+				Expect(resp.Err).To(ContainSubstring("not available"))
+				Expect(drop).To(BeEmpty())
+			}
+			Expect(g.st.Admins[a.String()].Peers).To(HaveLen(1))
+			Expect(g.st.Admins[a.String()].Peers).To(HaveKey(ma.String()))
+			Expect(g.AllowConnect(ma, nil, b)).To(BeFalse())
+			Expect(g.AllowConnect(ma, nil, mb)).To(BeFalse())
+			Expect(g.AllowConnect(a, nil, mb)).To(BeFalse())
+			// The honest tenant still reaches its own instance.
+			Expect(g.AllowConnect(mb, nil, b)).To(BeTrue())
+		})
+
+		It("leaves the peers of another tenant out of a replace and keeps the rest", func() {
+			x := newID()
+			resp, _ := apply(a, relayproto.OpReplace, 2, ma, x, b, mb)
+			Expect(resp.OK).To(BeTrue(), resp.Err)
+			Expect(g.st.Admins[a.String()].Peers).To(HaveLen(2))
+			Expect(g.st.Admins[a.String()].Peers).To(HaveKey(ma.String()))
+			Expect(g.st.Admins[a.String()].Peers).To(HaveKey(x.String()))
+			Expect(g.AllowConnect(x, nil, b)).To(BeFalse())
+			g.mu.RLock()
+			Expect(g.vouchers(mb, now)).To(ConsistOf(b))
+			g.mu.RUnlock()
+		})
+
+		It("keeps the peers of a tenant out of an operator's set too", func() {
+			resp, _ := apply(operator, relayproto.OpAdd, 1, mb)
+			Expect(resp.OK).To(BeFalse())
+			resp, _ = apply(operator, relayproto.OpAdd, 1, b)
+			Expect(resp.OK).To(BeFalse())
+		})
+
+		It("lets the admins of one tenant share a member", func() {
+			a2 := newID()
+			Expect(g.enrol(a2, claims("acme", now.Add(time.Hour)), now)).To(Succeed())
+			add(a2, 1, ma)
+			add(a, 2, a2)
+			g.mu.RLock()
+			Expect(g.vouchers(ma, now)).To(ConsistOf(a, a2))
+			g.mu.RUnlock()
+		})
+
+		It("cannot slow the circuits of another tenant", func() {
+			Expect(g.tenantRate(mb)).To(BeEquivalentTo(5000))
+			Expect(g.tenantRate(b)).To(BeEquivalentTo(5000))
+			_, _ = apply(a, relayproto.OpAdd, 2, mb)
+			_, _ = apply(a, relayproto.OpAdd, 3, b)
+			_, _ = apply(a, relayproto.OpReplace, 4, ma, b, mb)
+			Expect(g.tenantRate(mb)).To(BeEquivalentTo(5000))
+			Expect(g.tenantRate(b)).To(BeEquivalentTo(5000))
+		})
+
+		It("cannot force a device of another tenant off the relay with add and remove", func() {
+			_, _ = apply(a, relayproto.OpAdd, 2, mb)
+			resp, drop := apply(a, relayproto.OpRemove, 3, mb)
+			Expect(resp.OK).To(BeTrue(), resp.Err)
+			Expect(drop).To(BeEmpty())
+			resp, drop = apply(a, relayproto.OpReplace, 4, ma)
+			Expect(resp.OK).To(BeTrue(), resp.Err)
+			Expect(drop).To(BeEmpty())
+			Expect(g.admitted(mb)).To(BeTrue())
+		})
+
+		It("drops a removed member only when no admin vouches for it any more", func() {
+			a2 := newID()
+			Expect(g.enrol(a2, claims("acme", now.Add(time.Hour)), now)).To(Succeed())
+			add(a2, 1, ma)
+			resp, drop := apply(a, relayproto.OpRemove, 2, ma)
+			Expect(resp.OK).To(BeTrue(), resp.Err)
+			Expect(drop).To(BeEmpty())
+			Expect(g.admitted(ma)).To(BeTrue())
+			resp, drop = apply(a2, relayproto.OpRemove, 2, ma)
+			Expect(resp.OK).To(BeTrue(), resp.Err)
+			Expect(drop).To(ConsistOf(ma))
+		})
+
+		It("does not admit the peers of an expired tenant through another tenant", func() {
+			later := now.Add(2 * time.Hour)
+			// Tenant other renewed; acme did not.
+			Expect(g.enrol(b, claims("other", now.Add(3*time.Hour)), now)).To(Succeed())
+			resp, _ := g.apply(b, relayproto.Request{Op: relayproto.OpAdd, Seq: 2, Peers: peers(ma, a)}, later)
+			Expect(resp.OK).To(BeFalse())
+			g.mu.RLock()
+			defer g.mu.RUnlock()
+			Expect(g.vouchers(mb, later)).ToNot(BeEmpty())
+			Expect(g.vouchers(ma, later)).To(BeEmpty())
+			Expect(g.vouchers(a, later)).To(BeEmpty())
+		})
+
+		It("refuses a pass of another tenant to an instance", func() {
+			resp, _ := g.apply(b, relayproto.Request{Op: relayproto.OpPass,
+				Pass: &relayproto.Pass{Code: "code-0123456789", TTLSeconds: 60}}, now)
+			Expect(resp.OK).To(BeTrue(), resp.Err)
+			_, _, ok := g.usePass(a, "code-0123456789", now)
+			Expect(ok).To(BeFalse())
+			Expect(g.st.Admins[b.String()].Peers).ToNot(HaveKey(a.String()))
+		})
+
+		It("moves a device that redeems a pass out of the tenant that held it", func() {
+			// acme took the ID of a device of other before other paired it.
+			d := newID()
+			resp, _ := apply(a, relayproto.OpAdd, 2, d)
+			Expect(resp.OK).To(BeTrue(), resp.Err)
+			resp, _ = g.apply(b, relayproto.Request{Op: relayproto.OpPass,
+				Pass: &relayproto.Pass{Code: "code-0123456789", TTLSeconds: 60}}, now)
+			Expect(resp.OK).To(BeTrue(), resp.Err)
+			admin, _, ok := g.usePass(d, "code-0123456789", now)
+			Expect(ok).To(BeTrue())
+			Expect(admin).To(Equal(b))
+			Expect(g.st.Admins[a.String()].Peers).ToNot(HaveKey(d.String()))
+			// The confirmation of other keeps it there.
+			resp, _ = apply(b, relayproto.OpAdd, 2, d)
+			Expect(resp.OK).To(BeTrue(), resp.Err)
+			g.mu.RLock()
+			Expect(g.vouchers(d, now)).To(ConsistOf(b))
+			g.mu.RUnlock()
+			Expect(g.AllowConnect(ma, nil, d)).To(BeFalse())
+			Expect(g.AllowConnect(d, nil, b)).To(BeTrue())
+		})
+
+		It("takes an instance out of the sets of another tenant when it enrols", func() {
+			c := newID()
+			resp, _ := apply(a, relayproto.OpAdd, 2, c)
+			Expect(resp.OK).To(BeTrue(), resp.Err)
+			Expect(g.enrol(c, claims("other", now.Add(time.Hour)), now)).To(Succeed())
+			Expect(g.st.Admins[a.String()].Peers).ToNot(HaveKey(c.String()))
+			Expect(g.AllowConnect(ma, nil, c)).To(BeFalse())
+		})
+
+		It("starts an empty set when an instance enrols in another tenant", func() {
+			drop, err := g.enrolAndDrop(a, claims("third", now.Add(time.Hour)), now)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(drop).To(ConsistOf(ma))
+			Expect(g.st.Admins[a.String()].Peers).To(BeEmpty())
+			Expect(g.admitted(ma)).To(BeFalse())
+			tenant, _, _ := g.tenantOf(a)
+			Expect(tenant).To(Equal("third"))
+		})
+
+		It("repairs a state file that gives one peer to two tenants at load", func() {
+			// Write a state that breaks the rule, as hand edits could.
+			older := now.Add(-time.Hour)
+			g.st.Admins[a.String()].Peers[mb.String()] = member{Added: now}
+			g.st.Admins[b.String()].Peers[mb.String()] = member{Added: older}
+			g.st.Admins[a.String()].Peers[b.String()] = member{Added: older}
+			Expect(g.save()).To(Succeed())
+			g2, err := newGate(&cfg)
+			Expect(err).ToNot(HaveOccurred())
+			g2.mu.RLock()
+			Expect(g2.vouchers(mb, now)).To(ConsistOf(b))
+			Expect(g2.vouchers(b, now)).To(ConsistOf(b))
+			Expect(g2.vouchers(ma, now)).To(ConsistOf(a))
+			g2.mu.RUnlock()
+			Expect(g2.AllowConnect(ma, nil, mb)).To(BeFalse())
+			Expect(g2.AllowConnect(ma, nil, b)).To(BeFalse())
+			// The repair is saved.
+			g3, err := newGate(&cfg)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(g3.st.Admins[a.String()].Peers).To(HaveLen(1))
+		})
+	})
+
 	Describe("rate", func() {
 		It("gives the members of a tenant the rate of its token, the lowest of its admins", func() {
 			a := newID()

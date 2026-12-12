@@ -357,6 +357,17 @@ token from your issuer.
 | `--deny-tenants <file>` | `LOCALAI_RELAY_DENY_TENANTS` | File of tenant ids that the relay refuses. |
 | `--token-skew <duration>` | `LOCALAI_RELAY_TOKEN_SKEW` | Clock difference to tolerate when the relay checks a token. Default 2m. It widens the start of the validity window only. A token is never valid after its expiry time. |
 
+### Tenants are kept apart
+
+A peer belongs to one tenant at a time. A server cannot add the peer ID of a
+server or a device of another tenant to its list: a single add is refused,
+and a full list leaves that peer out (the server then shows that its list
+differs). Two servers of the same tenant can share a device. When a server
+enrols, it leaves the lists of other tenants. When a device uses a pass, it
+leaves the lists of other tenants and joins the tenant of the pass. A server
+whose token names a new tenant starts with an empty list. So a tenant cannot
+reach, slow down or disconnect the peers of another tenant.
+
 ### The key file
 
 One key for each line: a key id, a space, and the base64 of the 32-byte Ed25519

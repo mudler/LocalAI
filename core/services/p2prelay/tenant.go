@@ -2,6 +2,7 @@ package p2prelay
 
 import (
 	"errors"
+	"maps"
 	"sync"
 	"time"
 
@@ -24,38 +25,62 @@ type tenantInfo struct {
 // second enrolment replaces the expiry and the quotas and keeps the members
 // and the passes.
 func (g *gate) enrol(p peer.ID, c relaytoken.Claims, now time.Time) error {
+	_, err := g.enrolAndDrop(p, c, now)
+	return err
+}
+
+// enrolAndDrop is enrol that also returns the peers that lost their last
+// admission and must be disconnected: the members of p when its token moves
+// it to another tenant, as its old set starts empty.
+//
+// Enrolment also takes p out of the sets of every other tenant. A token is
+// proof that p belongs to c.Tenant, while anybody who knows its peer ID can
+// add it to a set; without this, a tenant that added the ID of another
+// tenant's instance first would keep a path to it.
+func (g *gate) enrolAndDrop(p peer.ID, c relaytoken.Claims, now time.Time) ([]peer.ID, error) {
 	if !g.token {
-		return errNotTokenMode
+		return nil, errNotTokenMode
 	}
 	if c.Tenant == "" {
-		return errors.New("p2prelay: enrolment without a tenant")
+		return nil, errors.New("p2prelay: enrolment without a tenant")
 	}
 	if g.denied(c.Tenant) {
-		return errors.New("p2prelay: tenant is denied")
+		return nil, errors.New("p2prelay: tenant is denied")
 	}
 	if c.MaxMembers < 0 || c.MaxPasses < 0 || c.MaxCircuits < 0 || c.RateBPS < 0 {
-		return errors.New("p2prelay: enrolment with a negative quota")
+		return nil, errors.New("p2prelay: enrolment with a negative quota")
 	}
 	if !now.Before(c.Expires) {
-		return errors.New("p2prelay: enrolment already expired")
+		return nil, errors.New("p2prelay: enrolment already expired")
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.operators[p] {
-		return errors.New("p2prelay: an operator needs no enrolment")
+		return nil, errors.New("p2prelay: an operator needs no enrolment")
 	}
 	if _, enrolled := g.tenants[p]; g.admins[p] && !enrolled {
-		return errors.New("p2prelay: peer is an admin already")
+		return nil, errors.New("p2prelay: peer is an admin already")
 	}
 	key := p.String()
-	// As in apply, the change goes to a copy that replaces the set only after
+	// As in apply, the changes go to copies that replace the sets only after
 	// the state is saved.
 	orig := g.st.Admins[key]
 	set := orig.clone()
+	var removed []peer.ID
+	if orig != nil && orig.Tenant != "" && orig.Tenant != c.Tenant {
+		// The members of the old tenant must not move with p into the new one.
+		for k := range set.Peers {
+			if id, err := peer.Decode(k); err == nil {
+				removed = append(removed, id)
+			}
+		}
+		set.Peers, set.Passes = map[string]member{}, map[string]pass{}
+	}
 	exp := c.Expires
 	set.Tenant, set.Expires = c.Tenant, &exp
 	set.MaxMembers, set.MaxPasses, set.MaxCircuits, set.RateBPS = c.MaxMembers, c.MaxPasses, c.MaxCircuits, c.RateBPS
 	set.Updated = now
+	evicted := g.evictLocked(p, c.Tenant, now)
 	g.st.Admins[key] = set
 	if err := g.save(); err != nil {
 		if orig == nil {
@@ -63,13 +88,112 @@ func (g *gate) enrol(p peer.ID, c relaytoken.Claims, now time.Time) error {
 		} else {
 			g.st.Admins[key] = orig
 		}
-		return err
+		maps.Copy(g.st.Admins, evicted)
+		return nil, err
 	}
 	g.admins[p] = true
 	g.tenants[p] = tenantInfo{Tenant: c.Tenant, Expires: c.Expires}
 	g.reindex()
-	xlog.Info("relay: enrolled", "admin", p, "tenant", c.Tenant, "expires", c.Expires)
-	return nil
+	xlog.Info("relay: enrolled", "admin", p, "tenant", c.Tenant, "expires", c.Expires, "left_sets", len(evicted))
+	return g.unvouchedLocked(removed, now), nil
+}
+
+// groupLocked returns the tenant of admin a: the tenant of its token, or ""
+// for an admin of the configuration or a claimed one. Callers hold mu.
+func (g *gate) groupLocked(a peer.ID) string { return g.tenants[a].Tenant }
+
+// foreignLocked reports whether p belongs to a tenant other than tenant: it is
+// an admin of another tenant or in a set of another tenant. The sets of an
+// expired admin and pending members still count until the sweep removes them,
+// so a peer is never in two tenants, not even for a moment. Callers hold mu.
+//
+// Tenants are exclusive: every admin that vouches for a peer is of the one
+// tenant of that peer. That is what keeps tenants apart. A circuit needs one
+// admin that vouches for both ends, the rate of a leg comes from the admins
+// of the peer, and a removal drops a peer only when no admin is left, so a
+// tenant that could add another tenant's peer could reach it, slow it down
+// and cut it off.
+func (g *gate) foreignLocked(p peer.ID, tenant string) bool {
+	if g.admins[p] && g.groupLocked(p) != tenant {
+		return true
+	}
+	for a := range g.members[p] {
+		if s := g.st.Admins[a.String()]; s != nil && s.Tenant != tenant {
+			return true
+		}
+	}
+	return false
+}
+
+// evictLocked takes p out of the sets of every tenant other than tenant and
+// returns the sets it changed as they were, for a rollback. The caller
+// reindexes. Callers hold mu for writing.
+func (g *gate) evictLocked(p peer.ID, tenant string, now time.Time) map[string]*adminSet {
+	orig := map[string]*adminSet{}
+	for a := range g.members[p] {
+		k := a.String()
+		s := g.st.Admins[k]
+		if s == nil || s.Tenant == tenant {
+			continue
+		}
+		c := s.clone()
+		delete(c.Peers, p.String())
+		c.Updated = now
+		orig[k] = s
+		g.st.Admins[k] = c
+	}
+	return orig
+}
+
+// unvouchedLocked returns the peers of ids that no admin vouches for at now.
+// Callers hold mu.
+func (g *gate) unvouchedLocked(ids []peer.ID, now time.Time) []peer.ID {
+	if g.open {
+		return nil
+	}
+	var out []peer.ID
+	for _, id := range ids {
+		if len(g.vouchers(id, now)) == 0 {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// exclusiveLocked repairs a state that puts one peer in two tenants, which
+// only a state file edited by hand or written before tenants were exclusive
+// can hold. An admin stays in its own tenant; any other peer stays in the
+// tenant that added it first. It reports whether it changed the state. The
+// caller reindexes. Callers hold mu for writing.
+func (g *gate) exclusiveLocked() bool {
+	changed := false
+	for p, vs := range g.members {
+		keep, first := "", time.Time{}
+		if g.admins[p] {
+			keep = g.groupLocked(p)
+		} else {
+			for a := range vs {
+				s := g.st.Admins[a.String()]
+				if s == nil {
+					continue
+				}
+				added := s.Peers[p.String()].Added
+				if first.IsZero() || added.Before(first) || (added.Equal(first) && s.Tenant < keep) {
+					keep, first = s.Tenant, added
+				}
+			}
+		}
+		for a := range vs {
+			s := g.st.Admins[a.String()]
+			if s == nil || s.Tenant == keep {
+				continue
+			}
+			xlog.Warn("relay: a peer was in two tenants; keeping it in one", "peer", p, "dropped_from", a)
+			delete(s.Peers, p.String())
+			changed = true
+		}
+	}
+	return changed
 }
 
 // tenantOf returns the tenant and the expiry of an enrolled admin.
@@ -173,7 +297,9 @@ func (b *circuitBook) book(tenant string, src, dst peer.ID, limit int, now time.
 // the tenant, or "" when no slot was booked (the circuit is not a tenant's).
 // The destination leg does not tell the source, so the slot is found by the
 // destination; the slots of one tenant are alike, so a mix-up between two
-// sources of a tenant changes no total.
+// sources of a tenant changes no total. Every booking for dst is in the
+// tenant of dst, as only an admin that vouches for dst books it and tenants
+// are exclusive, so a claim never takes the slot of another tenant.
 func (b *circuitBook) claim(dst peer.ID, now time.Time) string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -277,7 +403,9 @@ func (g *gate) openPassesLocked(s *adminSet, now time.Time) int {
 
 // tenantRate returns the rate limit in bytes per second that the tokens of
 // the admins vouching for p set, or 0 for none. It is 0 when some admin of p
-// sets no rate, as that admin may carry p's circuits without a limit.
+// sets no rate, as that admin may carry p's circuits without a limit. As
+// tenants are exclusive (see foreignLocked), every admin of p is of p's own
+// tenant: another tenant can neither lower nor lift the rate of p.
 func (g *gate) tenantRate(p peer.ID) int64 {
 	g.mu.RLock()
 	defer g.mu.RUnlock()

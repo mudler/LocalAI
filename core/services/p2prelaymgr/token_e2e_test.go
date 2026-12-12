@@ -228,6 +228,56 @@ var _ = Describe("Enrolment tokens end to end", func() {
 		Expect(b.members(relay.id())).ToNot(ContainElement(devA.ID().String()))
 	})
 
+	It("keeps a hostile tenant from reaching, slowing or cutting off the peers of another tenant", func() {
+		relay := newTestRelay(tokenCfg(iss, operator))
+		devA, devB := newDevice(), newDevice()
+		a.setPaired(devA.ID().String())
+		b.setPaired(devB.ID().String())
+		mgrA := a.managerWith(nil, credsFor(a, poolTenantA, time.Hour), nil)
+		mgrB := b.managerWith(nil, credsFor(b, poolTenantB, time.Hour), nil)
+		for _, m := range []p2prelaymgr.Manager{mgrA, mgrB} {
+			r, err := m.Add(ctx10(), relay.addr(), "", "")
+			Expect(err).ToNot(HaveOccurred())
+			Expect(r.State).To(Equal(p2prelaymgr.StateInSync), r.Health)
+		}
+		reserve(a, relay)
+		reserve(b, relay)
+		Expect(reachViaRelay(devB, relay, b)).To(Succeed())
+
+		// Tenant A knows the peer IDs of B's instance and device (an invite
+		// carries them) and runs every admin operation it has on them.
+		seq := time.Now().UnixNano()
+		hostile := func(op string, ids ...peer.ID) (relayproto.Response, error) {
+			seq++
+			ps := make([]relayproto.Peer, 0, len(ids))
+			for _, id := range ids {
+				ps = append(ps, relayproto.Peer{ID: id.String()})
+			}
+			return relayproto.Call(ctx10(), a.host.Libp2p(), relay.h.ID(), relayproto.Request{Op: op, Seq: seq, Peers: ps})
+		}
+		_, err := hostile(relayproto.OpAdd, b.host.ID())
+		Expect(err).To(MatchError(ContainSubstring("not available")))
+		_, err = hostile(relayproto.OpAdd, devB.ID())
+		Expect(err).To(MatchError(ContainSubstring("not available")))
+		_, err = hostile(relayproto.OpReplace, devA.ID(), b.host.ID(), devB.ID())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(a.members(relay.id())).To(ConsistOf(devA.ID().String()))
+
+		// A's device cannot open a circuit to B's instance.
+		Expect(reachViaRelay(devA, relay, b)).ToNot(Succeed())
+		Expect(isConnected(devA, b.host.Libp2p())).To(BeFalse())
+
+		// Add and remove do not cut B's device off the relay.
+		_, _ = hostile(relayproto.OpAdd, devB.ID())
+		_, err = hostile(relayproto.OpRemove, devB.ID())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(isConnected(devB, relay.h)).To(BeTrue())
+		Consistently(func() bool { return isConnected(devB, relay.h) }).
+			WithTimeout(time.Second).WithPolling(100 * time.Millisecond).Should(BeTrue())
+		Expect(b.members(relay.id())).To(ConsistOf(devB.ID().String()))
+		Expect(reachViaRelay(devB, relay, b)).To(Succeed())
+	})
+
 	It("refuses the token of another peer", func() {
 		relay := newTestRelay(tokenCfg(iss, operator))
 		// B presents a token that names the peer of A.
