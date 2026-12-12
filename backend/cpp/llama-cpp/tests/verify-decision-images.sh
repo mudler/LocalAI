@@ -5,7 +5,15 @@ root=$(git rev-parse --show-toplevel)
 b="$root/backend/cpp/llama-cpp"
 out="$b/llama.cpp/build-image-tests"
 mkdir -p "$out"
-${CXX:-g++} -std=c++17 -Wall -Wextra -I"$b" -I"$b/llama.cpp/vendor" "$b/tests/decision-images.cpp" -lz -ljpeg -o "$out/decision-images"
+# Pins after llama.cpp 2fff9e6 vendor wuffs instead of stb: build its C sources too.
+decoder=()
+wuffs="$b/llama.cpp/vendor/wuffs"
+if [ -f "$wuffs/wuffs-image.h" ]; then
+  ${CC:-gcc} -std=c11 -O1 -w -I"$wuffs" -c "$wuffs/wuffs-image.c" -o "$out/wuffs-image.o"
+  ${CC:-gcc} -std=c11 -O1 -w -I"$wuffs" -c "$wuffs/wuffs-v0.4-impl.c" -o "$out/wuffs-impl.o"
+  decoder=("$out/wuffs-image.o" "$out/wuffs-impl.o")
+fi
+${CXX:-g++} -std=c++17 -Wall -Wextra -I"$b" -I"$b/llama.cpp/vendor" "$b/tests/decision-images.cpp" "${decoder[@]}" -lz -ljpeg -o "$out/decision-images"
 python3 "$b/tests/image-fixtures.py" "$out/fixtures.json"
 "$out/decision-images" "$out/fixtures.json"
 # Keep the native boundary in lockstep with canonical Go limits.
