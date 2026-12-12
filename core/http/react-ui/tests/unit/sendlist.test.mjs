@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { allowSendBody, sendAllowed, sendChoices, sendRows, sendState } from '../../src/utils/sendList.js'
+import { allowSendBody, sendAllowed, sendChoices, sendRows, sendState, setMaySend } from '../../src/utils/sendList.js'
 import { agentPayload, emptyAgent } from '../../src/utils/chatAgents.js'
 
 const kinds = [{ kind: 'chatty' }, { kind: 'code', tool_only: true }]
@@ -46,4 +46,10 @@ test('send list: allowing an agent keeps what it had, also without a permission 
   assert.equal('folders' in body, false)
   assert.equal('send_to' in body, false)
   assert.deepEqual(allowSendBody({ name: 'A', builtins: [] }).builtins, ['triggers.propose', 'triggers.run', 'talkback.channels', 'files.upload', 'act.send'])
+})
+
+test('send list: the editor switch does not turn off the connector grants of an agent without a list', () => {
+  assert.deepEqual(setMaySend([], true), ['triggers.propose', 'triggers.run', 'talkback.channels', 'files.upload', 'act.send'])
+  assert.deepEqual(setMaySend(['memory.write'], true), ['memory.write', 'act.send'])
+  assert.deepEqual(setMaySend(['memory.write', 'act.send'], false), ['memory.write'])
 })

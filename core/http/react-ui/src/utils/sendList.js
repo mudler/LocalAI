@@ -2,7 +2,7 @@
 // send in automations. The list is stored on the agent (send_to); the
 // permission is the act.send act of the trigger and the grant of the same name
 // of the agent. No React, so a node test drives it.
-import { CONNECTOR_GRANTS } from './chatAgents.js'
+import { CONNECTOR_GRANTS, setGrant } from './chatAgents.js'
 
 export const ACT_SEND = 'act.send'
 
@@ -45,6 +45,16 @@ export function sendRows(sendTo, bindings, kinds) {
 /** Whether the agent holds the grant to send in automations. */
 export const sendAllowed = (agent) => list(agent?.builtins).includes(ACT_SEND)
 
+/**
+ * The grants list of an agent with "May send during automations" set. An agent
+ * without a list has the connector grants by default, so they are written with
+ * the new one: the switch must not turn them off.
+ */
+export function setMaySend(builtins, on) {
+  if (!on) return setGrant(builtins, ACT_SEND, false)
+  return setGrant(list(builtins).length ? builtins : CONNECTOR_GRANTS, ACT_SEND, true)
+}
+
 /** The switch of an automation: on by its own act, allowed by its agent. */
 export function sendState(acts, agent) {
   return { on: list(acts).includes(ACT_SEND), allowed: !agent || sendAllowed(agent) }
@@ -57,11 +67,10 @@ export function sendState(acts, agent) {
  * connector grants by default, so they are written with the new one.
  */
 export function allowSendBody(agent) {
-  const held = list(agent.builtins).length ? agent.builtins : CONNECTOR_GRANTS
   const body = {}
   for (const k of ['name', 'description', 'instructions', 'model', 'mcp_servers', 'addons', 'collections', 'skills', 'plugins', 'network', 'sandbox_profile']) {
     if (agent[k] !== undefined) body[k] = agent[k]
   }
-  body.builtins = [...new Set([...held, ACT_SEND])]
+  body.builtins = setMaySend(agent.builtins, true)
   return body
 }

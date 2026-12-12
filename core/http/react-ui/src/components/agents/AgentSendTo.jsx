@@ -2,8 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { chatConnectorsApi } from '../../utils/api'
-import { setGrant } from '../../utils/chatAgents'
-import { ACT_SEND, sendAllowed, sendChoices, sendRows } from '../../utils/sendList'
+import { sendAllowed, sendChoices, sendRows, setMaySend } from '../../utils/sendList'
 import { Button } from '../ui'
 import { MaySendSwitch } from './MaySend'
 import './send-to.css'
@@ -59,7 +58,7 @@ export default function AgentSendTo({ form, updateField }) {
           </select>
         </span>
       ) : data.ready && <p className="ag-note" data-testid="agent-send-to-none">{t('sendTo.noChoices')}</p>}
-      <MaySendSwitch checked={sendAllowed(form)} onChange={(on) => updateField('builtins', setGrant(form.builtins, ACT_SEND, on))} testId="agent-may-send" />
+      <MaySendSwitch checked={sendAllowed(form)} onChange={(on) => updateField('builtins', setMaySend(form.builtins, on))} testId="agent-may-send" />
     </div>
   )
 }
