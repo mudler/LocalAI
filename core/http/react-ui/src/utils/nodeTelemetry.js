@@ -45,7 +45,7 @@ export function numberOrNull(value) {
 }
 
 const EMPTY = Object.freeze({
-  tps: null, promptTps: null, ttftP50: null, ttftP95: null, gpuPercent: null, watts: null, tempC: null, sampledAt: null,
+  tps: null, requestTps: null, promptTps: null, ttftP50: null, ttftP95: null, gpuPercent: null, watts: null, tempC: null, sampledAt: null,
 })
 
 // The telemetry of one source (a node, or the /system answer), every field null
@@ -58,6 +58,7 @@ export function readTelemetry(source, { down = false, now = Date.now() } = {}) {
   if (Number.isFinite(sampled) && now - sampled > TELEMETRY_STALE_MS) return EMPTY
   return {
     tps: numberOrNull(raw.tokens_per_second),
+    requestTps: numberOrNull(raw.request_tokens_per_second),
     promptTps: numberOrNull(raw.prompt_tokens_per_second),
     ttftP50: numberOrNull(raw.ttft_p50_ms),
     ttftP95: numberOrNull(raw.ttft_p95_ms),

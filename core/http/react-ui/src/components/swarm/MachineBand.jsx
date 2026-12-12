@@ -42,6 +42,14 @@ function windowStats(summary, loading, memoryField, t, language) {
   }
 }
 
+// The second line of the throughput reading: the window, then the mean rate of
+// one request when the worker reports it (the total above is shared by every
+// request running at once, so it is never lower than this).
+export function perRequestSub(t, requestTps) {
+  const window = t('telemetry.generatedWindow')
+  return requestTps === null || requestTps === undefined ? window : `${window} · ${t('telemetry.perRequest', { value: formatRate(requestTps) })}`
+}
+
 // The four charts over one window. `reading` is readTelemetry(), `memory` is
 // memoryOf(), `history` is the last hour as readHistory() gives it: undefined
 // until it is read. The values of now always come from it; the plots and their
@@ -83,7 +91,7 @@ export function MachineBand({ reading, memory, history, plotted = history, windo
   const charts = [
     {
       id: 'throughput', title: t('telemetry.throughput'), field: 'tps', kind: 'bars', max: niceMax(peak('tps')),
-      ...shown(rate, formatRate, 'tok/s', t('telemetry.generatedWindow')),
+      ...shown(rate, formatRate, 'tok/s', perRequestSub(t, reading.requestTps)),
       format: formatRate, alt: alt(t('telemetry.throughput'), 'tps', formatRate), stats: stats.throughput,
     },
     {

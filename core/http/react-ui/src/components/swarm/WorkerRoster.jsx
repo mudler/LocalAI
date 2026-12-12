@@ -12,6 +12,7 @@ import { splitStatusOf } from './splitStatus'
 import { cssVars } from '../../utils/modelLedger'
 import { formatBytes } from '../nodes/nodeStatus'
 import { Button, Tag } from '../ui'
+import { perRequestSub } from './MachineBand'
 import Figure from './Figure'
 import { MiniBars } from './MachineCharts'
 
@@ -109,7 +110,7 @@ export default function WorkerRoster({
           <Figure
             label={tc('telemetry.throughput')}
             {...(agent ? { value: NO_VALUE } : figure(tps, formatRate, 'tok/s'))}
-            sub={agent || tps.state === 'unreported' ? '' : stateText(tps, tc, { now })}
+            sub={agent || tps.state === 'unreported' ? '' : stateText(tps, tc, { now, live: telemetry.requestTps === null ? undefined : perRequestSub(tc, telemetry.requestTps) })}
             dim={!agent && isDim(tps)} state={agent ? 'unreported' : tps.state}
           />
           <MiniBars history={agent ? null : history} max={scale} now={now} label={tc('telemetry.lastHourTpsOf', { name: node.name })} />

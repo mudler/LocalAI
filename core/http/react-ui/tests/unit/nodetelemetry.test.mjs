@@ -19,6 +19,14 @@ test('telemetry: an absent object reads as null in every field, never zero', () 
   }
 })
 
+test('telemetry: the per-request rate reads next to the total, null when absent', () => {
+  const both = readTelemetry({ telemetry: { tokens_per_second: 60, request_tokens_per_second: 20, sampled_at: fresh } }, { now: NOW })
+  assert.equal(both.tps, 60)
+  assert.equal(both.requestTps, 20)
+  const total = readTelemetry({ telemetry: { tokens_per_second: 60, sampled_at: fresh } }, { now: NOW })
+  assert.equal(total.requestTps, null)
+})
+
 test('telemetry: partial telemetry keeps what is there and nulls the rest', () => {
   const reading = readTelemetry({ telemetry: { tokens_per_second: 42.5, gpu_utilization_percent: 0, sampled_at: fresh } }, { now: NOW })
   assert.equal(reading.tps, 42.5)
