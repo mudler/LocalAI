@@ -564,8 +564,8 @@
       "streams": {
         "label": "Pausar o rascunho acima de N fluxos",
         "hint": "O rascunho pausa enquanto mais requisições que este número geram ao mesmo tempo, e volta quando a carga cai. 0 nunca pausa.",
-        "autoDefault": "1 com MTP, 0 com outros rascunhos",
-        "autoHint": "No Automático, o MTP faz rascunhos para uma requisição por vez: para mais requisições usarem rascunhos, defina um número maior (0 nunca pausa), ou escolha Desligado para parar o rascunho. Outros rascunhos não pausam: o Automático só os mantém onde são mais rápidos."
+        "autoDefault": "0",
+        "autoHint": "No Automático, nenhum rascunho pausa: o Automático só os mantém onde são mais rápidos. Para pausar os rascunhos acima de um número de requisições, defina-o aqui (0 nunca pausa), ou escolha Desligado para parar o rascunho. Um modelo que define spec_p_min acima de 0 mantém o MTP em uma requisição."
       },
       "picker": {
         "label": "Modelo rascunho",

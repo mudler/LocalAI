@@ -528,8 +528,8 @@
             "streams": {
                 "label": "Sospendi le bozze oltre N flussi",
                 "hint": "Le bozze si sospendono finché più richieste di questo numero generano insieme, e riprendono quando il carico scende. 0 non sospende mai.",
-                "autoDefault": "1 con MTP, 0 con gli altri drafter",
-                "autoHint": "In Automatica, MTP fa bozze per una richiesta alla volta: per far fare bozze a più richieste, imposta un numero più alto (0 non sospende mai), o scegli Disattivato per fermare le bozze. Gli altri drafter non si sospendono: Automatica tiene le bozze solo dove sono più veloci."
+                "autoDefault": "0",
+                "autoHint": "In Automatica nessun drafter si sospende: Automatica tiene le bozze solo dove sono più veloci. Per sospendere le bozze oltre un numero di richieste, impostalo qui (0 non sospende mai), o scegli Disattivato per fermare le bozze. Un modello che imposta spec_p_min sopra 0 tiene MTP su una richiesta."
             },
             "picker": {
                 "label": "Modello bozza",

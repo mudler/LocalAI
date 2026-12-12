@@ -397,6 +397,13 @@ static void test_auto_idle_means_no_drafter_cost() {
 static mode_params waking() {
     mode_params mp;
     mp.wake = 32;
+    mp.multi_streams = 0; // the arms at every number of streams: what these tests exercise
+    return mp;
+}
+
+static mode_params waking_multi() {
+    mode_params mp;
+    mp.wake = 32;
     return mp;
 }
 
@@ -687,6 +694,115 @@ static void test_auto_paused_drafter_wakes() {
     EXPECT(plain == 32, "32 batches before the first draft after a pause");
 }
 
+// Many streams, a drafter that cannot catch up: a fixed short draft kept while its measured
+// break-even holds. The simulation: n streams, a plain step of tp us, a step with drafts of td us,
+// and a mean of `acc` accepted tokens per slot (spread over the steps).
+struct multi_sim {
+    int    n = 4;
+    double tp = 60000.0, td = 130000.0, acc = 2.4;
+    double tokens = 0.0, us = 0.0;
+    int    draft_steps = 0, steps = 0, max_len = 0;
+    double carry = 0.0;
+    bool   idle_seen = false;
+    int    cap = 8;
+};
+
+static void run_multi(policy & pol, multi_sim & m, int steps) {
+    std::vector<slot_in> in;
+    for (int i = 0; i < m.n; ++i) {
+        in.push_back({ i, 1, m.cap, 100 });
+    }
+    for (int s = 0; s < steps; ++s) {
+        const auto k = pol.plan(in);
+        m.idle_seen = m.idle_seen || pol.idle();
+        bool drafting = false;
+        for (int i = 0; i < m.n; ++i) {
+            drafting = drafting || k[i] > 0;
+        }
+        const double t = drafting ? m.td : m.tp;
+        // the server times the step first, then verifies the drafts
+        pol.observe_step((int64_t) t, m.n + (drafting ? m.n * 4 : 0), true);
+        double got = 0.0;
+        for (int i = 0; i < m.n; ++i) {
+            if (k[i] > 0) {
+                m.max_len = std::max(m.max_len, (int) k[i]);
+                m.carry += m.acc;
+                const int a = std::min((int) m.carry, (int) k[i]);
+                m.carry -= a;
+                pol.observe_accept(i, k[i], a, nullptr);
+                got += a;
+            }
+        }
+        m.tokens += m.n + got;
+        m.us += t;
+        m.steps++;
+        m.draft_steps += drafting;
+    }
+}
+
+static void test_multi_drafts_when_it_pays() {
+    multi_sim m;
+    policy pol(params(), true, waking_multi());
+    run_multi(pol, m, 3000);
+    const double plain = m.n / m.tp;
+    EXPECT(m.max_len == 3, "a fixed length of 3");
+    EXPECT(m.draft_steps > 0.9 * m.steps, "drafts nearly every step when (1 + acc) beats the step ratio");
+    EXPECT(m.tokens / m.us > 1.3 * plain, "faster than plain decoding");
+    EXPECT(!m.idle_seen, "the drafter never rests with several streams");
+}
+
+static void test_multi_falls_back_to_plain() {
+    multi_sim m;
+    m.acc = 0.8; // 1.8 tokens per step for a step 2.2 times as long
+    policy pol(params(), true, waking_multi());
+    run_multi(pol, m, 6000);
+    const double plain = m.n / m.tp;
+    EXPECT(m.draft_steps < 0.15 * m.steps, "mostly plain steps when drafts lose");
+    EXPECT(m.tokens / m.us > 0.94 * plain, "within 6% of plain decoding");
+    EXPECT(!m.idle_seen, "the drafter never rests with several streams");
+}
+
+static void test_multi_recovers() {
+    multi_sim m;
+    m.acc = 0.5;
+    policy pol(params(), true, waking_multi());
+    run_multi(pol, m, 2000);
+    EXPECT(m.draft_steps < 0.2 * m.steps, "plain while acceptance is low");
+    m.acc = 2.6;
+    m.draft_steps = 0; m.steps = 0; m.tokens = 0.0; m.us = 0.0;
+    run_multi(pol, m, 3000);
+    EXPECT(m.draft_steps > 0.7 * m.steps, "drafts again after acceptance rises");
+}
+
+static void test_multi_respects_caps_and_one_stream() {
+    // a slot with cap 2 drafts at most 2; one stream keeps the arms and rests like before
+    policy pol(params(), true, waking_multi());
+    std::vector<slot_in> in = { { 0, 1, 2, 100 }, { 1, 1, 8, 100 } };
+    const auto k = pol.plan(in);
+    EXPECT(k[0] <= 2 && k[1] <= 3, "caps and the fixed length bound the draft");
+    pol.observe_step(60000, 2, true);
+    policy one(params(), true, waking_multi());
+    for (int i = 0; i < 400; ++i) {
+        const auto q = one.plan({ { 0, 1, 8, 100 } });
+        one.observe_step(10000 + 2000 * q[0], 1 + q[0], true);
+    }
+    EXPECT(one.mode().settled(1), "one stream still runs the arms");
+}
+
+static void test_multi_takes_the_users_length() {
+    mode_params mp = waking_multi();
+    mp.multi_len = 6; // spec_n_max set by the user
+    multi_sim m;
+    policy pol(params(), true, mp);
+    run_multi(pol, m, 500);
+    EXPECT(m.max_len == 6, "drafts of the user's length");
+    multi_sim lose;
+    lose.acc = 0.8;
+    policy p2(params(), true, mp);
+    run_multi(p2, lose, 4000);
+    EXPECT(lose.draft_steps < 0.15 * lose.steps, "the user's length is still kept only while it pays");
+}
+
 int main() {
     test_counts();
     test_calibration();
@@ -722,6 +838,11 @@ int main() {
     test_auto_buckets_and_dirty_steps();
     test_auto_paused_steps_not_counted();
     test_auto_paused_drafter_wakes();
+    test_multi_drafts_when_it_pays();
+    test_multi_falls_back_to_plain();
+    test_multi_recovers();
+    test_multi_respects_caps_and_one_stream();
+    test_multi_takes_the_users_length();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

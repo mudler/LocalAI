@@ -355,8 +355,10 @@ inline bool should_attach(int32_t n_own, int32_t n_other) {
 
 // Whether speculative drafting is paused, with hysteresis: it pauses when more
 // than n_max streams decode and resumes only when at most n_max - n_max/4 do
-// (at least one fewer), so a count that hovers at the limit does not flip it
-// every step. n_max <= 0 never pauses.
+// (at least one fewer, except for n_max 1, which resumes at one stream: a
+// count of one is the limit itself and idle-only would never resume under
+// load), so a count that hovers at the limit does not flip it every step.
+// n_max <= 0 never pauses.
 inline bool spec_paused(bool paused, int32_t n_streams, int32_t n_max) {
     if (n_max <= 0) {
         return false;
@@ -364,7 +366,7 @@ inline bool spec_paused(bool paused, int32_t n_streams, int32_t n_max) {
     if (!paused) {
         return n_streams > n_max;
     }
-    return n_streams > n_max - std::max((int32_t) 1, n_max / 4);
+    return n_streams > n_max - (n_max >= 2 ? std::max((int32_t) 1, n_max / 4) : 0);
 }
 
 // Default of spec_max_streams: drafting pauses above this many decoding streams.
@@ -449,6 +451,14 @@ struct draft_ceiling {
     int   max_streams = 0; // spec_max_streams of automatic mode (0: never pause)
 };
 
+// MTP with a p_min the model set above 0 keeps the one-stream pause (spec_max_streams 1) unless the model
+// sets that too. Many streams draft with p_min 0; with the usual 0.75 a verify step cost up to four plain
+// ones (Qwen4-35B-A3B on Thor, 8 streams), and a short request paid that for every trial of the guard.
+inline bool auto_keeps_mtp_pause(const std::vector<drafter_kind> & drafters, bool p_min_set, float p_min) {
+    return p_min_set && p_min > 0.0f &&
+           std::find(drafters.begin(), drafters.end(), drafter_kind::mtp) != drafters.end();
+}
+
 inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafters) {
     draft_ceiling c;
     for (const drafter_kind k : drafters) {
@@ -457,12 +467,11 @@ inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafte
                 c.n_max = std::max(c.n_max, 16);
                 break;
             case drafter_kind::mtp:
-                // MTP drafts at one stream only: on GB10 (Ornith-35B-A3B) automatic mode
-                // without a cap was 6% slower than plain decoding on prose at 8 streams,
-                // with the cap within 5% at every count but code at 2 streams
+                // No pause: with several streams the policy drafts a short fixed length
+                // while it pays (draft_policy.h, mode_params::multi_streams)
                 c.n_max = std::max(c.n_max, 6);
                 c.p_min = 0.75f;
-                c.max_streams = 1;
+                c.max_streams = 0;
                 break;
             case drafter_kind::block:
                 c.n_max = std::max(c.n_max, 16);

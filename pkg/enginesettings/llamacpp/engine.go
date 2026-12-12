@@ -182,7 +182,7 @@ var drafting = &es.Drafting{
 		Option: "spec_max_streams",
 		// Automatic (spec_mode auto, the default) picks it per drafter; the
 		// editor shows what the loaded model reported (engine_defaults).
-		Default:      "on Automatic 1 for MTP and 0 for other drafters, else 4",
+		Default:      "on Automatic 0, else 4",
 		FixedDefault: "4",
 		Doc:          "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses. Set a higher number to let more requests draft, or set spec_mode to off to stop drafting.",
 	},

@@ -528,8 +528,8 @@
             "streams": {
                 "label": "Entwürfe über N Streams pausieren",
                 "hint": "Entwürfe pausieren, solange mehr Anfragen als dieser Wert gleichzeitig generieren, und laufen weiter, wenn die Last sinkt. 0 pausiert nie.",
-                "autoDefault": "1 mit MTP, 0 mit anderen Drafts",
-                "autoHint": "Bei Automatisch erstellt MTP Entwürfe für jeweils eine Anfrage: damit mehr Anfragen Entwürfe nutzen, setze eine höhere Zahl (0 pausiert nie), oder wähle Aus, um Entwürfe zu beenden. Andere Drafter pausieren nicht: Automatisch behält Entwürfe nur, wo sie schneller sind."
+                "autoDefault": "0",
+                "autoHint": "Bei Automatisch pausiert kein Drafter: Automatisch behält Entwürfe nur, wo sie schneller sind. Um Entwürfe ab einer Anzahl Anfragen zu pausieren, setze die Zahl hier (0 pausiert nie), oder wähle Aus, um Entwürfe zu beenden. Ein Modell, das spec_p_min über 0 setzt, behält MTP bei einer Anfrage."
             },
             "picker": {
                 "label": "Entwurfsmodell",

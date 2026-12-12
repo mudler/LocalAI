@@ -342,12 +342,11 @@ Each mode shows only the fields that matter for it: the fewest and most draft
 tokens (`spec_ngram_mod_n_min` and `spec_ngram_mod_n_max` for N-gram,
 `spec_n_min` and `spec_n_max` for a draft model), the acceptance threshold
 (`spec_p_min`) and **Pause drafting above N streams** (`spec_max_streams`, 0
-never pauses; on Automatic it defaults to 1 for MTP and to 0 for the other
-drafters, since Automatic already decides per number of streams; the text
+never pauses; on Automatic it defaults to 0 for every drafter,
+since Automatic already decides per number of streams; the text
 drafter that LocalAI adds on its own to a mixture-of-experts model defaults
 to 1; on Adaptive and Fixed it defaults to 4). On Automatic, the field shows the value the loaded
-model reports. To let more requests draft with MTP, type a higher number, or 0
-to never pause. To stop drafting, choose **Off**. A file with `spec_type:none`
+model reports. To pause drafting above a number of requests, type it here. To stop drafting, choose **Off**. A file with `spec_type:none`
 shows as **Off**, and a file with no `spec_type` and no draft model as
 **Automatic** (or **MTP**). The other drafting options are under **More
 drafting options**.
@@ -379,9 +378,9 @@ numbers for it.
 When the model does not set `spec_n_max`, Automatic picks the limit: 16 for a
 draft model, 6 for MTP (with `spec_p_min` 0.75), and 16 for DFlash-family
 drafters, but never more than their block size minus 1. N-gram drafting keeps
-its own limits. MTP drafts only while one request decodes: with more, plain
-decoding was as fast or faster on a GB10, and the head costs time even when
-it does not draft.
+its own limits. With several requests, MTP and the DFlash-family drafters draft a fixed short length (3, or your `spec_n_max`; a model that sets `spec_p_min` above 0 keeps MTP at one stream) and keep
+doing so only while the measured step time with drafts beats the step time without them; otherwise
+they decode plain and test again after a growing wait.
 
 On NVIDIA Jetson Thor the default for a draft model (not EAGLE3) is Fixed, with
 llama.cpp's limit of 3 draft tokens and the pause above 4 requests. With

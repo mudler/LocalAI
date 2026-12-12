@@ -2594,11 +2594,17 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 params.speculative.draft.p_min = c.p_min;
                 p_min_auto = true;
             }
+#if LOCALAI_HAS_SPEC_AUTO
+            // many-stream drafting uses p_min 0: see draft_policy.h
+            params.spec_auto_p_min = p_min_auto;
+            // a length the user set is also the many-stream length (it still has to pay)
+            params.spec_auto_len = spec_n_max_set ? params.speculative.draft.n_max : 0;
+#endif
 #if LOCALAI_HAS_SERVING_POLICY
             // Automatic mode decides per number of streams, so it pauses only where the
-            // drafter needs it (MTP above one stream). An explicit spec_max_streams still applies.
+            // drafter needs it (none now). An explicit spec_max_streams still applies.
             if (!spec_max_streams) {
-                params.spec_max_streams = c.max_streams;
+                params.spec_max_streams = serving_policy::auto_keeps_mtp_pause(drafters, spec_p_min_set, params.speculative.draft.p_min) ? 1 : c.max_streams;
             } else if (*spec_max_streams == 0 && drafters.empty()) {
                 // No drafter named: the server may add the n-gram one, and pauses it
                 // for a mixture-of-experts model when this is 0 (patches/0093). An

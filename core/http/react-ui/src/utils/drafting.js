@@ -85,7 +85,7 @@ export function automaticPMin(report) {
 /**
  * The stream count above which Automatic pauses drafting for the loaded model
  * (0 never pauses), or null when the report does not say: the backend picks
- * it per drafter (1 for MTP, 0 for the others) when spec_max_streams is unset.
+ * it per drafter (0 for every drafter) when spec_max_streams is unset.
  */
 export function automaticStreams(report) {
   if (report?.mode !== 'auto' || report.maxStreamsSetBy !== 'auto') return null

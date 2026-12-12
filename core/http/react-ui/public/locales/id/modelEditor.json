@@ -564,8 +564,8 @@
             "streams": {
                 "label": "Jeda draf di atas N aliran",
                 "hint": "Drafting berhenti sementara selama lebih banyak permintaan dari nilai ini berjalan bersamaan, dan lanjut saat beban turun. 0 tidak pernah berhenti.",
-                "autoDefault": "1 dengan MTP, 0 dengan drafter lain",
-                "autoHint": "Pada Otomatis, MTP membuat draf untuk satu permintaan sekaligus: agar lebih banyak permintaan memakai draf, isi angka yang lebih tinggi (0 tidak pernah berhenti), atau pilih Mati untuk menghentikan draf. Drafter lain tidak berhenti: Otomatis hanya mempertahankan draf yang lebih cepat."
+                "autoDefault": "0",
+                "autoHint": "Pada Otomatis, tidak ada drafter yang berhenti: Otomatis hanya mempertahankan draf yang lebih cepat. Untuk menghentikan draf di atas sejumlah permintaan, isi angkanya di sini (0 tidak pernah berhenti), atau pilih Mati untuk menghentikan draf. Model yang mengatur spec_p_min di atas 0 tetap memakai MTP untuk satu permintaan."
             },
             "picker": {
                 "label": "Model draf",

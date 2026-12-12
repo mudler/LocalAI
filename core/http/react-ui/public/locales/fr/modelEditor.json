@@ -528,8 +528,8 @@
             "streams": {
                 "label": "Suspendre le brouillon au-delà de N flux",
                 "hint": "Le brouillon se met en pause tant que plus de requêtes que ce nombre génèrent en même temps, et reprend quand la charge baisse. 0 ne met jamais en pause.",
-                "autoDefault": "1 avec MTP, 0 avec les autres brouillons",
-                "autoHint": "En Automatique, MTP fait des brouillons pour une requête à la fois : pour que plus de requêtes en utilisent, indiquez un nombre plus élevé (0 ne met jamais en pause), ou choisissez Désactivé pour arrêter les brouillons. Les autres brouillons ne se mettent pas en pause : Automatique ne les garde que là où ils sont plus rapides."
+                "autoDefault": "0",
+                "autoHint": "En Automatique, aucun brouillon ne se met en pause : Automatique ne les garde que là où ils sont plus rapides. Pour les mettre en pause au-delà d'un nombre de requêtes, indiquez-le ici (0 ne met jamais en pause), ou choisissez Désactivé pour arrêter les brouillons. Un modèle qui fixe spec_p_min au-dessus de 0 garde MTP à une requête."
             },
             "picker": {
                 "label": "Modèle brouillon",

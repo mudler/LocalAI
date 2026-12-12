@@ -19450,7 +19450,7 @@ definitions:
       max_streams_set_by:
         description: |-
           MaxStreamsSetBy is "model" (spec_max_streams), "auto" (automatic mode
-          chose it for the drafter: 1 for MTP, 0 for the others) or "default".
+          chose it for the drafter: 0 for every drafter) or "default".
         type: string
       mode:
         description: |-

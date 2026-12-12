@@ -263,7 +263,7 @@ type EngineDrafting struct {
 	// pauses; 0 never pauses. Absent in builds without paged serving.
 	MaxStreams *int `json:"max_streams,omitempty"`
 	// MaxStreamsSetBy is "model" (spec_max_streams), "auto" (automatic mode
-	// chose it for the drafter: 1 for MTP, 0 for the others) or "default".
+	// chose it for the drafter: 0 for every drafter) or "default".
 	MaxStreamsSetBy string `json:"max_streams_set_by,omitempty"`
 }
 

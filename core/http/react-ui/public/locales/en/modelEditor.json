@@ -564,8 +564,8 @@
             "streams": {
                 "label": "Pause drafting above N streams",
                 "hint": "Drafting pauses while more requests than this generate at once, and resumes when the load drops. 0 never pauses.",
-                "autoDefault": "1 with MTP, 0 with other drafters",
-                "autoHint": "On Automatic, MTP drafts for one request at a time: to let more requests draft, set a higher number (0 never pauses), or choose Off to stop drafting. Other drafters do not pause: Automatic keeps drafting only where it is faster."
+                "autoDefault": "0",
+                "autoHint": "On Automatic, no drafter pauses: Automatic keeps drafting only where it is faster. To pause drafting above a number of requests, set it here (0 never pauses), or choose Off to stop drafting. A model that sets spec_p_min above 0 keeps MTP at one request."
             },
             "picker": {
                 "label": "Draft model",

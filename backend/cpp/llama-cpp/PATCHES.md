@@ -1116,8 +1116,8 @@ passthrough flag. Without any of them the mode is `auto` (`spec_auto`).
 sets the limit (`serving_policy::auto_draft_ceiling`): 16 for a draft model,
 6 with `spec_p_min` 0.75 for MTP, 16 for the DFlash family (upstream clamps it
 to the block size minus 1); n-gram types keep their own limits. Unless the
-model sets `spec_max_streams`, automatic mode sets it to 1 for MTP and to 0
-(never pause) for the other drafters. The decision
+model sets `spec_max_streams`, automatic mode sets it to 0 (never pause) for
+every drafter. The decision
 goes back to LocalAI as the `drafting` member of the load's engine defaults.
 The patch is not involved: the fields stay plain bools.
 
@@ -1286,6 +1286,64 @@ target batch runs whether the policy drafts or not, which only
 multi-stream loss is the cost of the plan itself (a greedy pass over up to
 512 draft positions per step, each with an interpolation scan of the cost
 table); profile it before turning the default on for n-gram drafting.
+
+### Many streams (automatic mode, drafters that cannot catch up)
+
+MTP, EAGLE3 and the DFlash family read the target's hidden states, so a rest
+costs 32 steps of wake. From `multi_streams` (2) decoding streams they do not
+use the arms above. Automatic mode drafts a fixed `multi_len` (3) tokens and
+measures only its break-even: with `a` accepted tokens per slot and step, `t_d`
+the step time with drafts (drafter included) and `t_p` without, drafting stays
+while `(1 + a) * t_p / t_d >= 1.03`. It measures `a` and `t_d` in windows of 16
+steps, `t_p` in 8 plain steps (again every 1,024 drafting steps). When drafting
+loses it decodes plain for 32 steps, doubling up to 512, then tries again. The
+drafter keeps processing the batches in the plain steps. State is kept per
+number of streams (the buckets of `slot_bucket`). One stream keeps the arms. A
+`spec_n_max` the user sets is the length on this path too
+(`common_params::spec_auto_len`), under the same test.
+
+On that path MTP also drafts with `p_min` 0 when Automatic chose the `p_min`
+(`common_params::spec_auto_p_min`; a `p_min` of the model or the request
+stays). At 4 streams on Thor, Qwen4-35B-A3B, drafts of 3: `p_min` 0 gave
+121 / 184 / 186 tokens/s (prose / code / edit), `p_min` 0.75 gave
+71 / 123 / 147, plain 112 / 113 / 105.
+
+Since this path guards itself, `auto_draft_ceiling` no longer pauses MTP above
+one stream (`max_streams` 0). One exception (`auto_keeps_mtp_pause`): a model
+that sets `spec_p_min` above 0, as most gallery MTP entries do, keeps the pause
+unless it sets `spec_max_streams`. Through the gRPC backend on Thor, 8 streams,
+`spec_p_min:0.75` unpaused gave 98 / 120 tokens/s (prose / code) against 140
+plain: the guard fell back to plain, but each trial step cost 204 to 220 ms
+against 56. `spec_max_streams`, `spec_mode` `fixed` or `off`
+and `spec_type:none` still apply.
+
+Measured on GB10, Qwen4-35B-A3B, plain llama-server with the series, `-np 16`,
+greedy, 256 new tokens, aggregate tokens/s, median of 2 runs per cell, change
+against the previous default (MTP paused above one stream; DFlash2 on the
+arms):
+
+| Drafter | cell | 1 stream | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|---|
+| MTP | prose | +8% | +21% | +10% | -5% | +3% |
+| MTP | code | +11% | +57% | +59% | +28% | +37% |
+| MTP | edit | +19% | +89% | +84% | +68% | +61% |
+| DFlash2 | prose | -6% | +1% | +5% | +0% | +2% |
+| DFlash2 | code | +7% | +18% | +14% | +4% | +18% |
+| DFlash2 | edit | +3% | +17% | +3% | +0% | -2% |
+
+One stream is unchanged code, so its column shows the run-to-run spread of
+the arms. Against plain decoding, the worst cell of the new default is prose
+at 8 streams (MTP -7%) and at 16 (DFlash2 -5%).
+
+On Jetson Thor (one run per cell) MTP on the same model gained +28% to +73%
+on code and edit at 2 and 4 streams with prose at -4% to +11%, and a dense
+Qwen3.8-27B with an MTP head gained +74% to +167% at 4 streams and +12% to
++75% at 8, one stream unchanged.
+
+Ornith-1.5-35B-A3B Q8_0 is the model where MTP unpaused under the arms lost
+(-6% on prose at 8 streams on GB10). On Thor, 2 runs, new against previous
+default at 4 and 8 streams: prose +4% and -4%, code +22% and +8%, edit +36%
+and +18%. EAGLE3 was not measured.
 
 Drop 0017 when upstream chooses the draft length from measured cost
 (ggml-org/llama.cpp#27210 adaptive MTP depth, #33352 adaptive n-gram and
@@ -3536,9 +3594,9 @@ batch and on some engines that cost is large.
    two things.
    - Experts in memory: it sets `spec_max_streams` to 1 (0002), so drafting
      pauses while more than one stream decodes. For the default drafter the
-     patch skips the hysteresis of 0002, which with a limit of 1 resumes only
-     once no stream decodes: the drafter has no state, so it drafts again at
-     the first step with one stream, also under a limit the model sets. A
+     patch skips the hysteresis of 0002: the drafter has no state, so it drafts
+     again at the first step with the count back at the limit, also under a
+     limit the model sets. A
      `spec_max_streams` of the model wins. An explicit 0 arrives as -1, which
      0002 reads as never pause too: `grpc-server.cpp` writes it, because 0 is
      also the value of a model that set nothing.

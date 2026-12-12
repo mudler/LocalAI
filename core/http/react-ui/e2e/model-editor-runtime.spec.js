@@ -487,15 +487,15 @@ test.describe('Runtime tuning: draft length', () => {
     await expect(page.getByTestId('rt-draft-length-not-loaded')).toHaveCount(0)
     // The longest draft is Automatic's to pick, not llama.cpp's default of 3.
     await expect(field(page, 'options-spec_n_max')).toHaveAttribute('placeholder', 'Default (6)')
-    // Automatic pauses MTP above the stream count the model reported, and says how to change it.
-    await expect(field(page, 'options-spec_max_streams')).toHaveAttribute('placeholder', 'Default (1)')
+    // Automatic pauses no drafter by default; the model reports the value, and the hint says how to set one.
+    await expect(field(page, 'options-spec_max_streams')).toHaveAttribute('placeholder', 'Default (0)')
     await expect(page.getByTestId('rt-drafting').getByRole('textbox', { name: 'Acceptance threshold' })).toHaveAttribute('placeholder', 'Default (0.75)')
-    await expect(page.getByTestId('rt-drafting')).toContainText('to let more requests draft, set a higher number')
+    await expect(page.getByTestId('rt-drafting')).toContainText('To pause drafting above a number of requests')
   })
 
   test('the stream pause shows the rule before the model loads, and the Fixed default on Fixed', async ({ page }) => {
     await open(page, MODEL, { configs: mtp() })
-    await expect(field(page, 'options-spec_max_streams')).toHaveAttribute('placeholder', 'Default (1 with MTP, 0 with other drafters)')
+    await expect(field(page, 'options-spec_max_streams')).toHaveAttribute('placeholder', 'Default (0)')
     await choice(page, 'fixed').click()
     // Adaptive and Fixed pause above 4 streams.
     await expect(field(page, 'options-spec_max_streams')).toHaveAttribute('placeholder', 'Default (4)')
