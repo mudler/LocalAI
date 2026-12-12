@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -210,7 +211,13 @@ func (s *sbx) Refresh(ctx context.Context) error {
 	s.in = nil
 	s.conns.closeAll()
 	discard()
+	// When the store can say what changed, only those paths of the lower are
+	// replaced, which costs what changed and not what the home holds.
+	if done, err := s.refreshByPaths(ctx, lower, upper, upperNew, upperOld); done {
+		return err
+	}
 	// Build the new lower and upper beside the live ones.
+	started := time.Now()
 	base, err := s.env.Store.Materialize(ctx, s.st.View, fresh)
 	if err == nil {
 		err = os.Mkdir(upperNew, 0o700)
@@ -219,6 +226,8 @@ func (s *sbx) Refresh(ctx context.Context) error {
 		discard()
 		return errors.Join(fmt.Errorf("gvisor: refresh: %w", err), s.revive(ctx))
 	}
+
+	log.Printf("gvisor: sandbox %s refreshed by reading the whole view: %d files in %s", s.id, countFiles(fresh), time.Since(started).Round(time.Millisecond))
 
 	// The point of no return: the old folders are renamed, not removed, until
 	// the new sandbox is ready.
@@ -249,6 +258,81 @@ func (s *sbx) Refresh(ctx context.Context) error {
 		return fmt.Errorf("gvisor: refresh: the new sandbox runs, but the old folders stay: %w", err)
 	}
 	return nil
+}
+
+// refreshByPaths is the refresh when the store can list what changed: it
+// replaces the changed paths of the lower in place, then swaps in a new, empty
+// upper layer (what the layer held was committed before). done says the
+// refresh is over, with err; a done of false means the caller reads the whole
+// view. The caller holds op, mu and the folder lock, and the instance is
+// stopped.
+//
+// The lower is changed in place, so a failure part way leaves it partly
+// updated. That is safe to start again: the base revision is not moved, so the
+// next refresh applies the same paths again, and the upper layer still shadows
+// any path whose content is older.
+func (s *sbx) refreshByPaths(ctx context.Context, lower, upper, upperNew, upperOld string) (done bool, err error) {
+	started := time.Now()
+	res, serr := sandbox.SyncLower(ctx, s.env.Store, s.st.View, s.st.Base, lower, filepath.Join(s.dir, "scratch"))
+	switch {
+	case serr == nil:
+	case ctx.Err() != nil:
+		return true, errors.Join(fmt.Errorf("gvisor: refresh: %w", serr), s.revive(ctx))
+	default:
+		if !errors.Is(serr, sandbox.ErrFullSync) {
+			log.Printf("gvisor: sandbox %s: reading the changed paths failed, reading the whole view: %v", s.id, serr)
+		}
+		return false, nil
+	}
+	if err := os.Mkdir(upperNew, 0o700); err != nil {
+		return true, errors.Join(fmt.Errorf("gvisor: refresh: %w", err), s.revive(ctx))
+	}
+	moves := [][2]string{{upper, upperOld}, {upperNew, upper}}
+	if renameErr, undoErr := s.renameAll(moves); renameErr != nil {
+		if undoErr != nil {
+			s.gone = true
+			return true, errors.Join(sandbox.ErrGone, fmt.Errorf("gvisor: refresh: %w", renameErr), undoErr)
+		}
+		_ = removeAll(upperNew)
+		return true, errors.Join(fmt.Errorf("gvisor: refresh: %w", renameErr), s.revive(ctx))
+	}
+	oldSt := s.st
+	s.st.Base, s.st.Own, s.st.Index = res.Rev, nil, sandbox.UpperIndex{}
+	fail := func(cause error) (bool, error) {
+		s.st = oldSt
+		saveErr := s.st.save(s.dir)
+		restoreErr := s.undoMoves(moves)
+		_ = removeAll(upperNew)
+		s.gone = true
+		return true, errors.Join(sandbox.ErrGone, cause, saveErr, restoreErr)
+	}
+	if err := s.st.save(s.dir); err != nil {
+		return fail(fmt.Errorf("gvisor: refresh: saving the state: %w", err))
+	}
+	bootCtx, cancelBoot := context.WithTimeout(context.WithoutCancel(ctx), bootBudget)
+	defer cancelBoot()
+	if err := s.boot(bootCtx); err != nil {
+		return fail(fmt.Errorf("gvisor: refresh: the new sandbox did not start: %w", err))
+	}
+	s.diskFull.Store(false)
+	log.Printf("gvisor: sandbox %s refreshed %d changed paths (%d files) in %s", s.id, res.Paths, res.Files, time.Since(started).Round(time.Millisecond))
+	if err := removeAll(upperOld); err != nil {
+		return true, fmt.Errorf("gvisor: refresh: the new sandbox runs, but the old folders stay: %w", err)
+	}
+	return true, nil
+}
+
+// countFiles counts the entries below dir that are not folders. It reads
+// folder entries only, so it is cheap next to the copy it follows.
+func countFiles(dir string) int {
+	n := 0
+	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			n++
+		}
+		return nil
+	})
+	return n
 }
 
 // revive starts the sandbox again from the folders on disk. A start that

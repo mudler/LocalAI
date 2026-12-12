@@ -6,8 +6,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
 )
@@ -46,10 +48,12 @@ func (b *Backend) Create(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbo
 			return fail(err)
 		}
 	}
+	started := time.Now()
 	base, err := spec.Store.Materialize(ctx, spec.View, filepath.Join(dir, "lower"))
 	if err != nil {
 		return fail(err)
 	}
+	log.Printf("gvisor: sandbox %s read the view: %d files in %s", id, countFiles(filepath.Join(dir, "lower")), time.Since(started).Round(time.Millisecond))
 	s.st = state{View: spec.View, Actor: spec.Actor, Base: base, Index: sandbox.UpperIndex{}, Image: img.Ref,
 		CPUs: spec.CPUs, Memory: spec.Memory, Disk: spec.Disk, Ports: portList(spec.Ports)}
 	if err := s.st.save(dir); err != nil {

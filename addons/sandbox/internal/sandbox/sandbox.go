@@ -35,6 +35,18 @@ const (
 	AgentPort     = coresandbox.AgentPort
 )
 
+// The sync of a tree by path is the one of the chats.
+type SyncResult = coresandbox.SyncResult
+
+var (
+	// ErrFullSync means the changes cannot be applied by path; read the whole
+	// view.
+	ErrFullSync = coresandbox.ErrFullSync
+	// SyncLower brings a materialized tree up to date from the change sets
+	// after its base revision.
+	SyncLower = coresandbox.SyncLower
+)
+
 // CheckPorts reports a port outside 1 to 65535, the reserved AgentPort or a
 // nil handler.
 func CheckPorts(ports map[int]PortHandler) error { return coresandbox.CheckPorts(ports) }
