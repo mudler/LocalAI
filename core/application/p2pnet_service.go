@@ -359,7 +359,9 @@ func (s p2pService) AddRelay(ctx context.Context, addr, label, claimCode string)
 		return p2papi.Relay{}, err
 	}
 	r, err := rm.Add(ctx, addr, label, claimCode)
-	if err == nil {
+	// The manager saves the list before it probes the relay, so a failed probe
+	// can follow a changed list: the host restarts for it all the same.
+	if err == nil || s.n.relaysPending() {
 		s.restartForRelays()
 	}
 	return r, err
@@ -370,11 +372,11 @@ func (s p2pService) RemoveRelay(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := rm.Remove(ctx, id); err != nil {
-		return err
+	err = rm.Remove(ctx, id)
+	if err == nil || s.n.relaysPending() {
+		s.restartForRelays()
 	}
-	s.restartForRelays()
-	return nil
+	return err
 }
 
 // restartForRelays restarts the host after the relay set changed: its static

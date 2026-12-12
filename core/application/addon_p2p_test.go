@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/managedcreds"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
+	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/credentials"
 	"github.com/mudler/xlog"
@@ -36,6 +37,39 @@ type statesRelays struct {
 func (s *statesRelays) List() []p2papi.Relay { return s.list }
 func (s *statesRelays) Resync()              { s.resynced.Add(1) }
 func (s *statesRelays) Close() error         { return nil }
+
+// storeRelays is a relay manager that keeps its list through saveP2PRelays, as
+// the real one does through its store, so that Add and Remove change the list
+// the way the relay API does.
+type storeRelays struct {
+	statesRelays
+	a *Application
+}
+
+func (s *storeRelays) Add(_ context.Context, addr, label, _ string) (p2papi.Relay, error) {
+	ai, err := p2pnet.ParsePeerAddr(addr)
+	if err != nil {
+		return p2papi.Relay{}, err
+	}
+	var next []config.P2PRelay
+	for _, r := range s.a.p2pRelays() {
+		if r.ID != ai.ID.String() {
+			next = append(next, r)
+		}
+	}
+	next = append(next, config.P2PRelay{ID: ai.ID.String(), Addr: addr, Label: label})
+	return p2papi.Relay{ID: ai.ID.String()}, s.a.saveP2PRelays(next)
+}
+
+func (s *storeRelays) Remove(_ context.Context, id string) error {
+	var next []config.P2PRelay
+	for _, r := range s.a.p2pRelays() {
+		if r.ID != id {
+			next = append(next, r)
+		}
+	}
+	return s.a.saveP2PRelays(next)
+}
 
 var _ = DescribeTable("the host of a relay address",
 	func(addr, want string) {
@@ -397,6 +431,85 @@ var _ = Describe("relay operations of an add-on", func() {
 			close(gate)
 			Eventually(func() bool { _, ok := source().RelayCredential(context.Background(), relayID); return ok }).Should(BeTrue())
 			Eventually(func() int32 { return rm.resynced.Load() }).Should(BeNumerically(">", before))
+		})
+
+		// share makes the application answer the relay API as in mode share,
+		// with a manager that keeps its list the way the real one does.
+		share := func() (p2pService, *storeRelays) {
+			rt, _ := a.p2p().runtime()
+			rm := &storeRelays{a: a}
+			rt.relays = rm
+			a.p2p().mu.Lock()
+			a.p2p().mode = config.P2PModeShare
+			a.p2p().mu.Unlock()
+			return p2pService{a.p2p()}, rm
+		}
+		granted := func() bool { _, ok := source().RelayCredential(context.Background(), relayID); return ok }
+		movedAt := "/dns4/relay2.example.test/tcp/4001/p2p/" + relayID
+
+		It("serves no token while a restart after the relay API added a relay is pending", func() {
+			svc, rm := share()
+			succeed("p2p.relays.set", setList)
+			Eventually(a.p2p().relaysPending).Should(BeFalse())
+			gate = make(chan struct{})
+			_, err := svc.AddRelay(context.Background(), movedAt, "", "")
+			Expect(err).NotTo(HaveOccurred())
+			Eventually(restarts.Load).Should(Equal(int32(2)))
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			Expect(granted()).To(BeFalse(), "the old manager must not get a token for the new host")
+			before := rm.resynced.Load()
+			close(gate)
+			Eventually(granted).Should(BeTrue())
+			Eventually(func() int32 { return rm.resynced.Load() }).Should(BeNumerically(">", before))
+		})
+
+		It("serves no token while a restart after the relay API removed a relay is pending", func() {
+			svc, _ := share()
+			succeed("p2p.relays.set", setList)
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			Eventually(granted).Should(BeTrue())
+			gate = make(chan struct{})
+			Expect(svc.RemoveRelay(context.Background(), otherID)).To(Succeed())
+			Eventually(restarts.Load).Should(Equal(int32(2)))
+			Expect(granted()).To(BeFalse())
+			close(gate)
+			Eventually(granted).Should(BeTrue())
+		})
+
+		It("gates a list saved by the peer identity path until a start has read it", func() {
+			Expect(a.saveP2PRelays([]config.P2PRelay{{ID: relayID, Addr: relayAt}})).To(Succeed())
+			Expect(a.p2p().relaysPending()).To(BeTrue())
+			// No restart follows that path by itself: the start that read the
+			// list marks it applied.
+			Expect(a.RestartP2PNet()).To(Succeed())
+			Expect(a.p2p().relaysPending()).To(BeFalse())
+		})
+
+		It("gates a list the settings API changed from the restart it asks for", func() {
+			a.applicationConfig.P2P.Relays = []config.P2PRelay{{ID: relayID, Addr: relayAt}}
+			gate = make(chan struct{})
+			Expect(a.p2p().relaysPending()).To(BeFalse())
+			// RestartP2PNet is what the settings code calls; it raises the gate
+			// before the restart and the start that read the list lowers it.
+			done := make(chan error, 1)
+			go func() { done <- a.RestartP2PNet() }()
+			Eventually(done).Should(Receive(BeNil()))
+			Expect(a.p2p().relaysPending()).To(BeFalse())
+		})
+
+		It("restores the gate after a list that could not be kept, and still gates the next change", func() {
+			succeed("p2p.relays.set", setList)
+			Eventually(a.p2p().relaysPending).Should(BeFalse())
+			a.applicationConfig.DynamicConfigsDir = filepath.Join(data, "missing")
+			status, _ := serve("p2p.relays.set", `{"relays":[{"addr":"`+relayAt+`"}]}`)
+			Expect(status).NotTo(Equal(http.StatusOK))
+			Expect(a.p2p().relaysPending()).To(BeFalse(), "nothing changed, nothing is pending")
+			a.applicationConfig.DynamicConfigsDir = filepath.Join(data, "configuration")
+			gate = make(chan struct{})
+			succeed("p2p.relays.set", `{"relays":[{"addr":"`+movedAt+`"}]}`)
+			Expect(a.p2p().relaysPending()).To(BeTrue())
+			close(gate)
+			Eventually(a.p2p().relaysPending).Should(BeFalse())
 		})
 
 		It("serves no token after a restart that failed, until a restart succeeds", func() {

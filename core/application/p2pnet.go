@@ -83,7 +83,10 @@ type p2pNet struct {
 	// host; relayApplied is the highest one that a restart finished for. The
 	// running relay manager dials the addresses it started with, so while
 	// relayApplied is behind, a token must go nowhere (see relaysPending).
-	relayGen, relayApplied atomic.Uint64
+	// Both are guarded by relayMu, the one lock every change of the list and
+	// every restart takes.
+	relayMu                sync.Mutex
+	relayGen, relayApplied uint64
 	// relaySetMu serialises the replacement of the relay list by add-ons.
 	relaySetMu sync.Mutex
 	// reloadInterval overrides p2pReloadInterval in tests.
@@ -220,7 +223,13 @@ func (a *Application) StartP2PNet() error { return a.p2p().restart() }
 
 // RestartP2PNet stops the P2P layer and starts it again with the current
 // settings. The settings endpoint calls it when a P2P setting changes.
-func (a *Application) RestartP2PNet() error { return a.p2p().restart() }
+func (a *Application) RestartP2PNet() error {
+	// The settings code changed the list before it asks for this: the window
+	// in which the old host runs on it starts here.
+	n := a.p2p()
+	n.raiseRelayGen()
+	return n.restart()
+}
 
 // StopP2PNet stops the P2P layer for good; the application calls it when it
 // shuts down.
@@ -276,13 +285,52 @@ func (a *Application) CheckP2PMode(requested string) error {
 // relaysPending reports that the relay list changed and no restart that
 // started after the change has finished. The relay manager of the running host
 // dials the old addresses, so no token may be given until it is false.
-func (n *p2pNet) relaysPending() bool { return n.relayApplied.Load() < n.relayGen.Load() }
+func (n *p2pNet) relaysPending() bool {
+	n.relayMu.Lock()
+	defer n.relayMu.Unlock()
+	return n.relayApplied < n.relayGen
+}
+
+// raiseRelayGen records a change of the list that a start has to read, and
+// returns its number.
+func (n *p2pNet) raiseRelayGen() uint64 {
+	n.relayMu.Lock()
+	defer n.relayMu.Unlock()
+	n.relayGen++
+	return n.relayGen
+}
+
+// restoreRelayGen undoes raiseRelayGen after a list that was not kept, unless
+// another change raised the counter since: that one is covered by its own
+// restart, and this one then rides on it.
+func (n *p2pNet) restoreRelayGen(mine uint64) {
+	n.relayMu.Lock()
+	defer n.relayMu.Unlock()
+	if n.relayGen == mine {
+		n.relayGen--
+	}
+}
+
+// relayGenNow is the generation a start that reads the list now covers.
+func (n *p2pNet) relayGenNow() uint64 {
+	n.relayMu.Lock()
+	defer n.relayMu.Unlock()
+	return n.relayGen
+}
+
+// markRelaysApplied records that a host started after generation gen was
+// raised, so it has read that list.
+func (n *p2pNet) markRelaysApplied(gen uint64) {
+	n.relayMu.Lock()
+	defer n.relayMu.Unlock()
+	n.relayApplied = max(n.relayApplied, gen)
+}
 
 // restartForRelays restarts the host after the relay set changed: its static
 // relays are fixed when it starts. It runs apart from the caller, so a request
 // is not cut by its own restart.
 func (n *p2pNet) restartForRelays() {
-	gen := n.relayGen.Load()
+	gen := n.relayGenNow()
 	restart := n.restart
 	if n.restartHook != nil {
 		restart = n.restartHook
@@ -294,12 +342,7 @@ func (n *p2pNet) restartForRelays() {
 			// stays true until a later restart succeeds.
 			return
 		}
-		for {
-			cur := n.relayApplied.Load()
-			if cur >= gen || n.relayApplied.CompareAndSwap(cur, gen) {
-				break
-			}
-		}
+		n.markRelaysApplied(gen)
 		// A token set while the host restarted was not seen by the new relay
 		// manager, which read none when it started: enrol again now.
 		if rt, _ := n.runtime(); rt != nil && rt.relays != nil {
@@ -454,6 +497,9 @@ func p2pHostConfig(mode config.P2PMode, s config.P2PSettings, idPath string, ove
 // still the same, and released on every other path.
 func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, error) {
 	defer func() { n.releaseIdentity(held) }()
+	// The generation of the relay list this start reads: before the copy of
+	// the settings, so a change after it is not taken as read.
+	relayGen := n.relayGenNow()
 	appCfg := n.app.ApplicationConfig()
 	s := appCfg.P2P
 	mode, _, err := config.ResolveP2PMode(s.Mode, n.app.AuthDB() != nil)
@@ -490,6 +536,7 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 		// Before the host configuration, which reads the relays.
 		if id.lock != nil {
 			n.adoptRelays(id.peer)
+			relayGen = n.relayGenNow()
 			s.Relays = slices.Clone(appCfg.P2P.Relays)
 		}
 	}
@@ -537,6 +584,8 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 			return nil, mode, err
 		}
 	}
+	// The host runs on the list it read.
+	n.markRelaysApplied(relayGen)
 	return rt, mode, nil
 }
 
@@ -1300,19 +1349,31 @@ func (a *Application) saveP2PRelays(relays []config.P2PRelay) error {
 	}
 	cfg := a.ApplicationConfig()
 	next := slices.Clone(relays)
+	changed := !config.P2PRelaysEqual(cfg.P2P.Relays, next)
+	// The running host dials the addresses it started with, so a change of the
+	// list gates the relay tokens until a start has read it (relaysPending).
+	// Every path that changes the list comes through here. Each is followed by
+	// a restart, or is a start itself (the peer identity path runs inside one).
+	n := a.p2p()
+	var mine uint64
+	if changed {
+		mine = n.raiseRelayGen()
+	}
 	// The file first: when it cannot be written, the list in memory stays the
 	// one the next start will read.
 	if cfg.DynamicConfigsDir != "" {
 		persisted, err := cfg.ReadPersistedSettings()
-		if err != nil {
-			return err
+		if err == nil {
+			persisted.P2PRelays = &next
+			err = cfg.WritePersistedSettings(persisted)
 		}
-		persisted.P2PRelays = &next
-		if err := cfg.WritePersistedSettings(persisted); err != nil {
+		if err != nil {
+			if changed {
+				n.restoreRelayGen(mine)
+			}
 			return err
 		}
 	}
-	changed := !config.P2PRelaysEqual(cfg.P2P.Relays, next)
 	cfg.P2P.Relays = slices.Clone(next)
 	// Only a change: an empty list that was always empty records nothing.
 	if changed {

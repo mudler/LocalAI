@@ -71,11 +71,9 @@ func (h addonP2PHost) SetRelays(_ context.Context, entries []hostops.P2PRelayEnt
 	if config.P2PRelaysEqual(h.a.p2pRelays(), relays) {
 		return nil
 	}
-	// Pending from before the list changes, so that no reader sees the new
-	// list with the old run.
-	n.relayGen.Add(1)
+	// saveP2PRelays gates the tokens before the list changes, so that no
+	// reader sees the new list with the old run.
 	if err := h.a.saveP2PRelays(relays); err != nil {
-		n.relayGen.Add(^uint64(0))
 		return err
 	}
 	h.dropStaleTokens()
