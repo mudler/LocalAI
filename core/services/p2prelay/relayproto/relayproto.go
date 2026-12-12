@@ -1,10 +1,13 @@
-// Package relayproto holds the wire types and the framing of the two LocalAI
+// Package relayproto holds the wire types and the framing of the three LocalAI
 // relay protocols:
 //
 //   - AdminID (/localai/relay-admin/1): a LocalAI server, authenticated by its
 //     peer ID, manages its own set of members on a gated relay.
 //   - PassID (/localai/relay-pass/1): a peer that holds a relay pass from an
 //     invite asks the relay to admit it as a pending member.
+//   - EnrolID (/localai/relay-enrol/1): a LocalAI server presents an
+//     enrolment token to a relay in token mode and becomes an admin until the
+//     token expires. Only a relay in token mode serves it.
 //
 // Each stream carries one request and one response. A message is an unsigned
 // varint length followed by that many bytes of JSON, at most MaxMessageSize.

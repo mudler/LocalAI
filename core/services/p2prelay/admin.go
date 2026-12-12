@@ -42,6 +42,10 @@ func (r *Relay) handleAdmin(s network.Stream) {
 	r.disconnect(drop, "removed by admin")
 }
 
+// adminOp runs one admin request of p and returns the answer and the peers to
+// disconnect. The answer carries no version: the caller must set V to the
+// version of the request before it replies, or a peer that requires exactly
+// that version rejects the answer.
 func (r *Relay) adminOp(p peer.ID, from ma.Multiaddr, req relayproto.Request) (relayproto.Response, []peer.ID) {
 	now := r.gate.now()
 	if req.Op == relayproto.OpClaim {
