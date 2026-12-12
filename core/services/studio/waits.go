@@ -127,7 +127,7 @@ func pollableName(name string) bool {
 
 // loopControlNames are the tools a wait never polls.
 var loopControlNames = map[string]bool{waitForName: true, startLoopName: true, scheduleNextName: true, loopDoneName: true,
-	spawnAgentName: true, waitAgentsName: true}
+	spawnAgentName: true, waitAgentsName: true, handoverJobsName: true}
 
 // pollTool finds the tool of the chat that a wait polls. It is the same
 // lookup at the start of a wait and at each check, so a tool that the chat

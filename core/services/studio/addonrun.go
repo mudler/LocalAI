@@ -167,7 +167,7 @@ var (
 // person allows: they start more work that nobody watches (sub-agents,
 // loops) or reach tools by another name (the tool search).
 var addonRunNever = map[string]bool{
-	spawnAgentName: true, waitAgentsName: true,
+	spawnAgentName: true, waitAgentsName: true, handoverJobsName: true,
 	startLoopName: true, scheduleNextName: true, loopDoneName: true, waitForName: true,
 	toolSearchName: true, toolDescribeName: true, toolCallName: true,
 }

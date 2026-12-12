@@ -246,6 +246,12 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 		saved := hasTool(tools, listAgentsName)
 		may := saved && s.mayHandOver(ctx, rec)
 		tools = append(tools, s.spawnTool(x, may, saved && !may && rec.Origin == session.OriginConnector))
+		// The jobs that were handed over from a messaging chat are listed,
+		// answered and stopped with one more tool, offered only to the owner's
+		// own turn of a conversation that has some.
+		if t, ok := s.handoverJobsTool(ctx, x, rec); ok && !hasTool(tools, handoverJobsName) {
+			tools = append(tools, t)
+		}
 		// In a connector chat the wait needs the loops.wait capability of the
 		// sender, as wait_for does.
 		if s.loopAllowed(ctx, rec, contract.CapLoopsWait) {

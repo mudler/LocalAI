@@ -246,6 +246,30 @@ adds nothing, and an answer to a question that is closed is refused. You answer 
 ([Answering a question of a worker]({{% relref "/features/chat-apps/actions#answering-a-question-of-a-worker" %}})). Only the
 worker of a handover has `ask_person`; a plain chat and the bot do not.
 
+**The bot's `handover_jobs` tool.** The bot of a messaging chat can list, answer
+and stop the handovers of its conversation with one tool, `handover_jobs`, with
+`action` set to `list`, `answer` or `stop`. The chat has the tool only for a turn
+of yours in a direct chat (the same rule as for starting a saved agent), and only
+while the conversation has a handover that is not over or ended in the last 24
+hours. A sub-agent, a worker and an incognito chat never have it. The server
+checks the rule again at each call and fails closed, and it touches only the
+handovers of the same chat, thread and connection: a new chat on the same
+conversation after `/new` still sees them, another thread or connection does not.
+
+- `list` gives the code, the state and the agent name of each handover, and the
+  open questions with their codes. The text of a question is the worker's, so it
+  is flattened to one line, cut to 300 characters, broken where it would pass for
+  a notice or an answer of the server, and put between `<<<` and `>>>` as data.
+- `answer` takes `code` (the code of a question, or of a handover for its oldest
+  open question) and `text`, cut to 2000 characters. It writes the answer and
+  records your account as the one that answered; the worker gets it as for an
+  answer you write in the chat. The bot should pass on only what you said. A code
+  of an approval is refused with "Only the person can approve, with the buttons or
+  by writing approve CODE or deny CODE."; the approval stays open.
+- `stop` takes the code of a handover or of one of its questions and ends it.
+  The server writes the usual "was stopped" message; the tool sends none. On a
+  handover that is over it says so and changes nothing.
+
 State mode: single-runner (advisory lock); tools on any process only write the
 job. The frontend that leads runs the passes over the jobs and starts the
 worker's turn on a chat worker when there is one. Only one thing lives in the
