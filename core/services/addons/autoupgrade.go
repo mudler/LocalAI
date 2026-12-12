@@ -183,7 +183,11 @@ func (m *Manager) autoUpgradeOne(ctx context.Context, checker *updates.Checker, 
 		if r.HeldForApproval {
 			delta := append(slices.Clone(refusal.Summary.MissingRequired), refusal.Summary.MissingOptional...)
 			if len(refusal.CredentialHosts) > 0 {
-				delta = append(delta, contract.CredentialSetOp)
+				op := refusal.CredentialOp
+				if op == "" {
+					op = contract.CredentialSetOp
+				}
+				delta = append(delta, op)
 			}
 			// A deny rule can leave nothing to grant; the hold still names
 			// what the package asks for.

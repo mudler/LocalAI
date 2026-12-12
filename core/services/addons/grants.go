@@ -56,8 +56,9 @@ type GrantStage struct {
 	// Ops are exact operation names, all declared by the verified manifest and
 	// registered by the host, none denied, none already held.
 	Ops []string
-	// CredentialHosts are the registry hosts a person approved with this
-	// operation. The store keeps them with Key, for credentials.set.
+	// CredentialHosts are the hosts a person approved with this operation.
+	// The store keeps them with Key, for credentials.set and
+	// p2p.relays.credential.set.
 	CredentialHosts []string
 	// ExpectedRevision is the revision of the grants the administrator saw. A
 	// store that finds another revision returns ErrGrantsConflict. Zero means
@@ -539,11 +540,12 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 	// is held like one that asks for a new operation.
 	if hosts := r.Manifest.Capabilities.CredentialHosts; cmd.Approval == nil && st.Installed && store != nil && !m.grantsLocked.Load() && len(hosts) > 0 {
 		auth := hostops.ForPackage(m.hostAuthority(), r.HostPackage())
-		if held := slices.ContainsFunc(contract.CredentialSetOps, func(op string) bool { ok, _ := auth.Allows(r.Manifest.ID, op); return ok }); held {
+		heldIdx := slices.IndexFunc(contract.CredentialSetOps, func(op string) bool { ok, _ := auth.Allows(r.Manifest.ID, op); return ok })
+		if heldIdx >= 0 {
 			if scope := hostops.CredentialScopeOf(auth, r.Manifest.ID); !scope.Deployment {
 				missing := slices.DeleteFunc(slices.Clone(hosts), func(h string) bool { return slices.Contains(scope.Hosts, h) })
 				if len(missing) > 0 {
-					return nil, "", &HostRequirementsRefusal{Summary: s, CredentialHosts: missing}
+					return nil, "", &HostRequirementsRefusal{Summary: s, CredentialHosts: missing, CredentialOp: contract.CredentialSetOps[heldIdx]}
 				}
 			}
 		}

@@ -19,6 +19,7 @@ type fakeRelayHost struct {
 	status    P2PStatusInfo
 	statusErr error
 	changed   int
+	count     int
 }
 
 func (f *fakeRelayHost) SetRelays(_ context.Context, r []P2PRelayEntry) error {
@@ -27,6 +28,7 @@ func (f *fakeRelayHost) SetRelays(_ context.Context, r []P2PRelayEntry) error {
 	}
 	return f.setErr
 }
+func (f *fakeRelayHost) RelayCount() int                    { return f.count }
 func (f *fakeRelayHost) RelayHost(id string) (string, bool) { h, ok := f.hosts[id]; return h, ok }
 func (f *fakeRelayHost) P2PStatus(context.Context) (P2PStatusInfo, error) {
 	return f.status, f.statusErr
@@ -68,7 +70,7 @@ var _ = Describe("Relay operations", func() {
 		auth    scopedLive
 	)
 	BeforeEach(func() {
-		host = &fakeRelayHost{hosts: map[string]string{relayID: "relay.example.test"}}
+		host = &fakeRelayHost{hosts: map[string]string{relayID: "relay.example.test"}, count: 3}
 		tokens, audited, auditor = &fakeRelayTokens{}, nil, nil
 		f = newFixture(func(string, string) bool { return false })
 		Expect(RegisterP2P(f.b, host, tokens, func(op, addonID, target, _, outcome string) error {
@@ -133,8 +135,8 @@ var _ = Describe("Relay operations", func() {
 				{Addr: "/ip4/127.0.0.1/tcp/4002/p2p/12D3KooWQ6jWKvb3LfQwPzbNxQmPqYGSmrW3Fq2PTSaAVoiBAJGm"},
 			}))
 			Expect(audited).To(Equal([]string{
-				"p2p.relays.set " + addon + " [2 relays] requested",
-				"p2p.relays.set " + addon + " [2 relays] done",
+				"p2p.relays.set " + addon + " [replace 3 relays with 2] requested",
+				"p2p.relays.set " + addon + " [replace 3 relays with 2] done",
 			}))
 		})
 		It("accepts an empty list, which gives the default back", func() {

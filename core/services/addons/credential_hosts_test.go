@@ -19,11 +19,17 @@ import (
 type credentialAuthority struct {
 	scopedAuthority
 	scope hostops.CredentialScope
+	// op is the credential operation held; empty means credentials.set.
+	op string
 }
 
 func (a credentialAuthority) ForPackage(hostops.Package) hostops.Authority { return a }
 func (a credentialAuthority) Allows(_, op string) (bool, hostops.Reason) {
-	if op == contract.CredentialSetOp {
+	held := a.op
+	if held == "" {
+		held = contract.CredentialSetOp
+	}
+	if op == held {
 		return true, hostops.ReasonNone
 	}
 	return false, hostops.ReasonNotGranted
@@ -55,11 +61,15 @@ var _ = Describe("registry hosts of a release", func() {
 		r.Manifest.Capabilities.CredentialHosts = hosts
 		return r
 	}
-	manager := func(scope hostops.CredentialScope) *Manager {
+	manager := func(scope hostops.CredentialScope, held ...string) *Manager {
+		var op string
+		if len(held) > 0 {
+			op = held[0]
+		}
 		m := newUpdateRig(false).m
 		Expect(newGrantSim(m)).NotTo(BeNil())
 		m.authority.Store(nil)
-		m.SetAuthority(credentialAuthority{scope: scope})
+		m.SetAuthority(credentialAuthority{scope: scope, op: op})
 		m.journal.Addons[id] = Status{Installed: true, Generation: 1, Generations: []Generation{{Number: 1, Receipt: release(covered)}}}
 		return m
 	}
@@ -73,6 +83,20 @@ var _ = Describe("registry hosts of a release", func() {
 		Expect(refusal.CredentialHosts).To(Equal([]string{added}))
 		_, _, err = m.approvedGrant(ctx, upgrade, release(covered))
 		Expect(err).NotTo(HaveOccurred())
+	})
+
+	It("names the relay credential operation for an add-on that holds only that one", func() {
+		m := manager(hostops.CredentialScope{Key: "k", Hosts: []string{covered}}, contract.OpP2PRelayCredentialSet)
+		_, _, err := m.approvedGrant(ctx, upgrade, release(covered, added))
+		var refusal *HostRequirementsRefusal
+		Expect(errors.As(err, &refusal)).To(BeTrue(), "got %v", err)
+		Expect(refusal.CredentialHosts).To(Equal([]string{added}))
+		Expect(refusal.CredentialOp).To(Equal(contract.OpP2PRelayCredentialSet))
+		// A review of the very package approves its hosts for that operation too.
+		r := release(covered, added)
+		cmd := LifecycleCommand{Action: "install", AddonID: id, Approval: &HostApproval{Digest: r.Digest}}
+		Expect(m.approvedCredentialHosts(cmd, r, nil)).To(Equal([]string{covered, added}))
+		Expect(m.approvedCredentialHosts(cmd, r, []string{contract.OpP2PRelayCredentialSet})).To(Equal([]string{covered, added}))
 	})
 
 	It("leaves the hosts of a deployment entry to the deployment", func() {

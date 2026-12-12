@@ -1423,8 +1423,12 @@ token. The status says whether this add-on holds a token for a relay and when it
 changed, never the token. The field is `enrolmentToken` because the host refuses
 the name `token` in the arguments of any call.
 
-**The relay list.** `p2p.relays.set` replaces the whole list of relays of this
-server, the one that the P2P page shows. Each `addr` is a multiaddr that ends in
+**The relay list.** An add-on that holds `p2p.relays.set` replaces the relay list
+of the instance: the whole list that the P2P page shows, also the relays an
+administrator added by hand. LocalAI keeps no list per add-on. The host audit
+records the number of relays replaced and the new number, and no address.
+Tokens of relays that left the list, or that now have another host, are removed
+with the call. Each `addr` is a multiaddr that ends in
 `/p2p/<relay peer ID>`, and each relay is known by that peer ID, so a peer ID
 may appear once. An empty list gives back the default relay. A list set this
 way is explicit configuration: the default relay is not used next to it. The
@@ -1438,7 +1442,10 @@ list whose host the deployment named for this add-on. The rule is the one of
 policy file grants the operation, or those that an administrator approved in
 the install or upgrade review (see [Registry credentials](#registry-credentials)).
 The host of a relay is the DNS name or the IP address of its address, without
-a port. Any other relay is refused with `not allowed`, and a relay that is not in
+a port: name it that way in `credentialHosts`. An address with a second host
+component, a `p2p-circuit` part or a `/dnsaddr/` name has no host, and takes no
+token. The token is sent only while the relay's address still has the host it
+was set for. Any other relay is refused with `not allowed`, and a relay that is not in
 the list with `not_found`. The token is kept in the managed credential file, apart
 from the registry credentials, and only the relay manager reads it. It is sent
 to that relay and to no other. `p2p.relays.credential.delete` removes it, also for

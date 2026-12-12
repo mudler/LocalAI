@@ -544,7 +544,7 @@ func (g *addonHostGrants) stage(ctx context.Context, s addons.GrantStage, defaul
 			return nil
 		}
 		if len(added) == 0 {
-			added = []string{contract.CredentialSetOp}
+			added = []string{credentialOpOf(entry.Ops)}
 		}
 		patch.Addons = map[string]*hostgrants.AddonGrants{s.AddonID: &entry}
 		ev := hostgrants.AuditGrant
@@ -621,7 +621,7 @@ func (g *addonHostGrants) Abort(ctx context.Context, operationID string) error {
 				e.CredentialOperationID, e.CredentialPrevious = "", nil
 			}
 			if len(dropped) == 0 {
-				dropped = []string{contract.CredentialSetOp}
+				dropped = []string{credentialOpOf(e.Ops)}
 			}
 			if len(kept) == 0 {
 				patch.Addons[id] = nil
@@ -872,4 +872,16 @@ func (a *Application) wireHostGrantsOwner(g *gateway.Gateway) error {
 	// The same service takes the zip files of an install from a file.
 	g.HostGrantsOwner = owner.WithFiles(a.addonManager)
 	return nil
+}
+
+// credentialOpOf names the credential operation among ops, for the audit
+// label of a change of approved hosts. An add-on that holds only the relay
+// credential operation must not be recorded under credentials.set.
+func credentialOpOf(ops []hostgrants.OpGrant) string {
+	for _, o := range ops {
+		if contract.IsCredentialSetOp(o.Name) {
+			return o.Name
+		}
+	}
+	return contract.CredentialSetOp
 }

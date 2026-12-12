@@ -36,6 +36,33 @@ func (s *statesRelays) List() []p2papi.Relay { return s.list }
 func (s *statesRelays) Resync()              { s.resynced.Add(1) }
 func (s *statesRelays) Close() error         { return nil }
 
+var _ = DescribeTable("the host of a relay address",
+	func(addr, want string) {
+		got, ok := relayAddrHost(addr)
+		if want == "" {
+			Expect(ok).To(BeFalse(), "got %q", got)
+			return
+		}
+		Expect(ok).To(BeTrue())
+		Expect(got).To(Equal(want))
+	},
+	Entry("a dns4 name", "/dns4/relay.example.test/tcp/4001", "relay.example.test"),
+	Entry("a dns name", "/dns/relay.example.test/tcp/4001/p2p/12D3KooWAxp4cWo1adPxAptWJtXWHY4XvGfHA6VUwRirfwFdzWSp", "relay.example.test"),
+	Entry("an ip4 address", "/ip4/127.0.0.1/udp/4001/quic-v1", "127.0.0.1"),
+	Entry("an ip6 address", "/ip6/::1/tcp/4001", "[::1]"),
+	Entry("upper case is the same host", "/dns4/Relay.Example.Test/tcp/4001", "relay.example.test"),
+	Entry("punycode in ASCII form", "/dns4/xn--bcher-kva.example.test/tcp/4001", "xn--bcher-kva.example.test"),
+	Entry("a dns name before an ip", "/dns4/a.example.test/ip4/1.2.3.4/tcp/4001", ""),
+	Entry("an ip before a dns name", "/ip4/1.2.3.4/dns4/a.example.test/tcp/4001", ""),
+	Entry("two names", "/dns4/a.example.test/dns6/b.example.test/tcp/4001", ""),
+	Entry("a circuit address", "/ip4/1.2.3.4/tcp/4001/p2p/12D3KooWAxp4cWo1adPxAptWJtXWHY4XvGfHA6VUwRirfwFdzWSp/p2p-circuit", ""),
+	Entry("a circuit address with no host before it", "/p2p-circuit/dns4/a.example.test/tcp/4001", ""),
+	Entry("a trailing dot", "/dns4/relay.example.test./tcp/4001", ""),
+	Entry("dnsaddr", "/dnsaddr/relay.example.test", ""),
+	Entry("no host at all", "/tcp/4001", ""),
+	Entry("not an address", "relay.example.test", ""),
+)
+
 var _ = Describe("relay operations of an add-on", func() {
 	const (
 		id      = "fixture-distro"
@@ -276,6 +303,79 @@ var _ = Describe("relay operations of an add-on", func() {
 			Expect(got.Result.Relays[1].State).To(Equal("no_tokens"))
 			Expect(got.Result.Relays[1].Credential.Present).To(BeFalse())
 			Expect(strings.Count(body, token)).To(BeZero())
+		})
+
+		It("drops a token and sends nothing when the relay moves to another host", func() {
+			succeed("p2p.relays.set", setList)
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			moved := `{"relays":[{"addr":"/dns4/other.example.test/tcp/4001/p2p/` + relayID + `"}]}`
+			succeed("p2p.relays.set", moved)
+			_, ok := source().RelayCredential(context.Background(), relayID)
+			Expect(ok).To(BeFalse())
+			Expect(a.addonCredentials.RelayStatusFor(id, "signer:a")).To(BeEmpty(), "the rule is gone, not only unused")
+			// Back at the granted host, the old token does not come back.
+			succeed("p2p.relays.set", setList)
+			_, ok = source().RelayCredential(context.Background(), relayID)
+			Expect(ok).To(BeFalse())
+		})
+
+		It("sends nothing for a relay at another host even before the rules are reconciled", func() {
+			succeed("p2p.relays.set", setList)
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			// The list changes behind the operation (the relay API, the settings file).
+			a.applicationConfig.P2P.Relays = []config.P2PRelay{{ID: relayID, Addr: "/dns4/other.example.test/tcp/4001/p2p/" + relayID}}
+			_, ok := source().RelayCredential(context.Background(), relayID)
+			Expect(ok).To(BeFalse())
+		})
+
+		It("removes the token of a relay that left the list", func() {
+			succeed("p2p.relays.set", setList)
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			succeed("p2p.relays.set", `{"relays":[{"addr":"`+otherAt+`"}]}`)
+			Expect(a.addonCredentials.RelayStatusFor(id, "signer:a")).To(BeEmpty())
+			_, ok := source().RelayCredential(context.Background(), relayID)
+			Expect(ok).To(BeFalse())
+		})
+
+		It("keeps the token of a relay whose host did not change", func() {
+			succeed("p2p.relays.set", setList)
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			succeed("p2p.relays.set", `{"relays":[{"addr":"`+relayAt+`","label":"renamed"}]}`)
+			_, ok := source().RelayCredential(context.Background(), relayID)
+			Expect(ok).To(BeTrue())
+		})
+
+		It("changes nothing when the list cannot be kept, and does not restart", func() {
+			succeed("p2p.relays.set", setList)
+			Eventually(restarts.Load).Should(Equal(int32(1)))
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			before := a.p2pRelays()
+			a.applicationConfig.DynamicConfigsDir = filepath.Join(data, "missing")
+			status, _ := serve("p2p.relays.set", `{"relays":[{"addr":"`+relayAt+`"}]}`)
+			Expect(status).NotTo(Equal(http.StatusOK))
+			Expect(a.p2pRelays()).To(Equal(before), "memory keeps the list the disk has")
+			Consistently(restarts.Load, "300ms").Should(Equal(int32(1)))
+			_, ok := source().RelayCredential(context.Background(), relayID)
+			Expect(ok).To(BeTrue(), "the token stays too")
+			Expect(auditLog()).To(ContainSubstring("failed"))
+		})
+
+		It("records how many relays a call replaces, and no address", func() {
+			succeed("p2p.relays.set", setList)
+			succeed("p2p.relays.set", `{"relays":[{"addr":"`+relayAt+`"}]}`)
+			log := auditLog()
+			Expect(log).To(ContainSubstring("replace 0 relays with 2"))
+			Expect(log).To(ContainSubstring("replace 2 relays with 1"))
+			Expect(log).NotTo(ContainSubstring("example.test"))
+		})
+
+		It("has the relay manager enrol again after the restart for a new list", func() {
+			rt, _ := a.p2p().runtime()
+			rm := &statesRelays{}
+			rt.relays = rm
+			succeed("p2p.relays.set", setList)
+			// A token set while the host restarts is read by the new run.
+			Eventually(func() int32 { return rm.resynced.Load() }).Should(BeNumerically(">=", 1))
 		})
 
 		It("answers unavailable for the status while P2P does not run", func() {

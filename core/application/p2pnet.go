@@ -277,6 +277,12 @@ func (n *p2pNet) restartForRelays() {
 	go func() {
 		if err := restart(); err != nil {
 			xlog.Error("P2P: could not restart the host after the relays changed", "error", err)
+			return
+		}
+		// A token set while the host restarted was not seen by the new relay
+		// manager, which read none when it started: enrol again now.
+		if rt, _ := n.runtime(); rt != nil && rt.relays != nil {
+			rt.relays.Resync()
 		}
 	}()
 }
@@ -1272,19 +1278,24 @@ func (a *Application) saveP2PRelays(relays []config.P2PRelay) error {
 		return err
 	}
 	cfg := a.ApplicationConfig()
-	changed := !config.P2PRelaysEqual(cfg.P2P.Relays, relays)
-	cfg.P2P.Relays = slices.Clone(relays)
+	next := slices.Clone(relays)
+	// The file first: when it cannot be written, the list in memory stays the
+	// one the next start will read.
+	if cfg.DynamicConfigsDir != "" {
+		persisted, err := cfg.ReadPersistedSettings()
+		if err != nil {
+			return err
+		}
+		persisted.P2PRelays = &next
+		if err := cfg.WritePersistedSettings(persisted); err != nil {
+			return err
+		}
+	}
+	changed := !config.P2PRelaysEqual(cfg.P2P.Relays, next)
+	cfg.P2P.Relays = slices.Clone(next)
 	// Only a change: an empty list that was always empty records nothing.
 	if changed {
-		a.recordRelays(relays)
+		a.recordRelays(next)
 	}
-	if cfg.DynamicConfigsDir == "" {
-		return nil
-	}
-	persisted, err := cfg.ReadPersistedSettings()
-	if err != nil {
-		return err
-	}
-	persisted.P2PRelays = &cfg.P2P.Relays
-	return cfg.WritePersistedSettings(persisted)
+	return nil
 }

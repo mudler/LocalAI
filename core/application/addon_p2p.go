@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/addons/hostgrants"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/xlog"
 	ma "github.com/multiformats/go-multiaddr"
 )
 
@@ -25,7 +27,13 @@ func (s p2pCredentialSource) RelayCredential(_ context.Context, relayID string) 
 	if s.a == nil || s.a.addonCredentials == nil {
 		return "", false
 	}
-	return s.a.addonCredentials.RelayToken(relayID)
+	// The host is the one of the relay's address now. A token set for a relay
+	// at one host is not sent to the same peer ID listed at another.
+	host, ok := addonP2PHost{s.a}.RelayHost(relayID)
+	if !ok {
+		return "", false
+	}
+	return s.a.addonCredentials.RelayToken(relayID, host)
 }
 
 // addonP2PHost is what the relay operations of an add-on do on this server.
@@ -57,9 +65,34 @@ func (h addonP2PHost) SetRelays(_ context.Context, entries []hostops.P2PRelayEnt
 	if err := h.a.saveP2PRelays(relays); err != nil {
 		return err
 	}
+	h.dropStaleTokens()
 	h.a.p2p().restartForRelays()
 	return nil
 }
+
+// dropStaleTokens removes the relay tokens whose relay left the list or now
+// has another host. A failure is logged only: RelayCredential checks the host
+// each time, so a token that stays is not used.
+func (h addonP2PHost) dropStaleTokens() {
+	if h.a.addonCredentials == nil {
+		return
+	}
+	hosts := map[string]string{}
+	for _, r := range h.a.p2pRelays() {
+		if host, ok := relayAddrHost(r.Addr); ok {
+			hosts[r.ID] = host
+		}
+	}
+	n, err := h.a.addonCredentials.DropRelaysWhere(func(relayID, host string) bool { return hosts[relayID] == host })
+	if err != nil {
+		xlog.Warn("Could not remove the relay tokens of relays that changed", "error", err)
+	} else if n > 0 {
+		xlog.Info("Removed the relay tokens of relays that left the list or changed host", "count", n)
+	}
+}
+
+// RelayCount is the number of relays of the list now.
+func (h addonP2PHost) RelayCount() int { return len(h.a.p2pRelays()) }
 
 // RelayHost is the host name in the address of a relay of the list: a name,
 // or an address in the spelling of a credential host.
@@ -74,20 +107,27 @@ func (h addonP2PHost) RelayHost(relayID string) (string, bool) {
 	return "", false
 }
 
+// relayAddrHost is the host of the first component of a relay address. An
+// address with a second host component, a circuit, or a dnsaddr (resolved
+// later to hosts nobody named) has no host here: the dial host must be the one
+// that a deployment granted.
 func relayAddrHost(addr string) (string, bool) {
 	m, err := ma.NewMultiaddr(addr)
-	if err != nil {
+	if err != nil || len(m) == 0 {
 		return "", false
 	}
-	for _, code := range []int{ma.P_DNS, ma.P_DNS4, ma.P_DNS6, ma.P_IP4, ma.P_IP6} {
-		v, err := m.ValueForProtocol(code)
-		if err != nil {
-			continue
+	hostCodes := []int{ma.P_DNS, ma.P_DNS4, ma.P_DNS6, ma.P_DNSADDR, ma.P_IP4, ma.P_IP6, ma.P_IP6ZONE}
+	for _, c := range m[1:] {
+		if c.Protocol().Code == ma.P_CIRCUIT || slices.Contains(hostCodes, c.Protocol().Code) {
+			return "", false
 		}
-		if code == ma.P_IP6 {
-			v = "[" + v + "]"
-		}
-		return contract.NormalizeCredentialHost(v)
+	}
+	first := m[0]
+	switch first.Protocol().Code {
+	case ma.P_DNS, ma.P_DNS4, ma.P_DNS6, ma.P_IP4:
+		return contract.NormalizeCredentialHost(first.Value())
+	case ma.P_IP6:
+		return contract.NormalizeCredentialHost("[" + first.Value() + "]")
 	}
 	return "", false
 }

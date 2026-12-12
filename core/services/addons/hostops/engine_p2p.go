@@ -48,6 +48,10 @@ type P2PStatusInfo struct {
 
 // P2PRelays is what the host does for the relay operations.
 type P2PRelays interface {
+	// RelayCount is the number of relays in the list now. The audit records it
+	// with the new count: a call replaces the whole list of the server, also
+	// the relays an administrator added.
+	RelayCount() int
 	// SetRelays replaces the list of relays and applies it. It answers a
 	// Refuse when the operator fixed the list when the server started.
 	SetRelays(ctx context.Context, relays []P2PRelayEntry) error
@@ -116,7 +120,7 @@ func (o p2pOps) setRelays(ctx context.Context, call Call) (json.RawMessage, erro
 	if call.Uncommitted {
 		return nil, errNotCommitted
 	}
-	target := strconv.Itoa(len(entries)) + " relays"
+	target := "replace " + strconv.Itoa(o.host.RelayCount()) + " relays with " + strconv.Itoa(len(entries))
 	if err := change(o.audit, OpP2PRelaysSet, call, target, func() error { return o.host.SetRelays(ctx, entries) }); err != nil {
 		return nil, err
 	}

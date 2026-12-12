@@ -87,15 +87,17 @@ func (m *Manager) RelayStatusFor(addonID, key string) []RelayStatus {
 }
 
 // RelayToken returns the token held for a relay, when the add-on that set it
-// may still name the relay's host. The caller must not store or log it.
-func (m *Manager) RelayToken(relayID string) (string, bool) {
+// may still name the host. host is the host of the relay's address as it is
+// now: a token is given only for the host it was set for, so a relay that
+// moved to another host is sent nothing. The caller must not store or log it.
+func (m *Manager) RelayToken(relayID, host string) (string, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.broken {
 		return "", false
 	}
 	for _, r := range m.rules {
-		if r.Kind != KindRelay || r.Username != relayID {
+		if r.Kind != KindRelay || r.Username != relayID || r.Host != host {
 			continue
 		}
 		if m.allowed != nil && !slices.Contains(m.allowed(r.AddonID, r.Key), r.Host) {
@@ -104,4 +106,27 @@ func (m *Manager) RelayToken(relayID string) (string, bool) {
 		return r.Password, true
 	}
 	return "", false
+}
+
+// DropRelaysWhere removes the relay tokens for which keep answers false, and
+// returns how many it removed. The host calls it when the relay list changed,
+// with the list as it is now.
+func (m *Manager) DropRelaysWhere(keep func(relayID, host string) bool) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.broken {
+		return 0, ErrUnavailable
+	}
+	next := slices.DeleteFunc(slices.Clone(m.rules), func(r rule) bool {
+		return r.Kind == KindRelay && !keep(r.Username, r.Host)
+	})
+	n := len(m.rules) - len(next)
+	if n == 0 {
+		return 0, nil
+	}
+	if err := m.write(next); err != nil {
+		return 0, err
+	}
+	m.rules = next
+	return n, nil
 }

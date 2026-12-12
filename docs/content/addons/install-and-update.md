@@ -580,8 +580,8 @@ before signed files and privileged operations does not know. That LocalAI
 refuses a file with an unknown field as a whole:
 
 - `host-grants.json` gets them when an administrator approves a privileged
-  operation (such as `credentials.set`, `branding.set` or `setup.complete`) or
-  the registry hosts of `credentials.set`. The older LocalAI starts, logs that
+  operation (such as `credentials.set`, `p2p.relays.credential.set`, `branding.set` or
+  `setup.complete`) or the hosts of `credentials.set` or `p2p.relays.credential.set`. The older LocalAI starts, logs that
   the host grants store is unreadable, and no add-on can call any host
   operation.
 - `sources.json` gets them when an install from a signed file adds its library.
@@ -783,7 +783,7 @@ with an add-on already there. Name the file with `--addon-preinstall` or
 | `id`, `bundle` | The add-on and the absolute path of its signed bundle. At most 32 add-ons, each listed once. |
 | `library` | The library the bundle belongs to. `id`, `url` (`oci://` or `https://`), `issuer` and either an exact `identity` or an anchored `identityRegex` are required. A pattern requires `sourceRepository` (an exact HTTPS caller repository); an exact identity can also pin the caller. `channel` must be the channel the bundle was exported from, or empty when it has none. The bundle's signature must satisfy this deployment signer policy, whatever the bundle states. |
 | `required` | Optional. `true` stops anyone from turning off, removing or purging the add-on. See [Required add-ons](#required-add-ons). |
-| `credentialHosts` | Optional. The registry hosts for which the add-on may set a credential with `credentials.set`, when the policy file grants that operation. They apply only to the package that matches `library`. It takes `host` or `host:port` names, without a scheme, path, wildcard or user. See [Registry credentials]({{% relref "/addons/contract-reference/host-operations#registry-credentials" %}}). |
+| `credentialHosts` | Optional. The hosts for which the add-on may set a credential with `credentials.set` (registry hosts) or `p2p.relays.credential.set` (the hosts of relays), when the policy file grants that operation. For a relay, the host is the DNS name or IP address of the relay address, without a port; name it that way. They apply only to the package that matches `library`. It takes `host` or `host:port` names, without a scheme, path, wildcard or user. See [Registry credentials]({{% relref "/addons/contract-reference/host-operations#registry-credentials" %}}). |
 
 The file is at most 64 KiB and is read once. An unknown, repeated or `null`
 field, a relative path or an invalid value stops the start.

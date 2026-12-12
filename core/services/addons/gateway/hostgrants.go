@@ -585,8 +585,8 @@ type HostGrantsPreviewView struct {
 	// index, with no download. The install then holds the add-on, and asks
 	// again, when its verified manifest requests anything not listed here.
 	FromIndex bool `json:"fromIndex,omitempty"`
-	// CredentialHosts are the registry hosts an approval of credentials.set
-	// covers.
+	// CredentialHosts are the hosts an approval of credentials.set or
+	// p2p.relays.credential.set covers.
 	CredentialHosts []string `json:"credentialHosts,omitempty"`
 	// AcknowledgeUnsignedRequired is true when the approval of this unsigned
 	// package must carry acknowledgeUnsigned.
