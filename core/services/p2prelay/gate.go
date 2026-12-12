@@ -298,6 +298,10 @@ func (g *gate) AllowReserve(p peer.ID, a ma.Multiaddr) bool {
 
 // AllowConnect implements the circuit v2 ACLFilter (layer 3).
 func (g *gate) AllowConnect(src peer.ID, _ ma.Multiaddr, dest peer.ID) bool {
+	return g.allowConnect(src, dest, time.Now())
+}
+
+func (g *gate) allowConnect(src, dest peer.ID, now time.Time) bool {
 	if g.maxCircuits > 0 && g.circuits() >= g.maxCircuits {
 		xlog.Debug("relay: deny circuit", "src", src, "dest", dest, "reason", "relay full")
 		return false
@@ -307,7 +311,6 @@ func (g *gate) AllowConnect(src peer.ID, _ ma.Multiaddr, dest peer.ID) bool {
 	if g.open {
 		return true
 	}
-	now := time.Now()
 	vd := g.vouchers(dest, now)
 	full := false
 	for _, a := range g.vouchers(src, now) {
@@ -318,7 +321,10 @@ func (g *gate) AllowConnect(src peer.ID, _ ma.Multiaddr, dest peer.ID) bool {
 			// The circuit counts for the tenant of the admin that vouches
 			// for both ends, over all the admins of that tenant.
 			set := g.st.Admins[a.String()]
-			if !g.book.book(set.Tenant, dest, set.MaxCircuits, now) {
+			if set == nil {
+				continue
+			}
+			if !g.book.book(set.Tenant, src, dest, set.MaxCircuits, now) {
 				full = true
 				continue
 			}

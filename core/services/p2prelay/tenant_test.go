@@ -440,6 +440,66 @@ var _ = Describe("tenant gate", func() {
 			Expect(g.AllowConnect(m1, nil, m3)).To(BeTrue())
 		})
 
+		It("bounds the bookings of one source and frees them after the TTL", func() {
+			a := newID()
+			c := claims("acme", now.Add(time.Hour))
+			c.MaxCircuits = 8
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			src, other, unreserved, dest := newID(), newID(), newID(), newID()
+			add(a, 1, src, other, unreserved, dest)
+			for range maxPendingPerSource {
+				Expect(g.allowConnect(src, unreserved, now)).To(BeTrue())
+			}
+			Expect(g.allowConnect(src, unreserved, now)).To(BeFalse())
+			// Another member of the tenant still gets a circuit meanwhile.
+			Expect(g.allowConnect(other, dest, now)).To(BeTrue())
+			Expect(g.circuitOpened(dest)).ToNot(BeNil())
+			// The slots free after the TTL.
+			later := now.Add(pendingCircuitTTL)
+			Expect(g.allowConnect(src, unreserved, later)).To(BeTrue())
+			Expect(g.book.pending).To(HaveLen(1))
+		})
+
+		It("keeps the bookings bounded when the tenant has no circuit cap", func() {
+			a := newID()
+			c := claims("acme", now.Add(time.Hour))
+			c.MaxCircuits = 0
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			srcs := make([]peer.ID, 8)
+			for i := range srcs {
+				srcs[i] = newID()
+			}
+			dst := newID()
+			add(a, 1, append(srcs, dst)...)
+			for _, s := range srcs {
+				Expect(g.allowConnect(s, dst, now)).To(BeTrue())
+			}
+			Expect(g.book.pending).To(HaveLen(8))
+			Expect(g.allowConnect(srcs[0], dst, now.Add(pendingCircuitTTL))).To(BeTrue())
+			Expect(g.book.pending).To(HaveLen(1))
+			g.book.claim(dst, now.Add(2*pendingCircuitTTL))
+			Expect(g.book.pending).To(BeEmpty())
+			g.book.unbook(dst, now.Add(3*pendingCircuitTTL))
+		})
+
+		It("lets concurrent connects to one destination each claim a slot", func() {
+			a := newID()
+			c := claims("acme", now.Add(time.Hour))
+			c.MaxCircuits = 2
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			s1, s2, s3, dest := newID(), newID(), newID(), newID()
+			add(a, 1, s1, s2, s3, dest)
+			Expect(g.allowConnect(s1, dest, now)).To(BeTrue())
+			Expect(g.allowConnect(s2, dest, now)).To(BeTrue())
+			Expect(g.allowConnect(s3, dest, now)).To(BeFalse())
+			r1, r2 := g.circuitOpened(dest), g.circuitOpened(dest)
+			Expect(g.book.pending).To(BeEmpty())
+			Expect(g.book.open["acme"]).To(Equal(2))
+			r1()
+			r2()
+			Expect(g.book.open).To(BeEmpty())
+		})
+
 		It("sums the circuits over the admins of one tenant", func() {
 			a, b := newID(), newID()
 			c := claims("acme", time.Now().Add(time.Hour))

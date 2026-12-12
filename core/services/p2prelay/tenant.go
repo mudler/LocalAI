@@ -96,9 +96,16 @@ func (g *gate) deniedSet() map[string]bool {
 }
 
 // pendingCircuitTTL is how long AllowConnect holds the slot of a circuit while
-// the relay opens the destination leg. The relay gives up on a connect after
-// a minute, so a slot that nobody claimed by then belongs to a dead attempt.
-const pendingCircuitTTL = time.Minute
+// the relay opens the destination leg. That takes well under a second; the
+// slot is short-lived because go-libp2p asks the ACL before its own checks, so
+// a connect it refuses afterwards never reaches the destination leg and never
+// frees the slot.
+const pendingCircuitTTL = 10 * time.Second
+
+// maxPendingPerSource is how many booked and not yet opened circuits one
+// source peer may hold, so that one member cannot fill the quota of a tenant
+// with connects that go nowhere.
+const maxPendingPerSource = 4
 
 // circuitBook counts the open circuits of each tenant. AllowConnect cannot see
 // when a circuit ends, so it books a slot and the relay claims it when it
@@ -110,55 +117,69 @@ type circuitBook struct {
 }
 
 type pendingCircuit struct {
-	tenant string
-	dest   peer.ID
-	at     time.Time
+	tenant   string
+	src, dst peer.ID
+	at       time.Time
 }
 
 func newCircuitBook() *circuitBook { return &circuitBook{open: map[string]int{}} }
 
-// used returns the open and the booked circuits of tenant at now.
-func (b *circuitBook) used(tenant string, now time.Time) int {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.usedLocked(tenant, now)
+// pruneLocked drops the bookings that nobody claimed in time.
+func (b *circuitBook) pruneLocked(now time.Time) {
+	live := b.pending[:0]
+	for _, p := range b.pending {
+		if now.Sub(p.at) < pendingCircuitTTL {
+			live = append(live, p)
+		}
+	}
+	clear(b.pending[len(live):])
+	b.pending = live
 }
 
-func (b *circuitBook) usedLocked(tenant string, now time.Time) int {
-	live := b.pending[:0]
+func (b *circuitBook) usedLocked(tenant string) int {
 	n := b.open[tenant]
 	for _, p := range b.pending {
-		if now.Sub(p.at) >= pendingCircuitTTL {
-			continue
-		}
-		live = append(live, p)
 		if p.tenant == tenant {
 			n++
 		}
 	}
-	b.pending = live
 	return n
 }
 
-// book takes a slot for a circuit to dest if tenant has fewer than limit
-// circuits; a limit of 0 books without a cap.
-func (b *circuitBook) book(tenant string, dest peer.ID, limit int, now time.Time) bool {
+// book takes a slot for a circuit from src to dst if tenant has fewer than
+// limit circuits and src holds fewer than maxPendingPerSource bookings; a
+// limit of 0 sets no cap on the tenant.
+func (b *circuitBook) book(tenant string, src, dst peer.ID, limit int, now time.Time) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if limit > 0 && b.usedLocked(tenant, now) >= limit {
+	b.pruneLocked(now)
+	if limit > 0 && b.usedLocked(tenant) >= limit {
 		return false
 	}
-	b.pending = append(b.pending, pendingCircuit{tenant: tenant, dest: dest, at: now})
+	mine := 0
+	for _, p := range b.pending {
+		if p.src == src && p.tenant == tenant {
+			mine++
+		}
+	}
+	if mine >= maxPendingPerSource {
+		return false
+	}
+	b.pending = append(b.pending, pendingCircuit{tenant: tenant, src: src, dst: dst, at: now})
 	return true
 }
 
-// claim turns the oldest booked slot for dest into an open circuit. It returns
+// claim turns the oldest booked slot for dst into an open circuit. It returns
 // the tenant, or "" when no slot was booked (the circuit is not a tenant's).
-func (b *circuitBook) claim(dest peer.ID, now time.Time) string {
+// The destination leg does not tell the source, so the slot is found by the
+// destination; the slots of one tenant are alike, so a mix-up between two
+// sources of a tenant changes no total.
+func (b *circuitBook) claim(dst peer.ID, now time.Time) string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.pruneLocked(now)
 	for i, p := range b.pending {
-		if p.dest != dest || now.Sub(p.at) >= pendingCircuitTTL {
+		if p.dst != dst {
 			continue
 		}
 		b.pending = append(b.pending[:i], b.pending[i+1:]...)
@@ -168,13 +189,14 @@ func (b *circuitBook) claim(dest peer.ID, now time.Time) string {
 	return ""
 }
 
-// unbook drops the oldest booked slot for dest, for a destination leg that
+// unbook drops the oldest booked slot for dst, for a destination leg that
 // failed to open.
-func (b *circuitBook) unbook(dest peer.ID) {
+func (b *circuitBook) unbook(dst peer.ID, now time.Time) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	b.pruneLocked(now)
 	for i, p := range b.pending {
-		if p.dest == dest {
+		if p.dst == dst {
 			b.pending = append(b.pending[:i], b.pending[i+1:]...)
 			return
 		}
@@ -206,7 +228,7 @@ func (g *gate) circuitOpened(dest peer.ID) func() {
 
 // circuitFailed is called when the destination leg of an allowed circuit
 // could not be opened.
-func (g *gate) circuitFailed(dest peer.ID) { g.book.unbook(dest) }
+func (g *gate) circuitFailed(dest peer.ID) { g.book.unbook(dest, time.Now()) }
 
 // memberCapLocked is the number of members, pending ones included, that the
 // tenant of set may hold in all its sets. A token can lower the relay default
