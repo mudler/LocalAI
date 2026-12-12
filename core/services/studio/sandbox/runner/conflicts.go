@@ -16,6 +16,19 @@ const maxConflictLines = 10
 // guest sees it and, for a file kept as a copy, where the copy is. The model
 // can act on each line, and the user reads the same lines in the step.
 func ConflictNote(conflicts []workspace.Conflict, mounts []workspace.Mount) string {
+	return conflictLines(conflicts, mounts, "while the command ran", "the command's")
+}
+
+// lateConflictNote is ConflictNote for a commit that a suspend or a refresh
+// made, of what earlier commands had left in the sandbox.
+func lateConflictNote(conflicts []workspace.Conflict, mounts []workspace.Mount) string {
+	return "[not all that earlier commands left in the sandbox could be saved as written:]" +
+		conflictLines(conflicts, mounts, "before the sandbox saved it", "the sandbox's")
+}
+
+// conflictLines is one line a path. when says when another change was made and
+// whose names the side that was not kept at its path.
+func conflictLines(conflicts []workspace.Conflict, mounts []workspace.Mount, when, whose string) string {
 	var b strings.Builder
 	for i, c := range conflicts {
 		if i == maxConflictLines {
@@ -27,9 +40,9 @@ func ConflictNote(conflicts []workspace.Conflict, mounts []workspace.Mount) stri
 		switch c.Reason {
 		case workspace.ReasonChanged:
 			if c.Kept != "" {
-				fmt.Fprintf(&b, "%s changed in the user's files while the command ran: their version stays at %s, and the command's version was saved as %s", p, p, GuestPath(c.Kept, "", mounts))
+				fmt.Fprintf(&b, "%s changed in the user's files %s: their version stays at %s, and %s version was saved as %s", p, when, p, whose, GuestPath(c.Kept, "", mounts))
 			} else {
-				fmt.Fprintf(&b, "%s changed in the user's files while the command ran: the command's change to it was not saved", p)
+				fmt.Fprintf(&b, "%s changed in the user's files %s: %s change to it was not saved", p, when, whose)
 			}
 		case workspace.ReasonOutsideView:
 			fmt.Fprintf(&b, "%s was not saved: it is outside the user's files. Only what is under %s is kept; write it there", p, strings.Join(writable(mounts), " or "))
@@ -49,7 +62,7 @@ func ConflictNote(conflicts []workspace.Conflict, mounts []workspace.Mount) stri
 			fmt.Fprintf(&b, "%s was not saved (%s)", p, c.Reason)
 		}
 		if c.Reason != workspace.ReasonChanged && c.Kept != "" {
-			fmt.Fprintf(&b, "; the command's version was saved as %s", GuestPath(c.Kept, "", mounts))
+			fmt.Fprintf(&b, "; %s version was saved as %s", whose, GuestPath(c.Kept, "", mounts))
 		}
 		b.WriteString("]")
 	}

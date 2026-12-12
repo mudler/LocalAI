@@ -225,6 +225,10 @@ type entry struct {
 	// sandbox was made again, or it is not up to date. Guarded by the entry
 	// lock.
 	top, tail string
+	// late tells of paths that a suspend or a refresh could not save as
+	// written. No call reads their result, so the next one that returns output
+	// says it. Guarded by the entry lock.
+	late string
 }
 
 // New returns a manager. It removes what an earlier run left in StateDir.
@@ -596,6 +600,18 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 	return nil
 }
 
+// keepConflicts runs fn, a suspend or a refresh of the entry's sandbox, and
+// keeps in e.late what the commit inside it could not save as written. Those
+// methods do not return it, so it is read where the commit reaches the store.
+// The entry's lock is held, so no checkpoint of a call or a job runs meanwhile.
+func (m *Manager) keepConflicts(e *entry, fn func()) {
+	e.trk.takeConflicts() // drop those a call has reported already
+	fn()
+	if c := e.trk.takeConflicts(); len(c) > 0 {
+		e.late += lateConflictNote(c, e.mounts)
+	}
+}
+
 // freshen brings the running sandbox of the entry up to date with the user's
 // files when somebody else changed them. When it cannot tell, or cannot do it
 // in time, the command runs on the files the sandbox has and e.tail says so.
@@ -649,7 +665,10 @@ func (m *Manager) freshen(ctx context.Context, e *entry, pp *prep, a workspace.A
 			// this has spent part of it.
 			rctx, cancel := context.WithTimeout(ctx, min(m.o.FullRefreshBudget, time.Until(pp.start.Add(pp.budget-pp.budget/8))))
 			defer cancel()
-			err := e.sb.Refresh(sandbox.WithSyncBudget(rctx, m.o.RefreshBudget))
+			var err error
+			m.keepConflicts(e, func() {
+				err = e.sb.Refresh(sandbox.WithSyncBudget(rctx, m.o.RefreshBudget))
+			})
 			spent = rctx.Err() != nil // read before cancel runs
 			return err
 		})
@@ -809,6 +828,10 @@ func (m *Manager) Run(ctx context.Context, r Request) (string, error) {
 	if e.top != "" {
 		out = e.top + "\n" + out
 	}
+	if e.late != "" {
+		// It happened before this command, so it goes first.
+		out, e.late = e.late+"\n"+out, ""
+	}
 	if e.notice != "" {
 		out = e.notice + "\n" + out
 	}
@@ -885,7 +908,9 @@ func (m *Manager) Sweep(ctx context.Context) {
 			m.forget(e)
 		case e.sb != nil && idle >= m.o.IdleAfter && !now.Before(e.suspendAfter):
 			sctx, cancel := context.WithTimeout(ctx, time.Minute)
-			ref, err := e.sb.Suspend(sctx)
+			var ref sandbox.SnapshotRef
+			var err error
+			m.keepConflicts(e, func() { ref, err = e.sb.Suspend(sctx) })
 			cancel()
 			switch {
 			case err == nil:
@@ -972,6 +997,17 @@ type tracker struct {
 	mu   sync.Mutex
 	base int64
 	own  map[int64]bool
+	// conflicts are those of the commits since the last takeConflicts.
+	conflicts []workspace.Conflict
+}
+
+// takeConflicts returns the conflicts of the commits since it was last called.
+func (t *tracker) takeConflicts() []workspace.Conflict {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	c := t.conflicts
+	t.conflicts = nil
+	return c
 }
 
 func (t *tracker) Materialize(ctx context.Context, v workspace.View, dir string) (int64, error) {
@@ -986,6 +1022,11 @@ func (t *tracker) Materialize(ctx context.Context, v workspace.View, dir string)
 
 func (t *tracker) CommitUpper(ctx context.Context, v workspace.View, a workspace.Actor, base int64, up workspace.UpperSource, o workspace.UpperOptions) (workspace.ChangeSet, []workspace.Conflict, error) {
 	cs, conflicts, err := t.Store.CommitUpper(ctx, v, a, base, up, o)
+	if err == nil || errors.Is(err, workspace.ErrCommitted) {
+		t.mu.Lock()
+		t.conflicts = append(t.conflicts, conflicts...)
+		t.mu.Unlock()
+	}
 	if err == nil && cs.Rev != 0 {
 		t.mu.Lock()
 		if t.own == nil {

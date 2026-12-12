@@ -412,6 +412,23 @@ var _ = Describe("a call that finds the files changed elsewhere", func() {
 		Expect(got[len(got)-1]).To(Equal("Running the command"))
 	})
 
+	It("tells of a conflict that the refresh found in what an earlier command left", func() {
+		m := newManager()
+		dir := GinkgoT().TempDir()
+		_, err := run(m, ctx, leftover(dir, "echo mine > in.txt"))
+		Expect(err).NotTo(HaveOccurred())
+		letWrite(dir)
+		put("/users/alice/Proj/in.txt", "theirs\n")
+		out, err := run(m, ctx, "cat in.txt")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(ContainSubstring("theirs"))
+		Expect(out).To(ContainSubstring("/workspace/home/in.txt changed in the user's files"))
+		Expect(out).To(ContainSubstring("was saved as /workspace/home/"))
+		out, err = run(m, ctx, "true")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).NotTo(ContainSubstring("was saved as"), "told once")
+	})
+
 	Describe("in a sandbox that was put to sleep", func() {
 		var now time.Time
 		asleep := func(m *runner.Manager) {
@@ -461,6 +478,24 @@ var _ = Describe("a call that finds the files changed elsewhere", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(out).To(Equal("newer\nlate\n"))
 			Expect(read("/users/alice/Proj/late.txt")).To(Equal("late\n"))
+		})
+
+		It("tells the next call of a conflict that the suspend found", func() {
+			m := newManager()
+			dir := GinkgoT().TempDir()
+			_, err := run(m, ctx, leftover(dir, "echo mine > in.txt"))
+			Expect(err).NotTo(HaveOccurred())
+			letWrite(dir)
+			put("/users/alice/Proj/in.txt", "theirs\n")
+			asleep(m)
+			out, err := run(m, ctx, "cat in.txt")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).To(ContainSubstring("theirs"))
+			Expect(out).To(ContainSubstring("/workspace/home/in.txt changed in the user's files"))
+			Expect(out).To(ContainSubstring("was saved as /workspace/home/"))
+			out, err = run(m, ctx, "true")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).NotTo(ContainSubstring("was saved as"), "told once")
 		})
 
 		It("says so when it could not check whether the files changed", func() {
