@@ -1630,7 +1630,14 @@
   },
   "subAgents": {
     "waiting": "In attesa di: {{what}}",
-    "looping": "In ciclo"
+    "looping": "In ciclo",
+    "waitingForYou": "In attesa di te",
+    "question": "Domanda #{{code}}",
+    "change": "Modifica da approvare #{{code}}",
+    "answerLabel": "La tua risposta",
+    "send": "Rispondi",
+    "approve": "Approva",
+    "deny": "Rifiuta"
   },
   "connectionsTabs": {
     "label": "Sezioni delle connessioni",

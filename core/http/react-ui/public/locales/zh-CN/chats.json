@@ -1246,7 +1246,14 @@
     "task": "任务",
     "answer": "回答",
     "waiting": "正在等待：{{what}}",
-    "looping": "循环中"
+    "looping": "循环中",
+    "waitingForYou": "等待你处理",
+    "question": "问题 #{{code}}",
+    "change": "待批准的更改 #{{code}}",
+    "answerLabel": "你的回答",
+    "send": "回答",
+    "approve": "批准",
+    "deny": "拒绝"
   },
   "vision": {
     "describedBy": "此模型无法查看图片。请选择其他模型，否则图片将由 {{model}} 描述。",

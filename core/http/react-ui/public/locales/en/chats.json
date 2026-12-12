@@ -1246,7 +1246,14 @@
     "task": "Task",
     "answer": "Answer",
     "waiting": "Waiting for: {{what}}",
-    "looping": "Looping"
+    "looping": "Looping",
+    "waitingForYou": "Waiting for you",
+    "question": "Question #{{code}}",
+    "change": "Change to approve #{{code}}",
+    "answerLabel": "Your answer",
+    "send": "Answer",
+    "approve": "Approve",
+    "deny": "Deny"
   },
   "vision": {
     "describedBy": "This model can't look at images. Pick another model, or the image will be described by {{model}}.",

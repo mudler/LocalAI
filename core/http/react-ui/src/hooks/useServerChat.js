@@ -18,7 +18,7 @@ const EVENT_KINDS = [
   'turn_end', 'error', 'pending_delivered', 'sub_agent_started', 'sub_agent_done', 'compacted',
   'usage', 'trigger_proposed', 'files', 'host_exec_consent', 'egress_consent', 'egress_card',
   'inference_started', 'inference_routed', 'inference_finished',
-  'paused', 'loops', 'cleared', 'goal', 'dock', 'posted', 'resync',
+  'paused', 'loops', 'cleared', 'goal', 'dock', 'posted', 'resync', 'handover',
 ]
 
 // How long a message that was not sent takes to leave (the fade in chat.css).
@@ -364,6 +364,8 @@ export function useServerChat({ seed = null } = {}) {
       // The loops of the chat changed (in this tab, another one, or a run).
       loops: () => refreshDetail(id),
       sub_agent_started: () => setTicks(t => ({ ...t, subAgents: t.subAgents + 1 })),
+      // A sub-agent's job asks something, or what it asked was settled.
+      handover: () => setTicks(t => ({ ...t, subAgents: t.subAgents + 1 })),
       sub_agent_done: (e) => {
         setNotes(n => [...n, { kind: 'subAgentDone', title: e.text || '' }])
         setTicks(t => ({ ...t, subAgents: t.subAgents + 1 }))

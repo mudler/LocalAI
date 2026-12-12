@@ -63,6 +63,8 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"GET", "/api/chats/:id/agents", FeatureChats},
 	{"GET", "/api/chats/:id/agents/:agent_id/messages", FeatureChats},
 	{"POST", "/api/chats/:id/agents/:agent_id/stop", FeatureChats},
+	{"POST", "/api/chats/:id/agents/:agent_id/answer", FeatureChats},
+	{"POST", "/api/chats/:id/agents/:agent_id/approve", FeatureChats},
 	{"GET", "/api/chats/:id/messages", FeatureChats},
 	{"POST", "/api/chats/:id/messages", FeatureChats},
 	{"GET", "/api/chats/:id/goal", FeatureChats},

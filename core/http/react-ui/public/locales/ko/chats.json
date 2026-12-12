@@ -1630,7 +1630,14 @@
   },
   "subAgents": {
     "waiting": "기다리는 중: {{what}}",
-    "looping": "반복 중"
+    "looping": "반복 중",
+    "waitingForYou": "응답을 기다리는 중",
+    "question": "질문 #{{code}}",
+    "change": "승인할 변경 #{{code}}",
+    "answerLabel": "답변",
+    "send": "답변하기",
+    "approve": "승인",
+    "deny": "거부"
   },
   "connectionsTabs": {
     "label": "연결 섹션",

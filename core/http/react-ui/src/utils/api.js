@@ -293,6 +293,9 @@ export const chatsApi = {
   subAgents: (id) => fetchJSON(`${API_CONFIG.endpoints.chat(id)}/agents`),
   subAgentMessages: (id, agentId) => fetchJSON(`${API_CONFIG.endpoints.chat(id)}/agents/${encodeURIComponent(agentId)}/messages`),
   stopSubAgent: (id, agentId) => postJSON(`${API_CONFIG.endpoints.chat(id)}/agents/${encodeURIComponent(agentId)}/stop`, {}),
+  answerSubAgent: (id, agentId, request, text) => postJSON(`${API_CONFIG.endpoints.chat(id)}/agents/${encodeURIComponent(agentId)}/answer`, { request, text }),
+  // As answerAddonAction: the header keeps tools and keys from approving.
+  approveSubAgent: (id, agentId, request, approve) => fetchJSON(`${API_CONFIG.endpoints.chat(id)}/agents/${encodeURIComponent(agentId)}/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LocalAI-Confirm': request }, body: JSON.stringify({ request, approve }) }),
   // The server returns at most 1000 entries a call, oldest first, so a long
   // chat is read page by page: the newest messages are on the last page.
   messages: async (id, after = 0) => {

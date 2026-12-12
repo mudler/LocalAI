@@ -14867,6 +14867,38 @@ definitions:
       replaced:
         $ref: '#/definitions/schema.ChatsGoal'
     type: object
+  schema.ChatsHandover:
+    properties:
+      code:
+        type: string
+      requests:
+        description: Requests are what waits for the person now.
+        items:
+          $ref: '#/definitions/schema.ChatsHandoverRequest'
+        type: array
+      state:
+        description: |-
+          State is running, waiting_answer, waiting_approval, done, failed,
+          stopped or expired.
+        type: string
+    type: object
+  schema.ChatsHandoverRequest:
+    properties:
+      code:
+        type: string
+      expires:
+        type: string
+      kind:
+        description: |-
+          Kind is question, approval or web. web is a change that no messaging
+          chat can decide; this API can.
+        type: string
+      status:
+        description: Status is open, or answering while a decision runs.
+        type: string
+      text:
+        type: string
+    type: object
   schema.ChatsHarness:
     properties:
       admin:
@@ -17054,6 +17086,12 @@ definitions:
     properties:
       created:
         type: string
+      handover:
+        allOf:
+        - $ref: '#/definitions/schema.ChatsHandover'
+        description: |-
+          Handover is the job of a saved agent that the server runs in this run,
+          when it is one.
       id:
         type: string
       last_turn:
@@ -17072,6 +17110,20 @@ definitions:
       title:
         type: string
       updated:
+        type: string
+    type: object
+  schema.ChatsSubAgentAnswer:
+    properties:
+      request:
+        type: string
+      text:
+        type: string
+    type: object
+  schema.ChatsSubAgentApproval:
+    properties:
+      approve:
+        type: boolean
+      request:
         type: string
     type: object
   schema.ChatsSubAgentList:
@@ -28332,6 +28384,111 @@ paths:
           schema:
             $ref: '#/definitions/schema.ChatsSubAgentList'
       summary: List the sub-agents of a chat.
+      tags:
+      - chats
+  /api/chats/{id}/agents/{agent_id}/answer:
+    post:
+      description: A saved agent that the server runs for a chat can ask the person
+        a question (the handover of its sub-agent run, kind question). This answers
+        it; the agent gets the answer as its next message.
+      parameters:
+      - description: conversation id of the parent
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: sub-agent run id
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: the code of the request and the answer
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/schema.ChatsSubAgentAnswer'
+      responses:
+        "200":
+          description: answered
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "400":
+          description: The request is not valid
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No such job in this conversation, or it is another user's
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "409":
+          description: The request is closed
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Answer a question of a sub-agent.
+      tags:
+      - chats
+  /api/chats/{id}/agents/{agent_id}/approve:
+    post:
+      description: Decides one held add-on write of a saved agent that the server
+        runs for a chat (a request of kind approval or web). approve true runs it
+        once, false cancels it; the agent gets the outcome as its next message. You
+        decide as the owner, as on the Add-ons page. Accepted only from your own browser
+        session (same-origin fetch, X-LocalAI-Confirm equal to the request code, no
+        API key, no tool, agent or MCP marker), so no model can approve. No MCP tool
+        maps to this route.
+      parameters:
+      - description: conversation id of the parent
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: sub-agent run id
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: the code of the request and the decision
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/schema.ChatsSubAgentApproval'
+      responses:
+        "200":
+          description: decided
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "400":
+          description: The request is not valid
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "403":
+          description: Not your own browser session
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No such job in this conversation, or it is another user's
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "409":
+          description: The request is closed, or the change differs from the one that
+            was asked
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "502":
+          description: The change was not applied, or its outcome is not known
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "503":
+          description: The change could not be checked; the request is still open
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Approve or deny a change of a sub-agent.
       tags:
       - chats
   /api/chats/{id}/agents/{agent_id}/messages:

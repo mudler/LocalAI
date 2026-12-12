@@ -1246,7 +1246,14 @@
     "task": "Görev",
     "answer": "Yanıt",
     "waiting": "Bekleniyor: {{what}}",
-    "looping": "Döngüde"
+    "looping": "Döngüde",
+    "waitingForYou": "Sizi bekliyor",
+    "question": "Soru #{{code}}",
+    "change": "Onaylanacak değişiklik #{{code}}",
+    "answerLabel": "Yanıtınız",
+    "send": "Yanıtla",
+    "approve": "Onayla",
+    "deny": "Reddet"
   },
   "vision": {
     "describedBy": "Bu model görsellere bakamaz. Başka bir model seç, yoksa görseli {{model}} betimler.",

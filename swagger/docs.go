@@ -15100,6 +15100,150 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/chats/{id}/agents/{agent_id}/answer": {
+            "post": {
+                "description": "A saved agent that the server runs for a chat can ask the person a question (the handover of its sub-agent run, kind question). This answers it; the agent gets the answer as its next message.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Answer a question of a sub-agent.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id of the parent",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "sub-agent run id",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the code of the request and the answer",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsSubAgentAnswer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "answered",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such job in this conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The request is closed",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/{id}/agents/{agent_id}/approve": {
+            "post": {
+                "description": "Decides one held add-on write of a saved agent that the server runs for a chat (a request of kind approval or web). approve true runs it once, false cancels it; the agent gets the outcome as its next message. You decide as the owner, as on the Add-ons page. Accepted only from your own browser session (same-origin fetch, X-LocalAI-Confirm equal to the request code, no API key, no tool, agent or MCP marker), so no model can approve. No MCP tool maps to this route.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Approve or deny a change of a sub-agent.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id of the parent",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "sub-agent run id",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the code of the request and the decision",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsSubAgentApproval"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "decided",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such job in this conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The request is closed, or the change differs from the one that was asked",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "The change was not applied, or its outcome is not known",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The change could not be checked; the request is still open",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/{id}/agents/{agent_id}/messages": {
             "get": {
                 "tags": [
@@ -46992,6 +47136,47 @@ const docTemplate = `{
                 }
             }
         },
+        "schema.ChatsHandover": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "requests": {
+                    "description": "Requests are what waits for the person now.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsHandoverRequest"
+                    }
+                },
+                "state": {
+                    "description": "State is running, waiting_answer, waiting_approval, done, failed,\nstopped or expired.",
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsHandoverRequest": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "expires": {
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is question, approval or web. web is a change that no messaging\nchat can decide; this API can.",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status is open, or answering while a decision runs.",
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.ChatsHarness": {
             "type": "object",
             "properties": {
@@ -49789,6 +49974,14 @@ const docTemplate = `{
                 "created": {
                     "type": "string"
                 },
+                "handover": {
+                    "description": "Handover is the job of a saved agent that the server runs in this run,\nwhen it is one.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsHandover"
+                        }
+                    ]
+                },
                 "id": {
                     "type": "string"
                 },
@@ -49811,6 +50004,28 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "updated": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsSubAgentAnswer": {
+            "type": "object",
+            "properties": {
+                "request": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsSubAgentApproval": {
+            "type": "object",
+            "properties": {
+                "approve": {
+                    "type": "boolean"
+                },
+                "request": {
                     "type": "string"
                 }
             }

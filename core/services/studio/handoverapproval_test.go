@@ -490,6 +490,26 @@ var _ = Describe("handover jobs that hold a write", func() {
 			Expect(outcome(a)).To(ContainSubstring(`"n":1`))
 		})
 
+		It("takes the web owner's approval of a job of a messaging chat, with no paired account", func() {
+			a := ask()
+			page := studio.WithPersonConfirm(ctx, contract.Actor{UserID: alice, CredentialID: "session:s1", Mode: "named-user"})
+			Expect(a.r.svc.ApproveSubAgent(page, alice, a.j.ParentChat, a.j.WorkerChat, a.q.Code, true)).To(Succeed())
+			Expect(confirmed()).To(Equal([]string{"op1"}))
+			a.say(tap(a.q, "approve"))
+			said("#" + a.q.Code)
+			Expect(confirmed()).To(HaveLen(1))
+		})
+
+		It("takes the web owner's approval of a write that the chat cannot answer", func() {
+			held.Hold = "always"
+			r, parent, _ := start(true, nil)
+			j := waiting(r, parent)
+			Expect(j.Requests[0].Kind).To(Equal("web"))
+			page := studio.WithPersonConfirm(ctx, contract.Actor{UserID: alice, CredentialID: "session:s1", Mode: "named-user"})
+			Expect(r.svc.ApproveSubAgent(page, alice, parent, j.WorkerChat, j.Requests[0].Code, true)).To(Succeed())
+			Expect(confirmed()).To(Equal([]string{"op1"}))
+		})
+
 		It("cancels a denied change, and the job goes on", func() {
 			a := ask()
 			a.say(contract.ConnectorMessage{Text: "deny " + a.q.Code})

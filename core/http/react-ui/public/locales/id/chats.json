@@ -1630,7 +1630,14 @@
   },
   "subAgents": {
     "waiting": "Menunggu: {{what}}",
-    "looping": "Berulang"
+    "looping": "Berulang",
+    "waitingForYou": "Menunggu Anda",
+    "question": "Pertanyaan #{{code}}",
+    "change": "Perubahan untuk disetujui #{{code}}",
+    "answerLabel": "Jawaban Anda",
+    "send": "Jawab",
+    "approve": "Setujui",
+    "deny": "Tolak"
   },
   "connectionsTabs": {
     "label": "Bagian koneksi",

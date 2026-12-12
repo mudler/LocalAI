@@ -1630,7 +1630,14 @@
   },
   "subAgents": {
     "waiting": "Wartet auf: {{what}}",
-    "looping": "In Schleife"
+    "looping": "In Schleife",
+    "waitingForYou": "Wartet auf dich",
+    "question": "Frage #{{code}}",
+    "change": "Änderung zur Freigabe #{{code}}",
+    "answerLabel": "Deine Antwort",
+    "send": "Antworten",
+    "approve": "Freigeben",
+    "deny": "Ablehnen"
   },
   "connectionsTabs": {
     "label": "Bereiche von Verbindungen",

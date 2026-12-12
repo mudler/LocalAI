@@ -15,6 +15,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -53,6 +54,7 @@ type fakeAddons struct {
 	// confirmWait, when set, holds a confirmation until it is closed.
 	confirmWait chan struct{}
 	confirmedAs hostops.Binding
+	confirmedBy contract.Actor
 	confirmed   []string
 	cancelled   []string
 	cancelErr   error
@@ -82,6 +84,7 @@ func (f *fakeAddons) ConfirmHeld(ctx context.Context, _, id, digest string) (stu
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.confirmedAs, _ = hostops.BindingOf(ctx)
+	f.confirmedBy, _ = studio.PersonConfirm(ctx)
 	if digest != f.held.Digest {
 		return studio.AddonHeldResult{}, &studio.AddonHoldFailure{Reason: "forbidden"}
 	}

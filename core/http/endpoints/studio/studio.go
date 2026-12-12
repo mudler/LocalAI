@@ -142,6 +142,10 @@ func fail(c echo.Context, status int, typ, msg string) error {
 // chatRules maps the errors of the chat service. Another user's conversation
 // is the same answer as a missing one.
 var chatRules = []errRule{
+	verbatim(http.StatusConflict, typeConflict, "studio: ", studiosvc.ErrRequestClosed),
+	verbatim(http.StatusBadGateway, typeServerError, "studio: ", studiosvc.ErrApprovalFailed),
+	verbatim(http.StatusServiceUnavailable, typeServerError, "studio: ", studiosvc.ErrApprovalRetry),
+	verbatim(http.StatusForbidden, typeAuthz, "studio: ", studiosvc.ErrNotAtPage),
 	fixed(http.StatusConflict, "action_gone", "This action is no longer available", studiosvc.ErrAddonActionGone),
 	fixed(http.StatusNotFound, typeNotFound, "conversation not found", session.ErrNotFound),
 	fixed(http.StatusConflict, typeConflict, "the message was already delivered to the model", store.ErrDelivered),

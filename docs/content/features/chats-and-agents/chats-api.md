@@ -371,6 +371,36 @@ does not keep them, so they are empty after a reload until the next request.
 On a phone the line shows the word, the bar, the percentage and the tokens
 left, and the details open in a sheet.
 
+## Answer and approve a sub-agent
+
+`GET /api/chats/{id}/agents` adds `handover` to a run that is a [job of a saved
+agent]({{% relref "/features/chats-sub-agents#background-saved-agents-of-a-web-chat" %}}):
+
+```json
+{"code": "K7QF", "state": "waiting_answer", "requests": [
+  {"code": "M4PX", "kind": "question", "text": "Only 2025?", "status": "open", "expires": "2026-12-12T10:00:00Z"}
+]}
+```
+
+`state` is `running`, `waiting_answer`, `waiting_approval`, `done`, `failed`,
+`stopped` or `expired`. `kind` is `question`, `approval` or `web` (a change that
+no messaging chat can decide). `text` comes from the agent or the add-on: show it
+as text only. A `handover` event on the chat's stream says that a job changed.
+
+```bash
+curl -X POST localhost:8080/api/chats/$ID/agents/$AGENT/answer \
+  -H 'Content-Type: application/json' -d '{"request":"M4PX","text":"Yes."}'
+```
+
+`POST .../approve` takes `{"request": "...", "approve": true}`; `false` denies.
+It is accepted only from your own browser session: a same-origin fetch with
+`X-LocalAI-Confirm` equal to the request code, and no API key or tool marker.
+
+Both calls answer 404 for a run that is not a job of your chat and 409 when the
+request is closed. `approve` also answers 409 when the change differs from the
+one that was asked, 502 when the change was not applied or its outcome is not
+known, and 503 when it could not be checked and the request is still open.
+
 ## Regenerate, edit, fork, search, export
 
 ```bash

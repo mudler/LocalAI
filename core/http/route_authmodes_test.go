@@ -210,6 +210,8 @@ var humanOnlyChatsRoutes = map[string]bool{
 	// The choice of an action on an add-on message is the person's: no model
 	// or add-on may answer for them.
 	"POST /api/chats/:id/addon-actions": true,
+	// So is the decision of a change that a sub-agent's job asks to make.
+	"POST /api/chats/:id/agents/:agent_id/approve": true,
 }
 
 // Publisher trust belongs to a named account, not the synthetic local owner.

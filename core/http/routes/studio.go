@@ -400,6 +400,8 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.GET(base+"/:id/agents", h.SubAgents)
 	e.GET(base+"/:id/agents/:agent_id/messages", h.SubAgentMessages)
 	e.POST(base+"/:id/agents/:agent_id/stop", h.StopSubAgent)
+	e.POST(base+"/:id/agents/:agent_id/answer", h.AnswerSubAgent)
+	e.POST(base+"/:id/agents/:agent_id/approve", h.ApproveSubAgent)
 	e.DELETE(base+"/:id", h.Delete)
 	e.GET(base+"/:id/messages", h.Messages)
 	e.POST(base+"/:id/messages", h.Send)

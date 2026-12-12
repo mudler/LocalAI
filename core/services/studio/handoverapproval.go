@@ -547,25 +547,57 @@ type decision struct {
 	answer string
 	// reply is what the person is told.
 	reply string
+	// end is nil when the change was applied or cancelled as asked, else
+	// ErrRequestClosed, ErrApprovalRetry or ErrApprovalFailed.
+	end error
+}
+
+type personConfirmKey struct{}
+
+// WithPersonConfirm marks ctx as the decision of a held write by a person at a
+// page of the web UI, who confirms as a. The HTTP layer sets it only after it
+// checked that the request is the person's own browser session; no tool or
+// model can set it. The add-on host then confirms as that session, as its
+// proposals page does, and not as a chat.
+func WithPersonConfirm(ctx context.Context, a contract.Actor) context.Context {
+	return context.WithValue(ctx, personConfirmKey{}, a)
+}
+
+// PersonConfirm returns the person that WithPersonConfirm put in ctx.
+func PersonConfirm(ctx context.Context) (contract.Actor, bool) {
+	a, ok := ctx.Value(personConfirmKey{}).(contract.Actor)
+	return a, ok
 }
 
 // decideApproval approves or denies the held write under requestCode of a job
 // and returns what to tell the person, whose right to decide the caller has
-// checked. The request is claimed in the store first, so two answers, here or
-// on two frontends, run the change once.
-func (h *Handovers) decideApproval(ctx context.Context, jobID, requestCode string, approve bool, by string) (reply string, err error) {
+// checked.
+func (h *Handovers) decideApproval(ctx context.Context, jobID, requestCode string, approve bool, by string) (string, error) {
+	d, err := h.decide(ctx, jobID, requestCode, approve, by)
+	return d.reply, err
+}
+
+// decide is decideApproval with the way the decision ended. The request is
+// claimed in the store first, so two answers, here or on two frontends, run
+// the change once. A person at the page (WithPersonConfirm) may also decide a
+// write that no chat can.
+func (h *Handovers) decide(ctx context.Context, jobID, requestCode string, approve bool, by string) (decision, error) {
 	j, err := h.o.Store.Get(ctx, jobID)
 	if err != nil {
-		return "", err
+		return decision{}, err
 	}
-	c := h.svc.connectors
-	if c == nil {
-		return "", errors.New("studio: no connectors")
+	_, page := PersonConfirm(ctx)
+	v := hostmsg.Voice{Lang: hostmsg.English}
+	if !page {
+		c := h.svc.connectors
+		if c == nil {
+			return decision{}, errors.New("studio: no connectors")
+		}
+		v = c.voiceOf(ctx, j.Route.Binding, by, j.Route.Chat)
 	}
-	v := c.voiceOf(ctx, j.Route.Binding, by, j.Route.Chat)
 	r, ok := heldRequest(j, requestCode)
-	if !ok || r.Kind != requestApproval {
-		return v.T("handover.use_web"), nil
+	if !ok || r.Kind != requestApproval && !page {
+		return decision{reply: v.T("handover.use_web"), end: ErrRequestClosed}, nil
 	}
 	say := func(key string) string { return v.T(key, "code", r.Code) }
 	due := func(r handover.Request) bool {
@@ -577,7 +609,7 @@ func (h *Handovers) decideApproval(ctx context.Context, jobID, requestCode strin
 	// up to date with what the add-on says.
 	if !j.State.Final() && due(r) {
 		if j, err = h.closeHolds(ctx, j); err != nil {
-			return "", err
+			return decision{}, err
 		}
 		r, _ = heldRequest(j, requestCode)
 	}
@@ -603,14 +635,14 @@ func (h *Handovers) decideApproval(ctx context.Context, jobID, requestCode strin
 	case errors.Is(err, errHandoverMoved):
 		switch {
 		case cur.Status == handover.RequestAnswering:
-			return say("handover.deciding"), nil
+			return decision{reply: say("handover.deciding"), end: ErrRequestClosed}, nil
 		// Still open: it is expired and runs in the add-on.
 		case cur.Status == handover.RequestOpen && !j.State.Final():
-			return say("handover.deciding"), nil
+			return decision{reply: say("handover.deciding"), end: ErrRequestClosed}, nil
 		}
-		return say(closedKey(cur)), nil
+		return decision{reply: say(closedKey(cur)), end: ErrRequestClosed}, nil
 	case err != nil:
-		return "", err
+		return decision{}, err
 	}
 	d := h.runDecision(ctx, j, cur, approve, by, v)
 	// The change may have run: its outcome is kept even when the message that
@@ -637,7 +669,7 @@ func (h *Handovers) decideApproval(ctx context.Context, jobID, requestCode strin
 	}
 	h.changed(j)
 	h.Notify()
-	return d.reply, nil
+	return d, nil
 }
 
 // runDecision confirms or cancels the claimed request r with the add-on. It
@@ -645,43 +677,65 @@ func (h *Handovers) decideApproval(ctx context.Context, jobID, requestCode strin
 func (h *Handovers) runDecision(ctx context.Context, j handover.Job, r handover.Request, approve bool, by string, v hostmsg.Voice) decision {
 	c := h.svc.connectors
 	p := holdRecordOf(j, r)
-	detail := byTextFrom(by) + "; " + byAsker(j.Sender.ID)
+	_, page := PersonConfirm(ctx)
+	detail := byTextFrom(by)
+	if page {
+		detail = "in the web UI by " + by
+	}
+	detail += "; " + byAsker(j.Sender.ID)
+	audit := func(action string, what string) {
+		if ch := h.svc.changes; ch != nil {
+			ch.audit(ctx, action, p, 0, what)
+		}
+	}
+	// The latest decisions of a connection; a web job has none.
+	record := func(outcome, reason string, status int) {
+		switch {
+		case c == nil || j.Route.Binding == "":
+		case page:
+			// As a hold that the owner answered on the add-on page.
+			c.recordHoldEvent(p, outcome, "", status, "")
+		default:
+			c.recordHoldEvent(p, outcome, reason, status, by)
+		}
+	}
 	say := func(key string, args ...any) string { return v.T(key, append([]any{"code", r.Code}, args...)...) }
 	agent := cutRunes(flatten(j.AgentName), handoverAgentRunes)
 	holds := h.svc.addonHolds()
+	retry := decision{reply: say("handover.retry"), end: ErrApprovalRetry}
 	if holds == nil {
-		return decision{reply: say("handover.retry")}
+		return retry
 	}
 	state, err := holds.HeldState(ctx, j.Owner, r.Proposal)
 	switch {
 	case err != nil:
 		h.log.Warn("studio: could not read the state of a held write", "job", j.ID, "error", err)
-		return decision{reply: say("handover.retry")}
+		return retry
 	case state.State != "pending":
 		// The owner decided it in the web UI, or it lapsed there.
 		out := holdOutcome(state.State)
 		if out == "" {
-			return decision{reply: say("handover.deciding")}
+			return decision{reply: say("handover.deciding"), end: ErrRequestClosed}
 		}
-		return decision{answer: out, reply: say(closedKey(handover.Request{Answer: out}))}
+		return decision{answer: out, reply: say(closedKey(handover.Request{Answer: out})), end: ErrRequestClosed}
 	case state.Digest != r.Digest:
-		c.holdAudit(ctx, proposals.ActionRefuse, p, "digest differs; "+detail)
-		return decision{reply: say("handover.changed")}
+		audit(proposals.ActionRefuse, "digest differs; "+detail)
+		return decision{reply: say("handover.changed"), end: ErrRequestClosed}
 	}
 	if !approve {
 		if err := holds.CancelHeld(ctx, j.Owner, r.Proposal); err != nil {
 			h.log.Warn("studio: could not cancel a held write", "job", j.ID, "error", err)
-			c.holdAudit(ctx, proposals.ActionRefuse, p, "cancel failed; "+detail)
-			return decision{reply: say("handover.retry")}
+			audit(proposals.ActionRefuse, "cancel failed; "+detail)
+			return retry
 		}
-		c.holdAudit(ctx, proposals.ActionDismiss, p, detail)
-		c.recordHoldEvent(p, OutcomeCancelled, reasonChatCancelled, 0, by)
+		audit(proposals.ActionDismiss, detail)
+		record(OutcomeCancelled, reasonChatCancelled, 0)
 		return decision{answer: holdCancelled, reply: say("handover.denied", "agent", agent)}
 	}
 	res, err := holds.ConfirmHeld(hostops.WithBinding(ctx, hostops.Binding{Principal: j.Owner, ChatID: j.WorkerChat}), j.Owner, r.Proposal, r.Digest)
 	if err == nil && res.Applied {
-		c.holdAudit(ctx, proposals.ActionConfirm, p, detail)
-		c.recordHoldEvent(p, OutcomeConfirmed, reasonChatConfirmed, 0, by)
+		audit(proposals.ActionConfirm, detail)
+		record(OutcomeConfirmed, reasonChatConfirmed, 0)
 		d := decision{answer: holdApplied, reply: say("handover.approved", "agent", agent)}
 		ref := res.Link
 		if ref == "" {
@@ -704,9 +758,10 @@ func (h *Handovers) runDecision(ctx context.Context, j handover.Job, r handover.
 	if err != nil && !errors.As(err, &f) {
 		f = &AddonHoldFailure{Reason: "error"}
 	}
-	c.holdAudit(ctx, proposals.ActionRefuse, p, "confirm failed ("+f.Reason+"); "+detail)
-	c.recordHoldEvent(p, addontools.OutcomeError, f.Reason, f.Status, by)
+	audit(proposals.ActionRefuse, "confirm failed ("+f.Reason+"); "+detail)
+	record(addontools.OutcomeError, f.Reason, f.Status)
 	failed := decision{
+		end:    ErrApprovalFailed,
 		answer: "The change was not applied: " + ToolReasonMessage(f.Reason, f.Status),
 		reply:  say("handover.not_applied", "reason", c.holdReason(v, f.Reason, f.Status)),
 	}
@@ -717,7 +772,7 @@ func (h *Handovers) runDecision(ctx context.Context, j handover.Job, r handover.
 	// An error alone does not say whether the change ran: the add-on's record
 	// does.
 	ctx = context.WithoutCancel(ctx)
-	unknown := decision{answer: holdUnknown, reply: say("handover.unknown")}
+	unknown := decision{answer: holdUnknown, reply: say("handover.unknown"), end: ErrApprovalFailed}
 	after, err := holds.HeldState(ctx, j.Owner, r.Proposal)
 	if err != nil {
 		return unknown
@@ -728,7 +783,7 @@ func (h *Handovers) runDecision(ctx context.Context, j handover.Job, r handover.
 	case holdCancelled:
 		return failed
 	case holdExpired:
-		return decision{answer: holdExpired, reply: say("handover.lapsed")}
+		return decision{answer: holdExpired, reply: say("handover.lapsed"), end: ErrRequestClosed}
 	}
 	// It was never sent. It is withdrawn before it is called not applied, so
 	// that nobody applies it after the worker heard that.

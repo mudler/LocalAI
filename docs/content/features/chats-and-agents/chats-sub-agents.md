@@ -152,9 +152,9 @@ chat never makes a job: its sub-agent runs in the memory of the server.
   the meantime.
 - **Questions and changes.** A question of `ask_person`, and a change that a
   write tool of an add-on holds, add an item to your Inbox that links to the
-  chat. Confirm or cancel a change in the web UI, on the Add-ons page; the worker
-  then gets the outcome and goes on. The web UI cannot answer a question yet:
-  stop the job and give the worker what it needs in a new task. A question that
+  chat. Answer and decide there, in the [sub-agents
+  list](#answer-and-approve-in-the-web-ui), or confirm or cancel a change on the
+  Add-ons page; the worker then gets the outcome and goes on. A question that
   nobody answers in 24 hours ends the job as expired.
 - **Restarts.** As for a handover, the worker goes on after a restart, at most
   three times.
@@ -164,6 +164,26 @@ chat never makes a job: its sub-agent runs in the memory of the server.
 - A `handover` event (with the id of the sub-agent and the name of the agent)
   marks each other change of a job: it asked something, it was answered or it
   goes on. A handover from a messaging app raises it too.
+
+### Answer and approve in the web UI
+
+The **Sub-agents** list of a chat shows what a job waits for, for the jobs of a
+web chat and of a [handover](#handover-from-a-messaging-app). A job that waits
+shows "Waiting for you", counts on the chip, and offers **Stop**.
+
+- A question has an answer box. The answer is the worker's next message.
+- A change has **Approve** and **Deny**. You decide as the owner of the chat, so
+  no paired account and no "This is me" mark is needed. This also covers a change
+  that a messaging chat cannot decide. The list shows at most eight facts of a
+  change, each cut short; the Add-ons page shows all of it. Approve runs the
+  change once, as a confirmation on the Add-ons page does, and needs the same
+  rights.
+
+Approving works only from your own browser session. A server with API keys or
+accounts refuses a call with a key, so no tool and no model can approve. The
+text of a question or a change comes from the agent or the add-on, and the page
+shows it as plain text. The [API]({{% relref "/features/chats-and-agents/chats-api#answer-and-approve-a-sub-agent" %}})
+gives the same two calls.
 
 ### Handover from a messaging app
 

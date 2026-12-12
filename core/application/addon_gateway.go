@@ -1472,16 +1472,34 @@ func (s *studioAddons) HeldState(ctx context.Context, user, id string) (studio.A
 	return studio.AddonHeld{State: string(p.State), Digest: p.Digest}, nil
 }
 
-// ConfirmHeld runs the stored proposal for a paired sender who confirmed it in
-// a messaging chat. The studio service checked the sender; the mark tells the
+// decider is who decides a held write: the person at a page when ctx names one
+// (studio.WithPersonConfirm), else the chat credential of the user. page says
+// which of the two.
+func (s *studioAddons) decider(ctx context.Context, user string) (a contract.Actor, page bool, err error) {
+	if a, page = studio.PersonConfirm(ctx); !page {
+		a, err = s.actor(user)
+		return a, false, err
+	}
+	if a.Mode != s.mode || s.mode == auth.AddonModeNamedUser && a.UserID != user {
+		return contract.Actor{}, true, gateway.ErrForbidden
+	}
+	return a, true, nil
+}
+
+// ConfirmHeld runs the stored proposal for whoever decided it. A person at a
+// page confirms it as on the Add-ons page. For a paired sender who confirmed it
+// in a messaging chat, the studio service checked the sender; the mark tells the
 // owner so, and it honors it only for a proposal that waits because the
 // connection asks first.
 func (s *studioAddons) ConfirmHeld(ctx context.Context, user, id, digest string) (studio.AddonHeldResult, error) {
-	actor, err := s.actor(user)
+	actor, page, err := s.decider(ctx, user)
 	if err != nil || s.gw == nil {
 		return studio.AddonHeldResult{}, &studio.AddonHoldFailure{Reason: "forbidden"}
 	}
-	p, err := s.gw.ConfirmProposal(gateway.WithChatConfirmed(ctx), actor, id, digest)
+	if !page {
+		ctx = gateway.WithChatConfirmed(ctx)
+	}
+	p, err := s.gw.ConfirmProposal(ctx, actor, id, digest)
 	if err != nil {
 		reason, status := addontools.FailureOf(err)
 		return studio.AddonHeldResult{}, &studio.AddonHoldFailure{Reason: reason, Status: status}
@@ -1502,7 +1520,7 @@ func (s *studioAddons) ConfirmHeld(ctx context.Context, user, id, digest string)
 
 // CancelHeld withdraws the stored proposal.
 func (s *studioAddons) CancelHeld(ctx context.Context, user, id string) error {
-	actor, err := s.actor(user)
+	actor, _, err := s.decider(ctx, user)
 	if err != nil || s.gw == nil {
 		return gateway.ErrForbidden
 	}
