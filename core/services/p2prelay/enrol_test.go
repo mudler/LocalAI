@@ -141,6 +141,35 @@ var _ = Describe("relay enrolment", func() {
 		Expect(resp.Err).To(Equal(refused))
 	})
 
+	It("counts unreadable and unsupported requests against the limit of a peer", func() {
+		Expect(connect(stranger, r)).To(Succeed())
+		garbage := func(raw []byte) {
+			s, err := stranger.NewStream(ctxT(10*time.Second), r.h.ID(), relayproto.EnrolID)
+			Expect(err).ToNot(HaveOccurred())
+			defer func() { _ = s.Close() }()
+			_, err = s.Write(raw)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(s.CloseWrite()).To(Succeed())
+			var resp relayproto.EnrolResponse
+			Expect(relayproto.Read(s, &resp)).To(Succeed())
+			Expect(resp.Err).To(Equal(refused))
+		}
+		for range 3 {
+			garbage([]byte("\x05nope!"))
+			// A length far over the cap of an enrolment.
+			garbage([]byte{0x80, 0x80, 0x40})
+		}
+		for range 2 {
+			resp, err := enrol(stranger, relayproto.EnrolRequest{V: 99, Token: "x"})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(resp.Err).To(Equal(refused))
+		}
+		resp, err := enrol(stranger, relayproto.EnrolRequest{V: 2, Token: sign(stranger, "acme", time.Hour, priv)})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(resp.OK).To(BeFalse(), "the tries of the peer are spent")
+		Expect(resp.Err).To(Equal(refused))
+	})
+
 	It("refuses an address after too many tries from different peers", func() {
 		refusedBy := 0
 		for range 20 {

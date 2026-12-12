@@ -43,7 +43,12 @@ func Write(w io.Writer, v any) error {
 
 // Read reads one framed message into v. It reads no byte past the message,
 // so a stream can carry more data after it.
-func Read(r io.Reader, v any) error {
+func Read(r io.Reader, v any) error { return ReadMax(r, v, MaxMessageSize) }
+
+// ReadMax is Read for a message of at most limit bytes. A longer declared
+// length is refused before the body is read or allocated, so a peer that is
+// not trusted yet cannot make the reader hold more than limit bytes.
+func ReadMax(r io.Reader, v any, limit int) error {
 	br, ok := r.(io.ByteReader)
 	if !ok {
 		br = &byteReader{r: r}
@@ -52,7 +57,7 @@ func Read(r io.Reader, v any) error {
 	if err != nil {
 		return fmt.Errorf("relayproto: read length: %w", err)
 	}
-	if n > MaxMessageSize {
+	if n > uint64(min(limit, MaxMessageSize)) {
 		return ErrTooLarge
 	}
 	b := make([]byte, n)

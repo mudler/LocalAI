@@ -89,6 +89,21 @@ var _ = Describe("framing", func() {
 		Expect(relayproto.Write(io.Discard, v)).To(MatchError(relayproto.ErrTooLarge))
 	})
 
+	It("refuses a declared length over the cap of ReadMax before it reads or allocates the body", func() {
+		body := bytes.Repeat([]byte("x"), 8<<10)
+		src := &countingReader{r: bytes.NewReader(frame(body))}
+		var v map[string]any
+		err := relayproto.ReadMax(src, &v, 4<<10)
+		Expect(err).To(MatchError(relayproto.ErrTooLarge))
+		// Only the length prefix was read.
+		Expect(src.n).To(Equal(len(binary.AppendUvarint(nil, uint64(len(body))))))
+		// A message inside the cap reads as with Read.
+		ok := []byte(`{"v":2,"token":"abc"}`)
+		var req relayproto.EnrolRequest
+		Expect(relayproto.ReadMax(bytes.NewReader(frame(ok)), &req, 4<<10)).To(Succeed())
+		Expect(req.Token).To(Equal("abc"))
+	})
+
 	It("never panics on random input", func() {
 		rng := rand.New(rand.NewPCG(1, 2))
 		for range 20000 {
@@ -170,3 +185,15 @@ var _ = Describe("version 2 additions", func() {
 		Expect(string(b)).To(ContainSubstring(`"tokens":true`))
 	})
 })
+
+// countingReader counts the bytes read through it.
+type countingReader struct {
+	r io.Reader
+	n int
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += n
+	return n, err
+}

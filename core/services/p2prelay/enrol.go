@@ -2,7 +2,6 @@ package p2prelay
 
 import (
 	"errors"
-	"io"
 	"time"
 
 	"github.com/libp2p/go-libp2p/core/network"
@@ -39,9 +38,20 @@ func (r *Relay) handleEnrol(s network.Stream) {
 		r.reply(s, refused)
 	}
 
-	// Bound the read: the frame reader allows a megabyte, a token needs far less.
+	// The tries are counted before anything is read, so that unreadable
+	// requests and those of an unknown version count too.
+	now := time.Now()
+	ipOK := r.enrolIP.allow(ipKey(from), now)
+	peerOK := r.enrolPeer.allow(p.String(), now)
+	if !ipOK || !peerOK {
+		refuse("too many tries", nil)
+		return
+	}
+	// Any stranger may open this stream in token mode: the declared length
+	// is checked before the body is allocated, as a token needs far less
+	// than the megabyte of the frame reader.
 	var req relayproto.EnrolRequest
-	if err := relayproto.Read(io.LimitReader(s, maxEnrolToken+enrolEnvelope), &req); err != nil {
+	if err := relayproto.ReadMax(s, &req, maxEnrolToken+enrolEnvelope); err != nil {
 		refuse("unreadable request", err)
 		return
 	}
@@ -50,13 +60,6 @@ func (r *Relay) handleEnrol(s network.Stream) {
 		return
 	}
 	refused.V = req.V
-	now := time.Now()
-	ipOK := r.enrolIP.allow(ipKey(from), now)
-	peerOK := r.enrolPeer.allow(p.String(), now)
-	if !ipOK || !peerOK {
-		refuse("too many tries", nil)
-		return
-	}
 	if len(req.Token) > maxEnrolToken {
 		refuse("token too long", nil)
 		return
