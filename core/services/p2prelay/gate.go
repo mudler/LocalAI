@@ -55,6 +55,8 @@ type gate struct {
 	deny func() map[string]bool
 	// maxTokenLife caps the time from now to the expiry of an enrolment.
 	maxTokenLife time.Duration
+	// now is the clock of every decision; see Config.Now.
+	now func() time.Time
 
 	claimCode string
 
@@ -93,12 +95,16 @@ func newGate(cfg *Config) (*gate, error) {
 		tenants:      map[peer.ID]tenantInfo{},
 		deny:         cfg.DenyTenants,
 		maxTokenLife: cfg.MaxTokenLife,
+		now:          cfg.Now,
 		maxPerSet:    cfg.MaxPeersPerAdmin,
 		maxPasses:    cfg.MaxPassesPerAdmin,
 		pendingTTL:   cfg.PendingTTL,
 		maxCircuits:  int64(cfg.MaxCircuits),
 		circuits:     func() int64 { return 0 },
 		book:         newCircuitBook(),
+	}
+	if g.now == nil {
+		g.now = time.Now
 	}
 	for _, p := range cfg.Admins {
 		g.admins[p] = true
@@ -116,7 +122,7 @@ func newGate(cfg *Config) (*gate, error) {
 	// An enrolment also ends when the key that signed its token is no longer
 	// trusted, or when it lasts longer than the relay now allows: that is
 	// how an operator ends what a leaked key enrolled.
-	now := time.Now()
+	now := g.now()
 	for k, set := range g.st.Admins {
 		p, err := peer.Decode(k)
 		if err != nil || g.admins[p] || set.Expires == nil || !token || g.denied(set.Tenant) || !now.Before(*set.Expires) || set.Tenant == "" {
@@ -220,7 +226,7 @@ func (g *gate) adminLocked(p peer.ID, now time.Time) bool {
 func (g *gate) isAdmin(p peer.ID) bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return g.adminLocked(p, time.Now())
+	return g.adminLocked(p, g.now())
 }
 
 // canSetLimits tells whether p may change the limits of the relay: an admin of
@@ -234,7 +240,7 @@ func (g *gate) canSetLimits(p peer.ID) bool {
 	if g.token || len(g.operators) > 0 {
 		return g.operators[p]
 	}
-	return g.adminLocked(p, time.Now())
+	return g.adminLocked(p, g.now())
 }
 
 // vouchers returns the admins that vouch for p at now, p itself if it is an
@@ -260,7 +266,7 @@ func (g *gate) vouchers(p peer.ID, now time.Time) []peer.ID {
 func (g *gate) admitted(p peer.ID) bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return g.open || len(g.vouchers(p, time.Now())) > 0
+	return g.open || len(g.vouchers(p, g.now())) > 0
 }
 
 // passesPendingLocked reports whether some pass can still be used.
@@ -288,7 +294,7 @@ func (g *gate) strangerProtocol(proto protocol.ID) bool {
 	case relayproto.AdminID:
 		return g.unclaimedLocked()
 	case relayproto.PassID:
-		return g.passesPendingLocked(time.Now())
+		return g.passesPendingLocked(g.now())
 	case relayproto.EnrolID:
 		return g.token
 	}
@@ -300,7 +306,7 @@ func (g *gate) strangerProtocol(proto protocol.ID) bool {
 func (g *gate) acceptsStrangers() bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return g.unclaimedLocked() || g.token || g.passesPendingLocked(time.Now())
+	return g.unclaimedLocked() || g.token || g.passesPendingLocked(g.now())
 }
 
 // AllowReserve implements the circuit v2 ACLFilter (layer 2).
@@ -314,7 +320,7 @@ func (g *gate) AllowReserve(p peer.ID, a ma.Multiaddr) bool {
 
 // AllowConnect implements the circuit v2 ACLFilter (layer 3).
 func (g *gate) AllowConnect(src peer.ID, _ ma.Multiaddr, dest peer.ID) bool {
-	return g.allowConnect(src, dest, time.Now())
+	return g.allowConnect(src, dest, g.now())
 }
 
 func (g *gate) allowConnect(src, dest peer.ID, now time.Time) bool {

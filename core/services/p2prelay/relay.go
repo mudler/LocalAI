@@ -326,7 +326,7 @@ func (r *Relay) Status() relayproto.Status {
 }
 
 func (r *Relay) statusLocked(from ma.Multiaddr) relayproto.Status {
-	now := time.Now()
+	now := r.gate.now()
 	admins, members, pending, passes := r.gate.counts(now)
 	st := relayproto.Status{
 		Version:           Version,
@@ -351,7 +351,7 @@ func (r *Relay) statusLocked(from ma.Multiaddr) relayproto.Status {
 	}
 	if r.h != nil {
 		st.PeerID = r.h.ID().String()
-		st.UptimeSeconds = int64(now.Sub(r.start) / time.Second)
+		st.UptimeSeconds = int64(time.Since(r.start) / time.Second)
 	}
 	if from != nil {
 		st.YourAddr = from.String()
@@ -384,7 +384,8 @@ func (r *Relay) loop(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case now := <-sweep.C:
+		case <-sweep.C:
+			now := r.gate.now()
 			r.disconnect(r.gate.sweep(now), "pending membership expired")
 			r.claimTries.prune(now)
 			r.passIP.prune(now)

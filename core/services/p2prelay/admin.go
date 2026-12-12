@@ -43,7 +43,7 @@ func (r *Relay) handleAdmin(s network.Stream) {
 }
 
 func (r *Relay) adminOp(p peer.ID, from ma.Multiaddr, req relayproto.Request) (relayproto.Response, []peer.ID) {
-	now := time.Now()
+	now := r.gate.now()
 	if req.Op == relayproto.OpClaim {
 		if !r.claimTries.allow(ipKey(from), now) {
 			return fail(errClaimRefused.Error()), nil
@@ -144,7 +144,7 @@ func (r *Relay) handlePass(s network.Stream) {
 		return
 	}
 	refused.V = req.V
-	now := time.Now()
+	now := r.gate.now()
 	ipOK := r.passIP.allow(ipKey(s.Conn().RemoteMultiaddr()), now)
 	peerOK := r.passPeer.allow(p.String(), now)
 	if !ipOK || !peerOK {

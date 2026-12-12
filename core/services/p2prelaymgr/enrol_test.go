@@ -6,7 +6,6 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
-	"log/slog"
 	"sync"
 	"time"
 
@@ -14,7 +13,6 @@ import (
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
-	"github.com/mudler/xlog"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -386,8 +384,7 @@ var _ = Describe("Manager with enrolment tokens", func() {
 
 	It("keeps the token out of List, the store and the logs", func() {
 		var logs bytes.Buffer
-		xlog.SetLogger(xlog.NewLoggerWithHandler(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}), xlog.LogLevel("debug")))
-		DeferCleanup(func() { xlog.SetLogger(xlog.NewLogger(xlog.LogLevel("info"), "text")) })
+		captureLogs(&logs)
 
 		f := newFakeRelay(true, clock)
 		f.set(func(f *fakeRelay) { f.accept, f.closedToStrangers = false, true })

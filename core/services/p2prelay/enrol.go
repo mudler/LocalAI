@@ -40,7 +40,7 @@ func (r *Relay) handleEnrol(s network.Stream) {
 
 	// The tries are counted before anything is read, so that unreadable
 	// requests and those of an unknown version count too.
-	now := time.Now()
+	now := r.gate.now()
 	ipOK := r.enrolIP.allow(ipKey(from), now)
 	peerOK := r.enrolPeer.allow(p.String(), now)
 	if !ipOK || !peerOK {

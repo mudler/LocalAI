@@ -221,6 +221,10 @@ type Config struct {
 	// StrangerTimeout closes the connection of a peer that is not a member
 	// (it may only present a pass or claim the relay) after this time.
 	StrangerTimeout time.Duration
+	// Now is the clock of the membership decisions: token checks, expiry,
+	// pending members, passes and the try limits. Nil means time.Now. Stream
+	// deadlines always use the wall clock. Tests set it to move time.
+	Now func() time.Time
 }
 
 // DefaultConfig returns the defaults for a gated relay (open false) or an

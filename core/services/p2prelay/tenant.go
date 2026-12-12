@@ -348,7 +348,7 @@ func (b *circuitBook) release(tenant string) {
 // circuit that AllowConnect allowed. The returned function frees the slot of
 // the tenant, once, when the leg ends.
 func (g *gate) circuitOpened(dest peer.ID) func() {
-	tenant := g.book.claim(dest, time.Now())
+	tenant := g.book.claim(dest, g.now())
 	if tenant == "" {
 		return func() {}
 	}
@@ -358,7 +358,7 @@ func (g *gate) circuitOpened(dest peer.ID) func() {
 
 // circuitFailed is called when the destination leg of an allowed circuit
 // could not be opened.
-func (g *gate) circuitFailed(dest peer.ID) { g.book.unbook(dest, time.Now()) }
+func (g *gate) circuitFailed(dest peer.ID) { g.book.unbook(dest, g.now()) }
 
 // memberCapLocked is the number of members, pending ones included, that the
 // tenant of set may hold in all its sets. A token can lower the relay default
@@ -413,7 +413,7 @@ func (g *gate) openPassesLocked(s *adminSet, now time.Time) int {
 func (g *gate) tenantRate(p peer.ID) int64 {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	now := time.Now()
+	now := g.now()
 	var rate int64
 	for _, a := range g.vouchers(p, now) {
 		set := g.st.Admins[a.String()]

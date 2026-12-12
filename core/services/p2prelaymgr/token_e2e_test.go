@@ -1,10 +1,10 @@
 package p2prelaymgr_test
 
 // End-to-end specs of enrolment tokens: real relays and real libp2p hosts on
-// loopback, the real relay and manager code, a fixture issuer. The relay reads
-// the wall clock, so expiry is tested with short token lifetimes; the
-// boundaries of a token are tested on the verifier with a fixed clock. Nothing
-// here leaves the machine.
+// loopback, the real relay and manager code, a fixture issuer. Expiry and
+// renewal move a fake clock that the relay, the manager and the issuer share,
+// so no spec waits for a token to end; the boundaries of a token are tested on
+// the verifier with a fixed clock. Nothing here leaves the machine.
 //
 // The specs sit in this package rather than in p2prelay because they need the
 // manager, the server fixture and the fake relay of the neighbouring specs.
@@ -15,8 +15,10 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"log/slog"
+	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -24,8 +26,8 @@ import (
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/network"
 	"github.com/libp2p/go-libp2p/core/peer"
+	"github.com/libp2p/go-libp2p/core/protocol"
 	"github.com/libp2p/go-libp2p/p2p/protocol/circuitv2/client"
-	"github.com/mudler/xlog"
 	ma "github.com/multiformats/go-multiaddr"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -59,17 +61,19 @@ func (l *lockedBuffer) String() string {
 type issuer struct {
 	priv ed25519.PrivateKey
 	keys relaytoken.KeySet
+	// now is the clock of the issue and expiry times.
+	now func() time.Time
 }
 
 func newIssuer() *issuer {
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	Expect(err).ToNot(HaveOccurred())
-	return &issuer{priv: priv, keys: relaytoken.KeySet{"k1": pub}}
+	return &issuer{priv: priv, keys: relaytoken.KeySet{"k1": pub}, now: time.Now}
 }
 
 // mint signs a token for a peer. iat and exp are offsets from now.
 func (i *issuer) mint(peerID, tenant string, iat, exp time.Duration) string {
-	now := time.Now()
+	now := i.now()
 	tok, err := relaytoken.Sign(i.priv, relaytoken.Claims{
 		Issuer: "example.test", KeyID: "k1", Tenant: tenant, Peer: peerID,
 		IssuedAt: now.Add(iat), Expires: now.Add(exp),
@@ -127,6 +131,14 @@ func tokenCfg(iss *issuer, operator string) p2prelay.Config {
 	return cfg
 }
 
+// clockedTokenCfg is tokenCfg with the relay and the issuer on clock.
+func clockedTokenCfg(iss *issuer, operator string, clock *fakeClock) p2prelay.Config {
+	iss.now = clock.Now
+	cfg := tokenCfg(iss, operator)
+	cfg.Now = clock.Now
+	return cfg
+}
+
 // newDevice is a phone. It knows no address of the server, so only the relay
 // can lead it there.
 func newDevice() host.Host {
@@ -149,14 +161,50 @@ func redeem(dev host.Host, r *testRelay, code string) error {
 	return err
 }
 
-// reachViaRelay dials srv from dev with the circuit address only. The device
-// never learns a direct address of the server, so a success has gone through
-// the relay.
+// protoEcho answers one byte with the same byte.
+const protoEcho protocol.ID = "/test/echo/1"
+
+// reachViaRelay dials srv from dev with the circuit address only, checks that
+// every connection between them is a relayed (limited) one, and opens a
+// stream over it. The device never learns a direct address of the server.
 func reachViaRelay(dev host.Host, r *testRelay, srv *server) error {
+	sh := srv.host.Libp2p()
+	sh.SetStreamHandler(protoEcho, func(s network.Stream) {
+		defer func() { _ = s.Close() }()
+		b := make([]byte, 1)
+		if _, err := io.ReadFull(s, b); err == nil {
+			_, _ = s.Write(b)
+		}
+	})
 	circuit, err := ma.NewMultiaddr(r.addr() + "/p2p-circuit")
 	Expect(err).ToNot(HaveOccurred())
 	ctx := network.WithAllowLimitedConn(ctx10(), "e2e")
-	return dev.Connect(ctx, peer.AddrInfo{ID: srv.host.ID(), Addrs: []ma.Multiaddr{circuit}})
+	if err := dev.Connect(ctx, peer.AddrInfo{ID: sh.ID(), Addrs: []ma.Multiaddr{circuit}}); err != nil {
+		return err
+	}
+	conns := dev.Network().ConnsToPeer(sh.ID())
+	if len(conns) == 0 {
+		return errors.New("no connection to the server")
+	}
+	for _, c := range conns {
+		if !c.Stat().Limited || !strings.Contains(c.RemoteMultiaddr().String(), "p2p-circuit") {
+			return fmt.Errorf("a connection that is not relayed: %s", c.RemoteMultiaddr())
+		}
+	}
+	s, err := dev.NewStream(ctx, sh.ID(), protoEcho)
+	if err != nil {
+		return fmt.Errorf("stream over the circuit: %w", err)
+	}
+	defer func() { _ = s.Close() }()
+	_ = s.SetDeadline(time.Now().Add(10 * time.Second))
+	if _, err := s.Write([]byte{42}); err != nil {
+		return fmt.Errorf("write over the circuit: %w", err)
+	}
+	b := make([]byte, 1)
+	if _, err := io.ReadFull(s, b); err != nil || b[0] != 42 {
+		return fmt.Errorf("read over the circuit: %v", err)
+	}
+	return nil
 }
 
 var _ = Describe("Enrolment tokens end to end", func() {
@@ -174,10 +222,11 @@ var _ = Describe("Enrolment tokens end to end", func() {
 	BeforeEach(func() {
 		iss = newIssuer()
 		operator = randomPeer()
-		a, b = newServer(), newServer()
+		// The servers admit any device: whether a device reaches a server is
+		// then decided by the relay alone, which is what these specs test.
+		a, b = newOpenServer(), newOpenServer()
 		logs = &lockedBuffer{}
-		xlog.SetLogger(xlog.NewLoggerWithHandler(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}), xlog.LogLevel("debug")))
-		DeferCleanup(func() { xlog.SetLogger(xlog.NewLogger(xlog.LogLevel("info"), "text")) })
+		captureLogs(logs)
 	})
 
 	credsFor := func(s *server, tenant string, lifetime time.Duration) *mintingCreds {
@@ -224,8 +273,13 @@ var _ = Describe("Enrolment tokens end to end", func() {
 		Expect(isConnected(devB, a.host.Libp2p())).To(BeFalse())
 
 		// The pass of one tenant does not work as the other's member list.
-		Expect(a.members(relay.id())).ToNot(ContainElement(devB.ID().String()))
-		Expect(b.members(relay.id())).ToNot(ContainElement(devA.ID().String()))
+		// The devices are pending members until their server confirms them,
+		// so read the full lists of the relay.
+		listA, listB := listOf(a, relay), listOf(b, relay)
+		Expect(listA).To(ContainElement(devA.ID().String()), "positive control: A lists its own device")
+		Expect(listB).To(ContainElement(devB.ID().String()), "positive control: B lists its own device")
+		Expect(listA).ToNot(ContainElement(devB.ID().String()))
+		Expect(listB).ToNot(ContainElement(devA.ID().String()))
 	})
 
 	It("keeps a hostile tenant from reaching, slowing or cutting off the peers of another tenant", func() {
@@ -288,16 +342,19 @@ var _ = Describe("Enrolment tokens end to end", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(r.State).To(Equal(p2prelaymgr.StateUnauthorised))
 		Expect(relay.relay.Status().Admins).To(Equal(1), "only the operator")
-		Expect(b.members(relay.id())).To(BeEmpty())
+		// B is no admin: the relay refuses even to list a set for it.
+		_, err = relayproto.Call(ctx10(), b.host.Libp2p(), relay.h.ID(), relayproto.Request{Op: relayproto.OpList})
+		Expect(err).To(HaveOccurred())
 		Expect(mb.RegisterPass(ctx10(), relay.id(), "pass-of-the-thief", time.Minute)).ToNot(Succeed())
 		Expect(relay.relay.Status().Passes).To(BeZero())
 	})
 
 	It("drops the devices when the token expires and refuses a pass redeemed after", func() {
-		relay := newTestRelay(tokenCfg(iss, operator))
-		c := credsFor(a, poolTenantA, 6*time.Second)
+		clock := newFakeClock()
+		relay := newTestRelay(clockedTokenCfg(iss, operator, clock))
+		c := credsFor(a, poolTenantA, time.Hour)
 		// The loop is not started: nothing renews the enrolment.
-		m := a.managerWith(nil, c, nil)
+		m := a.managerWith(nil, c, clock)
 		dev := newDevice()
 		a.setPaired(dev.ID().String())
 		r, err := m.Add(ctx10(), relay.addr(), "", "")
@@ -311,15 +368,25 @@ var _ = Describe("Enrolment tokens end to end", func() {
 		late := newDevice()
 		Expect(redeem(late, relay, "pass-one-before")).To(Succeed())
 		Expect(isConnected(dev, relay.h)).To(BeTrue())
+		Expect(isConnected(late, relay.h)).To(BeTrue())
+
+		// Before the expiry (and inside the pending time of late) the sweep,
+		// which runs every second, keeps everyone.
+		clock.Advance(5 * time.Minute)
+		Consistently(func() bool { return isConnected(dev, relay.h) && isConnected(late, relay.h) }).
+			WithTimeout(2500 * time.Millisecond).WithPolling(100 * time.Millisecond).Should(BeTrue())
 
 		// After the expiry the relay drops the member, the pending device and
 		// the admin.
+		clock.Advance(56 * time.Minute)
 		Eventually(func() bool { return isConnected(dev, relay.h) || isConnected(late, relay.h) }).
-			WithTimeout(20 * time.Second).WithPolling(200 * time.Millisecond).Should(BeFalse())
+			WithTimeout(10 * time.Second).WithPolling(100 * time.Millisecond).Should(BeFalse())
 		Eventually(func() int { return relay.relay.Status().Admins }).WithTimeout(5 * time.Second).Should(Equal(1))
 
 		after := newDevice()
-		Expect(redeem(after, relay, "pass-two-after")).ToNot(Succeed())
+		// No pass is pending any more, so the relay resets the pass stream of
+		// a stranger before it reads the code.
+		Expect(redeem(after, relay, "pass-two-after")).To(MatchError(ContainSubstring("stream reset")))
 		st := relay.relay.Status()
 		Expect(st.Pending).To(BeZero())
 		Expect(st.Members).To(BeZero())
@@ -328,9 +395,10 @@ var _ = Describe("Enrolment tokens end to end", func() {
 	})
 
 	It("keeps the circuit when the enrolment is renewed before the expiry", func() {
-		relay := newTestRelay(tokenCfg(iss, operator))
-		c := credsFor(a, poolTenantA, 6*time.Second)
-		m := a.managerWith(nil, c, nil)
+		clock := newFakeClock()
+		relay := newTestRelay(clockedTokenCfg(iss, operator, clock))
+		c := credsFor(a, poolTenantA, time.Hour)
+		m := a.managerWith(nil, c, clock)
 		dev := newDevice()
 		a.setPaired(dev.ID().String())
 		_, err := m.Add(ctx10(), relay.addr(), "", "")
@@ -338,14 +406,22 @@ var _ = Describe("Enrolment tokens end to end", func() {
 		Expect(m.Start(ctx10())).To(Succeed())
 		reserve(a, relay)
 		Expect(reachViaRelay(dev, relay, a)).To(Succeed())
+		// The credential source is asked on every sync, so count the
+		// enrolments the relay accepted, not the tokens handed out.
+		enrolled := func() int { return strings.Count(logs.String(), "relay: enrolled") }
+		Eventually(enrolled).WithTimeout(5 * time.Second).Should(BeNumerically(">=", 1))
+		n := enrolled()
+		Consistently(enrolled).WithTimeout(time.Second).Should(Equal(n), "no renewal before half the lifetime")
 
-		// Well past the first expiry. The loop renews at about half the
-		// lifetime, so the tenant is still there.
-		Eventually(func() int { return len(c.tokens()) }).WithTimeout(20 * time.Second).Should(BeNumerically(">=", 3))
-		time.Sleep(7 * time.Second)
-		Expect(relay.relay.Status().Admins).To(Equal(2))
-		Expect(isConnected(dev, relay.h)).To(BeTrue())
-		Expect(stateOf(m, relay.id())).To(Equal(p2prelaymgr.StateInSync))
+		// The loop renews at half the lifetime, before the token ends.
+		clock.Advance(35 * time.Minute)
+		Eventually(enrolled).WithTimeout(10 * time.Second).Should(BeNumerically(">", n))
+		// Past the expiry of the first token, the renewed enrolment holds:
+		// the relay sweeps once a second and finds the tenant still there.
+		clock.Advance(30 * time.Minute)
+		Consistently(func() bool { return relay.relay.Status().Admins == 2 && isConnected(dev, relay.h) }).
+			WithTimeout(2500 * time.Millisecond).WithPolling(100 * time.Millisecond).Should(BeTrue())
+		Eventually(func() string { return stateOf(m, relay.id()) }).WithTimeout(5 * time.Second).Should(Equal(p2prelaymgr.StateInSync))
 		Expect(a.members(relay.id())).To(ConsistOf(dev.ID().String()))
 		fresh := newDevice()
 		a.setPaired(dev.ID().String(), fresh.ID().String())
@@ -380,7 +456,7 @@ var _ = Describe("Enrolment tokens end to end", func() {
 	It("applies the same bounds at a real relay", func() {
 		relay := newTestRelay(tokenCfg(iss, operator))
 		try := func(s *server, iat, exp time.Duration) p2prelaymgr.Relay {
-			c := &fixedCreds{tokens: map[string]string{relay.id(): iss.mint(s.host.ID().String(), "t-"+s.host.ID().String()[:8], iat, exp)}}
+			c := &fixedCreds{tokens: map[string]string{relay.id(): iss.mint(s.host.ID().String(), "t-"+s.host.ID().String(), iat, exp)}}
 			r, err := s.managerWith(nil, c, nil).Add(ctx10(), relay.addr(), "", "")
 			ExpectWithOffset(1, err).ToNot(HaveOccurred())
 			return r
@@ -429,6 +505,7 @@ var _ = Describe("Enrolment tokens end to end", func() {
 		Expect(r.State).To(Equal(p2prelaymgr.StateInSync))
 		Expect(without.enrolCount()).To(Equal(0))
 		Expect(without.received()).ToNot(BeEmpty(), "the admin calls did arrive")
+		Expect(c.tokens()).ToNot(BeEmpty(), "a token was minted for the other relay")
 		for _, tok := range c.tokens() {
 			Expect(string(without.received())).ToNot(ContainSubstring(tok))
 		}
@@ -440,7 +517,9 @@ var _ = Describe("Enrolment tokens end to end", func() {
 		plain := a.manager(nil, false)
 		r, err := plain.Add(ctx10(), relay.addr(), "", "")
 		Expect(err).ToNot(HaveOccurred())
-		Expect(r.State).To(BeElementOf(p2prelaymgr.StateDenied, p2prelaymgr.StateUnauthorised, p2prelaymgr.StateNotAdmin), r.Health)
+		// The gater lets the stranger in (token mode), the admin stream is
+		// closed to it, and with no token the manager never enrols.
+		Expect(r.State).To(Equal(p2prelaymgr.StateDenied), r.Health)
 		Expect(relay.relay.Status().Admins).To(Equal(1))
 		Expect(relay.relay.Status().Members).To(BeZero())
 
@@ -456,6 +535,7 @@ var _ = Describe("Enrolment tokens end to end", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(r.State).To(Equal(p2prelaymgr.StateNoTokens))
 		Expect(old.enrolCount()).To(BeZero())
+		Expect(c.tokens()).ToNot(BeEmpty(), "the source handed out tokens")
 		for _, tok := range c.tokens() {
 			Expect(string(old.received())).ToNot(ContainSubstring(tok))
 		}
@@ -499,17 +579,22 @@ var _ = Describe("Enrolment tokens end to end", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		tokens := append(c.tokens(), bad.tokens()...)
-		Expect(tokens).ToNot(BeEmpty())
+		Expect(c.tokens()).ToNot(BeEmpty())
+		Expect(bad.tokens()).ToNot(BeEmpty())
+		Expect(logs.String()).To(ContainSubstring("enrol"), "the logs were captured")
 		for _, tok := range tokens {
-			// A slice of the signature part is enough to be unique.
-			for name, text := range map[string]string{
-				"logs": logs.String(), "list": string(lst), "check": string(chkJSON), "status": string(st),
-				"admin status": string(remoteJSON), "link": link, "pass": pass,
-			} {
-				Expect(text).ToNot(ContainSubstring(tok), fmt.Sprintf("the token is in the %s", name))
+			payload, sig, ok := strings.Cut(tok, ".")
+			Expect(ok).To(BeTrue())
+			// Each part alone is enough to rebuild or recognise the token.
+			for part, piece := range map[string]string{"token": tok, "payload": payload, "signature": sig} {
+				for name, text := range map[string]string{
+					"logs": logs.String(), "list": string(lst), "check": string(chkJSON), "status": string(st),
+					"admin status": string(remoteJSON), "link": link, "pass": pass,
+				} {
+					Expect(text).ToNot(ContainSubstring(piece), fmt.Sprintf("the %s of the token is in the %s", part, name))
+				}
 			}
 		}
-		Expect(logs.String()).ToNot(BeEmpty())
 	})
 })
 
@@ -537,4 +622,16 @@ func (r *relayOnlyCreds) RelayCredential(ctx context.Context, relayID string) (s
 // isConnected reports whether a has a live connection to b.
 func isConnected(a, b host.Host) bool {
 	return a.Network().Connectedness(b.ID()) == network.Connected
+}
+
+// listOf is the whole list of the set of s on the relay, pending members
+// included.
+func listOf(s *server, r *testRelay) []string {
+	resp, err := relayproto.Call(ctx10(), s.host.Libp2p(), r.h.ID(), relayproto.Request{Op: relayproto.OpList})
+	ExpectWithOffset(1, err).ToNot(HaveOccurred())
+	out := make([]string, 0, len(resp.Peers))
+	for _, p := range resp.Peers {
+		out = append(out, p.ID)
+	}
+	return out
 }
