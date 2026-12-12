@@ -296,4 +296,114 @@ var _ = Describe("tool files: the files a connector tool returns", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(dirs).To(HaveLen(1), "only the directory of the first turn")
 	})
+
+	// chatRevs lists the revisions that the home's history records for a chat.
+	chatRevs := func(f *files.Service, chat string) []int64 {
+		sets, err := f.Store().History(ctx, files.UserActor(alice), workspace.HistoryQuery{Path: session.HomePath(alice), ChatID: chat})
+		ExpectWithOffset(1, err).NotTo(HaveOccurred())
+		var revs []int64
+		for _, cs := range sets {
+			revs = append(revs, cs.Rev)
+		}
+		return revs
+	}
+	// cardFiles lists the files on the cards of the tool calls of a chat.
+	cardFiles := func(r *mcpConnRig, id string) []session.ToolFile {
+		var out []session.ToolFile
+		for _, e := range toolEntries(r.svc, alice, id) {
+			if e.Card != nil {
+				out = append(out, e.Card.Files...)
+			}
+		}
+		return out
+	}
+
+	It("records them as made by a tool of the chat", func() {
+		r, f := rig(search, connectors(), nil)
+		id := create(r.svc, alice)
+		r.turn(id, "hi")
+		p := strings.TrimPrefix(savedPath(result(r, id)), "/workspace/home")
+
+		got := chatFiles(r.svc, alice, id)["build.log"]
+		Expect(got.Origin).To(Equal(session.FileFromTool))
+		Expect(got.Changed).To(BeFalse())
+		Expect(got.Turn).To(Equal(1))
+		card := cardFiles(r, id)
+		Expect(card).To(HaveLen(1))
+		Expect(card[0].Path).To(Equal(p))
+		Expect(card[0].Op).To(Equal(session.ToolFileCreated))
+		Expect(chatRevs(f, id)).To(Equal([]int64{card[0].Rev}))
+
+		r.turn(id, "again")
+		told := r.h.TurnPrompt(id) + strings.Join(r.h.SentRaw(id), "\n")
+		Expect(told).To(MatchRegexp(`build\.log \([^)]*\) created by you`))
+		Expect(told).NotTo(ContainSubstring("uploaded by the user"))
+	})
+
+	It("records them as made by a tool in a scoped chat", func() {
+		r, f := rig(search, connectors(), nil)
+		Expect(f.EnsureHome(ctx, alice)).To(Succeed())
+		n, err := f.Store().Mkdir(ctx, f.Actor(alice), session.HomePath(alice)+"/Acme")
+		Expect(err).NotTo(HaveOccurred())
+		r.save(agents.Agent{ID: "ag", Name: "A", MCPServers: []string{"connector:c1"},
+			Folders: []agents.AgentFolder{{Node: n.ID, Mode: agents.FolderRead}}})
+		id := r.chatWith("ag")
+		r.turn(id, "hi")
+		Expect(chatFiles(r.svc, alice, id)["build.log"].Origin).To(Equal(session.FileFromTool))
+		Expect(cardFiles(r, id)).To(HaveLen(1))
+	})
+
+	It("records the files of a sub-agent's call as the parent's", func() {
+		r, f := rig(func(_ workspace.Actor, text string) []studiotest.ToolStep {
+			if text == "go" {
+				return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"task":"look"}`}, {Say: "ok"}}
+			}
+			return search(workspace.Actor{}, text)
+		}, connectors(), nil)
+		id := create(r.svc, alice)
+		r.turn(id, "go")
+		children := childrenOf(r.svc, alice, id)
+		Expect(children).To(HaveLen(1))
+		child := children[0].ID
+
+		Expect(chatFiles(r.svc, alice, id)["build.log"].Origin).To(Equal(session.FileFromTool))
+		card := cardFiles(r, child)
+		Expect(card).To(HaveLen(1))
+		Expect(chatRevs(f, id)).To(ContainElement(card[0].Rev))
+		Expect(chatRevs(f, child)).NotTo(ContainElement(card[0].Rev))
+	})
+
+	It("removes one file, and only it, when its change is undone", func() {
+		fc := connectors()
+		fc.files = append(fc.files, mcpconns.File{Name: "other.txt", Data: []byte("o")})
+		r, f := rig(func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{{Tool: "doc_search", Args: `{}`}, {Tool: "doc_search", Args: `{}`}, {Say: "ok"}}
+		}, fc, nil)
+		id := create(r.svc, alice)
+		r.turn(id, "hi")
+		card := cardFiles(r, id)
+		Expect(card).To(HaveLen(4))
+		for i, file := range card {
+			_, conflicts, err := f.Store().Undo(ctx, files.UserActor(alice), file.Rev, workspace.UndoOptions{})
+			Expect(err).NotTo(HaveOccurred(), "undo of %s: %+v", file.Path, conflicts)
+			cf, err := r.svc.ChatFiles(ctx, alice, id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cf.Files).To(HaveLen(len(card) - i - 1))
+		}
+	})
+
+	It("keeps the files of a turn that is answered again", func() {
+		r, _ := rig(search, connectors(), nil)
+		id := create(r.svc, alice)
+		r.turn(id, "hi")
+		_, err := r.svc.Regenerate(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		idle(r.svc, alice, id)
+		cf, err := r.svc.ChatFiles(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(cf.Files).To(HaveLen(2), "the file of the removed answer stays, next to the new one")
+		for _, file := range cf.Files {
+			Expect(file.Origin).To(Equal(session.FileFromTool))
+		}
+	})
 })

@@ -19,20 +19,20 @@ import (
 
 const keptNoFiles = "The files were not saved: this chat keeps no files."
 
-// toolFilesFolder is the name of the chat folder that holds the files of the
-// tools of rec: its own, or its parent's for a sub-agent. It makes the folder,
-// and names it, when the chat has none yet.
-func (s *Service) toolFilesFolder(ctx context.Context, rec session.ChatRecord) (string, error) {
-	_, holder, err := s.chatScopes(ctx, rec, false)
+// toolFilesFolder is the chat that holds the files of the tools of rec, itself
+// or its parent for a sub-agent, and the name of its folder. It makes the
+// folder, and names it, when the chat has none yet.
+func (s *Service) toolFilesFolder(ctx context.Context, rec session.ChatRecord) (holder, folder string, err error) {
+	_, holder, err = s.chatScopes(ctx, rec, false)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	// As the user with no fence: a fenced actor cannot make the chat folder.
 	dir, err := s.mgr.EnsureChatFolder(ctx, userChatActor(rec.Principal, ""), holder)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return path.Base(dir.Path), nil
+	return holder, path.Base(dir.Path), nil
 }
 
 // toolFilesDir is the folder of the work folder that holds the files of the
@@ -65,6 +65,11 @@ func noteProbeFiles(ctx context.Context, files []mcpconns.File) bool {
 // is made when the chat has none yet. The files of one call get a folder of
 // their own, so a later call replaces none of them. A file that cannot be
 // written is named and does not fail the call: the tool has run.
+//
+// Each file is a change of the holding chat, as a file that write_file makes,
+// and is listed on the card of the call. So the chat shows it as made by a
+// tool and not as uploaded by the person, and undoing that change removes the
+// one file. A turn that is answered again keeps them, as every changed file.
 func (s *Service) saveToolFiles(ctx context.Context, a workspace.Actor, files []mcpconns.File) string {
 	const none = "The files were not saved: this chat has no work folder."
 	if !privacy.Allows(ctx, privacy.StoreContent) {
@@ -80,7 +85,7 @@ func (s *Service) saveToolFiles(ctx context.Context, a workspace.Actor, files []
 	if s.chatPrivacy(ctx, rec) >= privacy.ZeroRetention {
 		return keptNoFiles
 	}
-	folder, err := s.toolFilesFolder(ctx, rec)
+	holder, folder, err := s.toolFilesFolder(ctx, rec)
 	if err == nil {
 		err = s.makeWorkFolder(ctx, a, folder)
 	}
@@ -96,12 +101,23 @@ func (s *Service) saveToolFiles(ctx context.Context, a workspace.Actor, files []
 	if workspace.HasFence(a) {
 		guest = workfiles.ChatGuestFolder
 	}
-	// As makeWorkFolder: a change set of no chat, with the fence kept.
+	// The folder of the call is made first, as makeWorkFolder makes it: a
+	// change set of no chat. The change set of each file then holds that file
+	// alone, and can be undone while the others stay.
 	user := a
 	user.ChatID = ""
+	if _, err := s.d.Files.Store().Mkdir(ctx, user, strings.TrimSuffix(dir, "/")); err != nil {
+		s.log.Warn("studio: could not make the folder of the files of a connector tool", "chat", a.ChatID, "error", err)
+		return "The files were not saved: the work folder of this chat could not be written."
+	}
+	// With the fence kept: only the chat that the change belongs to differs.
+	writer := a
+	writer.ChatID = holder
 	var saved, failed []string
+	var made []session.ToolFile
 	for _, f := range files {
-		n, err := s.d.Files.Store().Put(ctx, user, dir+f.Name, bytes.NewReader(f.Data), workspace.PutOptions{})
+		n, err := s.d.Files.Store().Put(ctx, writer, dir+f.Name, bytes.NewReader(f.Data),
+			workspace.PutOptions{Title: "Chat saved " + f.Name})
 		if err != nil {
 			s.log.Warn("studio: could not save a file of a connector tool", "chat", a.ChatID, "error", err)
 			failed = append(failed, fmt.Sprintf("The file %s was not saved.", f.Name))
@@ -109,10 +125,15 @@ func (s *Service) saveToolFiles(ctx context.Context, a workspace.Actor, files []
 		}
 		s.d.Files.Written(ctx, n, a.Principal)
 		saved = append(saved, guest+sub+f.Name)
+		made = append(made, session.ToolFile{Path: s.d.Files.Rel(a.Principal, n.Path), Rev: n.Rev, Op: session.ToolFileCreated})
 	}
 	var lines []string
 	if len(saved) > 0 {
+		session.SetToolFiles(ctx, made)
 		s.bus.Publish(key(a.Principal, a.ChatID), session.Event{Kind: session.KindFiles})
+		if holder != a.ChatID {
+			s.bus.Publish(key(a.Principal, holder), session.Event{Kind: session.KindFiles})
+		}
 		lines = append([]string{"Files saved:"}, saved...)
 	}
 	return strings.Join(append(lines, failed...), "\n")

@@ -171,6 +171,11 @@ with `***` first. The API returns it as `output` in the answer of
   gets one, on its first turn as later. An agent's read-only folder is never
   written. A run that may not call the tool writes nothing. A sub-agent saves in
   its parent's chat folder.
+  The chat counts them as made by a tool, as a file that `write_file` makes: they
+  are listed under the call, the Files pane does not show them as your uploads,
+  and they are part of the chat's changes (the parent's, for a sub-agent). Each
+  file is one change, so you can undo it alone in the history of **Files**. When
+  you answer a message again or edit it, the files stay.
 - **Limits of files.** One result keeps at most 10 files and 64 MiB in all. An
   administrator sets both in **Settings > Tools**
   (`chats_mcp_result_max_files` and `chats_mcp_result_max_mb`, see
