@@ -63,3 +63,72 @@ var _ = Describe("the action policy of an unattended run", func() {
 		}
 	})
 })
+
+var _ = Describe("the action policy of a run a person watches", func() {
+	send := builtins.ActTool{Name: "reply", Class: builtins.ClassSend, ArgsHash: "h1"}
+	bash := builtins.ActTool{Name: "bash", Class: builtins.ClassFiles, External: true, ArgsHash: "h1"}
+	ceiling := []string{builtins.ClassFiles, builtins.ClassSend, builtins.ClassSpend}
+	once := func(tool, hash string, missing ...string) []builtins.OnceGrant {
+		return []builtins.OnceGrant{{ID: "r1", Tool: tool, ArgsHash: hash, Missing: missing}}
+	}
+
+	It("asks when the ceiling would admit what is missing, and names every missing grant", func() {
+		v := builtins.ActPolicy{Attended: true, Ceiling: ceiling}.Decide(bash)
+		Expect(v.Allowed).To(BeFalse())
+		Expect(v.Ask).To(BeTrue())
+		Expect(v.MissingAll).To(Equal([]string{builtins.ClassFiles, builtins.ClassSpend}))
+		Expect(v.Sentence).To(ContainSubstring("I asked the owner"))
+	})
+
+	It("does not ask for a grant above the ceiling, nor for an unclassified tool", func() {
+		v := builtins.ActPolicy{Attended: true, Ceiling: []string{builtins.ClassFiles}}.Decide(bash)
+		Expect(v.Ask).To(BeFalse())
+		Expect(v.Reason).To(Equal("above_ceiling"))
+		u := builtins.ActPolicy{Attended: true, Ceiling: ceiling}.Decide(builtins.ActTool{Name: "x", Class: "weird"})
+		Expect(u.Ask).To(BeFalse())
+		Expect(u.Allowed).To(BeFalse())
+	})
+
+	It("never asks of a read only run, and a one-use grant does not override it", func() {
+		p := builtins.ActPolicy{Attended: true, ReadOnly: true, Ceiling: ceiling, Once: once("reply", "h1", builtins.ClassSend)}
+		v := p.Decide(send)
+		Expect(v.Allowed).To(BeFalse())
+		Expect(v.Ask).To(BeFalse())
+		Expect(v.Reason).To(Equal("read_only"))
+	})
+
+	It("allows a call by a one-use grant for the same tool and arguments only", func() {
+		p := builtins.ActPolicy{Attended: true, Ceiling: ceiling, Once: once("reply", "h1", builtins.ClassSend)}
+		v := p.Decide(send)
+		Expect(v.Allowed).To(BeTrue())
+		Expect(v.Reason).To(Equal("once"))
+		Expect(v.GrantID).To(Equal("r1"))
+		other := send
+		other.ArgsHash = "h2"
+		Expect(p.Decide(other).Allowed).To(BeFalse(), "other arguments")
+		nohash := send
+		nohash.ArgsHash = ""
+		Expect(p.Decide(nohash).Allowed).To(BeFalse(), "a call with no hash never matches")
+		Expect(p.Decide(builtins.ActTool{Name: "other", Class: builtins.ClassSend, ArgsHash: "h1"}).Allowed).To(BeFalse(), "another tool")
+		// A grant that stands in for send does not cover files and spend too.
+		p.Once = once("bash", "h1", builtins.ClassFiles)
+		Expect(p.Decide(bash).Allowed).To(BeFalse(), "it must cover every missing grant")
+	})
+
+	It("lets a lowered ceiling win over a one-use grant", func() {
+		p := builtins.ActPolicy{Attended: true, Ceiling: []string{builtins.ClassFiles}, Once: once("reply", "h1", builtins.ClassSend)}
+		Expect(p.Decide(send).Allowed).To(BeFalse())
+	})
+
+	It("allows what the run holds, and reads", func() {
+		Expect(builtins.ActPolicy{Attended: true, Held: []string{builtins.ClassSend}}.Decide(send).Allowed).To(BeTrue())
+		Expect(builtins.ActPolicy{Attended: true}.Decide(builtins.ActTool{Name: "ls", Read: true}).Allowed).To(BeTrue())
+	})
+
+	It("leaves the unattended answer as it was", func() {
+		v := builtins.ActPolicy{}.Decide(send)
+		Expect(v.Ask).To(BeFalse())
+		Expect(v.Missing).To(Equal(builtins.ClassSend))
+		Expect(v.Reason).To(Equal("not_granted"))
+	})
+})

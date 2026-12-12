@@ -47,6 +47,9 @@ func unattended(origin string) bool {
 //   - Job run: jobs have no list of their own, so the run holds the act.*
 //     grants of its agent, and nothing without one.
 func (s *Service) actPolicy(ctx context.Context, rec session.ChatRecord) (builtins.ActPolicy, bool) {
+	if pol, ok := s.attendedPolicy(ctx, rec); ok {
+		return pol, true
+	}
 	if !unattended(rec.Origin) {
 		return builtins.ActPolicy{}, false
 	}
@@ -195,8 +198,14 @@ func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, 
 	if req.Name == "" {
 		req.Name = t.Name
 	}
-	t.ActRefused = t.ActRefused || !pol.Decide(req).Allowed
 	run := t.Run
+	if pol.Attended {
+		// A person watches: a refused call asks them, at each call, with the
+		// rights read again then (gateAttendedAct).
+		t.Run = s.gateAttendedAct(rec, req, run)
+		return t
+	}
+	t.ActRefused = t.ActRefused || !pol.Decide(req).Allowed
 	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
 		v := pol.Decide(req)
 		if !req.Read {
@@ -206,6 +215,9 @@ func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, 
 		if !v.Allowed {
 			if v.Reason == "not_granted" {
 				s.refusedActs.LoadOrStore(rec.ID, v.Missing)
+				// The run ends as before; the request stays with the chat for
+				// the host to propose again.
+				s.recordUnattendedAct(ctx, rec, req, v, args)
 			}
 			addontools.OutcomeFrom(ctx).Deny("act_" + v.Reason)
 			return v.Sentence, nil
@@ -259,6 +271,10 @@ func (s *Service) gateVoiceProfile(rec session.ChatRecord, pol builtins.ActPolic
 		case localaitools.ActionList:
 			return run(ctx, args)
 		case localaitools.ActionDelete:
+			if pol.Attended {
+				// A person watches: the policy decides, and may ask them.
+				return gated(ctx, args)
+			}
 			s.log.Info("studio: unattended action", "chat", rec.ID, "origin", rec.Origin, "origin_id", rec.OriginID,
 				"tool", t.Name, "allowed", false, "reason", "voice_delete_unattended")
 			addontools.OutcomeFrom(ctx).Deny("act_voice_delete_unattended")

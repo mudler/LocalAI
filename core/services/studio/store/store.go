@@ -12,6 +12,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -284,6 +285,11 @@ type Store interface {
 	// frontends that change the same chat at once do not lose either change.
 	// UpdateChat leaves the state alone.
 	UpdateEgress(ctx context.Context, principal, chatID string, change func(*egress.ChatState) error) error
+
+	// UpdateActs changes the approve cards of a chat (requests, one-use
+	// grants, run grants) in one atomic step, as UpdateEgress does for the
+	// network. UpdateChat leaves the state alone.
+	UpdateActs(ctx context.Context, principal, chatID string, change func(*acts.ChatState) error) error
 
 	// UpdateGoal changes the goal of a chat in one atomic step: change gets a
 	// copy of the current goal (nil when the chat has none) and returns the

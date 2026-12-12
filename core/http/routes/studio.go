@@ -235,6 +235,8 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.DELETE(base+"/:id/egress/destination-denials/:host/:port", h.DeleteDestinationDenial)
 	e.DELETE(base+"/:id/egress/rules/:host/:port", h.DeleteEgressRule)
 	e.POST(base+"/:id/egress/consent", h.EgressConsent)
+	e.GET(base+"/:id/act-requests", h.ListActRequests)
+	e.POST(base+"/:id/act-requests/:rid/decide", h.DecideActRequest)
 	e.GET(base+"/files/search", h.SearchFiles)
 	// The pages of the workspace: the chats feature lets the request in, and
 	// the handlers check the pages feature too.

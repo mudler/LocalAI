@@ -3948,3 +3948,34 @@ type ChatsReachReason struct {
 	// addon, connectors or settings. Empty when nowhere.
 	Change string `json:"change,omitempty" example:"addon"`
 }
+
+// ChatsActRequest is a call that the action policy refused in a chat the
+// person watches, and that they may approve. It carries a redacted summary of
+// the arguments and their hash, never the content.
+type ChatsActRequest struct {
+	ID       string `json:"id"`
+	Tool     string `json:"tool"`
+	ArgsHash string `json:"args_hash"`
+	Summary  string `json:"summary,omitempty"`
+	// Missing are the act.* grants the call lacked.
+	Missing []string `json:"missing"`
+	// Text is the sentence of the card, written by the host.
+	Text   string `json:"text"`
+	Origin string `json:"origin,omitempty"`
+	State  string `json:"state" enums:"pending,once,run,permanent,denied,expired,refused"`
+	// Permanent says whether the permission can be made permanent (plain
+	// act.* classes only).
+	Permanent bool   `json:"permanent"`
+	AskedAt   string `json:"asked_at"`
+	ExpiresAt string `json:"expires_at"`
+}
+
+// ChatsActRequestList lists the action requests of a chat.
+type ChatsActRequestList struct {
+	Requests []ChatsActRequest `json:"requests"`
+}
+
+// ChatsActDecision answers an action request.
+type ChatsActDecision struct {
+	Decision string `json:"decision" enums:"once,run,permanent,deny"`
+}
