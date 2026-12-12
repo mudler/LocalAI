@@ -47,6 +47,13 @@ type gate struct {
 	// passes maps the hash of a pass code to its admin.
 	passes map[string]peer.ID
 
+	// token is true in token mode: admins are enrolled with signed tokens.
+	token bool
+	// tenants holds the enrolled admins. Its entries are a subset of admins.
+	tenants map[peer.ID]tenantInfo
+	// deny returns the denied tenants, or is nil.
+	deny func() map[string]bool
+
 	claimCode string
 
 	maxPerSet   int
@@ -60,6 +67,13 @@ type gate struct {
 var errClaimRefused = errors.New("claim refused")
 
 func newGate(cfg *Config) (*gate, error) {
+	token := len(cfg.IssuerKeys) > 0
+	if token && cfg.Open {
+		return nil, errors.New("p2prelay: token mode and open mode exclude each other")
+	}
+	if token && len(cfg.Admins) == 0 {
+		return nil, errors.New("p2prelay: token mode needs a named admin (an operator)")
+	}
 	path := filepath.Join(cfg.DataDir, stateFile)
 	st, err := loadState(path)
 	if err != nil {
@@ -71,6 +85,9 @@ func newGate(cfg *Config) (*gate, error) {
 		open:        cfg.Open,
 		admins:      map[peer.ID]bool{},
 		operators:   map[peer.ID]bool{},
+		token:       token,
+		tenants:     map[peer.ID]tenantInfo{},
+		deny:        cfg.DenyTenants,
 		maxPerSet:   cfg.MaxPeersPerAdmin,
 		maxPasses:   cfg.MaxPassesPerAdmin,
 		pendingTTL:  cfg.PendingTTL,
@@ -87,6 +104,17 @@ func newGate(cfg *Config) (*gate, error) {
 			return nil, fmt.Errorf("p2prelay: %s: claimed admin %q: %w", path, s, err)
 		}
 		g.admins[p] = true
+	}
+	// An enrolled admin keeps its set until its expiry. A token only counts
+	// in token mode, so leaving that mode drops the sets of enrolled admins.
+	now := time.Now()
+	for k, set := range g.st.Admins {
+		p, err := peer.Decode(k)
+		if err != nil || g.admins[p] || set.Expires == nil || !token || !now.Before(*set.Expires) || set.Tenant == "" {
+			continue
+		}
+		g.admins[p] = true
+		g.tenants[p] = tenantInfo{Tenant: set.Tenant, Expires: *set.Expires}
 	}
 	// An admin removed from the configuration loses its set.
 	for k := range g.st.Admins {
@@ -154,12 +182,26 @@ func (g *gate) save() error {
 	return saveState(g.path, &g.st)
 }
 
-func (g *gate) unclaimedLocked() bool { return !g.open && len(g.admins) == 0 }
+// unclaimedLocked tells whether the relay waits for a claim. Token mode has
+// no claim: it always has an operator.
+func (g *gate) unclaimedLocked() bool { return !g.open && !g.token && len(g.admins) == 0 }
+
+// adminLocked reports whether p is an admin at now: a configured or claimed
+// admin, or an enrolled one whose token has not expired. Callers hold mu.
+func (g *gate) adminLocked(p peer.ID, now time.Time) bool {
+	if !g.admins[p] {
+		return false
+	}
+	if t, ok := g.tenants[p]; ok && !now.Before(t.Expires) {
+		return false
+	}
+	return true
+}
 
 func (g *gate) isAdmin(p peer.ID) bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return g.admins[p]
+	return g.adminLocked(p, time.Now())
 }
 
 // canSetLimits tells whether p may change the limits of the relay: an admin of
@@ -168,7 +210,9 @@ func (g *gate) isAdmin(p peer.ID) bool {
 func (g *gate) canSetLimits(p peer.ID) bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	if len(g.operators) > 0 {
+	// In token mode the relay is shared with enrolled admins that must never
+	// change what every tenant runs with, whatever the configuration holds.
+	if g.token || len(g.operators) > 0 {
 		return g.operators[p]
 	}
 	return g.admins[p]
@@ -178,7 +222,7 @@ func (g *gate) canSetLimits(p peer.ID) bool {
 // admin. Callers hold mu.
 func (g *gate) vouchers(p peer.ID, now time.Time) []peer.ID {
 	var out []peer.ID
-	if g.admins[p] {
+	if g.adminLocked(p, now) {
 		out = append(out, p)
 	}
 	for a, until := range g.members[p] {
@@ -312,7 +356,7 @@ func (g *gate) claim(p peer.ID, code string) error {
 func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relayproto.Response, []peer.ID) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if !g.admins[p] {
+	if !g.adminLocked(p, now) {
 		return fail("not an admin"), nil
 	}
 	key := p.String()
@@ -526,7 +570,25 @@ func (g *gate) sweep(now time.Time) []peer.ID {
 	defer g.mu.Unlock()
 	var expired []peer.ID
 	changed := false
-	for _, set := range g.st.Admins {
+	denied := g.deniedSet()
+	for k, set := range g.st.Admins {
+		// An enrolled admin ends with its token or when its tenant is denied;
+		// its members go with it.
+		if set.Expires != nil && (!now.Before(*set.Expires) || denied[set.Tenant]) {
+			if a, err := peer.Decode(k); err == nil {
+				delete(g.admins, a)
+				delete(g.tenants, a)
+				expired = append(expired, a)
+			}
+			for mk := range set.Peers {
+				if id, err := peer.Decode(mk); err == nil {
+					expired = append(expired, id)
+				}
+			}
+			delete(g.st.Admins, k)
+			changed = true
+			continue
+		}
 		for k, m := range set.Peers {
 			if !m.live(now) {
 				delete(set.Peers, k)
