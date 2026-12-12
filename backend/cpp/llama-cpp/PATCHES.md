@@ -42,7 +42,7 @@ description. `patch` ignores all of it.
 | `0018-spec-draft-vocab-list.patch` | Backport of ggml-org/llama.cpp#31031 (open): `--spec-draft-vocab FNAME` makes the draft context score only the token ids of a list (and the end-of-generation ids) with a copy of those rows of the LM head; the target still verifies every token over the full vocabulary. `scripts/build-draft-vocab.py` builds a list from a corpus. Test, documentation page and README lines of the pull request left out. Drop it when the pin contains #31031. |
 | `0019-spec-draft-vocab-auto.patch` | Draft vocabulary trim without a list file: `common_params_speculative_draft::vocab_trim` (a shortlist of the control and end-of-generation tokens plus the lowest ids) and `vocab_auto` (the size from the vocabulary, and a run-time choice between the shortlist and the full head from the measured tokens per second). Model option `spec_vocab_trim` (`auto`, `off`, a size or a list file), `--spec-draft-vocab` also takes `auto` and a number. Rules below. |
 | `0020-drop-page-cache-after-load.patch` | Linux, GPU that shares memory with the CPU (CUDA or Vulkan integrated GPU: GB10, Thor, Orin): the loader reads the weights with `read()` and the kernel keeps the whole file in the page cache next to the device copy. `load_all_data()` now drops each tensor's cached pages right after the copy, and the whole file once at the end (`posix_fadvise` with `POSIX_FADV_DONTNEED`). New header plus three hooks; `LLAMA_LOCALAI_DROP_PAGE_CACHE=0`, or the model option `localai_drop_page_cache:false`, runs the upstream loader. Related: ggml-org/llama.cpp#32992 (open). Rules below. |
-| `0021-fast-sample-top-k.patch` | Sampling without the full candidate array: a greedy sampler chain takes the argmax of the logits row, and a chain whose first effective sampler is top-k (the default server chain, the drafters' samplers) gets the k largest logits straight from the row. The sampled tokens are the upstream ones (ties and NaN fall back). New header plus small hooks in `common/sampling.cpp`; `LLAMA_LOCALAI_FAST_SAMPLE=0`, or the model option `localai_fast_sample:false`, runs the upstream code. Rules below. |
+| `0021-fast-sample-top-k.patch` | Sampling without the full candidate array: a greedy sampler chain takes the argmax of the logits row, and a chain whose first effective sampler is top-k (the default server chain, the drafters' samplers) gets the k largest logits straight from the row. The sampled tokens are the upstream ones, ties included; a NaN falls back. New header plus small hooks in `common/sampling.cpp`; `LLAMA_LOCALAI_FAST_SAMPLE=0`, or the model option `localai_fast_sample:false`, runs the upstream code. Rules below. |
 | `0022-graph-arenas-per-topology.patch` | Backport of ggml-org/llama.cpp#31156 (open): the context keeps the graphs of up to 16 to 64 ubatch shapes instead of two, and a decode or speculative verify ubatch smaller than `n_ubatch` gets a scheduler of its own that shares the compute buffers of the main one, so its graph, splits and CUDA graph are reused when the number of streams or drafted tokens changes. Test cases of the pull request left out. `LLAMA_LOCALAI_GRAPH_ARENAS=0`, or the model option `localai_graph_arenas:false`, keeps two graphs on the main scheduler. Drop it when the pin contains #31156. Rules below. |
 | `0023-cuda-mmvq-small-k-row-bounds.patch` | The row-bounds fix of ggml-org/llama.cpp#33019 (open), without its speed change: the single-token quantized mat-vec kernel guards a partial last row block with the row count, not with the output column stride, so `MUL_MAT_ID` no longer writes into the next expert's output or past the buffer. No switch. Drop it when the pin contains a fix. Rules below. |
 | `0024-cuda-mmvq-split-gate-weights.patch` | The gate/up read split of ggml-org/llama.cpp#33019 (open): with short rows (`small_k`) the fused mat-vec kernel reads the gate weights in a loop of their own. Bit-identical. Runs by default on NVIDIA Thor only (compute capability 11.0, shared memory); `LLAMA_LOCALAI_SPLIT_GATE=0` or the model option `localai_split_gate:false` turns it off, `LLAMA_LOCALAI_SPLIT_GATE=1` or `localai_split_gate:true` turns it on for every GPU that has the kernel. Thor decode 3% to 4% faster, no change on GB10; the discrete-GPU numbers are the pull request's, not measured by LocalAI. | Drop when the pin contains #33019. |
@@ -2187,7 +2187,7 @@ New file `common/localai-fast-sample.h`; hooks in `sampling.cpp`.
 
 `common_sampler_sample()` fills a candidate array of `n_vocab` entries from
 the logits row and runs the sampler chain on it. With a 150K to 250K
-vocabulary the fill and the top-k sort over it are host time between two
+vocabulary the fill and the top-k select over it are host time between two
 decode steps, paid once per sampled row: per slot at every step, and per
 row of a speculative verify. 0021 picks, per sampler at init, one of two
 shortcuts:
@@ -2196,7 +2196,8 @@ shortcuts:
   `common_sampler_init`: temperature 0, or top-k 1 last), and every other
   sampler in it keeps the largest logit (top-k, top-p, min-p, top-n-sigma,
   temperature) or is a no-op in its configuration. `common_sampler_sample()`
-  returns the argmax of the row. The candidates are built from the same row,
+  returns the argmax of the row, found in two passes over fixed-width lanes
+  that the compiler vectorizes. The candidates are built from the same row,
   with the same chain, only when a caller asks for them
   (`common_sampler_get_candidates()`).
 - Top-k prefix. Every sampler before the first top-k with `0 < k <= 256` is a
@@ -2208,11 +2209,16 @@ shortcuts:
   and does nothing). This covers the default server chain at any temperature
   and the samplers of the drafters (draft-simple, MTP, EAGLE-3: top-k 10).
 
-Exactness: both shortcuts give up, and the row takes the upstream path, when
-the order is not unique (a logit equal to the largest one, or to the k-th
-largest one, inside or outside the selection), when the row has a NaN, and
-when a backend sampler already worked on the row. A sort with ties is not the
-same across algorithms, so this keeps the tokens equal to upstream's. They
+Exactness: both shortcuts give the upstream token, ties included. Upstream's
+top-k with `k <= 128` is `std::partial_sort`, a heap select: it acts only on a
+value larger than the smallest of the `k` it holds. The header calls the same
+function, with the same comparison, on the first `k` logits and those larger
+values, in row order, so equal logits come out in upstream's order. Above 128
+upstream sorts in buckets, so the prefix gives up on a tie at or above the
+`k`-th largest logit. The argmax gives up on a tie at the largest logit, and
+the row then takes the top-k prefix when the chain has one, else the upstream
+path. Both give up when the row has a NaN and when a backend sampler already
+worked on the row. They
 are never used with a logit bias (user biases or suppressed tokens), a
 reasoning budget, or mirostat; the argmax is not used while a grammar
 applies, and the top-k prefix not when the grammar is applied first. With
@@ -2229,7 +2235,7 @@ upstream path. The model option `localai_fast_sample` writes `1` (`true`) or
 | F5 | `localai_fast_sample_argmax`, `localai_fast_sample_top_k` before `gsmpl->set_logits(ctx, idx)` in `common_sampler_sample()` | The shortcuts; the upstream fill runs when neither applies. |
 | F6 | `build the candidates the argmax skipped` in `common_sampler_get_candidates()` | Builds the candidates of an argmax sample on demand. |
 
-`sampling.cpp` gets 24 added lines and loses none; the header has 209.
+`sampling.cpp` gets 24 added lines and loses none; the header has 280.
 
 Upstream invariants it relies on. Check them after a bump:
 
@@ -2249,6 +2255,9 @@ Upstream invariants it relies on. Check them after a bump:
    member.
 6. Callers read the candidates of the last sample through
    `common_sampler_get_candidates()`, not through `cur_p` directly.
+7. `llama_token_data_array_partial_sort_inplace()` runs `std::partial_sort`
+   with `a.logit > b.logit` for `npartial <= 128`. Another algorithm or
+   comparison changes the order of equal logits, and the prefix must follow it.
 
 Measured with `llama-server` from one binary (`-np 8 -c 32768 -fa on`), the
 switch off and on in two servers, alternated, 8 prose prompts of 192 tokens
@@ -2275,6 +2284,33 @@ repeatable loss of more than about 3%; the Thor rerun has not run yet. If it
 confirms the loss, keep the drafters' samplers (`common/speculative.cpp`:
 top-k alone, or top-k then temperature) on the upstream path in
 `localai_fast_sample_init()`. `LLAMA_LOCALAI_FAST_SAMPLE=0` turns the patch off.
+
+Ties in the prefix and the vectorized argmax were measured as two builds of
+the series, before and after, both with the switch on. The argmax and the top-k
+scan were most of the host time between two decode steps: on Thor the plain
+argmax of one 248K-token row took about 1 ms inside the server. NVIDIA GB10,
+Qwen4-35B-A3B Q4-class GGUF, `llama-server -np 16 --kv-unified`, drafts of 7
+(`draft-dflash2`) and 3 (`draft-mtp`), 384 tokens per request, tokens per
+second, medians of 3, the change in percent over an editing, a code and a prose
+prompt:
+
+| Setup | Greedy, top-k 1 | Temperature 0, default chain | Temperature 0.8 |
+|---|---|---|---|
+| `draft-dflash2`, 1 stream | +1.0% to +6.6% | +1.7% to +6.5% | +1.8% to +7.0% |
+| `draft-mtp`, 1 stream | +1.3% to +1.8% | +1.3% to +4.4% | +2.1% to +4.3% |
+| no draft, 1 stream | +0.6% to +2.3% | +1.3% to +2.2% | +2.0% to +4.4% |
+| no draft, 8 streams (code, prose) | +6.4%, +8.3% | | +6.9%, +8.1% |
+
+No cell was slower. The outputs of both builds and of the upstream path
+(`LLAMA_LOCALAI_FAST_SAMPLE=0`) were identical in all 31 cells, temperature 0.8
+with a fixed seed included.
+
+On Thor the same two builds measured +2.3% to +10.6% with `draft-dflash2`,
++2.3% to +4.9% without a draft at 1 stream and +9.2% to +11.5% at 8 streams,
+outputs identical in all 22 cells (`draft-mtp` not compared there).
+
+A request with a logit bias, `ignore_eos` among them, still takes the upstream
+path: a benchmark that sets it measures neither shortcut.
 
 ## Rules for 0022 (graph arenas per ubatch shape, backport of #31156)
 
