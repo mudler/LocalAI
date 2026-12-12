@@ -28,6 +28,10 @@ const (
 	handoverFailedInterrupted   = "interrupted"
 )
 
+// handoverWarnEvery is the time between two warnings about one job that the
+// leader goes on looking at.
+const handoverWarnEvery = 10 * time.Minute
+
 // HandoverOptions configures the handover host.
 type HandoverOptions struct {
 	// Store holds the jobs. Required.
@@ -52,8 +56,8 @@ type HandoverOptions struct {
 //
 // State mode: single-runner. The jobs are in the shared store. A tool, on any
 // process, only writes a job; the frontend that leads drives them. What the
-// leader keeps in memory, since when the starts of a job fail, may be lost:
-// the next leader counts again.
+// leader keeps in memory, since when a start or a send of a job fails and when
+// it last warned about one, may be lost: the next leader counts again.
 type Handovers struct {
 	svc *Service
 	o   HandoverOptions
@@ -64,7 +68,8 @@ type Handovers struct {
 	once sync.Once
 
 	mu      sync.Mutex
-	failing map[string]time.Time // by job ID
+	failing map[string]time.Time // by job ID, or result: and the job ID
+	warned  map[string]time.Time // the last warning, by job ID
 	pruned  time.Time            // the last time old jobs were forgotten here
 }
 
@@ -84,7 +89,25 @@ func NewHandovers(svc *Service, o HandoverOptions) (*Handovers, error) {
 		o.Logger = slog.Default()
 	}
 	return &Handovers{svc: svc, o: o, log: o.Logger, wake: make(chan struct{}, 1), done: make(chan struct{}),
-		failing: map[string]time.Time{}}, nil
+		failing: map[string]time.Time{}, warned: map[string]time.Time{}}, nil
+}
+
+// warnDue says whether a job may be warned about again.
+func (h *Handovers) warnDue(id string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := h.o.Clock()
+	if last, ok := h.warned[id]; ok && now.Sub(last) < handoverWarnEvery {
+		return false
+	}
+	h.warned[id] = now
+	return true
+}
+
+func (h *Handovers) forgetWarning(id string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.warned, id)
 }
 
 // SetHandovers gives the service its handover host. Without one a messaging

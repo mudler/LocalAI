@@ -43,6 +43,9 @@ type agentObs struct {
 	Answer string
 	// Title is the sub-agent's title.
 	Title string
+	// NoResult is true for a job that ended without a result: no message told
+	// the chat.
+	NoResult bool
 }
 
 // agentOf returns the sub-agent of this chat that w.Job names, or false.
@@ -106,6 +109,9 @@ func (h *Loops) armAgent(ctx context.Context, a workspace.Actor, w *loops.Watch,
 	if err != nil {
 		return true, fmt.Errorf("could not read sub-agent %s; try again", w.Job)
 	}
+	if obs.NoResult {
+		return true, fmt.Errorf("sub-agent %s has already ended (%s). It has no result and no message about it came; tell the person that", w.Job, obs.State)
+	}
 	if obs.Finished {
 		return true, fmt.Errorf("sub-agent %s has already finished (%s). Its result arrived as a message.", w.Job, obs.State)
 	}
@@ -150,7 +156,7 @@ func (h *Loops) observeAgent(ctx context.Context, user, parent string, rec sessi
 		return o, nil
 	case job && webJob(j) && (j.State != handover.StateDone || info.Last == "" && !info.Running):
 		// What a job that failed or was stopped wrote last is not its result.
-		o.Finished, o.State = true, string(j.State)
+		o.Finished, o.State, o.NoResult = true, string(j.State), j.State != handover.StateDone
 		return o, nil
 	}
 	if !info.Running && info.Last != "" {

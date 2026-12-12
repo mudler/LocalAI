@@ -62,6 +62,7 @@ var _ = Describe("Answering and approving a handover job over HTTP", func() {
 		}
 		change := open("APPR", "approval", "Write a doc\nacme/docs\n- title: <b>Q3</b>")
 		change.Proposal, change.Digest = "proposal-secret", "digest-secret"
+		change.Connection = "Team notes"
 		Expect(hs.Add(ctx, handover.Job{ID: "job1", Owner: "alice", ParentChat: parent, WorkerChat: worker, AgentID: "a1", AgentName: "Researcher",
 			Code: "K7PQ", State: handover.StateWaitingAnswer, Requests: []handover.Request{open("QUES", "question", "only 2025?"), change},
 			Created: now, Updated: now}, 4)).To(Succeed())
@@ -99,8 +100,10 @@ var _ = Describe("Answering and approving a handover job over HTTP", func() {
 		Expect(j.Requests).To(HaveLen(2))
 		Expect(j.Requests[0]).To(HaveKeyWithValue("text", "only 2025?"))
 		Expect(j.Requests[1]).To(HaveKeyWithValue("text", "Write a doc (acme/docs)\n- title: <b>Q3</b>"))
-		for _, r := range j.Requests {
-			Expect(r).To(HaveLen(5))
+		Expect(j.Requests[1]).To(HaveKeyWithValue("connection", "Team notes"))
+		Expect(j.Requests[0]).NotTo(HaveKey("connection"))
+		for i, r := range j.Requests {
+			Expect(r).To(HaveLen(5 + i))
 			for _, k := range []string{"code", "kind", "text", "status", "expires"} {
 				Expect(r).To(HaveKey(k))
 			}

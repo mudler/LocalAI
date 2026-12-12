@@ -47161,6 +47161,10 @@ const docTemplate = `{
                 "code": {
                     "type": "string"
                 },
+                "connection": {
+                    "description": "Connection is the name of the connection a change runs on, if known.",
+                    "type": "string"
+                },
                 "expires": {
                     "type": "string"
                 },

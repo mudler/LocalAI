@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"slices"
 	"strings"
@@ -194,9 +195,11 @@ var _ = Describe("handover jobs that hold a write", func() {
 		Expect(r.h.ResultsFor(write)[0].Out).To(Equal(fixed))
 		p := posted(r, "wants to")
 		Expect(p.Text).To(Equal("Researcher wants to (#" + got.Code + "): Write a doc (acme/docs)\n- title: Q3 plan\n- to: team"))
+		nonce := studio.HoldNonceForTest(q)
+		Expect(nonce).To(HaveLen(8))
 		Expect(p.Actions).To(Equal([]contract.MessageAction{
-			{ID: "handover:" + q.Code + ":approve", Label: "Approve"},
-			{ID: "handover:" + q.Code + ":deny", Label: "Deny"},
+			{ID: "handover:" + q.Code + ":approve:" + nonce, Label: "Approve"},
+			{ID: "handover:" + q.Code + ":deny:" + nonce, Label: "Deny"},
 		}))
 		for _, secret := range []string{"op1", "digest-1"} {
 			Expect(p.Text).NotTo(ContainSubstring(secret))
@@ -308,11 +311,55 @@ var _ = Describe("handover jobs that hold a write", func() {
 		Entry("the pending hold cannot be withdrawn", func() { sh.addons.cancelErr = errors.New("down") }),
 	)
 
+	It("closes a change that stays in the apply past its expiry and a grace, with an unknown outcome", func() {
+		r, parent, j := start(true, nil)
+		waiting(r, parent)
+		setState("op1", "executing")
+		sh.clock.Advance(24*time.Hour + time.Minute)
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		Expect(r.job(parent).Requests[0].Status).To(Equal("open"), "still inside the grace")
+		sh.clock.Advance(2 * time.Minute)
+		r.drive(parent)
+		Expect(r.words(j.WorkerChat)[1]).To(ContainSubstring("The outcome is not known. Do not repeat the change."))
+		Expect(r.words(j.WorkerChat)[1]).NotTo(ContainSubstring("not applied"))
+		Expect(sh.addons.cancelled).To(BeEmpty())
+	})
+
+	It("writes nothing while a change waits, and warns seldom when its state cannot be read", func() {
+		counted := &countUpdates{Store: hs}
+		hs = counted
+		r, parent, _ := start(true, nil)
+		waiting(r, parent)
+		posted(r, "wants to")
+		waitFor("the notice to be marked", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			return len(r.job(parent).Messages) > 0
+		})
+		var logs syncBuffer
+		h2, err := studio.NewHandovers(r.svc, studio.HandoverOptions{Store: hs, Bindings: st, Clock: sh.clock.Now, Tick: time.Hour,
+			Logger: slog.New(slog.NewTextHandler(&logs, nil))})
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(h2.Close)
+		sh.addons.mu.Lock()
+		sh.addons.heldStateErr = errors.New("down")
+		sh.addons.mu.Unlock()
+		before := counted.updates()
+		for range 5 {
+			Expect(h2.Pass(ctx)).To(Succeed())
+		}
+		Expect(counted.updates()).To(Equal(before))
+		count := func() int { return strings.Count(logs.String(), "could not read the state of a held write") }
+		Expect(count()).To(Equal(1))
+		sh.clock.Advance(time.Hour)
+		Expect(h2.Pass(ctx)).To(Succeed())
+		Expect(count()).To(Equal(2))
+	})
+
 	It("does not expire a change that is being applied", func() {
 		r, parent, j := start(true, nil)
 		waiting(r, parent)
 		setState("op1", "executing")
-		sh.clock.Advance(25 * time.Hour)
+		sh.clock.Advance(24*time.Hour + time.Minute)
 		Expect(r.handoff.Pass(ctx)).To(Succeed())
 		Expect(r.job(parent).Requests[0].Status).To(Equal("open"))
 		Expect(sh.addons.cancelled).To(BeEmpty())
@@ -427,7 +474,7 @@ var _ = Describe("handover jobs that hold a write", func() {
 			return asked{r: r, parent: parent, j: j, q: j.Requests[0], say: say}
 		}
 		tap := func(q handover.Request, verb string) contract.ConnectorMessage {
-			return contract.ConnectorMessage{Action: "handover:" + q.Code + ":" + verb}
+			return contract.ConnectorMessage{Action: "handover:" + q.Code + ":" + verb + ":" + studio.HoldNonceForTest(q)}
 		}
 		said := func(substr string) contract.ConnectorRequest {
 			GinkgoHelper()
@@ -584,7 +631,7 @@ var _ = Describe("handover jobs that hold a write", func() {
 			for i, m := range []contract.ConnectorMessage{
 				{Text: "yes", ReplyTo: r.job(parent).Messages[0].ID},
 				{Text: "approve " + code},
-				{Action: "handover:" + code + ":approve"},
+				{Action: "handover:" + code + ":approve:" + studio.HoldNonceForTest(r.job(parent).Requests[0])},
 			} {
 				m.Chat, m.Direct, m.Mention, m.SenderID, m.MessageID = "C1", true, true, "11", fmt.Sprintf("w%d", i)
 				sh.clock.Advance(time.Second)
@@ -683,6 +730,58 @@ var _ = Describe("handover jobs that hold a write", func() {
 			Expect(confirmed()).To(HaveLen(1))
 			Expect(cancelled()).To(BeEmpty())
 		})
+
+		It("decides nothing from a button of an older change under the same code", func() {
+			a := ask()
+			old := tap(a.q, "approve")
+			_, err := hs.Update(ctx, a.j.ID, func(w *handover.Job) error {
+				w.Requests[0].Proposal = "op-newer"
+				return nil
+			})
+			Expect(err).NotTo(HaveOccurred())
+			a.say(old)
+			said("no longer waits")
+			Expect(confirmed()).To(BeEmpty())
+			Expect(cancelled()).To(BeEmpty())
+			a.say(contract.ConnectorMessage{Text: "approve " + a.q.Code})
+			said("Approved (#")
+		})
+
+		It("takes a decision only in the thread of the job or of one of its messages", func() {
+			a := ask()
+			b, err := st.GetBinding(ctx, a.r.binding.ID)
+			Expect(err).NotTo(HaveOccurred())
+			say := func(thread string) string {
+				text, ok := a.r.conns.AnswerApprovalForTest(ctx, b, contract.ConnectorMessage{Chat: "C1", Thread: thread, Direct: true,
+					SenderID: "11", Text: "approve " + a.q.Code}, hostmsg.Voice{Lang: hostmsg.English})
+				Expect(ok).To(BeTrue())
+				return text
+			}
+			Expect(say("elsewhere")).To(Equal(web))
+			untouched(a)
+			Expect(say(a.j.Messages[0].ID)).To(HavePrefix("Approved (#"))
+		})
+
+		It("cancels a change on deny though its digest differs", func() {
+			a := ask()
+			addons(func() { held.Digest = "other" })
+			a.say(contract.ConnectorMessage{Text: "deny " + a.q.Code})
+			said("Denied (#" + a.q.Code + ")")
+			Expect(cancelled()).To(Equal([]string{"op1"}))
+		})
+
+		DescribeTable("does not say not applied when the add-on refused but its record says otherwise",
+			func(state string) {
+				a := ask()
+				addons(func() { sh.addons.heldRefused, sh.addons.heldErrState = true, state })
+				a.say(tap(a.q, "approve"))
+				said("is not known")
+				Expect(outcome(a)).To(ContainSubstring(unknown))
+				Expect(out.posts("was not applied")).To(BeEmpty())
+			},
+			Entry("still runs", "executing"),
+			Entry("may have run", "outcome-unknown"),
+		)
 
 		It("refuses a change whose stored digest differs", func() {
 			a := ask()

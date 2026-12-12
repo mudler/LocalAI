@@ -151,6 +151,42 @@ func (s *lostMark) Update(ctx context.Context, id string, change func(*handover.
 	})
 }
 
+// failingTurns fails the claim of a turn of one chat.
+type failingTurns struct {
+	store.Store
+	mu   sync.Mutex
+	chat string
+}
+
+func (s *failingTurns) fail(chat string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.chat = chat
+}
+
+func (s *failingTurns) check(chat string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if chat == s.chat {
+		return errors.New("the chat store is down")
+	}
+	return nil
+}
+
+func (s *failingTurns) ClaimTurn(ctx context.Context, p, chat, run string) error {
+	if err := s.check(chat); err != nil {
+		return err
+	}
+	return s.Store.ClaimTurn(ctx, p, chat, run)
+}
+
+func (s *failingTurns) ClaimTurnFor(ctx context.Context, p, chat, run string, l store.RunLimits) error {
+	if err := s.check(chat); err != nil {
+		return err
+	}
+	return s.Store.ClaimTurnFor(ctx, p, chat, run, l)
+}
+
 var _ = Describe("handover jobs of web chats", func() {
 	const spawn = `{"agent":"Researcher","task":"research","wait":false}`
 	ctx := context.Background()
@@ -624,6 +660,60 @@ var _ = Describe("handover jobs of web chats", func() {
 		}
 		return out
 	}
+
+	It("gives the Inbox a result that cannot be sent to its chat for ten minutes", func() {
+		var broken *failingTurns
+		sh.deps = func(d *studio.Deps) {
+			broken = &failingTurns{Store: d.Store}
+			d.Store = broken
+		}
+		release := block()
+		on("research", studiotest.ToolStep{Block: release}, studiotest.ToolStep{Say: "child done: 7"})
+		r := rig()
+		id := r.hand()
+		r.until("the worker to run", func() bool { return len(r.h.Sent(r.job(id).WorkerChat)) == 1 })
+		broken.fail(id)
+		close(release)
+		waitFor("the send to fail", func() bool {
+			err := r.handoff.Pass(ctx)
+			return err != nil && r.job(id).State == handover.StateDone
+		})
+		sh.clock.Advance(time.Minute)
+		r.pass()
+		Expect(inbox(r)).To(BeEmpty())
+		sh.clock.Advance(10 * time.Minute)
+		r.pass()
+		j := r.job(id)
+		Expect(j.Notices[0].Sent.IsZero()).To(BeFalse())
+		Expect(inbox(r)).To(HaveLen(1))
+		Expect(inbox(r)[0]).To(And(HavePrefix("/app/chats/"+id+" "), ContainSubstring("child done: 7")))
+	})
+
+	DescribeTable("says what happened when a wait is armed on a job that ended without a result",
+		func(end func(r *webRig, parent, worker string), word string) {
+			on("research", studiotest.ToolStep{Tool: "ask_person", Args: `{"question":"Which year?"}`}, studiotest.ToolStep{Say: "asked"})
+			r := rig()
+			host := loopHost(r)
+			id := r.hand()
+			r.until("the question", func() bool { return r.job(id).State == handover.StateWaitingAnswer })
+			worker := r.job(id).WorkerChat
+			idle(r.svc, alice, worker)
+			end(r, id, worker)
+			r.until("the job to end", func() bool { return r.job(id).State.Final() })
+			out, err := host.StartWaitForTest(ctx, alice, id, `{"job":"`+worker+`","then":"report it"}`)
+			said := out
+			if err != nil {
+				said = err.Error()
+			}
+			Expect(said).To(ContainSubstring(word))
+			Expect(said).To(ContainSubstring("no result"))
+			Expect(said).NotTo(ContainSubstring("arrived as a message"))
+		},
+		Entry("stopped", func(r *webRig, parent, worker string) {
+			Expect(r.svc.StopSubAgent(ctx, alice, parent, worker)).To(Succeed())
+		}, "stopped"),
+		Entry("expired", func(*webRig, string, string) { sh.clock.Advance(25 * time.Hour) }, "expired"),
+	)
 
 	It("puts a question in the Inbox with a link to the parent chat", func() {
 		on("research", studiotest.ToolStep{Tool: "ask_person", Args: `{"question":"Which year?"}`}, studiotest.ToolStep{Say: "asked"})

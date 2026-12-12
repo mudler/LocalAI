@@ -2,6 +2,8 @@ package studio
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"regexp"
@@ -140,6 +142,17 @@ func (h *Handovers) withdrawHolds(ctx context.Context, j handover.Job) {
 	}
 }
 
+// pendingHold says whether a request is about a held write that still waits.
+func pendingHold(r handover.Request) bool { return r.Pending() && holdsWrite(r) }
+
+// holdNonce ties the buttons of an approval to one change: the code of a closed
+// request is given out again, and an old button must not decide the newer one.
+// The hold ID itself never leaves the host.
+func holdNonce(r handover.Request) string {
+	sum := sha256.Sum256([]byte(r.Proposal + "\x00" + r.Asked.UTC().Format(time.RFC3339Nano)))
+	return hex.EncodeToString(sum[:4])
+}
+
 // holdsWrite says whether a request is about a held write.
 func holdsWrite(r handover.Request) bool {
 	return r.Kind == requestApproval || r.Kind == requestWeb
@@ -177,13 +190,14 @@ func (h *Handovers) recordHold(ctx context.Context, id string, p addontools.Held
 		kind, notice = requestApproval, noticeApproval
 	}
 	text := packHold(p)
+	connection := inertText(cutRunes(flatten(p.Connection), maxSummaryRunes))
 	return h.addRequest(ctx, cur.ID, fmt.Sprintf("%d requests wait for the person already: end your turn and wait for them", handoverMaxOpen),
 		func(now time.Time) handover.Request {
 			exp := now.Add(handoverAskTTL)
 			if !p.ExpiresAt.IsZero() && p.ExpiresAt.Before(exp) {
 				exp = p.ExpiresAt.UTC()
 			}
-			return handover.Request{Kind: kind, Text: text, Proposal: p.ID, Digest: p.Digest, Status: handover.RequestOpen, Asked: now, Expires: exp}
+			return handover.Request{Kind: kind, Text: text, Connection: connection, Proposal: p.ID, Digest: p.Digest, Status: handover.RequestOpen, Asked: now, Expires: exp}
 		}, notice)
 }
 
@@ -270,7 +284,7 @@ func (h *Handovers) approvalText(v hostmsg.Voice, j handover.Job, n handover.Not
 		}
 		text += "\n" + strings.Join(facts, "\n")
 	}
-	id := func(verb string) string { return handoverActionPrefix + req.Code + ":" + verb }
+	id := func(verb string) string { return handoverActionPrefix + req.Code + ":" + verb + ":" + holdNonce(req) }
 	return text, []contract.MessageAction{
 		{ID: id("approve"), Label: v.T("handover.approve")},
 		{ID: id("deny"), Label: v.T("handover.deny")},
@@ -306,7 +320,9 @@ func (h *Handovers) closeHolds(ctx context.Context, j handover.Job) (handover.Jo
 		if holds != nil && r.Proposal != "" {
 			st, err := holds.HeldState(ctx, cur.Owner, r.Proposal)
 			if err != nil {
-				h.log.Warn("studio: could not read the state of a held write", "job", cur.ID, "error", err)
+				if h.warnDue(cur.ID) {
+					h.log.Warn("studio: could not read the state of a held write", "job", cur.ID, "error", err)
+				}
 			} else {
 				state, read, out = st.State, true, holdOutcome(st.State)
 			}
@@ -321,7 +337,11 @@ func (h *Handovers) closeHolds(ctx context.Context, j handover.Job) (handover.Jo
 			case !read:
 				out = holdUnknown
 			case state == "executing":
-				// It runs now: its state says how it ended.
+				// It runs now: its state says how it ended. One that never
+				// gets there would hold the job for ever.
+				if !now.Before(r.Expires.Add(handoverDecideTTL)) {
+					out = holdUnknown
+				}
 			case h.withdraw(ctx, cur.Owner, r.Proposal):
 				// Only a withdrawn hold can no longer be applied.
 				out = holdExpired
@@ -414,11 +434,12 @@ func (c *Connectors) answerApproval(ctx context.Context, b connectors.Binding, m
 	}
 	var (
 		approve, decides bool
-		code             string
+		code, nonce      string
 	)
 	if tap {
-		var verb string
-		code, verb, _ = strings.Cut(strings.TrimPrefix(m.Action, handoverActionPrefix), ":")
+		var rest, verb string
+		code, rest, _ = strings.Cut(strings.TrimPrefix(m.Action, handoverActionPrefix), ":")
+		verb, nonce, _ = strings.Cut(rest, ":")
 		approve, decides = verb == "approve", verb == "approve" || verb == "deny"
 		if !decides {
 			return useWeb()
@@ -428,6 +449,12 @@ func (c *Connectors) answerApproval(ctx context.Context, b connectors.Binding, m
 		if !decides && m.ReplyTo == "" && m.Thread == "" {
 			return false
 		}
+	}
+	// A button names one change; typed words name the code only.
+	same := func(r handover.Request) bool { return !tap || nonce == holdNonce(r) }
+	outdated := func(code string) bool {
+		say(v.T("handover.decided", "code", strings.ToUpper(code)))
+		return true
 	}
 	jobs := h.heldHere(ctx, b, m)
 	var (
@@ -463,9 +490,12 @@ func (c *Connectors) answerApproval(ctx context.Context, b connectors.Binding, m
 			return tap && useWeb()
 		}
 		var waits, closed []handover.Job
+		older := false
 		for _, j := range jobs {
 			switch r, ok := heldRequest(j, code); {
 			case !ok:
+			case !same(r):
+				older = true
 			case r.Pending() && !j.State.Final():
 				waits = append(waits, j)
 			default:
@@ -480,6 +510,8 @@ func (c *Connectors) answerApproval(ctx context.Context, b connectors.Binding, m
 		// A closed code may belong to another thing of the chat by now.
 		case len(closed) > 0 && (tap || !c.svc.takenCodes(ctx, b.Owner, b.ID)[strings.ToUpper(code)]):
 			job = slices.MaxFunc(closed, func(a, z handover.Job) int { return a.Created.Compare(z.Created) })
+		case older:
+			return outdated(code)
 		default:
 			return tap && useWeb()
 		}
@@ -491,6 +523,9 @@ func (c *Connectors) answerApproval(ctx context.Context, b connectors.Binding, m
 	if !c.mayDecide(ctx, b, m, job) {
 		c.holdAudit(ctx, proposals.ActionRefuse, holdRecordOf(job, req), "not allowed; "+byTextFrom(m.SenderID))
 		return useWeb()
+	}
+	if !same(req) {
+		return outdated(req.Code)
 	}
 	if !decides {
 		if req.Pending() && !job.State.Final() {
@@ -516,6 +551,10 @@ func (c *Connectors) answerApproval(ctx context.Context, b connectors.Binding, m
 func (c *Connectors) mayDecide(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, j handover.Job) bool {
 	cur, err := c.o.Store.GetBinding(ctx, b.ID)
 	if err != nil || !cur.Enabled || cur.CredentialsOnly() || principal(cur.Owner) != j.Owner || m.Chat != j.Route.Chat {
+		return false
+	}
+	// The thread of the job, or one under a message of the job.
+	if m.Thread != j.Route.Thread && !slices.ContainsFunc(j.Messages, func(p handover.Posted) bool { return p.ID == m.Thread }) {
 		return false
 	}
 	return cur.IsMe(m.SenderID, c.o.Clock()) && c.mayAnswerHold(ctx, cur, m)
@@ -718,7 +757,8 @@ func (h *Handovers) runDecision(ctx context.Context, j handover.Job, r handover.
 			return decision{reply: say("handover.deciding"), end: ErrRequestClosed}
 		}
 		return decision{answer: out, reply: say(closedKey(handover.Request{Answer: out})), end: ErrRequestClosed}
-	case state.Digest != r.Digest:
+	// Cancelling is safe whatever the change has become.
+	case approve && state.Digest != r.Digest:
 		audit(proposals.ActionRefuse, "digest differs; "+detail)
 		return decision{reply: say("handover.changed"), end: ErrRequestClosed}
 	}
@@ -765,12 +805,8 @@ func (h *Handovers) runDecision(ctx context.Context, j handover.Job, r handover.
 		answer: "The change was not applied: " + ToolReasonMessage(f.Reason, f.Status),
 		reply:  say("handover.not_applied", "reason", c.holdReason(v, f.Reason, f.Status)),
 	}
-	// No error: the add-on answered that it applied nothing.
-	if err == nil {
-		return failed
-	}
-	// An error alone does not say whether the change ran: the add-on's record
-	// does.
+	// Neither an error nor an answer that nothing was applied says for sure
+	// that the change did not run: the add-on's record does.
 	ctx = context.WithoutCancel(ctx)
 	unknown := decision{answer: holdUnknown, reply: say("handover.unknown"), end: ErrApprovalFailed}
 	after, err := holds.HeldState(ctx, j.Owner, r.Proposal)

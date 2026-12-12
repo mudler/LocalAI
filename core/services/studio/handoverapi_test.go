@@ -40,7 +40,7 @@ var _ = Describe("answering and approving a job from the web", func() {
 		hs, err = handover.NewJSON("")
 		Expect(err).NotTo(HaveOccurred())
 		sh.addons.held = &addontools.HeldProposal{ID: "op1", Digest: "digest-1", AddonID: "office", Tool: "addon__office__write-doc",
-			Title: "Write a doc", Hold: "always", ExpiresAt: sh.clock.Now().Add(48 * time.Hour), Resource: "acme/docs",
+			Title: "Write a doc", Hold: "always", ExpiresAt: sh.clock.Now().Add(48 * time.Hour), Resource: "acme/docs", Connection: "Team notes",
 			Facts: []contract.Fact{{Key: "title", Value: "Q3 plan"}}}
 	})
 
@@ -76,6 +76,12 @@ var _ = Describe("answering and approving a job from the web", func() {
 		Expect(runs[0].Handover.Code).To(Equal(j.Code))
 		Expect(runs[0].Handover.Requests).To(HaveLen(1))
 		Expect(runs[0].Handover.Requests[0].Code).To(Equal(code))
+	})
+
+	It("keeps the connection that a change runs on", func() {
+		r, parent, _ := job()
+		hold(r, parent)
+		Expect(r.job(parent).Requests[0].Connection).To(Equal("Team notes"))
 	})
 
 	It("answers a question once", func() {

@@ -87,7 +87,7 @@ func handoverJSON(j handover.Job) *schema.ChatsHandover {
 	for _, r := range j.Requests {
 		if r.Pending() {
 			out.Requests = append(out.Requests, schema.ChatsHandoverRequest{Code: r.Code, Kind: r.Kind,
-				Text: studiosvc.RequestText(r), Status: r.Status, Expires: r.Expires})
+				Text: studiosvc.RequestText(r), Connection: r.Connection, Status: r.Status, Expires: r.Expires})
 		}
 	}
 	return out

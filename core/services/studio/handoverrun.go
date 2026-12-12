@@ -109,9 +109,12 @@ func (h *Handovers) step(ctx context.Context, j handover.Job) error {
 	if j.State == handover.StateWaitingAnswer || j.State == handover.StateWaitingApproval {
 		// Everything a waiting job needs is in the store: no turn runs, and an
 		// answer that another process wrote is read here.
-		j, err := h.closeHolds(ctx, j)
-		if err != nil {
-			return err
+		// A job that holds no write has nothing to ask the add-on, and is not
+		// read again: it is looked at every few seconds, maybe for a day.
+		if slices.ContainsFunc(j.Requests, pendingHold) {
+			if j, err = h.closeHolds(ctx, j); err != nil {
+				return err
+			}
 		}
 		if _, err := h.settle(ctx, j); err != nil {
 			return err
@@ -256,6 +259,7 @@ func (h *Handovers) finish(ctx context.Context, id string, state handover.State,
 	h.withdrawHolds(ctx, j)
 	h.svc.access.clear(j.WorkerChat)
 	h.started(j.ID)
+	h.forgetWarning(j.ID)
 	name := j.AgentName
 	if web {
 		name = subAgentTitle(j.AgentName, j.Task)

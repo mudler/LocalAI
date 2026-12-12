@@ -147,6 +147,8 @@ type ChatsHandoverRequest struct {
 	// chat can decide; this API can.
 	Kind string `json:"kind"`
 	Text string `json:"text"`
+	// Connection is the name of the connection a change runs on, if known.
+	Connection string `json:"connection,omitempty"`
 	// Status is open, or answering while a decision runs.
 	Status  string    `json:"status"`
 	Expires time.Time `json:"expires"`

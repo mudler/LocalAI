@@ -153,3 +153,18 @@ func (c *Connectors) AnswerApprovalForTest(ctx context.Context, b connectors.Bin
 	ok := c.answerApproval(ctx, b, m, func(s string) { said = append(said, s) }, v)
 	return strings.Join(said, "\n"), ok
 }
+
+// HoldNonceForTest is the part of a button's data that ties it to one change.
+func HoldNonceForTest(r handover.Request) string { return holdNonce(r) }
+
+// FindJobCodeForTest returns the ID of the job that a code names, or "".
+func FindJobCodeForTest(jobs []handover.Job, code string) string {
+	j, _, _ := findJobCode(jobs, code)
+	return j.ID
+}
+
+// JobsHereForTest returns the jobs that a message in the place of m may be
+// about.
+func (h *Handovers) JobsHereForTest(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage) []handover.Job {
+	return h.jobsHere(ctx, b, m)
+}

@@ -149,7 +149,8 @@ chat never makes a job: its sub-agent runs in the memory of the server.
   server that stops between the send and the mark looks for the message in the
   chat before it sends it again, so the result arrives once. It can arrive twice
   only if the message was removed from the chat or from the waiting messages in
-  the meantime.
+  the meantime. When the send keeps failing for ten minutes, the result goes to
+  your Inbox instead, with a link to the chat.
 - **Questions and changes.** A question of `ask_person`, and a change that a
   write tool of an add-on holds, add an item to your Inbox that links to the
   chat. Answer and decide there, in the [sub-agents
@@ -175,7 +176,9 @@ shows "Waiting for you", counts on the chip, and offers **Stop**.
 - A change has **Approve** and **Deny**. You decide as the owner of the chat, so
   no paired account and no "This is me" mark is needed. This also covers a change
   that a messaging chat cannot decide. The list shows at most eight facts of a
-  change, each cut short; the Add-ons page shows all of it. Approve runs the
+  change, each cut short, so each change says that it is a summary and links to
+  the Add-ons page, which shows all of it. When the add-on names the connection
+  that the change runs on, the list shows it. Approve runs the
   change once, as a confirmation on the Add-ons page does, and needs the same
   rights.
 
@@ -323,7 +326,9 @@ the Add-ons page." When the server cuts or leaves out a fact, the message ends
 with "Full change in the web UI.". When you confirm or cancel the change there, or
 it expires, the worker gets the outcome, with the name of the change, as its next
 message and goes on. When the server cannot tell whether the change ran, it says
-the outcome is not known and tells the worker not to repeat it. A change that you
+the outcome is not known and tells the worker not to repeat it. That is also the
+outcome of a change that the add-on still shows as running two minutes after its
+time ran out. A change that you
 decide before the message goes out is not posted. A handover that ends
 withdraws its changes that still wait. A job has at most 5 open requests,
 questions and changes together; a change over that limit is withdrawn and the
@@ -359,9 +364,16 @@ conversation after `/new` still sees them, another thread or connection does not
 State mode: single-runner (advisory lock); tools on any process only write the
 job. The frontend that leads runs the passes over the jobs and starts the
 worker's turn on a chat worker when there is one. Only one thing lives in the
-memory of that frontend: since when the start of a worker's turn fails. The
-handover fails when starts have failed for ten minutes; a new leader counts
-again. Without a chat worker the turn runs on the frontend.
+memory of that frontend: since when the start of a worker's turn or the send of
+a result to a web chat fails, and when it last warned about a job. The handover
+fails when starts have failed for ten minutes; a new leader counts again.
+Without a chat worker the turn runs on the frontend.
+
+**Upgrade all frontends together.** Do not run frontends of two releases side by
+side while jobs are open: a leader of an older release stops every job of a web
+chat, and finishes a job of a messaging chat that asks you something as done. A
+downgrade does the same to the jobs that are open, so it ends the open jobs of
+web chats. Finish or stop them first.
 
 ### Past chats
 

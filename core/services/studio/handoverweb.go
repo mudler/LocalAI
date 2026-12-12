@@ -58,13 +58,28 @@ func (h *Handovers) deliverWeb(ctx context.Context, j handover.Job) error {
 		switch {
 		case gone:
 		case n.Kind == string(handover.StateDone):
+			// The sends of a result fail on their own count, apart from the
+			// starts of the worker.
+			failing := "result:" + cur.ID
 			if err := h.deliverResult(ctx, cur, n, again); err != nil {
-				h.release(ctx, cur.ID, n.ID, claim)
 				if ctx.Err() != nil {
+					h.release(ctx, cur.ID, n.ID, claim)
 					return nil
 				}
-				return err
+				since, first := h.startFailed(failing)
+				if first || h.o.Clock().Sub(since) < handoverStartWindow {
+					h.release(ctx, cur.ID, n.ID, claim)
+					if first {
+						return err
+					}
+					return nil
+				}
+				h.log.Warn("studio: the result of a sub-agent could not be sent to its chat", "job", cur.ID, "error", err)
+				h.fallback(ctx, cur, n, h.sentence(ctx, cur, n))
+				h.started(failing)
+				continue
 			}
+			h.started(failing)
 		case handoverAsks(n.Kind):
 			if (n.Kind == noticeApproval || n.Kind == noticeWeb) && h.holdDecided(ctx, cur, n) {
 				break

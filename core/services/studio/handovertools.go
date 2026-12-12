@@ -418,30 +418,28 @@ func (h *Handovers) listJobs(jobs []handover.Job) string {
 }
 
 // findJobCode finds the job a code names among jobs of the route: a request
-// code (any request of the job) or a job code. A job that is not over wins over
-// one that is, for a code that two jobs have.
+// code (any request of the job) or a job code. Codes of what is closed are
+// given out again, so a job that is not over wins over one that is.
 func findJobCode(jobs []handover.Job, code string) (handover.Job, *handover.Request, bool) {
 	code = strings.TrimPrefix(strings.TrimSpace(code), "#")
 	if code == "" {
 		return handover.Job{}, nil, false
 	}
-	var final *handover.Job
-	for _, byRequest := range []bool{true, false} {
-		for i, j := range jobs {
-			if byRequest {
-				if k := slices.IndexFunc(j.Requests, func(r handover.Request) bool { return strings.EqualFold(r.Code, code) }); k >= 0 {
-					return j, &j.Requests[k], true
+	for _, over := range []bool{false, true} {
+		for _, byRequest := range []bool{true, false} {
+			for i, j := range jobs {
+				if j.State.Final() != over {
+					continue
 				}
-			} else if strings.EqualFold(j.Code, code) {
-				if !j.State.Final() {
+				if byRequest {
+					if k := slices.IndexFunc(j.Requests, func(r handover.Request) bool { return strings.EqualFold(r.Code, code) }); k >= 0 {
+						return j, &jobs[i].Requests[k], true
+					}
+				} else if strings.EqualFold(j.Code, code) {
 					return j, nil, true
 				}
-				final = &jobs[i]
 			}
 		}
-	}
-	if final != nil {
-		return *final, nil, true
 	}
 	return handover.Job{}, nil, false
 }

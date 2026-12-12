@@ -188,7 +188,7 @@ func (h *Handovers) jobsHere(ctx context.Context, b connectors.Binding, m contra
 		return nil
 	}
 	return slices.DeleteFunc(all, func(j handover.Job) bool {
-		return j.Owner != b.Owner || j.Route.Binding != b.ID || j.Route.Chat != m.Chat ||
+		return j.Owner != principal(b.Owner) || j.Route.Binding != b.ID || j.Route.Chat != m.Chat ||
 			m.Thread != j.Route.Thread && !slices.ContainsFunc(j.Messages, func(p handover.Posted) bool { return p.ID == m.Thread })
 	})
 }

@@ -98,6 +98,12 @@ func (f *fakeAddons) ConfirmHeld(ctx context.Context, _, id, digest string) (stu
 		return studio.AddonHeldResult{}, f.heldErr
 	}
 	if f.heldRefused {
+		if f.heldErrState != "" {
+			if f.heldState == nil {
+				f.heldState = map[string]string{}
+			}
+			f.heldState[id] = f.heldErrState
+		}
 		return studio.AddonHeldResult{}, nil
 	}
 	if f.heldState == nil {

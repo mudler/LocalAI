@@ -85,6 +85,8 @@ type Request struct {
 	// Proposal and Digest name the held change of an add-on.
 	Proposal string `json:"proposal,omitempty"`
 	Digest   string `json:"digest,omitempty"`
+	// Connection is the name of the connection that a held change runs on.
+	Connection string `json:"connection,omitempty"`
 	// Status is "open", "answering", "answered" or "given" (the answer went
 	// to the worker).
 	Status string `json:"status"`

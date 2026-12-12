@@ -11,11 +11,13 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 var _ = Describe("the bot's handover_jobs tool", func() {
@@ -417,3 +419,29 @@ func (r *handoverRig) chatsOfBot() []string {
 	}
 	return out
 }
+
+var _ = Describe("the code of a handover job or request", func() {
+	It("names the job that is not over when a closed code was used again", func() {
+		req := []handover.Request{{Code: "AAAA", Status: "given"}}
+		jobs := []handover.Job{
+			{ID: "old", Code: "OLD1", State: handover.StateDone, Requests: req},
+			{ID: "new", Code: "NEW1", State: handover.StateRunning, Requests: req},
+		}
+		Expect(studio.FindJobCodeForTest(jobs, "aaaa")).To(Equal("new"))
+		Expect(studio.FindJobCodeForTest(jobs[:1], "AAAA")).To(Equal("old"))
+	})
+
+	It("finds the jobs of a binding that has no owner", func() {
+		hs, err := handover.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		sh := newShared()
+		r := sh.rig(nil, studio.TriggerOptions{})
+		h, err := studio.NewHandovers(r.svc, studio.HandoverOptions{Store: hs, Bindings: connStore()})
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(h.Close)
+		route := handover.Route{Binding: "b1", Chat: "C1"}
+		Expect(hs.Add(context.Background(), handover.Job{ID: "j1", Owner: studio.AnonymousPrincipal, Route: route, State: handover.StateRunning}, 4)).To(Succeed())
+		got := h.JobsHereForTest(context.Background(), connectors.Binding{ID: "b1"}, contract.ConnectorMessage{Chat: "C1"})
+		Expect(got).To(HaveLen(1))
+	})
+})
