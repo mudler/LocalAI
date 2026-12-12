@@ -286,8 +286,7 @@ var _ = Describe("Manager with enrolment tokens", func() {
 		f := newFakeRelay(true, clock)
 		f.set(func(f *fakeRelay) { f.accept, f.closedToStrangers = false, true })
 		c := &creds{tokens: map[string]string{f.id(): secret}}
-		// The real clock: the backoff counts in real time.
-		m := srv.managerWith(nil, c, nil)
+		m := srv.managerWith(nil, c, clock)
 		Expect(m.Start(ctx10())).To(Succeed())
 
 		r, err := m.Add(ctx10(), f.addr(), "", "")
@@ -296,13 +295,16 @@ var _ = Describe("Manager with enrolment tokens", func() {
 		Expect(r.Health).ToNot(ContainSubstring(secret))
 		Expect(f.replaceCount()).To(Equal(0))
 
-		time.Sleep(1500 * time.Millisecond)
-		// With a tick of 100 ms a loop that does not back off would try about
-		// fifteen times.
-		Expect(f.enrolCount()).To(BeNumerically("<=", 6))
+		// The clock stands still, so the backoff never ends: a loop that
+		// ticks every 100 ms and does not back off would try again and again.
+		tries := f.enrolCount()
+		Expect(tries).To(BeNumerically(">=", 1))
+		Consistently(f.enrolCount).WithTimeout(time.Second).WithPolling(50 * time.Millisecond).Should(Equal(tries))
 		Expect(f.replaceCount()).To(Equal(0))
 
+		// Once the backoff is over, the loop tries again and gets in.
 		f.set(func(f *fakeRelay) { f.accept = true })
+		clock.Advance(time.Hour)
 		Eventually(func() string { return state(m, f.id()) }).WithTimeout(10 * time.Second).Should(Equal(p2prelaymgr.StateInSync))
 		Expect(f.replaceCount()).To(Equal(1))
 	})
@@ -317,8 +319,7 @@ var _ = Describe("Manager with enrolment tokens", func() {
 		Expect(f.enrolCount()).To(Equal(1))
 
 		clock.Advance(29 * time.Minute)
-		time.Sleep(700 * time.Millisecond)
-		Expect(f.enrolCount()).To(Equal(1))
+		Consistently(f.enrolCount).WithTimeout(700 * time.Millisecond).WithPolling(50 * time.Millisecond).Should(Equal(1))
 
 		clock.Advance(2 * time.Minute)
 		Eventually(f.enrolCount).WithTimeout(5 * time.Second).Should(Equal(2))
