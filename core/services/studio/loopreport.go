@@ -128,7 +128,7 @@ func (h *Loops) deliverReport(l loops.Loop, text string) {
 		return
 	}
 	text = "Loop \"" + loopLabel(l) + "\": " + text
-	queued, err := conns.sendToOwner(ctx, ownerSend{Owner: l.Owner, Agent: rec.AgentID, Connection: l.Report.Connection, Channel: l.Report.Channel,
+	queued, err := conns.sendToOwner(ctx, ownerSend{Owner: l.Owner, Agent: listAgent(rec), Connection: l.Report.Connection, Channel: l.Report.Channel,
 		Text: text, Kind: SendLoopReport, OnFail: func(err error) { fail("it could not be sent after it waited", err) }})
 	switch {
 	case err != nil:

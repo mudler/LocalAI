@@ -28,6 +28,7 @@ func sample(id, principal, name string) agents.Agent {
 		MCPServers: []string{"github"}, Addons: []string{"office", "sandbox"}, Collections: []string{"docs"}, Skills: []string{"review"},
 		Network: "registries", SandboxProfile: "media", RunsAtOnce: 2, Memory: agents.MemoryMineAndOwn, MemorySave: agents.MemorySaveAlways, BuiltinsOff: []string{"triggers", "web"}, BuiltinsOn: []string{"saved_agents"}, Builtins: []string{"memory.write", "skills.write"},
 		Connections: connsets.Sets{"tracker": {"b-work", "b-home"}},
+		SendTo:      []agents.SendTarget{{Connection: "b-chat", Channel: "c1"}},
 		Resources:   resourcesets.Sets{"tables": {{ID: "db-one", Mode: "read"}, {ID: "db-two", Mode: "write"}}}, Created: now, Updated: now,
 		Inputs:  []fields.Field{{Path: "mail", Type: fields.Record, Fields: []fields.Field{{Path: "subject", Type: fields.Text}}}},
 		Outputs: []fields.Field{{Path: "label", Type: fields.Text, Label: map[string]string{"en": "Label"}}, {Path: "urgent", Type: fields.YesNo}},
@@ -62,18 +63,23 @@ func Run(newStore NewStore) {
 		Expect(got.Builtins).To(Equal([]string{"memory.write", "skills.write"}))
 		Expect(got.Connections).To(Equal(connsets.Sets{"tracker": {"b-work", "b-home"}}))
 		Expect(got.Resources).To(Equal(resourcesets.Sets{"tables": {{ID: "db-one", Mode: "read"}, {ID: "db-two", Mode: "write"}}}))
+		Expect(got.SendTo).To(Equal([]agents.SendTarget{{Connection: "b-chat", Channel: "c1"}}))
+		got.SendTo[0].Channel = "changed"
 		got.Resources["tables"][0].Mode = "write"
 		got.Connections["tracker"][0] = "changed"
 		again, _ := s.Get(ctx, "u1", "a1")
 		Expect(again.Connections).To(Equal(connsets.Sets{"tracker": {"b-work", "b-home"}}), "a caller cannot change a stored agent")
+		Expect(again.SendTo[0].Channel).To(Equal("c1"), "a caller cannot change a stored agent")
 		Expect(again.Resources["tables"][0].Mode).To(Equal("read"), "a caller cannot change a stored agent")
 		Expect(got.Created.Equal(a.Created)).To(BeTrue(), "got %+v", got)
+		a.SendTo = nil
 		a.Name, a.Addons, a.Updated = "Reviewer 2", nil, a.Updated.Add(time.Hour)
 		a.Created = time.Time{}
 		Expect(s.Put(ctx, a)).To(Succeed())
 		got, _ = s.Get(ctx, "u1", "a1")
 		Expect(got.Name).To(Equal("Reviewer 2"))
 		Expect(got.Addons).To(BeEmpty())
+		Expect(got.SendTo).To(BeEmpty())
 		Expect(got.Created.IsZero()).To(BeFalse(), "after replace: %+v", got)
 	})
 	It("PluginsAreAnExactGrantThatIsStoredAndCleared", func() {

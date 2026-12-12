@@ -31,15 +31,20 @@ const (
 	// tool.
 	// Version 5 is a project agent: an older server would import it as an
 	// agent of the whole home, with folders it cannot resolve.
-	maxAgentFileVersion = 5
+	// Version 6 is an agent with a list of destinations: an older server
+	// would drop the list and let the agent send anywhere it may.
+	maxAgentFileVersion = 6
 )
 
 // agentFileVersion is the version an export writes: 1 for an agent without a
 // folder or tool switches, so older servers keep importing it, 2 for one with
-// one folder, 3 for one with several, 4 for one with tool switches and 5 for
-// a project agent, which wins over the others.
-func agentFileVersion(folders int, hasSwitches, hasProject bool) int {
+// one folder, 3 for one with several, 4 for one with tool switches, 5 for a
+// project agent and 6 for one with a list of destinations, which wins over
+// the others.
+func agentFileVersion(folders int, hasSwitches, hasProject, hasSendList bool) int {
 	switch {
+	case hasSendList:
+		return 6
 	case hasProject:
 		return 5
 	case hasSwitches:
@@ -72,7 +77,8 @@ func (h *Handlers) ExportAgent(c echo.Context) error {
 	}
 	w := schema.ChatsAgentWrite{Name: a.Name, Description: a.Description, Instructions: a.Instructions, Model: a.Model,
 		MCPServers: a.MCPServers, Addons: a.Addons, Collections: a.Collections, Skills: a.Skills, Plugins: a.Plugins, Network: a.Network, SandboxProfile: a.SandboxProfile, Memory: a.Memory, MemorySave: a.MemorySave,
-		BuiltinsOff: a.BuiltinsOff, BuiltinsOn: a.BuiltinsOn, Builtins: a.Builtins}
+		BuiltinsOff: a.BuiltinsOff, BuiltinsOn: a.BuiltinsOn, Builtins: a.Builtins,
+		SendTo: sendToOut(restrictedSendTo(sendToOut(a.SendTo)))}
 	if len(a.Inputs) > 0 {
 		w.Takes = portsOut(a.Inputs)
 	}
@@ -101,7 +107,7 @@ func (h *Handlers) ExportAgent(c echo.Context) error {
 		w.Folder, w.Folders = &w.Folders[0], nil
 	}
 	c.Response().Header().Set(echo.HeaderContentDisposition, fmt.Sprintf("attachment; filename=%q", fileSafe(a.Name)+".json"))
-	return c.JSON(http.StatusOK, schema.ChatsAgentExport{Version: agentFileVersion(len(a.FolderList()), len(a.BuiltinsOff)+len(a.BuiltinsOn) > 0, false), Kind: agentExportKind, ExportedAt: time.Now().UTC(), Agent: w})
+	return c.JSON(http.StatusOK, schema.ChatsAgentExport{Version: agentFileVersion(len(a.FolderList()), len(a.BuiltinsOff)+len(a.BuiltinsOn) > 0, false, len(a.SendTo) > 0), Kind: agentExportKind, ExportedAt: time.Now().UTC(), Agent: w})
 }
 
 // exportProjectAgent writes a project agent as a version 5 file. The folders
@@ -123,7 +129,7 @@ func (h *Handlers) exportProjectAgent(c echo.Context, owner string, a agents.Age
 	}
 	w.Folders = []schema.ChatsAgentFolderWrite{{Path: projectFilesRel, Mode: filesMode}, {Path: projectMemoryRel, Mode: agents.FolderRead}}
 	c.Response().Header().Set(echo.HeaderContentDisposition, fmt.Sprintf("attachment; filename=%q", fileSafe(a.Name)+".json"))
-	return c.JSON(http.StatusOK, schema.ChatsAgentExport{Version: agentFileVersion(2, false, true), Kind: agentExportKind, ExportedAt: time.Now().UTC(), Agent: w})
+	return c.JSON(http.StatusOK, schema.ChatsAgentExport{Version: agentFileVersion(2, false, true, len(a.SendTo) > 0), Kind: agentExportKind, ExportedAt: time.Now().UTC(), Agent: w})
 }
 
 // The project-relative folder paths of a version 5 file.
@@ -151,7 +157,7 @@ func fileSafe(name string) string {
 
 // ImportAgent saves an agent from a file.
 // @Summary Import a saved agent.
-// @Description Send the export file (version 1 to 5) as the JSON body, or as the file field of a multipart form. A bare agent definition (the body of POST /api/chats/agents) is accepted too, but not one that carries project_id or projectRef (400). A version 5 file is a project agent: send project_id (one of your own active projects: 404 for an unknown or another person's, 400 for an archived one) or create_project true (a project is made from the name in the file) as query parameters, or as form fields of a multipart import; never inside the file, whose own project fields are ignored. The query string wins over a form field, and create_project is the value of that one parameter. Without either the answer is 409 with the error type project_required and the project's name in project_name. The agent is made a project agent of that project with its files and memory folders; the file's files entry only chooses the files mode (read or write), memory is always read, and a project id inside the file's agent is ignored. With project_id, a file of an older version is imported as a project agent too, its folders ignored with a warning. The agent is always new: a name you already use gets a number, and a model this server does not have, or you may not use, is dropped with a warning. A folder is looked up by its path in your files; when you have no such folder the agent keeps the mode without a folder (folder state unset) and does not start until you choose one, and a warning says so.
+// @Description Send the export file (version 1 to 6) as the JSON body, or as the file field of a multipart form. A bare agent definition (the body of POST /api/chats/agents) is accepted too, but not one that carries project_id or projectRef (400). A version 5 file is a project agent: send project_id (one of your own active projects: 404 for an unknown or another person's, 400 for an archived one) or create_project true (a project is made from the name in the file) as query parameters, or as form fields of a multipart import; never inside the file, whose own project fields are ignored. The query string wins over a form field, and create_project is the value of that one parameter. Without either the answer is 409 with the error type project_required and the project's name in project_name. The agent is made a project agent of that project with its files and memory folders; the file's files entry only chooses the files mode (read or write), memory is always read, and a project id inside the file's agent is ignored. With project_id, a file of an older version is imported as a project agent too, its folders ignored with a warning. The agent is always new: a name you already use gets a number, and a model this server does not have, or you may not use, is dropped with a warning. A folder is looked up by its path in your files; when you have no such folder the agent keeps the mode without a folder (folder state unset) and does not start until you choose one, and a warning says so.
 // @Tags chats
 // @Accept json,mpfd
 // @Param request body schema.ChatsAgentExport true "the agent file"
@@ -235,6 +241,7 @@ func (h *Handlers) ImportAgent(c echo.Context) error {
 	a := agents.Agent{Name: def.Name, Description: def.Description, Instructions: def.Instructions, Model: def.Model,
 		MCPServers: def.MCPServers, Addons: def.Addons, Collections: def.Collections, Skills: def.Skills, Plugins: def.Plugins, Network: def.Network, SandboxProfile: def.SandboxProfile, Memory: def.Memory, MemorySave: def.MemorySave,
 		BuiltinsOff: def.BuiltinsOff, BuiltinsOn: def.BuiltinsOn, Builtins: def.Builtins,
+		SendTo: restrictedSendTo(def.SendTo),
 		Inputs: portsIn(def.Takes), Outputs: portsIn(def.Gives)}
 	var rowsIn []studiosvc.AgentFolderWrite
 	switch {
@@ -247,6 +254,9 @@ func (h *Handlers) ImportAgent(c echo.Context) error {
 	}
 	if len(def.Resources) > 0 {
 		warnings = append(warnings, "The resources the file lists belong to the server it came from, so the agent has none. Choose them in the agent.")
+	}
+	if a.SendTo != nil {
+		warnings = append(warnings, "The agent in the file may send only to chosen destinations. They belong to the server it came from, so it sends nowhere until you choose destinations in the agent.")
 	}
 	madeProject := ""
 	if projectID != "" || create {
@@ -310,6 +320,16 @@ func (h *Handlers) ImportAgent(c echo.Context) error {
 	return c.JSON(http.StatusCreated, schema.ChatsAgentImportResult{Agent: h.agentFull(c, owner, saved), Warnings: warnings})
 }
 
+// restrictedSendTo is what an agent file keeps of a list of destinations:
+// that there is one. A connection ID belongs to one server, so the list
+// becomes the one destination that is not chosen, which matches nothing.
+func restrictedSendTo(l []schema.ChatsSendTarget) []agents.SendTarget {
+	if len(l) == 0 {
+		return nil
+	}
+	return []agents.SendTarget{{}}
+}
+
 // requestParam is a parameter of the request: the query string, else a form
 // field of a multipart import. The uploaded file is never a source.
 func requestParam(c echo.Context, name string) string {
@@ -371,7 +391,8 @@ func parseAgentFile(raw []byte, newest int) (agentFile, error) {
 		if doc.Version < 5 {
 			def.ProjectRef = nil
 		}
-		return agentFile{Def: def, ProjectFile: doc.Version >= 5}, nil
+		// A version 6 file is a project agent only when it names one.
+		return agentFile{Def: def, ProjectFile: doc.Version == 5 || (doc.Version > 5 && def.ProjectRef != nil)}, nil
 	}
 	var bare schema.ChatsAgentWrite
 	if err := json.Unmarshal(raw, &bare); err != nil || strings.TrimSpace(bare.Name) == "" {

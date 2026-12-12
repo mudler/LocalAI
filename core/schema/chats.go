@@ -57,6 +57,14 @@ type ChatsSwitches struct {
 	Connections connsets.Sets `json:"connections,omitempty"`
 }
 
+// ChatsSendTarget is one destination of a saved agent: a channel of one of
+// its owner's messaging connections. Both fields empty: a destination that is
+// not chosen yet, which matches nothing.
+type ChatsSendTarget struct {
+	Connection string `json:"connection"`
+	Channel    string `json:"channel"`
+}
+
 // ChatsAgent is a saved agent. The four lists are exact grants: an empty list
 // grants nothing, and a chat gets only what you may use at that moment.
 type ChatsAgent struct {
@@ -133,6 +141,12 @@ type ChatsAgent struct {
 	// A chat of the agent cannot change the set. An add-on with no entry gets
 	// none from the agent: the person chooses in the chat.
 	Connections connsets.Sets `json:"connections,omitempty"`
+	// SendTo lists the only destinations the agent may send messages to (Can
+	// send to). Empty: no list, and the usual permissions decide. With a
+	// list, a destination is checked again at every send, and listing it is
+	// what lets this agent send there: the permission of the agent of the
+	// connection is not asked. A list with no usable entry sends nowhere.
+	SendTo []ChatsSendTarget `json:"send_to,omitempty"`
 	// Resources names, for each add-on whose manifest scopes its resources per
 	// agent (by add-on ID), the resources the agent may use and the mode of
 	// each, read or write. An add-on of that kind with no entry gives the
@@ -244,6 +258,8 @@ type ChatsAgentNeed struct {
 	// agent asks for a network or a tool group that your chat starts without;
 	// you may turn it on in the chat). Kind network is the agent's network
 	// preset, kind tool-group an opt-in group of built-in tools it turns on.
+	// Kind destinations, with no label, says that the agent sends only to
+	// destinations of its owner, so your chats with it send nothing.
 	State string `json:"state" enums:"ok,missing,unavailable,ask" example:"missing"`
 }
 
@@ -363,6 +379,12 @@ type ChatsAgentWrite struct {
 	// for that add-on. A single string is read as a set of one. An export file
 	// never carries it: a binding ID belongs to one server.
 	Connections connsets.Sets `json:"connections,omitempty"`
+	// SendTo is the list of destinations (see ChatsAgent). A write without it
+	// keeps the stored list; an empty list clears it. A new entry must be an
+	// approved channel of one of your own connections that can receive
+	// messages (400). An export file never carries the IDs: it says only that
+	// there is a list, and the imported agent sends nowhere until you choose.
+	SendTo []ChatsSendTarget `json:"send_to,omitempty"`
 	// Resources names the resources the agent may use for each add-on with
 	// per-agent resources (see ChatsAgent). A write without it keeps the
 	// stored list; an empty object clears it. Each mode is read or write (400

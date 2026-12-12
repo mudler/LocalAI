@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
@@ -43,6 +44,14 @@ const (
 	// MaxProjectIDRunes is the longest project id an agent may name.
 	MaxProjectIDRunes = 128
 )
+
+// SendTarget is one destination an agent may send messages to: a channel of a
+// messaging connection (connector binding ID) of the agent's owner. The entry
+// with both fields empty is a destination that is not chosen yet (an import):
+// it matches nothing.
+type SendTarget struct {
+	Connection, Channel string
+}
 
 // Agent is a saved agent. The four lists are exact grants: an empty list
 // grants nothing.
@@ -91,6 +100,10 @@ type Agent struct {
 	// chooses in the chat. The service checks that each binding is the
 	// owner's and belongs to the add-on.
 	Connections connsets.Sets
+	// SendTo lists the only destinations the agent may send messages to with
+	// send_message. Empty: the agent has no list, and the usual rules decide.
+	// A list in which no entry can be used sends nowhere.
+	SendTo []SendTarget
 	// Resources names, for each add-on whose resources are scoped per agent
 	// (the manifest opts in), the resources the agent may use and the mode of
 	// each, read or write, by add-on ID. An add-on of that kind with no entry
@@ -350,6 +363,24 @@ func Validate(a Agent) error {
 			}
 		}
 	}
+	if len(a.SendTo) > MaxListEntries {
+		return bad("send to has more than %d entries", MaxListEntries)
+	}
+	seenTo := map[SendTarget]bool{}
+	for _, d := range a.SendTo {
+		if (d.Connection == "") != (d.Channel == "") {
+			return bad("a destination needs a connection and a channel")
+		}
+		for _, v := range []string{d.Connection, d.Channel} {
+			if utf8.RuneCountInString(v) > MaxEntryRunes || strings.ContainsFunc(v, unicode.IsControl) {
+				return bad("a destination is not valid")
+			}
+		}
+		if seenTo[d] {
+			return bad("the same destination is listed twice")
+		}
+		seenTo[d] = true
+	}
 	if err := resourcesets.Validate(a.Resources); err != nil {
 		return bad("%s", err)
 	}
@@ -423,6 +454,7 @@ func (a Agent) clone() Agent {
 	a.BuiltinsOn = append([]string(nil), a.BuiltinsOn...)
 	a.Builtins = append([]string(nil), a.Builtins...)
 	a.Connections = connsets.Clone(a.Connections)
+	a.SendTo = append([]SendTarget(nil), a.SendTo...)
 	a.Resources = resourcesets.Clone(a.Resources)
 	return a.normalizeFolders()
 }

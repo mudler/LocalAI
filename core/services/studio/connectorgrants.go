@@ -78,6 +78,10 @@ func agentGrantSwitch(s *Service) CapabilitySwitch {
 		if !GrantGatedCapability(capability) {
 			return Block{}
 		}
+		// The sending agent lists the destination (sendlist.go).
+		if listed, _ := ctx.Value(listedSendKey{}).(bool); listed && capability == contract.CapTalkbackChannels {
+			return Block{}
+		}
 		if b.AgentID == "" {
 			return Block{Code: CodeNoAgent, Reason: "this connection has no agent"}
 		}

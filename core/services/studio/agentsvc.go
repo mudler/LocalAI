@@ -55,6 +55,9 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 	p := principal(user)
 	keepOff, keepOn, keepGrants := a.BuiltinsOff == nil, a.BuiltinsOn == nil, a.Builtins == nil
 	keepConnections := a.Connections == nil
+	// The list of destinations too: a client that does not know it cannot
+	// widen the agent.
+	keepSendTo := a.SendTo == nil
 	// A write without Takes or Gives keeps them: an older client must not
 	// break the automations that use the agent.
 	keepInputs, keepOutputs := a.Inputs == nil, a.Outputs == nil
@@ -117,6 +120,7 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 		}
 	}
 	replacing := a.ID != ""
+	var stored []agents.SendTarget // the destinations the agent has now
 	now := time.Now().UTC()
 	a.Updated = now
 	if a.ID == "" {
@@ -132,6 +136,10 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 			a.ProjectID = old.ProjectID
 		} else if a.ProjectID != old.ProjectID {
 			return agents.Agent{}, fmt.Errorf("%w: the project of an agent cannot be changed", agents.ErrInvalid)
+		}
+		stored = old.SendTo
+		if keepSendTo {
+			a.SendTo = old.SendTo
 		}
 		// Only a move changes the time of the last move.
 		a.MovedAt = old.MovedAt
@@ -173,6 +181,9 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 		if keepRuns {
 			a.RunsAtOnce = old.RunsAtOnce
 		}
+	}
+	if err := s.checkSendTo(ctx, p, a.SendTo, stored); err != nil {
+		return agents.Agent{}, err
 	}
 	// A project agent is fenced to its project: the project must take agents
 	// now, and the folders it keeps are the project's files and memory folders.

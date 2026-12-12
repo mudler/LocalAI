@@ -440,7 +440,7 @@ func (h *Loops) startLoop(ctx context.Context, a workspace.Actor, raw json.RawMe
 	if err != nil {
 		return "", err
 	}
-	report, err := h.checkReport(ctx, a.Principal, rec.AgentID, args.Report)
+	report, err := h.checkReport(ctx, a.Principal, listAgent(rec), args.Report)
 	if err != nil {
 		return "", fmt.Errorf("no loop was started: %w", err)
 	}

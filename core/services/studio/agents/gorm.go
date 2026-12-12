@@ -36,6 +36,9 @@ type agentRow struct {
 	// Plugins came later: empty for the agents made before, which grant no
 	// plugin, so AutoMigrate is its migration.
 	Plugins string
+	// SendTo came later: empty for the agents made before, which have no list
+	// of destinations, so AutoMigrate is its migration.
+	SendTo  string
 	Network string `gorm:"size:16"`
 	// SandboxProfile came later: empty for the agents made before, which use
 	// the default profile, so AutoMigrate is its migration.
@@ -149,6 +152,14 @@ func connectionsJSON(m connsets.Sets) string {
 	return string(raw)
 }
 
+func sendToJSON(l []SendTarget) string {
+	if len(l) == 0 {
+		return ""
+	}
+	raw, _ := json.Marshal(l)
+	return string(raw)
+}
+
 func resourcesJSON(m resourcesets.Sets) string {
 	if len(m) == 0 {
 		return ""
@@ -187,6 +198,11 @@ func (r agentRow) agent(folders []folderRow) (Agent, error) {
 		a.Folders = append(a.Folders, AgentFolder{Node: f.Node, Mode: f.Mode})
 	}
 	var err error
+	if r.SendTo != "" {
+		if err = json.Unmarshal([]byte(r.SendTo), &a.SendTo); err != nil {
+			return a, err
+		}
+	}
 	if r.Connections != "" {
 		if err = json.Unmarshal([]byte(r.Connections), &a.Connections); err != nil {
 			return a, err
@@ -283,7 +299,7 @@ func (s *gormStore) Put(ctx context.Context, a Agent) error {
 			MCPServers: listJSON(a.MCPServers), Addons: listJSON(a.Addons),
 			Collections: listJSON(a.Collections), Skills: listJSON(a.Skills), Plugins: listJSON(a.Plugins), Network: a.Network, SandboxProfile: a.SandboxProfile, RunsAtOnce: a.RunsAtOnce, Memory: a.Memory, MemorySave: a.MemorySave, ProjectID: a.ProjectID,
 			FolderID: a.FolderID, FolderMode: a.FolderMode, BuiltinsOff: listJSON(a.BuiltinsOff), BuiltinsOn: listJSON(a.BuiltinsOn), Builtins: listJSON(a.Builtins),
-			Connections: connectionsJSON(a.Connections), Resources: resourcesJSON(a.Resources),
+			SendTo: sendToJSON(a.SendTo), Connections: connectionsJSON(a.Connections), Resources: resourcesJSON(a.Resources),
 			Inputs: fieldsJSON(a.Inputs), Outputs: fieldsJSON(a.Outputs),
 			Created: a.Created, Updated: a.Updated}
 		if !a.MovedAt.IsZero() {

@@ -760,5 +760,10 @@ func (s *Service) askedAuthority(ctx context.Context, ag agents.Agent, owner boo
 		}
 		out = append(out, AgentNeed{Kind: "tool-group", Label: g, State: state})
 	}
+	// A list of destinations names the owner's connections, which another
+	// person never gets: their chats with the agent send nothing.
+	if len(ag.SendTo) > 0 && !owner {
+		out = append(out, AgentNeed{Kind: "destinations", State: ReferenceUnavailable})
+	}
 	return out
 }
