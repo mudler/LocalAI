@@ -27,9 +27,12 @@ import (
 // placeAddon is a connector add-on of a made-up platform that records where
 // every call of the host goes.
 type placeAddon struct {
-	mu   sync.Mutex
-	next int
-	ops  []contract.ConnectorRequest
+	mu sync.Mutex
+	// refuse is how many notices of a restart the platform still refuses;
+	// refused counts the ones it did.
+	refuse, refused int
+	next            int
+	ops             []contract.ConnectorRequest
 }
 
 func (a *placeAddon) Connector(ctx context.Context, req contract.ConnectorRequest) (contract.ConnectorResponse, error) {
@@ -42,6 +45,11 @@ func (a *placeAddon) Connector(ctx context.Context, req contract.ConnectorReques
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.refuse > 0 && req.Thread == "8" && strings.Contains(req.Text, "send your message again") {
+		a.refuse--
+		a.refused++
+		return contract.ConnectorResponse{}, errors.New("the add-on is not up yet")
+	}
 	a.ops = append(a.ops, req)
 	a.next++
 	return contract.ConnectorResponse{MessageID: fmt.Sprintf("out%d", a.next)}, nil
@@ -130,8 +138,9 @@ var _ = Describe("a chat that is written from two threads", func() {
 		openChild    func()
 		failA        *atomic.Bool
 		proposing    bool
+		lead         func(context.Context) bool
 	)
-	BeforeEach(func() { proposing = false })
+	BeforeEach(func() { proposing, lead = false, nil })
 	gate := func() (chan struct{}, func()) {
 		ch := make(chan struct{})
 		var once sync.Once
@@ -198,7 +207,7 @@ var _ = Describe("a chat that is written from two threads", func() {
 		tr := studiobot.NewTransport(studiobot.Addon{ID: "chat-addon", Kind: kind, Runtime: fake,
 			Files: &contract.ConnectorFiles{Send: &contract.FileAbility{MaxBytes: 1 << 20}}})
 		places = &brokenPlaces{Store: connStore()}
-		r = newConnRigWith(sh, places, tr, script(holdA, holdB, holdChild, failA), nil)
+		r = newConnRigWith(sh, places, tr, script(holdA, holdB, holdChild, failA), lead)
 		if proposing {
 			r.svc.SetCapabilityGate(r.conns.CapabilityGate())
 			r.grantBuiltins(contract.CapMemoryWrite)
@@ -547,6 +556,77 @@ var _ = Describe("a chat that is written from two threads", func() {
 		openA()
 		idle()
 		Expect(fake.at("7", contract.ConnectorOpSendFile)).To(HaveLen(before))
+	})
+
+	// behind leaves a turn of thread 7 running with a message of thread 8
+	// waiting, on a harness whose turns end only when told to.
+	behind := func() *studiotest.GateHarness {
+		h := studiotest.NewGateHarness()
+		setup(h, studio.ConnectorInput{Conversation: connectors.ConversationThread})
+		ingest(msg("11", "7", "m1", "warm", ""))
+		waitFor("the turn", func() bool { return len(h.Sent()) == 1 })
+		h.Gate <- struct{}{}
+		idle()
+		ingest(msg("11", "7", "m2", "alpha", ""))
+		waitFor("the second turn", func() bool { return len(h.Sent()) == 2 })
+		ingest(msg("U1", "8", "m4", "bravo", answerID("warm")))
+		Expect(queued()).To(HaveLen(1))
+		DeferCleanup(func() { close(h.Gate) })
+		return h
+	}
+	reap := func() {
+		n, err := r.svc.ReapStale(ctx, -time.Minute)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(n).To(Equal(1))
+	}
+
+	// The line is what starts a message of a busy agent, on whichever
+	// frontend has a free place: the message is alive there.
+	DescribeTable("a lost turn whose chat waits in the line of its agent",
+		func(several bool, left int) {
+			if several {
+				lead = func(context.Context) bool { return true }
+			}
+			behind()
+			_, err := sh.chats.JoinWaitLine(ctx, alice, chatID(), r.agent.ID, 5, time.Hour)
+			Expect(err).NotTo(HaveOccurred())
+			r.svc.SetConnectors(nil)
+			reap()
+			r.svc.SetConnectors(r.conns)
+			r.conns.RecoverWaiting(ctx)
+			Expect(queued()).To(HaveLen(left))
+		},
+		Entry("keeps the message when other frontends share the database", true, 1),
+		Entry("drops it when this process is the only one, whose line went with it", false, 0),
+	)
+
+	Describe("a notice that the platform refuses at first", func() {
+		BeforeEach(func() { DeferCleanup(studio.RetryTellEveryForTest(10 * time.Millisecond)) })
+
+		It("is tried again after a turn was reaped", func() {
+			behind()
+			fake.mu.Lock()
+			fake.refuse = 2
+			fake.mu.Unlock()
+			reap()
+			waitFor("the notice", func() bool { return strings.Contains(fake.said("8"), "send your message again") })
+			Expect(queued()).To(BeEmpty())
+		})
+
+		It("is given up after a bounded number of tries", func() {
+			behind()
+			fake.mu.Lock()
+			fake.refuse = 1000
+			fake.mu.Unlock()
+			reap()
+			refused := func() int {
+				fake.mu.Lock()
+				defer fake.mu.Unlock()
+				return fake.refused
+			}
+			Eventually(refused, "5s", "10ms").Should(Equal(12))
+			Consistently(refused, "300ms", "10ms").Should(Equal(12))
+		})
 	})
 
 })

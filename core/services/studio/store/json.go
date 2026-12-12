@@ -1393,11 +1393,11 @@ func (s *jsonStore) ReapTurns(_ context.Context, idle time.Duration) ([]ReapedTu
 	return out, nil
 }
 
-func (s *jsonStore) Stranded(context.Context) ([]ReapedTurn, error) {
+func (s *jsonStore) Stranded(_ context.Context, lined bool) ([]ReapedTurn, error) {
 	var out []ReapedTurn
 	for _, c := range s.slots() {
 		c.mu.Lock()
-		if !c.gone && c.Run == "" && c.Last == TurnInterrupted &&
+		if !c.gone && c.Run == "" && c.Last == TurnInterrupted && (lined || c.WaitAgent == "") &&
 			slices.ContainsFunc(c.Pending, func(p Pending) bool { return !p.Delivered }) {
 			out = append(out, ReapedTurn{Principal: c.Rec.Principal, ChatID: c.Rec.ID})
 		}
