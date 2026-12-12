@@ -9,7 +9,7 @@ name: 'add-on packages'
 #
 # Event policy (the rules live in scripts/addons/channel.sh):
 #   pull_request          validate and build legs, publish nothing, no secrets
-#   push to master        publish the development channel
+#   push to master        publish the development channel of the changed add-ons
 #   push to other branch  publish nothing
 #   push of a v<semver> tag  publish the immutable version and render its catalog
 #   release published     build nothing; finalize when both inputs are ready
@@ -39,9 +39,11 @@ name: 'add-on packages'
 # LocalAI reads that file (core/services/addons/catalog/official.go), so it
 # installs the packages its own release built, not the moving development ones.
 #
-# Concurrency. Every run builds and publishes all add-ons from the whole tree,
-# and the development alias moves only in the promote job, so only the newest
-# master commit matters for the development channel. All pushes to master share
+# Concurrency. A tag push builds and publishes all add-ons. A pull request and
+# a master push build only the add-ons whose files changed (the plan job
+# selects them; a master push diffs against the last green master run), and the
+# development alias moves only in the promote job, so only the newest master
+# commit matters for the development channel. All pushes to master share
 # one group with cancel-in-progress off: a running publish is never cancelled
 # half-way through pushing images or moving an alias, and a newer queued run
 # replaces an older queued one (GitHub keeps one pending run per group). A pull
@@ -204,8 +206,11 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      # Read the previous successful master run, the base of the master diff.
+      actions: read
     env:
       ADDON_OCI_REPOSITORY: ${{ vars.ADDON_OCI_REPOSITORY }}
+      GH_TOKEN: ${{ github.token }}
     outputs:
       publish: ${{ steps.plan.outputs.publish }}
       immutable: ${{ steps.plan.outputs.immutable }}
@@ -222,7 +227,9 @@ jobs:
           persist-credentials: false
           # A pull request checks out the merge commit; its first parent is the
           # base branch tip, so two commits are enough to list the changed files.
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+          # A master push needs the history back to the last published commit.
+          # A tag push and a release stay shallow: they build every add-on.
+          fetch-depth: ${{ (github.event_name == 'pull_request' && 2) || (github.event_name == 'push' && github.ref == 'refs/heads/master' && 0) || 1 }}
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -232,6 +239,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
           DRAFT: ${{ github.event.release.draft || false }}
           PRERELEASE: ${{ github.event.release.prerelease || false }}
         run: |
@@ -264,13 +272,34 @@ jobs:
           # any other error, fails the plan on every event.
           all_ids="tables voice face fine-tuning quantization studio talk telegram slack discord github gdrive gmail home-assistant jellyfin calendar contacts mail office pikvm pirateface-search ollama-search sandbox ssh kubernetes web"
           ids=$all_ids
+          changed=""
           if [ "$EVENT" = "pull_request" ]; then
-            # A pull request builds only the add-ons whose own files changed,
-            # plus the add-ons that import them. Any other changed file that
-            # can reach a package build (shared Go code, the build scripts, the
-            # module files, the workflow, the host UI build) selects every
-            # add-on. When the changed files cannot be listed, build them all.
-            if changed=$(git diff --name-only HEAD^1 HEAD 2>/dev/null) && [ -n "$changed" ]; then
+            changed=$(git diff --name-only HEAD^1 HEAD 2>/dev/null || true)
+          elif [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/master" ]; then
+            # Master builds the add-ons changed since the last master run of
+            # this workflow that finished green: every add-on up to that commit
+            # was published by it (or by an earlier green run), and a pending
+            # run replaced by a newer one is covered because the diff spans it.
+            # A failed run does not move the base, so its add-ons are rebuilt.
+            # No such run, or a base that is not in the history, builds all.
+            base=$(gh api "repos/$REPO/actions/workflows/addons-package.yml/runs?branch=master&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null || true)
+            if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+              echo "master diff base: $base"
+              changed=$(git diff --name-only "$base" HEAD 2>/dev/null || true)
+            else
+              echo "no usable base commit; building every add-on"
+            fi
+          fi
+          # Tag pushes and releases never reach the selection: they build and
+          # publish every add-on.
+          if [ "$EVENT" = "pull_request" ] || { [ "$EVENT" = "push" ] && [ "$REF" = "refs/heads/master" ]; }; then
+            # A pull request or a master push builds only the add-ons whose own
+            # files changed, plus the add-ons that import them. Any other
+            # changed file that can reach a package build (shared Go code, the
+            # build scripts, the module files, the workflow, the host UI build)
+            # selects every add-on. When the changed files cannot be listed,
+            # build them all.
+            if [ -n "$changed" ]; then
               printf '%s\n' "$changed" > changed-files.txt
               # Files that no package build reads. The validate job still
               # checks the catalog and the packaging tests run elsewhere.
