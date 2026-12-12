@@ -52,6 +52,9 @@ type Command struct {
 	ResetAdmins          bool          `help:"Forget the stored admins and allowlists and start unclaimed"`
 	JSON                 bool          `help:"Print the start-up banner as one JSON line, for scripts"`
 	Healthcheck          bool          `help:"Do not start a relay: exit 0 when one listens on --port of this host, 1 otherwise. For container health checks"`
+
+	// deny is the deny file that Config opened; Execute watches it.
+	deny *DenyFile
 }
 
 // Config maps the flags to the relay's configuration.
@@ -96,11 +99,12 @@ func (c *Command) Config() (p2prelay.RunConfig, error) {
 		return cfg, errors.New("--deny-tenants needs --issuer-keys: only token mode has tenants")
 	}
 	if c.DenyTenants != "" {
-		deny, err := NewDenyFile(c.DenyTenants, DenyReloadInterval, nil)
+		deny, err := NewDenyFile(c.DenyTenants)
 		if err != nil {
 			return cfg, fmt.Errorf("--deny-tenants: %w", err)
 		}
 		cfg.DenyTenants = deny.Tenants
+		c.deny = deny
 	}
 	if c.DataDir == "" {
 		base, err := os.UserConfigDir()
@@ -150,6 +154,18 @@ func (c *Command) Execute(ctx context.Context) error {
 	cfg, err := c.Config()
 	if err != nil {
 		return err
+	}
+	if c.deny != nil {
+		ctx, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			c.deny.Watch(ctx, DenyReloadInterval)
+		}()
+		defer func() {
+			cancel()
+			<-done
+		}()
 	}
 	return p2prelay.Run(ctx, cfg)
 }

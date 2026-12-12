@@ -7,12 +7,12 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
-	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -62,7 +62,9 @@ func parse(args ...string) *relaycmd.Command {
 	return &c
 }
 
-var _ = Describe("relay command", func() {
+// The specs that swap os.Stdout and os.Stderr run alone: another spec
+// writing there at the same time would end up in their capture.
+var _ = Describe("relay command", Serial, func() {
 	It("has the defaults of a gated relay", func() {
 		cfg, err := parse().Config()
 		Expect(err).ToNot(HaveOccurred())
@@ -126,15 +128,16 @@ var _ = Describe("relay command", func() {
 	It("prints only the JSON banner on standard output with --json", func() {
 		c := parse("--json", "--listen", "/ip4/127.0.0.1/tcp/0")
 
-		stdout, stdoutDone := capture(&os.Stdout)
-		stderr, stderrDone := capture(&os.Stderr)
+		stdout, stdoutDone, outSoFar := capture(&os.Stdout)
+		stderr, stderrDone, errSoFar := capture(&os.Stderr)
 		ctx, cancel := context.WithCancel(context.Background())
 		errc := make(chan error, 1)
 		// The entry point sends the logs to standard error when --json is set.
 		logsetup.SetLogger(logsetup.LogSettings{}, true)
 		go func() { errc <- c.Execute(ctx) }()
-		// The banner is written once the relay runs; give it time to log too.
-		time.Sleep(2 * time.Second)
+		// The banner is written once the relay runs, after its start log.
+		Eventually(errSoFar).WithTimeout(15 * time.Second).Should(ContainSubstring("relay: started"))
+		Eventually(outSoFar).WithTimeout(15 * time.Second).Should(ContainSubstring("\n"))
 		cancel()
 		var err error
 		Eventually(errc).WithTimeout(15 * time.Second).Should(Receive(&err))
@@ -154,7 +157,7 @@ var _ = Describe("relay command", func() {
 	})
 })
 
-var _ = Describe("token mode flags", func() {
+var _ = Describe("token mode flags", Serial, func() {
 	It("reads the three flags into the relay configuration", func() {
 		dir := GinkgoT().TempDir()
 		deny := filepath.Join(dir, "deny.txt")
@@ -247,13 +250,13 @@ var _ = Describe("token mode flags", func() {
 	It("starts in token mode with a JSON banner on standard output", func() {
 		dir := GinkgoT().TempDir()
 		c := parse("--json", "--listen", "/ip4/127.0.0.1/tcp/0", "--admin", fixtureAdmin(), "--issuer-keys", fixtureKeys(dir))
-		stdout, stdoutDone := capture(&os.Stdout)
-		stderr, stderrDone := capture(&os.Stderr)
+		stdout, stdoutDone, outSoFar := capture(&os.Stdout)
+		stderr, stderrDone, _ := capture(&os.Stderr)
 		ctx, cancel := context.WithCancel(context.Background())
 		errc := make(chan error, 1)
 		logsetup.SetLogger(logsetup.LogSettings{}, true)
 		go func() { errc <- c.Execute(ctx) }()
-		time.Sleep(2 * time.Second)
+		Eventually(outSoFar).WithTimeout(15 * time.Second).Should(ContainSubstring("\n"))
 		cancel()
 		var err error
 		Eventually(errc).WithTimeout(15 * time.Second).Should(Receive(&err))
@@ -278,52 +281,93 @@ var _ = Describe("deny file", func() {
 		Expect(os.Chtimes(path, mtime, mtime)).To(Succeed())
 	}
 
-	It("reloads when the mtime changes and not before the interval", func() {
+	// watch runs the reload loop of d until the spec ends and checks that it
+	// stops.
+	watch := func(d *relaycmd.DenyFile) {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			d.Watch(ctx, 10*time.Millisecond)
+		}()
+		DeferCleanup(func() {
+			cancel()
+			Eventually(done).Should(BeClosed(), "the reload loop stops with its context")
+		})
+	}
+
+	It("reloads in the background when the mtime changes", func() {
 		path := filepath.Join(GinkgoT().TempDir(), "deny.txt")
 		t0 := time.Now().Add(-time.Hour)
 		write(path, "acme\n", t0)
-		now := time.Now()
-		d, err := relaycmd.NewDenyFile(path, 30*time.Second, func() time.Time { return now })
+		d, err := relaycmd.NewDenyFile(path)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(d.Tenants()).To(Equal(map[string]bool{"acme": true}))
+		watch(d)
 		write(path, "acme\nbeta\n", t0.Add(time.Minute))
-		now = now.Add(10 * time.Second)
-		Expect(d.Tenants()).To(HaveLen(1), "interval not over yet")
-		now = now.Add(30 * time.Second)
-		Expect(d.Tenants()).To(Equal(map[string]bool{"acme": true, "beta": true}))
+		Eventually(d.Tenants).Should(Equal(map[string]bool{"acme": true, "beta": true}))
+	})
+
+	It("does not touch the file when the gate asks for the list", func() {
+		path := filepath.Join(GinkgoT().TempDir(), "deny.txt")
+		t0 := time.Now().Add(-time.Hour)
+		write(path, "acme\n", t0)
+		d, err := relaycmd.NewDenyFile(path)
+		Expect(err).ToNot(HaveOccurred())
+		// Without the loop, a change is never read by Tenants itself.
+		write(path, "acme\nbeta\n", t0.Add(time.Minute))
+		Consistently(d.Tenants).WithTimeout(100 * time.Millisecond).Should(HaveLen(1))
 	})
 
 	It("keeps the last good list when the file vanishes or cannot be read", func() {
 		path := filepath.Join(GinkgoT().TempDir(), "deny.txt")
 		write(path, "acme\n", time.Now().Add(-time.Hour))
-		now := time.Now()
-		d, err := relaycmd.NewDenyFile(path, time.Second, func() time.Time { return now })
+		d, err := relaycmd.NewDenyFile(path)
 		Expect(err).ToNot(HaveOccurred())
+		watch(d)
 		Expect(os.Remove(path)).To(Succeed())
-		now = now.Add(time.Minute)
-		Expect(d.Tenants()).To(Equal(map[string]bool{"acme": true}))
+		Consistently(d.Tenants).WithTimeout(100 * time.Millisecond).Should(Equal(map[string]bool{"acme": true}))
 	})
 
 	It("fails at start when the file is missing", func() {
-		_, err := relaycmd.NewDenyFile(filepath.Join(GinkgoT().TempDir(), "none"), time.Second, time.Now)
+		_, err := relaycmd.NewDenyFile(filepath.Join(GinkgoT().TempDir(), "none"))
 		Expect(err).To(HaveOccurred())
 	})
 })
 
 // capture redirects *f to a pipe. The first function returns what was
-// written so far and closes the writer; the second restores *f.
-func capture(f **os.File) (func() string, func()) {
+// written and closes the writer; the second restores *f; the third returns
+// what was written so far, for Eventually.
+func capture(f **os.File) (func() string, func(), func() string) {
 	old := *f
 	r, w, err := os.Pipe()
 	Expect(err).ToNot(HaveOccurred())
 	*f = w
+	var mu sync.Mutex
 	var buf bytes.Buffer
 	done := make(chan struct{})
-	go func() { _, _ = io.Copy(&buf, r); close(done) }()
+	go func() {
+		defer close(done)
+		b := make([]byte, 4096)
+		for {
+			n, err := r.Read(b)
+			mu.Lock()
+			buf.Write(b[:n])
+			mu.Unlock()
+			if err != nil {
+				return
+			}
+		}
+	}()
+	soFar := func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		return buf.String()
+	}
 	read := func() string {
 		_ = w.Close()
 		<-done
-		return buf.String()
+		return soFar()
 	}
-	return read, func() { *f = old }
+	return read, func() { *f = old }, soFar
 }
