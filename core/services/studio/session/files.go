@@ -291,6 +291,16 @@ func (ix *fileIndex) agentNodes(ctx context.Context, chatID string) (map[int64]*
 		} else {
 			turn = ix.turnAt(cs.CreatedAt)
 		}
+		// The store pairs a removed file with a new one into a move only for a
+		// file that a command moved by itself. A command that renames a folder,
+		// or moves a file over another, shows as a delete and a write of the
+		// same content in one change set. The content stays a tool's then.
+		moved := map[string]bool{}
+		for _, op := range cs.Ops {
+			if n := out[op.NodeID]; n != nil && n.received && op.Kind == workspace.OpDelete {
+				moved[op.OldBlob] = true
+			}
+		}
 		for _, op := range cs.Ops {
 			n := out[op.NodeID]
 			if n == nil {
@@ -300,6 +310,8 @@ func (ix *fileIndex) agentNodes(ctx context.Context, chatID string) (map[int64]*
 			n.path, n.gone = op.NewPath, op.Kind == workspace.OpDelete
 			switch {
 			case strings.HasPrefix(cs.Title, ToolResultTitle):
+				n.received = true
+			case (op.Kind == workspace.OpCreate || op.Kind == workspace.OpWrite) && moved[op.NewBlob]:
 				n.received = true
 			case op.Kind == workspace.OpWrite:
 				n.received = false

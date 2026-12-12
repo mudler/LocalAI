@@ -2,6 +2,7 @@ package studio_test
 
 import (
 	"context"
+	"path"
 	"strings"
 	"sync"
 	"time"
@@ -137,6 +138,49 @@ var _ = Describe("tool files in a connector chat", func() {
 		quiet(1)
 		Expect(r.h.ResultsFor("move_file")[0].Err).NotTo(HaveOccurred())
 		Expect(bot.sentFiles()).To(BeEmpty())
+	})
+
+	// command runs a turn that calls the tool and then, while it runs, commits
+	// what a command of the chat's shell would: the files of write and the
+	// removal of remove, both named from the folder of the tool's file.
+	command := func(r *connRig, write func(dir string) map[string]string, remove func(dir string) []string) {
+		GinkgoHelper()
+		gate := make(chan struct{})
+		mu.Lock()
+		plan["go"] = []studiotest.ToolStep{search, {Block: gate}, {Say: "Done."}}
+		mu.Unlock()
+		ask(1, "go")
+		dir := path.Dir(strings.TrimPrefix(saved(r), "/workspace/home"))
+		var rm []string
+		if remove != nil {
+			rm = remove(dir)
+		}
+		saveAsCommand(sh.files, alice, r.h.ResultsFor("doc_search")[0].Chat, write(dir), rm...)
+		close(gate)
+	}
+
+	It("does not send a file that a command moves with its folder", func() {
+		r := telegram()
+		command(r, func(dir string) map[string]string {
+			return map[string]string{path.Dir(path.Dir(dir)) + "/x/build.log": "line one\n", "/out/mine.csv": "a,b"}
+		}, func(dir string) []string { return []string{path.Dir(dir)} })
+		quiet(1)
+		Expect(names()).To(Equal([]string{"mine.csv"}))
+	})
+
+	It("does not send a file that a command moves over another one", func() {
+		r := telegram()
+		command(r, func(string) map[string]string { return map[string]string{"/out/report.log": "line one\n"} },
+			func(dir string) []string { return []string{dir + "/build.log"} })
+		quiet(1)
+		Expect(bot.sentFiles()).To(BeEmpty())
+	})
+
+	It("sends the copy that a command makes, as any file the agent makes", func() {
+		r := telegram()
+		command(r, func(string) map[string]string { return map[string]string{"/out/copy.log": "line one\n"} }, nil)
+		quiet(1)
+		Expect(names()).To(Equal([]string{"copy.log"}))
 	})
 
 	It("sends nothing for the file of a sub-agent's call", func() {

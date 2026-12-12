@@ -294,7 +294,7 @@ The files of [connector tools]({{% relref "/features/chat-apps/mcp-servers" %}})
 the chat's files, but they are not sent with the answer, and no note names them. One goes
 only when the agent sends it with `attach_file`. This holds for the calls of sub-agents and
 of the worker of a task handed to another agent too. A move or a rename does not change
-this. A file whose content the agent writes or edits itself in the turn, or a copy that it
+this, also when a command renames the folder that holds the file. A file whose content the agent writes or edits itself in the turn, or a copy that it
 makes, goes like any other file of the agent.
 
 - At most 5 files a turn, each within the [file limit](#file-limits). A larger file
