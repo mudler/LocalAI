@@ -250,8 +250,9 @@ func (s *Store) ViewDelta(ctx context.Context, v workspace.View, since int64, li
 		return workspace.Delta{}, err
 	}
 	var got struct {
-		Scoped    bool `json:"scoped"`
-		Truncated bool `json:"truncated"`
+		Scoped    bool  `json:"scoped"`
+		Truncated bool  `json:"truncated"`
+		Scanned   int64 `json:"scanned"`
 		Changes   []struct {
 			Revision int64    `json:"revision"`
 			Paths    []string `json:"paths"`
@@ -263,7 +264,7 @@ func (s *Store) ViewDelta(ctx context.Context, v workspace.View, since int64, li
 	if !got.Scoped {
 		return workspace.Delta{}, errors.New("remote: the host does not list changes by path")
 	}
-	d := workspace.Delta{Truncated: got.Truncated}
+	d := workspace.Delta{Truncated: got.Truncated, Scanned: got.Scanned}
 	for _, c := range got.Changes {
 		d.Sets = append(d.Sets, workspace.DeltaSet{Rev: c.Revision, Paths: c.Paths})
 	}

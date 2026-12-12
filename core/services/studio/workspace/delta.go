@@ -23,6 +23,10 @@ type Delta struct {
 	// Truncated means the store stopped at its limit: there may be more change
 	// sets than Sets, so a caller that needs them all must read the whole view.
 	Truncated bool
+	// Scanned is the newest revision the store read, whether or not it
+	// touched the view. A caller that skips what it knows is its own may move
+	// on to it. Zero: the store does not say, and the caller uses Rev.
+	Scanned int64
 }
 
 // Rev returns the newest revision in the delta, or 0 when it has none.
@@ -111,6 +115,9 @@ func CheckViewPaths(paths []string) error {
 // find change sets that touch the view.
 const maxDeltaPages = 50
 
+// deltaPageSize is how many change sets ViewDeltaOf asks the journal for at once.
+const deltaPageSize = 200
+
 // ViewDeltaOf is the ViewDelta of a store that keeps a journal: it maps the
 // operations of ChangesSince into the terms of v. The journal holds every
 // change set of the actor, so it reads page after page past the ones that
@@ -125,8 +132,9 @@ func ViewDeltaOf(ctx context.Context, s Store, v View, since int64, limit int) (
 		limit = 100
 	}
 	var d Delta
+	pageSize := min(limit, deltaPageSize)
 	for page := 0; ; page++ {
-		sets, err := s.ChangesSince(ctx, v.Actor, since, limit)
+		sets, err := s.ChangesSince(ctx, v.Actor, since, pageSize)
 		if err != nil {
 			return Delta{}, err
 		}
@@ -134,13 +142,13 @@ func ViewDeltaOf(ctx context.Context, s Store, v View, since int64, limit int) (
 			if p := ViewPaths(v, pts, cs); len(p) > 0 {
 				d.Sets = append(d.Sets, DeltaSet{Rev: cs.Rev, Paths: p})
 			}
-			since = cs.Rev
+			since, d.Scanned = cs.Rev, cs.Rev
 			if len(d.Sets) >= limit {
 				d.Truncated = true
 				return d, nil
 			}
 		}
-		if len(sets) < limit { // the end of the journal
+		if len(sets) < pageSize { // the end of the journal
 			return d, nil
 		}
 		if page+1 >= maxDeltaPages {

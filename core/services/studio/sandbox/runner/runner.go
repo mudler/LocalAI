@@ -991,16 +991,8 @@ func (t *tracker) stale(ctx context.Context, a workspace.Actor, v workspace.View
 	base := t.base
 	t.mu.Unlock()
 	if ds, ok := t.Store.(workspace.DeltaStore); ok {
-		d, err := ds.ViewDelta(ctx, v, base, sandbox.SyncMaxChangeSets)
-		if err == nil {
-			t.mu.Lock()
-			defer t.mu.Unlock()
-			for _, s := range d.Sets {
-				if !t.own[s.Rev] {
-					return true, nil
-				}
-			}
-			return d.Truncated, nil // more than one page: do not guess
+		if stale, done := t.staleByDelta(ctx, ds, v, base); done {
+			return stale, nil
 		}
 		// A store or a host that cannot scope the answer to the view: ask
 		// for every change, as before.
@@ -1020,6 +1012,55 @@ func (t *tracker) stale(ctx context.Context, a workspace.Actor, v workspace.View
 		}
 	}
 	return false, nil
+}
+
+// maxStalePages bounds how many windows of the journal the check reads when
+// they hold only the sandbox's own change sets.
+const maxStalePages = 50
+
+// staleByDelta is stale for a store that lists the changes of a view. done is
+// false when the store cannot answer, and the caller asks another way. A window
+// of change sets that are all the sandbox's own says nothing is stale; the
+// check moves past it (and the tracker's base with it), so that the sandbox's
+// own writes, however many, never fill the window and look like a change by
+// somebody else.
+func (t *tracker) staleByDelta(ctx context.Context, ds workspace.DeltaStore, v workspace.View, since int64) (stale, done bool) {
+	for range maxStalePages {
+		d, err := ds.ViewDelta(ctx, v, since, sandbox.SyncMaxChangeSets)
+		if err != nil {
+			return false, false
+		}
+		t.mu.Lock()
+		for _, s := range d.Sets {
+			if !t.own[s.Rev] {
+				t.mu.Unlock()
+				return true, true
+			}
+		}
+		// Only the sandbox's own sets: move past them, to the end of the
+		// window, so the next check starts there.
+		next := max(d.Scanned, d.Rev())
+		if next > since {
+			since = next
+			if since > t.base {
+				t.base = since
+				for r := range t.own {
+					if r <= since {
+						delete(t.own, r)
+					}
+				}
+			}
+		} else if d.Truncated {
+			t.mu.Unlock()
+			return true, true // no way forward: do not guess
+		}
+		if !d.Truncated {
+			t.mu.Unlock()
+			return false, true
+		}
+		t.mu.Unlock()
+	}
+	return true, true
 }
 
 type requestKey struct{}

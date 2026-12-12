@@ -22,7 +22,7 @@ var ErrFullSync = errors.New("sandbox: the changes cannot be applied one by one,
 // Limits of SyncLower. Past them a full copy is the better way: the list of
 // paths is itself work, and the host answers at most one page of change sets.
 const (
-	SyncMaxChangeSets = 200
+	SyncMaxChangeSets = 1000
 	SyncMaxPaths      = 2000
 )
 

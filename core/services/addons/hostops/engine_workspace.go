@@ -27,7 +27,7 @@ const (
 	upperName    = "upper.tar"
 	maxMounts    = 16
 	maxOwnRevs   = 4096
-	maxChangeSet = 200
+	maxChangeSet = 1000
 	// maxPaths bounds the paths of one partial materialize.
 	maxPaths = 2000
 	// maxCopyBytes bounds one file moved by export or import.
@@ -437,7 +437,7 @@ func (h *WorkspaceHost) changesOfView(ctx context.Context, ds workspace.DeltaSto
 	for _, s := range d.Sets {
 		rows = append(rows, row{Revision: s.Rev, Paths: s.Paths})
 	}
-	return json.Marshal(map[string]any{"changes": rows, "truncated": d.Truncated, "scoped": true})
+	return json.Marshal(map[string]any{"changes": rows, "truncated": d.Truncated, "scanned": d.Scanned, "scoped": true})
 }
 
 // export copies one file the access reaches to the data directory of the

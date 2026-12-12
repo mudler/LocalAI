@@ -189,6 +189,17 @@ var _ = Describe("SyncLower", func() {
 		Expect(read("home/edit.txt")).To(Equal("new"))
 	})
 
+	It("syncs by path after many change sets that touch the same file", func() {
+		for i := range 250 {
+			put("/w/edit.txt", fmt.Sprint(i))
+		}
+		put("/w/added.txt", "added")
+		res, err := sandbox.SyncLower(ctx, st, view, base, lower, work)
+		Expect(err).NotTo(HaveOccurred(), "the paths are few, however many sets name them")
+		Expect(res.Applied).To(Equal([]string{"home/added.txt", "home/edit.txt"}))
+		Expect(read("home/edit.txt")).To(Equal("249"))
+	})
+
 	It("tells a store wrapper which revision the tree is current to", func() {
 		put("/w/edit.txt", "new")
 		w := &syncedStore{Store: st}
