@@ -171,7 +171,10 @@ with `***` first. The API returns it as `output` in the answer of
   gets one, on its first turn as later. An agent's read-only folder is never
   written. A run that may not call the tool writes nothing. A sub-agent saves in
   its parent's chat folder.
-- **Limits of files.** One result keeps at most 10 files and 64 MiB in all. The
+- **Limits of files.** One result keeps at most 10 files and 64 MiB in all. An
+  administrator sets both in **Settings > Tools**
+  (`chats_mcp_result_max_files` and `chats_mcp_result_max_mb`, see
+  [Runtime settings]({{% relref "/administration/runtime-settings" %}})). The
   result names a file that is not kept or cannot be saved. A file that holds a
   secret of the connector is not kept. A tool with an MCP App page does not save
   files, and its result says so. A check of a wait (`wait_for`) saves no files:

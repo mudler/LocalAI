@@ -424,6 +424,14 @@ export const FIELDS = [
   { key: 'chats_addon_tool_calls_at_once', group: 'tools', was: 'chats', kind: 'int', label: 'Add-on tool calls at once',
     desc: 'How many of those calls may be going at the same time (1 to 32). A further call is refused until one ends.',
     placeholder: '4', default: 4, min: 1, max: 32, apply: 'live' },
+  // The files of connector tools (core/config/runtime_settings_registry.go;
+  // read at each call, so live).
+  { key: 'chats_mcp_result_max_files', group: 'tools', was: 'chats', kind: 'int', label: 'Files kept from a connector tool',
+    desc: 'How many files one result of a connector tool keeps (1 to 100). The result names the files that are not kept.',
+    placeholder: '10', default: 10, min: 1, max: 100, apply: 'live' },
+  { key: 'chats_mcp_result_max_mb', group: 'tools', was: 'chats', kind: 'int', label: 'Size of the files of a connector tool',
+    desc: 'The most MiB that the kept files of one result may hold together (1 to 1024). The server holds a result in memory while it saves the files.',
+    placeholder: '64', default: 64, min: 1, max: 1024, unit: 'MiB', apply: 'live' },
   // The approvals of the automations (core/config/runtime_settings_registry.go;
   // read before each step of a run, so live).
   { key: 'automations_skip_approvals', group: 'tools', was: 'chats', kind: 'bool', label: 'Automations run without approval',

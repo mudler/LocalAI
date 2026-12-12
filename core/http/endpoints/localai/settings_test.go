@@ -418,6 +418,25 @@ var _ = Describe("Settings endpoints", func() {
 		Expect(string(raw)).To(ContainSubstring(`"chats_addon_runs_per_hour": 600`))
 	})
 
+	It("checks and saves the limits of the files of connector tools", func() {
+		cfg := app.ApplicationConfig()
+		Expect(cfg.EffectiveChatsMCPResultMaxFiles()).To(Equal(10), "unset: the default")
+		Expect(cfg.EffectiveChatsMCPResultMaxMB()).To(Equal(64))
+		for _, body := range []string{`{"chats_mcp_result_max_files":0}`, `{"chats_mcp_result_max_files":101}`,
+			`{"chats_mcp_result_max_mb":-1}`, `{"chats_mcp_result_max_mb":1025}`} {
+			rec := post(body)
+			Expect(rec.Code).To(Equal(http.StatusBadRequest), body)
+			Expect(rec.Body.String()).To(ContainSubstring("Invalid chats_mcp_result_max_"), body)
+		}
+		rec := post(`{"chats_mcp_result_max_files":25,"chats_mcp_result_max_mb":128}`)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		Expect(cfg.EffectiveChatsMCPResultMaxFiles()).To(Equal(25))
+		Expect(cfg.EffectiveChatsMCPResultMaxMB()).To(Equal(128))
+		raw, err := os.ReadFile(filepath.Join(tmp, "runtime_settings.json"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring(`"chats_mcp_result_max_mb": 128`))
+	})
+
 	It("checks and saves the server limit of the agent runs", func() {
 		cfg := app.ApplicationConfig()
 		Expect(cfg.EffectiveChatsAgentRunsAtOnce()).To(Equal(config.DefaultChatsAgentRunsAtOnce))

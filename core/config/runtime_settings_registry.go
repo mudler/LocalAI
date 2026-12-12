@@ -1169,6 +1169,24 @@ var runtimeSettingsFields = []fieldSpec{
 			o.chatsLimitsMu.Unlock()
 		}),
 
+	// The files of connector tools: read at each call, so no restart.
+	loopIntField("chats_mcp_result_max_files", MaxChatsMCPResultMaxFiles,
+		func(s *RuntimeSettings) **int { return &s.ChatsMCPResultMaxFiles },
+		(*ApplicationConfig).EffectiveChatsMCPResultMaxFiles,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsMCPResultMaxFiles = v
+			o.chatsLimitsMu.Unlock()
+		}),
+	loopIntField("chats_mcp_result_max_mb", MaxChatsMCPResultMaxMB,
+		func(s *RuntimeSettings) **int { return &s.ChatsMCPResultMaxMB },
+		(*ApplicationConfig).EffectiveChatsMCPResultMaxMB,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsMCPResultMaxMB = v
+			o.chatsLimitsMu.Unlock()
+		}),
+
 	// Offers from the assistant: stored as the negation for UI clarity. Read
 	// at each turn, so no restart.
 	field("chats_suggestions",

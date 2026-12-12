@@ -87,6 +87,7 @@ var clusterSettingKeys = []string{
 	"chats_trigger_run_limit", "chats_trigger_max_per_user", "chats_trigger_max_daily_cap",
 	"chats_addon_runs_per_hour", "chats_addon_runs_at_once", "chats_agent_runs_at_once",
 	"chats_addon_tool_calls_per_hour", "chats_addon_tool_calls_at_once",
+	"chats_mcp_result_max_files", "chats_mcp_result_max_mb",
 	"chats_saved_agents", "plugins_user_installs", "plugins_model_tiers",
 	"plugins_hook_timeout_seconds", "plugins_max_bytes",
 	"chats_work_folder", "chats_index_files", "chats_index_max_text_bytes",

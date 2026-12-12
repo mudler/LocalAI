@@ -217,6 +217,11 @@ type RuntimeSettings struct {
 	// Read at each call.
 	ChatsAddonToolCallsPerHour *int `json:"chats_addon_tool_calls_per_hour,omitempty"`
 	ChatsAddonToolCallsAtOnce  *int `json:"chats_addon_tool_calls_at_once,omitempty"`
+	// The files kept from one result of a connector tool: how many (1 to 100,
+	// default 10) and the MiB of all of them together (1 to 1024, default 64).
+	// Read at each call.
+	ChatsMCPResultMaxFiles *int `json:"chats_mcp_result_max_files,omitempty"`
+	ChatsMCPResultMaxMB    *int `json:"chats_mcp_result_max_mb,omitempty"`
 	// Let a chat that switches it on call the user's saved agents as
 	// sub-agents (default: true). Read at each turn.
 	ChatsSavedAgents *bool `json:"chats_saved_agents,omitempty"`
