@@ -132,6 +132,10 @@ type Options struct {
 	// sandbox has, with OutOfDateNote after its output, and RefreshBackoff
 	// passes before the next try. Zero: DefaultRefreshBudget.
 	RefreshBudget time.Duration
+	// CheckBackoff is the time after a check that failed or ran out of time
+	// during which the next calls do not check, and say so. Zero:
+	// DefaultCheckWait.
+	CheckBackoff time.Duration
 	// FullRefreshBudget bounds a refresh that has to read the whole view, as
 	// when the host cannot list what changed or too much changed. Zero:
 	// DefaultFullRefreshBudget.
@@ -210,6 +214,9 @@ type entry struct {
 	// noRefreshUntil is the time before which a stale sandbox is not
 	// refreshed again, after a refresh ran out of budget. Guarded by the lock.
 	noRefreshUntil time.Time
+	// noCheckUntil is the time before which the check for changed files is
+	// not made, after one that failed or ran out of time.
+	noCheckUntil time.Time
 	// top and tail are notes of the current call that jobs caused: the
 	// sandbox was made again, or it is not up to date. Guarded by the entry
 	// lock.
@@ -244,7 +251,7 @@ func New(o Options) (*Manager, error) {
 	for _, d := range []struct {
 		v *time.Duration
 		d time.Duration
-	}{{&o.PrepareBudget, DefaultPrepareBudget}, {&o.LockBudget, DefaultLockBudget}, {&o.CheckBudget, DefaultCheckBudget}, {&o.RefreshBudget, DefaultRefreshBudget}, {&o.FullRefreshBudget, DefaultFullRefreshBudget}, {&o.RefreshBackoff, DefaultRefreshWait}} {
+	}{{&o.PrepareBudget, DefaultPrepareBudget}, {&o.LockBudget, DefaultLockBudget}, {&o.CheckBudget, DefaultCheckBudget}, {&o.RefreshBudget, DefaultRefreshBudget}, {&o.FullRefreshBudget, DefaultFullRefreshBudget}, {&o.RefreshBackoff, DefaultRefreshWait}, {&o.CheckBackoff, DefaultCheckWait}} {
 		if *d.v <= 0 {
 			*d.v = d.d
 		}
@@ -538,6 +545,11 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 	case e.sb != nil:
 		var stale bool
 		var checkErr error
+		if m.o.Now().Before(e.noCheckUntil) {
+			// The check failed not long ago: do not make every call wait for it.
+			e.tail = UncheckedNote
+			return nil
+		}
 		pp.enter(stageChecking)
 		_ = m.stage(ctx, "check for changed files", stageChecking, nil, func() error {
 			cctx, cancel := context.WithTimeout(ctx, m.o.CheckBudget)
@@ -551,6 +563,7 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 			// that may be older, and the model is told.
 			xlog.Warn("sandbox: could not check whether the files changed, running the call without knowing", "user", e.user, "conversation", e.conv, "error", checkErr)
 			e.tail = UncheckedNote
+			e.noCheckUntil = m.o.Now().Add(m.o.CheckBackoff)
 			return nil
 		}
 		if !stale {
@@ -567,19 +580,24 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 		default:
 			pp.enter(stageSyncing)
 			var rerr error
+			var spent bool // the refresh ran into the end of its own budget
 			rerr = m.stage(ctx, "refresh", stageSyncing, []any{"user", e.user, "conversation", e.conv}, func() error {
 				// The refresh may read the whole view, which takes longer than
 				// a sync of the changed paths: the backend bounds the sync by
 				// RefreshBudget, and the whole refresh ends at FullRefreshBudget.
 				rctx, cancel := context.WithTimeout(ctx, m.o.FullRefreshBudget)
 				defer cancel()
-				return e.sb.Refresh(sandbox.WithSyncBudget(rctx, m.o.RefreshBudget))
+				err := e.sb.Refresh(sandbox.WithSyncBudget(rctx, m.o.RefreshBudget))
+				spent = rctx.Err() != nil // read before cancel runs
+				return err
 			})
 			switch {
 			case rerr == nil:
-			case ctx.Err() == nil && errors.Is(rerr, context.DeadlineExceeded) && !errors.Is(rerr, sandbox.ErrGone):
-				// The refresh ran out of a budget of its own, while the call is
-				// still alive. A refresh that ends early leaves the sandbox as
+			case ctx.Err() == nil && (spent || errors.Is(rerr, sandbox.ErrSyncBudget)) && !errors.Is(rerr, sandbox.ErrGone):
+				// The refresh ran out of a budget of its own (its whole budget,
+				// or the one of the sync of the changed paths), while the call is
+				// still alive. A deadline error that a host call returned for
+				// itself is not this: it is a failure, with its cause. A refresh that ends early leaves the sandbox as
 				// it was (a sync that was past its read has finished by itself),
 				// so the command runs on what it has, and the user is told.
 				e.noRefreshUntil = m.o.Now().Add(m.o.RefreshBackoff)

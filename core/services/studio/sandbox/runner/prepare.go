@@ -27,6 +27,7 @@ const (
 	// same files. It is below DefaultPrepareBudget, so that the call still has
 	// time to run its command on the old files when it ends.
 	DefaultFullRefreshBudget = 7 * time.Minute
+	DefaultCheckWait         = time.Minute
 	DefaultRefreshWait       = 5 * time.Minute
 )
 

@@ -211,6 +211,20 @@ var _ = Describe("a call that finds the files changed elsewhere", func() {
 		Expect(be.refreshes.Load()).To(BeEquivalentTo(2))
 	})
 
+	It("tells the real cause when a host call of the refresh had its own deadline error", func() {
+		be.refresh = func(context.Context) error {
+			return fmt.Errorf("the host did not answer: %w", context.DeadlineExceeded)
+		}
+		m := newManager()
+		_, err := run(m, ctx, "true")
+		Expect(err).NotTo(HaveOccurred())
+		put("/users/alice/Proj/in.txt", "newer\n")
+		out, err := run(m, ctx, "cat in.txt")
+		Expect(err).To(HaveOccurred(), "out: %q", out)
+		Expect(err.Error()).To(ContainSubstring("the host did not answer"))
+		Expect(out).NotTo(ContainSubstring(runner.OutOfDateNote))
+	})
+
 	It("gives a read of the whole view more time than a sync of the changed paths", func() {
 		opt.RefreshBudget, opt.FullRefreshBudget = 60*time.Millisecond, 5*time.Second
 		st.slowWhole = 300 * time.Millisecond
@@ -254,6 +268,23 @@ var _ = Describe("a call that finds the files changed elsewhere", func() {
 		Expect(out).To(ContainSubstring("inside"), "the command ran on the files it has")
 		Expect(out).To(ContainSubstring(runner.UncheckedNote))
 		Expect(be.refreshes.Load()).To(BeZero())
+	})
+
+	It("does not make every call wait for a check that keeps failing", func() {
+		opt.CheckBudget, opt.CheckBackoff = 80*time.Millisecond, time.Hour
+		st.blockDeltaFrom = 1
+		m := newManager()
+		_, err := run(m, ctx, "true")
+		Expect(err).NotTo(HaveOccurred())
+		put("/users/alice/Proj/in.txt", "newer\n")
+		out, err := run(m, ctx, "true")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(ContainSubstring(runner.UncheckedNote))
+		asked := st.deltas.Load()
+		out, err = run(m, ctx, "true")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(ContainSubstring(runner.UncheckedNote), "the model is still told")
+		Expect(st.deltas.Load()).To(Equal(asked), "no new check within the wait")
 	})
 
 	It("fails with words when the sandbox is not ready in time", func() {
