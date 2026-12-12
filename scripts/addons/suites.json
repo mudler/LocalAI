@@ -8836,7 +8836,10 @@
       "is among the operations the host knows and describes",
       "shows no limit, and does not ask, for an add-on below level 33",
       "is an error when the host cannot say the limit of an add-on of level 33",
-      "is an error, not an agent with no limit, when the limit of an agent is too long to be one"
+      "is an error, not an agent with no limit, when the limit of an agent is too long to be one",
+      "names the changed paths in the terms of the mounts, and leaves out what no mount reaches",
+      "materializes only the paths it is given",
+      "refuses paths that leave the tree"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
