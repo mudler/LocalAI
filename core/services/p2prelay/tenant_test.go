@@ -57,6 +57,21 @@ var _ = Describe("tenant gate", func() {
 		Expect(ok).To(BeFalse())
 	})
 
+	It("refuses a denied tenant and a gate that is not in token mode", func() {
+		g.deny = func() map[string]bool { return map[string]bool{"acme": true} }
+		p := newID()
+		Expect(g.enrol(p, claims("acme", now.Add(time.Hour)), now)).ToNot(Succeed())
+		Expect(g.isAdmin(p)).To(BeFalse())
+
+		plain := DefaultConfig(false)
+		plain.DataDir = GinkgoT().TempDir()
+		plain.Admins = []peer.ID{operator}
+		pg, err := newGate(&plain)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(pg.enrol(p, claims("acme", now.Add(time.Hour)), now)).ToNot(Succeed())
+		Expect(pg.isAdmin(p)).To(BeFalse())
+	})
+
 	It("keeps members and passes on a second enrolment, with the new expiry", func() {
 		p, m := newID(), newID()
 		Expect(g.enrol(p, claims("acme", now.Add(time.Hour)), now)).To(Succeed())

@@ -23,8 +23,14 @@ type tenantInfo struct {
 // second enrolment replaces the expiry and the quotas and keeps the members
 // and the passes.
 func (g *gate) enrol(p peer.ID, c relaytoken.Claims, now time.Time) error {
+	if !g.token {
+		return errNotTokenMode
+	}
 	if c.Tenant == "" {
 		return errors.New("p2prelay: enrolment without a tenant")
+	}
+	if g.denied(c.Tenant) {
+		return errors.New("p2prelay: tenant is denied")
 	}
 	if c.MaxMembers < 0 || c.MaxPasses < 0 || c.MaxCircuits < 0 || c.RateBPS < 0 {
 		return errors.New("p2prelay: enrolment with a negative quota")

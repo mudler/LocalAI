@@ -260,8 +260,8 @@ func (g *gate) passesPendingLocked(now time.Time) bool {
 }
 
 // strangerProtocol reports whether a peer that is not admitted may open an
-// inbound stream of proto: the claim on an unclaimed relay, or a pass while
-// one is pending. Nothing else.
+// inbound stream of proto: the claim on an unclaimed relay, a pass while
+// one is pending, or an enrolment token in token mode. Nothing else.
 func (g *gate) strangerProtocol(proto protocol.ID) bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
@@ -270,6 +270,8 @@ func (g *gate) strangerProtocol(proto protocol.ID) bool {
 		return g.unclaimedLocked()
 	case relayproto.PassID:
 		return g.passesPendingLocked(time.Now())
+	case relayproto.EnrolID:
+		return g.token
 	}
 	return false
 }
@@ -279,7 +281,7 @@ func (g *gate) strangerProtocol(proto protocol.ID) bool {
 func (g *gate) acceptsStrangers() bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return g.unclaimedLocked() || g.passesPendingLocked(time.Now())
+	return g.unclaimedLocked() || g.token || g.passesPendingLocked(time.Now())
 }
 
 // AllowReserve implements the circuit v2 ACLFilter (layer 2).
@@ -326,7 +328,7 @@ func (g *gate) InterceptAccept(network.ConnMultiaddrs) bool { return true }
 // InterceptSecured implements connmgr.ConnectionGater (layer 1): an inbound
 // peer that is not admitted is dropped right after the secure handshake,
 // unless the relay is unclaimed or a pass is pending. Such a stranger may
-// then open only the claim or the pass stream (see gatedResourceManager).
+// then open only the claim, pass or enrol stream (see gatedResourceManager).
 func (g *gate) InterceptSecured(d network.Direction, p peer.ID, cm network.ConnMultiaddrs) bool {
 	if d == network.DirOutbound || g.admitted(p) || g.acceptsStrangers() {
 		return true
