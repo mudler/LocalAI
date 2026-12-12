@@ -17,6 +17,11 @@ import (
 // defaultSysfsDRMPath is where the kernel exposes the DRM subsystem.
 const defaultSysfsDRMPath = "/sys/class/drm"
 
+// devDRIPath holds the DRM device nodes present to this process (in a
+// container, only the ones passed in). It is a variable so tests can
+// point it at a fake directory.
+var devDRIPath = "/dev/dri"
+
 // pciVendorIDs maps PCI vendor IDs to the vendor constants used
 // throughout this package. AMD graphics devices carry the ATI ID
 // (0x1002), not AMD's host-bridge ID.
@@ -222,8 +227,15 @@ func readAMDSysfsGPUMemory(root string) []GPUMemoryInfo {
 		name                                   string
 	}
 	var cards []*amdCard
+	var openNodes map[string]bool
 	for _, card := range scanSysfsGPUs(root) {
 		if card.Vendor != VendorAMD {
+			continue
+		}
+		if openNodes == nil {
+			openNodes = openDRMNodes(devDRIPath)
+		}
+		if !renderNodeOpen(filepath.Join(root, card.Card), openNodes) {
 			continue
 		}
 		deviceDir := filepath.Join(root, card.Card, "device")
@@ -275,6 +287,46 @@ func readAMDSysfsGPUMemory(root string) []GPUMemoryInfo {
 			c.vramTotal, c.vramUsed, c.gttTotal, c.gttUsed))
 	}
 	return gpus
+}
+
+// openDRMNodes returns the device numbers ("major:minor") of the
+// character devices in dir. A missing or unreadable dir yields an empty
+// set: no DRM node is present.
+func openDRMNodes(dir string) map[string]bool {
+	nodes := map[string]bool{}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nodes
+	}
+	for _, entry := range entries {
+		if num, ok := charDeviceNumber(filepath.Join(dir, entry.Name())); ok {
+			nodes[num] = true
+		}
+	}
+	return nodes
+}
+
+// renderNodeOpen reports whether the render node of a DRM card is among
+// openNodes.
+//
+// /sys is not namespaced: a container given only some of the host's
+// GPUs (docker/podman --device) still sees every card in
+// /sys/class/drm, and would report a card it cannot use, GTT included
+// (#13694). The render node is what ROCm and Vulkan open, so a card is
+// usable only when its render node is present in /dev/dri. Nodes are
+// matched by device number, not name, because --device can rename them.
+// A card whose sysfs entry lists no render node is kept, as before.
+func renderNodeOpen(cardDir string, openNodes map[string]bool) bool {
+	devFiles, _ := filepath.Glob(filepath.Join(cardDir, "device", "drm", "renderD*", "dev"))
+	if len(devFiles) == 0 {
+		return true
+	}
+	for _, devFile := range devFiles {
+		if openNodes[readSysfsString(devFile)] {
+			return true
+		}
+	}
+	return false
 }
 
 // amdDefaultName is the name given to an AMD GPU when nothing better is
