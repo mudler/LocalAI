@@ -226,11 +226,9 @@ var _ = Describe("model deletion revision lifecycle", func() {
 		Entry("when lifecycle publication fails", "lifecycle"),
 	)
 
-	// The preload walks every remaining model, not the deleted one, so its
-	// failure says nothing about the deletion. Once the deletion is announced
-	// to peers it must stay applied here too, or this replica would list a
-	// model that every peer has already dropped.
-	It("keeps and announces a committed deletion when the preload fails", func() {
+	// Deleting a model introduces no new files to acquire, so the delete path
+	// must commit and announce the deletion without preloading surviving models.
+	It("commits and announces a deletion without preloading surviving models", func() {
 		dir := GinkgoT().TempDir()
 		materializer := &rejectingDeleteMaterializer{}
 		appConfig := &config.ApplicationConfig{
@@ -255,8 +253,8 @@ var _ = Describe("model deletion revision lifecycle", func() {
 		}
 
 		err := service.modelHandler(op, loader, appConfig.SystemState)
-		Expect(err).To(MatchError(ContainSubstring("preloading model files failed")))
-		Expect(materializer.calls).To(BeNumerically(">", 0), "precondition: the preload ran and failed")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(materializer.calls).To(Equal(0), "delete must not preload surviving models")
 		Expect(lifecycle.applied).To(BeTrue())
 		Expect(bus.subjects).To(ContainElement(messaging.SubjectCacheInvalidateModels))
 		Expect(configPath).NotTo(BeAnExistingFile())
