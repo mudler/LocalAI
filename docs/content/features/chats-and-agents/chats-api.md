@@ -374,7 +374,7 @@ left, and the details open in a sheet.
 ## Answer and approve a sub-agent
 
 `GET /api/chats/{id}/agents` adds `handover` to a run that is a [job of a saved
-agent]({{% relref "/features/chats-sub-agents#background-saved-agents-of-a-web-chat" %}}):
+agent]({{% relref "/features/chats-and-agents/chats-sub-agents#background-saved-agents-of-a-web-chat" %}}):
 
 ```json
 {"code": "K7QF", "state": "waiting_answer", "requests": [
