@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -111,6 +112,15 @@ var _ = Describe("the host operations that a dedicated add-on owner hands to a f
 		reply = `{}`
 		lim, err = r.AgentLimit(context.Background(), "ann", "ag", "notes")
 		Expect(err).NotTo(HaveOccurred())
+		Expect(lim).To(BeNil())
+		var long []contract.AgentLimitEntry
+		for i := 0; i <= contract.MaxAgentLimitEntries; i++ {
+			long = append(long, contract.AgentLimitEntry{ResourceID: fmt.Sprintf("r%03d", i), Mode: "read"})
+		}
+		b, _ := json.Marshal(hostOpLimit{Limit: &contract.AgentLimit{Resources: long}})
+		reply = string(b)
+		lim, err = r.AgentLimit(context.Background(), "ann", "ag", "notes")
+		Expect(err).To(MatchError(contract.ErrAgentLimitInvalid), "a limit that cannot be sent is not read as no limit")
 		Expect(lim).To(BeNil())
 		_, err = addonRemoteOps{bus: &fakeQueue{err: messaging.ErrNoResponders}}.AgentLimit(context.Background(), "ann", "ag", "notes")
 		Expect(err).To(MatchError(ContainSubstring("no frontend answered")), "an outage is not read as no limit")

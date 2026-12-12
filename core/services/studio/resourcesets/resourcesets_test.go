@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mudler/LocalAI/core/services/studio/resourcesets"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 func TestAllows(t *testing.T) {
@@ -82,5 +83,24 @@ func TestNormalizeCloneEqual(t *testing.T) {
 	raw, _ := json.Marshal(want)
 	if string(raw) != `{"tables":[{"id":"db-a","mode":"write"},{"id":"db-b","mode":"read"}]}` {
 		t.Fatalf("wire form: %s", raw)
+	}
+}
+
+// TestTooManyDistinctEntries covers the bound with entries that are valid
+// otherwise: a list of 101 distinct, well formed resources must be refused, and
+// the bound is the one a limit can carry to an add-on.
+func TestTooManyDistinctEntries(t *testing.T) {
+	if resourcesets.MaxEntriesPerAddon != contract.MaxAgentLimitEntries {
+		t.Fatalf("a saved list (%d) must fit the limit of a call (%d)", resourcesets.MaxEntriesPerAddon, contract.MaxAgentLimitEntries)
+	}
+	var list []resourcesets.Entry
+	for i := 0; i <= resourcesets.MaxEntriesPerAddon; i++ {
+		list = append(list, resourcesets.Entry{ID: fmt.Sprintf("db-%03d", i), Mode: "read"})
+	}
+	if err := resourcesets.Validate(resourcesets.Sets{"tables": list}); err == nil {
+		t.Fatal("101 entries must be refused")
+	}
+	if err := resourcesets.Validate(resourcesets.Sets{"tables": list[:resourcesets.MaxEntriesPerAddon]}); err != nil {
+		t.Fatalf("100 entries must be accepted: %v", err)
 	}
 }

@@ -4,6 +4,7 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -84,10 +85,50 @@ var _ = Describe("Agent limit of an add-on call", func() {
 		_, _ = c.Read(ctx, v)
 		Expect(string(sent("/read")["agentLimit"])).To(Equal(wireLimit))
 	})
-	It("refuses to send an invalid limit", func() {
-		c, sent := recording(contract.AgentScopeFeatureLevel)
-		bad := contract.WithAgentLimit(context.Background(), &contract.AgentLimit{Resources: []contract.AgentLimitEntry{{ResourceID: "x y", Mode: "read"}}})
-		_, _ = c.Read(bad, envelope("read"))
-		Expect(sent("/read")).NotTo(HaveKey("agentLimit"))
+	Describe("a limit that is not valid", func() {
+		tooLong := func() *contract.AgentLimit {
+			l := &contract.AgentLimit{}
+			for i := 0; i <= contract.MaxAgentLimitEntries; i++ {
+				l.Resources = append(l.Resources, contract.AgentLimitEntry{ResourceID: fmt.Sprintf("r%03d", i), Mode: "read"})
+			}
+			return l
+		}
+		bad := map[string]*contract.AgentLimit{
+			"a bad ID":    {Resources: []contract.AgentLimitEntry{{ResourceID: "x y", Mode: "read"}}},
+			"a bad mode":  {Resources: []contract.AgentLimitEntry{{ResourceID: "r1", Mode: "admin"}}},
+			"a repeat":    {Resources: []contract.AgentLimitEntry{{ResourceID: "r1", Mode: "read"}, {ResourceID: "r1", Mode: "write"}}},
+			"101 entries": tooLong(),
+		}
+		for name, l := range bad {
+			It("refuses the call and sends nothing: "+name, func() {
+				c, sent := recording(contract.AgentScopeFeatureLevel)
+				ctx := contract.WithAgentLimit(context.Background(), l)
+				_, e := c.Read(ctx, envelope("read"))
+				Expect(e).To(MatchError(ErrAgentLimitInvalid))
+				Expect(e).To(MatchError(ErrNotSent))
+				Expect(e).To(MatchError(contract.ErrAgentLimitInvalid))
+				_, e = c.Preview(ctx, envelope("preview"))
+				Expect(e).To(MatchError(ErrAgentLimitInvalid))
+				Expect(sent("/read")).To(BeNil(), "a call that went out without the limit would be unlimited")
+				Expect(sent("/preview")).To(BeNil())
+			})
+		}
+		It("refuses an act and sends nothing", func() {
+			c, sent := recording(contract.AgentScopeFeatureLevel)
+			c.registration.Capabilities.Actions = true
+			act := envelope("act")
+			act.Request.Action = "act"
+			act.Request.Arguments = json.RawMessage(`{"tool":"run"}`)
+			_, e := c.Act(contract.WithAgentLimit(context.Background(), tooLong()), act)
+			Expect(e).To(MatchError(ErrAgentLimitInvalid))
+			Expect(sent("/act")).To(BeNil())
+		})
+		It("keeps the bound: 100 entries still go out", func() {
+			c, sent := recording(contract.AgentScopeFeatureLevel)
+			l := tooLong()
+			l.Resources = l.Resources[:contract.MaxAgentLimitEntries]
+			_, _ = c.Read(contract.WithAgentLimit(context.Background(), l), envelope("read"))
+			Expect(sent("/read")).To(HaveKey("agentLimit"))
+		})
 	})
 })

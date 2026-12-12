@@ -232,7 +232,12 @@ reaches nothing; an agent that must reach nothing leaves the add-on off.
 - The host has already refused a call that names a resource outside the limit. The field is
   for an add-on that works across resources, such as a search, which filters its answer by it.
   Treat it as an upper bound, not as a grant: the person's own access still applies.
-- At most 100 entries. The host sets the field and drops any value a caller sent. An add-on
+- At most 100 entries, each resource once, with a valid ID and a mode of `read` or `write`.
+  The same bound holds for the list of a saved agent, so a list that can be saved can be sent.
+  The host never sends a limit that is not valid, and never sends the call without it: it
+  refuses the call (nothing reaches the add-on) and tells the person to fix the agent. In
+  distributed mode the owner also refuses a signed forwarded request whose limit is not valid.
+  The host sets the field and drops any value a caller sent. An add-on
   below level 33 never sees it. The `apply` of a confirmed proposal carries none, because the
   person confirmed that exact change.
 - In distributed mode the frontend sends the limit in the signed message to the owner, so

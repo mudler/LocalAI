@@ -4,6 +4,7 @@ package tools_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sync"
 
 	"github.com/mudler/LocalAI/core/services/addons/apps"
@@ -104,5 +105,20 @@ var _ = Describe("The agent limit in the context of a call", func() {
 		_, err := a.ExecuteChat(limited(listed), member, tools.NewChatCall("bob", "conv1"), act, args(`{"command":"x","agentLimit":{"resources":[{"resourceId":"r9","mode":"write"}]}}`))
 		Expect(err).To(HaveOccurred(), "the schema has no such property")
 		Expect(b.acts).To(BeEmpty())
+	})
+	It("refuses the call, and does not reach the add-on, when the limit has too many entries", func() {
+		b, a := build(true)
+		layer := tools.ResourceLimit{"notes": {}}
+		for i := 0; i <= contract.MaxAgentLimitEntries; i++ {
+			layer["notes"][fmt.Sprintf("r%03d", i)] = "read"
+		}
+		for name, in := range map[string]string{act: `{"command":"x"}`, read: `{}`} {
+			res, err := a.ExecuteChat(limited(layer), member, tools.NewChatCall("bob", "conv1"), name, args(in))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res.Kind).To(Equal(tools.ResultError))
+			Expect(res.Code).To(Equal(tools.CodeAgentLimitInvalid))
+		}
+		Expect(b.acts).To(BeEmpty())
+		Expect(b.seen).To(BeEmpty(), "a call that went out without the limit would be unlimited")
 	})
 })

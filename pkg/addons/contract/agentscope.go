@@ -3,6 +3,7 @@ package contract
 
 import (
 	"context"
+	"errors"
 	"slices"
 )
 
@@ -18,8 +19,17 @@ const AgentScopeFeatureLevel uint64 = 33
 // gives a saved agent with no resource list every resource of the add-on.
 const AgentDefaultAll = "all"
 
-// MaxAgentLimitEntries bounds the entries of an AgentLimit.
+// MaxAgentLimitEntries bounds the entries of an AgentLimit. The limit rides in
+// every call and in the signed request a frontend forwards to the owner, so
+// it is bounded; 100 entries is about 8 KB, far below the envelope limit. It is
+// the same number as the bound of a saved list (resourcesets.MaxEntriesPerAddon),
+// so a list that can be saved can be sent.
 const MaxAgentLimitEntries = 100
+
+// ErrAgentLimitInvalid means a resource limit of an agent cannot be sent as it
+// is (see ValidAgentLimit). A caller refuses the call with it. It never sends
+// the call without the limit, because no limit means every resource.
+var ErrAgentLimitInvalid = errors.New("the list of resources of the agent is not valid; edit the agent and save it again")
 
 // The modes of an AgentLimitEntry.
 const (

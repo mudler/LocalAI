@@ -867,7 +867,12 @@ func (s *Service) AgentLimitFor(ctx context.Context, user, agentID, addonID stri
 	if err != nil {
 		return nil, err
 	}
-	return addontools.ResourceLimits{Layers: []addontools.ResourceLimit{limitOf(ag.Resources, open)}}.Effective(addonID), nil
+	lim := addontools.ResourceLimits{Layers: []addontools.ResourceLimit{limitOf(ag.Resources, open)}}.Effective(addonID)
+	if !contract.ValidAgentLimit(lim) {
+		// Not "no limit" either: the add-on must not take it as leave.
+		return nil, contract.ErrAgentLimitInvalid
+	}
+	return lim, nil
 }
 
 // agentResourceLayers returns one limit for each saved agent that a chat works

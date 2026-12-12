@@ -188,13 +188,23 @@ func (c *Client) withHostFields(ctx context.Context, e *contract.Envelope) {
 // have changed since, and the add-on must not depend on it there. An add-on
 // that declares a level below contract.AgentScopeFeatureLevel gets no field,
 // because its SDK refuses a request with a field it does not know.
-func (c *Client) withAgentLimit(ctx context.Context, e *contract.Envelope) {
+//
+// A limit that is not valid (see contract.ValidAgentLimit) is never dropped:
+// a request with no limit means "no limit", so the call is refused with
+// ErrAgentLimitInvalid and nothing is sent.
+func (c *Client) withAgentLimit(ctx context.Context, e *contract.Envelope) error {
 	if c.featureLevel < contract.AgentScopeFeatureLevel {
-		return
+		return nil
 	}
-	if l, ok := contract.AgentLimitFrom(ctx); ok && l != nil && contract.ValidAgentLimit(l) {
-		e.Request.AgentLimit = l.Clone()
+	l, ok := contract.AgentLimitFrom(ctx)
+	if !ok || l == nil {
+		return nil
 	}
+	if !contract.ValidAgentLimit(l) {
+		return ErrAgentLimitInvalid
+	}
+	e.Request.AgentLimit = l.Clone()
+	return nil
 }
 func (c *Client) valid(e contract.Envelope, scope string) error {
 	if e.Validate(time.Now(), c.limits) != nil || e.Authority.Scope != scope || e.Request.AddonID != c.registration.AddonID || e.Request.Generation != c.registration.Generation {
@@ -368,7 +378,9 @@ func (c *Client) Read(ctx context.Context, v contract.Envelope) (contract.Result
 		return r, e
 	}
 	c.withHostFields(ctx, &v)
-	c.withAgentLimit(ctx, &v)
+	if e := c.withAgentLimit(ctx, &v); e != nil {
+		return r, e
+	}
 	e := c.call(ctx, "/read", &v, v, &r, c.limits.ReadTimeout)
 	if e == nil {
 		e = r.Validate(c.limits)
@@ -391,7 +403,9 @@ func (c *Client) Act(ctx context.Context, v contract.Envelope) (contract.Result,
 		return r, e
 	}
 	c.withHostFields(ctx, &v)
-	c.withAgentLimit(ctx, &v)
+	if e := c.withAgentLimit(ctx, &v); e != nil {
+		return r, e
+	}
 	slot, refusal := c.reserveJobLease(v)
 	if refusal != nil {
 		return *refusal, nil
@@ -642,7 +656,9 @@ func (c *Client) Preview(ctx context.Context, v contract.Envelope) (contract.Pre
 		return r, e
 	}
 	c.withHostFields(ctx, &v)
-	c.withAgentLimit(ctx, &v)
+	if e := c.withAgentLimit(ctx, &v); e != nil {
+		return r, e
+	}
 	e := c.call(ctx, "/preview", &v, v, &r, c.limits.PreviewTimeout)
 	if e == nil {
 		e = r.Validate(time.Now(), c.limits)

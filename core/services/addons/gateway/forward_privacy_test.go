@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -53,5 +54,25 @@ var _ = Describe("forwarded agent limit", func() {
 		seen = nil
 		_, _ = cs["front-a"].Dispatch(context.Background(), a, contract.Request{OperationID: "op2", Action: "operation-status"})
 		Expect(seen).To(HaveEach(BeNil()))
+	})
+
+	It("does not forward a limit that is not valid, and does not forward the call without one", func() {
+		reached := 0
+		_, cs := carrierFixture(func(c *Carrier) http.Handler {
+			h, e := c.OwnerHandler(&Gateway{Revalidate: func(ctx context.Context, _ contract.Actor) error {
+				reached++
+				return nil
+			}})
+			Expect(e).NotTo(HaveOccurred())
+			return h
+		})
+		a := contract.Actor{UserID: "u", CredentialID: "key:k", Mode: "named-user"}
+		l := &contract.AgentLimit{}
+		for i := 0; i <= contract.MaxAgentLimitEntries; i++ {
+			l.Resources = append(l.Resources, contract.AgentLimitEntry{ResourceID: fmt.Sprintf("r%03d", i), Mode: "read"})
+		}
+		_, err := cs["front-a"].Dispatch(contract.WithAgentLimit(context.Background(), l), a, contract.Request{OperationID: "op3", Action: "operation-status"})
+		Expect(err).To(HaveOccurred())
+		Expect(reached).To(BeZero())
 	})
 })

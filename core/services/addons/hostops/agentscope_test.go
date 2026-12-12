@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -100,6 +101,18 @@ var _ = Describe("the resource limit of a delegated agent", func() {
 		for _, a := range view("g4") {
 			Expect(string(a)).NotTo(ContainSubstring("limit"))
 		}
+	})
+
+	It("is an error, not an agent with no limit, when the limit of an agent is too long to be one", func() {
+		var pairs []string
+		for i := 0; i <= contract.MaxAgentLimitEntries; i++ {
+			pairs = append(pairs, fmt.Sprintf("r%03d", i), "read")
+		}
+		f.host.Agents = scopingRunner{fr, map[string]map[string]*contract.AgentLimit{"ag1": {"notes": limitOf(pairs...)}}}
+		delegateTwoAgents()
+		f.live("notes", "g6", "ann")
+		code, _ := f.call("notes", "g6", contract.DelegationGetOp, map[string]any{})
+		Expect(code).NotTo(Equal(http.StatusOK))
 	})
 
 	It("is an error when the host cannot say the limit of an add-on of level 33", func() {

@@ -1232,6 +1232,11 @@ func (t *ToolAdapter) executeTool(ctx context.Context, actor contract.Actor, con
 		if l, ok := resourceLimitsOf(ctx); ok {
 			lim = l.Effective(def.AddonID)
 		}
+		// A limit the add-on could not be sent is refused here, so the call
+		// does not go out without one.
+		if !contract.ValidAgentLimit(lim) {
+			return ToolResult{Kind: ResultError, Tool: name, Code: CodeAgentLimitInvalid, Note: AgentLimitInvalidNote}, nil
+		}
 		ctx = contract.WithAgentLimit(ctx, lim)
 	}
 	op, err := t.newID()

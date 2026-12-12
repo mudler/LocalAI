@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -55,6 +56,18 @@ var _ = Describe("the agent limit of a forwarded request", func() {
 	It("is refused when it is not valid, even if it is signed", func() {
 		v, priv := setup()
 		m := message("n5", &contract.AgentLimit{Resources: []contract.AgentLimitEntry{{ResourceID: "x y", Mode: "write"}}})
+		m.Sign(priv)
+		_, e := v.Verify(context.Background(), peer, m)
+		Expect(e).To(MatchError(ErrForbidden))
+	})
+
+	It("is refused with 101 entries, even if it is signed", func() {
+		v, priv := setup()
+		l := &contract.AgentLimit{}
+		for i := 0; i <= contract.MaxAgentLimitEntries; i++ {
+			l.Resources = append(l.Resources, contract.AgentLimitEntry{ResourceID: fmt.Sprintf("r%03d", i), Mode: "read"})
+		}
+		m := message("n7", l)
 		m.Sign(priv)
 		_, e := v.Verify(context.Background(), peer, m)
 		Expect(e).To(MatchError(ErrForbidden))

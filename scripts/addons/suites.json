@@ -2421,7 +2421,12 @@
           "sends no field to an add-on of level 31",
           "sends nothing without a limit, and nothing on the apply that follows a confirmation",
           "drops a limit that a caller put in the request",
-          "refuses to send an invalid limit"
+          "refuses the call and sends nothing: 101 entries",
+          "refuses the call and sends nothing: a bad ID",
+          "refuses the call and sends nothing: a bad mode",
+          "refuses the call and sends nothing: a repeat",
+          "refuses an act and sends nothing",
+          "keeps the bound: 100 entries still go out"
         ]
       },
       {
@@ -2895,7 +2900,9 @@
           "drops a limit that a caller sent",
           "is covered by the signature: it cannot be widened, added or removed in transit",
           "is refused when it is not valid, even if it is signed",
-          "keeps a limit to nothing as a limit when it goes through the wire"
+          "keeps a limit to nothing as a limit when it goes through the wire",
+          "does not forward a limit that is not valid, and does not forward the call without one",
+          "is refused with 101 entries, even if it is signed"
         ]
       },
       {
@@ -4989,7 +4996,9 @@
           "restores the limit of the frontend's call in the owner call, and none when there was none",
           "is covered by the signature: it cannot be widened, added or removed in transit",
           "is refused when it is not valid, even if it is signed",
-          "keeps a limit to nothing as a limit when it goes through the wire"
+          "keeps a limit to nothing as a limit when it goes through the wire",
+          "is refused with 101 entries, even if it is signed",
+          "does not forward a limit that is not valid, and does not forward the call without one"
         ]
       },
       {
@@ -5905,7 +5914,12 @@
           "sends no field to an add-on of level 31",
           "sends nothing without a limit, and nothing on the apply that follows a confirmation",
           "drops a limit that a caller put in the request",
-          "refuses to send an invalid limit"
+          "refuses the call and sends nothing: 101 entries",
+          "refuses the call and sends nothing: a bad ID",
+          "refuses the call and sends nothing: a bad mode",
+          "refuses the call and sends nothing: a repeat",
+          "refuses an act and sends nothing",
+          "keeps the bound: 100 entries still go out"
         ]
       },
       {
@@ -8821,7 +8835,8 @@
       "derives the ID from the person, the add-on and the key alone",
       "is among the operations the host knows and describes",
       "shows no limit, and does not ask, for an add-on below level 33",
-      "is an error when the host cannot say the limit of an add-on of level 33"
+      "is an error when the host cannot say the limit of an add-on of level 33",
+      "is an error, not an agent with no limit, when the limit of an agent is too long to be one"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },

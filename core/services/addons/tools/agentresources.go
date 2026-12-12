@@ -108,6 +108,15 @@ const CodeResourceNotInAgentList = "resource_not_in_agent_list"
 // not on the list of the agent.
 const ResourceNotInAgentListNote = "That resource is not on the list of this agent, so nothing was sent to it. Use one of the resources in allowed, or tell the person to add it to the agent. Do not repeat the call and do not report an outage."
 
+// CodeAgentLimitInvalid is the Code of a ResultError for a call whose
+// resource limit of the agent is not valid (for example it lists too many
+// resources). The add-on was not called: a call with no limit would be a call
+// with every resource.
+const CodeAgentLimitInvalid = "agent_limit_invalid"
+
+// AgentLimitInvalidNote is what the model is told for it.
+const AgentLimitInvalidNote = "The list of resources of this agent is not valid, so nothing was sent. Tell the person to fix the list in the agent. Do not repeat the call and do not report an outage."
+
 // CodeResourceReadOnlyForAgent is the Code of a ResultError for a call that
 // changes a resource the agent may only read.
 const CodeResourceReadOnlyForAgent = "resource_read_only_for_agent"

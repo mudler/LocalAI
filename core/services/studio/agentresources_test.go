@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -290,6 +291,30 @@ var _ = Describe("the resource list of a saved agent, at the chats service", fun
 			l, err := r.svc.AgentLimitFor(ctx, alice, "ag", "tables")
 			Expect(err).To(HaveOccurred())
 			Expect(l).To(BeNil())
+		})
+		It("is an error, not no limit, when the stored list is too long to send", func() {
+			r := setupWith(true, false)
+			var long []resourcesets.Entry
+			for i := 0; i <= contract.MaxAgentLimitEntries; i++ {
+				long = append(long, resourcesets.Entry{ID: fmt.Sprintf("db-%03d", i), Mode: "read"})
+			}
+			// A list stored before the bound existed, or by another writer.
+			save(r, "ag", resourcesets.Sets{"tables": long}, "tables")
+			l, err := r.svc.AgentLimitFor(ctx, alice, "ag", "tables")
+			Expect(err).To(MatchError(contract.ErrAgentLimitInvalid))
+			Expect(l).To(BeNil())
+		})
+		It("refuses to save a list of more entries than a limit can carry", func() {
+			r := setupWith(true, false)
+			var long []resourcesets.Entry
+			for i := 0; i <= contract.MaxAgentLimitEntries; i++ {
+				long = append(long, resourcesets.Entry{ID: fmt.Sprintf("db-%03d", i), Mode: "read"})
+			}
+			_, err := r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "big", Addons: []string{"tables"}, Resources: resourcesets.Sets{"tables": long}})
+			Expect(err).To(MatchError(agents.ErrInvalid))
+			Expect(err.Error()).To(ContainSubstring("more than 100 entries"))
+			_, err = r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "ok", Addons: []string{"tables"}, Resources: resourcesets.Sets{"tables": long[:contract.MaxAgentLimitEntries]}})
+			Expect(err).NotTo(HaveOccurred())
 		})
 		It("is nil for an add-on that does not opt in and for an agent that is gone", func() {
 			r := setupWith(false, false)

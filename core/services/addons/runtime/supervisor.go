@@ -43,6 +43,11 @@ var ErrConflict = fmt.Errorf("addon refused the request as a conflict: %w", ErrR
 // first request byte may have been written is never an ErrNotSent.
 var ErrNotSent = fmt.Errorf("addon request was not sent: %w", ErrRuntime)
 
+// ErrAgentLimitInvalid means the resource limit of the agent of the call is
+// not valid (too many entries, a bad ID or mode, a repeat). The call is not
+// sent: sending it without the limit would let the agent use every resource.
+var ErrAgentLimitInvalid = fmt.Errorf("%w: %w", contract.ErrAgentLimitInvalid, ErrNotSent)
+
 // ErrUndeliverable is the ErrNotSent of a delivery that no later attempt can
 // send: the add-on is of a feature level that does not take deliveries, or the
 // event is not valid for it.

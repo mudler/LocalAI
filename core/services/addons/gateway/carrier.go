@@ -928,6 +928,11 @@ func (c *Carrier) sendCtx(ctx context.Context, a contract.Actor, wire wireReques
 		m.Privacy = level.String()
 	}
 	if l, ok := contract.AgentLimitFrom(ctx); ok && l != nil {
+		// Never forward a limit the owner would refuse as unsigned input, and
+		// never drop one: a request with no limit has none.
+		if !contract.ValidAgentLimit(l) {
+			return nil, ErrForbidden
+		}
 		m.AgentLimit = l
 	}
 	m.Sign(c.config.SigningKey)

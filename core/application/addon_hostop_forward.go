@@ -241,6 +241,9 @@ func (r addonRemoteOps) AgentLimit(ctx context.Context, owner, agentID, addonID 
 	if err := r.call(ctx, hostOpAgentLimit, owner, hostOpShortTimeout, false, hostOpIDs{AgentID: agentID, AddonID: addonID}, &out); err != nil {
 		return nil, err
 	}
+	if !contract.ValidAgentLimit(out.Limit) {
+		return nil, contract.ErrAgentLimitInvalid
+	}
 	return out.Limit, nil
 }
 

@@ -364,6 +364,11 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 				if err != nil {
 					return nil, err
 				}
+				// A list that cannot be a limit is an error, never a ref
+				// with no limit: the add-on would read it as every resource.
+				if !contract.ValidAgentLimit(lim) {
+					return nil, contract.ErrAgentLimitInvalid
+				}
 				ref.Limit = lim
 			}
 			if roles := declaredOnly(a.Roles, facts.Roles); len(roles) > 0 {
