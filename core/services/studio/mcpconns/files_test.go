@@ -172,6 +172,39 @@ var _ = Describe("files of a connector tool", func() {
 		Expect(names(files)).To(Equal([]string{"x", "file", "y", "file-2"}))
 	})
 
+	It("masks a secret that is percent-encoded in a URI or a MIME type", func() {
+		encoded := strings.ReplaceAll(fileSecret, "-", "%2D")
+		typed := &mcp.EmbeddedResource{Resource: &mcp.ResourceContents{URI: "r://run/typed", MIMEType: "text/plain; k=" + encoded, Text: "x"}}
+		out, files := runFiles(fileTool(
+			blob("r://run/"+encoded+".txt", "a"),
+			blob("urn:"+encoded+".bin", "b"),
+			blob("r://run/"+encoded+"%zz.log", "c"), // not a URI
+			typed,
+		))
+		Expect(names(files)).To(Equal([]string{"___.txt", "___.bin", "___%zz.log", "typed"}))
+		Expect(files[3].MIMEType).To(Equal("text/plain; k=***"))
+		Expect(out).NotTo(ContainSubstring(fileSecret))
+		Expect(out).NotTo(ContainSubstring(encoded))
+	})
+
+	It("names only a few of the files that are not kept", func() {
+		var content []mcp.Content
+		for i := range 500 {
+			content = append(content, blob(fmt.Sprintf("r://run/f%03d.log", i), "x"))
+		}
+		out, files := runFiles(fileTool(content...))
+		Expect(files).To(HaveLen(mcpconns.MaxResultFiles))
+		Expect(out).To(ContainSubstring("f010.log"))
+		Expect(out).To(ContainSubstring("f014.log"))
+		Expect(out).NotTo(ContainSubstring("f015.log"))
+		Expect(out).To(HaveSuffix("\nAnd 485 more files were not kept."))
+	})
+
+	It("takes names that differ only in case as the same name", func() {
+		_, files := runFiles(fileTool(blob("r://1/A.log", "a"), blob("r://2/a.log", "b"), blob("r://3/a-2.LOG", "c")))
+		Expect(names(files)).To(Equal([]string{"A.log", "a-2.log", "a-2-2.LOG"}))
+	})
+
 	It("drops a resource that holds a hidden secret and names it", func() {
 		out, files := runFiles(fileTool(
 			&mcp.TextContent{Text: "done"},

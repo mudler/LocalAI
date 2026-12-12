@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -16,6 +17,10 @@ const (
 	MaxResultFiles     = 10
 	MaxResultFileBytes = 64 << 20
 )
+
+// maxFileNotes bounds how many files that are not kept are named: the notes
+// reach the model, and a result can hold any number of resources.
+const maxFileNotes = 5
 
 // FileLimits bounds the files that are kept from one tool result. A value of
 // zero or less takes the default.
@@ -45,23 +50,27 @@ type File struct {
 	Data           []byte
 }
 
-// resultFiles takes the embedded resources of a result as files. A note says
-// which resource is not kept, and why.
+// resultFiles takes the embedded resources of a result as files. The notes say
+// which resources are not kept and why, or how many when there are many.
 func resultFiles(res *mcp.CallToolResult, hidden []string, limits FileLimits) (files []File, notes []string) {
 	used := map[string]bool{}
-	total := 0
+	total, unnamed := 0, 0
 	for _, ct := range res.Content {
 		er, ok := ct.(*mcp.EmbeddedResource)
 		if !ok || er.Resource == nil {
 			continue
 		}
 		r := er.Resource
-		name := resourceName(scrub(r.URI, hidden))
+		name := resourceName(r.URI, hidden)
 		data := r.Blob
 		if data == nil {
 			data = []byte(r.Text)
 		}
 		drop := func(why string) {
+			if len(notes) >= maxFileNotes {
+				unnamed++
+				return
+			}
 			notes = append(notes, fmt.Sprintf("The file %s was not kept: %s.", name, why))
 		}
 		switch {
@@ -77,9 +86,12 @@ func resultFiles(res *mcp.CallToolResult, hidden []string, limits FileLimits) (f
 			continue
 		}
 		name = unusedName(name, used)
-		used[name] = true
+		used[strings.ToLower(name)] = true
 		total += len(data)
-		files = append(files, File{Name: name, MIMEType: scrub(r.MIMEType, hidden), Data: data})
+		files = append(files, File{Name: name, MIMEType: masked(r.MIMEType, hidden), Data: data})
+	}
+	if unnamed > 0 {
+		notes = append(notes, fmt.Sprintf("And %d more files were not kept.", unnamed))
 	}
 	return files, notes
 }
@@ -93,8 +105,39 @@ func byteSize(n int) string {
 	return fmt.Sprintf("%d bytes", n)
 }
 
-// resourceName is the last segment of a URI, as a safe file name.
-func resourceName(uri string) string {
+// masked is scrub for a value that may be percent-encoded: when the decoded
+// form holds a secret, the decoded form is returned, masked.
+func masked(value string, hidden []string) string {
+	value = scrub(value, hidden)
+	decoded := unescape(value)
+	if clean := scrub(decoded, hidden); clean != decoded {
+		return clean
+	}
+	return value
+}
+
+// unescape decodes each valid %XX of s and leaves the rest. url.PathUnescape
+// decodes nothing when one escape is wrong, which would hide the others.
+func unescape(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && i+2 < len(s) {
+			if v, err := strconv.ParseUint(s[i+1:i+3], 16, 8); err == nil {
+				b.WriteByte(byte(v))
+				i += 2
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+// resourceName is the last segment of a URI, as a safe file name without the
+// hidden values.
+func resourceName(uri string, hidden []string) string {
+	// Before parsing, because a secret may span several parts of the URI.
+	uri = scrub(uri, hidden)
 	if u, err := url.Parse(uri); err == nil {
 		switch {
 		case u.Opaque != "":
@@ -105,18 +148,21 @@ func resourceName(uri string) string {
 			uri = u.Host // "scheme://name" has no path
 		}
 	}
-	return contract.SafeFileName(uri)
+	// url.Parse decodes the path, and SafeFileName cuts at a "/" that a
+	// secret may hold, so the check comes between the two.
+	return contract.SafeFileName(masked(uri, hidden))
 }
 
 // unusedName returns name, or name with a number before the extension when
-// used has it already.
+// used has it already. used holds lower case names: some file systems take
+// names that differ only in case as one.
 func unusedName(name string, used map[string]bool) string {
 	ext := path.Ext(name)
 	if len(ext) > 16 {
 		ext = ""
 	}
 	stem := strings.TrimSuffix(name, ext)
-	for n := 2; used[name]; n++ {
+	for n := 2; used[strings.ToLower(name)]; n++ {
 		tail := fmt.Sprintf("-%d%s", n, ext)
 		cut := stem[:min(len(stem), contract.MaxConnectorFileName-len(tail))]
 		name = strings.ToValidUTF8(cut, "") + tail
