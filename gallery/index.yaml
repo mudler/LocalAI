@@ -4703,7 +4703,6 @@
       - use_jinja:true
       - spec_type:draft-mtp
       - spec_n_max:1
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/qwen3.8-27b/Qwen3.8-27B-iMatrix-NVFP4-MTP.gguf
@@ -7365,8 +7364,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Swift-Qwen3.8-27B-Q4_K_M/Swift-Qwen3.8-27B-Q4_K_M.gguf
@@ -7698,8 +7695,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwopus3.8-27B-Flash-V2-MTP-Q4_K_M/Qwopus3.8-27B-Flash-V2-MTP-Q4_K_M.gguf
     template:
@@ -7746,8 +7741,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwopus3.8-27B-Flash-V2-MTP-Q8_0/Qwopus3.8-27B-Flash-V2-MTP-Q8_0.gguf
     template:
@@ -7793,8 +7786,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwopus3.8-27B-Flash-MTP-Q4_K_M/Qwopus3.8-27B-Flash-MTP-Q4_K_M.gguf
     template:
@@ -7842,8 +7833,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwopus3.8-27B-Flash-MTP-Q8_0/Qwopus3.8-27B-Flash-MTP-Q8_0.gguf
     template:
@@ -8353,8 +8342,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Qwen3.8-27B-UD-Q4_K_M/Qwen3.8-27B-UD-Q4_K_M.gguf
@@ -8412,8 +8399,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0.01
       model: llama-cpp/models/GLM-5.3-Flash-UD-Q6_K_XL/GLM-5.3-Flash-UD-Q6_K_XL-00001-of-00007.gguf
@@ -8467,8 +8452,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-Q8_K_P/Qwen3.8-27B-Uncensored-HauhauCS-Aggressive-Q8_K_P.gguf
@@ -8522,8 +8505,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Qwen3.8-27B-Uncensored-Q4_K_M/Qwen3.8-27B-Uncensored-Q4_K_M.gguf
@@ -8586,8 +8567,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M/Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M.gguf
@@ -8890,8 +8869,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0.01
       model: llama-cpp/models/glm-5.3-flash/GLM-5.3-Flash-UD-Q4_K_XL-00001-of-00006.gguf
@@ -9183,8 +9160,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0.01
       model: llama-cpp/models/GLM-5.3-UD-Q6_K_XL/GLM-5.3-UD-Q6_K_XL-00001-of-00016.gguf
@@ -10901,8 +10876,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/dirk-qwen3.8-27b/Dirk-Qwen3.8-27B-UD-Q4_K_XL.gguf
@@ -10961,8 +10934,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/dirk-qwen3.8-27b/Dirk-Qwen3.8-27B-UD-Q8_K_XL.gguf
@@ -11018,8 +10989,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/dirk-qwen3.8-27b/Dirk-Qwen3.8-27B-UD-Q5_K_XL.gguf
@@ -11075,8 +11044,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/dirk-qwen3.8-27b/Dirk-Qwen3.8-27B-UD-Q6_K_XL.gguf
@@ -11298,8 +11265,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Huihui-Qwen3.8-27B-abliterated-bf16/Huihui-Qwen3.8-27B-abliterated-bf16.gguf
@@ -11348,8 +11313,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/huihui-qwen3.8-27b-abliterated/Huihui-Qwen3.8-27B-abliterated-Q4_K.gguf
@@ -11394,8 +11357,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/huihui-qwen3.8-27b-abliterated/Huihui-Qwen3.8-27B-abliterated-Q5_K.gguf
@@ -11440,8 +11401,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/huihui-qwen3.8-27b-abliterated/Huihui-Qwen3.8-27B-abliterated-Q6_K.gguf
@@ -11486,8 +11445,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/huihui-qwen3.8-27b-abliterated/Huihui-Qwen3.8-27B-abliterated-Q8_0.gguf
@@ -12505,8 +12462,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/ornith-1.5-35b-a3b/Ornith-1.5-35B-A3B-APEX-MTP-Balanced.gguf
@@ -12566,8 +12521,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/ornith-1.5-35b-a3b/Ornith-1.5-35B-A3B-APEX-MTP-Compact.gguf
@@ -14375,8 +14328,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/qwen3.8-27b/Qwen3.8-27B-Q4_K_M.gguf
@@ -14438,8 +14389,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/qwen3.8-27b/Qwen3.8-27B-NVFP4-MTP-MEDIUM.gguf
@@ -14554,8 +14503,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/qwen3.8-27b-ridge/Qwen3.8-27B-Ridge-3.7bpw.gguf
@@ -16541,8 +16488,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/qwen3.5-9b-defiant-fable/Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-MTP-Q4_K_M.gguf
     template:
@@ -16641,8 +16586,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/qwen3.5-9b-defiant-fable/Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-MTP-Q8_0.gguf
     template:
@@ -16739,8 +16682,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0.0
       model: llama-cpp/models/qwen3.8-27b-cold-fusion/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NM-DAU-NEO-MAX-NEO-MTP-Q4_K_M.gguf
@@ -16794,8 +16735,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0.0
       model: llama-cpp/models/qwen3.8-27b-cold-fusion/Qwen3.8-27B-Cold-Fusion-GAIN-V1.1-NM-DAU-NEO-MAX-NEO-MTP-Q8_0.gguf
@@ -18661,8 +18600,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Hermes3.6-35B-A3B-Uncensored-Genesis-V7-MTP-APEX/Hermes3.6-35B-A3B-Uncensored-Genesis-V7-MTP-APEX.gguf
@@ -18713,8 +18650,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Hermes3.6-35B-A3B-Uncensored-Genesis-V7-MTP-APEX-Compact/Hermes3.6-35B-A3B-Uncensored-Genesis-V7-MTP-APEX-Compact.gguf
@@ -18923,8 +18858,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Hermes3.6-35B-A3B-Uncensored-Genesis-Final-MTP-APEX/Hermes3.6-35B-A3B-Uncensored-Genesis-Final-MTP-APEX.gguf
@@ -18979,8 +18912,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Hermes3.6-35B-A3B-Uncensored-Genesis-Final-MTP-APEX-Compact/Hermes3.6-35B-A3B-Uncensored-Genesis-Final-MTP-APEX-Compact.gguf
@@ -20406,8 +20337,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwythos-27B-MTP-Q4_K_M/Qwythos-27B-MTP-Q4_K_M.gguf
       repeat_penalty: 1.05
@@ -20449,8 +20378,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwythos-9B-v2-MTP-Q4_K_M/Qwythos-9B-v2-MTP-Q4_K_M.gguf
     template:
@@ -20702,8 +20629,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/tess-4-27b-mtp/Tess-4-27B-Q4_K_M.gguf
     template:
@@ -20851,8 +20776,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Qwen3.6-27B-Fable-Fus-711-UnHeretic-NM-DAU-NEO-MAX-NEO-MTP-Q4_K_M/Qwen3.6-27B-Fable-Fus-711-UnHeretic-NM-DAU-NEO-MAX-NEO-MTP-Q4_K_M.gguf
@@ -20939,8 +20862,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Hy3-Q4_K_M-mtp/Hy3-Q4_K_M-mtp.gguf
     template:
@@ -21359,8 +21280,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwopus3.6-35B-A3B-Coder-MTP-Q4_K_M/Qwopus3.6-35B-A3B-Coder-MTP-Q4_K_M.gguf
     template:
@@ -21390,8 +21309,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/ornith-9b-mtp-kl-Q4_K_M/ornith-9b-mtp-kl-Q4_K_M.gguf
     template:
@@ -21650,8 +21567,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Gemmable-4-12B-MTP-GGUF/gemmable-4-12b-Q4_K_M.gguf
     template:
@@ -22635,8 +22550,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwopus3.6-27B-Coder-Compat-MTP-GGUF/Qwopus3.6-27B-Coder-Compat-MTP-Q4_K_M.gguf
     template:
@@ -23151,8 +23064,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwythos-9B-Claude-Mythos-5-1M-GGUF/Qwythos-9B-Claude-Mythos-5-1M-MTP-Q4_K_M.gguf
     template:
@@ -23213,8 +23124,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0.01
       model: llama-cpp/models/GLM-5.2-GGUF/GLM-5.2-UD-Q4_K_M-00001-of-00011.gguf
@@ -23788,8 +23697,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Qwen3.6-27B-MTP-pi-tune-GGUF/Qwen3.6-27B-MTP-pi-tune-Q4_K_M.gguf
@@ -24032,8 +23939,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwopus3.6-27B-Coder-MTP-GGUF/Qwopus3.6-27B-Coder-MTP-Q4_K_M.gguf
     template:
@@ -25396,8 +25301,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf
@@ -25451,8 +25354,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf
@@ -25506,8 +25407,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/gemma-4-12B-it-qat-GGUF/gemma-4-12B-it-qat-UD-Q4_K_XL.gguf
@@ -25561,8 +25460,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/gemma-4-31B-it-qat-GGUF/gemma-4-31B-it-qat-UD-Q4_K_XL.gguf
@@ -26174,8 +26071,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwopus3.5-9B-Coder-MTP-GGUF/Qwopus3.5-9B-Coder-MTP-Q4_K_M.gguf
     template:
@@ -26218,8 +26113,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwopus3.5-9B-Coder-MTP-GGUF/Qwopus3.5-9B-Coder-MTP-Q6_K.gguf
     template:
@@ -26259,8 +26152,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwopus3.5-9B-Coder-MTP-GGUF/Qwopus3.5-9B-Coder-MTP-Q8_0.gguf
     template:
@@ -26291,8 +26182,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Qwopus3.6-27B-v2-MTP-GGUF/Qwopus3.6-27B-v2-MTP-Q4_K_M.gguf
     template:
@@ -64448,8 +64337,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Carnice-Qwen3.6-MoE-35B-A3B-APEX-MTP-GGUF/Carnice-Qwen3.6-MoE-35B-A3B-APEX-MTP-I-Quality.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -64471,8 +64358,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Carnice-Qwen3.6-MoE-35B-A3B-APEX-MTP-GGUF/Carnice-Qwen3.6-MoE-35B-A3B-APEX-MTP-I-Balanced.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -64494,8 +64379,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Carnice-Qwen3.6-MoE-35B-A3B-APEX-MTP-GGUF/Carnice-Qwen3.6-MoE-35B-A3B-APEX-MTP-I-Compact.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -64517,8 +64400,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Carnice-Qwen3.6-MoE-35B-A3B-APEX-MTP-GGUF/Carnice-Qwen3.6-MoE-35B-A3B-APEX-MTP-I-Mini.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -64540,8 +64421,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Carnice-Qwen3.6-MoE-35B-A3B-APEX-MTP-GGUF/Carnice-Qwen3.6-MoE-35B-A3B-APEX-MTP-I-Nano.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -67568,8 +67447,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-APEX-MTP-GGUF/Qwen3.6-35B-A3B-APEX-MTP-I-Quality.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -67591,8 +67468,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-APEX-MTP-GGUF/Qwen3.6-35B-A3B-APEX-MTP-I-Balanced.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -67614,8 +67489,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-APEX-MTP-GGUF/Qwen3.6-35B-A3B-APEX-MTP-I-Compact.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -67637,8 +67510,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-APEX-MTP-GGUF/Qwen3.6-35B-A3B-APEX-MTP-I-Mini.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -67660,8 +67531,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-APEX-MTP-GGUF/Qwen3.6-35B-A3B-APEX-MTP-I-Nano.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -67759,8 +67628,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-Claude-4.6-Opus-Reasoning-Distilled-APEX-MTP-GGUF/Qwen3.6-35B-A3B-Claude-4.6-Opus-Reasoning-Distilled-APEX-MTP-I-Quality.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -67782,8 +67649,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-Claude-4.6-Opus-Reasoning-Distilled-APEX-MTP-GGUF/Qwen3.6-35B-A3B-Claude-4.6-Opus-Reasoning-Distilled-APEX-MTP-I-Balanced.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -67805,8 +67670,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-Claude-4.6-Opus-Reasoning-Distilled-APEX-MTP-GGUF/Qwen3.6-35B-A3B-Claude-4.6-Opus-Reasoning-Distilled-APEX-MTP-I-Compact.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -67828,8 +67691,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-Claude-4.6-Opus-Reasoning-Distilled-APEX-MTP-GGUF/Qwen3.6-35B-A3B-Claude-4.6-Opus-Reasoning-Distilled-APEX-MTP-I-Mini.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -67851,8 +67712,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-Claude-4.6-Opus-Reasoning-Distilled-APEX-MTP-GGUF/Qwen3.6-35B-A3B-Claude-4.6-Opus-Reasoning-Distilled-APEX-MTP-I-Nano.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -67994,8 +67853,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-APEX-MTP-GGUF/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-APEX-MTP-I-Quality.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68017,8 +67874,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-APEX-MTP-GGUF/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-APEX-MTP-I-Balanced.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68040,8 +67895,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-APEX-MTP-GGUF/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-APEX-MTP-I-Compact.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68063,8 +67916,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-APEX-MTP-GGUF/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-APEX-MTP-I-Mini.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68086,8 +67937,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-APEX-MTP-GGUF/Qwen3.6-35B-A3B-Claude-4.7-Opus-Reasoning-Distilled-APEX-MTP-I-Nano.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68382,8 +68231,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwopus3.6-35B-A3B-Coder-APEX-MTP-GGUF/Qwopus3.6-35B-A3B-Coder-APEX-MTP-I-Quality.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68410,8 +68257,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwopus3.6-35B-A3B-Coder-APEX-MTP-GGUF/Qwopus3.6-35B-A3B-Coder-APEX-MTP-I-Balanced.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68438,8 +68283,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwopus3.6-35B-A3B-Coder-APEX-MTP-GGUF/Qwopus3.6-35B-A3B-Coder-APEX-MTP-I-Compact.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68466,8 +68309,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwopus3.6-35B-A3B-Coder-APEX-MTP-GGUF/Qwopus3.6-35B-A3B-Coder-APEX-MTP-I-Mini.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68565,8 +68406,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwopus3.6-35B-A3B-v1-APEX-MTP-GGUF/Qwopus3.6-35B-A3B-v1-APEX-MTP-I-Quality.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68588,8 +68427,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwopus3.6-35B-A3B-v1-APEX-MTP-GGUF/Qwopus3.6-35B-A3B-v1-APEX-MTP-I-Balanced.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68611,8 +68448,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwopus3.6-35B-A3B-v1-APEX-MTP-GGUF/Qwopus3.6-35B-A3B-v1-APEX-MTP-I-Compact.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68634,8 +68469,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwopus3.6-35B-A3B-v1-APEX-MTP-GGUF/Qwopus3.6-35B-A3B-v1-APEX-MTP-I-Mini.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -68657,8 +68490,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/mudler/Qwopus3.6-35B-A3B-v1-APEX-MTP-GGUF/Qwopus3.6-35B-A3B-v1-APEX-MTP-I-Nano.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -75225,8 +75056,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       frequency_penalty: 0
       min_p: 0.05
@@ -76641,8 +76470,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Xing4.0-29B-A4B-Q4_K_M/Xing4.0-29B-A4B-Q4_K_M.gguf
     template:
@@ -76679,8 +76506,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Xing4.0-29B-A4B-Q5_K_M/Xing4.0-29B-A4B-Q5_K_M.gguf
     template:
@@ -76713,8 +76538,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Xing4.0-29B-A4B-Q6_K/Xing4.0-29B-A4B-Q6_K.gguf
     template:
@@ -76747,8 +76570,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       model: llama-cpp/models/Xing4.0-29B-A4B-Q8_0/Xing4.0-29B-A4B-Q8_0.gguf
     template:
@@ -77522,8 +77343,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q4_K_M/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q4_K_M.gguf
@@ -77583,8 +77402,6 @@
     options:
       - use_jinja:true
       - spec_type:draft-mtp
-      - spec_n_max:6
-      - spec_p_min:0.75
     parameters:
       min_p: 0
       model: llama-cpp/models/Qwen3.8-40B-Ultimate-Heretic-Uncn-Turbo-Brilli-50x-AGI-NEO-MTP-Q4_K_M/Qwen3.8-40B-Ultimate-Heretic-Uncn-Turbo-Brilli-50x-AGI-NEO-MTP-Q4_K_M.gguf
