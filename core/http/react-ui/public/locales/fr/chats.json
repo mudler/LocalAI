@@ -632,6 +632,14 @@
     "describedBy": "Ce modèle ne peut pas regarder les images. Choisissez un autre modèle, sinon l'image sera décrite par {{model}}.",
     "none": "Ce modèle ne peut pas regarder les images, et aucun modèle ici ne peut les décrire. Choisissez un modèle capable de regarder les images."
   },
+  "actRequest": {
+    "title": "Approve this action?",
+    "once": "Allow once",
+    "run": "For this chat",
+    "permanent": "Always",
+    "deny": "Deny",
+    "permanentHint": "Always saves the permission on this agent, and is recorded like a settings change."
+  },
   "egress": {
     "label": "Réseau",
     "preset": {

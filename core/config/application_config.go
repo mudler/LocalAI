@@ -438,6 +438,10 @@ type ApplicationConfig struct {
 	// ChatsAutoResume makes the server go on by itself with a chat turn that
 	// a restart interrupted (LOCALAI_CHATS_AUTO_RESUME). Read at startup.
 	ChatsAutoResume bool
+	// ChatsActCards makes a chat of a saved agent that a person watches ask
+	// in a card before it takes an act.* action the agent does not hold
+	// (LOCALAI_CHATS_ACT_CARDS). Off: such chats run every tool as before.
+	ChatsActCards bool
 	// ChatsModelLoadWait is how long a chat turn waits, in total, for a model
 	// that is still loading (LOCALAI_CHATS_MODEL_LOAD_WAIT). Zero is the
 	// default of the chats. Read at startup.
@@ -1802,6 +1806,11 @@ const (
 // still loading.
 func WithChatsModelLoadWait(d time.Duration) AppOption {
 	return func(o *ApplicationConfig) { o.ChatsModelLoadWait = d }
+}
+
+// WithChatsActCards turns on the approve card of actions in attended chats.
+func WithChatsActCards(on bool) AppOption {
+	return func(o *ApplicationConfig) { o.ChatsActCards = on }
 }
 
 // WithChatsAutoResume sets whether the server resumes interrupted chat turns

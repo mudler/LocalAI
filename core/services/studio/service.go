@@ -340,6 +340,14 @@ type Deps struct {
 	// EgressCardWait is how long a connection waits for the answer of a
 	// network card. Zero: 60 seconds. Tests set it shorter.
 	EgressCardWait time.Duration
+	// AttendedActCards turns on the action policy for chats that a person
+	// watches (a chat of a saved agent): an action the agent does not hold
+	// asks the person in a card instead of running. Off: such chats run every
+	// tool as before.
+	AttendedActCards bool
+	// ActCardWait is how long a call waits for the answer of an action card.
+	// Zero: 60 seconds. Tests set it shorter.
+	ActCardWait time.Duration
 	// GoalLimits returns chats_goal_max_turns and chats_goal_max_steps: the
 	// most turns the server starts by itself for one goal, and the most model
 	// requests the goal's turns make, before the goal pauses. Read when a turn
@@ -2207,6 +2215,7 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 	// back.
 	standing := s.access.standingOf(conv)
 	held := s.access.end(conv)
+	s.settleActCards(ctx, p, conv)
 	status = store.TurnDone
 	switch {
 	case r.stopped:

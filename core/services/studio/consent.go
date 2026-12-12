@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/store"
 )
@@ -88,6 +89,7 @@ func (s *Service) expireConsents(ctx context.Context, p, conv, run string) {
 	if hc := rec.HostConsent; hc != nil && mine(hc.Turn) {
 		s.clearHostConsent(ctx, p, conv, hc.ID)
 	}
+	s.expireActRequests(ctx, p, conv, mine)
 	pending := false
 	for _, c := range rec.Egress.Pending() {
 		if mine(c.Turn) {
@@ -156,5 +158,26 @@ func (s *Service) waitConsent(ctx context.Context, wake <-chan struct{}, wait ti
 		if settled() {
 			return true
 		}
+	}
+}
+
+// expireActRequests expires the pending action requests of the chat's turns
+// that mine selects, but not those of runs nobody watched: they wait for the
+// host to propose them again.
+func (s *Service) expireActRequests(ctx context.Context, p, conv string, mine func(turn string) bool) {
+	now := s.now().UTC()
+	changed := false
+	_ = s.d.Store.UpdateActs(ctx, p, conv, func(st *acts.ChatState) error {
+		for _, r := range st.Pending() {
+			if r.Origin == "" && mine(r.Turn) {
+				r.State, r.AnsweredAt = acts.StateExpired, now
+				st.PutRequest(r)
+				changed = true
+			}
+		}
+		return nil
+	})
+	if changed {
+		s.publishActs(p, conv, "")
 	}
 }

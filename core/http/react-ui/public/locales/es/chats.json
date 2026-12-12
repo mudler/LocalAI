@@ -632,6 +632,14 @@
     "describedBy": "Este modelo no puede ver imágenes. Elige otro modelo o la imagen la describirá {{model}}.",
     "none": "Este modelo no puede ver imágenes y ningún modelo aquí puede describirlas. Elige un modelo que pueda ver imágenes."
   },
+  "actRequest": {
+    "title": "Approve this action?",
+    "once": "Allow once",
+    "run": "For this chat",
+    "permanent": "Always",
+    "deny": "Deny",
+    "permanentHint": "Always saves the permission on this agent, and is recorded like a settings change."
+  },
   "egress": {
     "label": "Red",
     "preset": {

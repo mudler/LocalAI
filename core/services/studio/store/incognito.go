@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/privacy"
+	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/chatsearch"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
@@ -323,6 +324,10 @@ func (s *Incognito) UpdateJobs(ctx context.Context, principal, chatID string, ch
 
 func (s *Incognito) UpdateEgress(ctx context.Context, principal, chatID string, change func(*egress.ChatState) error) error {
 	return s.pick(chatID).UpdateEgress(ctx, principal, chatID, change)
+}
+
+func (s *Incognito) UpdateActs(ctx context.Context, principal, chatID string, change func(*acts.ChatState) error) error {
+	return s.pick(chatID).UpdateActs(ctx, principal, chatID, change)
 }
 
 func (s *Incognito) UpdateGoal(ctx context.Context, principal, chatID string, change func(cur *session.Goal) (*session.Goal, error)) error {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/bgjob"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
@@ -161,6 +162,10 @@ type ChatRecord struct {
 	// chat, never in the workspace, so the code it confines cannot change it.
 	// UpdateEgress changes it; UpdateChat leaves it alone, like the switches.
 	Egress egress.ChatState
+	// Acts are the approve cards of the chat's actions and the grants the
+	// person's answers made. UpdateActs changes them; UpdateChat leaves them
+	// alone, like Egress.
+	Acts acts.ChatState
 	// Goal is the chat's persistent objective, or nil. The store's UpdateGoal
 	// changes it; UpdateChat leaves it alone, like the switches.
 	Goal *Goal

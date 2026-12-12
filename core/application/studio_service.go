@@ -115,16 +115,17 @@ func (a *Application) initStudioService() {
 	a.initStudioMCPConnectors()
 	a.studioWeb = newStudioWeb(a.applicationConfig, a.serverSelf())
 	deps := studio.Deps{
-		AutoResume:   a.applicationConfig.ChatsAutoResume,
-		CloseTimeout: studioCloseTimeout,
-		Bus:          bus,
-		Replay:       replay,
-		JobCarrier:   jobs,
-		Instance:     instance,
-		Store:        a.studioStore,
-		Provider:     a.studioProvider,
-		Users:        a.studioUsers(),
-		Allowed:      a.studioFeatureAllowed,
+		AutoResume:       a.applicationConfig.ChatsAutoResume,
+		AttendedActCards: a.applicationConfig.ChatsActCards,
+		CloseTimeout:     studioCloseTimeout,
+		Bus:              bus,
+		Replay:           replay,
+		JobCarrier:       jobs,
+		Instance:         instance,
+		Store:            a.studioStore,
+		Provider:         a.studioProvider,
+		Users:            a.studioUsers(),
+		Allowed:          a.studioFeatureAllowed,
 		// The tools of an agent run that an add-on started are read from the
 		// delegation at each turn and at each call.
 		AddonRunPolicy:   a.addonRunPolicy,
