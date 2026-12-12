@@ -200,6 +200,31 @@ var _ = Describe("SyncLower", func() {
 		Expect(read("home/edit.txt")).To(Equal("249"))
 	})
 
+	It("reads each sync into a folder of its own and removes only that one", func() {
+		rec := &recordsDirs{Store: st}
+		put("/w/edit.txt", "one")
+		_, err := sandbox.SyncLower(ctx, rec, view, base, lower, work)
+		Expect(err).NotTo(HaveOccurred())
+		put("/w/edit.txt", "two")
+		_, err = sandbox.SyncLower(ctx, rec, view, base, lower, work)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.dirs).To(HaveLen(2))
+		Expect(rec.dirs[0]).NotTo(Equal(rec.dirs[1]), "a late write of the first read cannot reach the second")
+		for _, d := range rec.dirs {
+			Expect(d).NotTo(Equal(work))
+			_, err := os.Stat(d)
+			Expect(os.IsNotExist(err)).To(BeTrue(), "removed at the end")
+		}
+		// What lies at the scratch path itself is not the sync's to remove.
+		Expect(os.MkdirAll(work, 0o755)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(work, "keep"), []byte("x"), 0o644)).To(Succeed()) // #nosec G306 -- a test writes its own temp folder
+		put("/w/edit.txt", "three")
+		_, err = sandbox.SyncLower(ctx, rec, view, base, lower, work)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = os.Stat(filepath.Join(work, "keep"))
+		Expect(err).NotTo(HaveOccurred())
+	})
+
 	It("tells a store wrapper which revision the tree is current to", func() {
 		put("/w/edit.txt", "new")
 		w := &syncedStore{Store: st}
@@ -318,4 +343,19 @@ func (b badPaths) ViewDelta(ctx context.Context, v workspace.View, since int64, 
 
 func (b badPaths) MaterializePaths(ctx context.Context, v workspace.View, dir string, paths []string) (int64, error) {
 	return b.Store.(workspace.DeltaStore).MaterializePaths(ctx, v, dir, paths)
+}
+
+// recordsDirs notes the folder each MaterializePaths builds in.
+type recordsDirs struct {
+	workspace.Store
+	dirs []string
+}
+
+func (r *recordsDirs) ViewDelta(ctx context.Context, v workspace.View, since int64, limit int) (workspace.Delta, error) {
+	return r.Store.(workspace.DeltaStore).ViewDelta(ctx, v, since, limit)
+}
+
+func (r *recordsDirs) MaterializePaths(ctx context.Context, v workspace.View, dir string, paths []string) (int64, error) {
+	r.dirs = append(r.dirs, dir)
+	return r.Store.(workspace.DeltaStore).MaterializePaths(ctx, v, dir, paths)
 }

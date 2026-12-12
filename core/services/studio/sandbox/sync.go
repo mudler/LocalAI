@@ -83,7 +83,8 @@ func SyncLowerBudget(ctx context.Context, st workspace.Store, v workspace.View, 
 // use: a sandbox stops its guest first. Files that did not change are left as
 // they are.
 //
-// scratch is a folder that SyncLower makes and removes; it must be on the
+// scratch names a folder beside which SyncLower makes a folder of its own for
+// the call (scratch-<random>) and removes it at the end; it must be on the
 // same file system as lower. A cancel or a timeout ends the read of the new
 // content, before lower changes: lower is as it was. Once the read is done
 // the moves into place finish without looking at ctx. Only a failure of the
@@ -124,7 +125,15 @@ func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, b
 	if len(paths) > maxPaths {
 		return SyncResult{}, fmt.Errorf("%w: %d paths changed", ErrFullSync, len(paths))
 	}
-	if err := os.RemoveAll(scratch); err != nil {
+	// A folder of its own for each call: a read that a cancel cut short may
+	// still be writing (a remote host answers late), and it must not reach the
+	// read of the next call, nor be removed by it.
+	// #nosec G301 -- a folder beside the tree, for this call only
+	if err := os.MkdirAll(filepath.Dir(scratch), 0o755); err != nil {
+		return SyncResult{}, err
+	}
+	scratch, err = os.MkdirTemp(filepath.Dir(scratch), filepath.Base(scratch)+"-")
+	if err != nil {
 		return SyncResult{}, err
 	}
 	defer func() { _ = os.RemoveAll(scratch) }()
