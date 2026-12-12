@@ -52,10 +52,13 @@ type Syncer interface{ Synced(rev int64) }
 // they are.
 //
 // scratch is a folder that SyncLower makes and removes; it must be on the
-// same file system as lower. A failure leaves lower partly updated, and base
-// is still right for it: SyncLower again from base brings it to the end. A
-// caller that cannot wait for that builds the whole view in a new folder.
-// ErrFullSync means the changes cannot be applied one by one.
+// same file system as lower. A cancel or a timeout ends the read of the new
+// content, before lower changes: lower is as it was. Once the read is done
+// the moves into place finish without looking at ctx. Only a failure of the
+// file system in that last part (no room, no right) leaves lower partly
+// updated; base is still right for it, and SyncLower again from base brings
+// it to the end. A caller that cannot wait for that builds the whole view in
+// a new folder. ErrFullSync means the changes cannot be applied one by one.
 func SyncLower(ctx context.Context, st workspace.Store, v workspace.View, base int64, lower, scratch string) (SyncResult, error) {
 	return SyncLowerLimit(ctx, st, v, base, lower, scratch, SyncMaxChangeSets, SyncMaxPaths)
 }
@@ -74,6 +77,10 @@ func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, b
 		return SyncResult{}, fmt.Errorf("%w: %d or more change sets", ErrFullSync, maxSets)
 	}
 	paths := d.Paths()
+	// The paths may come from a remote host: none may leave the tree.
+	if err := workspace.CheckViewPaths(paths); err != nil {
+		return SyncResult{}, fmt.Errorf("the changed paths are not valid: %w", err)
+	}
 	if len(paths) == 0 {
 		return SyncResult{Rev: base}, nil
 	}
@@ -93,11 +100,13 @@ func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, b
 		return SyncResult{}, fmt.Errorf("reading the changed paths: %w", err)
 	}
 	res = SyncResult{Rev: d.Rev(), Paths: len(paths), Applied: paths}
+	// From here on only local moves are left, bounded by the number of paths.
+	// They do not look at ctx: a tree with half of the paths replaced would
+	// not match the revision it is said to be at, nor a second copy that
+	// follows it. A timeout or a cancel ends the read above, before anything
+	// changed.
 	done := make(map[string]bool, len(paths))
 	for _, p := range paths { // sorted: a folder comes before what is under it
-		if err := ctx.Err(); err != nil {
-			return SyncResult{}, err
-		}
 		if underApplied(done, p) {
 			// Its folder was moved in whole, with this path in it. Removing it
 			// now would delete what was just put in place, and the source is
@@ -158,10 +167,22 @@ func underApplied(done map[string]bool, p string) bool {
 // CopyPaths makes the paths of the folder to equal those of the folder from:
 // each path is removed from to, then copied from from when it exists there.
 // A backend that keeps a writable copy of the tree uses it to follow SyncLower.
+//
+// A path must be "." (the whole tree) or a clean relative path. A link in a
+// folder above a path of to stops the copy with an error: to is writable by
+// the sandbox's code, and a copy must not follow its links out of the tree.
 func CopyPaths(from, to string, paths []string) error {
 	for _, p := range paths {
+		if p != "." {
+			if err := workspace.CheckViewPaths([]string{p}); err != nil {
+				return fmt.Errorf("the path %q is not valid: %w", p, err)
+			}
+		}
 		rel := filepath.FromSlash(p)
 		dst, src := filepath.Join(to, rel), filepath.Join(from, rel)
+		if err := noLinkAbove(to, rel); err != nil {
+			return err
+		}
 		if err := removeTree(dst); err != nil {
 			return err
 		}
@@ -189,6 +210,30 @@ func CopyPaths(from, to string, paths []string) error {
 		})
 		if err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// noLinkAbove fails when a folder between root and rel (rel itself excluded)
+// is a link: a write below it would land outside root.
+func noLinkAbove(root, rel string) error {
+	cur := root
+	dir := filepath.Dir(rel)
+	if dir == "." {
+		return nil
+	}
+	for _, part := range strings.Split(dir, string(filepath.Separator)) {
+		cur = filepath.Join(cur, part)
+		fi, err := os.Lstat(cur)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // MkdirAll makes the rest
+		}
+		if err != nil {
+			return err
+		}
+		if fi.Mode()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("sandbox: %q is a link, not copying below it", cur)
 		}
 	}
 	return nil

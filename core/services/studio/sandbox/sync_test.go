@@ -115,6 +115,68 @@ var _ = Describe("SyncLower", func() {
 		Expect(read("home/dir/new.txt")).To(Equal("new"))
 	})
 
+	It("finishes applying what it read when the context ends after the read", func() {
+		put("/w/edit.txt", "new")
+		put("/w/added/deep/file.txt", "added")
+		Expect(st.Delete(ctx, sbtest.Admin, "/w/gone.txt")).To(Succeed())
+		put("/w/zlast.txt", "last")
+		// The store reads with a live context; the sync itself sees one that
+		// ends after its first check.
+		cctx := &endsAfter{Context: ctx, left: 1}
+		_, err := sandbox.SyncLower(cctx, readsAlive{Store: st}, view, base, lower, work)
+		Expect(err).NotTo(HaveOccurred(), "past the read there is nothing to wait for")
+		Expect(read("home/edit.txt")).To(Equal("new"))
+		Expect(read("home/added/deep/file.txt")).To(Equal("added"))
+		Expect(read("home/zlast.txt")).To(Equal("last"))
+		_, err = read("home/gone.txt")
+		Expect(os.IsNotExist(err)).To(BeTrue())
+	})
+
+	It("leaves the tree as it was when the context ends during the read", func() {
+		put("/w/edit.txt", "new")
+		cctx, cancel := context.WithCancel(ctx)
+		cancel()
+		_, err := sandbox.SyncLower(cctx, st, view, base, lower, work)
+		Expect(err).To(HaveOccurred())
+		Expect(read("home/edit.txt")).To(Equal("old"))
+	})
+
+	It("refuses a path that leaves the tree", func() {
+		victim := filepath.Join(filepath.Dir(lower), "victim.txt")
+		Expect(os.WriteFile(victim, []byte("safe"), 0o644)).To(Succeed()) // #nosec G306 -- a test writes its own temp folder
+		for _, bad := range []string{"../victim.txt", "/etc/passwd", "home/../../victim.txt", "home//x", "home/./x"} {
+			put("/w/edit.txt", "new-"+bad)
+			_, err := sandbox.SyncLower(ctx, badPaths{Store: st, paths: []string{bad}}, view, base, lower, work)
+			Expect(err).To(MatchError(workspace.ErrInvalid), bad)
+			Expect(sandbox.CopyPaths(lower, filepath.Join(filepath.Dir(lower), "to"), []string{bad})).To(MatchError(workspace.ErrInvalid), bad)
+		}
+		b, err := os.ReadFile(victim) // #nosec G304 -- a test reads its own temp folder
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(b)).To(Equal("safe"))
+		Expect(read("home/edit.txt")).To(Equal("old"))
+	})
+
+	It("does not write through a link planted in the second tree", func() {
+		to := filepath.Join(GinkgoT().TempDir(), "to")
+		Expect(os.CopyFS(to, os.DirFS(lower))).To(Succeed())
+		outside := GinkgoT().TempDir()
+		Expect(os.RemoveAll(filepath.Join(to, "home", "dir"))).To(Succeed())
+		Expect(os.Symlink(outside, filepath.Join(to, "home", "dir"))).To(Succeed())
+		err := sandbox.CopyPaths(lower, to, []string{"home/dir/inner.txt"})
+		Expect(err).To(HaveOccurred())
+		entries, rerr := os.ReadDir(outside)
+		Expect(rerr).NotTo(HaveOccurred())
+		Expect(entries).To(BeEmpty(), "nothing was written through the link")
+	})
+
+	It("copies a whole tree for the path dot", func() {
+		to := filepath.Join(GinkgoT().TempDir(), "to")
+		Expect(sandbox.CopyPaths(lower, to, []string{"."})).To(Succeed())
+		b, err := os.ReadFile(filepath.Join(to, "home", "keep.txt")) // #nosec G304 -- a test reads its own temp folder
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(b)).To(Equal("keep"))
+	})
+
 	It("tells a store wrapper which revision the tree is current to", func() {
 		put("/w/edit.txt", "new")
 		w := &syncedStore{Store: st}
@@ -192,4 +254,45 @@ func (n nested) ViewDelta(ctx context.Context, v workspace.View, since int64, li
 
 func (n nested) MaterializePaths(ctx context.Context, v workspace.View, dir string, paths []string) (int64, error) {
 	return n.Store.(workspace.DeltaStore).MaterializePaths(ctx, v, dir, paths)
+}
+
+// endsAfter is a context whose Err reports Canceled after left calls.
+type endsAfter struct {
+	context.Context
+	left int
+}
+
+func (c *endsAfter) Err() error {
+	if c.left > 0 {
+		c.left--
+		return nil
+	}
+	return context.Canceled
+}
+
+// readsAlive reads the delta and the paths with a live context.
+type readsAlive struct{ workspace.Store }
+
+func (r readsAlive) ViewDelta(_ context.Context, v workspace.View, since int64, limit int) (workspace.Delta, error) {
+	return r.Store.(workspace.DeltaStore).ViewDelta(context.Background(), v, since, limit)
+}
+
+func (r readsAlive) MaterializePaths(_ context.Context, v workspace.View, dir string, paths []string) (int64, error) {
+	return r.Store.(workspace.DeltaStore).MaterializePaths(context.Background(), v, dir, paths)
+}
+
+// badPaths is a store whose delta names paths it should not.
+type badPaths struct {
+	workspace.Store
+	paths []string
+}
+
+func (b badPaths) ViewDelta(ctx context.Context, v workspace.View, since int64, limit int) (workspace.Delta, error) {
+	d, err := b.Store.(workspace.DeltaStore).ViewDelta(ctx, v, since, limit)
+	d.Sets = []workspace.DeltaSet{{Rev: d.Rev(), Paths: b.paths}}
+	return d, err
+}
+
+func (b badPaths) MaterializePaths(ctx context.Context, v workspace.View, dir string, paths []string) (int64, error) {
+	return b.Store.(workspace.DeltaStore).MaterializePaths(ctx, v, dir, paths)
 }
