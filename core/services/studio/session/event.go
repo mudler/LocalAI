@@ -103,6 +103,9 @@ type Event struct {
 	// To is where a turn of a connector chat answers; every event of the turn
 	// carries it.
 	To *Destination `json:"to,omitempty"`
+	// Outcome is how a turn of a connector chat ended (turn_end only): the
+	// status of the chat already belongs to the next turn when one started.
+	Outcome string `json:",omitempty"`
 	// ID names the event inside its run ("<run>.<n>", n from 1). The turn's
 	// owner sets it before the event reaches the bus, so every frontend sends
 	// the same id. Events that do not come from the turn have none.

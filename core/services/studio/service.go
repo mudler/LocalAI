@@ -1477,9 +1477,12 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 		// The release is deferred so that no path, a panic included, leaves
 		// the expectation behind. It is safe to call twice.
 		defer doneExpect()
-		if msg.Sender != nil {
+		switch {
+		case msg.Sender != nil:
 			pend, err = s.d.Store.AddPendingFrom(ctx, p, conv, waiting, msg.Sender)
-		} else {
+		case msg.To != nil:
+			pend, err = s.d.Store.AddPendingTo(ctx, p, conv, waiting, msg.To)
+		default:
 			pend, err = s.d.Store.AddPending(ctx, p, conv, waiting)
 		}
 		if err != nil {
@@ -1507,6 +1510,11 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 				s.log.Warn("studio: could not start a turn for a message that arrived late", "chat", conv, "error", err)
 			}
 			lined = lined && !started
+		} else if terr == nil && !info.Running && (info.Last == store.TurnStopped || info.Last == store.TurnFailed) {
+			// The turn stopped or failed meanwhile, on another frontend.
+			if here, ok := s.chatDestination(ctx, p, conv); ok {
+				s.startElsewhere(ctx, p, conv, here)
+			}
 		}
 		return SendResult{PendingID: pend.ID, Waiting: lined}, nil
 	default:
@@ -1518,11 +1526,7 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 // messages that wait: the new one must not overtake them. The caller holds the
 // lock of the chat.
 func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg session.Message) error {
-	var to *session.Destination
-	if msg.Sender != nil {
-		to = msg.Sender.To
-	}
-	taken, to, err := s.takeFor(ctx, p, conv, to)
+	taken, to, err := s.takeFor(ctx, p, conv, messageDestination(msg))
 	if err != nil {
 		_ = s.d.Store.ReleaseTurn(ctx, p, conv, runID, store.TurnFailed)
 		return err
@@ -1802,8 +1806,16 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 		return err
 	}
 	k := key(p, conv)
-	// Before the turn: its tools write to the place of the chat.
+	// Before the turn: its tools write to the place of the chat. A turn that
+	// does not start leaves the place as it was.
+	before, had := s.chatDestination(ctx, p, conv)
 	from.to = s.turnDestination(ctx, p, conv, from.to)
+	started := false
+	defer func() {
+		if !started && had {
+			s.turnDestination(ctx, p, conv, &before)
+		}
+	}()
 	// While the turn runs, tell the store it is alive and listen for a stop
 	// requested on another frontend.
 	hbCtx, stopBeat := context.WithCancel(context.Background())
@@ -1840,6 +1852,7 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 		_ = s.d.Store.ReleaseTurn(ctx, p, conv, runID, store.TurnFailed)
 		return err
 	}
+	started = true
 	return nil
 }
 
@@ -1886,6 +1899,11 @@ func (s *Service) ReapStale(ctx context.Context, olderThan time.Duration) (int, 
 		// The frontend that ran the turn is gone; so are the waiters of its
 		// cards.
 		s.expireConsents(ctx, r.Principal, r.ChatID, r.RunID)
+		// The reply to the messaging app went with the frontend, so a message
+		// of another place would be answered nowhere.
+		if here, ok := s.chatDestination(ctx, r.Principal, r.ChatID); ok {
+			s.dropElsewhere(ctx, r.Principal, r.ChatID, here, "interrupted", nil)
+		}
 		s.bus.Publish(k, session.Event{Kind: session.KindError, RunID: r.RunID, Text: "The turn was interrupted."})
 		s.bus.Publish(k, session.Event{Kind: session.KindTurnEnd, RunID: r.RunID})
 		if s.keepResume(ctx, r.Principal, r.ChatID) {
@@ -1962,8 +1980,12 @@ func (s *Service) pump(chat *session.Chat, evs <-chan session.Event, p, conv str
 		if ev.Kind == session.KindTurnEnd {
 			// The end is recorded before it is announced: a client that reads
 			// the chat when it sees turn_end must not find it still running.
-			next := s.finishTurn(chat, p, conv, ring)
-			s.bus.Publish(k, ring.stamp(ev))
+			next, status := s.finishTurn(chat, p, conv, ring)
+			end := ring.stamp(ev)
+			if end.To != nil {
+				end.Outcome = string(status)
+			}
+			s.bus.Publish(k, end)
 			s.expireRing(k, ring)
 			next()
 			continue
@@ -1992,7 +2014,7 @@ func (s *Service) pump(chat *session.Chat, evs <-chan session.Event, p, conv str
 // finishTurn records how the turn ended. It returns what to run once the end
 // is announced: after a normal end only, it starts the next turn from messages
 // that arrived too late for the last request.
-func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing) (next func()) {
+func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing) (next func(), status store.TurnStatus) {
 	next = func() {}
 	ctx := context.Background()
 	k := key(p, conv)
@@ -2002,7 +2024,7 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 	r := s.runs[k]
 	if r == nil || ring == nil || r.id != ring.run {
 		s.mu.Unlock()
-		return next
+		return next, status
 	}
 	delete(s.runs, k)
 	s.mu.Unlock()
@@ -2017,7 +2039,7 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 	// The network cards of the turn: unanswered ones expire, each is tied to
 	// its tool line.
 	s.settleEgressCards(ctx, p, conv, r.started)
-	status := store.TurnDone
+	status = store.TurnDone
 	switch {
 	case r.stopped:
 		status = store.TurnStopped
@@ -2064,7 +2086,25 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 		// A stopped or failed turn takes its running sub-agents with it, and the
 		// waiting messages stay for the user to decide.
 		s.stopChildren(p, conv)
-		return next
+		switch {
+		case status == store.TurnInterrupted:
+			// Nothing answers after this: a restart ends the reply that would.
+			if here, ok := s.chatDestination(ctx, p, conv); ok {
+				s.dropElsewhere(ctx, p, conv, here, "interrupted", nil)
+			}
+			return next, status
+		case r.from.to == nil:
+			return next, status
+		}
+		// The messages of other places did not stop anything.
+		ended := *r.from.to
+		return func() {
+			go func() {
+				unlock := s.lock(k)
+				defer unlock()
+				s.startElsewhere(ctx, p, conv, ended)
+			}()
+		}, status
 	}
 	// The next turn is started from another goroutine: this one reads the events
 	// that the new turn will produce.
@@ -2095,7 +2135,7 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 				s.limitWorkerRun(ctx, p, conv)
 			}
 		}()
-	}
+	}, status
 }
 
 // releaseTurn ends the claim. A store can fail for a moment (a locked SQLite

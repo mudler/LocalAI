@@ -960,6 +960,15 @@ func (s *jsonStore) AddPending(ctx context.Context, principal, id, text string) 
 }
 
 func (s *jsonStore) AddPendingFrom(_ context.Context, principal, id, text string, sender *session.Sender) (Pending, error) {
+	return s.addPending(principal, id, Pending{Text: text, Sender: sender})
+}
+
+func (s *jsonStore) AddPendingTo(_ context.Context, principal, id, text string, to *session.Destination) (Pending, error) {
+	return s.addPending(principal, id, Pending{Text: text, To: to})
+}
+
+// addPending queues p, whose ID, place in line and time it sets.
+func (s *jsonStore) addPending(principal, id string, p Pending) (Pending, error) {
 	c, unlock, err := s.get(principal, id)
 	if err != nil {
 		return Pending{}, err
@@ -967,7 +976,7 @@ func (s *jsonStore) AddPendingFrom(_ context.Context, principal, id, text string
 	defer unlock()
 	next := c.chatState
 	next.NextPending++
-	p := Pending{ID: fmt.Sprintf("p%d", next.NextPending), Text: text, Seq: next.NextPending, At: time.Now().UTC(), Sender: sender}
+	p.ID, p.Seq, p.At = fmt.Sprintf("p%d", next.NextPending), next.NextPending, time.Now().UTC()
 	next.Pending = append(append([]Pending(nil), c.Pending...), p)
 	if err := s.save(&next); err != nil {
 		return Pending{}, err

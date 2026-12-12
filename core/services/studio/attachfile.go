@@ -125,8 +125,14 @@ func (c *Connectors) attachFile(ctx context.Context, x session.Access, b connect
 	if slices.Contains(marked, mark) {
 		return name + " is attached already.", nil
 	}
-	if len(marked) >= maxFilesPerTurn {
-		return "", fmt.Errorf("at most %d files go with one answer, and %d are marked already; tell the person which one is left out", maxFilesPerTurn, len(marked))
+	here := 0
+	for _, other := range marked {
+		if other.chat == mark.chat && other.thread == mark.thread {
+			here++
+		}
+	}
+	if here >= maxFilesPerTurn {
+		return "", fmt.Errorf("at most %d files go with one answer, and %d are marked already; tell the person which one is left out", maxFilesPerTurn, here)
 	}
 	if c.attached == nil {
 		c.attached = map[string][]attachMark{}

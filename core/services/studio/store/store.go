@@ -79,6 +79,9 @@ type Pending struct {
 	// Sender says who wrote the message when a messaging connection delivered
 	// it, so the line the turn records can name them (session.Entry.Sender).
 	Sender *session.Sender
+	// To is where the answer goes to, for a message with no sender that a
+	// turn of a messaging chat caused, such as the report of a sub-agent.
+	To *session.Destination
 }
 
 // TurnStatus is how a turn ended.
@@ -187,6 +190,9 @@ type Store interface {
 	// AddPendingFrom is AddPending for a message with a known sender (nil:
 	// the same as AddPending).
 	AddPendingFrom(ctx context.Context, principal, chatID, text string, sender *session.Sender) (Pending, error)
+	// AddPendingTo is AddPending for a message with a destination and no
+	// sender.
+	AddPendingTo(ctx context.Context, principal, chatID, text string, to *session.Destination) (Pending, error)
 	// Pending returns the messages not yet delivered, in send order.
 	Pending(ctx context.Context, principal, chatID string) ([]Pending, error)
 	// EditPending changes the text of an undelivered message.

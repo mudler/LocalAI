@@ -217,6 +217,7 @@ func (h *Changes) connectorProposed(ctx context.Context, c builtins.Chat, p cont
 	if ok {
 		v := conns.voiceOf(ctx, c.OriginID, p.Source.Sender, chat)
 		if _, err := conns.Post(ctx, Post{Binding: c.OriginID, Chat: chat, Thread: thread, Text: h.proposalChatText(ctx, v, p)}); err == nil {
+			conns.rememberPrompt(ctx, c.OriginID, p.ID, chat, thread)
 			return head + " The host wrote the proposal in this chat, with what will be saved; the person answers there with yes or no, and it expires in 24 hours. " +
 				"Say in one short sentence that you asked; do not repeat the text and do not say it is saved." + autoNote
 		} else {
@@ -227,9 +228,8 @@ func (h *Changes) connectorProposed(ctx context.Context, c builtins.Chat, p cont
 		"Tell the person it is not saved yet. Do not say it is saved." + autoNote
 }
 
-// hereChanges lists the proposals of the binding that were made in the place
-// where m is written, newest first, in every state. Where a chat is written is
-// the platform chat and thread of its last message, as for a trigger.
+// hereChanges lists the proposals of the binding that were asked in the place
+// where m is written, newest first, in every state.
 func (c *Connectors) hereChanges(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage) []contract.ChangeProposal {
 	ch := c.svc.changes
 	if ch == nil {
@@ -244,7 +244,7 @@ func (c *Connectors) hereChanges(ctx context.Context, b connectors.Binding, m co
 		if p.Source.Kind != "connector" || p.Source.ID != b.ID || p.Source.Chat == "" {
 			continue
 		}
-		if chat, thread, ok := c.PlaceOf(ctx, b.ID, p.Source.Chat); !ok || chat != m.Chat || thread != m.Thread {
+		if !c.askedAt(ctx, b.ID, m, p) {
 			continue
 		}
 		out = append(out, p)

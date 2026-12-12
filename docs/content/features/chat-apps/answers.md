@@ -198,8 +198,11 @@ that part.
 An answer goes to the chat and thread of the message that asked for it, and so do its preview, its
 files and what the host writes there during that turn. A chat can be written from two places, for
 example when a reply in another thread goes on in it. A message from another place does not join the
-running turn: it waits and gets a turn of its own. A turn that no message starts, such as a scheduled
-run or a goal, answers where the chat was answered last.
+running turn: it waits and gets a turn of its own, also when the running turn is stopped or fails. If
+LocalAI restarts while it waits, the bot asks its sender to send it again. The report of a sub-agent
+and the runs of a loop go to the place that asked for them. A turn that no message starts, such as a
+goal, answers where the chat was answered last. A question that waits for "yes" or "no" is answered in
+the place where the bot asked it.
 
 #### Start a new chat with `/new`
 

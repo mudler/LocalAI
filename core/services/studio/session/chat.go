@@ -25,6 +25,9 @@ import (
 
 // Message is what the user sends.
 type Message struct {
+	// To is where the answer goes, for a message with no Sender that a turn of
+	// a messaging chat caused.
+	To   *Destination
 	Text string
 	// Note is the text read from the files, which only the model gets, such
 	// as a voice note's transcript or a document's text.

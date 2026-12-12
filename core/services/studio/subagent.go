@@ -495,6 +495,8 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 		return "", ErrSubAgentRepeat
 	}
 
+	// The report of the sub-agent goes to whoever asked for it.
+	askedBy := s.turnTo(a.Principal, a.ChatID)
 	parentKey := key(a.Principal, a.ChatID)
 	childID := newID()
 	title := "Sub-agent: " + truncate(task, 60)
@@ -571,7 +573,7 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 	}
 
 	if !wait {
-		go s.reportBack(a, childID, title, done) // #nosec G118 -- a background sub-agent reports after the request ended
+		go s.reportBack(a, childID, title, askedBy, done) // #nosec G118 -- a background sub-agent reports after the request ended
 		return startedInBackground(childID), nil
 	}
 	st, err := s.waitChild(ctx, a.Principal, childID, done, foregroundLoopWait.get())
@@ -583,7 +585,7 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 			c.background = true
 		}
 		s.mu.Unlock()
-		go s.reportBack(a, childID, title, done) // #nosec G118 -- the sub-agent reports after the request ended
+		go s.reportBack(a, childID, title, askedBy, done) // #nosec G118 -- the sub-agent reports after the request ended
 		return fmt.Sprintf("The sub-agent %s keeps running: it waits for a loop or a wait it armed. It continues in the background and its result will arrive as a message.", childID), nil
 	}
 	if err != nil {
@@ -966,7 +968,7 @@ func pick(ofTurn, latest string) string {
 // reportBack waits for a background sub-agent and tells the parent. A finished
 // one reaches the parent as a message, which starts a turn when the parent is
 // idle. One that was stopped or failed only raises the event.
-func (s *Service) reportBack(a workspace.Actor, childID, title string, done <-chan store.TurnStatus) {
+func (s *Service) reportBack(a workspace.Actor, childID, title string, to *session.Destination, done <-chan store.TurnStatus) {
 	ctx := context.Background()
 	st, err := s.waitChild(ctx, a.Principal, childID, done, 0)
 	if err != nil {
@@ -985,7 +987,7 @@ func (s *Service) reportBack(a workspace.Actor, childID, title string, done <-ch
 		return
 	}
 	msg := subAgentFinished(title, s.finalText(ctx, childID))
-	if _, err := s.send(ctx, a.Principal, a.ChatID, session.Message{Text: msg}); err != nil {
+	if _, err := s.send(ctx, a.Principal, a.ChatID, session.Message{Text: msg, To: to}); err != nil {
 		s.log.Warn("studio: could not tell the parent that a sub-agent finished", "chat", a.ChatID, "error", err)
 	}
 }

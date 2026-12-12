@@ -1312,23 +1312,7 @@ func (c *Connectors) deliver(ctx context.Context, b connectors.Binding, token st
 		here = !ok || (chat == m.Chat && thread == m.Thread)
 	}
 	if err != nil {
-		v := c.voice(ctx, b, m.SenderID, m.Chat)
-		text := v.T("failed")
-		if errors.Is(err, ErrAgentFolderLimit) {
-			c.log.Warn("studio: a connector message exceeds the folder limit", "binding", b.ID)
-			text = v.T("folder_limit")
-		}
-		if errors.Is(err, ErrAgentFolderMissing) {
-			// The folder went away between the check and the turn.
-			c.log.Warn("studio: a connector message was refused: the agent's folder is missing", "binding", b.ID)
-			text = v.T("no_folder")
-		}
-		if errors.Is(err, ErrProjectUnavailable) {
-			// The project went away between the check and the turn.
-			c.log.Warn("studio: a connector message was refused: the agent's project is not available", "binding", b.ID)
-			text = v.T(projectKey(err))
-		}
-		c.say(b, token, m.Chat, m.Thread, text)
+		c.say(b, token, m.Chat, m.Thread, c.failureText(c.voice(ctx, b, m.SenderID, m.Chat), b, err))
 		if was {
 			return
 		}
@@ -1364,6 +1348,24 @@ func (c *Connectors) deliver(ctx context.Context, b connectors.Binding, token st
 		c.smu.Unlock()
 		c.svc.access.clear(chatID)
 	}
+}
+
+// failureText is what a sender reads when a message could not start a turn.
+func (c *Connectors) failureText(v hostmsg.Voice, b connectors.Binding, err error) string {
+	switch {
+	case errors.Is(err, ErrAgentFolderLimit):
+		c.log.Warn("studio: a connector message exceeds the folder limit", "binding", b.ID)
+		return v.T("folder_limit")
+	case errors.Is(err, ErrAgentFolderMissing):
+		// The folder went away between the check and the turn.
+		c.log.Warn("studio: a connector message was refused: the agent's folder is missing", "binding", b.ID)
+		return v.T("no_folder")
+	case errors.Is(err, ErrProjectUnavailable):
+		// The project went away between the check and the turn.
+		c.log.Warn("studio: a connector message was refused: the agent's project is not available", "binding", b.ID)
+		return v.T(projectKey(err))
+	}
+	return v.T("failed")
 }
 
 // clearIdle ends the grant of a chat, unless a turn runs on it.
@@ -1414,7 +1416,7 @@ func (c *Connectors) reply(b connectors.Binding, token string, first contract.Co
 	flush := time.NewTicker(pace.every)
 	defer flush.Stop()
 	var poll <-chan time.Time
-	errText := ""
+	errText, outcome := "", ""
 	m, since, turn := first, time.Now(), 0
 	var l *liveReply
 	if here {
@@ -1482,7 +1484,7 @@ func (c *Connectors) reply(b connectors.Binding, token string, first contract.Co
 			case session.KindError:
 				errText = ev.Text
 			case session.KindTurnEnd:
-				ended, turn = true, ev.Turn
+				ended, turn, outcome = true, ev.Turn, ev.Outcome
 			}
 		case <-poll:
 			if info, err := c.svc.Turn(context.Background(), b.Owner, chatID); err == nil && !info.Running && info.Last != "" {
@@ -1513,11 +1515,11 @@ func (c *Connectors) reply(b connectors.Binding, token string, first contract.Co
 		if l == nil {
 			l = &liveReply{mode: connectors.ReplyOff, v: v}
 		}
-		answer := c.answerOf(b, chatID, turn, errText, v)
+		answer := c.answerOf(b, chatID, turn, store.TurnStatus(outcome), errText, v)
 		ids := c.finish(b, token, m, l, answer)
 		c.remember(b, m, chatID, ids)
 		c.sendFiles(b, token, m, chatID, turn, since, answer)
-		errText = ""
+		errText, outcome = "", ""
 		if settle() {
 			return
 		}
@@ -1539,6 +1541,13 @@ func (c *Connectors) settled(b connectors.Binding, st *senderState, chatID strin
 	// A waiting message starts the next turn at once, and that turn may be
 	// over before this point; its events are then still queued.
 	if (err == nil && info.Running) || len(events) > 0 || st.joining > 0 {
+		c.smu.Unlock()
+		return false
+	}
+	// A turn that stopped or failed starts the messages of other places, which
+	// need this reply too.
+	if err == nil && (info.Last == store.TurnStopped || info.Last == store.TurnFailed) &&
+		c.svc.waitingElsewhere(context.Background(), principal(b.Owner), chatID) {
 		c.smu.Unlock()
 		return false
 	}
@@ -1571,7 +1580,7 @@ func (c *Connectors) remember(b connectors.Binding, m contract.ConnectorMessage,
 }
 
 // answerOf is what the sender reads for the turn that just ended.
-func (c *Connectors) answerOf(b connectors.Binding, chatID string, turn int, errText string, v hostmsg.Voice) string {
+func (c *Connectors) answerOf(b connectors.Binding, chatID string, turn int, outcome store.TurnStatus, errText string, v hostmsg.Voice) string {
 	var info store.TurnInfo
 	// The event comes before the store records the outcome, so look again for
 	// up to five seconds. Close ends the wait at once.
@@ -1579,6 +1588,11 @@ func (c *Connectors) answerOf(b connectors.Binding, chatID string, turn int, err
 	defer tick.Stop()
 wait:
 	for range 250 {
+		// A stopped or failed turn starts the messages of other places at
+		// once: what the chat says now is about theirs.
+		if outcome != "" && !outcome.Finished() {
+			break
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		var err error
 		info, err = c.svc.Turn(ctx, b.Owner, chatID)
@@ -1591,6 +1605,9 @@ wait:
 			break wait
 		case <-tick.C:
 		}
+	}
+	if outcome != "" {
+		info.Last = outcome
 	}
 	switch info.Last {
 	case store.TurnStopped:

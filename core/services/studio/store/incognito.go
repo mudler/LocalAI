@@ -220,6 +220,10 @@ func (s *Incognito) AddPendingFrom(ctx context.Context, principal, chatID, text 
 	return s.pick(chatID).AddPendingFrom(ctx, principal, chatID, text, sender)
 }
 
+func (s *Incognito) AddPendingTo(ctx context.Context, principal, chatID, text string, to *session.Destination) (Pending, error) {
+	return s.pick(chatID).AddPendingTo(ctx, principal, chatID, text, to)
+}
+
 func (s *Incognito) Pending(ctx context.Context, principal, chatID string) ([]Pending, error) {
 	return s.pick(chatID).Pending(ctx, principal, chatID)
 }

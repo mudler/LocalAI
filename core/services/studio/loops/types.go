@@ -8,6 +8,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/mudler/LocalAI/core/services/studio/session"
 )
 
 // Errors of a Store and of the checks of this package.
@@ -139,6 +141,9 @@ type Loop struct {
 	// then holds nothing. Besides the capabilities it may hold GrantPaired.
 	// Treat it as immutable.
 	Grant []string `json:"grant,omitempty"`
+	// To is where the turn that armed the loop in a messaging chat answered,
+	// so its runs answer there. Nil: where the chat was answered last.
+	To *session.Destination `json:"to,omitempty"`
 }
 
 // GrantPaired in Loop.Grant says that the sender who armed the loop was

@@ -816,6 +816,18 @@ func Run(newStore New) {
 		Expect(got[1].Sender).To(BeNil())
 	})
 
+	It("a pending message with no sender keeps its destination until it is taken", func() {
+		s := newStore()
+		chat(s, "c1", "alice")
+		to := &session.Destination{Chat: "G1", Thread: "7", Direct: true, Sender: "U1"}
+		Expect(s.AddPendingTo(ctx(), "alice", "c1", "a report", to)).Error().NotTo(HaveOccurred())
+		got, err := s.TakePending(ctx(), "alice", "c1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(HaveLen(1))
+		Expect(got[0].To).To(Equal(to))
+		Expect(got[0].Sender).To(BeNil())
+	})
+
 	It("edit and cancel work until the message is taken", func() {
 		s := newStore()
 		chat(s, "c1", "alice")

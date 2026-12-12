@@ -288,6 +288,7 @@ func (c *Connectors) holdInChat(ctx context.Context, rec session.ChatRecord, cha
 		_, _ = c.svc.changes.store.Settle(ctx, p.Owner, p.ID, contract.ProposalPending, contract.ProposalDismissed, now, 0)
 		return "", false
 	}
+	c.rememberPrompt(ctx, b.ID, p.ID, chat, thread)
 	c.holdAudit(ctx, proposals.ActionPropose, p, "asked in the chat; "+byAsker(asker))
 	c.noteHold(ctx, p, session.HostNoteHoldWaiting, v.T("hold.note_waiting", "title", holdTitle(h), "code", code))
 	return "Proposal " + h.ID + " stored: " + holdSummary(h) + ". Nothing has been changed. The host wrote the proposal in this chat, with what it will do, " +
@@ -334,10 +335,9 @@ func (c *Connectors) recordHoldEvent(p contract.ChangeProposal, outcome, reason 
 }
 
 // holdPlaceMatches says whether the record was asked in the place where m is
-// written now.
+// written.
 func (c *Connectors) holdPlaceMatches(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, p contract.ChangeProposal) bool {
-	chat, thread, ok := c.PlaceOf(ctx, b.ID, p.Source.Chat)
-	return ok && chat == m.Chat && thread == m.Thread
+	return c.askedAt(ctx, b.ID, m, p)
 }
 
 // mayAnswerHold says whether the sender may confirm or drop a held write: the

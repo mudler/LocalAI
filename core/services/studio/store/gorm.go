@@ -192,6 +192,8 @@ type pendingRow struct {
 	At          time.Time
 	// Sender is the JSON of the sender of a connector message; empty otherwise.
 	Sender string `gorm:"type:text"`
+	// Dest is the JSON of Pending.To; empty when there is none.
+	Dest string `gorm:"type:text"`
 }
 
 func (pendingRow) TableName() string { return "studio_pending" }
@@ -1206,6 +1208,12 @@ func toPending(r pendingRow) Pending {
 			p.Sender = &sd
 		}
 	}
+	if r.Dest != "" {
+		var to session.Destination
+		if json.Unmarshal([]byte(r.Dest), &to) == nil {
+			p.To = &to
+		}
+	}
 	return p
 }
 
@@ -1214,6 +1222,14 @@ func (s *gormStore) AddPending(ctx context.Context, principal, id, text string) 
 }
 
 func (s *gormStore) AddPendingFrom(ctx context.Context, principal, id, text string, sender *session.Sender) (Pending, error) {
+	return s.addPending(ctx, principal, id, text, sender, nil)
+}
+
+func (s *gormStore) AddPendingTo(ctx context.Context, principal, id, text string, to *session.Destination) (Pending, error) {
+	return s.addPending(ctx, principal, id, text, nil, to)
+}
+
+func (s *gormStore) addPending(ctx context.Context, principal, id, text string, sender *session.Sender, to *session.Destination) (Pending, error) {
 	var out Pending
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		seq, err := lock(tx, principal, id, "next_pending")
@@ -1227,6 +1243,13 @@ func (s *gormStore) AddPendingFrom(ctx context.Context, principal, id, text stri
 				return err
 			}
 			row.Sender = string(raw)
+		}
+		if to != nil {
+			raw, err := json.Marshal(to)
+			if err != nil {
+				return err
+			}
+			row.Dest = string(raw)
 		}
 		if err := tx.Create(&row).Error; err != nil {
 			return err
