@@ -53,6 +53,26 @@ func TestTokensPerSecondWindow(t *testing.T) {
 	}
 }
 
+func TestRequestTokensPerSecondIsPerRequest(t *testing.T) {
+	h, c := newHub()
+	// Two requests at once, 100 tokens in 2 s each: the machine makes 100
+	// tokens per second, each request 50.
+	h.Record("n", "m", Sample{At: c.now(), CompletionTokens: 100, GenDuration: 2 * time.Second})
+	h.Record("n", "m", Sample{At: c.now(), CompletionTokens: 100, GenDuration: 2 * time.Second})
+	tel := h.Telemetry("n")
+	near(t, "total", tel.TokensPerSecond, 100)
+	near(t, "per request", tel.RequestTokensPerSecond, 50)
+
+	// A third request of 30 tokens per second brings the mean to 43.33.
+	h.Record("n", "m", Sample{At: c.now(), CompletionTokens: 60, GenDuration: 2 * time.Second})
+	near(t, "mean", h.Telemetry("n").RequestTokensPerSecond, 130.0/3)
+
+	c.add(13 * time.Second)
+	if tel := h.Telemetry("n"); tel != nil && tel.RequestTokensPerSecond != nil {
+		t.Fatalf("expected no rate after the window, got %v", *tel.RequestTokensPerSecond)
+	}
+}
+
 func TestTokensPerSecondClipsToWindow(t *testing.T) {
 	h, c := newHub()
 	// 20 s of generation, 200 tokens, ended 5 s ago: 5 s of it (50 tokens)
