@@ -117,6 +117,7 @@
     "editMessage": "编辑消息",
     "editHelp": "发送编辑后的内容会移除此消息之后的所有内容，并重新执行聊天。",
     "editSend": "发送编辑内容",
+    "editResend": "重新发送",
     "editCancel": "取消",
     "branch": "从这里分支"
   },

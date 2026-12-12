@@ -117,6 +117,7 @@
     "editMessage": "Mesajı düzenle",
     "editHelp": "Düzenlemeyi göndermek, bu mesajdan sonrasını kaldırır ve sohbeti yeniden çalıştırır.",
     "editSend": "Düzenlemeyi gönder",
+    "editResend": "Yeniden gönder",
     "editCancel": "İptal",
     "branch": "Buradan dallandır"
   },
