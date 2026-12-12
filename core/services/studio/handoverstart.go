@@ -85,9 +85,31 @@ func (s *Service) mayHandOver(ctx context.Context, rec session.ChatRecord) bool 
 }
 
 // handsOver reports whether a saved agent that the chat starts becomes a
-// stored job. A job keeps the task, so an incognito chat never makes one.
-func (s *Service) handsOver(ctx context.Context, rec session.ChatRecord) bool {
-	return s.handovers != nil && rec.Origin == session.OriginConnector && !s.chatPrivacy(ctx, rec).Incognito()
+// stored job: always in a messaging chat, and in a web chat when the parent
+// does not wait for it. A job keeps the task, so an incognito chat never makes
+// one.
+func (s *Service) handsOver(ctx context.Context, rec session.ChatRecord, wait bool) bool {
+	if s.handovers == nil || s.chatPrivacy(ctx, rec).Incognito() {
+		return false
+	}
+	switch rec.Origin {
+	case session.OriginConnector:
+		return true
+	case "":
+		return !wait
+	}
+	return false
+}
+
+// webJob reports whether a job belongs to a web chat. It has no connection and
+// no sender, so nothing of it may reach a platform and its worker holds no
+// rights of a connection.
+func webJob(j handover.Job) bool { return j.Route == (handover.Route{}) }
+
+// subAgentTitle is the title of the chat of a sub-agent that a saved agent
+// runs, and of the message that reports its end.
+func subAgentTitle(agent, task string) string {
+	return "Sub-agent " + agent + ": " + truncate(task, 60)
 }
 
 // handOver makes the job of a worker chat that spawn_agent just created, and
@@ -101,50 +123,48 @@ func (s *Service) handOver(ctx context.Context, parent, child session.ChatRecord
 		return "", err
 	}
 	s.bus.Publish(key(parent.Principal, parent.ID), session.Event{Kind: session.KindSubAgentStarted, IDs: []string{child.ID}, Text: child.Title})
+	if webJob(j) {
+		return startedInBackground(child.ID), nil
+	}
 	return fmt.Sprintf("Handed over to %s as #%s. The server runs it and writes the result in this conversation. Do not wait for it and do not check on it; tell the person in one sentence.", ag.Name, j.Code), nil
 }
 
 // start stores the job. It does not run the worker: the stored Input is what
-// the first turn of the worker gets.
+// the first turn of the worker gets. A job of a web chat has no route, sender
+// or grant.
 func (h *Handovers) start(ctx context.Context, parent, child session.ChatRecord, ag agents.Agent, task string) (handover.Job, error) {
-	// The grant is read once: the one that is checked is the one that is kept.
-	g, ok := h.svc.ownerTurn(ctx, parent)
-	if !ok {
-		return handover.Job{}, ErrHandoverNotYours
-	}
-	v, found, err := h.o.Bindings.ChatOf(ctx, parent.OriginID, placeKey(parent.ID))
-	if err != nil {
-		return handover.Job{}, fmt.Errorf("studio: read the place of the chat: %w", err)
-	}
-	chat, thread, ok := decodePlace(v)
-	if !found || !ok {
-		return handover.Job{}, errHandoverNoPlace
-	}
-	grant, err := json.Marshal(g.wire())
-	if err != nil {
-		return handover.Job{}, err
-	}
 	now := h.o.Clock().UTC()
 	j := handover.Job{
 		ID: newID(), Owner: parent.Principal, ParentChat: parent.ID, WorkerChat: child.ID,
 		BotAgentID: parent.AgentID, AgentID: ag.ID, AgentName: ag.Name, Task: task,
-		Route:  handover.Route{Binding: parent.OriginID, Chat: chat, Thread: thread},
-		Sender: handover.Sender{ID: g.Senders[0], Username: h.usernameOf(ctx, parent.ID, g.Senders[0]), Roles: g.Roles, Direct: g.Direct},
-		Grant:  grant,
-		State:  handover.StateRunning, Input: task,
+		State: handover.StateRunning, Input: task,
 		Created: now, Updated: now,
 	}
-	taken := h.svc.takenCodes(ctx, parent.Principal, parent.OriginID)
+	limit := maxBackgroundChildren
+	if parent.Origin == session.OriginConnector {
+		if err := h.fromConnector(ctx, parent, &j); err != nil {
+			return handover.Job{}, err
+		}
+	} else {
+		// The sub-agents that this process or a turn runs take places too.
+		others, err := h.svc.backgroundWithoutJob(ctx, parent.Principal, parent.ID)
+		if err != nil {
+			return handover.Job{}, err
+		}
+		limit -= others
+	}
+	taken := h.svc.takenCodes(ctx, parent.Principal, j.Route.Binding)
 	// An open question of another job has its code too.
-	maps.Copy(taken, h.codes(ctx, parent.Principal, parent.OriginID))
+	maps.Copy(taken, h.codes(ctx, parent.Principal, j.Route.Binding))
 	for range handoverCodeTries {
+		var err error
 		if j.Code, err = newHandoverCode(); err != nil {
 			return handover.Job{}, err
 		}
 		if taken[j.Code] {
 			continue
 		}
-		switch err := h.o.Store.Add(ctx, j, maxBackgroundChildren); {
+		switch err := h.o.Store.Add(ctx, j, limit); {
 		case errors.Is(err, handover.ErrCodeTaken):
 			continue
 		case errors.Is(err, handover.ErrLimit):
@@ -156,6 +176,33 @@ func (h *Handovers) start(ctx context.Context, parent, child session.ChatRecord,
 		return j, nil
 	}
 	return handover.Job{}, errors.New("studio: no free code for a handover job")
+}
+
+// fromConnector gives a job of a messaging chat its route, the sender who
+// started it and what the starting turn held. It refuses any turn that is not
+// the owner's own.
+func (h *Handovers) fromConnector(ctx context.Context, parent session.ChatRecord, j *handover.Job) error {
+	// The grant is read once: the one that is checked is the one that is kept.
+	g, ok := h.svc.ownerTurn(ctx, parent)
+	if !ok {
+		return ErrHandoverNotYours
+	}
+	v, found, err := h.o.Bindings.ChatOf(ctx, parent.OriginID, placeKey(parent.ID))
+	if err != nil {
+		return fmt.Errorf("studio: read the place of the chat: %w", err)
+	}
+	chat, thread, ok := decodePlace(v)
+	if !found || !ok {
+		return errHandoverNoPlace
+	}
+	grant, err := json.Marshal(g.wire())
+	if err != nil {
+		return err
+	}
+	j.Route = handover.Route{Binding: parent.OriginID, Chat: chat, Thread: thread}
+	j.Sender = handover.Sender{ID: g.Senders[0], Username: h.usernameOf(ctx, parent.ID, g.Senders[0]), Roles: g.Roles, Direct: g.Direct}
+	j.Grant = grant
+	return nil
 }
 
 // usernameOf is the username of the sender, as the host kept it with their

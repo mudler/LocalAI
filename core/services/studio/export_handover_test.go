@@ -24,7 +24,7 @@ func (s *Service) JoinSenderForTest(chat string, b connectors.Binding, senderID 
 // HandsOverForTest says whether a saved agent started by the chat becomes a
 // stored job.
 func (s *Service) HandsOverForTest(ctx context.Context, rec session.ChatRecord) bool {
-	return s.handsOver(ctx, rec)
+	return s.handsOver(ctx, rec, true)
 }
 
 // BuiltinRefusalForTest is why the built-in tool is not in a sub-agent chat,

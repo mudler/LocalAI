@@ -1627,8 +1627,21 @@ func (s *Service) SendNow(ctx context.Context, user, conv string) error {
 }
 
 // Stop ends the running turn. Waiting messages stay. The turn may run on another
-// frontend, which then hears the request over the bus.
+// frontend, which then hears the request over the bus. It is what the person
+// does, so the background jobs of a web chat stop with it; a turn that fails
+// leaves them.
 func (s *Service) Stop(ctx context.Context, user, conv string) error {
+	if err := s.stop(ctx, user, conv); err != nil {
+		return err
+	}
+	if s.handovers != nil {
+		s.handovers.stopWeb(ctx, principal(user), conv)
+	}
+	return nil
+}
+
+// stop is Stop without the end of the jobs of the chat.
+func (s *Service) stop(ctx context.Context, user, conv string) error {
 	p := principal(user)
 	rec, err := s.getChatEffective(ctx, p, conv)
 	if err != nil {
@@ -2287,7 +2300,8 @@ func (s *Service) Delete(ctx context.Context, user, conv string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.Stop(ctx, p, conv); err != nil {
+	// Not Stop: the jobs end below, as ended by the delete.
+	if err := s.stop(ctx, p, conv); err != nil {
 		return err
 	}
 	s.stopChildren(p, conv)

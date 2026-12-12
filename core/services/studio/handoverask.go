@@ -50,7 +50,9 @@ const handoverAskSent = "The question was sent. End your turn now; the answer ar
 // person. Any other chat, a plain one or the parent bot, is left as it is.
 func (s *Service) handoverAskTools(ctx context.Context, rec session.ChatRecord, tools []session.Tool) []session.Tool {
 	h := s.handovers
-	if h == nil || rec.AgentID == "" || rec.Origin != session.OriginConnector || hasTool(tools, handoverAskName) {
+	// The worker of a job is a sub-agent, of a messaging chat or of a web chat.
+	if h == nil || rec.Kind != session.KindSubAgent || rec.AgentID == "" ||
+		rec.Origin != session.OriginConnector && rec.Origin != "" || hasTool(tools, handoverAskName) {
 		return tools
 	}
 	j, err := h.o.Store.ByWorker(ctx, rec.Principal, rec.ID)
@@ -149,6 +151,7 @@ func (h *Handovers) addRequest(ctx context.Context, id, limit string, build func
 		case used:
 			continue
 		}
+		h.changed(cur)
 		h.Notify()
 		return nil
 	}
@@ -159,7 +162,7 @@ func (h *Handovers) addRequest(ctx context.Context, id, limit string, build func
 // writes the job: the leader reads it at the end of the worker's turn, or at
 // its next pass when the worker waits, so any process may call it.
 func (h *Handovers) answer(ctx context.Context, jobID, requestCode, text, by string) error {
-	_, err := h.o.Store.Update(ctx, jobID, func(w *handover.Job) error {
+	j, err := h.o.Store.Update(ctx, jobID, func(w *handover.Job) error {
 		if w.State.Final() {
 			return ErrRequestClosed
 		}
@@ -179,6 +182,7 @@ func (h *Handovers) answer(ctx context.Context, jobID, requestCode, text, by str
 	if err != nil {
 		return err
 	}
+	h.changed(j)
 	h.Notify()
 	return nil
 }
@@ -297,6 +301,7 @@ func (h *Handovers) settle(ctx context.Context, j handover.Job) (bool, error) {
 		return false, nil
 	}
 	if err == nil && moved {
+		h.changed(j)
 		h.Notify()
 	}
 	return moved, err

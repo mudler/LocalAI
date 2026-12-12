@@ -44,6 +44,11 @@ const (
 	// KindSubAgentStarted says that a sub-agent run began. Event.IDs holds its
 	// conversation id and Text its title.
 	KindSubAgentStarted EventKind = "sub_agent_started"
+	// KindHandover says that the handover job of a sub-agent changed: it asked
+	// a person for something, it was answered or it goes on. Event.IDs holds
+	// the conversation id of the sub-agent and Text the name of its agent. Its
+	// start and end are KindSubAgentStarted and KindSubAgentDone.
+	KindHandover EventKind = "handover"
 	// KindTriggerProposed says that the chat proposed a trigger, which waits
 	// for the person to confirm, edit or dismiss it. Event.IDs holds the
 	// proposal id and Text the trigger's name.

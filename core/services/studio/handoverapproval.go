@@ -172,7 +172,8 @@ func (h *Handovers) recordHold(ctx context.Context, id string, p addontools.Held
 		return errHandoverOver
 	}
 	kind, notice := requestWeb, noticeWeb
-	if h.asksInChat(ctx, cur, p) {
+	// The owner answers any held write of a web job in the web UI.
+	if webJob(cur) || h.asksInChat(ctx, cur, p) {
 		kind, notice = requestApproval, noticeApproval
 	}
 	text := packHold(p)
@@ -359,6 +360,7 @@ func (h *Handovers) closeHolds(ctx context.Context, j handover.Job) (handover.Jo
 		return cur, nil
 	}
 	if err == nil {
+		h.changed(next)
 		h.Notify()
 	}
 	return next, err
@@ -633,6 +635,7 @@ func (h *Handovers) decideApproval(ctx context.Context, jobID, requestCode strin
 	if err != nil && !errors.Is(err, errHandoverMoved) {
 		h.log.Warn("studio: could not record the decision of a held write", "job", j.ID, "error", err)
 	}
+	h.changed(j)
 	h.Notify()
 	return d.reply, nil
 }
@@ -740,12 +743,18 @@ func (h *Handovers) runDecision(ctx context.Context, j handover.Job, r handover.
 func (s *Service) workerHold(ctx context.Context, rec session.ChatRecord, p addontools.HeldProposal) (text string, taken bool, err error) {
 	h := s.handovers
 	// A worker chat is a sub-agent; the bot's own chat is never taken.
-	if h == nil || rec.Kind != session.KindSubAgent || rec.AgentID == "" || rec.Origin != session.OriginConnector {
+	if h == nil || rec.Kind != session.KindSubAgent || rec.AgentID == "" ||
+		rec.Origin != session.OriginConnector && rec.Origin != "" {
 		return "", false, nil
 	}
 	j, err := h.o.Store.ByWorker(ctx, rec.Principal, rec.ID)
 	switch {
 	case errors.Is(err, handover.ErrNotFound):
+		return "", false, nil
+	case err != nil && rec.Origin == "":
+		// Not known to be a job: the write waits in the web UI, as for any
+		// sub-agent of a web chat.
+		h.log.Warn("studio: could not read the handover job of a held write", "chat", rec.ID, "error", err)
 		return "", false, nil
 	case err != nil:
 		h.log.Warn("studio: could not read the handover job of a held write", "chat", rec.ID, "error", err)

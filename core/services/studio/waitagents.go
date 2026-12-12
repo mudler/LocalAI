@@ -136,12 +136,25 @@ func (s *Service) waitAgents(ctx context.Context, a workspace.Actor, raw json.Ra
 		if err != nil {
 			return "", err
 		}
+		// A web job is waited for like any sub-agent, so its state is read
+		// again at each look.
+		if jobs, err = s.jobsOf(ctx, a.Principal, a.ChatID); err != nil {
+			return "", err
+		}
 		running, failed, handed := 0, 0, 0
 		for _, r := range cur {
 			if !slices.Contains(ids, r.Chat.ID) {
 				continue
 			}
-			if j, job := jobs[r.Chat.ID]; job {
+			if j, job := jobs[r.Chat.ID]; job && webJob(j) {
+				switch {
+				case !j.State.Final():
+					running++
+				case j.State != handover.StateDone:
+					failed++
+				}
+				continue
+			} else if job {
 				if !j.State.Final() {
 					handed++
 				}
@@ -182,8 +195,10 @@ func agentLines(list []SubAgent, ids []string, jobs map[string]handover.Job) str
 			continue
 		}
 		state := agentState(r)
-		if j, ok := jobs[r.Chat.ID]; ok {
+		if j, ok := jobs[r.Chat.ID]; ok && !webJob(j) {
 			state = fmt.Sprintf("handed over as #%s, %s", j.Code, j.State)
+		} else if ok {
+			state = handoverStateWords(j.State)
 		}
 		fmt.Fprintf(&b, "- %s %q: %s\n", r.Chat.ID, truncate(r.Chat.Title, 60), state)
 	}

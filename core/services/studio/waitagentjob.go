@@ -78,7 +78,7 @@ func (h *Loops) armAgent(ctx context.Context, a workspace.Actor, w *loops.Watch,
 	if !ok {
 		return false, nil
 	}
-	if h.svc.handedOver(ctx, rec) {
+	if h.svc.handedOver(ctx, rec) && !h.svc.webWorker(ctx, rec) {
 		// A job with no turn would read as finished, and its wake-up would not
 		// reach the conversation.
 		return true, fmt.Errorf("sub-agent %s is handed-over work: the server runs it and writes the result in this conversation. Do not wait for it", w.Job)
@@ -138,6 +138,19 @@ func (h *Loops) observeAgent(ctx context.Context, user, parent string, rec sessi
 	}
 	r := SubAgent{Chat: rec, Turn: info, Loop: holder}
 	o := agentObs{Seq: seq, Last: last, Title: rec.Title, State: agentState(r)}
+	// The worker of a web job is finished when its job is: between two turns it
+	// may wait for a person, and a job can end before its first turn.
+	j, job, err := s.jobOfWorker(ctx, rec)
+	if err != nil {
+		return agentObs{}, err
+	}
+	switch {
+	case job && webJob(j) && !j.State.Final():
+		return o, nil
+	case job && webJob(j) && info.Last == "" && !info.Running:
+		o.Finished, o.State = true, string(j.State)
+		return o, nil
+	}
 	if !info.Running && info.Last != "" {
 		o.Finished = true
 		o.Answer = watch.Cap(s.finalText(ctx, rec.ID), jobTailBytes)

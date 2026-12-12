@@ -131,7 +131,7 @@ func (h *Handovers) Close() { h.once.Do(func() { close(h.done) }) }
 // over. The server drives it, so what ends its parent's turn does not end it.
 // When the store cannot say, a chat that can be a job's worker counts as one:
 // stopping its turn would leave a job that says it runs. A job's worker runs as
-// a saved agent under a chat of a messaging app.
+// a saved agent, and never under an incognito chat.
 func (s *Service) handedOver(ctx context.Context, rec session.ChatRecord) bool {
 	if s.handovers == nil {
 		return false
@@ -142,9 +142,27 @@ func (s *Service) handedOver(ctx context.Context, rec session.ChatRecord) bool {
 		return false
 	case err != nil:
 		s.handovers.log.Warn("studio: could not read the handover job of a chat", "chat", rec.ID, "error", err)
-		return rec.AgentID != "" && s.viaConnector(ctx, rec)
+		return rec.AgentID != "" && !s.chatPrivacy(ctx, rec).Incognito()
 	}
 	return !j.State.Final()
+}
+
+// jobOfWorker returns the job of a sub-agent chat, if it has one.
+func (s *Service) jobOfWorker(ctx context.Context, rec session.ChatRecord) (handover.Job, bool, error) {
+	if s.handovers == nil {
+		return handover.Job{}, false, nil
+	}
+	j, err := s.handovers.o.Store.ByWorker(ctx, rec.Principal, rec.ID)
+	if errors.Is(err, handover.ErrNotFound) {
+		return handover.Job{}, false, nil
+	}
+	return j, err == nil, err
+}
+
+// webWorker reports whether the chat works on a job of a web chat.
+func (s *Service) webWorker(ctx context.Context, rec session.ChatRecord) bool {
+	j, job, err := s.jobOfWorker(ctx, rec)
+	return err == nil && job && webJob(j)
 }
 
 // jobsOf returns the jobs that the chat started, by worker chat.
@@ -196,11 +214,39 @@ func (h *Handovers) stopParent(ctx context.Context, p, conv string) {
 		h.log.Warn("studio: could not list the handover jobs to stop", "chat", conv, "error", err)
 		return
 	}
+	h.stopWorkers(ctx, p, jobs, handoverStoppedParentDelete)
+}
+
+// stopWeb stops the jobs of a web chat that the person stopped. The jobs of a
+// messaging chat go on: only their own Stop or the delete of the chat ends
+// them.
+func (h *Handovers) stopWeb(ctx context.Context, p, conv string) {
+	jobs, err := h.svc.webJobs(ctx, p, conv)
+	if err != nil {
+		h.log.Warn("studio: could not list the handover jobs to stop", "chat", conv, "error", err)
+		return
+	}
+	h.stopWorkers(ctx, p, jobs, handoverStoppedByUser)
+}
+
+func (h *Handovers) stopWorkers(ctx context.Context, p string, jobs map[string]handover.Job, reason string) {
 	for worker := range jobs {
-		if err := h.StopWorker(ctx, p, worker, handoverStoppedParentDelete); err != nil {
+		if err := h.StopWorker(ctx, p, worker, reason); err != nil {
 			h.log.Warn("studio: could not stop a handover job", "chat", worker, "error", err)
 		}
 	}
+}
+
+// webJobs is openJobs without the jobs of a messaging chat.
+func (s *Service) webJobs(ctx context.Context, p, conv string) (map[string]handover.Job, error) {
+	out, err := s.openJobs(ctx, p, conv)
+	maps.DeleteFunc(out, func(_ string, j handover.Job) bool { return !webJob(j) })
+	return out, err
+}
+
+// changed tells the watchers of the parent chat that a job changed.
+func (h *Handovers) changed(j handover.Job) {
+	h.svc.bus.Publish(key(j.Owner, j.ParentChat), session.Event{Kind: session.KindHandover, IDs: []string{j.WorkerChat}, Text: j.AgentName})
 }
 
 // codes are the codes of the unfinished jobs of a binding and of the requests

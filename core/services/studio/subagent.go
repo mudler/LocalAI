@@ -500,15 +500,15 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 	title := "Sub-agent: " + truncate(task, 60)
 	model := parent.Model
 	if agent.ID != "" {
-		title = "Sub-agent " + agent.Name + ": " + truncate(task, 60)
+		title = subAgentTitle(agent.Name, task)
 		if agent.Model != "" {
 			model = agent.Model
 		}
 	}
 	// A saved agent started from a messaging chat is a stored job, whatever
-	// wait says: nothing in this process waits for it, and its limit is the
-	// job store's.
-	asJob := agent.ID != "" && s.handsOver(ctx, parent)
+	// wait says, and so is one that a web chat does not wait for: nothing in
+	// this process waits for it, and its limit is the job store's.
+	asJob := agent.ID != "" && s.handsOver(ctx, parent, wait)
 	if !asJob {
 		if err := s.registerChild(ctx, a.Principal, a.ChatID, &child{id: childID, title: title, background: !wait}); err != nil {
 			return "", err
@@ -572,7 +572,7 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 
 	if !wait {
 		go s.reportBack(a, childID, title, done) // #nosec G118 -- a background sub-agent reports after the request ended
-		return fmt.Sprintf("Started sub-agent %s in the background. Its result will arrive as a message. To be woken if it goes quiet, use wait_for with job %q and until \"stall\".", childID, childID), nil
+		return startedInBackground(childID), nil
 	}
 	st, err := s.waitChild(ctx, a.Principal, childID, done, foregroundLoopWait.get())
 	if errors.Is(err, errChildHeld) {
@@ -593,6 +593,11 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 	}
 	s.forgetChild(parentKey, childID)
 	return s.childResult(ctx, a, childID, st)
+}
+
+// startedInBackground is the answer to a spawn_agent call that does not wait.
+func startedInBackground(id string) string {
+	return fmt.Sprintf("Started sub-agent %s in the background. Its result will arrive as a message. To be woken if it goes quiet, use wait_for with job %q and until \"stall\".", id, id)
 }
 
 // agentFitsChat checks that a saved agent may run as a sub-agent of the
@@ -709,6 +714,14 @@ func (s *Service) registerChild(ctx context.Context, p, conv string, c *child) e
 		for _, k := range kids {
 			running[k.ID] = true
 		}
+		// A job of a web chat takes a place also while its worker waits.
+		jobs, err := s.webJobs(ctx, p, conv)
+		if err != nil {
+			return err
+		}
+		for id := range jobs {
+			running[id] = true
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -728,6 +741,35 @@ func (s *Service) registerChild(ctx context.Context, p, conv string, c *child) e
 	}
 	s.children[parentKey][c.id] = c
 	return nil
+}
+
+// backgroundWithoutJob counts the background sub-agents of a web chat that
+// are not jobs: those whose turn runs and those that this process started. The
+// job store counts the jobs.
+func (s *Service) backgroundWithoutJob(ctx context.Context, p, conv string) (int, error) {
+	kids, err := s.runningChildren(ctx, p, conv)
+	if err != nil {
+		return 0, err
+	}
+	jobs, err := s.jobsOf(ctx, p, conv)
+	if err != nil {
+		return 0, err
+	}
+	ids := map[string]bool{}
+	for _, k := range kids {
+		ids[k.ID] = true
+	}
+	s.mu.Lock()
+	for id, c := range s.children[key(p, conv)] {
+		if c.background {
+			ids[id] = true
+		}
+	}
+	s.mu.Unlock()
+	for id := range jobs {
+		delete(ids, id)
+	}
+	return len(ids), nil
 }
 
 // runningChildren returns the sub-agent chats of a conversation whose turn
@@ -942,10 +984,16 @@ func (s *Service) reportBack(a workspace.Actor, childID, title string, done <-ch
 		// again for the same end.
 		return
 	}
-	msg := fmt.Sprintf("[Sub-agent finished: %s]\n%s", title, s.finalText(ctx, childID))
+	msg := subAgentFinished(title, s.finalText(ctx, childID))
 	if _, err := s.send(ctx, a.Principal, a.ChatID, session.Message{Text: msg}); err != nil {
 		s.log.Warn("studio: could not tell the parent that a sub-agent finished", "chat", a.ChatID, "error", err)
 	}
+}
+
+// subAgentFinished is the message that brings the result of a sub-agent to its
+// parent.
+func subAgentFinished(title, result string) string {
+	return fmt.Sprintf("[Sub-agent finished: %s]\n%s", title, result)
 }
 
 // stopChildren stops every running sub-agent of a conversation, wherever its

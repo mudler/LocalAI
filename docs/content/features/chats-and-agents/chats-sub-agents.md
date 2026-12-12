@@ -31,7 +31,9 @@ later as a message in the conversation and as a `sub_agent_done` event.
   different frontends of a cluster.
 - Stopping a chat, or a turn that fails, stops its running sub-agents, also
   when they run on another frontend and when the parent has no turn left. A
-  [handover](#handover-from-a-messaging-app) is the exception.
+  [handover](#handover-from-a-messaging-app) is the exception. A [background
+  saved agent of a web chat](#background-saved-agents-of-a-web-chat) stops when
+  you stop its chat, but not when a turn of the chat fails.
 - A `sub_agent_started` event (with the run's id and title) and a
   `sub_agent_done` event mark the run in the parent's event stream.
 - A sub-agent of a chat whose agent works in [one
@@ -123,6 +125,45 @@ curl -s -X PUT localhost:8080/api/chats/$ID/builtins -H 'Content-Type: applicati
 to keep them. An opt-in group in `off` is ignored. The group in `GET
 /api/chats/{id}/tools` has `opt_in: true`, and `usable` and `reason` say whether
 it can serve the chat now.
+
+### Background saved agents of a web chat
+
+In a web chat, `spawn_agent` with `agent` and `wait` set to false keeps the
+sub-agent as a stored job, which the server runs and which survives a restart.
+With `wait` true nothing changes. The call answers as before, and you can use
+`wait_for`, `wait_agents` and the stop call of the run as before. An incognito
+chat never makes a job: its sub-agent runs in the memory of the server.
+
+- **Rights.** The worker has the rights and tools of any background saved agent
+  of the chat, plus `ask_person`. It has no rights of a messaging connection, and
+  nothing of the job is posted to one. A worker cannot hand work over.
+- **Limit.** The jobs count in the four background sub-agents of the chat, also
+  while they wait for you. The same task is refused while its job has not
+  started.
+- **Result.** When the worker is done, the chat gets the message
+  "[Sub-agent finished: <title>]" with the worker's last answer, and the
+  `sub_agent_done` event. When a `wait_for` of the chat watches the worker, the
+  wait wakes the chat with the result and no second message follows. A job that
+  fails, is stopped or expires raises only the event.
+- **Delivery.** The server claims the message, sends it and then marks it. A
+  server that stops between the send and the mark looks for the message in the
+  chat before it sends it again, so the result arrives once. It can arrive twice
+  only if the message was removed from the chat or from the waiting messages in
+  the meantime.
+- **Questions and changes.** A question of `ask_person`, and a change that a
+  write tool of an add-on holds, add an item to your Inbox that links to the
+  chat. Confirm or cancel a change in the web UI, on the Add-ons page; the worker
+  then gets the outcome and goes on. The web UI cannot answer a question yet:
+  stop the job and give the worker what it needs in a new task. A question that
+  nobody answers in 24 hours ends the job as expired.
+- **Restarts.** As for a handover, the worker goes on after a restart, at most
+  three times.
+- **Stopping.** Stopping the chat or deleting it stops its jobs. The job also
+  stops when the saved agent or the agent of the chat is deleted, or when the
+  chat of the worker is deleted.
+- A `handover` event (with the id of the sub-agent and the name of the agent)
+  marks each other change of a job: it asked something, it was answered or it
+  goes on. A handover from a messaging app raises it too.
 
 ### Handover from a messaging app
 

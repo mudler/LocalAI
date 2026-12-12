@@ -105,6 +105,9 @@ type Notice struct {
 	Request string    `json:"request,omitempty"`
 	Claimed time.Time `json:"claimed"`
 	Sent    time.Time `json:"sent"`
+	// After is the last transcript row of the parent chat when the notice was
+	// first claimed: a pass that sends it again looks for it from there.
+	After int64 `json:"after,omitempty"`
 }
 
 // Posted is a platform message of the job; Request is the code it asked about,

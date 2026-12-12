@@ -66,6 +66,9 @@ func handoverAsks(kind string) bool {
 // the claim does not tell it from a message that never went out, and a double
 // notice is the cheaper error.
 func (h *Handovers) deliver(ctx context.Context, j handover.Job) error {
+	if webJob(j) {
+		return h.deliverWeb(ctx, j)
+	}
 	c := h.svc.connectors
 	if c == nil {
 		return nil
@@ -83,18 +86,8 @@ func (h *Handovers) deliver(ctx context.Context, j handover.Job) error {
 			return nil
 		}
 		claim := h.o.Clock().UTC()
-		cur, err = h.o.Store.Update(ctx, cur.ID, func(w *handover.Job) error {
-			i := noticeIndex(w, n.ID)
-			if i < 0 || !w.Notices[i].Sent.IsZero() || !w.Notices[i].Claimed.Equal(n.Claimed) {
-				return errHandoverMoved
-			}
-			w.Notices[i].Claimed = claim
-			return nil
-		})
-		if errors.Is(err, errHandoverMoved) {
-			return nil
-		}
-		if err != nil {
+		cur, ok, err = h.claim(ctx, cur.ID, n, claim, 0)
+		if err != nil || !ok {
 			return err
 		}
 		n = cur.Notices[noticeIndex(&cur, n.ID)]
@@ -172,6 +165,27 @@ func noticeIndex(j *handover.Job, id string) int {
 		}
 	}
 	return -1
+}
+
+// claim takes a notice for this pass, so that no other pass, here or on
+// another frontend, sends it. after is kept on the first claim only (see
+// deliverWeb). ok is false when the notice moved on.
+func (h *Handovers) claim(ctx context.Context, id string, n handover.Notice, at time.Time, after int64) (handover.Job, bool, error) {
+	j, err := h.o.Store.Update(ctx, id, func(w *handover.Job) error {
+		i := noticeIndex(w, n.ID)
+		if i < 0 || !w.Notices[i].Sent.IsZero() || !w.Notices[i].Claimed.Equal(n.Claimed) {
+			return errHandoverMoved
+		}
+		w.Notices[i].Claimed = at
+		if w.Notices[i].After == 0 {
+			w.Notices[i].After = after
+		}
+		return nil
+	})
+	if errors.Is(err, errHandoverMoved) {
+		return handover.Job{}, false, nil
+	}
+	return j, err == nil, err
 }
 
 // release gives a claim back, when it is still the one of this pass.

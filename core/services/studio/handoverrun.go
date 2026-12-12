@@ -200,13 +200,26 @@ func (h *Handovers) change(ctx context.Context, j handover.Job, edit func(*hando
 	if errors.Is(err, errHandoverMoved) {
 		return nil
 	}
+	if err == nil {
+		h.changed(j)
+	}
 	return err
 }
 
 // finish ends a job and notes what the conversation is owed. A job that is over
 // keeps how it ended.
 func (h *Handovers) finish(ctx context.Context, id string, state handover.State, reason, result string) error {
-	sends := state == handover.StateDone && h.sendsFiles(ctx, id)
+	before, err := h.o.Store.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	web := webJob(before)
+	sends := state == handover.StateDone && !web && h.sendsFiles(ctx, before)
+	// A web chat hears of a result that nothing else brings it: a wait on the
+	// worker wakes it with the result, and one that failed or was stopped only
+	// raises the event. The wait is looked for before the job is over, while it
+	// cannot have fired yet.
+	reports := !web || state == handover.StateDone && !h.svc.agentWaitArmed(ctx, before.Owner, before.ParentChat, before.WorkerChat)
 	j, err := h.o.Store.Update(ctx, id, func(cur *handover.Job) error {
 		if cur.State.Final() {
 			return errHandoverMoved
@@ -224,7 +237,9 @@ func (h *Handovers) finish(ctx context.Context, id string, state handover.State,
 				cur.Notices[i].Sent = now
 			}
 		}
-		cur.Notices = append(cur.Notices, handover.Notice{ID: newID(), Kind: string(state)})
+		if reports {
+			cur.Notices = append(cur.Notices, handover.Notice{ID: newID(), Kind: string(state)})
+		}
 		// The files go after the result, and only a job that did its work
 		// has any to give.
 		if sends && len(cur.Files) > 0 {
@@ -241,18 +256,23 @@ func (h *Handovers) finish(ctx context.Context, id string, state handover.State,
 	h.withdrawHolds(ctx, j)
 	h.svc.access.clear(j.WorkerChat)
 	h.started(j.ID)
-	h.svc.bus.Publish(key(j.Owner, j.ParentChat), session.Event{Kind: session.KindSubAgentDone, IDs: []string{j.WorkerChat}, Text: j.AgentName})
+	name := j.AgentName
+	if web {
+		name = subAgentTitle(j.AgentName, j.Task)
+		// A wait on the worker reads the job, so it is due now and not at the
+		// end of the worker's turn.
+		if h.svc.loops != nil {
+			h.svc.loops.JobEnded(ctx, j.Owner, j.ParentChat, j.WorkerChat)
+		}
+	}
+	h.svc.bus.Publish(key(j.Owner, j.ParentChat), session.Event{Kind: session.KindSubAgentDone, IDs: []string{j.WorkerChat}, Text: name})
 	h.Notify()
 	return nil
 }
 
 // sendsFiles reports whether the binding of a job sends files to its
 // conversation. A binding that cannot be read sends none.
-func (h *Handovers) sendsFiles(ctx context.Context, id string) bool {
-	j, err := h.o.Store.Get(ctx, id)
-	if err != nil {
-		return false
-	}
+func (h *Handovers) sendsFiles(ctx context.Context, j handover.Job) bool {
 	b, err := h.o.Bindings.GetBinding(ctx, j.Route.Binding)
 	return err == nil && b.SendsFiles()
 }
@@ -260,8 +280,11 @@ func (h *Handovers) sendsFiles(ctx context.Context, id string) bool {
 // stopReason says why a job may not go on, or "". A store that cannot answer is
 // an error, not a reason: an outage stops no job.
 func (h *Handovers) stopReason(ctx context.Context, j handover.Job) (string, error) {
-	if _, why, err := h.bindingOf(ctx, j); err != nil || why != "" {
-		return why, err
+	// A web job has no connection to lose.
+	if !webJob(j) {
+		if _, why, err := h.bindingOf(ctx, j); err != nil || why != "" {
+			return why, err
+		}
 	}
 	if h.svc.d.Agents != nil {
 		for _, id := range []string{j.BotAgentID, j.AgentID} {
@@ -312,11 +335,11 @@ func (h *Handovers) bindingOf(ctx context.Context, j handover.Job) (connectors.B
 // workerGrant is what the worker of a job may do now: what the sender who
 // started it holds on the connection today, and no more than the starting turn
 // held. It reads nothing of the parent chat, whose grant is that of whoever
-// wrote last. It is false on a process without connectors and whenever the
-// rights cannot be told.
+// wrote last. It is false on a process without connectors, for a web job and
+// whenever the rights cannot be told.
 func (h *Handovers) workerGrant(ctx context.Context, j handover.Job) (turnGrant, bool) {
 	c := h.svc.connectors
-	if c == nil {
+	if c == nil || webJob(j) {
 		return turnGrant{}, false
 	}
 	b, why, err := h.bindingOf(ctx, j)

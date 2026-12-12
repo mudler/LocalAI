@@ -726,8 +726,8 @@ var _ = Describe("handover jobs", func() {
 		Consistently(func() []string { return r.h.Sent(parent) }, 500*time.Millisecond).Should(HaveLen(1))
 	})
 
-	It("makes no job from a web chat", func() {
-		steps["go"] = []studiotest.ToolStep{spawnStep(`{"agent":"Researcher","task":"t","wait":false}`), {Say: "handed"}}
+	It("makes no job from a web chat that waits for the sub-agent", func() {
+		steps["go"] = []studiotest.ToolStep{spawnStep(`{"agent":"Researcher","task":"t","wait":true}`), {Say: "handed"}}
 		r := rig()
 		rec, err := r.svc.Create(ctx, alice, studio.CreateInput{Model: "m", AgentID: r.agent.ID})
 		Expect(err).NotTo(HaveOccurred())
