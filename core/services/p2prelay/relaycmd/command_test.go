@@ -3,10 +3,14 @@ package relaycmd_test
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,10 +20,32 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/libp2p/go-libp2p/core/crypto"
+	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/mudler/LocalAI/core/services/p2prelay"
 	"github.com/mudler/LocalAI/core/services/p2prelay/relaycmd"
 	"github.com/mudler/LocalAI/pkg/logsetup"
 )
+
+// fixtureAdmin returns a valid peer ID to name as the operator.
+func fixtureAdmin() string {
+	GinkgoHelper()
+	priv, _, err := crypto.GenerateEd25519Key(rand.Reader)
+	Expect(err).ToNot(HaveOccurred())
+	id, err := peer.IDFromPrivateKey(priv)
+	Expect(err).ToNot(HaveOccurred())
+	return id.String()
+}
+
+// fixtureKeys writes a key file with one fixture issuer key.
+func fixtureKeys(dir string) string {
+	GinkgoHelper()
+	pub, _, err := ed25519.GenerateKey(rand.Reader)
+	Expect(err).ToNot(HaveOccurred())
+	path := filepath.Join(dir, "issuer.keys")
+	Expect(os.WriteFile(path, []byte("# fixture\nk1 "+base64.StdEncoding.EncodeToString(pub)+"\n"), 0o600)).To(Succeed())
+	return path
+}
 
 func TestRelayCmd(t *testing.T) {
 	RegisterFailHandler(Fail)
@@ -125,6 +151,144 @@ var _ = Describe("relay command", func() {
 		Expect(banner.PeerID).ToNot(BeEmpty())
 		Expect(errOut).To(ContainSubstring("relay: started"))
 		Expect(errOut).ToNot(ContainSubstring("caller"))
+	})
+})
+
+var _ = Describe("token mode flags", func() {
+	It("reads the three flags into the relay configuration", func() {
+		dir := GinkgoT().TempDir()
+		deny := filepath.Join(dir, "deny.txt")
+		Expect(os.WriteFile(deny, []byte("# revoked\nacme\n\nbeta\n"), 0o600)).To(Succeed())
+		cfg, err := parse("--admin", fixtureAdmin(), "--issuer-keys", fixtureKeys(dir),
+			"--deny-tenants", deny, "--token-skew", "5m").Config()
+		Expect(err).ToNot(HaveOccurred())
+		Expect(cfg.IssuerKeys).To(HaveKey("k1"))
+		Expect(cfg.Skew).To(Equal(5 * time.Minute))
+		Expect(cfg.DenyTenants()).To(Equal(map[string]bool{"acme": true, "beta": true}))
+	})
+
+	It("keeps the package defaults when the flags are absent", func() {
+		cfg, err := parse().Config()
+		Expect(err).ToNot(HaveOccurred())
+		Expect(cfg.IssuerKeys).To(BeEmpty())
+		Expect(cfg.DenyTenants).To(BeNil())
+		Expect(cfg.Skew).To(Equal(p2prelay.DefaultSkew))
+	})
+
+	It("refuses --issuer-keys with --open", func() {
+		_, err := parse("--open", "--issuer-keys", fixtureKeys(GinkgoT().TempDir())).Config()
+		Expect(err).To(MatchError(ContainSubstring("--issuer-keys")))
+		Expect(err).To(MatchError(ContainSubstring("--open")))
+	})
+
+	It("refuses --issuer-keys without --admin", func() {
+		_, err := parse("--issuer-keys", fixtureKeys(GinkgoT().TempDir())).Config()
+		Expect(err).To(MatchError(ContainSubstring("--admin")))
+	})
+
+	It("refuses a missing key file, a bad key file and a missing deny file that was asked for", func() {
+		dir := GinkgoT().TempDir()
+		admin := fixtureAdmin()
+		_, err := parse("--admin", admin, "--issuer-keys", filepath.Join(dir, "none")).Config()
+		Expect(err).To(HaveOccurred())
+		bad := filepath.Join(dir, "bad.keys")
+		Expect(os.WriteFile(bad, []byte("k1 not-a-key\n"), 0o600)).To(Succeed())
+		_, err = parse("--admin", admin, "--issuer-keys", bad).Config()
+		Expect(err).To(HaveOccurred())
+		_, err = parse("--admin", admin, "--issuer-keys", fixtureKeys(dir), "--deny-tenants", filepath.Join(dir, "none")).Config()
+		Expect(err).To(MatchError(ContainSubstring("--deny-tenants")))
+	})
+
+	It("refuses an empty key file", func() {
+		dir := GinkgoT().TempDir()
+		empty := filepath.Join(dir, "empty.keys")
+		Expect(os.WriteFile(empty, []byte("# nothing\n"), 0o600)).To(Succeed())
+		_, err := parse("--admin", fixtureAdmin(), "--issuer-keys", empty).Config()
+		Expect(err).To(MatchError(ContainSubstring("no key")))
+	})
+
+	It("reads the flags from the environment", func() {
+		dir := GinkgoT().TempDir()
+		GinkgoT().Setenv("LOCALAI_RELAY_ISSUER_KEYS", fixtureKeys(dir))
+		GinkgoT().Setenv("LOCALAI_RELAY_TOKEN_SKEW", "7m")
+		cfg, err := parse("--admin", fixtureAdmin()).Config()
+		Expect(err).ToNot(HaveOccurred())
+		Expect(cfg.IssuerKeys).To(HaveKey("k1"))
+		Expect(cfg.Skew).To(Equal(7 * time.Minute))
+	})
+
+	It("shows token mode in the banner and prints no claim code", func() {
+		b := p2prelay.Banner{Version: "1", Mode: "gated", Tokens: true, PeerID: "x"}
+		Expect(b.Text()).To(ContainSubstring("token mode"))
+		Expect(b.Text()).ToNot(ContainSubstring("CLAIM_CODE"))
+		line, err := json.Marshal(b)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(line)).To(ContainSubstring(`"tokens":true`))
+		Expect(string(line)).ToNot(ContainSubstring("claim_code"))
+	})
+
+	It("starts in token mode with a JSON banner on standard output", func() {
+		dir := GinkgoT().TempDir()
+		c := parse("--json", "--listen", "/ip4/127.0.0.1/tcp/0", "--admin", fixtureAdmin(), "--issuer-keys", fixtureKeys(dir))
+		stdout, stdoutDone := capture(&os.Stdout)
+		stderr, stderrDone := capture(&os.Stderr)
+		ctx, cancel := context.WithCancel(context.Background())
+		errc := make(chan error, 1)
+		logsetup.SetLogger(logsetup.LogSettings{}, true)
+		go func() { errc <- c.Execute(ctx) }()
+		time.Sleep(2 * time.Second)
+		cancel()
+		var err error
+		Eventually(errc).WithTimeout(15 * time.Second).Should(Receive(&err))
+		out := stdout()
+		_ = stderr()
+		stdoutDone()
+		stderrDone()
+		logsetup.SetLogger(logsetup.LogSettings{}, false)
+		Expect(err).ToNot(HaveOccurred())
+		var raw map[string]any
+		Expect(json.Unmarshal([]byte(strings.TrimSpace(out)), &raw)).To(Succeed())
+		Expect(raw).To(HaveKeyWithValue("tokens", true))
+		Expect(raw).ToNot(HaveKey("claim_code"))
+	})
+})
+
+var _ = Describe("deny file", func() {
+	write := func(path, body string, mtime time.Time) {
+		GinkgoHelper()
+		Expect(os.WriteFile(path, []byte(body), 0o600)).To(Succeed())
+		Expect(os.Chtimes(path, mtime, mtime)).To(Succeed())
+	}
+
+	It("reloads when the mtime changes and not before the interval", func() {
+		path := filepath.Join(GinkgoT().TempDir(), "deny.txt")
+		t0 := time.Now().Add(-time.Hour)
+		write(path, "acme\n", t0)
+		now := time.Now()
+		d, err := relaycmd.NewDenyFile(path, 30*time.Second, func() time.Time { return now })
+		Expect(err).ToNot(HaveOccurred())
+		Expect(d.Tenants()).To(Equal(map[string]bool{"acme": true}))
+		write(path, "acme\nbeta\n", t0.Add(time.Minute))
+		now = now.Add(10 * time.Second)
+		Expect(d.Tenants()).To(HaveLen(1), "interval not over yet")
+		now = now.Add(30 * time.Second)
+		Expect(d.Tenants()).To(Equal(map[string]bool{"acme": true, "beta": true}))
+	})
+
+	It("keeps the last good list when the file vanishes or cannot be read", func() {
+		path := filepath.Join(GinkgoT().TempDir(), "deny.txt")
+		write(path, "acme\n", time.Now().Add(-time.Hour))
+		now := time.Now()
+		d, err := relaycmd.NewDenyFile(path, time.Second, func() time.Time { return now })
+		Expect(err).ToNot(HaveOccurred())
+		Expect(os.Remove(path)).To(Succeed())
+		now = now.Add(time.Minute)
+		Expect(d.Tenants()).To(Equal(map[string]bool{"acme": true}))
+	})
+
+	It("fails at start when the file is missing", func() {
+		_, err := relaycmd.NewDenyFile(filepath.Join(GinkgoT().TempDir(), "none"), time.Second, time.Now)
+		Expect(err).To(HaveOccurred())
 	})
 })
 

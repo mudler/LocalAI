@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/p2prelay"
+	"github.com/mudler/LocalAI/core/services/p2prelay/relaytoken"
 )
 
 // Command runs a gated relay. A relay is gated: only the admin servers it
@@ -24,6 +25,9 @@ type Command struct {
 	Listen               []string      `env:"LOCALAI_RELAY_LISTEN" help:"Listen multiaddr (repeatable); replaces --port"`
 	PublicIP             string        `env:"LOCALAI_RELAY_PUBLIC_IP" help:"Announce this IPv4 address instead of the interface addresses. Needed on clouds with 1:1 NAT, where the host only has a private address"`
 	Announce             []string      `env:"LOCALAI_RELAY_ANNOUNCE" help:"Announce exactly these multiaddrs (repeatable)"`
+	IssuerKeys           string        `name:"issuer-keys" env:"LOCALAI_RELAY_ISSUER_KEYS" type:"path" help:"Token mode: file of issuer public keys, one 'key-id base64-public-key' per line. The relay then admits only servers that present a signed, short-lived enrolment token. Needs --admin and excludes --open"`
+	DenyTenants          string        `name:"deny-tenants" env:"LOCALAI_RELAY_DENY_TENANTS" type:"path" help:"Token mode: file of tenant ids to refuse, one per line (# starts a comment). The relay re-reads it when it changes, at most every 30 seconds"`
+	TokenSkew            time.Duration `name:"token-skew" env:"LOCALAI_RELAY_TOKEN_SKEW" default:"2m" help:"Token mode: clock difference tolerated when a token is checked"`
 	Open                 bool          `env:"LOCALAI_RELAY_OPEN" help:"Run an open relay that anyone can use. Not recommended: it is logged as a warning at start and every 10 minutes, and it has a bandwidth limit of 64 KiB/s per circuit unless you change --rate-limit"`
 	CircuitMaxBytes      int64         `default:"1073741824" help:"Data one circuit may carry in each direction, in bytes (0: no limit)"`
 	CircuitMaxDuration   time.Duration `default:"30m" help:"Time one circuit may stay open (0: no limit)"`
@@ -66,6 +70,32 @@ func (c *Command) Config() (p2prelay.RunConfig, error) {
 	}
 	if c.Open && len(cfg.Admins) > 0 {
 		return cfg, errors.New("--open and --admin exclude each other: an open relay serves everyone")
+	}
+	if c.IssuerKeys != "" {
+		switch {
+		case c.Open:
+			return cfg, errors.New("--issuer-keys and --open exclude each other: token mode admits only enrolled servers")
+		case len(cfg.Admins) == 0:
+			return cfg, errors.New("--issuer-keys needs --admin: name the operator server of this relay")
+		}
+		keys, err := relaytoken.LoadKeySet(c.IssuerKeys)
+		if err != nil {
+			return cfg, fmt.Errorf("--issuer-keys: %w", err)
+		}
+		if len(keys) == 0 {
+			return cfg, fmt.Errorf("--issuer-keys: %s holds no key", c.IssuerKeys)
+		}
+		cfg.IssuerKeys = keys
+		cfg.Skew = c.TokenSkew
+	} else if c.DenyTenants != "" {
+		return cfg, errors.New("--deny-tenants needs --issuer-keys: only token mode has tenants")
+	}
+	if c.DenyTenants != "" {
+		deny, err := NewDenyFile(c.DenyTenants, DenyReloadInterval, nil)
+		if err != nil {
+			return cfg, fmt.Errorf("--deny-tenants: %w", err)
+		}
+		cfg.DenyTenants = deny.Tenants
 	}
 	if c.DataDir == "" {
 		base, err := os.UserConfigDir()

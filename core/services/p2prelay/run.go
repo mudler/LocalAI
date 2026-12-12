@@ -53,8 +53,11 @@ type RunConfig struct {
 type Banner struct {
 	Version string `json:"version"`
 	// Mode is "gated", "open" or "unclaimed".
-	Mode    string `json:"mode"`
-	PeerID  string `json:"peer_id"`
+	Mode   string `json:"mode"`
+	PeerID string `json:"peer_id"`
+	// Tokens is set in token mode: servers enrol with a signed token and no
+	// claim code exists.
+	Tokens  bool   `json:"tokens,omitempty"`
 	Admins  int    `json:"admins"`
 	Members int    `json:"members"`
 	DataDir string `json:"data_dir"`
@@ -168,6 +171,7 @@ func (r *Relay) Banner() Banner {
 		Version: Version,
 		Mode:    st.Mode,
 		PeerID:  st.PeerID,
+		Tokens:  st.Tokens,
 		Admins:  st.Admins,
 		Members: st.Members,
 		DataDir: r.cfg.DataDir,
@@ -272,7 +276,11 @@ func (b Banner) Text() string {
 			w("WARNING: %s", warn)
 		}
 	}
-	w("LocalAI relay %s  mode: %s  admins: %d  paired peers: %d  data: %s", b.Version, strings.ToUpper(b.Mode), b.Admins, b.Members, b.DataDir)
+	mode := strings.ToUpper(b.Mode)
+	if b.Tokens {
+		mode += ", token mode"
+	}
+	w("LocalAI relay %s  mode: %s  admins: %d  paired peers: %d  data: %s", b.Version, mode, b.Admins, b.Members, b.DataDir)
 	w("limits: %s", b.Limits)
 	w("PEERID %s", b.PeerID)
 	for _, a := range b.Addrs {
