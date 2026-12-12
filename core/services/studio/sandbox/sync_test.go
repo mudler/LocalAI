@@ -4,6 +4,7 @@ package sandbox_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -175,6 +176,17 @@ var _ = Describe("SyncLower", func() {
 		b, err := os.ReadFile(filepath.Join(to, "home", "keep.txt")) // #nosec G304 -- a test reads its own temp folder
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(b)).To(Equal("keep"))
+	})
+
+	It("reads past change sets that touch nothing of the view", func() {
+		for i := range 250 {
+			put(fmt.Sprintf("/elsewhere/n%d.txt", i), "n")
+		}
+		put("/w/edit.txt", "new")
+		res, err := sandbox.SyncLower(ctx, st, view, base, lower, work)
+		Expect(err).NotTo(HaveOccurred(), "250 unrelated sets are not a reason to read the whole view")
+		Expect(res.Applied).To(Equal([]string{"home/edit.txt"}))
+		Expect(read("home/edit.txt")).To(Equal("new"))
 	})
 
 	It("tells a store wrapper which revision the tree is current to", func() {

@@ -20,7 +20,7 @@ type DeltaSet struct {
 // first. A change set that touches nothing the view reaches is left out.
 type Delta struct {
 	Sets []DeltaSet
-	// Truncated means the store stopped at its limit: there are more change
+	// Truncated means the store stopped at its limit: there may be more change
 	// sets than Sets, so a caller that needs them all must read the whole view.
 	Truncated bool
 }
@@ -107,8 +107,15 @@ func CheckViewPaths(paths []string) error {
 	return nil
 }
 
+// maxDeltaPages bounds how many pages of the journal ViewDeltaOf reads to
+// find change sets that touch the view.
+const maxDeltaPages = 50
+
 // ViewDeltaOf is the ViewDelta of a store that keeps a journal: it maps the
-// operations of ChangesSince into the terms of v.
+// operations of ChangesSince into the terms of v. The journal holds every
+// change set of the actor, so it reads page after page past the ones that
+// touch nothing of the view, and stops at limit change sets that do. Delta is
+// Truncated when it stopped at that limit, or after maxDeltaPages pages.
 func ViewDeltaOf(ctx context.Context, s Store, v View, since int64, limit int) (Delta, error) {
 	pts, err := CheckMountPoints(v)
 	if err != nil {
@@ -117,17 +124,30 @@ func ViewDeltaOf(ctx context.Context, s Store, v View, since int64, limit int) (
 	if limit <= 0 {
 		limit = 100
 	}
-	sets, err := s.ChangesSince(ctx, v.Actor, since, limit)
-	if err != nil {
-		return Delta{}, err
-	}
-	d := Delta{Truncated: len(sets) >= limit}
-	for _, cs := range sets {
-		if p := ViewPaths(v, pts, cs); len(p) > 0 {
-			d.Sets = append(d.Sets, DeltaSet{Rev: cs.Rev, Paths: p})
+	var d Delta
+	for page := 0; ; page++ {
+		sets, err := s.ChangesSince(ctx, v.Actor, since, limit)
+		if err != nil {
+			return Delta{}, err
+		}
+		for _, cs := range sets {
+			if p := ViewPaths(v, pts, cs); len(p) > 0 {
+				d.Sets = append(d.Sets, DeltaSet{Rev: cs.Rev, Paths: p})
+			}
+			since = cs.Rev
+			if len(d.Sets) >= limit {
+				d.Truncated = true
+				return d, nil
+			}
+		}
+		if len(sets) < limit { // the end of the journal
+			return d, nil
+		}
+		if page+1 >= maxDeltaPages {
+			d.Truncated = true
+			return d, nil
 		}
 	}
-	return d, nil
 }
 
 // ViewPaths maps the paths that the operations of cs name to the terms of v:
