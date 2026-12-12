@@ -218,3 +218,17 @@ var _ = Describe("files of a connector tool", func() {
 		Expect(names(files)).To(Equal([]string{"___.txt"}))
 	})
 })
+
+var _ = Describe("files of a connector tool for an app", func() {
+	It("says that the files were not saved", func() {
+		res, err := fileTool(blob("run://1/a.log", "one")).RunApp(specCtx(), json.RawMessage(`{"text":"x"}`))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res.Text).To(Equal("The tool returned files: a.log\nThe files were not saved: a tool with an app view does not save files."))
+	})
+
+	It("adds nothing for a result without files", func() {
+		res, err := fileTool(&mcp.TextContent{Text: "done"}).RunApp(specCtx(), json.RawMessage(`{"text":"x"}`))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res.Text).To(Equal("done"))
+	})
+})

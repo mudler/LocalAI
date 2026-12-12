@@ -2,10 +2,12 @@ package studio_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -13,7 +15,9 @@ import (
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/files"
+	"github.com/mudler/LocalAI/core/services/studio/loops"
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
@@ -71,6 +75,21 @@ var _ = Describe("tool files: the files a connector tool returns", func() {
 		return m[1]
 	}
 
+	// written says whether the user has any file of a connector tool.
+	written := func(f *files.Service) bool {
+		chats, err := f.Store().List(ctx, files.UserActor(alice), session.ChatsPath(alice))
+		if errors.Is(err, workspace.ErrNotFound) {
+			return false
+		}
+		ExpectWithOffset(1, err).NotTo(HaveOccurred())
+		for _, c := range chats {
+			if _, err := f.Store().Stat(ctx, files.UserActor(alice), c.Path+"/work/tool-files"); err == nil {
+				return true
+			}
+		}
+		return false
+	}
+
 	It("saves them in the chat's work folder and shows the model their paths", func() {
 		r, f := rig(search, connectors(), nil)
 		id := create(r.svc, alice)
@@ -112,12 +131,21 @@ var _ = Describe("tool files: the files a connector tool returns", func() {
 		Expect(read(f, strings.TrimPrefix(p, "/workspace/home"))).To(Equal("line one\n"))
 	})
 
-	It("says that they were not saved in a chat with no work folder", func() {
-		fc := connectors()
-		r := newMCPConnRig(search, fc)
+	const noFolder = "the run finished\nThe files were not saved: this chat has no work folder."
+
+	It("says that they were not saved where there are no files", func() {
+		r := newMCPConnRig(search, connectors())
 		id := create(r.svc, alice)
 		r.turn(id, "hi")
-		Expect(result(r, id)).To(Equal("the run finished\nThe files were not saved: this chat has no work folder."))
+		Expect(result(r, id)).To(Equal(noFolder))
+	})
+
+	It("saves nothing when the work folder of chats is off", func() {
+		r, f := rig(search, connectors(), func(d *studio.Deps) { d.WorkFolderOn = func() bool { return false } })
+		id := create(r.svc, alice)
+		r.turn(id, "hi")
+		Expect(result(r, id)).To(Equal(noFolder))
+		Expect(written(f)).To(BeFalse())
 	})
 
 	It("cuts a long text and still shows the paths", func() {
@@ -143,7 +171,9 @@ var _ = Describe("tool files: the files a connector tool returns", func() {
 		savedPath(out)
 	})
 
-	It("saves them in a run that an add-on started", func() {
+	// addonRun starts a run for an add-on of an agent with the act grants in
+	// acts, allowed to call doc_search, and waits for its turn.
+	addonRun := func(acts []string) (*mcpConnRig, *files.Service, string) {
 		var mu sync.Mutex
 		var policy studio.AddonRunPolicy
 		r, f := rig(search, connectors(), func(d *studio.Deps) {
@@ -154,7 +184,7 @@ var _ = Describe("tool files: the files a connector tool returns", func() {
 			}
 		})
 		ag, err := r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "R", Model: "m", Instructions: "Do it.",
-			MCPServers: []string{"connector:c1"}, Builtins: []string{"act.spend"}})
+			MCPServers: []string{"connector:c1"}, Builtins: acts})
 		Expect(err).NotTo(HaveOccurred())
 		choices, err := r.svc.AddonRunTools(ctx, alice, ag.ID)
 		Expect(err).NotTo(HaveOccurred())
@@ -170,8 +200,87 @@ var _ = Describe("tool files: the files a connector tool returns", func() {
 		id, err := r.svc.StartAddonRun(ctx, alice, studio.AddonRunInput{Delegation: dlg, AddonID: "notes", AddonName: "Notes", AgentID: ag.ID, Input: "look"})
 		Expect(err).NotTo(HaveOccurred())
 		idle(r.svc, alice, id)
+		return r, f, id
+	}
+	It("saves them in a run that an add-on started", func() {
+		r, f, id := addonRun([]string{"act.spend"})
 		p := savedPath(result(r, id))
 		Expect(read(f, strings.TrimPrefix(p, "/workspace/home"))).To(Equal("line one\n"))
+	})
+
+	It("writes nothing in a run that may not call the tool", func() {
+		r, f, id := addonRun(nil)
+		Expect(result(r, id)).NotTo(ContainSubstring("Files saved:"))
+		Expect(r.fc.calls).To(BeEmpty())
+		Expect(written(f)).To(BeFalse())
+	})
+
+	It("saves them for an agent with no file tools", func() {
+		r, f := rig(search, connectors(), nil)
+		r.save(agents.Agent{ID: "ag", Name: "A", MCPServers: []string{"connector:c1"}, BuiltinsOff: []string{builtins.GroupFiles}})
+		id := r.chatWith("ag")
+		r.turn(id, "hi")
+		p := savedPath(result(r, id))
+		Expect(p).To(HavePrefix("/workspace/chat/work/tool-files/"))
+		Expect(read(f, homeFolder(r, id)+strings.TrimPrefix(p, "/workspace/chat"))).To(Equal("line one\n"))
+	})
+
+	It("saves them on the first turn of a chat with the file tools off", func() {
+		r, f := rig(search, connectors(), nil)
+		rec, err := r.svc.Create(ctx, alice, studio.CreateInput{Model: "m", Switches: studio.Switches{BuiltinsOff: []string{builtins.GroupFiles}}})
+		Expect(err).NotTo(HaveOccurred())
+		r.turn(rec.ID, "hi")
+		Expect(r.h.ToolNames(rec.ID)).NotTo(ContainElement("write_file"))
+		p := savedPath(result(r, rec.ID))
+		Expect(p).To(HavePrefix("/workspace/home" + homeFolder(r, rec.ID) + "/work/tool-files/"))
+		Expect(read(f, strings.TrimPrefix(p, "/workspace/home"))).To(Equal("line one\n"))
+	})
+
+	It("never writes in the read-only folder of an agent", func() {
+		r, f := rig(search, connectors(), nil)
+		Expect(f.EnsureHome(ctx, alice)).To(Succeed())
+		n, err := f.Store().Mkdir(ctx, f.Actor(alice), session.HomePath(alice)+"/Acme")
+		Expect(err).NotTo(HaveOccurred())
+		r.save(agents.Agent{ID: "ag", Name: "A", MCPServers: []string{"connector:c1"},
+			Folders: []agents.AgentFolder{{Node: n.ID, Mode: agents.FolderRead}}})
+		id := r.chatWith("ag")
+		r.turn(id, "hi")
+		Expect(savedPath(result(r, id))).To(HavePrefix("/workspace/chat/work/tool-files/"))
+		inside, err := f.Store().List(ctx, files.UserActor(alice), n.Path)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(inside).To(BeEmpty())
+	})
+
+	It("saves nothing for a check of a wait, and wakes it only when a file changes", func() {
+		f := newFiles()
+		fc := connectors()
+		r := newLoopRig(armScript(`{"tool":"doc_search","arguments":{},"every":"1m","timeout":"10m",`+waitThen+`}`),
+			studio.LoopOptions{}, func(d *studio.Deps) { d.Files, d.Connectors = f, fc })
+		chat := create(r.svc, alice)
+		sent(r.svc, alice, chat, "arm")
+		idle(r.svc, alice, chat)
+		list, err := r.host.List(ctx, alice, chat)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(list).To(HaveLen(1))
+		id := list[0].ID
+		tick := func(d time.Duration) {
+			r.sh.clock.Advance(d)
+			r.pass()
+		}
+		r.pass() // the baseline
+		for range 3 {
+			tick(time.Minute)
+		}
+		Expect(fc.calls).To(HaveLen(4), "the wait did not poll the tool")
+		Expect(r.h.Sent(chat)).To(HaveLen(1), "an unchanged result woke the model")
+		Expect(written(f)).To(BeFalse())
+		fc.files = []mcpconns.File{{Name: "build.log", Data: []byte("line two\n")}}
+		tick(time.Minute) // the check finds the change
+		tick(time.Second) // the next pass runs the model
+		r.settled(id)
+		Expect(r.h.Sent(chat)).To(HaveLen(2))
+		Expect(r.get(id).State).To(Equal(loops.StateEnded))
+		Expect(written(f)).To(BeFalse())
 	})
 
 	It("writes nothing for a request that keeps no content", func() {

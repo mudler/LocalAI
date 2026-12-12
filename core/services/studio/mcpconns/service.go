@@ -127,6 +127,10 @@ type session struct {
 	hidden []string
 }
 
+// appFilesNote tells the model that the files of a tool with an app view are
+// not saved, so it does not look for them.
+const appFilesNote = "The files were not saved: a tool with an app view does not save files."
+
 // Service is the connectors of the users and the MCP sessions they open. The
 // session cache lives in the memory of one frontend: in a cluster the records
 // are shared in the database and each frontend opens its own sessions. A
@@ -711,7 +715,10 @@ func (s *Service) toolsOf(ctx context.Context, user string, c Connector) ([]Tool
 				return out, files, err
 			},
 			RunApp: func(ctx context.Context, args json.RawMessage) (mcpapps.CallResult, error) {
-				out, _, raw, err := s.call(ctx, c, se, name, args)
+				out, files, raw, err := s.call(ctx, c, se, name, args)
+				if err == nil && len(files) > 0 {
+					out = strings.TrimLeft(out+"\n"+appFilesNote, "\n")
+				}
 				return mcpapps.CallResult{Text: out, Result: raw}, err
 			}})
 	}

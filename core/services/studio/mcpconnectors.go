@@ -356,7 +356,7 @@ func (s *Service) connectorRun(a workspace.Actor, d mcpconns.Tool) connectorCall
 	}
 	return func(ctx context.Context, args json.RawMessage) (string, string, error) {
 		out, files, err := d.RunFiles(ctx, args)
-		if err != nil || len(files) == 0 {
+		if err != nil || len(files) == 0 || noteProbeFiles(ctx, files) {
 			return out, "", err
 		}
 		return out, s.saveToolFiles(ctx, a, files), nil

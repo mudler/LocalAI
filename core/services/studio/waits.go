@@ -218,7 +218,11 @@ func (h *Loops) probe(ctx context.Context, l loops.Loop) watch.Result {
 	var (
 		out string
 		err error
+		// files stands for the files a connector tool returned, which a
+		// check does not save.
+		files strings.Builder
 	)
+	ctx = context.WithValue(ctx, probeFilesKey{}, &files)
 	if w.Job != "" {
 		return watch.Result{Err: errors.New("a check of a job went through the wrong path")}
 	}
@@ -246,7 +250,7 @@ func (h *Loops) probe(ctx context.Context, l loops.Loop) watch.Result {
 	}
 	// The check is judged on the whole output and the hash comes from it. The
 	// caller cuts the text that it stores or shows (see judge).
-	return watch.Result{Output: out, Hash: watch.Hash(out)}
+	return watch.Result{Output: out, Hash: watch.Hash(out + files.String())}
 }
 
 // fieldAbsentError says that the output is JSON but has no such field or list
