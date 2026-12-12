@@ -1551,7 +1551,10 @@ func (a *Application) startAddons() error {
 			return err
 		}
 		a.addonDataRoot = filepath.Join(c.Root, "data")
-		supervisor, err := addonruntime.NewSupervisor(addonruntime.Config{StateRoot: filepath.Join(c.Root, "runtime"), DataRoot: filepath.Join(c.Root, "data"), Limits: limits, ReadyTimeout: limits.ReadTimeout, StableHealth: limits.BackoffMax, HostOps: a.addonHostOps, Preparation: a.addonHostSettings.PreparationHint, WSL: addonWSL(c.WSLDistro), EgressAllowPrivate: a.applicationConfig.ChatsEgressAllowPrivate})
+		supervisor, err := addonruntime.NewSupervisor(addonruntime.Config{StateRoot: filepath.Join(c.Root, "runtime"), DataRoot: filepath.Join(c.Root, "data"), Limits: limits, ReadyTimeout: limits.ReadTimeout, StableHealth: limits.BackoffMax, HostOps: a.addonHostOps, Preparation: a.addonHostSettings.PreparationHint, WSL: addonWSL(c.WSLDistro), EgressAllowPrivate: func() bool {
+			snap, err := a.addonHostSettings.Snapshot(context.Background())
+			return err == nil && snap.Policy.AllowPrivate
+		}})
 		if err != nil {
 			return err
 		}

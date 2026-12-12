@@ -111,11 +111,15 @@ type Config struct {
 	// WSL runs the add-ons whose manifest has osSettings.windows.execution
 	// "wsl2". Nil refuses them with ErrNoWSL; it is set only on Windows.
 	WSL WSL
-	// EgressAllowPrivate tells an add-on that reaches the network itself
-	// (mail, ssh) that the administrator allowed private addresses. It is
-	// passed as contract.EgressAllowPrivateEnv and read by the add-on; add-ons
+	// EgressAllowPrivate reports, at each launch, whether the administrator
+	// allowed private addresses for add-ons that reach the network
+	// themselves (mail, ssh). It reads the add-on owner's host settings
+	// store, the authority for chats_egress_allow_private, so a toggle
+	// there applies to the next launch without a restart. Nil means
+	// private addresses stay refused. The result is passed as
+	// contract.EgressAllowPrivateEnv and read by the add-on; add-ons
 	// that do not read it are unaffected.
-	EgressAllowPrivate bool
+	EgressAllowPrivate func() bool
 }
 
 // HostOps wires the host operation channel into the supervisor. Authority
@@ -368,7 +372,7 @@ func (s *Supervisor) start(ctx context.Context, pkg packages.PackageReceipt, gen
 // the administrator set crosses into it.
 func (s *Supervisor) childEnv() []string {
 	env := append([]string{"LANG=C", "TZ=UTC"}, platformEnv()...)
-	if s.config.EgressAllowPrivate {
+	if s.config.EgressAllowPrivate != nil && s.config.EgressAllowPrivate() {
 		env = append(env, contract.EgressAllowPrivateEnv+"=1")
 	}
 	return env
