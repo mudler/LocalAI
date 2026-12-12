@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"net/http"
 	"sort"
 	"strings"
@@ -485,6 +486,19 @@ func DiscoverMCPToolsRemote(
 	return resp, nil
 }
 
+// collectPages drains one of the SDK list iterators, which follow nextCursor.
+// A failed page fails the whole list, so that a partial one is never cached.
+func collectPages[T any](pages iter.Seq2[T, error]) ([]T, error) {
+	var items []T
+	for item, err := range pages {
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, nil
+}
+
 // ListMCPServers returns server info with tool, prompt, and resource names for each session.
 func ListMCPServers(ctx context.Context, sessions []NamedSession) ([]MCPServerInfo, error) {
 	var result []MCPServerInfo
@@ -499,30 +513,30 @@ func ListMCPServers(ctx context.Context, sessions []NamedSession) ([]MCPServerIn
 			result = append(result, info)
 			continue
 		}
-		toolsResult, err := ns.Session.ListTools(ctx, nil)
+		tools, err := collectPages(ns.Session.Tools(ctx, nil))
 		if err != nil {
 			xlog.Error("Failed to list tools from MCP server", "error", err, "server", ns.Name)
 			info.Error = fmt.Sprintf("failed to list tools: %v", err)
 		} else {
-			for _, tool := range toolsResult.Tools {
+			for _, tool := range tools {
 				info.Tools = append(info.Tools, tool.Name)
 			}
 		}
 
-		promptsResult, err := ns.Session.ListPrompts(ctx, nil)
+		prompts, err := collectPages(ns.Session.Prompts(ctx, nil))
 		if err != nil {
 			xlog.Debug("Failed to list prompts from MCP server", "error", err, "server", ns.Name)
 		} else {
-			for _, p := range promptsResult.Prompts {
+			for _, p := range prompts {
 				info.Prompts = append(info.Prompts, p.Name)
 			}
 		}
 
-		resourcesResult, err := ns.Session.ListResources(ctx, nil)
+		resources, err := collectPages(ns.Session.Resources(ctx, nil))
 		if err != nil {
 			xlog.Debug("Failed to list resources from MCP server", "error", err, "server", ns.Name)
 		} else {
-			for _, r := range resourcesResult.Resources {
+			for _, r := range resources {
 				info.Resources = append(info.Resources, r.URI)
 			}
 		}
@@ -558,12 +572,12 @@ func DiscoverMCPPrompts(ctx context.Context, sessions []NamedSession) ([]MCPProm
 		if ns.Session == nil {
 			continue
 		}
-		promptsResult, err := ns.Session.ListPrompts(ctx, nil)
+		prompts, err := collectPages(ns.Session.Prompts(ctx, nil))
 		if err != nil {
 			xlog.Error("Failed to list prompts from MCP server", "error", err, "server", ns.Name)
 			continue
 		}
-		for _, p := range promptsResult.Prompts {
+		for _, p := range prompts {
 			if seen[p.Name] {
 				continue
 			}
@@ -614,12 +628,12 @@ func DiscoverMCPResources(ctx context.Context, sessions []NamedSession) ([]MCPRe
 		if ns.Session == nil {
 			continue
 		}
-		resourcesResult, err := ns.Session.ListResources(ctx, nil)
+		resources, err := collectPages(ns.Session.Resources(ctx, nil))
 		if err != nil {
 			xlog.Error("Failed to list resources from MCP server", "error", err, "server", ns.Name)
 			continue
 		}
-		for _, r := range resourcesResult.Resources {
+		for _, r := range resources {
 			if seen[r.URI] {
 				continue
 			}
