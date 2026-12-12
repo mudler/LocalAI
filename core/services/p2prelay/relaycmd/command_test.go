@@ -199,6 +199,13 @@ var _ = Describe("token mode flags", func() {
 		Expect(err).To(MatchError(ContainSubstring("--deny-tenants")))
 	})
 
+	It("refuses --deny-tenants without --issuer-keys", func() {
+		deny := filepath.Join(GinkgoT().TempDir(), "deny.txt")
+		Expect(os.WriteFile(deny, []byte("acme\n"), 0o600)).To(Succeed())
+		_, err := parse("--admin", fixtureAdmin(), "--deny-tenants", deny).Config()
+		Expect(err).To(MatchError(ContainSubstring("--deny-tenants needs --issuer-keys")))
+	})
+
 	It("refuses an empty key file", func() {
 		dir := GinkgoT().TempDir()
 		empty := filepath.Join(dir, "empty.keys")
@@ -250,6 +257,7 @@ var _ = Describe("token mode flags", func() {
 		Expect(json.Unmarshal([]byte(strings.TrimSpace(out)), &raw)).To(Succeed())
 		Expect(raw).To(HaveKeyWithValue("tokens", true))
 		Expect(raw).ToNot(HaveKey("claim_code"))
+		Expect(raw["admin_command"]).To(BeElementOf("", nil))
 	})
 })
 

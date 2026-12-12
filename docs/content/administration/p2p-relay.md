@@ -347,7 +347,9 @@ Token mode and open mode exclude each other. Token mode needs `--admin`: the
 operator is the only server that can change the limits of the relay. A server
 that enrols with a token never changes them. The relay never prints or
 makes a claim code in token mode, and the banner says `token mode`
-(`"tokens": true` with `--json`).
+(`"tokens": true` with `--json`). The banner shows no `local-ai p2p relays add`
+command, because a plain add without a token is refused. Servers enrol with a
+token from your issuer.
 
 | Option | Environment variable | Meaning |
 |---|---|---|
@@ -397,8 +399,9 @@ tenant-a
 The relay re-reads the file when its modification time changes. It looks at most
 every 30 seconds. If the new file cannot be read, the relay keeps the last good
 list and logs a warning. With `--deny-tenants`, the file must exist when the
-relay starts. A refused tenant cannot enrol, and its servers lose their
-membership.
+relay starts. `--deny-tenants` without `--issuer-keys` is an error, because
+only token mode has tenants. A refused tenant cannot enrol, and its servers
+lose their membership.
 
 ### Quotas and limits
 

@@ -185,7 +185,11 @@ func (r *Relay) Banner() Banner {
 		}
 	}
 	b.ClaimCode = r.ClaimCode()
-	b.AdminCommand = adminCommand(addrs, b.ClaimCode)
+	// A token relay refuses a plain "relays add": servers enrol with a token,
+	// so a command here would mislead.
+	if !b.Tokens {
+		b.AdminCommand = adminCommand(addrs, b.ClaimCode)
+	}
 	if !b.PublicAddr {
 		b.Warnings = append(b.Warnings,
 			"No public address found. Pass --public-ip <address> (needed on clouds with 1:1 NAT) or --announce <multiaddr>, or servers outside this network cannot use the relay.")
@@ -295,6 +299,9 @@ func (b Banner) Text() string {
 	if b.ClaimCode != "" {
 		w("CLAIM_CODE %s", b.ClaimCode)
 		w("This relay has no admin yet. The first server that sends the code becomes its admin.")
+	}
+	if b.Tokens {
+		w("Servers enrol with a signed token from your issuer. They need no claim code.")
 	}
 	if b.AdminCommand != "" {
 		w("On your LocalAI server run:")
