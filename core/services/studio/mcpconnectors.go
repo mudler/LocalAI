@@ -317,26 +317,68 @@ func (s *Service) connectorTools(ctx context.Context, a workspace.Actor, rec ses
 			}
 		}
 		taken[name] = true
-		run := d.Run
+		run := s.connectorRun(a, d)
 		if ui := mcpapps.ParseUI(d.Meta); ui.ResourceURI != "" && d.RunApp != nil {
-			run = withApp(mcpconns.Prefix+d.ConnectorID, d.Name, ui, d.RunApp)
+			run = plainRun(withApp(mcpconns.Prefix+d.ConnectorID, d.Name, ui, d.RunApp))
 		}
 		tools = append(tools, session.Tool{
 			Name: name, Description: d.Description, Schema: d.Schema, Source: mcpconns.Prefix + d.ConnectorID + "/" + d.Name,
 			SourceTitle: d.Connector,
 			Run: func(ctx context.Context, args json.RawMessage) (string, error) {
-				out, err := run(ctx, args)
+				out, saved, err := run(ctx, args)
 				if err != nil {
 					return "", err
 				}
-				if len(out) > session.MaxOutput {
-					out = session.CapText(out, session.MaxOutput) + "\n[output cut]"
-				}
-				return out, nil
+				return joinToolOutput(out, saved), nil
 			},
 		})
 	}
 	return tools, missing
+}
+
+// connectorCall runs a tool of a connector and returns its text and the lines
+// about the files it saved.
+type connectorCall func(ctx context.Context, args json.RawMessage) (out, saved string, err error)
+
+// plainRun is a connectorCall that saves no files.
+func plainRun(run func(context.Context, json.RawMessage) (string, error)) connectorCall {
+	return func(ctx context.Context, args json.RawMessage) (string, string, error) {
+		out, err := run(ctx, args)
+		return out, "", err
+	}
+}
+
+// connectorRun is the call of d for the chat of a. The files of a result are
+// saved in the chat's work folder (see saveToolFiles).
+func (s *Service) connectorRun(a workspace.Actor, d mcpconns.Tool) connectorCall {
+	if d.RunFiles == nil {
+		return plainRun(d.Run)
+	}
+	return func(ctx context.Context, args json.RawMessage) (string, string, error) {
+		out, files, err := d.RunFiles(ctx, args)
+		if err != nil || len(files) == 0 {
+			return out, "", err
+		}
+		return out, s.saveToolFiles(ctx, a, files), nil
+	}
+}
+
+// joinToolOutput is the text of a tool followed by the lines about its files,
+// within session.MaxOutput. The text is what is cut: without the paths the
+// model cannot use the files.
+func joinToolOutput(out, saved string) string {
+	limit := session.MaxOutput
+	if saved != "" {
+		limit -= len(saved) + 1
+	}
+	if len(out) > limit {
+		const cut = "\n[output cut]"
+		if saved != "" {
+			limit -= len(cut)
+		}
+		out = session.CapText(out, limit) + cut
+	}
+	return withNudge(out, saved)
 }
 
 var nonToolChar = regexp.MustCompile(`[^A-Za-z0-9_-]+`)

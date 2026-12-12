@@ -161,6 +161,17 @@ with `***` first. The API returns it as `output` in the answer of
   offer a tool with the same name, each gets the connector's name in front:
   `docs__search`, `mail__search` (the connector's name in lower case, two underscores, the tool). The names do not change while the connectors stay as they are.
 - **Limits.** A call has the time limit of the model's MCP tools (360 seconds), so a research or document tool that takes minutes finishes, and its output is cut at 64 KiB like the output of the chat's own tools.
+- **Files.** A tool can return files as embedded resources in its result. They are
+  saved in the chat's work folder, under `tool-files/<8 hex characters>/` (one
+  folder for each call), and the result that the model reads ends with `Files
+  saved:` and one path on each line. A sub-agent saves in its parent's work
+  folder, and a run that nobody watches, such as one an add-on started, saves
+  too. One result keeps at most 10 files and 64 MiB in all; the result names a
+  file that is not kept or cannot be saved. A file that holds a secret of the
+  connector is not kept. A chat with no work folder (for example when the
+  setting `chats_work_folder` is off, or the chat cannot write files) saves
+  nothing and the result says so. A tool with an MCP App page does not save
+  files.
 - **Per chat switches.** The tools panel of a chat lists the connectors and the
   model's MCP servers with a switch each. See [Chats]({{% relref "/features/chats-and-agents/chats-tools#mcp-tools" %}}).
 
