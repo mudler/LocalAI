@@ -70,7 +70,7 @@ export default function AutomationEditor() {
   const [folders, setFolders] = useState([])
   const [destinations, setDestinations] = useState(null)
   const [destError, setDestError] = useState(null)
-  const { agents, projects } = useAgentProjects()
+  const { agents, projects, reloadAgents } = useAgentProjects()
   const icons = useAddonIcons()
 
   const { starts: describedList, describe } = useDescribedStarts(loaded?.catalog?.starts, d, i18n.language)
@@ -120,7 +120,7 @@ export default function AutomationEditor() {
   const outsideStart = d.kind === 'webhook' || (d.kind === 'changes' && startOf?.detect === 'watch')
   const base = useMemo(() => {
     const c = {
-      catalog: catalog || { starts: [], actions: [], agents: [] }, describe, simple, trigger, workflow, d, set, sources, folders, allowed, folderIssue, noFiles: !!picked && filesOff(picked),
+      picked, reloadAgents, catalog: catalog || { starts: [], actions: [], agents: [] }, describe, simple, trigger, workflow, d, set, sources, folders, allowed, folderIssue, noFiles: !!picked && filesOff(picked),
       draftFields: fields, startFields: trigger ? startPorts(d, catalog?.starts) : [], destinations, destError, icons,
       delivery, setDelivery: (v) => { setTouched(true); setDelivery(v) }, deliveryOptions: options,
       startTitle: trigger ? t(`automations.kind.${d.kind}.title`) : t('automations.editor.byHandTitle'),
@@ -130,7 +130,7 @@ export default function AutomationEditor() {
     // step that can send or delete without asking first.
     c.outsideAny = (s) => agentReadsOutside(s, c, outsideStart || d.kind === 'changes')
     return c
-  }, [catalog, simple, trigger, workflow, d, set, sources, folders, allowed, folderIssue, fields, destinations, destError, icons, delivery, options, outsideStart, picked, t, describe, setDelivery, setTouched])
+  }, [catalog, simple, trigger, workflow, d, set, sources, folders, allowed, folderIssue, fields, destinations, destError, icons, delivery, options, outsideStart, picked, reloadAgents, t, describe, setDelivery, setTouched])
 
   // The server checks the graph a moment after each change: its problems,
   // and which steps ask first.
@@ -220,7 +220,7 @@ export default function AutomationEditor() {
   const fatal = problems.filter((p) => p.fatal || String(p.code).startsWith('local.')).length
   const advanced = trigger ? (
     <AdvancedSettings d={d} set={set} picked={picked} delivery={delivery} onDelivery={ctx.setDelivery} options={options}
-      destinations={destinations} destError={destError} icons={icons} answer={false} trigger={trigger} />
+      destinations={destinations} destError={destError} icons={icons} answer={false} trigger={trigger} onAgentAllowed={reloadAgents} />
   ) : null
 
   return (

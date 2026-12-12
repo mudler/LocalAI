@@ -118,7 +118,7 @@ export function AgentNeedsList({ agentId }) {
                 {sum.all.map((n, i) => (
                   <li key={`${n.kind}-${n.label}-${i}`} className="ag-needs__row" data-state={n.state} data-testid="agent-need">
                     <span className="ag-needs__main">
-                      <span className="ag-needs__label">{n.label}</span>
+                      <span className="ag-needs__label">{n.label || t(`needs.label.${n.kind}`)}</span>
                       <span className="ag-needs__kind">{t(`share.kind.${n.kind}`, { defaultValue: n.kind })}</span>
                     </span>
                     <StatusChip tone={STATE_TONE[n.state]} label={t(`needs.state.${n.state}`)} testId="agent-need-state" />
@@ -148,7 +148,7 @@ export function AgentNeedsNotice({ agentId }) {
     <div className="stack">
       {sum.lacking.length > 0 && (
         <Callout tone="warn" testId="agent-needs-notice" title={t('needs.noticeTitle', { count: sum.lacking.length })} actions={link}>
-          {sum.lacking.map(n => n.label).join(', ')}
+          {sum.lacking.map(n => n.label || t(`needs.label.${n.kind}`)).join(', ')}
         </Callout>
       )}
       {sum.asks.length > 0 && (

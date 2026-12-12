@@ -1031,7 +1031,8 @@
       "mcp": "Servidor MCP",
       "builtin": "Permiso integrado",
       "network": "Red",
-      "tool-group": "Grupo de herramientas"
+      "tool-group": "Grupo de herramientas",
+      "destinations": "Destinos"
     },
     "ownAccess": "Necesitan su propio acceso",
     "refsApplied_one": "También se compartió {{count}} cosa que usa.",
@@ -1059,7 +1060,10 @@
     "noticeLink": "Ver lo que necesita",
     "asksTitle_one": "Este agente pide {{count}} cosa con la que tu chat no empieza:",
     "asksTitle_other": "Este agente pide {{count}} cosas con las que tu chat no empieza:",
-    "asksHelp": "Se ejecuta como tú. Actívalas en el chat solo si confías en el agente y en la persona que lo compartió."
+    "asksHelp": "Se ejecuta como tú. Actívalas en el chat solo si confías en el agente y en la persona que lo compartió.",
+    "label": {
+      "destinations": "Solo los destinos del propietario: tus chats con él no envían nada"
+    }
   },
   "project": {
     "chip": "Proyecto: {{name}}",
@@ -1874,5 +1878,31 @@
     "deleteAsk_one": "Esta automatización usa el agente. Su próxima ejecución falla hasta que elijas otro agente en ella:",
     "deleteAsk_other": "Estas {{count}} automatizaciones usan el agente. Sus próximas ejecuciones fallan hasta que elijas otro agente en ellas:",
     "deleteAnyway": "Eliminar de todos modos"
+  },
+  "sendTo": {
+    "title": "Puede enviar a",
+    "empty": "Sin lista: el agente sigue los permisos habituales de tus conexiones.",
+    "listed": "El agente solo envía a estos destinos, en sus chats y automatizaciones. Un bot de una app de mensajería mantiene sus propios ajustes.",
+    "add": "Añadir un destino",
+    "noChoices": "No quedan canales aprobados por añadir. Aprueba canales en la página de una conexión de mensajería.",
+    "destination": "{{connection}}: {{channel}}",
+    "unknown": "Canal {{channel}} de una conexión que ya no existe",
+    "unchosen": "Destino aún sin elegir",
+    "remove": "Quitar",
+    "removeFor": "Quitar {{name}}",
+    "state": {
+      "unchosen": "El agente no envía a ningún sitio hasta que elijas uno.",
+      "gone": "La conexión ya no existe.",
+      "no_channel": "El canal se ha quitado o no está aprobado.",
+      "off": "La conexión está desactivada.",
+      "unavailable": "Esta conexión no puede recibir mensajes ahora."
+    },
+    "may": "Puede enviar durante las automatizaciones",
+    "mayHelp": "Una ejecución que lee correo o páginas web podría ser engañada para enviar tus datos.",
+    "blockedTitle": "{{agent}} no lo permite.",
+    "blocked": "La automatización no puede enviar hasta que su agente pueda.",
+    "blockedShared": "Su propietario no lo ha permitido, así que la automatización no puede enviar.",
+    "allowAgent": "Permitir a este agente",
+    "allowFailed": "El agente no se ha cambiado: {{message}}"
   }
 }

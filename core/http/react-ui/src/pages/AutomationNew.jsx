@@ -51,7 +51,7 @@ export default function AutomationNew() {
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState('')
   const [created, setCreated] = useState(null)
-  const { agents, projects } = useAgentProjects()
+  const { agents, projects, reloadAgents } = useAgentProjects()
   const icons = useAddonIcons()
   const set = (patch) => { setTouched(true); setProblem(''); setD((p) => ({ ...p, ...patch })) }
   const setTask = (task) => set({ task })
@@ -253,7 +253,7 @@ export default function AutomationNew() {
         <details data-testid="au-advanced">
           <summary>{t('automations.advanced')}</summary>
           <AdvancedSettings d={d} set={set} picked={picked} delivery={delivery} onDelivery={setDelivery} options={options}
-            destinations={destinations} destError={destError} icons={icons} answer={does === 'ask'} />
+            destinations={destinations} destError={destError} icons={icons} answer={does === 'ask'} onAgentAllowed={reloadAgents} />
         </details>
 
         {problem && <p className="dk-field-error" role="alert" data-testid="au-problem">{problem}</p>}

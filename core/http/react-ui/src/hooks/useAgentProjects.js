@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { chatAgentsApi, chatProjectsApi } from '../utils/api'
 
 // The agents and the projects of the person, for a trigger page that says which
@@ -15,5 +15,7 @@ export function useAgentProjects() {
     ]).then(([agents, projects]) => { if (alive) setState({ agents, projects, ready: true }) })
     return () => { alive = false }
   }, [])
-  return state
+  // Reads the agents again, after a page changed one of them.
+  const reloadAgents = useCallback(() => chatAgentsApi.list().then((r) => setState((s) => ({ ...s, agents: r.agents || [] }))).catch(() => {}), [])
+  return { ...state, reloadAgents }
 }

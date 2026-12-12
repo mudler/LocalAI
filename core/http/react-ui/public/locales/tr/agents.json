@@ -1264,7 +1264,8 @@
       "mcp": "MCP sunucusu",
       "builtin": "Yerleşik yetki",
       "network": "Ağ",
-      "tool-group": "Araç grubu"
+      "tool-group": "Araç grubu",
+      "destinations": "Hedefler"
     },
     "ownAccess": "Kendi erişimlerine ihtiyaçları var",
     "refsApplied_one": "Kullandığı {{count}} şey de paylaşıldı.",
@@ -1292,7 +1293,10 @@
     "noticeLink": "İhtiyaçlarını gör",
     "asksTitle_one": "Bu ajan, sohbetinin olmadan başladığı {{count}} şey istiyor:",
     "asksTitle_other": "Bu ajan, sohbetinin olmadan başladığı {{count}} şey istiyor:",
-    "asksHelp": "Senin kimliğinle çalışır. Bunları sohbette yalnızca ajana ve onu paylaşan kişiye güveniyorsan aç."
+    "asksHelp": "Senin kimliğinle çalışır. Bunları sohbette yalnızca ajana ve onu paylaşan kişiye güveniyorsan aç.",
+    "label": {
+      "destinations": "Yalnızca sahibinin hedefleri: onunla yaptığınız sohbetler hiçbir şey göndermez"
+    }
   },
   "project": {
     "chip": "Proje: {{name}}",
@@ -2101,5 +2105,31 @@
     "deleteAsk_one": "Bu otomasyon ajanı kullanıyor. İçinde başka bir ajan seçene kadar sonraki çalıştırması başarısız olur:",
     "deleteAsk_other": "Bu {{count}} otomasyon ajanı kullanıyor. İçlerinde başka bir ajan seçene kadar sonraki çalıştırmaları başarısız olur:",
     "deleteAnyway": "Yine de sil"
+  },
+  "sendTo": {
+    "title": "Gönderebileceği yerler",
+    "empty": "Liste yok: ajan, bağlantılarınızın olağan izinlerini izler.",
+    "listed": "Ajan sohbetlerinde ve otomasyonlarında yalnızca bunlara gönderir. Bir mesajlaşma uygulamasındaki bot kendi ayarlarını korur.",
+    "add": "Hedef ekle",
+    "noChoices": "Eklenecek onaylı kanal kalmadı. Kanalları bir mesajlaşma bağlantısının sayfasında onaylayın.",
+    "destination": "{{connection}}: {{channel}}",
+    "unknown": "Artık var olmayan bir bağlantının {{channel}} kanalı",
+    "unchosen": "Hedef henüz seçilmedi",
+    "remove": "Kaldır",
+    "removeFor": "{{name}} öğesini kaldır",
+    "state": {
+      "unchosen": "Bir hedef seçene kadar ajan hiçbir yere göndermez.",
+      "gone": "Bağlantı artık yok.",
+      "no_channel": "Kanal kaldırıldı veya onaylı değil.",
+      "off": "Bağlantı kapalı.",
+      "unavailable": "Bu bağlantı şu anda mesaj alamıyor."
+    },
+    "may": "Otomasyonlar sırasında gönderebilir",
+    "mayHelp": "E-posta veya web sayfası okuyan bir çalıştırma, verilerinizi göndermesi için kandırılabilir.",
+    "blockedTitle": "{{agent}} buna izin vermiyor.",
+    "blocked": "Ajanına izin verilene kadar otomasyon gönderemez.",
+    "blockedShared": "Sahibi izin vermedi, bu yüzden otomasyon gönderemez.",
+    "allowAgent": "Bu ajan için izin ver",
+    "allowFailed": "Ajan değiştirilmedi: {{message}}"
   }
 }

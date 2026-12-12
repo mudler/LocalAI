@@ -1294,7 +1294,8 @@
       "mcp": "MCP server",
       "builtin": "Built-in grant",
       "network": "Network",
-      "tool-group": "Tool group"
+      "tool-group": "Tool group",
+      "destinations": "Destinations"
     },
     "ownAccess": "They need access of their own",
     "refsApplied_one": "Also shared {{count}} thing it uses.",
@@ -1322,7 +1323,10 @@
     "noticeLink": "See what it needs",
     "asksTitle_one": "This agent asks for {{count}} thing your chat starts without:",
     "asksTitle_other": "This agent asks for {{count}} things your chat starts without:",
-    "asksHelp": "It runs as you. Turn them on in the chat only if you trust the agent and the person who shared it."
+    "asksHelp": "It runs as you. Turn them on in the chat only if you trust the agent and the person who shared it.",
+    "label": {
+      "destinations": "Only the owner's destinations: your chats with it send nothing"
+    }
   },
   "project": {
     "chip": "Project: {{name}}",
@@ -2132,5 +2136,31 @@
     "deleteAsk_one": "This automation uses the agent. Its next run fails until you choose another agent in it:",
     "deleteAsk_other": "These {{count}} automations use the agent. Their next runs fail until you choose another agent in them:",
     "deleteAnyway": "Delete anyway"
+  },
+  "sendTo": {
+    "title": "Can send to",
+    "empty": "No list: the agent follows the usual permissions of your connections.",
+    "listed": "The agent sends only to these, in its chats and automations. A bot of a messaging app keeps its own settings.",
+    "add": "Add a destination",
+    "noChoices": "No approved channel is left to add. Approve channels on the page of a messaging connection.",
+    "destination": "{{connection}}: {{channel}}",
+    "unknown": "Channel {{channel}} of a connection that is gone",
+    "unchosen": "Destination not chosen yet",
+    "remove": "Remove",
+    "removeFor": "Remove {{name}}",
+    "state": {
+      "unchosen": "The agent sends nowhere until you choose one.",
+      "gone": "The connection is gone.",
+      "no_channel": "The channel was removed or is not approved.",
+      "off": "The connection is off.",
+      "unavailable": "This connection cannot receive messages now."
+    },
+    "may": "May send during automations",
+    "mayHelp": "A run that reads mail or web pages could be tricked into sending your data.",
+    "blockedTitle": "{{agent}} does not allow this.",
+    "blocked": "The automation cannot send until its agent may.",
+    "blockedShared": "Its owner has not allowed it, so the automation cannot send.",
+    "allowAgent": "Allow for this agent",
+    "allowFailed": "The agent was not changed: {{message}}"
   }
 }

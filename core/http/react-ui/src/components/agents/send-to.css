@@ -1,0 +1,6 @@
+.sto-may { display: grid; gap: var(--sp-2); min-width: 0; }
+.sto-may__row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.sto-may__label { min-width: 0; font-weight: 500; color: var(--dk-text); }
+.sto-may .dk-hint { margin: 0; }
+.sto-problem { font-size: var(--fs-small); color: var(--dk-muted); overflow-wrap: anywhere; }
+.sto-remove { margin-left: auto; }

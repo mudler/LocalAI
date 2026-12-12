@@ -1031,7 +1031,8 @@
       "mcp": "Serveur MCP",
       "builtin": "Autorisation intégrée",
       "network": "Réseau",
-      "tool-group": "Groupe d'outils"
+      "tool-group": "Groupe d'outils",
+      "destinations": "Destinations"
     },
     "ownAccess": "Ils ont besoin de leur propre accès",
     "refsApplied_one": "{{count}} élément qu'il utilise a aussi été partagé.",
@@ -1059,7 +1060,10 @@
     "noticeLink": "Voir ce dont il a besoin",
     "asksTitle_one": "Cet agent demande {{count}} élément que votre chat n'a pas au départ :",
     "asksTitle_other": "Cet agent demande {{count}} éléments que votre chat n'a pas au départ :",
-    "asksHelp": "Il s'exécute en votre nom. Activez-les dans le chat seulement si vous faites confiance à l'agent et à la personne qui l'a partagé."
+    "asksHelp": "Il s'exécute en votre nom. Activez-les dans le chat seulement si vous faites confiance à l'agent et à la personne qui l'a partagé.",
+    "label": {
+      "destinations": "Seulement les destinations du propriétaire : vos discussions avec lui n'envoient rien"
+    }
   },
   "project": {
     "chip": "Projet : {{name}}",
@@ -1874,5 +1878,31 @@
     "deleteAsk_one": "Cette automatisation utilise l’agent. Sa prochaine exécution échoue tant que vous n’y choisissez pas un autre agent :",
     "deleteAsk_other": "Ces {{count}} automatisations utilisent l’agent. Leurs prochaines exécutions échouent tant que vous n’y choisissez pas un autre agent :",
     "deleteAnyway": "Supprimer quand même"
+  },
+  "sendTo": {
+    "title": "Peut envoyer à",
+    "empty": "Aucune liste : l'agent suit les autorisations habituelles de vos connexions.",
+    "listed": "L'agent n'envoie qu'à ces destinations, dans ses discussions et automatisations. Un bot d'une application de messagerie garde ses propres réglages.",
+    "add": "Ajouter une destination",
+    "noChoices": "Aucun canal approuvé à ajouter. Approuvez des canaux sur la page d'une connexion de messagerie.",
+    "destination": "{{connection}} : {{channel}}",
+    "unknown": "Canal {{channel}} d'une connexion qui n'existe plus",
+    "unchosen": "Destination pas encore choisie",
+    "remove": "Retirer",
+    "removeFor": "Retirer {{name}}",
+    "state": {
+      "unchosen": "L'agent n'envoie nulle part tant que vous n'en choisissez pas une.",
+      "gone": "La connexion n'existe plus.",
+      "no_channel": "Le canal a été retiré ou n'est pas approuvé.",
+      "off": "La connexion est désactivée.",
+      "unavailable": "Cette connexion ne peut pas recevoir de messages pour le moment."
+    },
+    "may": "Peut envoyer pendant les automatisations",
+    "mayHelp": "Une exécution qui lit des e-mails ou des pages web pourrait être manipulée pour envoyer vos données.",
+    "blockedTitle": "{{agent}} ne le permet pas.",
+    "blocked": "L'automatisation ne peut rien envoyer tant que son agent n'y est pas autorisé.",
+    "blockedShared": "Son propriétaire ne l'a pas autorisé : l'automatisation ne peut pas envoyer.",
+    "allowAgent": "Autoriser pour cet agent",
+    "allowFailed": "L'agent n'a pas été modifié : {{message}}"
   }
 }

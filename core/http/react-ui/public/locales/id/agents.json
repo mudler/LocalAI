@@ -1031,7 +1031,8 @@
       "mcp": "Server MCP",
       "builtin": "Izin bawaan",
       "network": "Jaringan",
-      "tool-group": "Grup alat"
+      "tool-group": "Grup alat",
+      "destinations": "Tujuan"
     },
     "ownAccess": "Mereka perlu akses sendiri",
     "refsApplied_one": "Juga dibagikan {{count}} hal yang dipakainya.",
@@ -1059,7 +1060,10 @@
     "noticeLink": "Lihat yang dibutuhkan",
     "asksTitle_one": "Agen ini meminta {{count}} hal yang tidak ada saat chat Anda dimulai:",
     "asksTitle_other": "Agen ini meminta {{count}} hal yang tidak ada saat chat Anda dimulai:",
-    "asksHelp": "Agen berjalan sebagai Anda. Nyalakan di chat hanya jika Anda memercayai agen dan orang yang membagikannya."
+    "asksHelp": "Agen berjalan sebagai Anda. Nyalakan di chat hanya jika Anda memercayai agen dan orang yang membagikannya.",
+    "label": {
+      "destinations": "Hanya tujuan milik pemilik: obrolan Anda dengannya tidak mengirim apa pun"
+    }
   },
   "project": {
     "chip": "Proyek: {{name}}",
@@ -1874,5 +1878,31 @@
     "deleteAsk_one": "Otomatisasi ini memakai agen tersebut. Eksekusi berikutnya gagal sampai Anda memilih agen lain di dalamnya:",
     "deleteAsk_other": "{{count}} otomatisasi ini memakai agen tersebut. Eksekusi berikutnya gagal sampai Anda memilih agen lain di dalamnya:",
     "deleteAnyway": "Tetap hapus"
+  },
+  "sendTo": {
+    "title": "Dapat mengirim ke",
+    "empty": "Tanpa daftar: agen mengikuti izin biasa dari koneksi Anda.",
+    "listed": "Agen hanya mengirim ke tujuan ini, di obrolan dan otomatisasinya. Bot aplikasi perpesanan tetap memakai pengaturannya sendiri.",
+    "add": "Tambah tujuan",
+    "noChoices": "Tidak ada lagi kanal yang disetujui untuk ditambahkan. Setujui kanal di halaman koneksi perpesanan.",
+    "destination": "{{connection}}: {{channel}}",
+    "unknown": "Kanal {{channel}} dari koneksi yang sudah tidak ada",
+    "unchosen": "Tujuan belum dipilih",
+    "remove": "Hapus",
+    "removeFor": "Hapus {{name}}",
+    "state": {
+      "unchosen": "Agen tidak mengirim ke mana pun sampai Anda memilih tujuan.",
+      "gone": "Koneksi sudah tidak ada.",
+      "no_channel": "Kanal dihapus atau tidak disetujui.",
+      "off": "Koneksi dimatikan.",
+      "unavailable": "Koneksi ini sekarang tidak dapat menerima pesan."
+    },
+    "may": "Boleh mengirim saat otomatisasi",
+    "mayHelp": "Eksekusi yang membaca email atau halaman web bisa dikelabui untuk mengirim data Anda.",
+    "blockedTitle": "{{agent}} tidak mengizinkannya.",
+    "blocked": "Otomatisasi tidak bisa mengirim sampai agennya diizinkan.",
+    "blockedShared": "Pemiliknya belum mengizinkan, jadi otomatisasi tidak bisa mengirim.",
+    "allowAgent": "Izinkan untuk agen ini",
+    "allowFailed": "Agen tidak diubah: {{message}}"
   }
 }

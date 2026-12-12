@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { unusableConnections } from '../../utils/triggerDelivery'
 import { ActsEditor } from '../TriggerActs'
 import DeliveryField from '../agents/DeliveryField'
+import { AutomationSend } from '../agents/MaySend'
 import { Group } from './WizardBits'
 
 // The settings most automations never change, in groups with plain names:
@@ -10,7 +11,7 @@ import { Group } from './WizardBits'
 // and which files and Home widget it uses. The wizard and the editor show
 // the same groups. answer is false when no agent answers (a reminder or a
 // workflow), so "Where the answer goes" is left out.
-export default function AdvancedSettings({ d, set, picked, delivery, onDelivery, options, destinations, destError, icons, answer = true, trigger = null }) {
+export default function AdvancedSettings({ d, set, picked, delivery, onDelivery, options, destinations, destError, icons, answer = true, trigger = null, onAgentAllowed }) {
   const { t } = useTranslation(['agents', 'chats'])
   const setTask = (patch) => set({ task: { ...d.task, ...patch } })
   return (
@@ -40,6 +41,7 @@ export default function AdvancedSettings({ d, set, picked, delivery, onDelivery,
       {answer && (
         <Group title={t('automations.groups.answer')} hint={t('automations.groups.answerHint')} testId="au-group-answer">
           <DeliveryField value={delivery} onChange={onDelivery} options={options} unusable={unusableConnections(destinations)} trigger={trigger} fromChat={!!trigger?.source_chat_id} error={destError} icons={icons} />
+          <AutomationSend acts={d.task.acts} onActs={(acts) => setTask({ acts })} agent={picked || null} onAllowed={onAgentAllowed} readOnly={!!trigger?.read_only} />
         </Group>
       )}
       <Group title={t('automations.groups.files')} hint={t('automations.groups.filesHint')} testId="au-group-files">

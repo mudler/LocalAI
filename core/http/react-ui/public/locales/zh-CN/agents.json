@@ -1294,7 +1294,8 @@
       "mcp": "MCP 服务器",
       "builtin": "内置权限",
       "network": "网络",
-      "tool-group": "工具组"
+      "tool-group": "工具组",
+      "destinations": "目标"
     },
     "ownAccess": "他们需要自己的访问权限",
     "refsApplied_one": "还共享了它使用的 {{count}} 项内容。",
@@ -1322,7 +1323,10 @@
     "noticeLink": "查看它需要的内容",
     "asksTitle_one": "此智能体请求 {{count}} 项你的聊天开始时没有的内容：",
     "asksTitle_other": "此智能体请求 {{count}} 项你的聊天开始时没有的内容：",
-    "asksHelp": "它以你的身份运行。只有在你信任此智能体和分享它的人时，才在聊天中打开它们。"
+    "asksHelp": "它以你的身份运行。只有在你信任此智能体和分享它的人时，才在聊天中打开它们。",
+    "label": {
+      "destinations": "仅限所有者的目标：你与它的聊天不会发送任何内容"
+    }
   },
   "project": {
     "chip": "项目：{{name}}",
@@ -2132,5 +2136,31 @@
     "deleteAsk_one": "此自动化使用了该智能体。在你为它选择其他智能体之前，它的下一次运行会失败：",
     "deleteAsk_other": "这 {{count}} 个自动化使用了该智能体。在你为它们选择其他智能体之前，它们的下一次运行会失败：",
     "deleteAnyway": "仍然删除"
+  },
+  "sendTo": {
+    "title": "可发送到",
+    "empty": "没有列表：智能体遵循你的连接的常规权限。",
+    "listed": "智能体在聊天和自动化中只向这些目标发送。即时通讯应用中的机器人保留自己的设置。",
+    "add": "添加目标",
+    "noChoices": "没有可添加的已批准频道。请在消息连接页面批准频道。",
+    "destination": "{{connection}}：{{channel}}",
+    "unknown": "已不存在的连接中的频道 {{channel}}",
+    "unchosen": "尚未选择目标",
+    "remove": "移除",
+    "removeFor": "移除 {{name}}",
+    "state": {
+      "unchosen": "选择目标之前，智能体不会向任何地方发送。",
+      "gone": "该连接已不存在。",
+      "no_channel": "该频道已移除或未获批准。",
+      "off": "该连接已关闭。",
+      "unavailable": "该连接目前无法接收消息。"
+    },
+    "may": "可在自动化运行期间发送",
+    "mayHelp": "读取邮件或网页的运行可能被诱导发送你的数据。",
+    "blockedTitle": "{{agent}} 不允许此操作。",
+    "blocked": "在智能体获得许可之前，自动化无法发送。",
+    "blockedShared": "其所有者未允许，因此自动化无法发送。",
+    "allowAgent": "为此智能体启用",
+    "allowFailed": "智能体未更改：{{message}}"
   }
 }

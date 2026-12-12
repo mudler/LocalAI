@@ -154,6 +154,9 @@ export function agentPayload(form, opts) {
       .map(([k, ids]) => [k, [].concat(ids || []).filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()).filter((id, i, a) => a.indexOf(id) === i)])
       .filter(([, ids]) => ids.length))
   }
+  // The destinations the agent may send to. Sent once the agent has a list or
+  // the person changed it ([] clears); a write without it keeps the stored one.
+  if (Array.isArray(form.send_to)) body.send_to = form.send_to.map((d) => ({ connection: d.connection, channel: d.channel }))
   // The resources the agent may use for each add-on that scopes them per
   // agent. Sent once the agent has the field or the person changed it ({}
   // clears); a write without it keeps the stored list.

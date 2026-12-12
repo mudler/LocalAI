@@ -1031,7 +1031,8 @@
       "mcp": "Servidor MCP",
       "builtin": "Permissão integrada",
       "network": "Rede",
-      "tool-group": "Grupo de ferramentas"
+      "tool-group": "Grupo de ferramentas",
+      "destinations": "Destinos"
     },
     "ownAccess": "Precisam de acesso próprio",
     "refsApplied_one": "Também foi compartilhado {{count}} item que ele usa.",
@@ -1059,7 +1060,10 @@
     "noticeLink": "Ver do que ele precisa",
     "asksTitle_one": "Este agente pede {{count}} item com o qual seu chat não começa:",
     "asksTitle_other": "Este agente pede {{count}} itens com os quais seu chat não começa:",
-    "asksHelp": "Ele roda como você. Ligue-os no chat só se você confiar no agente e na pessoa que o compartilhou."
+    "asksHelp": "Ele roda como você. Ligue-os no chat só se você confiar no agente e na pessoa que o compartilhou.",
+    "label": {
+      "destinations": "Apenas os destinos do proprietário: suas conversas com ele não enviam nada"
+    }
   },
   "project": {
     "chip": "Projeto: {{name}}",
@@ -1874,5 +1878,31 @@
     "deleteAsk_one": "Esta automação usa o agente. A próxima execução falha até você escolher outro agente nela:",
     "deleteAsk_other": "Estas {{count}} automações usam o agente. As próximas execuções falham até você escolher outro agente nelas:",
     "deleteAnyway": "Excluir mesmo assim"
+  },
+  "sendTo": {
+    "title": "Pode enviar para",
+    "empty": "Sem lista: o agente segue as permissões normais das suas conexões.",
+    "listed": "O agente envia apenas para estes destinos, nas conversas e automações. Um bot de um app de mensagens mantém as próprias configurações.",
+    "add": "Adicionar destino",
+    "noChoices": "Não há mais canais aprovados para adicionar. Aprove canais na página de uma conexão de mensagens.",
+    "destination": "{{connection}}: {{channel}}",
+    "unknown": "Canal {{channel}} de uma conexão que não existe mais",
+    "unchosen": "Destino ainda não escolhido",
+    "remove": "Remover",
+    "removeFor": "Remover {{name}}",
+    "state": {
+      "unchosen": "O agente não envia para lugar nenhum até você escolher um.",
+      "gone": "A conexão não existe mais.",
+      "no_channel": "O canal foi removido ou não está aprovado.",
+      "off": "A conexão está desligada.",
+      "unavailable": "Esta conexão não pode receber mensagens agora."
+    },
+    "may": "Pode enviar durante automações",
+    "mayHelp": "Uma execução que lê e-mails ou páginas web pode ser enganada para enviar seus dados.",
+    "blockedTitle": "{{agent}} não permite isso.",
+    "blocked": "A automação não pode enviar até que o agente possa.",
+    "blockedShared": "O proprietário não permitiu, então a automação não pode enviar.",
+    "allowAgent": "Permitir para este agente",
+    "allowFailed": "O agente não foi alterado: {{message}}"
   }
 }

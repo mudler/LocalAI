@@ -44,6 +44,8 @@ import AgentPresets, { AppliedNotice } from '../components/agents/AgentPresets'
 // eslint-disable-next-line no-unused-vars
 import AgentConnected from '../components/agents/AgentConnected'
 // eslint-disable-next-line no-unused-vars
+import AgentSendTo from '../components/agents/AgentSendTo'
+// eslint-disable-next-line no-unused-vars
 import AgentUsesPanel from '../components/agents/AgentUsesPanel'
 // eslint-disable-next-line no-unused-vars
 import AgentFiles from '../components/agents/AgentFiles'
@@ -456,6 +458,7 @@ function AgentEditor() {
       state = runsOverServer({ value: n, server: savedConfig?.server_runs_at_once || 0 }) ? 'needs' : 'ready'
     }
     else if (s.id === 'Connected') {
+      keys = ['send_to']
       summary = tools.connections.length ? t('create.connections.summary', { count: tools.connections.length }) : t('create.noneYet')
       state = 'ready'
     }
@@ -642,7 +645,7 @@ function AgentEditor() {
       case 'Effective':
         return <AgentEffective lines={effective} dirty={dirty} isEdit={isEdit} hasConnections={access.length > 0} onGoTo={goTo} />
       case 'Connected':
-        return <AgentConnected bindings={tools.connections} />
+        return <div className="aed-conn"><AgentConnected bindings={tools.connections} /><AgentSendTo form={form} updateField={updateField} /></div>
       case 'Uses':
         return (
           <AgentUsesPanel
