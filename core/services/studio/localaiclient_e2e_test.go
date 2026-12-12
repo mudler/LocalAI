@@ -1057,8 +1057,11 @@ var _ = Describe("the LocalAI client tools of the chats, end to end", func() {
 		// The compact budget went from 4700 to 4800 with compactBudgetBytes in
 		// 7a77eb5fbf, which added the add-on access tools to the prompt. It went
 		// from 4800 to 4820 when reclaim_storage joined safety rule 1 (the
-		// measured size went from 4,784 to 4,803 bytes).
-		const compactBudget, clientBudget = 4820, 9900
+		// measured size went from 4,784 to 4,803 bytes). The client budget went
+		// from 9,900 to 10,400 with the model argument of 19 client tools ("Omit
+		// for default. Prefer one loaded (list_models)."), the same hint that
+		// moved clientBudgetBytes from 11,250 to 11,700 in the localaitools specs.
+		const compactBudget, clientBudget = 4820, 10400
 
 		It("keeps an administrator's turn under the admin budgets and the client group under its own", func() {
 			r := newE2ERig(scriptCall)
