@@ -8709,7 +8709,7 @@
     files:
       - filename: ds4flash.gguf
         uri: https://huggingface.co/unsloth/DeepSeek-V4-Flash-Vision-Exp-GGUF
-        sha256: 64e45ddaebfabfabe9b224e018f82b28c9966b44fcaf361aa37dc87db8073195
+        sha256: d376fb0154d73ac646778fe045a5bbf4eaa85ffbe1f4d64abf92507a7308c159
     overrides:
       backend: ds4
       function:
