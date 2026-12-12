@@ -178,8 +178,8 @@ Configure the collections (the knowledge base) and the models the [chats]({{%rel
 
 - **Collections**: Enable or disable the collections service (the Knowledge page)
 - **Default model for collections**: Default LLM model of the collections service
-- **Chat image model** (`chats_vision_model`, default empty, applies at once): the model the chats use to describe an image (`describe_image`). Empty, or a model that is not installed: the chat's own model when it can look at images, else the first installed model, by name, that can.
-- **Chat transcription model** (`chats_transcription_model`, default empty, applies at once): the model the chats use to transcribe audio. Empty, or a model that is not installed: the first installed model, by name, that can transcribe.
+- **Chat image model** (`chats_vision_model`, default empty, applies at once): the model the chats use to describe an image (`describe_image`). Empty, or a model that is not installed: the chat's own model when it can look at images, else a loaded model that can, else the first installed model, by name, that can.
+- **Chat transcription model** (`chats_transcription_model`, default empty, applies at once): the model the chats use to transcribe audio. Empty, or a model that is not installed: a loaded model that can transcribe, else the first installed model, by name, that can.
 - **Embedding Model**: Model used for knowledge base embeddings (default: `granite-embedding-107m-multilingual`)
 - **Max Chunking Size**: Maximum chunk size for document ingestion (default: `400`)
 - **Chunk Overlap**: Overlap between document chunks (default: `0`)
