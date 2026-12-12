@@ -76,7 +76,8 @@
     "copy": "복사",
     "regenerate": "다시 생성",
     "jumpToLatest": "Jump to latest",
-    "reuse": "편집해서 다시 보내기"
+    "reuse": "편집해서 다시 보내기",
+    "editResend": "다시 보내기"
   },
   "streaming": {
     "transferring": "모델 전송 중...",
