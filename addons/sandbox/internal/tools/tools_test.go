@@ -111,7 +111,31 @@ type closingRunner struct {
 
 func (c *closingRunner) Close(context.Context) error { c.closed++; return c.err }
 
+// hookRunner runs fn in place of a call.
+type hookRunner struct {
+	fn func(ctx context.Context) (string, error)
+}
+
+func (h hookRunner) Run(ctx context.Context, _ runner.Request) (string, error) { return h.fn(ctx) }
+
 var _ = Describe("Sandbox tools", func() {
+	It("shows what the call does before its command on the progress read, and gives the model the words of a failure", func() {
+		var rt contract.Runtime
+		var seen map[string]any
+		rt = tools.New(hookRunner{fn: func(ctx context.Context) (string, error) {
+			runner.ReportProgress(ctx, "Syncing your files into the sandbox (12s)")
+			seen = read(rt, contract.ToolProgressTool, "alice", map[string]any{"invocation": "t0123456789abcdef"}, "p0123456789abcdef")
+			return "", &runner.PrepareError{Stage: "syncing your files into the sandbox", Elapsed: 9 * time.Minute, Limit: 8 * time.Minute}
+		}}, nil, nil)
+		res, err := rt.(contract.ActRuntime).Act(context.Background(), env("bash", "alice", "conv1", map[string]any{"command": "ls"}))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(seen).To(HaveKeyWithValue("progress", HaveKeyWithValue("message", "Syncing your files into the sandbox (12s)")))
+		var out map[string]any
+		Expect(json.Unmarshal(res.Payload, &out)).To(Succeed())
+		Expect(out["ok"]).To(Equal(false))
+		Expect(out["error"]).To(And(ContainSubstring("not ready in time"), ContainSubstring("without the sandbox")))
+	})
+
 	It("runs a call as the user of the request in the conversation of the chat", func() {
 		f := &fakeRunner{out: "hello\n"}
 		out, err := act(f, env("bash", "alice", "conv1", map[string]any{"command": "echo hello"}))

@@ -57,7 +57,7 @@ func (s *sbx) Suspend(ctx context.Context) (sandbox.SnapshotRef, error) {
 		return sandbox.SnapshotRef{}, err
 	}
 	defer unlock()
-	if _, _, err := s.checkpoint(ctx, "Checkpoint before suspend", false); err != nil {
+	if _, _, err := s.checkpoint(ctx, "Checkpoint before suspend", false, true); err != nil {
 		return sandbox.SnapshotRef{}, err
 	}
 	snap := filepath.Join(s.dir, "checkpoint")

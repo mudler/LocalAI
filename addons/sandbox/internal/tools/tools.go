@@ -420,6 +420,9 @@ func (r *runtime) Act(ctx context.Context, env contract.Envelope) (contract.Resu
 	report, finish := r.progress.Begin(env)
 	defer finish()
 	ctx = profiles.WithImageWait(ctx, report)
+	// What the call does before its command starts (waiting for the sandbox,
+	// syncing files, starting it) shows on the step of the call.
+	ctx = runner.WithProgress(ctx, func(msg string) { report(&contract.ToolProgress{Message: msg}) })
 	out, err := r.run.Run(ctx, runner.Request{User: user, Conversation: conv, Operation: op, Tool: tool, Args: bytes.TrimSpace(args), Call: call})
 	switch {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):

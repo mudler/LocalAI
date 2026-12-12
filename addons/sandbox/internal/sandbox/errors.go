@@ -7,4 +7,7 @@ var (
 	ErrUnsupported = coresandbox.ErrUnsupported
 	ErrGone        = coresandbox.ErrGone
 	ErrBusy        = coresandbox.ErrBusy
+	// ErrNoActor means a store call had no request to act for (see the core
+	// package).
+	ErrNoActor = coresandbox.ErrNoActor
 )

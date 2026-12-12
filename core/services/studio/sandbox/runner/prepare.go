@@ -92,6 +92,9 @@ func WithProgress(ctx context.Context, report func(message string)) context.Cont
 	return context.WithValue(ctx, progressKey{}, report)
 }
 
+// ReportProgress sends a line to the progress function of ctx, if it has one.
+func ReportProgress(ctx context.Context, msg string) { reportProgress(ctx, msg) }
+
 func reportProgress(ctx context.Context, msg string) {
 	if f, ok := ctx.Value(progressKey{}).(func(string)); ok && f != nil {
 		f(msg)

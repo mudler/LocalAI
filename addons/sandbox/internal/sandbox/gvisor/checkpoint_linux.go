@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -53,16 +54,19 @@ func (s *sbx) Checkpoint(ctx context.Context, title string) (workspace.ChangeSet
 		return workspace.ChangeSet{}, nil, err
 	}
 	defer unlock()
-	return s.checkpoint(ctx, title, false)
+	return s.checkpoint(ctx, title, false, false)
 }
 
 // checkpoint pauses the sandbox, reads the upper layer, resumes it and
 // commits. With keepPaused it leaves the sandbox paused when the commit and
-// the state save worked; the caller then stops it. The sandbox runs again on
+// the state save worked; the caller then stops it. With background the
+// checkpoint is of a task that no request started (the suspend of an idle
+// sandbox): a store that has no user to act for then leaves the layer where it
+// is, the commit is left to the next call, and the checkpoint succeeds. The sandbox runs again on
 // every other path, with a context of its own, so a cancelled ctx cannot
 // leave it paused. A resume error is joined into the returned error, never
 // dropped. The caller holds op, mu and the folder lock (lockOwned).
-func (s *sbx) checkpoint(ctx context.Context, title string, keepPaused bool) (cs workspace.ChangeSet, conflicts []workspace.Conflict, err error) {
+func (s *sbx) checkpoint(ctx context.Context, title string, keepPaused, background bool) (cs workspace.ChangeSet, conflicts []workspace.Conflict, err error) {
 	in := s.in
 	paused := false
 	resume := func() error {
@@ -138,6 +142,12 @@ func (s *sbx) checkpoint(ctx context.Context, title string, keepPaused bool) (cs
 	}
 	cs, conflicts, err = s.env.Store.CommitUpper(ctx, s.st.View, s.env.Actor, s.st.Base, src,
 		workspace.UpperOptions{Title: title, Own: s.st.Own})
+	if err != nil && background && errors.Is(err, sandbox.ErrNoActor) {
+		// Nothing was committed and the index is not moved, so the next call
+		// sends what is in the layer. A suspend keeps the layer.
+		log.Printf("gvisor: sandbox %s is idle and has changes that only a request can commit; keeping them for the next call", s.id)
+		return workspace.ChangeSet{}, nil, resumeErr
+	}
 	if err != nil && !errors.Is(err, workspace.ErrCommitted) {
 		return workspace.ChangeSet{}, nil, errors.Join(err, resumeErr)
 	}
@@ -192,7 +202,7 @@ func (s *sbx) Refresh(ctx context.Context) error {
 	if err := errors.Join(removeAll(lowerOld), removeAll(upperOld)); err != nil {
 		return fmt.Errorf("gvisor: refresh: removing the folders of an earlier refresh: %w", err)
 	}
-	if _, _, err := s.checkpoint(ctx, "Checkpoint before refresh", true); err != nil {
+	if _, _, err := s.checkpoint(ctx, "Checkpoint before refresh", true, false); err != nil {
 		return err
 	}
 	old := s.in
