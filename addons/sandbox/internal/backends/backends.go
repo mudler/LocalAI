@@ -26,6 +26,7 @@ import (
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/runner"
 
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/atomicfile"
 )
 
@@ -51,6 +52,33 @@ var (
 	ErrUnknown      = errors.New("unknown backend")
 	ErrNotConfirmed = errors.New("the host backend needs its confirmation phrase")
 )
+
+// The start limit is how long a call may wait for its sandbox to be ready:
+// the check for changed files, and making, waking or refreshing it (see
+// runner.Options.PrepareBudget). The wait for the previous command of the chat
+// comes on top, and both are part of the action call, so the largest value
+// leaves room in contract.ActTimeout for the command itself.
+const (
+	DefaultStartLimit = runner.DefaultPrepareBudget
+	MinStartLimit     = time.Minute
+	MaxStartLimit     = contract.ActTimeout - runner.DefaultLockBudget - 3*time.Minute
+)
+
+// ErrStartLimit refuses a start limit outside its range.
+var ErrStartLimit = fmt.Errorf("the start limit must be a whole number of minutes from %d to %d",
+	MinStartLimit/time.Minute, MaxStartLimit/time.Minute)
+
+func validStartLimit(d time.Duration) bool {
+	return d >= MinStartLimit && d <= MaxStartLimit && d%time.Minute == 0
+}
+
+// StartLimitStatus is the start limit and its range, in minutes.
+type StartLimitStatus struct {
+	Minutes int `json:"minutes"`
+	Min     int `json:"min"`
+	Max     int `json:"max"`
+	Default int `json:"default"`
+}
 
 // probeTTL is how long a failed probe is remembered.
 const probeTTL = 30 * time.Second
@@ -80,6 +108,8 @@ type Selector struct {
 type settings struct {
 	Backend       Setting `json:"backend"`
 	HostConfirmed bool    `json:"hostConfirmed,omitempty"`
+	// StartLimitMinutes is 0 for the default.
+	StartLimitMinutes int `json:"startLimitMinutes,omitempty"`
 }
 
 type probeFailure struct {
@@ -111,6 +141,11 @@ func Open(o Options) (*Selector, error) {
 			s.loadNote = "The saved choice was the host backend without its confirmation, so the backend is chosen automatically."
 		} else {
 			s.set = f
+		}
+		// Kept even when the backend choice was not: they are separate.
+		s.set.StartLimitMinutes = 0
+		if m := f.StartLimitMinutes; m >= int(MinStartLimit/time.Minute) && m <= int(MaxStartLimit/time.Minute) {
+			s.set.StartLimitMinutes = m
 		}
 	}
 	return s, nil
@@ -246,7 +281,7 @@ func (s *Selector) Set(b Setting) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	next := settings{Backend: b, HostConfirmed: s.set.HostConfirmed && b == Host}
+	next := settings{Backend: b, HostConfirmed: s.set.HostConfirmed && b == Host, StartLimitMinutes: s.set.StartLimitMinutes}
 	if b == Host {
 		if !s.set.HostConfirmed {
 			return ErrNotConfirmed
@@ -271,6 +306,37 @@ func first(l []Setting) Setting {
 		return ""
 	}
 	return l[0]
+}
+
+// StartLimit is the start limit in effect.
+func (s *Selector) StartLimit() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.startLimit()
+}
+
+func (s *Selector) startLimit() time.Duration {
+	if s.set.StartLimitMinutes == 0 {
+		return DefaultStartLimit
+	}
+	return time.Duration(s.set.StartLimitMinutes) * time.Minute
+}
+
+// SetStartLimit saves the start limit. It applies from the next call, and no
+// sandbox is stopped for it.
+func (s *Selector) SetStartLimit(d time.Duration) error {
+	if !validStartLimit(d) {
+		return ErrStartLimit
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prev := s.set
+	s.set.StartLimitMinutes = int(d / time.Minute)
+	if err := s.save(); err != nil {
+		s.set = prev
+		return err
+	}
+	return nil
 }
 
 // ConfirmHost records that the phrase was typed. It does not choose the host.
@@ -332,13 +398,18 @@ type Status struct {
 	// page shows it for as long as it is true.
 	HostNotice bool   `json:"hostNotice"`
 	Note       string `json:"note,omitempty"`
+	// StartLimit is how long a call may wait for its sandbox.
+	StartLimit StartLimitStatus `json:"startLimit"`
 }
 
 // Status probes every backend and says which one runs now.
 func (s *Selector) Status() Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := Status{Setting: s.set.Backend, HostConfirmed: s.set.HostConfirmed, Note: s.loadNote}
+	st := Status{Setting: s.set.Backend, HostConfirmed: s.set.HostConfirmed, Note: s.loadNote, StartLimit: StartLimitStatus{
+		Minutes: int(s.startLimit() / time.Minute), Default: int(DefaultStartLimit / time.Minute),
+		Min: int(MinStartLimit / time.Minute), Max: int(MaxStartLimit / time.Minute),
+	}}
 	for _, k := range []Setting{KVM, GVisor, VZ, Host} {
 		_, held := s.held[k]
 		b, err := s.get(k)

@@ -34,6 +34,7 @@ When it is on, the `bash` tool of the chat runs in the sandbox. Without it, a ch
 - Your files are mounted under `/workspace/home`. Each command starts there.
 - After each command, what changed is saved to your files as one change. You can undo it in the history of Files. If someone else changed the same file, their version stays and the sandbox version is saved as a copy.
 - A sandbox is suspended after 10 minutes without use.
+- A command waits up to 10 minutes for its sandbox to be ready. An administrator can change this [start time limit]({{% relref "/addons/catalogue/work/sandbox-settings#start-time-limit" %}}).
 - An answer is cut at 64 KiB. A command stops after 120 seconds by default, and after 28 minutes at most.
 
 ## Network
@@ -52,6 +53,7 @@ The `base` profile has Python with pandas, matplotlib, openpyxl, python-docx, py
 |---|---|
 | The chat says it cannot run commands | Open the Sandbox page. It names the backend that runs, or why none works. An administrator sees the reason for each backend. |
 | gVisor fails with `cannot read client sync file` | The host needs an AppArmor profile that allows user namespaces, and a container that may create them. |
+| The sandbox was not ready in time | Run the command again. With many files, an administrator can raise the [start time limit]({{% relref "/addons/catalogue/work/sandbox-settings#start-time-limit" %}}). |
 | `pip install` fails | The network is Off. Ask an administrator to raise the most a chat can choose. |
 
 For the settings and the host backend, see [Sandbox backends and settings]({{% relref "/addons/catalogue/work/sandbox-settings#sandbox-backends-and-settings" %}}).

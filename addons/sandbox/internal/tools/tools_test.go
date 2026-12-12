@@ -75,6 +75,7 @@ type fakeSettings struct {
 	st      backends.Status
 	set     []backends.Setting
 	phrases []string
+	limits  []time.Duration
 	reset   int
 	err     error
 }
@@ -86,6 +87,10 @@ func (f *fakeSettings) Set(b backends.Setting) error {
 }
 func (f *fakeSettings) ConfirmHost(p string) error { f.phrases = append(f.phrases, p); return f.err }
 func (f *fakeSettings) Reset()                     { f.reset++ }
+func (f *fakeSettings) SetStartLimit(d time.Duration) error {
+	f.limits = append(f.limits, d)
+	return f.err
+}
 
 type fakeAdmin map[string]bool
 
@@ -134,6 +139,25 @@ var _ = Describe("Sandbox tools", func() {
 		Expect(json.Unmarshal(res.Payload, &out)).To(Succeed())
 		Expect(out["ok"]).To(Equal(false))
 		Expect(out["error"]).To(And(ContainSubstring("not ready in time"), ContainSubstring("without the sandbox")))
+	})
+
+	It("lets only an administrator set the start limit, and does not stop the sandboxes for it", func() {
+		f := &fakeSettings{st: backends.Status{StartLimit: backends.StartLimitStatus{Minutes: 10, Min: 1, Max: 25, Default: 10}}}
+		rt := tools.New(&fakeRunner{}, f, fakeAdmin{"r0123456789abcdef": true})
+		got := read(rt, tools.ToolSetStartLimit, "alice", map[string]any{"minutes": 20}, "u0123456789abcdef")
+		Expect(got).To(HaveKeyWithValue("ok", false))
+		Expect(f.limits).To(BeEmpty())
+		got = read(rt, tools.ToolSetStartLimit, "root", map[string]any{"minutes": 20}, "r0123456789abcdef")
+		Expect(got).To(HaveKeyWithValue("ok", true))
+		Expect(f.limits).To(Equal([]time.Duration{20 * time.Minute}))
+		Expect(f.reset).To(BeZero())
+		got = read(rt, tools.ToolStatus, "root", map[string]any{}, "r0123456789abcdef")
+		Expect(got).To(HaveKeyWithValue("startLimit", HaveKeyWithValue("minutes", BeNumerically("==", 10))))
+		got = read(rt, tools.ToolStatus, "alice", map[string]any{}, "u0123456789abcdef")
+		Expect(got).NotTo(HaveKey("startLimit"))
+		f.err = backends.ErrStartLimit
+		got = read(rt, tools.ToolSetStartLimit, "root", map[string]any{"minutes": 99}, "r0123456789abcdef")
+		Expect(got).To(HaveKeyWithValue("error", backends.ErrStartLimit.Error()))
 	})
 
 	It("runs a call as the user of the request in the conversation of the chat", func() {
@@ -248,7 +272,7 @@ var _ = Describe("Sandbox tools", func() {
 	// chat's own file tools. Its bash replaces the chat's built-in bash.
 	It("offers bash and the settings tools only, and bash shadows the built-in", func() {
 		Expect(tools.Tools).To(Equal([]string{"bash"}))
-		Expect(tools.Declared()).To(Equal([]string{"bash", "execution-status", "status", "set-backend", "confirm-host", "job", "prepare-profile", "tool-progress"}))
+		Expect(tools.Declared()).To(Equal([]string{"bash", "execution-status", "status", "set-backend", "confirm-host", "set-start-limit", "job", "prepare-profile", "tool-progress"}))
 		for _, d := range tools.Definitions() {
 			if d.Name == "bash" {
 				Expect(d.Shadows).To(Equal("bash"))
@@ -348,7 +372,7 @@ var _ = Describe("Sandbox tools", func() {
 			case "job":
 				Expect(d.Kind).To(Equal(contract.ToolKindAction), "job runs code as the user")
 				Expect(d.UIOnly).To(BeTrue(), "no model calls the job tool")
-			case "execution-status", "set-backend", "confirm-host", contract.ToolProgressTool:
+			case "execution-status", "set-backend", "confirm-host", "set-start-limit", contract.ToolProgressTool:
 				Expect(d.Kind).To(Equal(contract.ToolKindRead), "%s must be a read tool for the settings page only", d.Name)
 				Expect(d.UIOnly).To(BeTrue(), "%s must be a read tool for the settings page only", d.Name)
 			default:

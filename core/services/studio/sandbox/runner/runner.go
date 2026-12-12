@@ -121,6 +121,10 @@ type Options struct {
 	// together. Past it the call fails with a PrepareError instead of waiting
 	// on. Zero: DefaultPrepareBudget.
 	PrepareBudget time.Duration
+	// PrepareLimit, when set, is asked at every call for the budget in effect,
+	// so that a changed setting applies without a restart. Zero or less:
+	// PrepareBudget.
+	PrepareLimit func() time.Duration
 	// LockBudget bounds the wait for the previous call of the same chat to
 	// end. Zero: DefaultLockBudget.
 	LockBudget time.Duration
@@ -585,7 +589,9 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 				// The refresh may read the whole view, which takes longer than
 				// a sync of the changed paths: the backend bounds the sync by
 				// RefreshBudget, and the whole refresh ends at FullRefreshBudget.
-				rctx, cancel := context.WithTimeout(ctx, m.o.FullRefreshBudget)
+				// It ends before the whole wait does, whatever the limit
+				// is, so that the command still runs on the old files.
+				rctx, cancel := context.WithTimeout(ctx, min(m.o.FullRefreshBudget, pp.budget-pp.budget/8))
 				defer cancel()
 				err := e.sb.Refresh(sandbox.WithSyncBudget(rctx, m.o.RefreshBudget))
 				spent = rctx.Err() != nil // read before cancel runs
@@ -677,12 +683,22 @@ func (m *Manager) lock(ctx context.Context, e *entry, r Request) error {
 	return &PrepareError{Stage: stageWaiting, Elapsed: time.Since(waited), Limit: m.o.LockBudget}
 }
 
-// prepared makes the entry ready for the command of r, within PrepareBudget.
+// prepareBudget is the budget of the wait of the call that starts now.
+func (m *Manager) prepareBudget() time.Duration {
+	if m.o.PrepareLimit != nil {
+		if d := m.o.PrepareLimit(); d > 0 {
+			return d
+		}
+	}
+	return m.o.PrepareBudget
+}
+
+// prepared makes the entry ready for the command of r, within the prepare budget.
 // It returns the context the command and its checkpoint run in, which the
 // caller must cancel (cancel is nil only when the context was not made). The
 // entry's lock is held.
 func (m *Manager) prepared(ctx context.Context, e *entry, r Request) (context.Context, context.CancelFunc, error) {
-	ctx, pp, stopBudget, cancel := startPrep(ctx, m.o.PrepareBudget)
+	ctx, pp, stopBudget, cancel := startPrep(ctx, m.prepareBudget())
 	ctx = context.WithValue(ctx, requestKey{}, r)
 	if m.o.Prepare != nil {
 		ctx = m.o.Prepare(ctx, r)

@@ -1,4 +1,4 @@
-import { settingsModel, GVISOR_DOCS } from './lib/model.js'
+import { settingsModel, parseStartLimit, GVISOR_DOCS } from './lib/model.js'
 
 // The settings section of the Sandbox add-on, drawn on the Settings tab of the
 // add-on's details for an administrator. It shows each backend with its state
@@ -42,7 +42,7 @@ export function createSettings(sdk, t) {
     )
   }
 
-  function SandboxSettingsView({ model, draft, phrase, busy, error, onDraft, onPhrase, onSave }) {
+  function SandboxSettingsView({ model, draft, phrase, limit = '', busy, error, limitError = '', onDraft, onPhrase, onSave, onLimit, onSaveLimit }) {
     if (model.hidden) return null
     const usable = new Map(model.backends.map(b => [b.name, b.usable]))
     const options = model.options.map(o => ({
@@ -84,6 +84,17 @@ export function createSettings(sdk, t) {
             <Button variant="primary" size="sm" busy={busy} disabled={busy || draft === model.setting} onClick={onSave} testId="sandbox-save">{t('sandbox.settings.save')}</Button>
           </Actions>
         </Section>
+        {model.startLimit && (
+          <Section title={t('sandbox.settings.startTitle')} description={t('sandbox.settings.startIntro')}>
+            <Field label={t('sandbox.settings.startLabel')} help={fill('sandbox.settings.startHelp', model.startLimit)}>
+              <TextInput value={limit} onChange={onLimit} disabled={busy} testId="sandbox-start-limit" />
+            </Field>
+            {limitError && <Callout tone="error" role="alert" testId="sandbox-start-limit-error">{limitError}</Callout>}
+            <Actions>
+              <Button variant="primary" size="sm" busy={busy} disabled={busy || parseStartLimit(limit, model.startLimit) === null || parseStartLimit(limit, model.startLimit) === model.startLimit.minutes} onClick={onSaveLimit} testId="sandbox-start-limit-save">{t('sandbox.settings.save')}</Button>
+            </Actions>
+          </Section>
+        )}
       </div>
     )
   }
@@ -94,11 +105,14 @@ export function createSettings(sdk, t) {
     const [phrase, setPhrase] = useState('')
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
+    const [limit, setLimit] = useState('')
+    const [limitError, setLimitError] = useState('')
     const refresh = useCallback(async () => {
       try {
         const m = settingsModel(await call({ tool: 'status' }))
         setModel(m)
         if (!m.hidden) setDraft(m.setting)
+        if (m.startLimit) setLimit(String(m.startLimit.minutes))
       } catch {
         setModel({ hidden: true })
       }
@@ -123,7 +137,22 @@ export function createSettings(sdk, t) {
         setBusy(false)
       }
     }
-    return <SandboxSettingsView model={model} draft={draft} phrase={phrase} busy={busy} error={error} onDraft={setDraft} onPhrase={setPhrase} onSave={save} />
+    const saveLimit = async () => {
+      const minutes = parseStartLimit(limit, model.startLimit)
+      if (minutes === null) return
+      setBusy(true)
+      setLimitError('')
+      try {
+        const done = await call({ tool: 'set-start-limit', minutes })
+        if (done?.ok !== true) throw new Error(done?.error || t('sandbox.settings.failed'))
+        await refresh()
+      } catch (e) {
+        setLimitError(e?.message || t('sandbox.settings.failed'))
+      } finally {
+        setBusy(false)
+      }
+    }
+    return <SandboxSettingsView model={model} draft={draft} phrase={phrase} limit={limit} busy={busy} error={error} limitError={limitError} onDraft={setDraft} onPhrase={setPhrase} onSave={save} onLimit={setLimit} onSaveLimit={saveLimit} />
   }
 
   return { SandboxSettings, SandboxSettingsView }

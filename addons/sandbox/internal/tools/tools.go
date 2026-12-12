@@ -62,11 +62,12 @@ const (
 	ToolStatus          = "status"
 	ToolSetBackend      = "set-backend"
 	ToolConfirmHost     = "confirm-host"
+	ToolSetStartLimit   = "set-start-limit"
 )
 
 // Declared is everything the manifest lists under capabilities.tools.
 func Declared() []string {
-	return append(append([]string{}, Tools...), ToolExecutionStatus, ToolStatus, ToolSetBackend, ToolConfirmHost, ToolJob, ToolPrepareProfile, contract.ToolProgressTool)
+	return append(append([]string{}, Tools...), ToolExecutionStatus, ToolStatus, ToolSetBackend, ToolConfirmHost, ToolSetStartLimit, ToolJob, ToolPrepareProfile, contract.ToolProgressTool)
 }
 
 // JobSchema is the arguments schema of the job tool: contract.JobArgs. The
@@ -92,6 +93,7 @@ type Settings interface {
 	Status() backends.Status
 	Set(backends.Setting) error
 	ConfirmHost(phrase string) error
+	SetStartLimit(time.Duration) error
 	Reset()
 }
 
@@ -220,6 +222,10 @@ func Definitions() []contract.ToolDefinition {
 		Description: "Confirm that commands may run on this host without isolation, by typing the phrase. Administrators only. The Settings page calls it; no model does.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{"phrase":{"type":"string"}},"required":["phrase"],"additionalProperties":false}`),
 	}, contract.ToolDefinition{
+		Name: ToolSetStartLimit, Kind: contract.ToolKindRead, UIOnly: true,
+		Description: "Set how long a command may wait for its sandbox, in minutes. Administrators only. The Settings page calls it; no model does.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"minutes":{"type":"integer","minimum":1,"maximum":25}},"required":["minutes"],"additionalProperties":false}`),
+	}, contract.ToolDefinition{
 		// The background jobs of the host's job tool (ExecutionProvider.Jobs).
 		// An action tool, because a job runs code as the user; page-only, so
 		// no model is offered it.
@@ -248,6 +254,7 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		Backend      string `json:"backend"`
 		Phrase       string `json:"phrase"`
 		Conversation string `json:"conversation"`
+		Minutes      int    `json:"minutes"`
 	}
 	if json.Unmarshal(env.Request.Arguments, &a) != nil {
 		return contract.Result{}, protocol.ErrBadRequest
@@ -302,6 +309,7 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		out := map[string]any{"ok": true, "canRun": st.Active != "", "setting": st.Setting, "active": st.Active, "hostNotice": st.HostNotice, "admin": admin}
 		if admin {
 			out["backends"], out["hostConfirmed"], out["note"] = st.Backends, st.HostConfirmed, st.Note
+			out["startLimit"] = st.StartLimit
 		}
 		if pi, ok := r.settings.(ProfileInfo); ok {
 			states := r.profileStates(ctx, pi)
@@ -320,6 +328,15 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 			}
 		}
 		return contract.Result{Payload: protocol.Payload(out)}, nil
+	case ToolSetStartLimit:
+		if r.settings == nil || !admin {
+			return refuse("only an administrator can change this setting")
+		}
+		// No Reset: the sandboxes stay, and the next call reads the limit.
+		if err := r.settings.SetStartLimit(time.Duration(a.Minutes) * time.Minute); err != nil {
+			return refuse(err.Error())
+		}
+		return contract.Result{Payload: protocol.Payload(map[string]any{"ok": true})}, nil
 	case ToolSetBackend, ToolConfirmHost:
 		if r.settings == nil || !admin {
 			return refuse("only an administrator can change this setting")

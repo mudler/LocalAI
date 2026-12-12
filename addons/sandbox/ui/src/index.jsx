@@ -53,6 +53,10 @@ export function createAddon(sdk) {
     'sandbox.settings.hostPhraseLabel': 'Confirmation',
     'sandbox.settings.hostPhrase': 'To accept this, type: I understand that commands run on this host without isolation',
     'sandbox.settings.hostNotice': 'Commands now run on this machine with no isolation.',
+    'sandbox.settings.startTitle': 'Start time limit',
+    'sandbox.settings.startIntro': 'How long a command may wait for its sandbox: while your files are copied in and it starts, wakes or syncs. The change applies to the next command.',
+    'sandbox.settings.startLabel': 'Limit in minutes',
+    'sandbox.settings.startHelp': 'From {{min}} to {{max}} minutes. The default is {{default}}.',
     'sandbox.settings.save': 'Save',
     'sandbox.settings.failed': 'The change was refused.',
   })

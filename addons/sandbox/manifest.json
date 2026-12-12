@@ -474,6 +474,26 @@
         "uiOnly": true
       },
       {
+        "name": "set-start-limit",
+        "description": "Set how long a command may wait for its sandbox, in minutes. Administrators only. The Settings page calls it; no model does.",
+        "kind": "read",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25
+            }
+          },
+          "required": [
+            "minutes"
+          ],
+          "additionalProperties": false
+        },
+        "uiOnly": true
+      },
+      {
         "name": "job",
         "description": "Background jobs of the chat: start, list, read, input, kill. The host's job tool calls it; no model does.",
         "kind": "action",
@@ -601,6 +621,7 @@
       "status",
       "set-backend",
       "confirm-host",
+      "set-start-limit",
       "job",
       "prepare-profile",
       "tool-progress"

@@ -18,7 +18,7 @@ import (
 // worst case is the two together. A sync of the changed paths in a sandbox that
 // runs has a short budget, because the call can go on with the files it has.
 const (
-	DefaultPrepareBudget = 8 * time.Minute
+	DefaultPrepareBudget = 10 * time.Minute
 	DefaultLockBudget    = 2 * time.Minute
 	DefaultCheckBudget   = 15 * time.Second
 	DefaultRefreshBudget = time.Minute

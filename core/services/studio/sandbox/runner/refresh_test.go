@@ -303,6 +303,36 @@ var _ = Describe("a call that finds the files changed elsewhere", func() {
 		Expect(text).NotTo(ContainSubstring("context"))
 	})
 
+	It("asks for the limit at every call, and names the limit in effect", func() {
+		limit := 100 * time.Millisecond
+		opt.PrepareBudget = time.Hour
+		opt.PrepareLimit = func() time.Duration { return limit }
+		be.create = untilDone
+		m := newManager()
+		_, err := run(m, ctx, "true")
+		Expect(err).To(MatchError(ContainSubstring("(the limit is 100ms)")))
+		limit = 200 * time.Millisecond
+		_, err = run(m, ctx, "true")
+		Expect(err).To(MatchError(ContainSubstring("(the limit is 200ms)")))
+	})
+
+	It("waits ten minutes by default", func() {
+		Expect(runner.DefaultPrepareBudget).To(Equal(10 * time.Minute))
+	})
+
+	It("ends a read of the whole view early enough to run the command within a short limit", func() {
+		opt.PrepareLimit = func() time.Duration { return 800 * time.Millisecond }
+		opt.RefreshBudget = 100 * time.Millisecond
+		be.refresh = untilDone
+		m := newManager()
+		_, err := run(m, ctx, "true")
+		Expect(err).NotTo(HaveOccurred())
+		put("/users/alice/Proj/in.txt", "newer\n")
+		out, err := run(m, ctx, "cat in.txt")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(ContainSubstring(runner.OutOfDateNote))
+	})
+
 	It("names the stage and the cause when the sandbox cannot be made", func() {
 		be.create = func(context.Context) error { return errors.New("no room for a disk") }
 		m := newManager()

@@ -108,6 +108,8 @@ func main() {
 			Begin:   begin,
 			Backend: sel.Backend,
 			Store:   store,
+			// The administrator's limit on the wait for a sandbox.
+			PrepareLimit: sel.StartLimit,
 			// The host binds each workspace operation to the call's chat and
 			// mounts only that chat's folders (a scoped chat: the agent's
 			// folder at home and the chat folder at chat).
