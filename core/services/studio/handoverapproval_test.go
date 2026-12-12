@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -18,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/handover"
+	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -386,13 +388,22 @@ var _ = Describe("handover jobs that hold a write", func() {
 		Entry("cannot be withdrawn", errors.New("down"), "The outcome is not known. Do not repeat the change."),
 	)
 
-	Describe("until the chat can approve", func() {
-		const web = "Confirm or cancel it in the web UI, on the Add-ons page."
-		// both starts a job that waits for an approval, then has the bot hold
-		// a write of its own in the same chat.
-		both := func() (*handoverRig, handover.Job, func(contract.ConnectorMessage)) {
-			sh.addons.heldSeq = true
-			on("botwrite", writeStep, studiotest.ToolStep{Say: "bot asked"})
+	Describe("approving and denying from the chat", func() {
+		const (
+			web     = "Confirm or cancel it in the web UI, on the Add-ons page."
+			applied = "The change was applied."
+			unknown = "The outcome is not known. Do not repeat the change."
+		)
+		type asked struct {
+			r      *handoverRig
+			parent string
+			j      handover.Job
+			q      handover.Request
+			say    func(contract.ConnectorMessage)
+		}
+		// ask starts a job that waits for an approval in a chat that can
+		// confirm, after its notice went out and was marked.
+		ask := func() asked {
 			r, parent, _ := start(true, nil)
 			r.svc.SetCapabilityGate(r.conns.CapabilityGate())
 			waiting(r, parent)
@@ -404,60 +415,404 @@ var _ = Describe("handover jobs that hold a write", func() {
 			n := 1
 			say := func(m contract.ConnectorMessage) {
 				n++
-				sh.clock.Advance(time.Minute)
-				m.Chat, m.Direct, m.Mention, m.SenderID, m.SenderName = "C1", true, true, "11", "Ada"
+				sh.clock.Advance(time.Second)
+				m.Chat, m.Direct, m.Mention = "C1", true, true
+				if m.SenderID == "" {
+					m.SenderID, m.SenderName = "11", "Ada"
+				}
 				m.MessageID = fmt.Sprintf("m%d", n)
 				Expect(r.conns.Ingest(ctx, "chat-addon", contract.ConnectorInbound{BindingID: r.binding.ID, ConnectorMessage: m})).To(Succeed())
 			}
-			say(contract.ConnectorMessage{Text: "botwrite"})
-			waitFor("the bot's hold", func() bool { return len(out.posts("Waiting for your confirmation")) == 1 })
-			idle(r.svc, alice, parent)
-			return r, r.job(parent), say
+			j := r.job(parent)
+			return asked{r: r, parent: parent, j: j, q: j.Requests[0], say: say}
+		}
+		tap := func(q handover.Request, verb string) contract.ConnectorMessage {
+			return contract.ConnectorMessage{Action: "handover:" + q.Code + ":" + verb}
+		}
+		said := func(substr string) contract.ConnectorRequest {
+			GinkgoHelper()
+			waitFor("the answer "+substr, func() bool { return len(out.posts(substr)) > 0 })
+			p := out.posts(substr)
+			return p[len(p)-1]
+		}
+		confirmed := func() []string {
+			sh.addons.mu.Lock()
+			defer sh.addons.mu.Unlock()
+			return slices.Clone(sh.addons.confirmed)
+		}
+		cancelled := func() []string {
+			sh.addons.mu.Lock()
+			defer sh.addons.mu.Unlock()
+			return slices.Clone(sh.addons.cancelled)
+		}
+		addons := func(edit func()) {
+			sh.addons.mu.Lock()
+			defer sh.addons.mu.Unlock()
+			edit()
+		}
+		untouched := func(a asked) {
+			GinkgoHelper()
+			Expect(confirmed()).To(BeEmpty())
+			Expect(cancelled()).To(BeEmpty())
+			Expect(a.r.job(a.parent).Requests[0].Status).To(Equal("open"))
+		}
+		// outcome drives the job to its end and returns what the worker was
+		// told last.
+		outcome := func(a asked) string {
+			GinkgoHelper()
+			Expect(a.r.drive(a.parent).State).To(Equal(handover.StateDone))
+			w := a.r.words(a.j.WorkerChat)
+			Expect(w).To(HaveLen(2))
+			return w[1]
 		}
 
-		DescribeTable("the host answers it, and nothing is confirmed",
-			func(msg func(j handover.Job) contract.ConnectorMessage) {
-				r, j, say := both()
-				turns := len(r.h.Sent(j.ParentChat))
-				say(msg(j))
-				waitFor("the answer of the host", func() bool { return len(out.posts(web)) == 1 })
-				Expect(out.posts(web)[0].Text).To(Equal(web))
-				Expect(sh.addons.confirmed).To(BeEmpty())
-				Expect(sh.addons.cancelled).To(BeEmpty())
-				Expect(r.h.Sent(j.ParentChat)).To(HaveLen(turns), "the bot does not read it")
-				Expect(r.hs.Get(ctx, j.ID)).To(HaveField("Requests", HaveEach(HaveField("Status", "open"))))
+		It("runs an approved change once, as the owner in the worker's chat, and tells the worker", func() {
+			a := ask()
+			turns := len(a.r.h.Sent(a.j.ParentChat))
+			a.say(tap(a.q, "approve"))
+			p := said("Approved (#" + a.q.Code + ")")
+			Expect(p.Text).To(Equal("Approved (#" + a.q.Code + "). The change was applied. Researcher goes on. https://example.test/issues/7"))
+			Expect(confirmed()).To(Equal([]string{"op1"}))
+			addons(func() {
+				Expect(sh.addons.confirmedAs.ChatID).To(Equal(a.j.WorkerChat))
+				Expect(sh.addons.confirmedAs.Principal).To(Equal(a.j.Owner))
+			})
+			Expect(outcome(a)).To(ContainSubstring("<<<" + applied + " https://example.test/issues/7>>>"))
+			Expect(a.r.h.Sent(a.j.ParentChat)).To(HaveLen(turns), "the bot does not read it")
+		})
+
+		It("gives the worker the result of a change that has one", func() {
+			addons(func() { sh.addons.outputResult = `{"tool":"addon__office__write-doc","n":1}` })
+			a := ask()
+			a.say(tap(a.q, "approve"))
+			p := said("Approved (#")
+			Expect(p.Text).NotTo(ContainSubstring(`"n":1`))
+			Expect(outcome(a)).To(ContainSubstring(`"n":1`))
+		})
+
+		It("cancels a denied change, and the job goes on", func() {
+			a := ask()
+			a.say(contract.ConnectorMessage{Text: "deny " + a.q.Code})
+			said("Denied (#" + a.q.Code + ")")
+			Expect(cancelled()).To(Equal([]string{"op1"}))
+			Expect(confirmed()).To(BeEmpty())
+			Expect(outcome(a)).To(ContainSubstring("The person cancelled the change. It was not applied."))
+		})
+
+		DescribeTable("takes the words of an answer with the code",
+			func(text func(code string) string, reply, run bool) {
+				a := ask()
+				m := contract.ConnectorMessage{Text: text(a.q.Code)}
+				if reply {
+					m.ReplyTo = a.j.Messages[0].ID
+				}
+				a.say(m)
+				if run {
+					said("Approved (#")
+					Expect(confirmed()).To(HaveLen(1))
+				} else {
+					said("Denied (#")
+					Expect(cancelled()).To(HaveLen(1))
+				}
 			},
-			Entry("a reply yes", func(j handover.Job) contract.ConnectorMessage {
-				return contract.ConnectorMessage{Text: "yes", ReplyTo: j.Messages[0].ID}
+			Entry("approve", func(c string) string { return "Approve " + strings.ToLower(c) + "!" }, false, true),
+			Entry("with a hash", func(c string) string { return "approve #" + c }, false, true),
+			Entry("a quoted reply", func(c string) string { return "> Researcher wants to...\napprove " + c }, true, true),
+			Entry("a yes word with the code", func(c string) string { return "yes " + c }, false, true),
+			Entry("a no word with the code", func(c string) string { return "no " + c }, false, false),
+		)
+
+		DescribeTable("never approves on a reply without the code",
+			func(text string) {
+				a := ask()
+				a.say(contract.ConnectorMessage{Text: text, ReplyTo: a.j.Messages[0].ID})
+				said(`Reply "approve ` + a.q.Code + `" or "deny ` + a.q.Code + `".`)
+				waitFor("the hint", func() bool { return len(out.posts(`Reply "approve `)) >= 1 })
+				untouched(a)
+			},
+			Entry("yes", "yes"), Entry("approve", "approve"), Entry("any words", "what is this?"),
+			Entry("another code", "approve ZZZ9"),
+		)
+
+		It("keeps a bare yes and an unknown code for what they meant", func() {
+			sh.addons.heldSeq = true
+			on("botwrite", writeStep, studiotest.ToolStep{Say: "bot asked"})
+			a := ask()
+			a.say(contract.ConnectorMessage{Text: "botwrite"})
+			p := said("Waiting for your confirmation")
+			idle(a.r.svc, alice, a.parent)
+			m := regexp.MustCompile(`confirm ([A-Z0-9]{4})`).FindStringSubmatch(p.Text)
+			Expect(m).NotTo(BeNil())
+			a.say(contract.ConnectorMessage{Text: "confirm " + m[1]})
+			waitFor("the bot's own hold", func() bool { return len(confirmed()) == 1 })
+			Expect(a.r.job(a.parent).Requests[0].Status).To(Equal("open"))
+			Expect(out.posts("Approved (#")).To(BeEmpty())
+		})
+
+		It("says to use the web UI for a change that the chat cannot decide", func() {
+			held.Hold = "approval_always"
+			r, parent, _ := start(true, nil)
+			r.svc.SetCapabilityGate(r.conns.CapabilityGate())
+			waiting(r, parent)
+			p := posted(r, "waits (#")
+			waitFor("the notice to be marked", func() bool {
+				Expect(r.handoff.Pass(ctx)).To(Succeed())
+				return len(r.job(parent).Messages) > 0
+			})
+			code := r.job(parent).Requests[0].Code
+			Expect(p.Text).NotTo(BeEmpty())
+			for i, m := range []contract.ConnectorMessage{
+				{Text: "yes", ReplyTo: r.job(parent).Messages[0].ID},
+				{Text: "approve " + code},
+				{Action: "handover:" + code + ":approve"},
+			} {
+				m.Chat, m.Direct, m.Mention, m.SenderID, m.MessageID = "C1", true, true, "11", fmt.Sprintf("w%d", i)
+				sh.clock.Advance(time.Second)
+				Expect(r.conns.Ingest(ctx, "chat-addon", contract.ConnectorInbound{BindingID: r.binding.ID, ConnectorMessage: m})).To(Succeed())
+				waitFor("the answer of the host", func() bool { return len(out.posts(web)) >= i+2 })
+			}
+			Expect(confirmed()).To(BeEmpty())
+			Expect(cancelled()).To(BeEmpty())
+		})
+
+		DescribeTable("lets only the owner's account decide, at the time of the answer",
+			func(sender string, after func(b *connectors.Binding)) {
+				a := ask()
+				b, err := st.GetBinding(ctx, a.r.binding.ID)
+				Expect(err).NotTo(HaveOccurred())
+				after(&b)
+				Expect(st.PutBinding(ctx, b)).To(Succeed())
+				for _, m := range []contract.ConnectorMessage{tap(a.q, "approve"), {Text: "approve " + a.q.Code}, {Text: "deny " + a.q.Code, ReplyTo: a.j.Messages[0].ID}} {
+					m.SenderID = sender
+					a.say(m)
+				}
+				waitFor("the refusals", func() bool { return len(out.posts(web)) == 3 })
+				untouched(a)
+			},
+			Entry("paired, not the owner", "22", func(b *connectors.Binding) {
+				b.Allow = append(b.Allow, "22")
+				b.Paired = append(b.Paired, connectors.PairedSender{SenderID: "22", At: sh.clock.Now()})
 			}),
-			Entry("a reply approve with a code", func(j handover.Job) contract.ConnectorMessage {
-				return contract.ConnectorMessage{Text: "approve " + j.Requests[0].Code, ReplyTo: j.Messages[0].ID}
+			Entry("allowlisted only", "33", func(b *connectors.Binding) { b.Allow = append(b.Allow, "33") }),
+			Entry("the mark was removed", "11", func(b *connectors.Binding) {
+				for i := range b.Paired {
+					b.Paired[i].Me = false
+				}
 			}),
-			Entry("a reply in any words", func(j handover.Job) contract.ConnectorMessage {
-				return contract.ConnectorMessage{Text: "what is this?", ReplyTo: j.Messages[0].ID}
+			Entry("the pairing lapsed", "11", func(b *connectors.Binding) {
+				for i := range b.Paired {
+					b.Paired[i].At = sh.clock.Now().Add(-2 * connectors.PairedTTL)
+				}
 			}),
-			Entry("approve with the code", func(j handover.Job) contract.ConnectorMessage {
-				return contract.ConnectorMessage{Text: "approve " + j.Requests[0].Code}
-			}),
-			Entry("deny with the code", func(j handover.Job) contract.ConnectorMessage {
-				return contract.ConnectorMessage{Text: "Deny " + strings.ToLower(j.Requests[0].Code) + "."}
-			}),
-			Entry("a button", func(j handover.Job) contract.ConnectorMessage {
-				return contract.ConnectorMessage{Action: "handover:" + j.Requests[0].Code + ":approve"}
+			Entry("confirming was turned off", "11", func(b *connectors.Binding) {
+				b.Caps = slices.DeleteFunc(slices.Clone(b.Caps), func(c string) bool { return c == "proposals.confirm" })
 			}),
 		)
 
-		It("leaves a bare yes that is no reply to the bot's own hold", func() {
-			_, _, say := both()
-			say(contract.ConnectorMessage{Text: "yes"})
-			waitFor("the confirmation", func() bool {
-				sh.addons.mu.Lock()
-				defer sh.addons.mu.Unlock()
-				return len(sh.addons.confirmed) == 1
+		It("decides nothing for a connection that is off", func() {
+			a := ask()
+			b, err := st.GetBinding(ctx, a.r.binding.ID)
+			Expect(err).NotTo(HaveOccurred())
+			old := b
+			b.Enabled = false
+			Expect(st.PutBinding(ctx, b)).To(Succeed())
+			text, ok := a.r.conns.AnswerApprovalForTest(ctx, old, contract.ConnectorMessage{Chat: "C1", Direct: true, SenderID: "11", Text: "approve " + a.q.Code},
+				hostmsg.Voice{Lang: hostmsg.English})
+			Expect(ok).To(BeTrue())
+			Expect(text).To(Equal(web))
+			untouched(a)
+		})
+
+		It("confirms once for two answers at the same moment on two frontends", func() {
+			a := ask()
+			h2, err := studio.NewHandovers(a.r.svc, studio.HandoverOptions{Store: hs, Bindings: st, Clock: sh.clock.Now, Tick: time.Hour})
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(h2.Close)
+			gate := make(chan struct{})
+			addons(func() { sh.addons.confirmWait = gate })
+			replies := make(chan string, 2)
+			for _, h := range []*studio.Handovers{a.r.handoff, h2} {
+				go func() {
+					defer GinkgoRecover()
+					text, err := h.DecideForTest(ctx, a.j.ID, a.q.Code, true, "11")
+					Expect(err).NotTo(HaveOccurred())
+					replies <- text
+				}()
+			}
+			var first string
+			Eventually(replies).Should(Receive(&first))
+			Expect(first).To(ContainSubstring("is being decided already"))
+			Expect(h2.Pass(ctx)).To(Succeed())
+			Expect(a.r.job(a.parent).Requests[0].Status).To(Equal("answering"), "a fresh claim is left alone")
+			close(gate)
+			Eventually(replies).Should(Receive(ContainSubstring("Approved")))
+			Expect(confirmed()).To(HaveLen(1))
+		})
+
+		It("says that a change is decided for a second tap", func() {
+			a := ask()
+			a.say(tap(a.q, "approve"))
+			said("Approved (#")
+			a.say(tap(a.q, "approve"))
+			said("The change (#" + a.q.Code + ") no longer waits for an answer.")
+			a.say(contract.ConnectorMessage{Text: "yes", ReplyTo: a.j.Messages[0].ID})
+			waitFor("the answer to the reply", func() bool { return len(out.posts("no longer waits")) == 2 })
+			outcome(a)
+			a.say(tap(a.q, "deny"))
+			waitFor("the answer once the job is over", func() bool { return len(out.posts("no longer waits")) == 3 })
+			Expect(confirmed()).To(HaveLen(1))
+			Expect(cancelled()).To(BeEmpty())
+		})
+
+		It("refuses a change whose stored digest differs", func() {
+			a := ask()
+			addons(func() { held.Digest = "other" })
+			a.say(tap(a.q, "approve"))
+			said("is not the one that was asked about")
+			untouched(a)
+		})
+
+		It("leaves the change open when the add-on cannot be read", func() {
+			a := ask()
+			addons(func() { sh.addons.heldStateErr = errors.New("down") })
+			a.say(tap(a.q, "approve"))
+			said("Try again, or use the web UI.")
+			untouched(a)
+		})
+
+		It("leaves the change open when it cannot be cancelled", func() {
+			a := ask()
+			addons(func() { sh.addons.cancelErr = errors.New("down") })
+			a.say(tap(a.q, "deny"))
+			said("Try again, or use the web UI.")
+			untouched(a)
+		})
+
+		DescribeTable("tells the outcome of a confirmation that failed, honestly",
+			func(state string, cancelErr error, reply, told string) {
+				a := ask()
+				addons(func() {
+					sh.addons.heldErr = &studio.AddonHoldFailure{Reason: "unavailable"}
+					sh.addons.heldErrState, sh.addons.cancelErr = state, cancelErr
+				})
+				a.say(tap(a.q, "approve"))
+				said(reply)
+				got := outcome(a)
+				Expect(got).To(ContainSubstring(told))
+				if !strings.Contains(told, "not applied") {
+					Expect(got).NotTo(ContainSubstring("not applied"))
+					Expect(out.posts("was not applied")).To(BeEmpty())
+				}
+			},
+			Entry("refused by the add-on", "rejected", nil, "was not applied:", "The change was not applied"),
+			Entry("never sent", "", nil, "was not applied:", "The change was not applied"),
+			Entry("never sent and cannot be withdrawn", "", errors.New("down"), "is not known", unknown),
+			Entry("may have run", "outcome-unknown", nil, "is not known", unknown),
+			Entry("still runs", "executing", nil, "is not known", unknown),
+			Entry("ran all the same", "applied", nil, "Approved (#", applied),
+		)
+
+		It("says that a refused apply changed nothing", func() {
+			a := ask()
+			addons(func() { sh.addons.heldRefused = true })
+			a.say(tap(a.q, "approve"))
+			said("was not applied:")
+			Expect(outcome(a)).To(ContainSubstring("The change was not applied"))
+		})
+
+		DescribeTable("says that an answer came after the change expired, and tells the worker",
+			func(ttl, later time.Duration, passFirst bool) {
+				held.ExpiresAt = sh.clock.Now().Add(ttl)
+				a := ask()
+				sh.clock.Advance(later)
+				if passFirst {
+					Expect(a.r.handoff.Pass(ctx)).To(Succeed())
+				}
+				a.say(tap(a.q, "approve"))
+				said("The change (#" + a.q.Code + ") expired before it was answered, so it was not applied.")
+				Expect(confirmed()).To(BeEmpty())
+				Expect(cancelled()).To(Equal([]string{"op1"}))
+				Expect(outcome(a)).To(ContainSubstring("The change expired before anyone confirmed it. It was not applied."))
+			},
+			Entry("the add-on's few minutes", 5*time.Minute, 6*time.Minute, false),
+			Entry("a day", 48*time.Hour, 25*time.Hour, false),
+			Entry("closed by the leader first", 5*time.Minute, 6*time.Minute, true),
+		)
+
+		It("claims no outcome for an expired change that cannot be withdrawn", func() {
+			held.ExpiresAt = sh.clock.Now().Add(5 * time.Minute)
+			a := ask()
+			addons(func() { sh.addons.cancelErr = errors.New("down") })
+			sh.clock.Advance(6 * time.Minute)
+			a.say(tap(a.q, "approve"))
+			said("is not known")
+			Expect(confirmed()).To(BeEmpty())
+			Expect(outcome(a)).To(ContainSubstring(unknown))
+		})
+
+		DescribeTable("resolves a claim that nobody finished, from the add-on's state",
+			func(state, status, told string) {
+				a := ask()
+				_, err := hs.Update(ctx, a.j.ID, func(w *handover.Job) error {
+					w.Requests[0].Status, w.Requests[0].Claimed = "answering", sh.clock.Now()
+					return nil
+				})
+				Expect(err).NotTo(HaveOccurred())
+				setState("op1", state)
+				Expect(a.r.handoff.Pass(ctx)).To(Succeed())
+				Expect(a.r.job(a.parent).Requests[0].Status).To(Equal("answering"))
+				sh.clock.Advance(3 * time.Minute)
+				Expect(a.r.handoff.Pass(ctx)).To(Succeed())
+				got := a.r.job(a.parent).Requests[0]
+				if status == "open" {
+					Expect(got.Status).To(Equal("open"))
+				} else {
+					Expect(got.Answer).To(Equal(told))
+				}
+				Expect(confirmed()).To(BeEmpty())
+				Expect(cancelled()).To(BeEmpty())
+			},
+			Entry("pending", "pending", "open", ""),
+			Entry("applied", "applied", "closed", applied),
+			Entry("cancelled", "cancelled", "closed", "The person cancelled the change. It was not applied."),
+			Entry("expired", "expired", "closed", "The change expired before anyone confirmed it. It was not applied."),
+			Entry("executing", "executing", "closed", unknown),
+			Entry("unknown", "outcome-unknown", "closed", unknown),
+		)
+
+		It("takes over a claim that nobody finished when the person answers", func() {
+			a := ask()
+			_, err := hs.Update(ctx, a.j.ID, func(w *handover.Job) error {
+				w.Requests[0].Status, w.Requests[0].Claimed = "answering", sh.clock.Now()
+				return nil
 			})
-			Expect(out.posts(web)).To(BeEmpty())
+			Expect(err).NotTo(HaveOccurred())
+			a.say(tap(a.q, "approve"))
+			said("is being decided already")
+			sh.clock.Advance(3 * time.Minute)
+			a.say(tap(a.q, "approve"))
+			said("Approved (#")
+			Expect(confirmed()).To(HaveLen(1))
 		})
 	})
+
+	DescribeTable("reads the words that decide a held write",
+		func(text string, approve bool, code string, ok bool) {
+			a, c, got := studio.ParseApprovalForTest(text)
+			Expect(got).To(Equal(ok))
+			if ok {
+				Expect(a).To(Equal(approve))
+				Expect(c).To(Equal(code))
+			}
+		},
+		Entry(nil, "approve k7qd", true, "K7QD", true),
+		Entry(nil, "Deny #K7QD.", false, "K7QD", true),
+		Entry(nil, "confirm K7QD", true, "K7QD", true),
+		Entry(nil, "cancel K7QD", false, "K7QD", true),
+		Entry(nil, "approve", false, "", false),
+		Entry(nil, "yes", false, "", false),
+		Entry(nil, "approve K7QD now", false, "", false),
+	)
 
 	It("takes two holds of one turn, and goes on once both are decided", func() {
 		sh.addons.heldSeq = true

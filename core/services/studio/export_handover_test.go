@@ -132,3 +132,19 @@ func (h *Handovers) HoldForTest(ctx context.Context, jobID string, p addontools.
 	}
 	return h.holdForJob(ctx, j, p)
 }
+
+// ParseApprovalForTest reads a message that decides a held write.
+func ParseApprovalForTest(text string) (bool, string, bool) { return parseApproval(text) }
+
+// DecideForTest decides a held write of a job, as an allowed sender's answer
+// does.
+func (h *Handovers) DecideForTest(ctx context.Context, jobID, code string, approve bool, by string) (string, error) {
+	return h.decideApproval(ctx, jobID, code, approve, by)
+}
+
+// AnswerApprovalForTest runs the answer path of a held write on a message.
+func (c *Connectors) AnswerApprovalForTest(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, v hostmsg.Voice) (string, bool) {
+	var said []string
+	ok := c.answerApproval(ctx, b, m, func(s string) { said = append(said, s) }, v)
+	return strings.Join(said, "\n"), ok
+}

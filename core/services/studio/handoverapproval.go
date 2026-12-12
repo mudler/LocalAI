@@ -10,10 +10,12 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
+	"github.com/mudler/LocalAI/core/services/studio/proposals"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -21,7 +23,7 @@ import (
 // A worker that calls a write tool of an add-on may get a hold: the write
 // waits for a person. The host records it as a request of the job, tells the
 // conversation, and gives the worker the outcome as its next message. Only the
-// hold that the connection's ask mode causes can be answered in the chat; any
+// hold that the connection's ask mode causes can be approved or denied in the chat; any
 // other waits for the owner in the web UI, and the host says so.
 
 const (
@@ -48,6 +50,9 @@ const (
 	handoverActionPrefix = "handover:"
 	// handoverFactKeyRunes is the most of the name of a fact.
 	handoverFactKeyRunes = 40
+	// handoverDecideTTL is how long a claimed decision may stay unfinished
+	// before the state of the add-on settles it.
+	handoverDecideTTL = 2 * time.Minute
 )
 
 // The outcomes that a worker is told, composed by the host from a fixed set.
@@ -119,7 +124,7 @@ func (h *Handovers) withdraw(ctx context.Context, owner, id string) bool {
 		return false
 	}
 	if err := holds.CancelHeld(ctx, owner, id); err != nil {
-		h.log.Warn("studio: could not withdraw a held write", "proposal", id, "error", err)
+		h.log.Warn("studio: could not withdraw a held write", "error", err)
 		return false
 	}
 	return true
@@ -283,9 +288,17 @@ func (h *Handovers) closeHolds(ctx context.Context, j handover.Job) (handover.Jo
 	}
 	holds := h.svc.addonHolds()
 	now := h.o.Clock()
-	closed := map[string]string{}
+	// The requests to change, as they were read, and the outcome of each; ""
+	// reopens one whose claim lapsed.
+	seen, outcomes := map[string]handover.Request{}, map[string]string{}
 	for _, r := range cur.Requests {
 		if !r.Pending() || !holdsWrite(r) {
+			continue
+		}
+		// A claimed request is being decided: it is left to whoever claimed
+		// it, unless that one never finished.
+		lapsed := r.Status == handover.RequestAnswering
+		if lapsed && now.Sub(r.Claimed) < handoverDecideTTL {
 			continue
 		}
 		out, state, read := "", "", false
@@ -296,6 +309,11 @@ func (h *Handovers) closeHolds(ctx context.Context, j handover.Job) (handover.Jo
 			} else {
 				state, read, out = st.State, true, holdOutcome(st.State)
 			}
+		}
+		// A change that may have been sent by the one who claimed it is never
+		// sent again: only one that still waits is reopened.
+		if lapsed && read && out == "" && state != "pending" {
+			out = holdUnknown
 		}
 		if out == "" && !r.Expires.IsZero() && !now.Before(r.Expires) {
 			switch {
@@ -310,11 +328,11 @@ func (h *Handovers) closeHolds(ctx context.Context, j handover.Job) (handover.Jo
 				out = holdUnknown
 			}
 		}
-		if out != "" {
-			closed[r.Code] = out
+		if out != "" || lapsed && read && state == "pending" {
+			seen[r.Code], outcomes[r.Code] = r, out
 		}
 	}
-	if len(closed) == 0 {
+	if len(seen) == 0 {
 		return cur, nil
 	}
 	next, err := h.o.Store.Update(ctx, cur.ID, func(w *handover.Job) error {
@@ -322,8 +340,16 @@ func (h *Handovers) closeHolds(ctx context.Context, j handover.Job) (handover.Jo
 			return errHandoverMoved
 		}
 		for i := range w.Requests {
-			if out, ok := closed[w.Requests[i].Code]; ok && w.Requests[i].Pending() {
-				w.Requests[i].Status, w.Requests[i].Answer = handover.RequestAnswered, out
+			q := &w.Requests[i]
+			// One that was claimed or decided since it was read is left alone.
+			was, ok := seen[q.Code]
+			if !ok || q.Status != was.Status || !q.Claimed.Equal(was.Claimed) {
+				continue
+			}
+			if out := outcomes[q.Code]; out != "" {
+				q.Status, q.Answer = handover.RequestAnswered, out
+			} else {
+				q.Status, q.Claimed = handover.RequestOpen, time.Time{}
 			}
 		}
 		w.Updated = h.o.Clock().UTC()
@@ -338,62 +364,375 @@ func (h *Handovers) closeHolds(ctx context.Context, j handover.Job) (handover.Jo
 	return next, err
 }
 
-// approveWord is a message that answers an approval by its code.
-var approveWord = regexp.MustCompile(`(?i)^(?:approve|deny)\s+#?([A-Za-z0-9]{4})\s*[.!]*$`)
+// heldRequest is the request of a job that holds a write under code.
+func heldRequest(j handover.Job, code string) (handover.Request, bool) {
+	for _, r := range j.Requests {
+		if holdsWrite(r) && strings.EqualFold(r.Code, code) {
+			return r, true
+		}
+	}
+	return handover.Request{}, false
+}
 
-// answerApproval takes what answers a held write of a worker: a tap on its
-// buttons, any reply to the message that told of it, or "approve CODE" with
-// the code of one that waits here. A chat cannot decide it yet, so the host
-// points to the web UI. It must come before the other answers of the host: a
-// "yes" sent to this message would confirm another write that waits in the
-// chat.
-func (c *Connectors) answerApproval(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, say func(string), v hostmsg.Voice) bool {
-	useWeb := func() bool {
-		say(v.T("handover.use_web"))
-		return true
-	}
-	if strings.HasPrefix(m.Action, handoverActionPrefix) {
-		return useWeb()
-	}
-	h := c.svc.handovers
-	if h == nil || m.Chat == "" || m.Action != "" {
-		return false
-	}
+// heldHere are the jobs that a message in the place of m may be about: those
+// that work, and those of the route that are over and told everything, which
+// still have their messages.
+func (h *Handovers) heldHere(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage) []handover.Job {
 	jobs := h.jobsHere(ctx, b, m)
-	// A job that is over and told everything still has its messages.
 	for _, thread := range []string{m.Thread, ""} {
 		old, err := h.o.Store.ListRoute(ctx, principal(b.Owner), handover.Route{Binding: b.ID, Chat: m.Chat, Thread: thread})
 		if err != nil {
 			h.log.Warn("studio: could not list the handover jobs for a reply", "error", err)
 			continue
 		}
-		jobs = append(jobs, old...)
+		for _, j := range old {
+			if !slices.ContainsFunc(jobs, func(x handover.Job) bool { return x.ID == j.ID }) {
+				jobs = append(jobs, j)
+			}
+		}
 	}
+	return jobs
+}
+
+// answerApproval takes what answers a held write of a worker: a tap on its
+// buttons, a reply to the message that told of it, or "approve CODE" with the
+// code of one of this place. Only an approval is decided here, and only by the
+// owner's own account that may confirm; anything else is pointed to the web UI.
+// It must come before the other answers of the host: a "yes" sent to such a
+// message would confirm another write that waits in the chat.
+func (c *Connectors) answerApproval(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, say func(string), v hostmsg.Voice) bool {
+	tap := strings.HasPrefix(m.Action, handoverActionPrefix)
+	useWeb := func() bool {
+		say(v.T("handover.use_web"))
+		return true
+	}
+	h := c.svc.handovers
+	if h == nil || m.Chat == "" || m.Action != "" && !tap {
+		return tap && useWeb()
+	}
+	var (
+		approve, decides bool
+		code             string
+	)
+	if tap {
+		var verb string
+		code, verb, _ = strings.Cut(strings.TrimPrefix(m.Action, handoverActionPrefix), ":")
+		approve, decides = verb == "approve", verb == "approve" || verb == "deny"
+		if !decides {
+			return useWeb()
+		}
+	} else {
+		approve, code, decides = parseApproval(stripQuote(m.Text))
+		if !decides && m.ReplyTo == "" && m.Thread == "" {
+			return false
+		}
+	}
+	jobs := h.heldHere(ctx, b, m)
+	var (
+		job   handover.Job
+		req   handover.Request
+		found bool
+	)
+	// The message that was answered names the request, whatever its code:
+	// codes come back once a request is closed.
 	if j, posted, ok := repliedJob(jobs, m); ok {
-		if slices.ContainsFunc(j.Requests, func(r handover.Request) bool { return r.Code == posted.Request && holdsWrite(r) }) {
+		i := slices.IndexFunc(j.Requests, func(r handover.Request) bool { return r.Code == posted.Request })
+		switch {
+		case posted.Request == "" || i < 0:
+		case !holdsWrite(j.Requests[i]):
+			// A reply to a question is its answer, whatever it says.
+			if !tap {
+				return false
+			}
 			return useWeb()
-		}
-		return false
-	}
-	text := strings.TrimSpace(m.Text)
-	if m.ReplyTo != "" {
-		text = strings.TrimSpace(stripQuote(text))
-	}
-	_, code, _ := ParseReply(text)
-	if g := approveWord.FindStringSubmatch(text); g != nil {
-		code = g[1]
-	}
-	if code == "" {
-		return false
-	}
-	for _, j := range jobs {
-		if !j.State.Final() && slices.ContainsFunc(j.Requests, func(r handover.Request) bool {
-			return holdsWrite(r) && r.Pending() && strings.EqualFold(r.Code, code)
-		}) {
-			return useWeb()
+		default:
+			job, req, found = j, j.Requests[i], true
+			if code != "" && !strings.EqualFold(code, req.Code) {
+				if tap {
+					return useWeb()
+				}
+				// Two codes point at two things: nothing is decided.
+				decides = false
+			}
 		}
 	}
-	return false
+	if !found {
+		if code == "" {
+			return tap && useWeb()
+		}
+		var waits, closed []handover.Job
+		for _, j := range jobs {
+			switch r, ok := heldRequest(j, code); {
+			case !ok:
+			case r.Pending() && !j.State.Final():
+				waits = append(waits, j)
+			default:
+				closed = append(closed, j)
+			}
+		}
+		switch {
+		case len(waits) > 1:
+			return useWeb()
+		case len(waits) == 1:
+			job = waits[0]
+		// A closed code may belong to another thing of the chat by now.
+		case len(closed) > 0 && (tap || !c.svc.takenCodes(ctx, b.Owner, b.ID)[strings.ToUpper(code)]):
+			job = slices.MaxFunc(closed, func(a, z handover.Job) int { return a.Created.Compare(z.Created) })
+		default:
+			return tap && useWeb()
+		}
+		req, _ = heldRequest(job, code)
+	}
+	if req.Kind != requestApproval {
+		return useWeb()
+	}
+	if !c.mayDecide(ctx, b, m, job) {
+		c.holdAudit(ctx, proposals.ActionRefuse, holdRecordOf(job, req), "not allowed; "+byTextFrom(m.SenderID))
+		return useWeb()
+	}
+	if !decides {
+		if req.Pending() && !job.State.Final() {
+			say(v.T("handover.hint", "code", req.Code))
+		} else {
+			say(v.T(closedKey(req), "code", req.Code))
+		}
+		return true
+	}
+	reply, err := h.decideApproval(ctx, job.ID, req.Code, approve, m.SenderID)
+	if err != nil {
+		c.log.Warn("studio: could not decide a held write of a handover job", "job", job.ID, "error", err)
+		reply = v.T("unavailable")
+	}
+	say(reply)
+	return true
+}
+
+// mayDecide says whether the sender of m may approve or deny a write of job j
+// now: the owner's own account that may confirm writes in a chat. The binding
+// is read again, since the mark, the pairing and the permission can change
+// while a change waits.
+func (c *Connectors) mayDecide(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, j handover.Job) bool {
+	cur, err := c.o.Store.GetBinding(ctx, b.ID)
+	if err != nil || !cur.Enabled || cur.CredentialsOnly() || principal(cur.Owner) != j.Owner || m.Chat != j.Route.Chat {
+		return false
+	}
+	return cur.IsMe(m.SenderID, c.o.Clock()) && c.mayAnswerHold(ctx, cur, m)
+}
+
+// holdRecordOf is a held write of a job as the audit and the latest decisions
+// of a connection take it.
+func holdRecordOf(j handover.Job, r handover.Request) contract.ChangeProposal {
+	title, on, _ := unpackHold(r.Text)
+	return contract.ChangeProposal{ID: j.ID + "/" + r.Code, Owner: j.Owner, Agent: j.AgentID, Kind: addonHoldKind, Scope: contract.ScopeChannel,
+		Target: r.Proposal, Content: r.Digest, Summary: cleanSummary(title + on),
+		Source: contract.ChangeSource{Kind: "connector", ID: j.Route.Binding, Chat: j.WorkerChat, Thread: j.Route.Thread, Sender: j.Sender.ID}}
+}
+
+// closedKey is the sentence for a request that no longer waits.
+func closedKey(r handover.Request) string {
+	switch r.Answer {
+	case holdExpired:
+		return "handover.lapsed"
+	case holdUnknown:
+		return "handover.unknown"
+	}
+	return "handover.decided"
+}
+
+// decision is how one claimed request ends.
+type decision struct {
+	// answer is what the worker is told; "" reopens the request.
+	answer string
+	// reply is what the person is told.
+	reply string
+}
+
+// decideApproval approves or denies the held write under requestCode of a job
+// and returns what to tell the person, whose right to decide the caller has
+// checked. The request is claimed in the store first, so two answers, here or
+// on two frontends, run the change once.
+func (h *Handovers) decideApproval(ctx context.Context, jobID, requestCode string, approve bool, by string) (reply string, err error) {
+	j, err := h.o.Store.Get(ctx, jobID)
+	if err != nil {
+		return "", err
+	}
+	c := h.svc.connectors
+	if c == nil {
+		return "", errors.New("studio: no connectors")
+	}
+	v := c.voiceOf(ctx, j.Route.Binding, by, j.Route.Chat)
+	r, ok := heldRequest(j, requestCode)
+	if !ok || r.Kind != requestApproval {
+		return v.T("handover.use_web"), nil
+	}
+	say := func(key string) string { return v.T(key, "code", r.Code) }
+	due := func(r handover.Request) bool {
+		now := h.o.Clock()
+		return r.Status == handover.RequestOpen && !r.Expires.IsZero() && !now.Before(r.Expires) ||
+			r.Status == handover.RequestAnswering && now.Sub(r.Claimed) >= handoverDecideTTL
+	}
+	// An expired request, and a claim that nobody finished, are first brought
+	// up to date with what the add-on says.
+	if !j.State.Final() && due(r) {
+		if j, err = h.closeHolds(ctx, j); err != nil {
+			return "", err
+		}
+		r, _ = heldRequest(j, requestCode)
+	}
+	claim := h.o.Clock().UTC()
+	var cur handover.Request
+	_, err = h.o.Store.Update(ctx, j.ID, func(w *handover.Job) error {
+		for i := range w.Requests {
+			q := &w.Requests[i]
+			if q.Code != r.Code {
+				continue
+			}
+			cur = *q
+			if w.State.Final() || !waiting(*q, claim) || q.Proposal != r.Proposal {
+				return errHandoverMoved
+			}
+			q.Status, q.Claimed, q.By = handover.RequestAnswering, claim, by
+			w.Updated = claim
+			return nil
+		}
+		return errHandoverMoved
+	})
+	switch {
+	case errors.Is(err, errHandoverMoved):
+		switch {
+		case cur.Status == handover.RequestAnswering:
+			return say("handover.deciding"), nil
+		// Still open: it is expired and runs in the add-on.
+		case cur.Status == handover.RequestOpen && !j.State.Final():
+			return say("handover.deciding"), nil
+		}
+		return say(closedKey(cur)), nil
+	case err != nil:
+		return "", err
+	}
+	d := h.runDecision(ctx, j, cur, approve, by, v)
+	// The change may have run: its outcome is kept even when the message that
+	// decided it is cut off. A claim that cannot be written lapses, and the
+	// state of the add-on then closes it.
+	_, err = h.o.Store.Update(context.WithoutCancel(ctx), j.ID, func(w *handover.Job) error {
+		for i := range w.Requests {
+			q := &w.Requests[i]
+			if q.Code != r.Code || q.Status != handover.RequestAnswering || !q.Claimed.Equal(claim) {
+				continue
+			}
+			if d.answer == "" {
+				q.Status, q.Claimed, q.By = handover.RequestOpen, time.Time{}, ""
+			} else {
+				q.Status, q.Answer = handover.RequestAnswered, d.answer
+			}
+			w.Updated = h.o.Clock().UTC()
+			return nil
+		}
+		return errHandoverMoved
+	})
+	if err != nil && !errors.Is(err, errHandoverMoved) {
+		h.log.Warn("studio: could not record the decision of a held write", "job", j.ID, "error", err)
+	}
+	h.Notify()
+	return d.reply, nil
+}
+
+// runDecision confirms or cancels the claimed request r with the add-on. It
+// says "not applied" only when that is known.
+func (h *Handovers) runDecision(ctx context.Context, j handover.Job, r handover.Request, approve bool, by string, v hostmsg.Voice) decision {
+	c := h.svc.connectors
+	p := holdRecordOf(j, r)
+	detail := byTextFrom(by) + "; " + byAsker(j.Sender.ID)
+	say := func(key string, args ...any) string { return v.T(key, append([]any{"code", r.Code}, args...)...) }
+	agent := cutRunes(flatten(j.AgentName), handoverAgentRunes)
+	holds := h.svc.addonHolds()
+	if holds == nil {
+		return decision{reply: say("handover.retry")}
+	}
+	state, err := holds.HeldState(ctx, j.Owner, r.Proposal)
+	switch {
+	case err != nil:
+		h.log.Warn("studio: could not read the state of a held write", "job", j.ID, "error", err)
+		return decision{reply: say("handover.retry")}
+	case state.State != "pending":
+		// The owner decided it in the web UI, or it lapsed there.
+		out := holdOutcome(state.State)
+		if out == "" {
+			return decision{reply: say("handover.deciding")}
+		}
+		return decision{answer: out, reply: say(closedKey(handover.Request{Answer: out}))}
+	case state.Digest != r.Digest:
+		c.holdAudit(ctx, proposals.ActionRefuse, p, "digest differs; "+detail)
+		return decision{reply: say("handover.changed")}
+	}
+	if !approve {
+		if err := holds.CancelHeld(ctx, j.Owner, r.Proposal); err != nil {
+			h.log.Warn("studio: could not cancel a held write", "job", j.ID, "error", err)
+			c.holdAudit(ctx, proposals.ActionRefuse, p, "cancel failed; "+detail)
+			return decision{reply: say("handover.retry")}
+		}
+		c.holdAudit(ctx, proposals.ActionDismiss, p, detail)
+		c.recordHoldEvent(p, OutcomeCancelled, reasonChatCancelled, 0, by)
+		return decision{answer: holdCancelled, reply: say("handover.denied", "agent", agent)}
+	}
+	res, err := holds.ConfirmHeld(hostops.WithBinding(ctx, hostops.Binding{Principal: j.Owner, ChatID: j.WorkerChat}), j.Owner, r.Proposal, r.Digest)
+	if err == nil && res.Applied {
+		c.holdAudit(ctx, proposals.ActionConfirm, p, detail)
+		c.recordHoldEvent(p, OutcomeConfirmed, reasonChatConfirmed, 0, by)
+		d := decision{answer: holdApplied, reply: say("handover.approved", "agent", agent)}
+		ref := res.Link
+		if ref == "" {
+			ref = res.ID
+		}
+		switch {
+		case res.OutputResult != "":
+			// As for a write of the bot: the chat that asked keeps the result.
+			if err := h.svc.RecordOutputResult(context.WithoutCancel(ctx), j.Owner, j.WorkerChat, r.Proposal, res.OutputResult); err != nil {
+				h.log.Warn("studio: could not record a confirmed add-on receipt", "job", j.ID)
+			}
+			d.answer += " Result: " + res.OutputResult
+		case ref != "":
+			d.answer += " " + ref
+			d.reply += " " + ref
+		}
+		return d
+	}
+	f := &AddonHoldFailure{Reason: "stale"}
+	if err != nil && !errors.As(err, &f) {
+		f = &AddonHoldFailure{Reason: "error"}
+	}
+	c.holdAudit(ctx, proposals.ActionRefuse, p, "confirm failed ("+f.Reason+"); "+detail)
+	c.recordHoldEvent(p, addontools.OutcomeError, f.Reason, f.Status, by)
+	failed := decision{
+		answer: "The change was not applied: " + ToolReasonMessage(f.Reason, f.Status),
+		reply:  say("handover.not_applied", "reason", c.holdReason(v, f.Reason, f.Status)),
+	}
+	// No error: the add-on answered that it applied nothing.
+	if err == nil {
+		return failed
+	}
+	// An error alone does not say whether the change ran: the add-on's record
+	// does.
+	ctx = context.WithoutCancel(ctx)
+	unknown := decision{answer: holdUnknown, reply: say("handover.unknown")}
+	after, err := holds.HeldState(ctx, j.Owner, r.Proposal)
+	if err != nil {
+		return unknown
+	}
+	switch holdOutcome(after.State) {
+	case holdApplied:
+		return decision{answer: holdApplied, reply: say("handover.approved", "agent", agent)}
+	case holdCancelled:
+		return failed
+	case holdExpired:
+		return decision{answer: holdExpired, reply: say("handover.lapsed")}
+	}
+	// It was never sent. It is withdrawn before it is called not applied, so
+	// that nobody applies it after the worker heard that.
+	if after.State == "pending" && h.withdraw(ctx, j.Owner, r.Proposal) {
+		return failed
+	}
+	return unknown
 }
 
 // workerHold takes a held write of the worker chat of a handover job. taken is

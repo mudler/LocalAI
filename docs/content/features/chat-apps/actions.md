@@ -82,7 +82,16 @@ A worker that a [handover]({{% relref "/features/chats-and-agents/chats-sub-agen
 
 ## Changes that a worker waits for
 
-A worker of a handover can hold a write of an add-on. The bot then writes `Researcher wants to (#K7QF): <what>` with the facts of the change, and the buttons Approve and Deny (or the line `Reply "approve CODE" or "deny CODE".` where the app has no buttons), or says that you confirm it in the web UI. The text of the change comes from the add-on and the worker; the server cuts it and breaks mentions and answer words in it. Answering from the chat ships next: for now confirm or cancel the change in the web UI, and the worker gets the outcome. Until then, a tap on a button, any reply to such a message, and `approve CODE` or `deny CODE` with the code of a change that waits get the answer "Confirm or cancel it in the web UI, on the Add-ons page.": nothing is confirmed or cancelled, and the bot does not read the message. A "yes" that is not a reply keeps its meaning for a change that the bot itself proposed. See [Handover from a messaging app]({{% relref "/features/chats-and-agents/chats-sub-agents#handover-from-a-messaging-app" %}}).
+A worker of a handover can hold a write of an add-on. The bot then writes `Researcher wants to (#K7QF): <what>` with the facts of the change, and the buttons Approve and Deny, or the line `Reply "approve CODE" or "deny CODE".` where the app has no buttons. The text of the change comes from the add-on and the worker; the server cuts it and breaks mentions and answer words in it.
+
+**Answer quickly.** The add-on keeps a held change only for a short time, about 5 minutes by default, and never longer than a day. An answer that comes later gets "The change (#CODE) expired before it was answered, so it was not applied.", and the worker is told the same.
+
+- **How to answer.** Tap Approve or Deny, or write `approve CODE` or `deny CODE`, alone or as a reply to the message. A word that confirms or cancels a proposal, followed by the code (`yes CODE`, `no CODE`), works too. A bare "yes", "no" or "approve" never decides: as a reply to the message it gets the line that says what to write, and elsewhere it keeps its usual meaning.
+- **Who may answer.** Only an account that the owner marked as "this is me", while its pairing lasts, on a connection that has the capability `proposals.confirm`. The server checks this when you answer, not when it asked. Anyone else is told to use the web UI, and nothing changes.
+- **What happens.** Approve runs exactly the stored change, once, also when two answers come at the same time. Deny cancels it. The job does not end in either case: the worker gets the outcome as its next message. The bot tells you the outcome. When it cannot tell whether the change ran, it says that the outcome is not known; check in the web UI before you ask for the change again. When the add-on cannot be reached, the change stays open and you can try again.
+- **Changes for the web UI.** A tool that always asks, or a connection that does not let a chat confirm, gets the message "Researcher waits (#CODE): <what>. Confirm or cancel it in the web UI, on the Add-ons page." Answers in the chat get the same advice, and nothing is confirmed.
+
+You can also confirm or cancel any of these changes in the web UI. The model of the bot reads none of these answers. See [Handover from a messaging app]({{% relref "/features/chats-and-agents/chats-sub-agents#handover-from-a-messaging-app" %}}).
 
 ## Triggers from a connector chat
 

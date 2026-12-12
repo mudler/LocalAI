@@ -45,9 +45,17 @@ type fakeAddons struct {
 	outputResult  string
 	confirmedChat string
 	heldErr       *studio.AddonHoldFailure
-	confirmed     []string
-	cancelled     []string
-	cancelErr     error
+	// heldErrState is the state a failed confirmation leaves the proposal in;
+	// "" leaves it as it was.
+	heldErrState string
+	// heldRefused makes a confirmation answer that nothing was applied.
+	heldRefused bool
+	// confirmWait, when set, holds a confirmation until it is closed.
+	confirmWait chan struct{}
+	confirmedAs hostops.Binding
+	confirmed   []string
+	cancelled   []string
+	cancelErr   error
 }
 
 // HeldState, ConfirmHeld and CancelHeld make the fake a studio.AddonHolds.
@@ -66,12 +74,28 @@ func (f *fakeAddons) HeldState(_ context.Context, _, id string) (studio.AddonHel
 
 func (f *fakeAddons) ConfirmHeld(ctx context.Context, _, id, digest string) (studio.AddonHeldResult, error) {
 	f.mu.Lock()
+	wait := f.confirmWait
+	f.mu.Unlock()
+	if wait != nil {
+		<-wait
+	}
+	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.confirmedAs, _ = hostops.BindingOf(ctx)
 	if digest != f.held.Digest {
 		return studio.AddonHeldResult{}, &studio.AddonHoldFailure{Reason: "forbidden"}
 	}
 	if f.heldErr != nil {
+		if f.heldErrState != "" {
+			if f.heldState == nil {
+				f.heldState = map[string]string{}
+			}
+			f.heldState[id] = f.heldErrState
+		}
 		return studio.AddonHeldResult{}, f.heldErr
+	}
+	if f.heldRefused {
+		return studio.AddonHeldResult{}, nil
 	}
 	if f.heldState == nil {
 		f.heldState = map[string]string{}

@@ -30,6 +30,25 @@ func stripQuote(text string) string {
 	return strings.Join(lines[i:], "\n")
 }
 
+// approvalCodeWord is "approve CODE" or "deny CODE". "deny" is not a word of
+// ParseReply, so it is matched here.
+var approvalCodeWord = regexp.MustCompile(`(?i)^(approve|deny)\s+#?([A-Za-z0-9]{4})\s*[.!]*$`)
+
+// parseApproval reads a message that decides a held write: "approve CODE",
+// "deny CODE", or a word of ParseReply followed by a code. A word without a
+// code decides nothing.
+func parseApproval(text string) (approve bool, code string, ok bool) {
+	text = strings.TrimSpace(text)
+	if g := approvalCodeWord.FindStringSubmatch(text); g != nil {
+		return strings.EqualFold(g[1], "approve"), strings.ToUpper(g[2]), true
+	}
+	verb, code, ok := ParseReply(text)
+	if !ok || code == "" {
+		return false, "", false
+	}
+	return verb == "confirm", code, true
+}
+
 // answerHandover takes a message that answers a question of a worker (a
 // handover job): a reply to the message that asked it, a thread under that
 // message, or a message that starts with the code of the question or of the

@@ -266,9 +266,10 @@ the outcome is not known and tells the worker not to repeat it. A change that yo
 decide before the message goes out is not posted. A handover that ends
 withdraws its changes that still wait. A job has at most 5 open requests,
 questions and changes together; a change over that limit is withdrawn and the
-worker is told it was not made. Answering an approval in the chat ships next:
-until then a tap on a button, a reply to the message, or `approve CODE` or
-`deny CODE` gets the answer to use the web UI, and nothing is confirmed.
+worker is told it was not made. You can approve or deny such a change in the
+chat; see [Changes that a worker waits for]({{% relref "/features/chat-apps/actions#changes-that-a-worker-waits-for" %}}).
+A held change usually waits only a few minutes, as long as the add-on keeps it
+(about 5 minutes by default), so an answer that comes later changes nothing.
 
 **The bot's `handover_jobs` tool.** The bot of a messaging chat can list, answer
 and stop the handovers of its conversation with one tool, `handover_jobs`, with
