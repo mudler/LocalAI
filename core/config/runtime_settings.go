@@ -245,6 +245,10 @@ type RuntimeSettings struct {
 	ChatsIndexFiles        *bool `json:"chats_index_files,omitempty"`
 	ChatsIndexMaxTextBytes *int  `json:"chats_index_max_text_bytes,omitempty"`
 
+	// Limit of the local cache of file contents on this host, in MiB: 0 is
+	// automatic, -1 off (default: 0).
+	BlobCacheSizeMiB *int `json:"blob_cache_size_mib,omitempty"`
+
 	// Limits of "Extract here" on the Files page: the most bytes (default:
 	// 1 GiB) and entries (default: 20000) one archive may expand to, and
 	// whether 7z and RAR archives are read at all (default: false).

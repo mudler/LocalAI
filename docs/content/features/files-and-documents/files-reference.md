@@ -83,6 +83,18 @@ under **Managed by LocalAI**; the list API marks them with `managed`
 (`localai` or `chats`). Moving one to the Trash or renaming it asks first and
 says what stops working.
 
+### Local file cache
+
+A sandbox gets a copy of your files. When the files are on a network disk, each copy reads them over the network, so LocalAI keeps a copy of each file content on a local disk of the server, and the next copy comes from there. It applies to every add-on that asks for a copy of files.
+
+- **When.** Only for files that LocalAI stores in a folder (not S3) on a network disk. With the files on a local disk or in S3 there is no cache, and the settings below do nothing.
+- **Size.** `blob_cache_size_mib` in Settings > Tools (`--blob-cache-size-mib`, `LOCALAI_BLOB_CACHE_SIZE_MIB`). `0` is automatic: the smaller of 10 GiB and a tenth of the free disk at start. `-1` is off. A number above zero is the limit in MiB. A change applies at once.
+- **Free space.** The cache leaves a tenth of its disk free, at most 5 GiB. On a fuller disk it adds nothing and removes entries at its next sweep, every 10 minutes.
+- **Folder.** `--blob-cache-path` (`LOCALAI_BLOB_CACHE_PATH`), on a local disk. LocalAI makes a folder `localai-blob-cache` there and writes and removes files only in it. The folder you name must not be the folder of the files, inside it or above it. The default is `localai-UID/blob-cache` below the temporary folder. If that folder is in memory (tmpfs), the cache uses memory: give another folder. On a network disk the cache is off.
+- **Safety.** A sandbox always gets its own copy, never a link to the cache. Each entry is checked against the hash of its content when it is used, and a damaged one is read again. Access to a file is checked first, as without the cache.
+- **Deleted files.** The server that removes a content also removes its cached copy. Another server keeps its copy until 24 hours after the last use, then removes it. A stopped server removes such copies when it starts again. A deleted content is not used again, so nothing reads it meanwhile.
+- **Several servers.** Each server has its own cache. Several processes can share one folder; the folder can then pass the limit by about a tenth for each process.
+
 ### Extract an archive
 
 Choose **Extract here** in the menu of an archive on the Files page to unpack it. For a large archive this is the best way: the server does the work and no chat is needed. The same call is `POST /api/chats/files/extract {"path": "/report.zip"}`. Add `"dest": "/some/folder"` to choose the folder.

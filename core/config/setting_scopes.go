@@ -47,6 +47,7 @@ var instanceSettingReasons = map[string]string{
 	"tracing_max_items":                 "the size of this frontend's trace buffer",
 	"tracing_max_body_bytes":            "the size of this frontend's trace buffer",
 	"vram_persistent_cache":             "a cache on this host's disk",
+	"blob_cache_size_mib":               "the size of a cache on this host's disk",
 	"collections_db_path":               "a path on this host's disk",
 	"mitm_listen":                       "the address of a listener on this host",
 	"p2p_relays":                        "the relay manager of each frontend's P2P host probes and saves this list; a shared peer identity takes it to the frontend that takes it over",

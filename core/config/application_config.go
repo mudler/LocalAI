@@ -677,6 +677,12 @@ type ApplicationConfig struct {
 	DisableChatsIndexFiles bool
 	ChatsIndexMaxTextBytes int
 
+	// BlobCacheSizeMiB limits the local cache of the contents of files on a
+	// network disk (blob_cache_size_mib): 0 is automatic, -1 off; read at each use.
+	// BlobCachePath is its folder, "" for the default on the local disk.
+	BlobCacheSizeMiB int
+	BlobCachePath    string
+
 	// ChatsExtractMaxBytes and ChatsExtractMaxEntries are the limits of
 	// "Extract here" on the Files page (chats_extract_max_bytes and
 	// chats_extract_max_entries; 0: the defaults). ChatsExtractSevenZipRar

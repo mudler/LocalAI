@@ -779,6 +779,18 @@ var runtimeSettingsFields = []fieldSpec{
 			o.ChatsIndexMaxTextBytes = *s.ChatsIndexMaxTextBytes
 			return true
 		}),
+	withApply(field("blob_cache_size_mib",
+		func(s *RuntimeSettings) **int { return &s.BlobCacheSizeMiB },
+		func(o *ApplicationConfig) int { return o.BlobCacheSizeMiB },
+		func(o *ApplicationConfig, v int) { o.BlobCacheSizeMiB = v }),
+		func(o *ApplicationConfig, s *RuntimeSettings) bool {
+			if v := *s.BlobCacheSizeMiB; v < -1 {
+				xlog.Warn("invalid blob_cache_size_mib in runtime settings", "value", v)
+				return false
+			}
+			o.BlobCacheSizeMiB = *s.BlobCacheSizeMiB
+			return true
+		}),
 	withApply(field("chats_extract_max_bytes",
 		func(s *RuntimeSettings) **int64 { return &s.ChatsExtractMaxBytes },
 		func(o *ApplicationConfig) int64 { return o.EffectiveChatsExtractMaxBytes() },

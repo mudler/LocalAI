@@ -174,6 +174,8 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'data-path', category: 'storage', type: 'dir', bound: 'dataFolder' },
   { flag: 'generated-content-path', category: 'storage', type: 'dir', section: 'other-folders-and-files' },
   { flag: 'upload-path', category: 'storage', type: 'dir', section: 'other-folders-and-files' },
+  { flag: 'blob-cache-size-mib', category: 'storage', type: 'int', section: 'other-folders-and-files', min: -1 },
+  { flag: 'blob-cache-path', category: 'storage', type: 'dir', section: 'other-folders-and-files' },
   { flag: 'download-staging-path', category: 'storage', type: 'dir', section: 'other-folders-and-files' },
   { flag: 'backends-system-path', category: 'storage', type: 'dir', section: 'other-folders-and-files' },
   { flag: 'models-config-file', category: 'storage', type: 'file', section: 'other-folders-and-files', example: '/path/to/models.yaml' },

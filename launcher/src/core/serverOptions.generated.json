@@ -628,6 +628,26 @@
     "help": "Path containing system backends used for inferencing"
   },
   {
+    "flag": "blob-cache-path",
+    "env": [
+      "LOCALAI_BLOB_CACHE_PATH"
+    ],
+    "type": "string",
+    "group": "storage",
+    "help": "Directory of that cache, on a local disk. The cache uses only the folder localai-blob-cache that it makes there. Default: a folder of this user below the temporary folder"
+  },
+  {
+    "flag": "blob-cache-size-mib",
+    "env": [
+      "LOCALAI_BLOB_CACHE_SIZE_MIB"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "storage",
+    "help": "Most MiB of local disk for copies of the file contents of the chats, when the files are on a network disk (not S3). 0 is automatic: the smaller of 10 GiB and a tenth of the free disk. -1 is off. Can also be changed at runtime via the blob_cache_size_mib setting",
+    "runtimeKey": "blob_cache_size_mib"
+  },
+  {
     "flag": "chat-start-timeout",
     "env": [
       "LOCALAI_CHAT_START_TIMEOUT"

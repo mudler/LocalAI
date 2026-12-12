@@ -110,6 +110,9 @@ func (a *Application) initStudioFilesWithS3(newS3 func(context.Context, storage.
 		blobs, err = blob.NewFS(filepath.Join(root, "blobs"))
 		// Inside the blob folder: that is what the nodes of a cluster mount.
 		spool = blob.NewFSSpool(filepath.Join(root, "blobs", "spool"))
+		if err == nil {
+			a.useBlobCache(blobs, filepath.Join(root, "blobs"))
+		}
 	}
 	if err != nil {
 		return stop("workspace blob store", err, "Files are off: their storage could not be opened.")

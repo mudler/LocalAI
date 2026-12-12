@@ -522,6 +522,8 @@ export const S = {
     'data-path': { label: 'Data folder', help: 'Chats, files, collections and jobs.' },
     'generated-content-path': { label: 'Generated images, audio and video', help: 'Where results that LocalAI creates are saved.', defaultText: 'inside the data folder' },
     'upload-path': { label: 'Uploaded files', help: 'Files sent through the files API.', defaultText: 'inside the data folder' },
+    'blob-cache-size-mib': { label: 'Local file cache', help: '0 is automatic, -1 is off. Used only when files are on a network disk.', unit: 'MiB', defaultText: 'automatic' },
+    'blob-cache-path': { label: 'File cache folder', help: 'Use a local disk.', defaultText: 'the temporary folder' },
     'download-staging-path': { label: 'Download staging', help: 'Half-finished downloads wait here.', defaultText: 'models folder/../downloading' },
     'backends-system-path': { label: 'System engines folder', help: 'Engines installed for everyone on this computer.', defaultText: 'system default' },
     'models-config-file': { label: 'Model list file', help: 'A YAML file that describes models.' },

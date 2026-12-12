@@ -16,7 +16,8 @@ import (
 )
 
 type fsStore struct {
-	root string
+	root  string
+	cache *Cache
 	// fault is an instance-local test seam at publication boundaries.
 	fault func(string) error
 	// syncHook is an instance-local test seam: it sees every sync the store
@@ -323,6 +324,9 @@ func (s *fsStore) LinkTo(ctx context.Context, sha string, dir *os.Root, name str
 	if !filepath.IsLocal(name) {
 		return workspace.ErrInvalid
 	}
+	if s.cache.enabled() {
+		return s.cache.linkTo(ctx, sha, dir, name, fsSource{s})
+	}
 	in, err := s.Open(ctx, sha)
 	if err != nil {
 		return err
@@ -351,11 +355,12 @@ func (s *fsStore) Remove(_ context.Context, sha string) error {
 		return err
 	}
 	err := os.Remove(p)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
+	}
+	s.cache.remove(sha) // after the blob: see fill.publish
+	if err != nil {
+		return nil
 	}
 	return s.syncDir(filepath.Dir(p))
 }
@@ -372,6 +377,30 @@ func (r contextReader) Read(p []byte) (int, error) {
 		return 0, err
 	}
 	return r.r.Read(p)
+}
+
+// fsSource is the store as the cache reads it.
+type fsSource struct{ s *fsStore }
+
+func (f fsSource) read(ctx context.Context, sha string) (io.ReadCloser, int64, error) {
+	in, err := f.s.Open(ctx, sha)
+	if err != nil {
+		return nil, 0, err
+	}
+	size, err := in.Seek(0, io.SeekEnd)
+	if err == nil {
+		_, err = in.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		_ = in.Close()
+		return nil, 0, err
+	}
+	return in, size, nil
+}
+
+func (f fsSource) holds(sha string) bool {
+	_, err := os.Lstat(shaPath(f.s.root, sha))
+	return !errors.Is(err, os.ErrNotExist)
 }
 
 // IsFilesystem distinguishes authoritative direct FS from an object-store cache.
