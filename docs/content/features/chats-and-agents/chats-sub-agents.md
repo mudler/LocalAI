@@ -258,11 +258,17 @@ turn; the handover then waits and starts no turn. A change that is held for anot
 reason (the tool always asks, the connection does not let a chat confirm, or no
 paired account is marked as yours) is not asked in the chat: the message says
 "Researcher waits (#K7QF): Open an issue. Confirm or cancel it in the web UI, on
-the Add-ons page." When you confirm or cancel it there, or it expires, the worker
-gets the outcome as its next message and goes on. A job has at most 5 open
-requests, questions and changes together. Answering an approval in the chat
-ships next: until then the server does not act on the buttons or the words, and a bare "yes" never
-approves a change.
+the Add-ons page." When the server cuts or leaves out a fact, the message ends
+with "Full change in the web UI.". When you confirm or cancel the change there, or
+it expires, the worker gets the outcome, with the name of the change, as its next
+message and goes on. When the server cannot tell whether the change ran, it says
+the outcome is not known and tells the worker not to repeat it. A change that you
+decide before the message goes out is not posted. A handover that ends
+withdraws its changes that still wait. A job has at most 5 open requests,
+questions and changes together; a change over that limit is withdrawn and the
+worker is told it was not made. Answering an approval in the chat ships next:
+until then a tap on a button, a reply to the message, or `approve CODE` or
+`deny CODE` gets the answer to use the web UI, and nothing is confirmed.
 
 **The bot's `handover_jobs` tool.** The bot of a messaging chat can list, answer
 and stop the handovers of its conversation with one tool, `handover_jobs`, with

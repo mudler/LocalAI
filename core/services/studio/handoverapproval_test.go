@@ -2,6 +2,7 @@ package studio_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -121,6 +122,8 @@ var _ = Describe("handover jobs that hold a write", func() {
 	// read when the tool is called, so a spec changes held before the first pass.
 	start := func(buttons bool, edit func(*connectors.Binding)) (*handoverRig, string, handover.Job) {
 		out = &holdAddon{}
+		// The stored proposals of the bot expire on the same clock as the rest.
+		sh.deps = func(d *studio.Deps) { d.Clock = sh.clock.Now }
 		tr := studiobot.NewTransport(studiobot.Addon{ID: "chat-addon", Runtime: out, Kind: contract.ConnectorKind{
 			ID: "chatty", Title: "Chatty", Delivery: contract.DeliveryPull, Actions: buttons}})
 		r := newConnRigWith(sh, st, tr, script, nil)
@@ -129,7 +132,7 @@ var _ = Describe("handover jobs that hold a write", func() {
 		r.svc.SetHandovers(h)
 		DeferCleanup(h.Close)
 		r.agent, err = r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Support", Model: "m",
-			Builtins: []string{builtins.GrantSavedAgents}, BuiltinsOn: []string{builtins.GroupSavedAgents}})
+			Builtins: []string{builtins.GrantSavedAgents}, BuiltinsOn: []string{builtins.GroupSavedAgents}, Addons: []string{"office"}})
 		Expect(err).NotTo(HaveOccurred())
 		_, err = r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Researcher", Model: "m", Addons: []string{"office"}})
 		Expect(err).NotTo(HaveOccurred())
@@ -265,6 +268,8 @@ var _ = Describe("handover jobs that hold a write", func() {
 		Entry("cancelled", "cancelled", "The person cancelled the change. It was not applied."),
 		Entry("rejected", "rejected", "The person cancelled the change. It was not applied."),
 		Entry("expired", "expired", "The change expired before anyone confirmed it. It was not applied."),
+		Entry("may have run", "outcome-unknown", "The outcome is not known. Do not repeat the change."),
+		Entry("given up", "abandoned-unknown", "The outcome is not known. Do not repeat the change."),
 	)
 
 	It("leaves the request open while the add-on still holds it", func() {
@@ -284,6 +289,174 @@ var _ = Describe("handover jobs that hold a write", func() {
 		got := r.drive(parent)
 		Expect(got.State).To(Equal(handover.StateDone))
 		Expect(r.words(j.WorkerChat)[1]).To(ContainSubstring("The change expired before anyone confirmed it."))
+		Expect(sh.addons.cancelled).To(Equal([]string{"op1"}), "the hold is withdrawn before it is called not applied")
+	})
+
+	DescribeTable("says the outcome is unknown when it cannot be told at the expiry",
+		func(breakIt func()) {
+			r, parent, j := start(true, nil)
+			waiting(r, parent)
+			breakIt()
+			sh.clock.Advance(25 * time.Hour)
+			r.drive(parent)
+			Expect(r.words(j.WorkerChat)[1]).To(ContainSubstring("The outcome is not known. Do not repeat the change."))
+			Expect(r.words(j.WorkerChat)[1]).NotTo(ContainSubstring("not applied"))
+		},
+		Entry("the state cannot be read", func() { sh.addons.heldStateErr = errors.New("down") }),
+		Entry("the pending hold cannot be withdrawn", func() { sh.addons.cancelErr = errors.New("down") }),
+	)
+
+	It("does not expire a change that is being applied", func() {
+		r, parent, j := start(true, nil)
+		waiting(r, parent)
+		setState("op1", "executing")
+		sh.clock.Advance(25 * time.Hour)
+		Expect(r.handoff.Pass(ctx)).To(Succeed())
+		Expect(r.job(parent).Requests[0].Status).To(Equal("open"))
+		Expect(sh.addons.cancelled).To(BeEmpty())
+		setState("op1", "applied")
+		r.drive(parent)
+		Expect(r.words(j.WorkerChat)[1]).To(ContainSubstring("The change was applied."))
+	})
+
+	It("expires with the hold when that ends before a day", func() {
+		held.ExpiresAt = sh.clock.Now().Add(time.Hour)
+		r, parent, j := start(true, nil)
+		got := waiting(r, parent)
+		Expect(got.Requests[0].Expires).To(BeTemporally("==", held.ExpiresAt))
+		sh.clock.Advance(2 * time.Hour)
+		r.drive(parent)
+		Expect(r.words(j.WorkerChat)[1]).To(ContainSubstring("The change expired"))
+	})
+
+	It("names the change in the outcome", func() {
+		r, parent, j := start(true, nil)
+		waiting(r, parent)
+		setState("op1", "applied")
+		r.drive(parent)
+		Expect(r.words(j.WorkerChat)[1]).To(ContainSubstring("<<<Write a doc (acme/docs)>>>"))
+	})
+
+	It("says that the web UI has the full change when facts are left out", func() {
+		for i := range 12 {
+			held.Facts = append(held.Facts, contract.Fact{Key: fmt.Sprintf("k%d", i), Value: "v"})
+		}
+		r, parent, _ := start(true, nil)
+		waiting(r, parent)
+		Expect(posted(r, "wants to").Text).To(HaveSuffix("\nFull change in the web UI."))
+	})
+
+	It("posts nothing for a change that was decided before its notice", func() {
+		r, parent, _ := start(true, nil)
+		setState("op1", "applied")
+		r.drive(parent)
+		for range 3 {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+		}
+		Expect(out.posts("wants to")).To(BeEmpty())
+		for _, n := range r.job(parent).Notices {
+			Expect(n.Sent).NotTo(BeZero())
+		}
+	})
+
+	It("withdraws the pending holds of a job that is stopped", func() {
+		r, parent, j := start(true, nil)
+		waiting(r, parent)
+		Expect(r.handoff.StopWorker(ctx, alice, j.WorkerChat, "user")).To(Succeed())
+		Expect(sh.addons.cancelled).To(Equal([]string{"op1"}))
+	})
+
+	DescribeTable("withdraws a change that it refuses, and says it was not made",
+		func(cancelErr error, want string) {
+			r, parent, j := start(true, nil)
+			waiting(r, parent)
+			for range 4 {
+				_, err := r.handoff.AskForTest(ctx, j.ID, "again?")
+				Expect(err).NotTo(HaveOccurred())
+			}
+			sh.addons.cancelErr = cancelErr
+			held.ID = "op9"
+			_, err := r.handoff.HoldForTest(ctx, j.ID, held)
+			Expect(err).To(MatchError(ContainSubstring(want)))
+			if cancelErr == nil {
+				Expect(sh.addons.cancelled).To(Equal([]string{"op9"}))
+			}
+		},
+		Entry("withdrawn", nil, "The change was not made."),
+		Entry("cannot be withdrawn", errors.New("down"), "The outcome is not known. Do not repeat the change."),
+	)
+
+	Describe("until the chat can approve", func() {
+		const web = "Confirm or cancel it in the web UI, on the Add-ons page."
+		// both starts a job that waits for an approval, then has the bot hold
+		// a write of its own in the same chat.
+		both := func() (*handoverRig, handover.Job, func(contract.ConnectorMessage)) {
+			sh.addons.heldSeq = true
+			on("botwrite", writeStep, studiotest.ToolStep{Say: "bot asked"})
+			r, parent, _ := start(true, nil)
+			r.svc.SetCapabilityGate(r.conns.CapabilityGate())
+			waiting(r, parent)
+			posted(r, "wants to")
+			waitFor("the notice to be marked", func() bool {
+				Expect(r.handoff.Pass(ctx)).To(Succeed())
+				return len(r.job(parent).Messages) > 0
+			})
+			n := 1
+			say := func(m contract.ConnectorMessage) {
+				n++
+				sh.clock.Advance(time.Minute)
+				m.Chat, m.Direct, m.Mention, m.SenderID, m.SenderName = "C1", true, true, "11", "Ada"
+				m.MessageID = fmt.Sprintf("m%d", n)
+				Expect(r.conns.Ingest(ctx, "chat-addon", contract.ConnectorInbound{BindingID: r.binding.ID, ConnectorMessage: m})).To(Succeed())
+			}
+			say(contract.ConnectorMessage{Text: "botwrite"})
+			waitFor("the bot's hold", func() bool { return len(out.posts("Waiting for your confirmation")) == 1 })
+			idle(r.svc, alice, parent)
+			return r, r.job(parent), say
+		}
+
+		DescribeTable("the host answers it, and nothing is confirmed",
+			func(msg func(j handover.Job) contract.ConnectorMessage) {
+				r, j, say := both()
+				turns := len(r.h.Sent(j.ParentChat))
+				say(msg(j))
+				waitFor("the answer of the host", func() bool { return len(out.posts(web)) == 1 })
+				Expect(out.posts(web)[0].Text).To(Equal(web))
+				Expect(sh.addons.confirmed).To(BeEmpty())
+				Expect(sh.addons.cancelled).To(BeEmpty())
+				Expect(r.h.Sent(j.ParentChat)).To(HaveLen(turns), "the bot does not read it")
+				Expect(r.hs.Get(ctx, j.ID)).To(HaveField("Requests", HaveEach(HaveField("Status", "open"))))
+			},
+			Entry("a reply yes", func(j handover.Job) contract.ConnectorMessage {
+				return contract.ConnectorMessage{Text: "yes", ReplyTo: j.Messages[0].ID}
+			}),
+			Entry("a reply approve with a code", func(j handover.Job) contract.ConnectorMessage {
+				return contract.ConnectorMessage{Text: "approve " + j.Requests[0].Code, ReplyTo: j.Messages[0].ID}
+			}),
+			Entry("a reply in any words", func(j handover.Job) contract.ConnectorMessage {
+				return contract.ConnectorMessage{Text: "what is this?", ReplyTo: j.Messages[0].ID}
+			}),
+			Entry("approve with the code", func(j handover.Job) contract.ConnectorMessage {
+				return contract.ConnectorMessage{Text: "approve " + j.Requests[0].Code}
+			}),
+			Entry("deny with the code", func(j handover.Job) contract.ConnectorMessage {
+				return contract.ConnectorMessage{Text: "Deny " + strings.ToLower(j.Requests[0].Code) + "."}
+			}),
+			Entry("a button", func(j handover.Job) contract.ConnectorMessage {
+				return contract.ConnectorMessage{Action: "handover:" + j.Requests[0].Code + ":approve"}
+			}),
+		)
+
+		It("leaves a bare yes that is no reply to the bot's own hold", func() {
+			_, _, say := both()
+			say(contract.ConnectorMessage{Text: "yes"})
+			waitFor("the confirmation", func() bool {
+				sh.addons.mu.Lock()
+				defer sh.addons.mu.Unlock()
+				return len(sh.addons.confirmed) == 1
+			})
+			Expect(out.posts(web)).To(BeEmpty())
+		})
 	})
 
 	It("takes two holds of one turn, and goes on once both are decided", func() {
@@ -379,8 +552,9 @@ var _ = Describe("handover jobs that hold a write", func() {
 		p := posted(r, "wants to")
 		lines := strings.Split(p.Text, "\n")
 		Expect(lines[0]).To(HavePrefix("Researcher wants to (#" + got.Code + "): "))
-		Expect(lines).To(HaveLen(1+8), "the title is one line and at most 8 facts follow")
-		for _, l := range lines[1:] {
+		Expect(lines).To(HaveLen(1+8+1), "the title is one line, at most 8 facts follow, then where the rest is")
+		Expect(lines[9]).To(Equal("Full change in the web UI."))
+		for _, l := range lines[1:9] {
 			Expect(l).To(HavePrefix("- "))
 			Expect(len([]rune(l))).To(BeNumerically("<=", 2+41+2+121+4), "a fact line is cut")
 		}

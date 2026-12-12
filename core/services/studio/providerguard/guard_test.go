@@ -68,6 +68,9 @@ var allowed = []entry{
 	// name the Mail add-on.
 	{"core/services/studio/triggertools.go", "Mail from the last 24 hours", "an example of what a scheduled run reads"},
 
+	// A held write of a handover job that only the web UI can decide.
+	{"core/services/studio/handoverapproval.go", "web", "the kind of a request and of its notice that wait for the web UI, not the add-on"},
+
 	// Third-party services: the login, the release source, the token issuer.
 	{"core/cli/run.go", "GitHub OAuth App", "help of the GitHub OAuth login: GitHub the service, not the add-on"},
 	{"core/http/endpoints/studio/triggerhook.go", `github`, "the source of an event that carries the GitHub delivery header: the sender, not the add-on"},

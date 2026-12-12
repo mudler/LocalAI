@@ -238,6 +238,7 @@ func (h *Handovers) finish(ctx context.Context, id string, state handover.State,
 	if err != nil {
 		return err
 	}
+	h.withdrawHolds(ctx, j)
 	h.svc.access.clear(j.WorkerChat)
 	h.started(j.ID)
 	h.svc.bus.Publish(key(j.Owner, j.ParentChat), session.Event{Kind: session.KindSubAgentDone, IDs: []string{j.WorkerChat}, Text: j.AgentName})

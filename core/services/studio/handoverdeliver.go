@@ -113,6 +113,12 @@ func (h *Handovers) deliver(ctx context.Context, j handover.Job) error {
 			}
 			continue
 		}
+		if (n.Kind == noticeApproval || n.Kind == noticeWeb) && h.holdDecided(ctx, cur, n) {
+			if !h.mark(ctx, cur, n, "") {
+				return nil
+			}
+			continue
+		}
 		sentence, actions, hint := h.sentenceWith(ctx, cur, n)
 		post := Post{
 			Binding: cur.Route.Binding, Chat: cur.Route.Chat, Thread: cur.Route.Thread, Text: sentence, Private: true,

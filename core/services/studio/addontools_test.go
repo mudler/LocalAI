@@ -39,6 +39,7 @@ type fakeAddons struct {
 	// heldSeq gives each held call its own proposal ID (the ID, a dash and the
 	// number of the call).
 	heldSeq       bool
+	heldStateErr  error
 	heldCalls     int
 	heldState     map[string]string
 	outputResult  string
@@ -53,6 +54,9 @@ type fakeAddons struct {
 func (f *fakeAddons) HeldState(_ context.Context, _, id string) (studio.AddonHeld, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.heldStateErr != nil {
+		return studio.AddonHeld{}, f.heldStateErr
+	}
 	st, ok := f.heldState[id]
 	if !ok {
 		st = "pending"

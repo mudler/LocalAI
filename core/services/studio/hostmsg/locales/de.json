@@ -232,6 +232,8 @@
   "handover.deny": "Ablehnen",
   "handover.hint": "Antworte mit \"approve {code}\" oder \"deny {code}\".",
   "handover.web": "{agent} wartet (#{job}): {title}. Bestätige oder verwirf es in der Web-Oberfläche, auf der Seite Add-ons.",
+  "handover.use_web": "Bestätige oder verwirf es in der Web-Oberfläche, auf der Seite Add-ons.",
+  "handover.full": "Die vollständige Änderung steht in der Web-Oberfläche.",
   "handover.expired": "{agent} wartet nicht mehr (#{code}): keine Antwort innerhalb von 24 Stunden.",
   "handover.no_right": "Nur die Person, die das gestartet hat, oder eine Person, die der Besitzer als sich selbst markiert hat, kann für den Agenten antworten.",
   "handover.closed": "Auf diese Frage wird nicht mehr gewartet.",

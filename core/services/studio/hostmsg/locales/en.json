@@ -232,6 +232,8 @@
   "handover.deny": "Deny",
   "handover.hint": "Reply \"approve {code}\" or \"deny {code}\".",
   "handover.web": "{agent} waits (#{job}): {title}. Confirm or cancel it in the web UI, on the Add-ons page.",
+  "handover.use_web": "Confirm or cancel it in the web UI, on the Add-ons page.",
+  "handover.full": "Full change in the web UI.",
   "handover.expired": "{agent} stopped waiting (#{code}): no answer in 24 hours.",
   "handover.no_right": "Only the person who started this, or a person the owner marked as themselves, can answer for the worker.",
   "handover.closed": "That question is no longer waiting for an answer.",

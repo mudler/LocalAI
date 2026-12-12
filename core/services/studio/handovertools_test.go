@@ -288,7 +288,7 @@ var _ = Describe("the bot's handover_jobs tool", func() {
 					Asked: sh.clock.Now(), Expires: sh.clock.Now().Add(time.Hour)}}
 			})
 			for _, code := range []string{"APP1", "AAAA"} {
-				res := ask(r, parent, "approve "+code, call(fmt.Sprintf(`{"action":"answer","code":%q,"text":"yes"}`, code))...)
+				res := ask(r, parent, "say yes to "+code, call(fmt.Sprintf(`{"action":"answer","code":%q,"text":"yes"}`, code))...)
 				Expect(res.Err).To(MatchError(approval))
 			}
 			got, err := hs.Get(ctx, "j-AAAA")

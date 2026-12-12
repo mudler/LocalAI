@@ -232,6 +232,8 @@
   "handover.deny": "Rechazar",
   "handover.hint": "Responde \"approve {code}\" o \"deny {code}\".",
   "handover.web": "{agent} espera (#{job}): {title}. Confírmalo o cancélalo en la interfaz web, en la página de Add-ons.",
+  "handover.use_web": "Confírmalo o cancélalo en la interfaz web, en la página de Add-ons.",
+  "handover.full": "El cambio completo está en la interfaz web.",
   "handover.expired": "{agent} dejó de esperar (#{code}): sin respuesta en 24 horas.",
   "handover.no_right": "Solo la persona que lo inició, o una persona que el propietario marcó como él mismo, puede responder por el agente.",
   "handover.closed": "Esa pregunta ya no espera respuesta.",
