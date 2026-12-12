@@ -547,74 +547,7 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 	}
 	switch {
 	case e.sb != nil:
-		var stale bool
-		var checkErr error
-		if m.o.Now().Before(e.noCheckUntil) {
-			// The check failed not long ago: do not make every call wait for it.
-			e.tail = UncheckedNote
-			return nil
-		}
-		pp.enter(stageChecking)
-		_ = m.stage(ctx, "check for changed files", stageChecking, nil, func() error {
-			cctx, cancel := context.WithTimeout(ctx, m.o.CheckBudget)
-			defer cancel()
-			stale, checkErr = e.trk.stale(cctx, a, v)
-			return nil
-		})
-		if checkErr != nil && ctx.Err() == nil {
-			// The check took too long or failed. What the command saves is
-			// safe (the commit-back reports a conflict), but it runs on files
-			// that may be older, and the model is told.
-			xlog.Warn("sandbox: could not check whether the files changed, running the call without knowing", "user", e.user, "conversation", e.conv, "error", checkErr)
-			e.tail = UncheckedNote
-			e.noCheckUntil = m.o.Now().Add(m.o.CheckBackoff)
-			return nil
-		}
-		if !stale {
-			return nil
-		}
-		switch {
-		case m.hasJobs(e):
-			// A refresh removes the work folder under the jobs.
-			e.tail = StaleNote
-		case m.o.Now().Before(e.noRefreshUntil):
-			// A refresh ran out of time not long ago: do not make every call
-			// wait for the same budget again.
-			e.tail = OutOfDateNote
-		default:
-			pp.enter(stageSyncing)
-			var rerr error
-			var spent bool // the refresh ran into the end of its own budget
-			rerr = m.stage(ctx, "refresh", stageSyncing, []any{"user", e.user, "conversation", e.conv}, func() error {
-				// The refresh may read the whole view, which takes longer than
-				// a sync of the changed paths: the backend bounds the sync by
-				// RefreshBudget, and the whole refresh ends at FullRefreshBudget.
-				// It ends before the whole wait does, whatever the limit
-				// is, so that the command still runs on the old files.
-				rctx, cancel := context.WithTimeout(ctx, min(m.o.FullRefreshBudget, pp.budget-pp.budget/8))
-				defer cancel()
-				err := e.sb.Refresh(sandbox.WithSyncBudget(rctx, m.o.RefreshBudget))
-				spent = rctx.Err() != nil // read before cancel runs
-				return err
-			})
-			switch {
-			case rerr == nil:
-			case ctx.Err() == nil && (spent || errors.Is(rerr, sandbox.ErrSyncBudget)) && !errors.Is(rerr, sandbox.ErrGone):
-				// The refresh ran out of a budget of its own (its whole budget,
-				// or the one of the sync of the changed paths), while the call is
-				// still alive. A deadline error that a host call returned for
-				// itself is not this: it is a failure, with its cause. A refresh that ends early leaves the sandbox as
-				// it was (a sync that was past its read has finished by itself),
-				// so the command runs on what it has, and the user is told.
-				e.noRefreshUntil = m.o.Now().Add(m.o.RefreshBackoff)
-				e.tail = OutOfDateNote
-				xlog.Warn("sandbox: a refresh ran out of time, running the call on the older files", "user", e.user, "conversation", e.conv,
-					"sync_budget", m.o.RefreshBudget, "full_budget", m.o.FullRefreshBudget, "retry_after", e.noRefreshUntil, "error", rerr)
-			default:
-				return pp.fail(ctx, fmt.Errorf("could not bring the sandbox up to date with your files: %w", rerr))
-			}
-		}
-		return nil
+		return m.freshen(ctx, e, pp, a, v)
 	case e.snap != nil:
 		var sb sandbox.Sandbox
 		pp.enter(stageWaking)
@@ -624,7 +557,8 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 		})
 		if err == nil {
 			e.sb, e.snap = sb, nil
-			return nil
+			// The user's files may have changed while it slept.
+			return m.freshen(ctx, e, pp, a, v)
 		}
 		if ctx.Err() != nil {
 			return pp.fail(ctx, err)
@@ -658,6 +592,83 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 		m.mu.Lock() // the pages read these while a call holds the entry
 		e.profile, e.image = ch.ID, ch.Image
 		m.mu.Unlock()
+	}
+	return nil
+}
+
+// freshen brings the running sandbox of the entry up to date with the user's
+// files when somebody else changed them. When it cannot tell, or cannot do it
+// in time, the command runs on the files the sandbox has and e.tail says so.
+// The entry's lock is held.
+func (m *Manager) freshen(ctx context.Context, e *entry, pp *prep, a workspace.Actor, v workspace.View) error {
+	var stale bool
+	var checkErr error
+	if m.o.Now().Before(e.noCheckUntil) {
+		// The check failed not long ago: do not make every call wait for it.
+		e.tail = UncheckedNote
+		return nil
+	}
+	pp.enter(stageChecking)
+	_ = m.stage(ctx, "check for changed files", stageChecking, nil, func() error {
+		cctx, cancel := context.WithTimeout(ctx, m.o.CheckBudget)
+		defer cancel()
+		stale, checkErr = e.trk.stale(cctx, a, v)
+		return nil
+	})
+	if checkErr != nil && ctx.Err() == nil {
+		// The check took too long or failed. What the command saves is
+		// safe (the commit-back reports a conflict), but it runs on files
+		// that may be older, and the model is told.
+		xlog.Warn("sandbox: could not check whether the files changed, running the call without knowing", "user", e.user, "conversation", e.conv, "error", checkErr)
+		e.tail = UncheckedNote
+		e.noCheckUntil = m.o.Now().Add(m.o.CheckBackoff)
+		return nil
+	}
+	if !stale {
+		return nil
+	}
+	switch {
+	case m.hasJobs(e):
+		// A refresh removes the work folder under the jobs.
+		e.tail = StaleNote
+	case m.o.Now().Before(e.noRefreshUntil):
+		// A refresh ran out of time not long ago: do not make every call
+		// wait for the same budget again.
+		e.tail = OutOfDateNote
+	default:
+		pp.enter(stageSyncing)
+		var rerr error
+		var spent bool // the refresh ran into the end of its own budget
+		rerr = m.stage(ctx, "refresh", stageSyncing, []any{"user", e.user, "conversation", e.conv}, func() error {
+			// The refresh may read the whole view, which takes longer than
+			// a sync of the changed paths: the backend bounds the sync by
+			// RefreshBudget, and the whole refresh ends at FullRefreshBudget.
+			// It ends before the whole wait does, whatever the limit
+			// is, so that the command still runs on the old files.
+			// The budget counts from the start of the wait: a wake before
+			// this has spent part of it.
+			rctx, cancel := context.WithTimeout(ctx, min(m.o.FullRefreshBudget, time.Until(pp.start.Add(pp.budget-pp.budget/8))))
+			defer cancel()
+			err := e.sb.Refresh(sandbox.WithSyncBudget(rctx, m.o.RefreshBudget))
+			spent = rctx.Err() != nil // read before cancel runs
+			return err
+		})
+		switch {
+		case rerr == nil:
+		case ctx.Err() == nil && (spent || errors.Is(rerr, sandbox.ErrSyncBudget)) && !errors.Is(rerr, sandbox.ErrGone):
+			// The refresh ran out of a budget of its own (its whole budget,
+			// or the one of the sync of the changed paths), while the call is
+			// still alive. A deadline error that a host call returned for
+			// itself is not this: it is a failure, with its cause. A refresh that ends early leaves the sandbox as
+			// it was (a sync that was past its read has finished by itself),
+			// so the command runs on what it has, and the user is told.
+			e.noRefreshUntil = m.o.Now().Add(m.o.RefreshBackoff)
+			e.tail = OutOfDateNote
+			xlog.Warn("sandbox: a refresh ran out of time, running the call on the older files", "user", e.user, "conversation", e.conv,
+				"sync_budget", m.o.RefreshBudget, "full_budget", m.o.FullRefreshBudget, "retry_after", e.noRefreshUntil, "error", rerr)
+		default:
+			return pp.fail(ctx, fmt.Errorf("could not bring the sandbox up to date with your files: %w", rerr))
+		}
 	}
 	return nil
 }

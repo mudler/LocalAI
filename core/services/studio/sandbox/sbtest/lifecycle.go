@@ -49,6 +49,19 @@ func testLifecycle(newBackend NewBackend) {
 		got, _ := f.read("/proj/tick.txt")
 		Expect(got).To(HavePrefix("tick\n"))
 	})
+	It("refresh works in a resumed sandbox", func() {
+		f := setup(newBackend, nil)
+		f.mustRun("echo mine > proj/mine.txt")
+		ref, err := f.sb.Suspend(ctx())
+		Expect(err).NotTo(HaveOccurred())
+		_, err = f.store.Put(ctx(), Admin, "/proj/fresh.txt", strings.NewReader("fresh\n"), workspace.PutOptions{})
+		Expect(err).NotTo(HaveOccurred())
+		sb, err := f.b.Resume(ctx(), ref, sandbox.Env{Store: f.store, Actor: Agent})
+		Expect(err).NotTo(HaveOccurred())
+		f.sb = sb
+		Expect(f.sb.Refresh(ctx())).To(Succeed())
+		Expect(f.mustRun("cat proj/fresh.txt proj/mine.txt")).To(Equal("fresh\nmine\n"))
+	})
 	It("destroy keeps committed changes", func() {
 		f := setup(newBackend, nil)
 		f.mustRun("echo kept > proj/kept.txt")

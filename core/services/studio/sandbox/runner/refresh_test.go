@@ -7,6 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -66,8 +69,8 @@ func (s *countStore) MaterializePaths(ctx context.Context, v workspace.View, dir
 // Refresh and may block until its context ends.
 type hookBackend struct {
 	sandbox.Backend
-	create, refresh func(ctx context.Context) error
-	refreshes       atomic.Int32
+	create, refresh, resume func(ctx context.Context) error
+	refreshes               atomic.Int32
 }
 
 func (b *hookBackend) Create(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbox, error) {
@@ -77,6 +80,19 @@ func (b *hookBackend) Create(ctx context.Context, spec sandbox.Spec) (sandbox.Sa
 		}
 	}
 	sb, err := b.Backend.Create(ctx, spec)
+	if err != nil {
+		return nil, err
+	}
+	return &hookSandbox{Sandbox: sb, b: b}, nil
+}
+
+func (b *hookBackend) Resume(ctx context.Context, snap sandbox.SnapshotRef, env sandbox.Env) (sandbox.Sandbox, error) {
+	if b.resume != nil {
+		if err := b.resume(ctx); err != nil {
+			return nil, err
+		}
+	}
+	sb, err := b.Backend.Resume(ctx, snap, env)
 	if err != nil {
 		return nil, err
 	}
@@ -395,4 +411,98 @@ var _ = Describe("a call that finds the files changed elsewhere", func() {
 		Expect(syncing[len(syncing)-1]).To(MatchRegexp(`\(\d+(ms|s)\)$`))
 		Expect(got[len(got)-1]).To(Equal("Running the command"))
 	})
+
+	Describe("in a sandbox that was put to sleep", func() {
+		var now time.Time
+		asleep := func(m *runner.Manager) {
+			GinkgoHelper()
+			now = now.Add(runner.DefaultIdleAfter + time.Minute)
+			m.Sweep(ctx)
+			Expect(m.Running()).To(BeZero())
+		}
+		read := func(p string) string {
+			GinkgoHelper()
+			rc, _, err := st.Open(ctx, admin, p)
+			Expect(err).NotTo(HaveOccurred())
+			defer func() { _ = rc.Close() }()
+			b, err := io.ReadAll(rc)
+			Expect(err).NotTo(HaveOccurred())
+			return string(b)
+		}
+		BeforeEach(func() {
+			now = time.Now()
+			opt.Now = func() time.Time { return now }
+		})
+
+		It("refreshes the sandbox it wakes before the command runs", func() {
+			m := newManager()
+			_, err := run(m, ctx, "cat in.txt")
+			Expect(err).NotTo(HaveOccurred())
+			asleep(m)
+			put("/users/alice/Proj/in.txt", "newer\n")
+			out, err := run(m, ctx, "cat in.txt; cp in.txt derived.txt")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).To(Equal("newer\n"))
+			Expect(read("/users/alice/Proj/derived.txt")).To(Equal("newer\n"))
+			Expect(be.refreshes.Load()).To(BeEquivalentTo(1))
+		})
+
+		It("keeps what was written in the sandbox while it slept", func() {
+			m := newManager()
+			dir := GinkgoT().TempDir()
+			// The fake backend keeps processes running over a suspend, so this
+			// one leaves a change that no checkpoint has seen.
+			_, err := run(m, ctx, leftover(dir, "echo late > late.txt"))
+			Expect(err).NotTo(HaveOccurred())
+			asleep(m)
+			letWrite(dir)
+			put("/users/alice/Proj/in.txt", "newer\n")
+			out, err := run(m, ctx, "cat in.txt late.txt")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).To(Equal("newer\nlate\n"))
+			Expect(read("/users/alice/Proj/late.txt")).To(Equal("late\n"))
+		})
+
+		It("says so when it could not check whether the files changed", func() {
+			opt.CheckBudget = 80 * time.Millisecond
+			st.blockDeltaFrom = 1
+			m := newManager()
+			_, err := run(m, ctx, "true")
+			Expect(err).NotTo(HaveOccurred())
+			asleep(m)
+			put("/users/alice/Proj/in.txt", "newer\n")
+			out, err := run(m, ctx, "cat in.txt")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).To(ContainSubstring("inside"))
+			Expect(out).To(ContainSubstring(runner.UncheckedNote))
+		})
+
+		It("counts the time of the wake against the limit of the refresh", func() {
+			opt.PrepareLimit = func() time.Duration { return 2 * time.Second }
+			be.refresh = untilDone
+			be.resume = func(context.Context) error { time.Sleep(time.Second); return nil }
+			m := newManager()
+			_, err := run(m, ctx, "true")
+			Expect(err).NotTo(HaveOccurred())
+			asleep(m)
+			put("/users/alice/Proj/in.txt", "newer\n")
+			out, err := run(m, ctx, "cat in.txt")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).To(ContainSubstring("inside"))
+			Expect(out).To(ContainSubstring(runner.OutOfDateNote))
+		})
+	})
 })
+
+// leftover is a command that leaves a process behind which runs write once
+// letWrite is called for dir.
+func leftover(dir, write string) string {
+	return fmt.Sprintf("(while [ ! -e '%[1]s/go' ]; do sleep 0.02; done; %[2]s; touch '%[1]s/done') >/dev/null 2>&1 &", dir, write)
+}
+
+// letWrite lets the process of leftover write, and waits until it did.
+func letWrite(dir string) {
+	GinkgoHelper()
+	Expect(os.WriteFile(filepath.Join(dir, "go"), nil, 0o600)).To(Succeed())
+	Eventually(filepath.Join(dir, "done"), 5*time.Second).Should(BeAnExistingFile())
+}
