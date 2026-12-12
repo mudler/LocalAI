@@ -20,21 +20,24 @@ func (r *Relay) handleAdmin(s network.Stream) {
 	defer func() { _ = s.Close() }()
 	p := s.Conn().RemotePeer()
 	if !r.enter(p) {
-		r.reply(s, fail("busy"))
+		r.reply(s, failV(relayproto.MinVersion, "busy"))
 		return
 	}
 	defer r.leave(p)
 	_ = s.SetDeadline(time.Now().Add(adminStreamTimeout))
 	var req relayproto.Request
 	if err := relayproto.Read(s, &req); err != nil {
-		r.reply(s, fail("bad request"))
+		r.reply(s, failV(relayproto.MinVersion, "bad request"))
 		return
 	}
 	if !relayproto.Supported(req.V) {
-		r.reply(s, fail("unsupported version"))
+		r.reply(s, failV(relayproto.MinVersion, "unsupported version"))
 		return
 	}
 	resp, drop := r.adminOp(p, s.Conn().RemoteMultiaddr(), req)
+	// Answer in the version of the request, so that a peer that requires
+	// exactly version 1 keeps working against this relay.
+	resp.V = req.V
 	r.reply(s, resp)
 	r.disconnect(drop, "removed by admin")
 }
@@ -128,7 +131,7 @@ func (r *Relay) handlePass(s network.Stream) {
 	defer func() { _ = s.Close() }()
 	_ = s.SetDeadline(time.Now().Add(r.cfg.StrangerTimeout))
 	p := s.Conn().RemotePeer()
-	refused := relayproto.PassResponse{V: relayproto.Version, Err: errPassRefused}
+	refused := relayproto.PassResponse{V: relayproto.MinVersion, Err: errPassRefused}
 
 	r.mu.Lock()
 	first := !r.tried[p]
@@ -140,6 +143,7 @@ func (r *Relay) handlePass(s network.Stream) {
 		r.reply(s, refused)
 		return
 	}
+	refused.V = req.V
 	now := time.Now()
 	ipOK := r.passIP.allow(ipKey(s.Conn().RemoteMultiaddr()), now)
 	peerOK := r.passPeer.allow(p.String(), now)
@@ -155,5 +159,5 @@ func (r *Relay) handlePass(s network.Stream) {
 		return
 	}
 	xlog.Info("relay: pass used", "peer", p, "admin", admin, "pending_seconds", int(ttl/time.Second))
-	r.reply(s, relayproto.PassResponse{V: relayproto.Version, OK: true, TTLSeconds: int(ttl / time.Second)})
+	r.reply(s, relayproto.PassResponse{V: req.V, OK: true, TTLSeconds: int(ttl / time.Second)})
 }

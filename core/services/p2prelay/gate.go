@@ -613,6 +613,10 @@ func decodePeers(ps []relayproto.Peer) ([]peer.ID, error) {
 	return ids, nil
 }
 
-func fail(msg string) relayproto.Response {
-	return relayproto.Response{V: relayproto.Version, Err: msg}
+func fail(msg string) relayproto.Response { return failV(relayproto.Version, msg) }
+
+// failV is fail with an explicit version, for answers sent before the version
+// of the request is known. The handler overwrites V with the request's.
+func failV(v int, msg string) relayproto.Response {
+	return relayproto.Response{V: v, Err: msg}
 }
