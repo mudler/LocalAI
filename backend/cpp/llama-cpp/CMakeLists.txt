@@ -89,6 +89,12 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../server/server-decision.cpp")
     find_package(ZLIB REQUIRED)
     find_package(JPEG REQUIRED)
     target_link_libraries(${TARGET} PRIVATE ZLIB::ZLIB JPEG::JPEG)
+    # decision_images.h decodes with whichever image library the pin vendors:
+    # wuffs after llama.cpp 2fff9e6 (a static lib, also linked by mtmd), stb
+    # (header and implementation inside mtmd) before it.
+    if(TARGET vendor::wuffs)
+        target_link_libraries(${TARGET} PRIVATE vendor::wuffs)
+    endif()
 endif()
 target_compile_features(${TARGET} PRIVATE cxx_std_11)
 if(TARGET BUILD_INFO)
