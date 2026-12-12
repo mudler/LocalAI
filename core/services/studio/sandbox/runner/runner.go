@@ -114,10 +114,12 @@ type Options struct {
 	PerUser, Total    int
 	IdleAfter, MaxAge time.Duration
 	Now               func() time.Time
-	// PrepareBudget bounds the wait before a command starts: the lock of the
-	// sandbox, the check for changed files, and making, waking or refreshing
-	// the sandbox. Past it the call fails with a PrepareError instead of
-	// waiting on. Zero: DefaultPrepareBudget.
+	// PrepareBudget bounds the wait before a command starts, once the lock
+	// of the sandbox is held: the check for changed files, and making, waking
+	// or refreshing the sandbox. The wait for the lock (LockBudget) comes
+	// before it and is not part of it, so the whole wait is at most the two
+	// together. Past it the call fails with a PrepareError instead of waiting
+	// on. Zero: DefaultPrepareBudget.
 	PrepareBudget time.Duration
 	// LockBudget bounds the wait for the previous call of the same chat to
 	// end. Zero: DefaultLockBudget.
@@ -125,10 +127,10 @@ type Options struct {
 	// CheckBudget bounds the check for files changed elsewhere; a check that
 	// takes longer counts as "nothing changed". Zero: DefaultCheckBudget.
 	CheckBudget time.Duration
-	// RefreshBudget bounds the refresh of a sandbox that runs. When it is
-	// spent the command runs on the files the sandbox has, with OutOfDateNote
-	// after its output, and RefreshBackoff passes before the next try. Zero:
-	// DefaultRefreshBudget.
+	// RefreshBudget bounds the sync of the changed paths in a refresh of a
+	// sandbox that runs. When it is spent the command runs on the files the
+	// sandbox has, with OutOfDateNote after its output, and RefreshBackoff
+	// passes before the next try. Zero: DefaultRefreshBudget.
 	RefreshBudget time.Duration
 	// FullRefreshBudget bounds a refresh that has to read the whole view, as
 	// when the host cannot list what changed or too much changed. Zero:

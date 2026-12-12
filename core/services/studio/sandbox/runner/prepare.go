@@ -11,10 +11,12 @@ import (
 )
 
 // The defaults of the time a call may spend before its command starts. The
-// budget of the whole wait is the longest: a new sandbox copies the user's
-// files once, which takes minutes for a large home. A refresh of a sandbox
-// that runs already has a short budget of its own, because the call can go on
-// with the files it has.
+// wait for the lock of the sandbox (the previous command of the chat) comes
+// first, with a budget of its own. Then the prepare budget, the longest, covers
+// the check, and making, waking or refreshing the sandbox: a new sandbox
+// copies the user's files once, which takes minutes for a large home. The
+// worst case is the two together. A sync of the changed paths in a sandbox that
+// runs has a short budget, because the call can go on with the files it has.
 const (
 	DefaultPrepareBudget = 8 * time.Minute
 	DefaultLockBudget    = 2 * time.Minute

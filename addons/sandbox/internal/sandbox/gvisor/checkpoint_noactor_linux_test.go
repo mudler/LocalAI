@@ -44,7 +44,7 @@ var _ = Describe("a checkpoint with no request to act for", func() {
 		_, _, err := s.checkpoint(context.Background(), "Checkpoint before suspend", false, true)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(store.commits).To(Equal(1))
-		Expect(s.st.Index).To(BeEmpty(), "the index says the file was committed, so no later call would send it")
+		Expect(s.st.Index).To(BeEmpty(), "the index must stay empty: a file it lists as committed is never sent by a later call")
 		Expect(s.st.Own).To(BeEmpty())
 		_, err = os.Stat(filepath.Join(s.dir, "upper", "data", "left.txt"))
 		Expect(err).NotTo(HaveOccurred(), "the layer is the only copy")
