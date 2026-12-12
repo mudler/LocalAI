@@ -694,6 +694,67 @@ static void test_auto_paused_drafter_wakes() {
     EXPECT(plain == 32, "32 batches before the first draft after a pause");
 }
 
+// One stream of task `task` for `steps` steps with the given step times; returns the steps that drafted
+// the ceiling and, in `first`, the step of the first draft.
+static int run_one(policy & pol, int64_t task, int steps, double accept, int * first = nullptr) {
+    int full = 0;
+    if (first) { *first = -1; }
+    for (int i = 0; i < steps; ++i) {
+        const auto k = pol.plan({ { 0, task, 8, 100 } });
+        if (k[0] > 0) {
+            if (first && *first < 0) { *first = i; }
+            full += k[0] == 8;
+            pol.observe_accept(0, k[0], (int) (k[0] * accept), nullptr);
+        }
+        pol.observe_step(pol.idle() ? 10000 : 11000 + 1000 * k[0], 1 + k[0], true);
+    }
+    return full;
+}
+
+static void test_auto_new_request_drafts_at_once() {
+    // a request on which drafting loses leaves plain decoding chosen and the drafter at rest; the
+    // next request drafts from its first step, without a wake, and keeps drafting when it pays
+    policy pol(params(), true, waking_multi());
+    run_one(pol, 1, 2000, 0.0);
+    EXPECT(!pol.mode().chosen_on(1), "plain decoding after a text with no accepted draft");
+    pol.plan({});                        // the next prompt, read by the drafter
+    pol.observe_step(50000, 500, false);
+    int first = -1;
+    run_one(pol, 2, 200, 1.0, &first);
+    EXPECT(first == 0, "a new request drafts at once");
+    EXPECT(pol.mode().chosen_on(1), "drafting is kept when it pays");
+}
+
+static void test_auto_new_request_without_its_prompt() {
+    // the prompt went by while the drafter rested: a new request does not get the trial
+    policy pol(params(), true, waking_multi());
+    run_one(pol, 1, 2000, 0.0);
+    for (int i = 0; i < 4; ++i) {
+        pol.plan({ { 0, 1, 8, 100 } });
+        if (pol.idle()) {
+            break;
+        }
+        pol.observe_step(11000, 1, true);
+    }
+    EXPECT(pol.idle(), "the drafter rests");
+    pol.observe_step(50000, 500, false); // a prompt read in an idle step
+    int first = -1;
+    run_one(pol, 2, 20, 1.0, &first);
+    EXPECT(first != 0, "no draft without a wake");
+}
+
+static void test_auto_new_request_of_a_drafter_that_catches_up() {
+    // a draft model or n-gram drafting: a new request keeps the last choice
+    policy pol(params(), true);
+    run_one(pol, 1, 2000, 0.0);
+    EXPECT(!pol.mode().chosen_on(1), "plain decoding after a text with no accepted draft");
+    pol.plan({});
+    pol.observe_step(50000, 500, false);
+    int first = -1;
+    run_one(pol, 2, 4, 1.0, &first);
+    EXPECT(first != 0, "no trial for a drafter that catches up");
+}
+
 // Many streams, a drafter that cannot catch up: a fixed short draft kept while its measured
 // break-even holds. The simulation: n streams, a plain step of tp us, a step with drafts of td us,
 // and a mean of `acc` accepted tokens per slot (spread over the steps).
@@ -838,6 +899,9 @@ int main() {
     test_auto_buckets_and_dirty_steps();
     test_auto_paused_steps_not_counted();
     test_auto_paused_drafter_wakes();
+    test_auto_new_request_drafts_at_once();
+    test_auto_new_request_without_its_prompt();
+    test_auto_new_request_of_a_drafter_that_catches_up();
     test_multi_drafts_when_it_pays();
     test_multi_falls_back_to_plain();
     test_multi_recovers();

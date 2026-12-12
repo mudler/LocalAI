@@ -368,7 +368,7 @@ three choices:
 
 | Choice | What it writes | What llama.cpp does |
 |---|---|---|
-| **Automatic** (default) | Nothing. | It chooses among plain decoding, drafts of the limit and drafts of half the limit, and keeps the fastest for the current load. It measures the step time of each choice and the acceptance of the current requests while it serves. In plain decoding the drafter rests; an MTP, EAGLE3 or DFlash drafter reads 32 batches before it drafts again. |
+| **Automatic** (default) | Nothing. | It chooses among plain decoding, drafts of the limit and drafts of half the limit, and keeps the fastest for the current load. It measures the step time of each choice and the acceptance of the current requests while it serves. In plain decoding the drafter rests; an MTP, EAGLE3 or DFlash drafter reads 32 batches before it drafts again. With one request at a time, a new request starts such a drafter with drafts and needs no wait, so it is judged on its own text. |
 | **Adaptive** | `spec_mode:adaptive` | It always drafts, and picks each draft length up to the most draft tokens. |
 | **Fixed** | `spec_mode:fixed` | It always drafts the most draft tokens, as upstream llama.cpp does. |
 

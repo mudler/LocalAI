@@ -1287,6 +1287,47 @@ multi-stream loss is the cost of the plan itself (a greedy pass over up to
 512 draft positions per step, each with an interpolation scan of the cost
 table); profile it before turning the default on for n-gram drafting.
 
+### A new request at one stream (automatic mode)
+
+The rest of the drafter and the chosen arm used to carry over from one request
+to the next. After a request that ended in plain decoding, the next one waited
+32 steps for a drafter that had just read its whole prompt, or stayed plain
+until a sample. Now, for a drafter that cannot catch up (MTP, EAGLE3, the DFlash
+family), a new task that decodes alone starts with `trial` (8) steps at the
+limit, without a wake, and the arm is then chosen from its own acceptance. It
+gets no trial when prompt tokens went by while the drafter rested. A draft model
+and n-gram drafting are unchanged: on NVIDIA Jetson Thor a Qwen3-0.6B draft for
+Qwen3-8B with the trial lost 16% on 64-token prose (58.6 to 49.5 tokens per
+second) and gained at most 6% elsewhere. EAGLE3 was not measured. While the arms are still being timed there is no
+trial either. Several streams are unchanged.
+
+Measured on GB10, Qwen4-35B-A3B, plain llama-server with the series, warmed,
+one request at a time (prose, edit and code of 128 and of up to 1024 tokens,
+so each request follows another kind of text), greedy, median of 2 runs,
+tokens per second, before and after:
+
+| Drafter | tokens | prose | edit | code |
+|---|---|---|---|---|
+| DFlash2, `n_max` 7 | 128 | 58.0 / 58.6 | 74.9 / 91.3 | 134 / 160 |
+| DFlash2, `n_max` 7 | 1024 | 59.6 / 60.3 | 96.8 / 96.2 | 164 / 173 |
+| MTP, `n_max` 6, `p_min` 0.75 | 128 | 63.8 / 65.7 | 96.4 / 126 | 129 / 129 |
+| MTP, `n_max` 6, `p_min` 0.75 | 1024 | 66.8 / 63.3 | 110 / 115 | 112 / 115 |
+
+The one lower cell (MTP, long prose) spread from 60 to 66 between runs, and an
+earlier 3-run round on a cold server had both sides at 65. At 4 streams
+(DFlash2) all cells were within the spread of the runs. Fixed drafting of 7
+tokens gave 91.2 / 92.1 on the edits and 159 / 178 on the code.
+
+On Jetson Thor the same change gained 4 to 32% on DFlash2 edit and code with
+prose unchanged, and with an MTP head on Ornith-1.5-35B-A3B it gained 14 to
+18% on 128-token edit and code.
+
+Measured and not carried: a draft cut by probability (`p_min`) for DFlash2 in
+automatic mode. GB10, one stream, `p_min` 0.4, 0.6 and 0.75 each gained some
+cells (up to +23%) and lost others (up to -15%). At 4 streams `p_min` 0.6 lost
+8 to 28%, because the per-sequence `p_min` override of the many-stream path
+exists only for MTP. A model or a request can still set `spec_p_min`.
+
 ### Many streams (automatic mode, drafters that cannot catch up)
 
 MTP, EAGLE3 and the DFlash family read the target's hidden states, so a rest

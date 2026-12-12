@@ -338,6 +338,9 @@ struct mode_params {
                                   // of streams (started from its neighbour's choice) is timed
     int32_t wake         = 0;     // steps a resting drafter processes the batch before it drafts again;
                                   // 0: the drafter catches up by itself (a draft model, n-gram)
+    int32_t trial        = 8;     // one stream, a drafter that cannot catch up (wake > 0): steps at the ceiling
+                                  // with which a new request starts, so that the arm is chosen from its own
+                                  // acceptance (0: it keeps the last choice)
     // Many streams, for a drafter that cannot catch up (wake > 0: MTP, EAGLE3, the DFlash family). The arms
     // above cost 16 steps of timing each and a wake of 32 steps after every rest, which at several streams
     // is most of a short request. From multi_streams streams one fixed short length is drafted instead and
@@ -414,6 +417,7 @@ public:
             }
         }
         if (!b.settled) {
+            trial_left = 0; // the arms are timed now, which shows the request's acceptance too
             // the ceiling first (a drafter was asked for), then plain, then half; one window each in turn
             static const int order[max_arms] = { 1, 0, 2 };
             int best = -1;
@@ -430,6 +434,11 @@ public:
             b.settled = true;
             b.chosen  = pick(b, n_streams, expected, -1);
             note(b, n_streams, expected, "chose");
+        }
+        if (trial_left > 0) {
+            trial_left--;
+            cur_arm = 1;
+            return rest_or_wake(b);
         }
         if (b.timing < 0) {
             // an arm whose step time is old gets one window, else the predicted best arm; an arm far
@@ -463,6 +472,22 @@ public:
             cur_sample = true;
         }
         return rest_or_wake(b);
+    }
+
+    // A new request at one stream, for a drafter that cannot catch up. It can have rested through the
+    // whole request before and would stay plain, or wait for a wake: when the drafter processed the new
+    // prompt (drafter_read) it needs no wake, so the request starts with drafts of the ceiling and the arm
+    // is chosen from what they show. Without that it keeps the last choice, as a trial would cost a wake.
+    // A drafter that catches up by itself keeps the last choice too: with a draft model the trial lost 16%
+    // on short prose that its drafts did not fit.
+    void new_request(bool drafter_read) {
+        trial_left = 0;
+        if (par.wake <= 0 || !drafter_read) {
+            return;
+        }
+        rested     = false;
+        wake_left  = 0;
+        trial_left = par.trial;
     }
 
     // The last choose() was a plain step that drafts a sample.
@@ -705,6 +730,7 @@ private:
     bool     cur_wake   = false;
     bool     rested     = false; // the drafter skipped batches since it last processed one
     int32_t  wake_left  = 0;
+    int32_t  trial_left = 0;
     uint64_t n_switches = 0;
 };
 
@@ -757,6 +783,10 @@ public:
                 stats.idle++;
                 modes.rest_paused();
                 return out;
+            }
+            if (in.size() == 1 && new_task(in[0])) {
+                modes.new_request(!prompt_missed);
+                prompt_missed = false;
             }
             if (mode_par.wake > 0 && mode_par.multi_streams > 0 && (int32_t) in.size() >= mode_par.multi_streams) {
                 return plan_multi(in, out);
@@ -1061,6 +1091,9 @@ public:
             return;
         }
         last.valid = false;
+        if (!clean && last.idle) {
+            prompt_missed = true; // prompt tokens went by while the drafter rested
+        }
         if (last.multi_kind != 0) {
             mp.kind = last.multi_kind;
             mp.us   = clean && us > 0 ? last.mode_us + (double) us : 0.0;
@@ -1244,6 +1277,7 @@ private:
     int32_t multi_wake_left = 0;
     std::string multi_event;
     bool multi_last_pays = true;
+    bool prompt_missed = false; // automatic mode: a prompt was read while the drafter rested
     int multi_events = 0;
 
     params par;
@@ -1306,6 +1340,10 @@ private:
 
     std::vector<double> global_conditional(int32_t n) const {
         return conditional(global, n, nullptr, par.prior, par.prior_weight);
+    }
+
+    bool new_task(const slot_in & s) const {
+        return s.id >= (int32_t) slots.size() || slots[s.id].task != s.task;
     }
 
     slot_state & slot(int32_t id, int64_t task) {
