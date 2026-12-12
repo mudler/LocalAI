@@ -52,3 +52,10 @@ const (
 	// MaxStdioHello bounds the process ID line of the startup stream.
 	MaxStdioHello = 24
 )
+
+// EgressAllowPrivateEnv is set to "1" in the environment of an add-on when the
+// administrator allowed private egress addresses (chats_egress_allow_private).
+// An add-on that reaches the network itself (mail, ssh) reads it; without it,
+// only public addresses are reachable. The metadata and self addresses are
+// refused either way.
+const EgressAllowPrivateEnv = "LOCALAI_ADDON_EGRESS_ALLOW_PRIVATE"

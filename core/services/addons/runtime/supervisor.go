@@ -111,6 +111,11 @@ type Config struct {
 	// WSL runs the add-ons whose manifest has osSettings.windows.execution
 	// "wsl2". Nil refuses them with ErrNoWSL; it is set only on Windows.
 	WSL WSL
+	// EgressAllowPrivate tells an add-on that reaches the network itself
+	// (mail, ssh) that the administrator allowed private addresses. It is
+	// passed as contract.EgressAllowPrivateEnv and read by the add-on; add-ons
+	// that do not read it are unaffected.
+	EgressAllowPrivate bool
 }
 
 // HostOps wires the host operation channel into the supervisor. Authority
@@ -357,6 +362,18 @@ func (s *Supervisor) start(ctx context.Context, pkg packages.PackageReceipt, gen
 	go s.monitor(life, slot, p)
 	return i, nil
 }
+
+// childEnv is the whole environment of an add-on process: no shell, no
+// inherited environment, no ambient credentials. Only the egress permission
+// the administrator set crosses into it.
+func (s *Supervisor) childEnv() []string {
+	env := append([]string{"LANG=C", "TZ=UTC"}, platformEnv()...)
+	if s.config.EgressAllowPrivate {
+		env = append(env, contract.EgressAllowPrivateEnv+"=1")
+	}
+	return env
+}
+
 func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, generation uint64) (*process, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.config.ReadyTimeout)
 	defer cancel()
@@ -432,7 +449,7 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 	// contract is fixed; package manifests cannot smuggle interpreter switches.
 	cmd := exec.Command(path, "--localai-addon-v1") // #nosec G204 -- launches the verified add-on executable from the installed package directory, never from a request
 	cmd.Dir = pkg.Directory
-	cmd.Env = append([]string{"LANG=C", "TZ=UTC"}, platformEnv()...)
+	cmd.Env = s.childEnv()
 	open := openDescriptorChannels
 	if s.reportEndpoint {
 		open = openReportedChannels
@@ -442,7 +459,7 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 		// variables that WSLENV names cross into it.
 		cmd = exec.Command(inWSL.Path, inWSL.Args...) // #nosec G204 -- wsl.exe with the arguments the WSL launcher built for the verified package
 		cmd.Dir = pkg.Directory
-		cmd.Env = append(append([]string{"LANG=C", "TZ=UTC"}, platformEnv()...), inWSL.Env...)
+		cmd.Env = append(s.childEnv(), inWSL.Env...)
 		open = openStdioChannels
 	}
 	ch, e := open(cmd)
