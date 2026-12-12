@@ -1,6 +1,7 @@
 package application
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -79,14 +81,17 @@ type p2pNet struct {
 	newHost      func(context.Context, p2pnet.Config) (*p2pnet.Host, error)
 	// restartHook replaces restart for a change of the relays, in tests.
 	restartHook func() error
-	// relayGen counts the changes of the relay list that need a restart of the
-	// host; relayApplied is the highest one that a restart finished for. The
-	// running relay manager dials the addresses it started with, so while
-	// relayApplied is behind, a token must go nowhere (see relaysPending).
-	// Both are guarded by relayMu, the one lock every change of the list and
-	// every restart takes.
-	relayMu                sync.Mutex
-	relayGen, relayApplied uint64
+	// relayMu guards appliedRelays, appliedBy and appliedDirty.
+	relayMu sync.Mutex
+	// appliedRelays is the relay list, as relayDials, that the relay manager
+	// of the runtime appliedBy was built on: the addresses it dials. A token
+	// is served only while the list of the setting is still that list (see
+	// relaysApplied). appliedBy is nil while no runtime manages relays.
+	appliedRelays []relayDial
+	appliedBy     *p2pRuntime
+	// appliedDirty is set when the manager of appliedBy saved a list of its
+	// own (the relay API): it may then dial addresses that no start read.
+	appliedDirty bool
 	// relaySetMu serialises the replacement of the relay list by add-ons.
 	relaySetMu sync.Mutex
 	// reloadInterval overrides p2pReloadInterval in tests.
@@ -223,13 +228,7 @@ func (a *Application) StartP2PNet() error { return a.p2p().restart() }
 
 // RestartP2PNet stops the P2P layer and starts it again with the current
 // settings. The settings endpoint calls it when a P2P setting changes.
-func (a *Application) RestartP2PNet() error {
-	// The settings code changed the list before it asks for this: the window
-	// in which the old host runs on it starts here.
-	n := a.p2p()
-	n.raiseRelayGen()
-	return n.restart()
-}
+func (a *Application) RestartP2PNet() error { return a.p2p().restart() }
 
 // StopP2PNet stops the P2P layer for good; the application calls it when it
 // shuts down.
@@ -282,55 +281,71 @@ func (a *Application) CheckP2PMode(requested string) error {
 	return err
 }
 
-// relaysPending reports that the relay list changed and no restart that
-// started after the change has finished. The relay manager of the running host
-// dials the old addresses, so no token may be given until it is false.
-func (n *p2pNet) relaysPending() bool {
-	n.relayMu.Lock()
-	defer n.relayMu.Unlock()
-	return n.relayApplied < n.relayGen
+// relayDial is what a relay manager dials for one relay of the list. The
+// label is left out: it changes nothing that is sent.
+type relayDial struct{ id, addr string }
+
+// relayDials is the list as a relay manager dials it, in a stable order.
+func relayDials(relays []config.P2PRelay) []relayDial {
+	out := make([]relayDial, 0, len(relays))
+	for _, r := range relays {
+		out = append(out, relayDial{id: r.ID, addr: r.Addr})
+	}
+	slices.SortFunc(out, func(a, b relayDial) int {
+		return cmp.Or(strings.Compare(a.id, b.id), strings.Compare(a.addr, b.addr))
+	})
+	return out
 }
 
-// raiseRelayGen records a change of the list that a start has to read, and
-// returns its number.
-func (n *p2pNet) raiseRelayGen() uint64 {
+// setAppliedRelays records that the relay manager of rt is built on relays.
+// The caller passes the very list the manager loads, so the record cannot
+// differ from what it dials, whatever changed the setting meanwhile.
+func (n *p2pNet) setAppliedRelays(rt *p2pRuntime, relays []config.P2PRelay) {
 	n.relayMu.Lock()
 	defer n.relayMu.Unlock()
-	n.relayGen++
-	return n.relayGen
+	n.appliedRelays, n.appliedBy, n.appliedDirty = relayDials(relays), rt, false
 }
 
-// restoreRelayGen undoes raiseRelayGen after a list that was not kept, unless
-// another change raised the counter since: that one is covered by its own
-// restart, and this one then rides on it.
-func (n *p2pNet) restoreRelayGen(mine uint64) {
+// clearAppliedRelays records that no relay manager runs. Nothing asks for a
+// token then, and a later start records its own list.
+func (n *p2pNet) clearAppliedRelays() {
 	n.relayMu.Lock()
 	defer n.relayMu.Unlock()
-	if n.relayGen == mine {
-		n.relayGen--
+	n.appliedRelays, n.appliedBy, n.appliedDirty = nil, nil, false
+}
+
+// relaysSavedBy records that the relay manager of rt saves relays. When that
+// is not the list it was built on, it now holds addresses no start read.
+func (n *p2pNet) relaysSavedBy(rt *p2pRuntime, relays []config.P2PRelay) {
+	n.relayMu.Lock()
+	defer n.relayMu.Unlock()
+	if rt == n.appliedBy && !slices.Equal(n.appliedRelays, relayDials(relays)) {
+		n.appliedDirty = true
 	}
 }
 
-// relayGenNow is the generation a start that reads the list now covers.
-func (n *p2pNet) relayGenNow() uint64 {
+// relaysApplied reports that the relay manager of rt dials what current, a
+// list read once by the caller, says: rt runs, its manager saved no list of
+// its own, and current is the list it was built on. A nil rt stands for the
+// runtime that runs, whichever it is.
+func (n *p2pNet) relaysApplied(rt *p2pRuntime, current []config.P2PRelay) bool {
+	want := relayDials(current)
 	n.relayMu.Lock()
 	defer n.relayMu.Unlock()
-	return n.relayGen
+	return n.appliedBy != nil && (rt == nil || rt == n.appliedBy) && !n.appliedDirty && slices.Equal(n.appliedRelays, want)
 }
 
-// markRelaysApplied records that a host started after generation gen was
-// raised, so it has read that list.
-func (n *p2pNet) markRelaysApplied(gen uint64) {
-	n.relayMu.Lock()
-	defer n.relayMu.Unlock()
-	n.relayApplied = max(n.relayApplied, gen)
+// relaysPending reports that the relay manager that runs does not dial the
+// relay list as it is now (or that none runs): no token may be given until a
+// start adopted the list.
+func (n *p2pNet) relaysPending() bool {
+	return !n.relaysApplied(nil, n.app.p2pRelays())
 }
 
 // restartForRelays restarts the host after the relay set changed: its static
 // relays are fixed when it starts. It runs apart from the caller, so a request
 // is not cut by its own restart.
 func (n *p2pNet) restartForRelays() {
-	gen := n.relayGenNow()
 	restart := n.restart
 	if n.restartHook != nil {
 		restart = n.restartHook
@@ -338,11 +353,10 @@ func (n *p2pNet) restartForRelays() {
 	go func() {
 		if err := restart(); err != nil {
 			xlog.Error("P2P: could not restart the host after the relays changed", "error", err)
-			// The old runtime may still dial the old addresses: relaysPending
-			// stays true until a later restart succeeds.
+			// No manager was built on the new list: relaysPending stays
+			// true until a later start adopts it.
 			return
 		}
-		n.markRelaysApplied(gen)
 		// A token set while the host restarted was not seen by the new relay
 		// manager, which read none when it started: enrol again now.
 		if rt, _ := n.runtime(); rt != nil && rt.relays != nil {
@@ -431,6 +445,8 @@ func (n *p2pNet) stopLocked(keep bool) *heldIdentity {
 	}
 	keep = keep && n.rt.idLock != nil && n.verifyLock(context.Background(), n.rt.idLock)
 	n.tunnels.stop()
+	// Its relay manager stops dialling with it.
+	n.clearAppliedRelays()
 	held := n.rt.close(keep)
 	n.rt = nil
 	return held
@@ -497,9 +513,9 @@ func p2pHostConfig(mode config.P2PMode, s config.P2PSettings, idPath string, ove
 // still the same, and released on every other path.
 func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, error) {
 	defer func() { n.releaseIdentity(held) }()
-	// The generation of the relay list this start reads: before the copy of
-	// the settings, so a change after it is not taken as read.
-	relayGen := n.relayGenNow()
+	// No runtime runs here (n.mu is held and the previous one is stopped);
+	// only a start that builds a relay manager records a list again.
+	n.clearAppliedRelays()
 	appCfg := n.app.ApplicationConfig()
 	s := appCfg.P2P
 	mode, _, err := config.ResolveP2PMode(s.Mode, n.app.AuthDB() != nil)
@@ -536,7 +552,6 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 		// Before the host configuration, which reads the relays.
 		if id.lock != nil {
 			n.adoptRelays(id.peer)
-			relayGen = n.relayGenNow()
 			s.Relays = slices.Clone(appCfg.P2P.Relays)
 		}
 	}
@@ -578,14 +593,20 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 	if appCfg.P2PRelayOverrides != nil || len(s.Relays) == 0 {
 		rt.openCarriers = pc.StaticRelays
 	}
+	// The relay manager loads rt.cfg.Relays, which nothing changes after
+	// this: record that list, not the setting, which may have moved since it
+	// was copied above. Recorded before the manager exists, so its first
+	// enrolment already passes the check.
+	if managed {
+		n.setAppliedRelays(rt, rt.cfg.Relays)
+	}
 	if mode == config.P2PModeShare {
 		if err := rt.startShare(); err != nil {
+			n.clearAppliedRelays()
 			rt.close(false)
 			return nil, mode, err
 		}
 	}
-	// The host runs on the list it read.
-	n.markRelaysApplied(relayGen)
 	return rt, mode, nil
 }
 
@@ -625,8 +646,8 @@ func (rt *p2pRuntime) startShare() error {
 		rm, err := rt.net.relayFactory(relayManagerConfig{
 			Host:        rt.host,
 			LoadRelays:  func() []config.P2PRelay { return slices.Clone(rt.cfg.Relays) },
-			SaveRelays:  app.saveP2PRelays,
-			Credentials: p2pCredentialSource{app},
+			SaveRelays:  rt.saveManagedRelays,
+			Credentials: p2pCredentialSource{a: app, rt: rt},
 			PairedPeers: rt.pairedPeerStrings,
 			NodePeers:   rt.splitNodePeers,
 		})
@@ -1335,6 +1356,13 @@ func (a *Application) p2pBroadcaster() messaging.Broadcaster {
 	return a.distributed.Broadcaster
 }
 
+// saveManagedRelays is the save of the relay manager of rt (the relay API):
+// the manager now dials its own list, so it is recorded first.
+func (rt *p2pRuntime) saveManagedRelays(relays []config.P2PRelay) error {
+	rt.net.relaysSavedBy(rt, relays)
+	return rt.net.app.saveP2PRelays(relays)
+}
+
 // p2pRelays reads the p2p_relays setting.
 func (a *Application) p2pRelays() []config.P2PRelay {
 	return slices.Clone(a.ApplicationConfig().P2P.Relays)
@@ -1350,15 +1378,8 @@ func (a *Application) saveP2PRelays(relays []config.P2PRelay) error {
 	cfg := a.ApplicationConfig()
 	next := slices.Clone(relays)
 	changed := !config.P2PRelaysEqual(cfg.P2P.Relays, next)
-	// The running host dials the addresses it started with, so a change of the
-	// list gates the relay tokens until a start has read it (relaysPending).
-	// Every path that changes the list comes through here. Each is followed by
-	// a restart, or is a start itself (the peer identity path runs inside one).
-	n := a.p2p()
-	var mine uint64
-	if changed {
-		mine = n.raiseRelayGen()
-	}
+	// No gate to raise here: the relay tokens follow the list itself, compared
+	// with the one the running relay manager was built on (relaysApplied).
 	// The file first: when it cannot be written, the list in memory stays the
 	// one the next start will read.
 	if cfg.DynamicConfigsDir != "" {
@@ -1368,9 +1389,6 @@ func (a *Application) saveP2PRelays(relays []config.P2PRelay) error {
 			err = cfg.WritePersistedSettings(persisted)
 		}
 		if err != nil {
-			if changed {
-				n.restoreRelayGen(mine)
-			}
 			return err
 		}
 	}

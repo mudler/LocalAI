@@ -43,7 +43,8 @@ func (s *statesRelays) Close() error         { return nil }
 // the way the relay API does.
 type storeRelays struct {
 	statesRelays
-	a *Application
+	a  *Application
+	rt *p2pRuntime
 }
 
 func (s *storeRelays) Add(_ context.Context, addr, label, _ string) (p2papi.Relay, error) {
@@ -58,7 +59,7 @@ func (s *storeRelays) Add(_ context.Context, addr, label, _ string) (p2papi.Rela
 		}
 	}
 	next = append(next, config.P2PRelay{ID: ai.ID.String(), Addr: addr, Label: label})
-	return p2papi.Relay{ID: ai.ID.String()}, s.a.saveP2PRelays(next)
+	return p2papi.Relay{ID: ai.ID.String()}, s.rt.saveManagedRelays(next)
 }
 
 func (s *storeRelays) Remove(_ context.Context, id string) error {
@@ -68,7 +69,7 @@ func (s *storeRelays) Remove(_ context.Context, id string) error {
 			next = append(next, r)
 		}
 	}
-	return s.a.saveP2PRelays(next)
+	return s.rt.saveManagedRelays(next)
 }
 
 var _ = DescribeTable("the host of a relay address",
@@ -116,7 +117,17 @@ var _ = Describe("relay operations of an add-on", func() {
 		// gate holds a restart open while it is not closed.
 		gate  chan struct{}
 		serve func(op, args string) (int, string)
+		// fakeStart is set below; the restart hook calls it.
+		fakeStart func()
 	)
+
+	// fakeStart does what a start does for the relay tokens, on the runtime
+	// that runs (the restart hook keeps it): its relay manager is built on the
+	// list as it is now.
+	fakeStart = func() {
+		rt, _ := a.p2p().runtime()
+		a.p2p().setAppliedRelays(rt, a.p2pRelays())
+	}
 
 	// open starts an application whose add-on holds the operations of ops.
 	open := func(ops ...string) {
@@ -149,7 +160,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		restarts.Store(0)
 		gate = make(chan struct{})
 		close(gate)
-		a.p2p().restartHook = func() error { restarts.Add(1); <-gate; return nil }
+		a.p2p().restartHook = func() error { restarts.Add(1); <-gate; fakeStart(); return nil }
 		Expect(a.StartP2PNet()).To(Succeed())
 
 		broker := hostops.New(hostops.NewInFlight(), nil, contract.DefaultLimits())
@@ -175,7 +186,17 @@ var _ = Describe("relay operations of an add-on", func() {
 		status, body := serve(op, args)
 		ExpectWithOffset(1, status).To(Equal(http.StatusOK), body)
 	}
-	source := func() p2pCredentialSource { return p2pCredentialSource{a} }
+	// source is the credential source of the relay manager of the runtime that
+	// runs now.
+	source := func() p2pCredentialSource {
+		rt, _ := a.p2p().runtime()
+		return p2pCredentialSource{a: a, rt: rt}
+	}
+	// setRelays replaces the list and waits for the restart that follows.
+	setRelays := func(args string) {
+		succeed("p2p.relays.set", args)
+		EventuallyWithOffset(1, a.p2p().relaysPending).Should(BeFalse())
+	}
 	auditLog := func() string {
 		b, err := os.ReadFile(filepath.Join(data, "addons", addonHostGrantsAudit))
 		Expect(err).NotTo(HaveOccurred())
@@ -244,7 +265,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("keeps a token for a relay of a host the deployment named, and hands it to the relay manager only", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			status, body := setToken(relayID)
 			Expect(status).To(Equal(http.StatusOK), body)
 			Expect(body).To(ContainSubstring(`"present":true`))
@@ -271,7 +292,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("refuses a token for a relay whose host the add-on was not granted", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			status, body := setToken(otherID)
 			Expect(status).To(Equal(http.StatusForbidden), body)
 			_, ok := source().RelayCredential(context.Background(), otherID)
@@ -283,7 +304,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("returns the relay to the no-credential behaviour when the token is deleted", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			succeed("p2p.relays.credential.set", tokenArgs(relayID))
 			status, body := serve("p2p.relays.credential.delete", `{"relayId":"`+relayID+`"}`)
 			Expect(status).To(Equal(http.StatusOK), body)
@@ -294,7 +315,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("stops handing out the token once the add-on is gone or loses the grant", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			succeed("p2p.relays.credential.set", tokenArgs(relayID))
 			owner.sync(map[string]managedcreds.Installed{})
 			_, ok := source().RelayCredential(context.Background(), relayID)
@@ -302,7 +323,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("tells the relay manager to enrol again after a change of the token", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			rt, _ := a.p2p().runtime()
 			rm := &statesRelays{}
 			rt.relays = rm
@@ -311,7 +332,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("answers the peer ID and the state of each relay, and whether a token is held", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			succeed("p2p.relays.credential.set", tokenArgs(relayID))
 			rt, _ := a.p2p().runtime()
 			rt.relays = &statesRelays{list: []p2papi.Relay{
@@ -345,7 +366,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("drops a token and sends nothing when the relay moves to another host", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			succeed("p2p.relays.credential.set", tokenArgs(relayID))
 			moved := `{"relays":[{"addr":"/dns4/other.example.test/tcp/4001/p2p/` + relayID + `"}]}`
 			succeed("p2p.relays.set", moved)
@@ -353,13 +374,13 @@ var _ = Describe("relay operations of an add-on", func() {
 			Expect(ok).To(BeFalse())
 			Expect(a.addonCredentials.RelayStatusFor(id, "signer:a")).To(BeEmpty(), "the rule is gone, not only unused")
 			// Back at the granted host, the old token does not come back.
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			_, ok = source().RelayCredential(context.Background(), relayID)
 			Expect(ok).To(BeFalse())
 		})
 
 		It("sends nothing for a relay at another host even before the rules are reconciled", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			succeed("p2p.relays.credential.set", tokenArgs(relayID))
 			// The list changes behind the operation (the relay API, the settings file).
 			a.applicationConfig.P2P.Relays = []config.P2PRelay{{ID: relayID, Addr: "/dns4/other.example.test/tcp/4001/p2p/" + relayID}}
@@ -368,7 +389,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("removes the token of a relay that left the list", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			succeed("p2p.relays.credential.set", tokenArgs(relayID))
 			succeed("p2p.relays.set", `{"relays":[{"addr":"`+otherAt+`"}]}`)
 			Expect(a.addonCredentials.RelayStatusFor(id, "signer:a")).To(BeEmpty())
@@ -377,7 +398,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("keeps the token of a relay whose host did not change", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			succeed("p2p.relays.credential.set", tokenArgs(relayID))
 			succeed("p2p.relays.set", `{"relays":[{"addr":"`+relayAt+`","label":"renamed"}]}`)
 			_, ok := source().RelayCredential(context.Background(), relayID)
@@ -385,7 +406,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("changes nothing when the list cannot be kept, and does not restart", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			Eventually(restarts.Load).Should(Equal(int32(1)))
 			succeed("p2p.relays.credential.set", tokenArgs(relayID))
 			before := a.p2pRelays()
@@ -400,7 +421,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		})
 
 		It("records how many relays a call replaces, and no address", func() {
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			succeed("p2p.relays.set", `{"relays":[{"addr":"`+relayAt+`"}]}`)
 			log := auditLog()
 			Expect(log).To(ContainSubstring("replace 0 relays with 2"))
@@ -412,7 +433,7 @@ var _ = Describe("relay operations of an add-on", func() {
 			rt, _ := a.p2p().runtime()
 			rm := &statesRelays{}
 			rt.relays = rm
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			Eventually(restarts.Load).Should(Equal(int32(1)))
 			Eventually(func() int32 { return rm.resynced.Load() }).Should(BeNumerically(">=", 1))
 			Eventually(a.p2p().relaysPending).Should(BeFalse())
@@ -437,7 +458,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		// with a manager that keeps its list the way the real one does.
 		share := func() (p2pService, *storeRelays) {
 			rt, _ := a.p2p().runtime()
-			rm := &storeRelays{a: a}
+			rm := &storeRelays{a: a, rt: rt}
 			rt.relays = rm
 			a.p2p().mu.Lock()
 			a.p2p().mode = config.P2PModeShare
@@ -449,7 +470,7 @@ var _ = Describe("relay operations of an add-on", func() {
 
 		It("serves no token while a restart after the relay API added a relay is pending", func() {
 			svc, rm := share()
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			Eventually(a.p2p().relaysPending).Should(BeFalse())
 			gate = make(chan struct{})
 			_, err := svc.AddRelay(context.Background(), movedAt, "", "")
@@ -465,7 +486,7 @@ var _ = Describe("relay operations of an add-on", func() {
 
 		It("serves no token while a restart after the relay API removed a relay is pending", func() {
 			svc, _ := share()
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			succeed("p2p.relays.credential.set", tokenArgs(relayID))
 			Eventually(granted).Should(BeTrue())
 			gate = make(chan struct{})
@@ -480,36 +501,121 @@ var _ = Describe("relay operations of an add-on", func() {
 			Expect(a.saveP2PRelays([]config.P2PRelay{{ID: relayID, Addr: relayAt}})).To(Succeed())
 			Expect(a.p2p().relaysPending()).To(BeTrue())
 			// No restart follows that path by itself: the start that read the
-			// list marks it applied.
+			// list adopts it.
 			Expect(a.RestartP2PNet()).To(Succeed())
 			Expect(a.p2p().relaysPending()).To(BeFalse())
 		})
 
-		It("gates a list the settings API changed from the restart it asks for", func() {
-			a.applicationConfig.P2P.Relays = []config.P2PRelay{{ID: relayID, Addr: relayAt}}
-			gate = make(chan struct{})
+		It("keeps the tokens gated when the list changes while a start is under way", func() {
+			// A real start, held open after it read the list and before the
+			// host exists.
+			Expect(a.saveP2PRelays([]config.P2PRelay{{ID: relayID, Addr: relayAt}})).To(Succeed())
+			Expect(a.RestartP2PNet()).To(Succeed())
 			Expect(a.p2p().relaysPending()).To(BeFalse())
-			// RestartP2PNet is what the settings code calls; it raises the gate
-			// before the restart and the start that read the list lowers it.
+			reading, release := make(chan struct{}), make(chan struct{})
+			newHost := a.p2p().newHost
+			a.p2p().newHost = func(ctx context.Context, pc p2pnet.Config) (*p2pnet.Host, error) {
+				close(reading)
+				<-release
+				return newHost(ctx, pc)
+			}
 			done := make(chan error, 1)
 			go func() { done <- a.RestartP2PNet() }()
+			Eventually(reading).Should(BeClosed())
+			// The list moves after the start copied it: the start that
+			// finishes runs on the old address.
+			Expect(a.saveP2PRelays([]config.P2PRelay{{ID: relayID, Addr: movedAt}})).To(Succeed())
+			close(release)
 			Eventually(done).Should(Receive(BeNil()))
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			Expect(a.p2p().relaysPending()).To(BeTrue(), "the host runs on the list it copied, not on the new one")
+			Expect(granted()).To(BeFalse())
+			// A start that adopted the new list lowers the gate.
+			a.p2p().newHost = newHost
+			Expect(a.RestartP2PNet()).To(Succeed())
 			Expect(a.p2p().relaysPending()).To(BeFalse())
+			Expect(granted()).To(BeTrue())
 		})
 
-		It("restores the gate after a list that could not be kept, and still gates the next change", func() {
-			succeed("p2p.relays.set", setList)
-			Eventually(a.p2p().relaysPending).Should(BeFalse())
+		It("gates a list the settings API changed until the host restarts on it", func() {
+			setRelays(setList)
+			// The settings code writes the list in place and only then asks
+			// for the restart (or fails before it asks).
+			moved := []config.P2PRelay{{ID: relayID, Addr: movedAt}}
+			a.applicationConfig.ApplyRuntimeSettings(&config.RuntimeSettings{P2PRelays: &moved})
+			Expect(a.p2pRelays()).To(Equal(moved))
+			Expect(a.p2p().relaysPending()).To(BeTrue())
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			Consistently(granted, "200ms").Should(BeFalse(), "the running manager dials the old address")
+			Expect(a.RestartP2PNet()).To(Succeed())
+			Expect(a.p2p().relaysPending()).To(BeFalse())
+			Expect(granted()).To(BeTrue())
+		})
+
+		It("gates the next change after a list that could not be kept", func() {
+			setRelays(setList)
 			a.applicationConfig.DynamicConfigsDir = filepath.Join(data, "missing")
 			status, _ := serve("p2p.relays.set", `{"relays":[{"addr":"`+relayAt+`"}]}`)
 			Expect(status).NotTo(Equal(http.StatusOK))
 			Expect(a.p2p().relaysPending()).To(BeFalse(), "nothing changed, nothing is pending")
+			// The start that read the list before the failure ends now: the
+			// list it runs on is still the list.
+			fakeStart()
+			Expect(a.p2p().relaysPending()).To(BeFalse())
 			a.applicationConfig.DynamicConfigsDir = filepath.Join(data, "configuration")
 			gate = make(chan struct{})
 			succeed("p2p.relays.set", `{"relays":[{"addr":"`+movedAt+`"}]}`)
 			Expect(a.p2p().relaysPending()).To(BeTrue())
 			close(gate)
 			Eventually(a.p2p().relaysPending).Should(BeFalse())
+		})
+
+		It("does not gate after a restart on a list that did not change", func() {
+			Expect(a.saveP2PRelays([]config.P2PRelay{{ID: relayID, Addr: relayAt}})).To(Succeed())
+			Expect(a.RestartP2PNet()).To(Succeed())
+			Expect(a.RestartP2PNet()).To(Succeed())
+			Expect(a.p2p().relaysPending()).To(BeFalse())
+			// The same list saved again, or with another label only, changes
+			// nothing the host dials.
+			Expect(a.saveP2PRelays([]config.P2PRelay{{ID: relayID, Addr: relayAt, Label: "renamed"}})).To(Succeed())
+			Expect(a.p2p().relaysPending()).To(BeFalse())
+		})
+
+		It("serves no token while P2P does not run", func() {
+			setRelays(setList)
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			Expect(granted()).To(BeTrue())
+			a.StopP2PNet()
+			Expect(a.p2p().relaysPending()).To(BeTrue())
+		})
+
+		It("serves no token to a manager whose own list moved away from the one it started with", func() {
+			svc, _ := share()
+			setRelays(setList)
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			Expect(granted()).To(BeTrue())
+			gate = make(chan struct{})
+			// The running manager drops the relay and takes it back at another
+			// address; then the list returns to the one it started with.
+			Expect(svc.RemoveRelay(context.Background(), relayID)).To(Succeed())
+			_, err := svc.AddRelay(context.Background(), movedAt, "", "")
+			Expect(err).NotTo(HaveOccurred())
+			status, body := serve("p2p.relays.set", setList)
+			Expect(status).To(Equal(http.StatusOK), body)
+			Expect(a.p2pRelays()).To(HaveLen(2))
+			Expect(granted()).To(BeFalse(), "the manager still holds the moved address")
+			close(gate)
+			Eventually(granted).Should(BeTrue())
+		})
+
+		It("serves no token to a manager that is not the one of the running host", func() {
+			setRelays(setList)
+			succeed("p2p.relays.credential.set", tokenArgs(relayID))
+			old := source()
+			Expect(a.RestartP2PNet()).To(Succeed())
+			_, ok := old.RelayCredential(context.Background(), relayID)
+			Expect(ok).To(BeFalse())
+			Expect(granted()).To(BeTrue())
 		})
 
 		It("serves no token after a restart that failed, until a restart succeeds", func() {
@@ -519,6 +625,7 @@ var _ = Describe("relay operations of an add-on", func() {
 				if failing {
 					return errors.New("start failed")
 				}
+				fakeStart()
 				return nil
 			}
 			succeed("p2p.relays.set", setList)
@@ -534,7 +641,7 @@ var _ = Describe("relay operations of an add-on", func() {
 			rt, _ := a.p2p().runtime()
 			rm := &statesRelays{}
 			rt.relays = rm
-			succeed("p2p.relays.set", setList)
+			setRelays(setList)
 			// A token set while the host restarts is read by the new run.
 			Eventually(func() int32 { return rm.resynced.Load() }).Should(BeNumerically(">=", 1))
 		})

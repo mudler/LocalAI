@@ -1445,7 +1445,10 @@ The host of a relay is the DNS name or the IP address of its address, without
 a port: name it that way in `credentialHosts`. An address with a second host
 component, a `p2p-circuit` part or a `/dnsaddr/` name has no host, and takes no
 token. The token is sent only while the relay's address still has the host it
-was set for. Any other relay is refused with `not allowed`, and a relay that is not in
+was set for. After a change of a relay address in the list (by this operation,
+the P2P page or the settings), no token is sent until the P2P layer has
+restarted on the new list; while P2P does not run, none is sent. A change of a
+label only does not hold tokens back. Any other relay is refused with `not allowed`, and a relay that is not in
 the list with `not_found`. The token is kept in the managed credential file, apart
 from the registry credentials, and only the relay manager reads it. It is sent
 to that relay and to no other. `p2p.relays.credential.delete` removes it, also for

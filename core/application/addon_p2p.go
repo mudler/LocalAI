@@ -17,25 +17,32 @@ import (
 
 // p2pCredentialSource gives the relay manager the enrolment token an add-on
 // set for a relay. The token lives in the managed credential file and nowhere
-// else: the manager asks for it each time it enrols and never keeps it.
-type p2pCredentialSource struct{ a *Application }
+// else: the manager asks for it each time it enrols and never keeps it. rt is
+// the runtime whose relay manager asks.
+type p2pCredentialSource struct {
+	a  *Application
+	rt *p2pRuntime
+}
 
 // RelayCredential implements p2prelaymgr.CredentialSource. It answers false
 // when no add-on holds a token for the relay, or when the add-on that set it
 // was removed, turned off or lost the grant or the host.
 func (s p2pCredentialSource) RelayCredential(_ context.Context, relayID string) (string, bool) {
-	if s.a == nil || s.a.addonCredentials == nil {
+	if s.a == nil || s.a.addonCredentials == nil || s.rt == nil {
 		return "", false
 	}
-	// The relay manager dials the addresses of the host that runs, which may
-	// not be those of the list yet. A token set for the new host must not go
-	// to the old one.
-	if s.a.p2p().relaysPending() {
+	// The manager dials the list it was built on, which may not be the list
+	// now: a token bound to the host of the list now must not go to an
+	// address of the old one. The list is read once, so the check and the
+	// host below are of the same list; a change after the read only gates
+	// the next call.
+	relays := s.a.p2pRelays()
+	if !s.a.p2p().relaysApplied(s.rt, relays) {
 		return "", false
 	}
 	// The host is the one of the relay's address now. A token set for a relay
 	// at one host is not sent to the same peer ID listed at another.
-	host, ok := addonP2PHost{s.a}.RelayHost(relayID)
+	host, ok := relayHostIn(relays, relayID)
 	if !ok {
 		return "", false
 	}
@@ -71,8 +78,8 @@ func (h addonP2PHost) SetRelays(_ context.Context, entries []hostops.P2PRelayEnt
 	if config.P2PRelaysEqual(h.a.p2pRelays(), relays) {
 		return nil
 	}
-	// saveP2PRelays gates the tokens before the list changes, so that no
-	// reader sees the new list with the old run.
+	// From this save on, the list differs from the one the running relay
+	// manager was built on, and no token is served until a start adopts it.
 	if err := h.a.saveP2PRelays(relays); err != nil {
 		return err
 	}
@@ -108,7 +115,12 @@ func (h addonP2PHost) RelayCount() int { return len(h.a.p2pRelays()) }
 // RelayHost is the host name in the address of a relay of the list: a name,
 // or an address in the spelling of a credential host.
 func (h addonP2PHost) RelayHost(relayID string) (string, bool) {
-	for _, r := range h.a.p2pRelays() {
+	return relayHostIn(h.a.p2pRelays(), relayID)
+}
+
+// relayHostIn is the host of the relay relayID in relays.
+func relayHostIn(relays []config.P2PRelay, relayID string) (string, bool) {
+	for _, r := range relays {
 		if r.ID != relayID {
 			continue
 		}
