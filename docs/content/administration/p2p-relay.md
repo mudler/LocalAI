@@ -422,7 +422,21 @@ lose their membership.
 
 The token can carry quotas for its tenant: the number of devices in the list of
 a server, the number of open passes, the number of circuits at once and a speed
-limit for each circuit. The relay applies them to that tenant only. The relay-wide limits above still apply to everyone.
+limit for each circuit. The relay applies them to that tenant only. The
+relay-wide limits above still apply to everyone.
+
+A quota can only lower a limit of the relay, never raise it. The number of
+devices and the number of open passes count over all the servers of the
+tenant together, and without a quota the per-admin limit of the relay
+(`--max-peers-per-admin` devices, 64 open passes) is that total. So a tenant
+with three servers shares one total between them, while a claimed admin has it
+alone. Give the quota in the token if a tenant needs more servers. The circuit
+quota also counts over the whole tenant. One device can hold at most half of a
+small circuit quota (at least one circuit, at most four) in connections that
+are still opening, so that one device cannot keep the others out.
+
+Tenant ids are not tied to a key id: two keys that sign the same tenant id
+name the same tenant. Use one issuer for each relay.
 
 The relay has **no cap on the total bandwidth of a tenant** in this version. A
 rate limit is for each connection (`--rate-limit`) or for the whole relay

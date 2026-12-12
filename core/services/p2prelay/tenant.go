@@ -232,8 +232,19 @@ const pendingCircuitTTL = 10 * time.Second
 
 // maxPendingPerSource is how many booked and not yet opened circuits one
 // source peer may hold, so that one member cannot fill the quota of a tenant
-// with connects that go nowhere.
+// with connects that go nowhere. A tenant with a small circuit cap gets a
+// lower bound; see pendingCapFor.
 const maxPendingPerSource = 4
+
+// pendingCapFor is the bound on the bookings of one source for a tenant cap
+// of limit (0: no cap). Half of a small cap, and at least one, so that one
+// member alone cannot hold every slot of the tenant.
+func pendingCapFor(limit int) int {
+	if limit <= 0 {
+		return maxPendingPerSource
+	}
+	return min(maxPendingPerSource, max(1, limit/2))
+}
 
 // circuitBook counts the open circuits of each tenant. AllowConnect cannot see
 // when a circuit ends, so it books a slot and the relay claims it when it
@@ -275,7 +286,7 @@ func (b *circuitBook) usedLocked(tenant string) int {
 }
 
 // book takes a slot for a circuit from src to dst if tenant has fewer than
-// limit circuits and src holds fewer than maxPendingPerSource bookings; a
+// limit circuits and src holds fewer than pendingCapFor(limit) bookings; a
 // limit of 0 sets no cap on the tenant.
 func (b *circuitBook) book(tenant string, src, dst peer.ID, limit int, now time.Time) bool {
 	b.mu.Lock()
@@ -290,7 +301,7 @@ func (b *circuitBook) book(tenant string, src, dst peer.ID, limit int, now time.
 			mine++
 		}
 	}
-	if mine >= maxPendingPerSource {
+	if mine >= pendingCapFor(limit) {
 		return false
 	}
 	b.pending = append(b.pending, pendingCircuit{tenant: tenant, src: src, dst: dst, at: now})

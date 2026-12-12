@@ -509,6 +509,29 @@ var _ = Describe("tenant gate", func() {
 			Expect(g.book.pending).To(HaveLen(1))
 		})
 
+		It("lets one source book at most half of a small circuit cap", func() {
+			a := newID()
+			c := claims("acme", now.Add(time.Hour))
+			c.MaxCircuits = 2
+			Expect(g.enrol(a, c, now)).To(Succeed())
+			src, other, dst := newID(), newID(), newID()
+			add(a, 1, src, other, dst)
+			// One member that books and never opens holds one slot of two,
+			// so the other member still gets a circuit.
+			Expect(g.allowConnect(src, dst, now)).To(BeTrue())
+			Expect(g.allowConnect(src, dst, now)).To(BeFalse())
+			Expect(g.allowConnect(other, dst, now)).To(BeTrue())
+
+			// A cap of one still lets a source book its one circuit.
+			b := newID()
+			c = claims("beta", now.Add(time.Hour))
+			c.MaxCircuits = 1
+			Expect(g.enrol(b, c, now)).To(Succeed())
+			bs, bd := newID(), newID()
+			add(b, 1, bs, bd)
+			Expect(g.allowConnect(bs, bd, now)).To(BeTrue())
+		})
+
 		It("keeps the bookings bounded when the tenant has no circuit cap", func() {
 			a := newID()
 			c := claims("acme", now.Add(time.Hour))
