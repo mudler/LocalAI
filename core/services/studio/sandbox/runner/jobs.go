@@ -53,19 +53,18 @@ func (m *Manager) StartJob(ctx context.Context, r Request, launch Launch) (relea
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
+	if err := m.lock(ctx, e, r); err != nil {
+		return nil, err
+	}
 	defer e.mu.Unlock()
 	if e.gone {
 		return nil, ErrBusy
 	}
-	ctx = context.WithValue(ctx, requestKey{}, r)
-	if m.o.Prepare != nil {
-		ctx = m.o.Prepare(ctx, r)
+	ctx, cancelCall, err := m.prepared(ctx, e, r)
+	if cancelCall != nil {
+		defer cancelCall()
 	}
-	if err := m.ready(ctx, e); err != nil {
-		if e.sb == nil && e.snap == nil {
-			m.forget(e)
-		}
+	if err != nil {
 		return nil, err
 	}
 	if m.o.Begin != nil {

@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mudler/xlog"
+
 	"github.com/mudler/LocalAI/core/services/studio/sandbox"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
@@ -100,31 +102,56 @@ func (s *fakeSandbox) home() string  { return filepath.Join(s.dir, "home") }
 // materialize builds lower/ at the current revision and a writable copy in
 // work/.
 func (s *fakeSandbox) materialize(ctx context.Context) error {
+	// The new trees are built beside the old ones and swapped in at the end,
+	// so a refresh that fails or runs out of time leaves the sandbox as it was.
+	lowerNew, workNew := s.lower()+".new", s.work()+".new"
+	for _, d := range []string{lowerNew, workNew} {
+		if err := os.RemoveAll(d); err != nil {
+			return err
+		}
+	}
+	defer func() { _ = os.RemoveAll(lowerNew); _ = os.RemoveAll(workNew) }()
+	base, err := s.env.Store.Materialize(ctx, s.view, lowerNew)
+	if err != nil {
+		return err
+	}
+	if err := sandbox.CopyPaths(lowerNew, workNew, []string{"."}); err != nil {
+		return err
+	}
 	for _, d := range []string{s.lower(), s.work()} {
 		if err := os.RemoveAll(d); err != nil {
 			return err
 		}
 	}
-	base, err := s.env.Store.Materialize(ctx, s.view, s.lower())
-	if err != nil {
+	if err := os.Rename(lowerNew, s.lower()); err != nil {
+		return err
+	}
+	if err := os.Rename(workNew, s.work()); err != nil {
 		return err
 	}
 	s.base, s.own, s.index = base, nil, sandbox.UpperIndex{}
-	return filepath.WalkDir(s.lower(), func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+	return nil
+}
+
+// refreshTree brings the lower and work trees up to date with the user's
+// files. It reads only the paths that changed when the store can say which,
+// and the whole view otherwise.
+func (s *fakeSandbox) refreshTree(ctx context.Context) error {
+	res, err := sandbox.SyncLower(ctx, s.env.Store, s.view, s.base, s.lower(), filepath.Join(s.dir, "scratch"))
+	if err == nil {
+		if err = sandbox.CopyPaths(s.lower(), s.work(), res.Applied); err == nil {
+			s.base, s.own, s.index = res.Rev, nil, sandbox.UpperIndex{}
+			xlog.Info("sandbox: refreshed the changed paths", "backend", "fake", "paths", res.Paths, "files", res.Files, "revision", res.Rev)
+			return nil
 		}
-		rel, _ := filepath.Rel(s.lower(), p)
-		dst := filepath.Join(s.work(), rel)
-		if d.IsDir() {
-			return os.MkdirAll(dst, 0o755) // #nosec G301 -- test fake of the host backend
-		}
-		b, err := os.ReadFile(p) // #nosec G122 G304 -- test fake of the host backend
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(dst, b, 0o644) // #nosec G306 G703 -- test fake of the host backend
-	})
+	}
+	if ctx.Err() != nil {
+		return err
+	}
+	if !errors.Is(err, sandbox.ErrFullSync) {
+		xlog.Warn("sandbox: refreshing the changed paths failed, reading the whole view", "backend", "fake", "error", err)
+	}
+	return s.materialize(ctx)
 }
 
 func (s *fakeSandbox) ID() string { return s.id }
@@ -350,7 +377,7 @@ func (s *fakeSandbox) Refresh(ctx context.Context) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.materialize(ctx)
+	return s.refreshTree(ctx)
 }
 
 func (s *fakeSandbox) Suspend(ctx context.Context) (sandbox.SnapshotRef, error) {

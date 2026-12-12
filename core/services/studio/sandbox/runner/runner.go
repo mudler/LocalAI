@@ -114,6 +114,25 @@ type Options struct {
 	PerUser, Total    int
 	IdleAfter, MaxAge time.Duration
 	Now               func() time.Time
+	// PrepareBudget bounds the wait before a command starts: the lock of the
+	// sandbox, the check for changed files, and making, waking or refreshing
+	// the sandbox. Past it the call fails with a PrepareError instead of
+	// waiting on. Zero: DefaultPrepareBudget.
+	PrepareBudget time.Duration
+	// LockBudget bounds the wait for the previous call of the same chat to
+	// end. Zero: DefaultLockBudget.
+	LockBudget time.Duration
+	// CheckBudget bounds the check for files changed elsewhere; a check that
+	// takes longer counts as "nothing changed". Zero: DefaultCheckBudget.
+	CheckBudget time.Duration
+	// RefreshBudget bounds the refresh of a sandbox that runs. When it is
+	// spent the command runs on the files the sandbox has, with OutOfDateNote
+	// after its output, and RefreshBackoff passes before the next try. Zero:
+	// DefaultRefreshBudget.
+	RefreshBudget time.Duration
+	// RefreshBackoff is the time between a refresh that ran out of budget and the
+	// next one. Zero: DefaultRefreshWait.
+	RefreshBackoff time.Duration
 }
 
 // Request is one tool call of one user in one conversation.
@@ -182,6 +201,9 @@ type entry struct {
 	// guarded by Manager.mu. An entry with a job is not evicted, suspended,
 	// refreshed or expired.
 	jobs map[*liveJob]struct{}
+	// noRefreshUntil is the time before which a stale sandbox is not
+	// refreshed again, after a refresh ran out of budget. Guarded by the lock.
+	noRefreshUntil time.Time
 	// top and tail are notes of the current call that jobs caused: the
 	// sandbox was made again, or it is not up to date. Guarded by the entry
 	// lock.
@@ -212,6 +234,14 @@ func New(o Options) (*Manager, error) {
 	}
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	for _, d := range []struct {
+		v *time.Duration
+		d time.Duration
+	}{{&o.PrepareBudget, DefaultPrepareBudget}, {&o.LockBudget, DefaultLockBudget}, {&o.CheckBudget, DefaultCheckBudget}, {&o.RefreshBudget, DefaultRefreshBudget}, {&o.RefreshBackoff, DefaultRefreshWait}} {
+		if *d.v <= 0 {
+			*d.v = d.d
+		}
 	}
 	if o.Title == "" {
 		o.Title = "Sandbox: "
@@ -454,7 +484,7 @@ func sameActor(a, b workspace.Actor) bool {
 
 // ready makes sure the entry has a running sandbox that matches the chat's
 // access and the user's files. The entry's lock is held.
-func (m *Manager) ready(ctx context.Context, e *entry) error {
+func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 	b, err := m.o.Backend()
 	if err != nil {
 		return err
@@ -500,22 +530,62 @@ func (m *Manager) ready(ctx context.Context, e *entry) error {
 	}
 	switch {
 	case e.sb != nil:
-		if e.trk.stale(ctx, a) {
-			if m.hasJobs(e) {
-				// A refresh removes the work folder under the jobs.
-				e.tail = StaleNote
-				return nil
-			}
-			if err := e.sb.Refresh(ctx); err != nil {
-				return fmt.Errorf("could not bring the sandbox up to date with your files: %w", err)
+		var stale bool
+		pp.enter(stageChecking)
+		_ = m.stage(ctx, "check for changed files", stageChecking, nil, func() error {
+			cctx, cancel := context.WithTimeout(ctx, m.o.CheckBudget)
+			defer cancel()
+			stale = e.trk.stale(cctx, a, v)
+			return nil
+		})
+		if !stale {
+			return nil
+		}
+		switch {
+		case m.hasJobs(e):
+			// A refresh removes the work folder under the jobs.
+			e.tail = StaleNote
+		case m.o.Now().Before(e.noRefreshUntil):
+			// A refresh ran out of time not long ago: do not make every call
+			// wait for the same budget again.
+			e.tail = OutOfDateNote
+		default:
+			pp.enter(stageSyncing)
+			var rerr error
+			var rctx context.Context
+			rerr = m.stage(ctx, "refresh", stageSyncing, []any{"user", e.user, "conversation", e.conv}, func() error {
+				var cancel context.CancelFunc
+				rctx, cancel = context.WithTimeout(ctx, m.o.RefreshBudget)
+				defer cancel()
+				return e.sb.Refresh(rctx)
+			})
+			switch {
+			case rerr == nil:
+			case ctx.Err() == nil && rctx.Err() != nil && !errors.Is(rerr, sandbox.ErrGone):
+				// The refresh ran out of its own budget. The sandbox is as it
+				// was, so the command runs on what it has, and the user is told.
+				e.noRefreshUntil = m.o.Now().Add(m.o.RefreshBackoff)
+				e.tail = OutOfDateNote
+				xlog.Warn("sandbox: a refresh ran out of time, running the call on the older files", "user", e.user, "conversation", e.conv,
+					"budget", m.o.RefreshBudget, "retry_after", e.noRefreshUntil, "error", rerr)
+			default:
+				return pp.fail(ctx, fmt.Errorf("could not bring the sandbox up to date with your files: %w", rerr))
 			}
 		}
 		return nil
 	case e.snap != nil:
-		sb, err := b.Resume(ctx, *e.snap, env)
+		var sb sandbox.Sandbox
+		pp.enter(stageWaking)
+		err := m.stage(ctx, "resume", stageWaking, []any{"user", e.user, "conversation", e.conv}, func() (err error) {
+			sb, err = b.Resume(ctx, *e.snap, env)
+			return err
+		})
 		if err == nil {
 			e.sb, e.snap = sb, nil
 			return nil
+		}
+		if ctx.Err() != nil {
+			return pp.fail(ctx, err)
 		}
 		// A snapshot that cannot wake is dropped. What the code did is in the
 		// user's files, so a fresh sandbox loses nothing.
@@ -526,12 +596,20 @@ func (m *Manager) ready(ctx context.Context, e *entry) error {
 	if ch != nil {
 		spec.Image, spec.CPUs, spec.Memory, spec.Disk = ch.Image, ch.CPUs, ch.Memory, ch.Disk
 	}
-	sb, err := b.Create(ctx, spec)
+	var sb sandbox.Sandbox
+	pp.enter(stageStarting)
+	err = m.stage(ctx, "create", stageStarting, []any{"user", e.user, "conversation", e.conv}, func() (err error) {
+		sb, err = b.Create(ctx, spec)
+		return err
+	})
 	if err != nil {
 		if ch != nil && ch.FailText != "" {
 			return hidden(ctx, ch, err)
 		}
-		return err
+		if errors.Is(err, ErrNoSandbox) {
+			return err
+		}
+		return pp.fail(ctx, err)
 	}
 	e.sb, e.hasBuilt, e.mounts, e.actor = sb, true, v.Mounts, a
 	if ch != nil {
@@ -540,6 +618,55 @@ func (m *Manager) ready(ctx context.Context, e *entry) error {
 		m.mu.Unlock()
 	}
 	return nil
+}
+
+// lock takes the lock of the entry. Another call of the same chat may hold it
+// for long, so the wait shows as a stage and ends after LockBudget.
+func (m *Manager) lock(ctx context.Context, e *entry, r Request) error {
+	if e.mu.TryLock() {
+		return nil
+	}
+	waited := time.Now()
+	err := m.stage(ctx, "wait for the sandbox lock", stageWaiting, []any{"user", r.User, "conversation", r.Conversation}, func() error {
+		lctx, cancel := context.WithTimeout(ctx, m.o.LockBudget)
+		defer cancel()
+		return lockCtx(lctx, &e.mu)
+	})
+	switch {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	}
+	return &PrepareError{Stage: stageWaiting, Elapsed: time.Since(waited), Limit: m.o.LockBudget}
+}
+
+// prepared makes the entry ready for the command of r, within PrepareBudget.
+// It returns the context the command and its checkpoint run in, which the
+// caller must cancel (cancel is nil only when the context was not made). The
+// entry's lock is held.
+func (m *Manager) prepared(ctx context.Context, e *entry, r Request) (context.Context, context.CancelFunc, error) {
+	ctx, pp, stopBudget, cancel := startPrep(ctx, m.o.PrepareBudget)
+	ctx = context.WithValue(ctx, requestKey{}, r)
+	if m.o.Prepare != nil {
+		ctx = m.o.Prepare(ctx, r)
+	}
+	err := m.ready(ctx, e, pp)
+	if !stopBudget() && err == nil {
+		// The budget ran out as the sandbox became ready: the context is
+		// cancelled, and the command could not run.
+		err = context.Canceled
+	}
+	if err != nil {
+		if errors.Is(context.Cause(ctx), errPrepareBudget) {
+			err = pp.fail(ctx, err)
+		}
+		if e.sb == nil && e.snap == nil {
+			m.forget(e)
+		}
+		return ctx, cancel, err
+	}
+	return ctx, cancel, nil
 }
 
 // hidden logs why the sandbox of ch could not be made and returns an error
@@ -588,19 +715,18 @@ func (m *Manager) Run(ctx context.Context, r Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	e.mu.Lock()
+	if err := m.lock(ctx, e, r); err != nil {
+		return "", err
+	}
 	defer e.mu.Unlock()
 	if e.gone {
 		return "", ErrBusy
 	}
-	ctx = context.WithValue(ctx, requestKey{}, r)
-	if m.o.Prepare != nil {
-		ctx = m.o.Prepare(ctx, r)
+	ctx, cancelCall, err := m.prepared(ctx, e, r)
+	if cancelCall != nil {
+		defer cancelCall()
 	}
-	if err := m.ready(ctx, e); err != nil {
-		if e.sb == nil && e.snap == nil {
-			m.forget(e)
-		}
+	if err != nil {
 		if errors.Is(err, ErrNoSandbox) {
 			return NoSandboxText, nil
 		}
@@ -613,7 +739,10 @@ func (m *Manager) Run(ctx context.Context, r Request) (string, error) {
 		defer end() // a panic of the tool still ends the call
 	}
 	e.suspendFails, e.suspendAfter = 0, time.Time{}
+	reportProgress(ctx, runningText)
+	run := sandbox.StartStage("run command", nil, "user", r.User, "conversation", r.Conversation, "tool", r.Tool)
 	out, runErr := tool.Run(ctx, r.Args)
+	run.End(runErr)
 	if e.top != "" {
 		out = e.top + "\n" + out
 	}
@@ -625,7 +754,9 @@ func (m *Manager) Run(ctx context.Context, r Request) (string, error) {
 	}
 	// The call's changes become one change set, whether or not the command
 	// succeeded: a failing script may still have written files.
+	ck := sandbox.StartStage("checkpoint", nil, "user", r.User, "conversation", r.Conversation)
 	_, conflicts, cerr := e.sb.Checkpoint(ctx, m.o.Title+r.Tool)
+	ck.End(cerr)
 	switch {
 	case cerr != nil && !errors.Is(cerr, workspace.ErrCommitted):
 		out += "\n[the changes could not be saved to the user's files: " + cerr.Error() + "]"
@@ -803,13 +934,59 @@ func (t *tracker) CommitUpper(ctx context.Context, v workspace.View, a workspace
 	return cs, conflicts, err
 }
 
-// stale reports whether somebody else changed the user's files after the
-// sandbox read them. A host that cannot answer says "not stale": the sandbox
-// keeps working with what it has.
-func (t *tracker) stale(ctx context.Context, a workspace.Actor) bool {
+// ViewDelta lists the change sets after since that touch v, when the store
+// can say; it is what makes the tracker a workspace.DeltaStore, so a backend
+// that syncs a tree by path goes through it. A store that cannot answers with
+// sandbox.ErrFullSync, and the backend reads the whole view.
+func (t *tracker) ViewDelta(ctx context.Context, v workspace.View, since int64, limit int) (workspace.Delta, error) {
+	ds, ok := t.Store.(workspace.DeltaStore)
+	if !ok {
+		return workspace.Delta{}, sandbox.ErrFullSync
+	}
+	return ds.ViewDelta(ctx, v, since, limit)
+}
+
+// MaterializePaths builds only the given paths of v in dir.
+func (t *tracker) MaterializePaths(ctx context.Context, v workspace.View, dir string, paths []string) (int64, error) {
+	ds, ok := t.Store.(workspace.DeltaStore)
+	if !ok {
+		return 0, sandbox.ErrFullSync
+	}
+	return ds.MaterializePaths(ctx, v, dir, paths)
+}
+
+// Synced records that the sandbox's files are current to rev: SyncLower says
+// so after it read the changed paths. The revisions the sandbox committed
+// itself before are in those files.
+func (t *tracker) Synced(rev int64) {
+	t.mu.Lock()
+	t.base, t.own = rev, map[int64]bool{}
+	t.mu.Unlock()
+}
+
+// stale reports whether somebody else changed the files the sandbox's view
+// reaches after the sandbox read them. A change outside every folder of the
+// view does not count. A host that cannot answer says "not stale": the
+// sandbox keeps working with what it has.
+func (t *tracker) stale(ctx context.Context, a workspace.Actor, v workspace.View) bool {
 	t.mu.Lock()
 	base := t.base
 	t.mu.Unlock()
+	if ds, ok := t.Store.(workspace.DeltaStore); ok {
+		d, err := ds.ViewDelta(ctx, v, base, sandbox.SyncMaxChangeSets)
+		if err == nil {
+			t.mu.Lock()
+			defer t.mu.Unlock()
+			for _, s := range d.Sets {
+				if !t.own[s.Rev] {
+					return true
+				}
+			}
+			return d.Truncated // more than one page: do not guess
+		}
+		// A store or a host that cannot scope the answer to the view: ask
+		// for every change, as before.
+	}
 	changes, err := t.Store.ChangesSince(ctx, a, base, 200)
 	if err != nil {
 		return false
