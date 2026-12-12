@@ -18,13 +18,13 @@ import (
 // answer. A code of another length, or a word stuck to it, is no code.
 var handoverCodeWord = regexp.MustCompile(`(?s)^#([A-Za-z0-9]{4})(?:\s+(.*))?$`)
 
-// stripQuote drops the leading lines that start with "> ": a platform that
+// stripQuote drops the leading lines that start with "> " or are just ">": a platform that
 // quotes the message a person replies to puts its text first. It is used only
 // when the message is a reply.
 func stripQuote(text string) string {
 	lines := strings.Split(text, "\n")
 	i := 0
-	for i < len(lines) && strings.HasPrefix(lines[i], "> ") {
+	for i < len(lines) && (strings.HasPrefix(lines[i], "> ") || strings.TrimRight(lines[i], " \t\r") == ">") {
 		i++
 	}
 	return strings.Join(lines[i:], "\n")
@@ -53,32 +53,38 @@ func (c *Connectors) answerHandover(ctx context.Context, b connectors.Binding, m
 	if m.ReplyTo == "" && m.Thread == "" && !hasCode {
 		return false
 	}
-	jobs := h.jobsHere(ctx, b, m)
-	if len(jobs) == 0 {
+	all := h.jobsHere(ctx, b, m)
+	if len(all) == 0 {
 		return false
 	}
+	// A code finds only a job that is not over.
+	jobs := slices.DeleteFunc(slices.Clone(all), func(j handover.Job) bool { return j.State.Final() })
 	now := h.o.Clock()
 	var (
 		job  handover.Job
 		req  handover.Request
 		body string
 	)
-	if j, posted, ok := repliedJob(jobs, m); ok {
+	if j, posted, ok := repliedJob(all, m); ok {
 		job, body = j, text
-		switch {
-		case posted.Request != "":
-			i := slices.IndexFunc(job.Requests, func(r handover.Request) bool { return r.Code == posted.Request })
-			if i < 0 {
-				// The question is gone from the job: nothing waits for it.
-				return h.reply(ctx, c, b, m, job, handover.Request{Code: posted.Request}, "", say, v, true)
-			}
-			req = job.Requests[i]
-		default:
-			qs := openQuestions(job, now)
-			if len(qs) == 0 {
+		// A message of the job that asked no question (a notice, a file) is
+		// not a question to answer.
+		i := slices.IndexFunc(job.Requests, func(r handover.Request) bool { return r.Code == posted.Request })
+		if posted.Request == "" || i < 0 {
+			return false
+		}
+		req = job.Requests[i]
+		if job.State.Final() {
+			// The job ended with the question still open: say it no longer waits.
+			if req.Status != handover.RequestOpen && req.Status != handover.RequestAnswering {
 				return false
 			}
-			req = qs[0]
+			return h.reply(ctx, c, b, m, job, req, body, say, v, true)
+		}
+		// An answered question is not "closed": the next line of the person
+		// may be for the bot. Only a question that ran out of time is.
+		if req.Status != handover.RequestOpen {
+			return false
 		}
 		if hasCode && (strings.EqualFold(code, req.Code) || strings.EqualFold(code, job.Code)) {
 			body = rest
@@ -148,7 +154,7 @@ func (h *Handovers) reply(ctx context.Context, c *Connectors, b connectors.Bindi
 	return true
 }
 
-// jobsHere are the unfinished jobs of the binding's owner that were started in
+// jobsHere are the jobs (also those that ended with a notice to send) of the binding's owner that were started in
 // the place of m: the same chat, and the thread of the job or the thread of
 // one of its messages.
 func (h *Handovers) jobsHere(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage) []handover.Job {
@@ -158,7 +164,7 @@ func (h *Handovers) jobsHere(ctx context.Context, b connectors.Binding, m contra
 		return nil
 	}
 	return slices.DeleteFunc(all, func(j handover.Job) bool {
-		return j.Owner != b.Owner || j.Route.Binding != b.ID || j.Route.Chat != m.Chat || j.State.Final() ||
+		return j.Owner != b.Owner || j.Route.Binding != b.ID || j.Route.Chat != m.Chat ||
 			m.Thread != j.Route.Thread && !slices.ContainsFunc(j.Messages, func(p handover.Posted) bool { return p.ID == m.Thread })
 	})
 }

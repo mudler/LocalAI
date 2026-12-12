@@ -274,17 +274,97 @@ var _ = Describe("answering a worker's question from the chat", func() {
 		Expect(r.words(parent)).To(Equal([]string{"go"}))
 	})
 
-	It("does not answer a question that is answered already, and says so", func() {
+	It("sends a reply to a question that is answered already to the bot, and changes nothing", func() {
 		r, parent, j := start(1)
 		code := j.Requests[0].Code
 		Expect(r.handoff.AnswerForTest(ctx, j.ID, code, "first", "11")).To(Succeed())
 		text, ok := direct(r, msg("11", "#"+code+" second"))
 		Expect(ok).To(BeFalse(), "a closed code is only a word for the bot")
 		Expect(text).To(BeEmpty())
-		text, ok = direct(r, contract.ConnectorMessage{Chat: "11", ReplyTo: j.Messages[0].ID, SenderID: "11", Text: "second"})
+		before := r.job(parent)
+		text, ok = direct(r, contract.ConnectorMessage{Chat: "11", ReplyTo: j.Messages[0].ID, SenderID: "11", Text: "thanks"})
+		Expect(ok).To(BeFalse(), "the next line may be for the bot")
+		Expect(text).To(BeEmpty())
+		Expect(r.job(parent)).To(Equal(before))
+		Expect(r.job(parent).Requests[0].Answer).To(Equal("first"))
+	})
+
+	It("tells a reply to a question that expired that it no longer waits", func() {
+		r, parent, j := start(1)
+		sh.clock.Advance(25 * time.Hour)
+		text, ok := direct(r, contract.ConnectorMessage{Chat: "11", ReplyTo: j.Messages[0].ID, SenderID: "11", Text: "late"})
 		Expect(ok).To(BeTrue())
 		Expect(text).To(ContainSubstring("no longer"))
-		Expect(r.job(parent).Requests[0].Answer).To(Equal("first"))
+		Expect(r.job(parent).Requests[0].Answer).To(BeEmpty())
+	})
+
+	It("keeps the first of two answers in a row and sends the second to the bot", func() {
+		r, parent, j := start(1)
+		reply := func(text string) bool {
+			_, ok := direct(r, contract.ConnectorMessage{Chat: "11", ReplyTo: j.Messages[0].ID, SenderID: "11", Text: text})
+			return ok
+		}
+		Expect(reply("one")).To(BeTrue())
+		Expect(reply("two")).To(BeFalse())
+		Expect(r.job(parent).Requests[0].Answer).To(Equal("one"))
+	})
+
+	It("lets an account marked as the owner answer a job that another sender started", func() {
+		r, parent, j := start(1)
+		_, err := hs.Update(ctx, j.ID, func(w *handover.Job) error { w.Sender.ID = "22"; return nil })
+		Expect(err).NotTo(HaveOccurred())
+		b, err := st.GetBinding(ctx, r.binding.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(b.IsMe("11", sh.clock.Now())).To(BeTrue())
+		_, ok := direct(r, msg("11", "#"+j.Requests[0].Code+" from the owner"))
+		Expect(ok).To(BeTrue())
+		got := r.job(parent).Requests[0]
+		Expect(got.Answer).To(Equal("from the owner"))
+		Expect(got.By).To(Equal("11"))
+	})
+
+	It("records an answer that arrives while the worker's turn runs, and gives it after the turn", func() {
+		release := make(chan struct{})
+		on("run>>>", studiotest.ToolStep{Say: "used it"})
+		on(task, askStep("Which year?"), studiotest.ToolStep{Block: release}, studiotest.ToolStep{Say: "asked"})
+		r := newHandoverRig(sh, st, hs, script)
+		parent := r.message(11, "go")
+		var j handover.Job
+		waitFor("the question while the turn runs", func() bool {
+			Expect(r.handoff.Pass(ctx)).To(Succeed())
+			j = r.job(parent)
+			return len(j.Requests) == 1 && len(j.Messages) == 1
+		})
+		Expect(turn(r.svc, alice, j.WorkerChat).Running).To(BeTrue())
+		_, ok := direct(r, contract.ConnectorMessage{Chat: "11", ReplyTo: j.Messages[0].ID, SenderID: "11", Text: "run"})
+		Expect(ok).To(BeTrue())
+		Expect(r.job(parent).Requests[0].Answer).To(Equal("run"))
+		Expect(r.words(j.WorkerChat)).To(HaveLen(1), "the answer starts no turn")
+		close(release)
+		done := r.drive(parent)
+		Expect(done.State).To(Equal(handover.StateDone))
+		words := r.words(j.WorkerChat)
+		Expect(words).To(HaveLen(2))
+		Expect(words[1]).To(HaveSuffix("<<<run>>>"))
+	})
+
+	It("sends a reply to a message that asked no question to the bot", func() {
+		r, parent, j := start(1)
+		_, err := hs.Update(ctx, j.ID, func(w *handover.Job) error {
+			w.Messages = append(w.Messages, handover.Posted{ID: "777"})
+			return nil
+		})
+		Expect(err).NotTo(HaveOccurred())
+		_, ok := direct(r, contract.ConnectorMessage{Chat: "11", ReplyTo: "777", SenderID: "11", Text: "hm"})
+		Expect(ok).To(BeFalse())
+		Expect(r.job(parent).Requests[0].Status).To(Equal(handover.RequestOpen))
+	})
+
+	It("drops blank quote lines of a reply", func() {
+		r, parent, j := start(1)
+		_, ok := direct(r, contract.ConnectorMessage{Chat: "11", ReplyTo: j.Messages[0].ID, SenderID: "11", Text: "> Researcher asks\n>\n> more\nthe answer"})
+		Expect(ok).To(BeTrue())
+		Expect(r.job(parent).Requests[0].Answer).To(Equal("the answer"))
 	})
 
 	It("asks for a reply to the question when a code matches two open questions", func() {
