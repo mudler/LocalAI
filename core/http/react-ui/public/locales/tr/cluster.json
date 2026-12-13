@@ -325,6 +325,7 @@
     "wattsPerTps": "tok/s başına {{value}} W",
     "lastHourTps": "Saniyede üretilen token",
     "generatedWindow": "üretilen, son 10 sn",
+    "perRequest": "istek başına {{value}} tok/s",
     "hot": "Sıcak",
     "nearlyFull": "Neredeyse dolu",
     "lastHourTpsOf": "{{name}} için saniyede üretilen token, son bir saat",

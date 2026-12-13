@@ -325,6 +325,7 @@
     "wattsPerTps": "tok/s당 {{value}} W",
     "lastHourTps": "초당 생성 토큰 수",
     "generatedWindow": "생성, 최근 10초",
+    "perRequest": "요청당 {{value}} tok/s",
     "hot": "고온",
     "nearlyFull": "거의 가득 참",
     "lastHourTpsOf": "{{name}}의 초당 생성 토큰, 지난 1시간",

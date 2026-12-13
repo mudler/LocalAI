@@ -325,6 +325,7 @@
     "wattsPerTps": "{{value}} W per tok/s",
     "lastHourTps": "Token yang dihasilkan per detik",
     "generatedWindow": "dihasilkan, 10 dtk terakhir",
+    "perRequest": "{{value}} tok/s per permintaan",
     "hot": "Panas",
     "nearlyFull": "Hampir penuh",
     "lastHourTpsOf": "Token per detik {{name}}, satu jam terakhir",

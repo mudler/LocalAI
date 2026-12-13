@@ -325,6 +325,7 @@
     "wattsPerTps": "每 tok/s {{value}} W",
     "lastHourTps": "每秒生成的 token 数",
     "generatedWindow": "生成，最近 10 秒",
+    "perRequest": "每个请求 {{value}} tok/s",
     "hot": "过热",
     "nearlyFull": "接近占满",
     "lastHourTpsOf": "{{name}} 每秒生成的 token，过去一小时",

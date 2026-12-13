@@ -325,6 +325,7 @@
     "wattsPerTps": "{{value}} W por tok/s",
     "lastHourTps": "Tokens generados por segundo",
     "generatedWindow": "generados, últimos 10 s",
+    "perRequest": "{{value}} tok/s por petición",
     "hot": "Caliente",
     "nearlyFull": "Casi llena",
     "lastHourTpsOf": "Tokens generados por segundo de {{name}}, última hora",

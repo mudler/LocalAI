@@ -325,6 +325,7 @@
     "wattsPerTps": "প্রতি tok/s-এ {{value}} W",
     "lastHourTps": "প্রতি সেকেন্ডে তৈরি টোকেন",
     "generatedWindow": "তৈরি, শেষ ১০ সে.",
+    "perRequest": "প্রতি অনুরোধে {{value}} tok/s",
     "hot": "গরম",
     "nearlyFull": "প্রায় পূর্ণ",
     "lastHourTpsOf": "{{name}}-এর প্রতি সেকেন্ডে তৈরি টোকেন, শেষ এক ঘণ্টা",
