@@ -21,6 +21,8 @@
 #include "backend.grpc.pb.h"
 #include "utils.hpp"
 #include "sampling.h"
+#include "chat.h"
+#include "chat_request.h"
 #include "flash_attn_mode.h"
 // include std::regex
 #include <cstddef>
@@ -413,6 +415,9 @@ struct llama_server_context
     mtmd_context *mctx = nullptr;
 
     gpt_params params;
+    // Chat templates read from the GGUF (or params.chat_template). Used when a
+    // request sets UseTokenizerTemplate and carries Messages.
+    common_chat_templates_ptr chat_templates;
 
     llama_batch batch;
 
@@ -511,6 +516,23 @@ struct llama_server_context
 
         add_bos_token = llama_vocab_get_add_bos(vocab);
         has_eos_token = llama_vocab_eos(vocab) != LLAMA_TOKEN_NULL;
+
+        // Load the chat templates so use_tokenizer_template models can be
+        // rendered here, as the llama-cpp backend does. A template the parser
+        // cannot read must not fail the load: fall back to chatml, which is
+        // what ik_llama.cpp's own server suggests.
+        try {
+            chat_templates = common_chat_templates_init(model, params.chat_template);
+        } catch (const std::exception & e) {
+            LOG_WARNING("chat template parsing failed, falling back to chatml", {{"error", e.what()}});
+            try {
+                chat_templates = common_chat_templates_init(model, "chatml");
+            } catch (const std::exception & e2) {
+                LOG_WARNING("chatml fallback failed, use_tokenizer_template is unavailable", {{"error", e2.what()}});
+                chat_templates.reset();
+            }
+        }
+        LOG_INFO("chat template", {{"use_jinja", params.use_jinja}, {"available", chat_templates != nullptr}});
 
         return true;
     }
@@ -1061,7 +1083,11 @@ struct llama_server_context
 
     bool process_token(completion_token_output &result, llama_client_slot &slot) {
         // remember which tokens were sampled - used for repetition penalties during sampling
-        const std::string token_str = common_token_to_piece(ctx, result.tok);
+        // An end-of-generation token ends the turn. Its text (e.g. <|im_end|>)
+        // is not part of the reply: with use_tokenizer_template no Go-side stop
+        // word strips it, so it would otherwise reach the client.
+        const bool is_eog = result.tok == llama_vocab_eos(vocab) || llama_vocab_is_eog(vocab, result.tok);
+        const std::string token_str = is_eog ? std::string() : common_token_to_piece(ctx, result.tok);
         slot.sampled = result.tok;
 
         // search stop word and delete it
@@ -1160,7 +1186,7 @@ struct llama_server_context
             LOG_VERBOSE("stopped due to running out of context capacity", {});
         }
 
-        if (result.tok == llama_vocab_eos(vocab) || llama_vocab_is_eog(vocab, result.tok))
+        if (is_eog)
         {
             slot.stopped_eos = true;
             slot.has_next_token = false;
@@ -2213,6 +2239,76 @@ json parse_options(bool streaming, const backend::PredictOptions* predict, llama
     return data;
 }
 
+// Renders PredictOptions.Messages with the model's chat template when the model
+// config sets use_tokenizer_template. The Go layer leaves Prompt empty in that
+// mode, so without this the backend would run on an empty prompt.
+static grpc::Status apply_chat_template(const backend::PredictOptions* predict, llama_server_context &llama, json &data)
+{
+    if (!predict->usetokenizertemplate() || predict->messages_size() == 0) {
+        return grpc::Status::OK;
+    }
+    if (!llama.chat_templates) {
+        return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION,
+            "use_tokenizer_template is set but the model has no usable chat template");
+    }
+
+    try {
+        json messages = json::array();
+        for (int i = 0; i < predict->messages_size(); i++) {
+            const auto & m = predict->messages(i);
+            ik_grpc::chat_message_input in;
+            in.role = m.role();
+            in.content = m.content();
+            in.name = m.name();
+            in.tool_call_id = m.tool_call_id();
+            in.reasoning_content = m.reasoning_content();
+            in.tool_calls = m.tool_calls();
+            messages.push_back(ik_grpc::build_chat_message(in));
+        }
+
+        common_chat_templates_inputs inputs;
+        inputs.messages = common_chat_msgs_parse_oaicompat(messages);
+        inputs.use_jinja = llama.params.use_jinja;
+        inputs.add_generation_prompt = true;
+
+        // Tools need jinja: the legacy (non-jinja) path ignores them.
+        const json tools = ik_grpc::parse_tools(predict->tools());
+        if (inputs.use_jinja && !tools.empty()) {
+            inputs.tools = common_chat_tools_parse_oaicompat(tools);
+            inputs.tool_choice = common_chat_tool_choice_parse_oaicompat(ik_grpc::tool_choice_name(predict->toolchoice()));
+            inputs.parallel_tool_calls = true;
+        }
+
+        const auto & metadata = predict->metadata();
+        const auto thinking = metadata.find("enable_thinking");
+        inputs.enable_thinking = ik_grpc::enable_thinking_from_metadata(
+            thinking == metadata.end() ? nullptr : &thinking->second);
+
+        const common_chat_params chat = common_chat_templates_apply(llama.chat_templates.get(), inputs);
+        data["prompt"] = chat.prompt;
+
+        // A grammar from the Go layer wins. Lazy (trigger based) grammars are
+        // configured per model in this backend, so only an eager template
+        // grammar (e.g. tool_choice=required) is applied per request.
+        const bool has_go_grammar = data.contains("grammar") && data["grammar"].is_string() &&
+            !data["grammar"].get<std::string>().empty();
+        if (!has_go_grammar && !chat.grammar.empty() && !chat.grammar_lazy) {
+            data["grammar"] = chat.grammar;
+        }
+
+        if (!data.contains("stop") || !data["stop"].is_array()) {
+            data["stop"] = json::array();
+        }
+        for (const auto & stop : chat.additional_stops) {
+            data["stop"].push_back(stop);
+        }
+    } catch (const std::exception & e) {
+        return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT,
+            std::string("failed to apply the chat template: ") + e.what());
+    }
+    return grpc::Status::OK;
+}
+
 // static void parse_options_completion(bool streaming,const backend::PredictOptions* predict, llama_server_context &llama)
 // {
 //     // https://github.com/ggerganov/llama.cpp/blob/d9b33fe95bd257b36c84ee5769cc048230067d6f/examples/server/server.cpp#L673
@@ -2327,6 +2423,11 @@ static void params_parse(const backend::ModelOptions* request,
 
         if (!strcmp(optname, "gpu")) {
             llama.has_gpu = true;
+        } else if (!strcmp(optname, "use_jinja") || !strcmp(optname, "jinja")) {
+            // Same option names as the llama-cpp backend.
+            if (const auto v = ik_grpc::parse_bool_option(optval)) {
+                params.use_jinja = *v;
+            }
         }
     }
 
@@ -2482,6 +2583,8 @@ public:
         auto identity = checkModelIdentity(request);
         if (!identity.ok()) return identity;
         json data = parse_options(true, request, llama);
+        auto templated = apply_chat_template(request, llama, data);
+        if (!templated.ok()) return templated;
         const int task_id = llama.queue_tasks.get_new_id();
         llama.queue_results.add_waiting_task_id(task_id);
         llama.request_completion(task_id, data, false, false, -1);
@@ -2538,6 +2641,8 @@ public:
         auto identity = checkModelIdentity(request);
         if (!identity.ok()) return identity;
         json data = parse_options(false, request, llama);
+        auto templated = apply_chat_template(request, llama, data);
+        if (!templated.ok()) return templated;
         const int task_id = llama.queue_tasks.get_new_id();
         llama.queue_results.add_waiting_task_id(task_id);
         llama.request_completion(task_id, data, false, false, -1);
