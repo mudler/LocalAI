@@ -1044,6 +1044,21 @@ parameters:
 
 The aliases `ik-llama` and `ik_llama` are also accepted.
 
+To let the backend render the chat with the template stored in the GGUF, set `use_tokenizer_template: true`, as for `llama-cpp`. Add the `use_jinja` option to use ik_llama.cpp's Jinja engine, which also passes the request's tools to the template:
+
+```yaml
+name: my-model
+backend: ik-llama-cpp
+parameters:
+  model: file.gguf
+template:
+  use_tokenizer_template: true
+options:
+  - use_jinja
+```
+
+Without `use_jinja`, the template is applied with llama.cpp's built-in (non-Jinja) formats, which do not support tools.
+
 Flash attention is on by default, as in ik_llama.cpp itself. ik_llama.cpp has no automatic mode, so `flash_attention: auto` (the value LocalAI uses when the key is not set) and `on` turn it on, and `off` turns it off. A quantized V cache (`cache_type_v`) needs it on.
 
 #### Reference
