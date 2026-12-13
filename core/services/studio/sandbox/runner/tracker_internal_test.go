@@ -79,3 +79,26 @@ var _ = Describe("the check for files changed elsewhere", Ordered, func() {
 		Expect(stale).To(BeTrue())
 	})
 })
+
+var _ = Describe("view keys through the runner", func() {
+	It("passes them to the store without moving the revision of the sandbox", func() {
+		st := sbtest.OpenStore()
+		_, err := st.Mkdir(context.Background(), sbtest.Admin, "/proj")
+		Expect(err).NotTo(HaveOccurred())
+		v, err := st.View(context.Background(), sbtest.Admin, []workspace.MountRequest{{Path: "/proj", At: "proj", Mode: workspace.ModeRead}})
+		Expect(err).NotTo(HaveOccurred())
+		trk := &tracker{Store: sbtest.Keyed(st)}
+		key, err := trk.ViewKey(context.Background(), v)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(key).To(Equal(workspace.ViewKey(v)))
+		_, built, err := trk.MaterializeKeyed(context.Background(), v, filepath.Join(GinkgoT().TempDir(), "tree"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(built).To(Equal(key))
+		Expect(trk.base).To(BeZero())
+	})
+
+	It("fails with a store that has none", func() {
+		_, err := (&tracker{Store: sbtest.OpenStore()}).ViewKey(context.Background(), workspace.View{})
+		Expect(err).To(HaveOccurred())
+	})
+})

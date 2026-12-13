@@ -468,10 +468,10 @@ type SendResult struct {
 
 // Service runs conversations.
 type Service struct {
-	// takeMu guards the moment in which takeFor puts messages back.
 	// deleting holds the keys of the chats that Delete is removing.
 	deleting sync.Map
-	takeMu   sync.Mutex
+	// takeMu guards the moment in which takeFor puts messages back.
+	takeMu sync.Mutex
 	// waitersBusy is set while a pass over the lines of the agents runs here,
 	// and waitersAsked when a place may have freed up that no pass has seen.
 	waitersBusy, waitersAsked atomic.Bool
@@ -1925,9 +1925,7 @@ func (s *Service) ReapStale(ctx context.Context, olderThan time.Duration) (int, 
 		s.expireConsents(ctx, r.Principal, r.ChatID, r.RunID)
 		// The reply to the messaging app went with the frontend, so a message
 		// of another place would be answered nowhere.
-		if here, ok := s.chatDestination(ctx, r.Principal, r.ChatID); ok {
-			s.dropElsewhere(ctx, r.Principal, r.ChatID, here, "interrupted", nil)
-		}
+		s.dropLost(ctx, r.Principal, r.ChatID)
 		s.bus.Publish(k, session.Event{Kind: session.KindError, RunID: r.RunID, Text: "The turn was interrupted."})
 		s.bus.Publish(k, session.Event{Kind: session.KindTurnEnd, RunID: r.RunID})
 		if s.keepResume(ctx, r.Principal, r.ChatID) {

@@ -4,14 +4,70 @@ import (
 	. "github.com/mudler/LocalAI/core/services/studio/workspace"
 
 	"context"
+	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 )
 
 func (s *Workspace) currentRev(ctx context.Context, q querier) (int64, error) {
 	var rev int64
 	err := q.QueryRowContext(ctx, `SELECT CAST(value AS BIGINT) FROM studio_ws_meta WHERE key = 'rev'`).Scan(&rev)
 	return rev, err
+}
+
+// PurgedRev is the revision of the last purge that may have removed something
+// that was in a mount of v, or 0.
+func (s *Workspace) PurgedRev(ctx context.Context, v View) (int64, error) {
+	last, err := s.metaRev(ctx, "purged_rev")
+	if err != nil || last == 0 {
+		return 0, err
+	}
+	ids := make([]int64, 0, len(v.Mounts))
+	for _, m := range v.Mounts {
+		if m.NodeID != 0 {
+			ids = append(ids, m.NodeID)
+		}
+	}
+	if len(ids) == 0 || len(ids) != len(v.Mounts) {
+		return last, nil // no telling what such a view held
+	}
+	// The purges that could not be placed count for every view.
+	rev, err := s.metaRev(ctx, "purged_all_rev")
+	if err != nil {
+		return 0, err
+	}
+	err = chunks(ids, func(part []int64) error {
+		var n int64
+		err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(rev), 0) FROM studio_ws_purged WHERE node_id IN (`+inList(len(part))+`)`, idArgs(part)...).Scan(&n)
+		rev = max(rev, n)
+		return err
+	})
+	return rev, err
+}
+
+// metaRev reads a revision kept under key, 0 when there is none.
+func (s *Workspace) metaRev(ctx context.Context, key string) (int64, error) {
+	var rev int64
+	err := s.db.QueryRowContext(ctx, `SELECT CAST(value AS BIGINT) FROM studio_ws_meta WHERE key = ?`, key).Scan(&rev)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return rev, err
+}
+
+// history is the History of a view.
+func (s *Workspace) history(ctx context.Context, v View) (string, error) {
+	id, err := s.metaValue(ctx, "store_id")
+	if err != nil {
+		return "", err
+	}
+	purged, err := s.PurgedRev(ctx, v)
+	if err != nil {
+		return "", err
+	}
+	return id + "/" + strconv.FormatInt(purged, 10), nil
 }
 
 // MaterializeRoot builds the view in dir: one folder per mount, named by its At,

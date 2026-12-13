@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
@@ -62,18 +63,32 @@ func WithSyncBudget(ctx context.Context, d time.Duration) context.Context {
 
 // SyncLowerBudget is SyncLower under the budget of WithSyncBudget, if ctx has
 // one. When the budget is spent and ctx is not, it returns ErrSyncBudget.
-func SyncLowerBudget(ctx context.Context, st workspace.Store, v workspace.View, base int64, lower, scratch string) (SyncResult, error) {
+func SyncLowerBudget(ctx context.Context, st workspace.Store, v workspace.View, base int64, lower, scratch string) (res SyncResult, err error) {
+	err = UnderSyncBudget(ctx, func(ctx context.Context) error {
+		res, err = SyncLower(ctx, st, v, base, lower, scratch)
+		return err
+	})
+	if err != nil {
+		return SyncResult{}, err
+	}
+	return res, nil
+}
+
+// UnderSyncBudget runs fn under the budget of WithSyncBudget, if ctx has one.
+// A backend that brings a tree up to date in another way than SyncLower uses
+// it. When the budget is spent and ctx is not, the error is ErrSyncBudget.
+func UnderSyncBudget(ctx context.Context, fn func(context.Context) error) error {
 	d, ok := ctx.Value(syncBudgetKey{}).(time.Duration)
 	if !ok || d <= 0 {
-		return SyncLower(ctx, st, v, base, lower, scratch)
+		return fn(ctx)
 	}
 	sctx, cancel := context.WithTimeout(ctx, d)
 	defer cancel()
-	res, err := SyncLower(sctx, st, v, base, lower, scratch)
+	err := fn(sctx)
 	if err != nil && sctx.Err() != nil && ctx.Err() == nil {
-		return SyncResult{}, errors.Join(ErrSyncBudget, err)
+		return errors.Join(ErrSyncBudget, err)
 	}
-	return res, err
+	return err
 }
 
 // SyncLower brings the tree at lower, which Materialize built at revision
@@ -146,24 +161,35 @@ func SyncLowerLimit(ctx context.Context, st workspace.Store, v workspace.View, b
 	// not match the revision it is said to be at, nor a second copy that
 	// follows it. A timeout or a cancel ends the read above, before anything
 	// changed.
+	//
+	// Everything goes before anything is put back: on a file system that does
+	// not tell case apart, removing "a.txt" after "A.txt" was moved in would
+	// remove the file that was just put there.
 	done := make(map[string]bool, len(paths))
+	var roots []string
 	for _, p := range paths { // sorted: a folder comes before what is under it
 		if underApplied(done, p) {
-			// Its folder was moved in whole, with this path in it. Removing it
-			// now would delete what was just put in place, and the source is
-			// gone from scratch.
+			// Its folder is replaced as a whole, with this path in it.
 			continue
 		}
 		done[p] = true
-		rel := filepath.FromSlash(p)
-		dst, src := filepath.Join(lower, rel), filepath.Join(scratch, rel)
-		if err := removeTree(dst); err != nil {
+		roots = append(roots, p)
+		if err := removeTree(filepath.Join(lower, filepath.FromSlash(p))); err != nil {
 			return SyncResult{}, err
 		}
-		fresh, err := os.Lstat(src)
-		if errors.Is(err, fs.ErrNotExist) {
+	}
+	built := newNames(scratch)
+	for _, p := range roots {
+		rel := filepath.FromSlash(p)
+		dst, src := filepath.Join(lower, rel), filepath.Join(scratch, rel)
+		there, err := built.has(rel)
+		if err != nil {
+			return SyncResult{}, err
+		}
+		if !there {
 			continue // deleted: nothing to put back
 		}
+		fresh, err := os.Lstat(src)
 		if err != nil {
 			return SyncResult{}, err
 		}
@@ -213,6 +239,7 @@ func underApplied(done map[string]bool, p string) bool {
 // folder above a path of to stops the copy with an error: to is writable by
 // the sandbox's code, and a copy must not follow its links out of the tree.
 func CopyPaths(from, to string, paths []string) error {
+	// Everything goes before anything is copied: see SyncLower.
 	for _, p := range paths {
 		if p != "." {
 			if err := workspace.CheckViewPaths([]string{p}); err != nil {
@@ -220,21 +247,33 @@ func CopyPaths(from, to string, paths []string) error {
 			}
 		}
 		rel := filepath.FromSlash(p)
-		dst, src := filepath.Join(to, rel), filepath.Join(from, rel)
 		if err := noLinkAbove(to, rel); err != nil {
 			return err
 		}
-		if err := removeTree(dst); err != nil {
+		if err := removeTree(filepath.Join(to, rel)); err != nil {
 			return err
 		}
-		if _, err := os.Lstat(src); errors.Is(err, fs.ErrNotExist) {
+	}
+	source := newNames(from)
+	for _, p := range paths {
+		rel := filepath.FromSlash(p)
+		dst, src := filepath.Join(to, rel), filepath.Join(from, rel)
+		there, err := source.has(rel)
+		if err != nil {
+			return err
+		}
+		if !there {
 			continue
+		}
+		// Again: what was copied meanwhile may have put a link there.
+		if err := noLinkAbove(to, rel); err != nil {
+			return err
 		}
 		// #nosec G301 -- the work copy is the user's folder
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return err
 		}
-		err := filepath.WalkDir(src, func(q string, e fs.DirEntry, err error) error {
+		err = filepath.WalkDir(src, func(q string, e fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
@@ -254,6 +293,48 @@ func CopyPaths(from, to string, paths []string) error {
 		}
 	}
 	return nil
+}
+
+// names tells which paths exist below a folder under exactly that name. Lstat
+// would also answer for a name that differs only in case, on the default file
+// system of macOS.
+type names struct {
+	root string
+	dirs map[string]map[string]bool // folder -> its names; read once
+}
+
+func newNames(root string) names { return names{root: root, dirs: map[string]map[string]bool{}} }
+
+// has reports whether rel is below the root; "." is the root.
+func (n names) has(rel string) (bool, error) {
+	if rel == "." {
+		_, err := os.Lstat(n.root)
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		return err == nil, err
+	}
+	dir := n.root
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+		list, read := n.dirs[dir]
+		if !read {
+			entries, err := os.ReadDir(dir)
+			// A file on the way means the path is not there.
+			if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR) {
+				return false, err
+			}
+			list = make(map[string]bool, len(entries))
+			for _, e := range entries {
+				list[e.Name()] = true
+			}
+			n.dirs[dir] = list
+		}
+		if !list[part] {
+			return false, nil
+		}
+		dir = filepath.Join(dir, part)
+	}
+	return true, nil
 }
 
 // noLinkAbove fails when a folder between root and rel (rel itself excluded)

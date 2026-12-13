@@ -14,6 +14,7 @@ import (
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/guestagent"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
 
@@ -219,6 +220,7 @@ func (s *sbx) Refresh(ctx context.Context) error {
 	discard := func() {
 		_ = os.RemoveAll(fresh)
 		_ = os.RemoveAll(upperNew)
+		_ = os.RemoveAll(filepath.Join(s.dir, deltaDir+".new"))
 	}
 	// Leftovers of an earlier refresh, whose removal failed, would block the
 	// renames below.
@@ -245,6 +247,15 @@ func (s *sbx) Refresh(ctx context.Context) error {
 	s.shutdown(s.vm)
 	s.vm = nil
 	discard()
+	var shared *sharedbase.Base
+	if s.st.Shared != nil {
+		// A shared base is never written: the delta above it is made again.
+		b := *s.st.Shared
+		shared = &b
+		if done, err := s.refreshShared(ctx, upper, upperNew, upperOld); done {
+			return err
+		}
+	}
 	// Build the new lower and upper beside the live ones.
 	base, err := s.env.Store.Materialize(ctx, s.st.View, fresh)
 	if err == nil {
@@ -270,12 +281,17 @@ func (s *sbx) Refresh(ctx context.Context) error {
 		return errors.Join(fmt.Errorf("chv: refresh: %w", renameErr), s.revive(ctx))
 	}
 	oldSt := s.st
-	s.st.Base, s.st.Own, s.st.Index = base, nil, sandbox.UpperIndex{}
+	s.st.Base, s.st.Own, s.st.Index, s.st.Shared = base, nil, sandbox.UpperIndex{}, nil
 	if err := s.st.save(s.dir); err != nil {
 		return s.abandon(moves, oldSt, fmt.Errorf("chv: refresh: saving the state: %w", err))
 	}
 	if err := s.boot(ctx); err != nil {
 		return s.abandon(moves, oldSt, fmt.Errorf("chv: refresh: the new guest did not boot: %w", err))
+	}
+	if shared != nil {
+		// The sandbox has its own copy now.
+		_ = os.RemoveAll(filepath.Join(s.dir, deltaDir))
+		s.b.bases.Release(shared.Dir, s.dir)
 	}
 	if err := errors.Join(os.RemoveAll(lowerOld), os.Remove(upperOld)); err != nil {
 		return fmt.Errorf("chv: refresh: the new guest runs, but the old files stay: %w", err)

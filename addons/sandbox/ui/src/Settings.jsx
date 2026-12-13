@@ -42,7 +42,7 @@ export function createSettings(sdk, t) {
     )
   }
 
-  function SandboxSettingsView({ model, draft, phrase, limit = '', busy, error, limitError = '', onDraft, onPhrase, onSave, onLimit, onSaveLimit }) {
+  function SandboxSettingsView({ model, draft, phrase, limit = '', busy, error, limitError = '', shareError = '', onDraft, onPhrase, onSave, onLimit, onSaveLimit, onShare }) {
     if (model.hidden) return null
     const usable = new Map(model.backends.map(b => [b.name, b.usable]))
     const options = model.options.map(o => ({
@@ -84,6 +84,27 @@ export function createSettings(sdk, t) {
             <Button variant="primary" size="sm" busy={busy} disabled={busy || draft === model.setting} onClick={onSave} testId="sandbox-save">{t('sandbox.settings.save')}</Button>
           </Actions>
         </Section>
+        {model.sharedBase && (
+          <Section title={t('sandbox.settings.shareTitle')} description={t('sandbox.settings.shareIntro')} testId="sandbox-share">
+            <StatusChip tone={model.sharedBase.enabled ? 'accent' : 'idle'} testId="sandbox-share-state">
+              {model.sharedBase.enabled ? t('sandbox.settings.shareOn') : t('sandbox.settings.shareOff')}
+            </StatusChip>
+            {model.sharedBase.shared + model.sharedBase.copied > 0 && (
+              <p className="sandbox-settings__hint" data-testid="sandbox-share-counts">{fill('sandbox.settings.shareCounts', model.sharedBase)}</p>
+            )}
+            {model.sharedBase.enabled && model.sharedBase.fallback && (
+              <Callout tone="warn" title={t('sandbox.settings.shareFallback')} testId="sandbox-share-fallback">
+                <Code>{model.sharedBase.fallback}</Code>
+              </Callout>
+            )}
+            {shareError && <Callout tone="error" role="alert" testId="sandbox-share-error">{shareError}</Callout>}
+            <Actions>
+              <Button variant="primary" size="sm" busy={busy} disabled={busy} onClick={onShare} testId="sandbox-share-toggle">
+                {model.sharedBase.enabled ? t('sandbox.settings.shareDisable') : t('sandbox.settings.shareEnable')}
+              </Button>
+            </Actions>
+          </Section>
+        )}
         {model.startLimit && (
           <Section title={t('sandbox.settings.startTitle')} description={t('sandbox.settings.startIntro')}>
             <Field label={t('sandbox.settings.startLabel')} help={fill('sandbox.settings.startHelp', model.startLimit)}>
@@ -107,6 +128,7 @@ export function createSettings(sdk, t) {
     const [error, setError] = useState('')
     const [limit, setLimit] = useState('')
     const [limitError, setLimitError] = useState('')
+    const [shareError, setShareError] = useState('')
     const refresh = useCallback(async () => {
       try {
         const m = settingsModel(await call({ tool: 'status' }))
@@ -152,7 +174,20 @@ export function createSettings(sdk, t) {
         setBusy(false)
       }
     }
-    return <SandboxSettingsView model={model} draft={draft} phrase={phrase} limit={limit} busy={busy} error={error} limitError={limitError} onDraft={setDraft} onPhrase={setPhrase} onSave={save} onLimit={setLimit} onSaveLimit={saveLimit} />
+    const toggleShare = async () => {
+      setBusy(true)
+      setShareError('')
+      try {
+        const done = await call({ tool: 'set-shared-base', enabled: !model.sharedBase.enabled })
+        if (done?.ok !== true) throw new Error(done?.error || t('sandbox.settings.failed'))
+        await refresh()
+      } catch (e) {
+        setShareError(e?.message || t('sandbox.settings.failed'))
+      } finally {
+        setBusy(false)
+      }
+    }
+    return <SandboxSettingsView model={model} draft={draft} phrase={phrase} limit={limit} busy={busy} error={error} limitError={limitError} shareError={shareError} onDraft={setDraft} onPhrase={setPhrase} onSave={save} onLimit={setLimit} onSaveLimit={saveLimit} onShare={toggleShare} />
   }
 
   return { SandboxSettings, SandboxSettingsView }

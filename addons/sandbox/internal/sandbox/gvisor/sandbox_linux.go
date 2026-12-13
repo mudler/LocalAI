@@ -87,9 +87,16 @@ func (s *sbx) agentSock() string { return filepath.Join(s.ctl(), "agent.sock") }
 
 // writeBundle writes bundle/config.json for the current state.
 func (s *sbx) writeBundle() error {
+	lower, delta := filepath.Join(s.dir, "lower"), ""
+	if s.st.Shared != nil {
+		lower, delta = s.st.Shared.Tree, filepath.Join(s.dir, deltaDir)
+		if err := mountPoint(s.img.Root, guestDelta); err != nil {
+			return err
+		}
+	}
 	cfg, err := bundleConfig(bundleParams{
 		Rootfs: s.img.Root,
-		Lower:  filepath.Join(s.dir, "lower"), Upper: filepath.Join(s.dir, "upper"), Ctl: s.ctl(),
+		Lower:  lower, Delta: delta, Upper: filepath.Join(s.dir, "upper"), Ctl: s.ctl(),
 		HostUID: os.Getuid(), HostGID: os.Getgid(),
 		Ports: s.st.Ports, Disk: s.st.Disk,
 	})
@@ -178,11 +185,16 @@ func (s *sbx) waitReady(ctx context.Context, in *inst) error {
 		}
 		c, cancel := context.WithTimeout(ctx, min(2*time.Second, remaining))
 		conn, err := net.Dial("unix", s.agentSock())
+		can := ""
 		if err == nil {
-			err = guestagent.Call(c, conn, guestagent.TypeHealth)
+			can, err = guestagent.Health(c, conn)
 		}
 		cancel()
 		if err == nil {
+			// Without the delta the guest would see the shared base alone.
+			if s.st.Shared != nil && can != guestagent.CapDelta {
+				return errNoDelta
+			}
 			return nil
 		}
 		last = err
@@ -377,5 +389,7 @@ func (s *sbx) Destroy(ctx context.Context) error {
 	if !hadInst {
 		s.cleanup()
 	}
-	return removeAll(s.dir)
+	err = removeAll(s.dir)
+	s.b.bases.Collect() // the reference of the folder ended with it
+	return err
 }

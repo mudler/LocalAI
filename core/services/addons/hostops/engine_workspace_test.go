@@ -129,6 +129,61 @@ var _ = Describe("Workspace host operations", func() {
 		Expect(string(got)).To(Equal("hello"))
 	})
 
+	Describe("the key of a view", func() {
+		key := func(f *wsFixture, op, body string) (string, string) {
+			code, out := f.call("secret", op, "workspace.materialize", body)
+			Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
+			var got struct {
+				Revision int64  `json:"revision"`
+				ViewKey  string `json:"viewKey"`
+			}
+			Expect(json.Unmarshal(out.Result, &got)).To(Succeed())
+			return got.ViewKey, string(out.Result)
+		}
+
+		It("answers without building anything, and the same key with the tree", func() {
+			f := newWSFixture()
+			f.put("alice", "/proj/a.txt", "hello")
+			f.live("alice", "op1", "act")
+			only, raw := key(f, "op1", `{`+mounts+`,"key":true}`)
+			Expect(only).To(HaveLen(64))
+			Expect(raw).ToNot(ContainSubstring("revision"))
+			Expect(filepath.Join(f.data, "sandbox", "run1")).ToNot(BeADirectory())
+			built, _ := key(f, "op1", `{`+mounts+`,"key":true,"dir":"run1"}`)
+			Expect(built).To(Equal(only))
+			Expect(filepath.Join(f.data, "sandbox", "run1", "proj", "a.txt")).To(BeAnExistingFile())
+		})
+
+		It("is shared by two chats of a user and by nobody else", func() {
+			f := newWSFixture()
+			f.put("alice", "/proj/a.txt", "alice's")
+			f.put("bob", "/proj/a.txt", "bob's")
+			chatLive := func(user, op, chat string) {
+				e := env("sandbox", op, "act", time.Now().Add(time.Minute))
+				e.Authority.Actor.UserID = user
+				e.Request.ResourceID = "c-" + chat
+				DeferCleanup(f.inflight.Begin(e))
+			}
+			f.host.Chat = func(_ context.Context, _, rid string) string { return strings.TrimPrefix(rid, "c-") }
+			chatLive("alice", "op1", "plain")
+			chatLive("alice", "op2", "chat1")
+			f.live("bob", "op3", "act")
+			k1, _ := key(f, "op1", `{`+mounts+`,"key":true}`)
+			k2, _ := key(f, "op2", `{`+mounts+`,"key":true}`)
+			k3, _ := key(f, "op3", `{`+mounts+`,"key":true}`)
+			Expect(k2).To(Equal(k1))
+			Expect(k3).ToNot(Equal(k1))
+		})
+
+		It("refuses a key of only some paths", func() {
+			f := newWSFixture()
+			f.put("alice", "/proj/a.txt", "x")
+			f.live("alice", "op1", "act")
+			code, _ := f.call("secret", "op1", "workspace.materialize", `{`+mounts+`,"key":true,"dir":"run1","paths":["proj/a.txt"]}`)
+			Expect(code).To(Equal(http.StatusBadRequest))
+		})
+	})
+
 	It("refuses every operation when the host maps the actor to no user", func() {
 		f := newWSFixture()
 		f.live("", "op1", "act")

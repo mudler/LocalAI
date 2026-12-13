@@ -76,6 +76,7 @@ type fakeSettings struct {
 	set     []backends.Setting
 	phrases []string
 	limits  []time.Duration
+	shared  []bool
 	reset   int
 	err     error
 }
@@ -89,6 +90,11 @@ func (f *fakeSettings) ConfirmHost(p string) error { f.phrases = append(f.phrase
 func (f *fakeSettings) Reset()                     { f.reset++ }
 func (f *fakeSettings) SetStartLimit(d time.Duration) error {
 	f.limits = append(f.limits, d)
+	return f.err
+}
+
+func (f *fakeSettings) SetSharedBase(on bool) error {
+	f.shared = append(f.shared, on)
 	return f.err
 }
 
@@ -158,6 +164,26 @@ var _ = Describe("Sandbox tools", func() {
 		f.err = backends.ErrStartLimit
 		got = read(rt, tools.ToolSetStartLimit, "root", map[string]any{"minutes": 99}, "r0123456789abcdef")
 		Expect(got).To(HaveKeyWithValue("error", backends.ErrStartLimit.Error()))
+	})
+
+	It("lets only an administrator set the sharing of files, and keeps the sandboxes", func() {
+		f := &fakeSettings{st: backends.Status{SharedBase: backends.SharedBaseStatus{Supported: true}}}
+		rt := tools.New(&fakeRunner{}, f, fakeAdmin{"r0123456789abcdef": true})
+		got := read(rt, tools.ToolSetSharedBase, "alice", map[string]any{"enabled": true}, "u0123456789abcdef")
+		Expect(got).To(HaveKeyWithValue("ok", false))
+		got = read(rt, tools.ToolSetSharedBase, "root", map[string]any{}, "r0123456789abcdef")
+		Expect(got).To(HaveKeyWithValue("ok", false))
+		Expect(f.shared).To(BeEmpty())
+		for _, on := range []bool{true, false} {
+			got = read(rt, tools.ToolSetSharedBase, "root", map[string]any{"enabled": on}, "r0123456789abcdef")
+			Expect(got).To(HaveKeyWithValue("ok", true))
+		}
+		Expect(f.shared).To(Equal([]bool{true, false}))
+		Expect(f.reset).To(BeZero())
+		got = read(rt, tools.ToolStatus, "root", map[string]any{}, "r0123456789abcdef")
+		Expect(got).To(HaveKeyWithValue("sharedBase", HaveKeyWithValue("supported", true)))
+		got = read(rt, tools.ToolStatus, "alice", map[string]any{}, "u0123456789abcdef")
+		Expect(got).NotTo(HaveKey("sharedBase"))
 	})
 
 	It("runs a call as the user of the request in the conversation of the chat", func() {
@@ -272,7 +298,7 @@ var _ = Describe("Sandbox tools", func() {
 	// chat's own file tools. Its bash replaces the chat's built-in bash.
 	It("offers bash and the settings tools only, and bash shadows the built-in", func() {
 		Expect(tools.Tools).To(Equal([]string{"bash"}))
-		Expect(tools.Declared()).To(Equal([]string{"bash", "execution-status", "status", "set-backend", "confirm-host", "set-start-limit", "job", "prepare-profile", "tool-progress"}))
+		Expect(tools.Declared()).To(Equal([]string{"bash", "execution-status", "status", "set-backend", "confirm-host", "set-start-limit", "set-shared-base", "job", "prepare-profile", "tool-progress"}))
 		for _, d := range tools.Definitions() {
 			if d.Name == "bash" {
 				Expect(d.Shadows).To(Equal("bash"))
@@ -372,7 +398,7 @@ var _ = Describe("Sandbox tools", func() {
 			case "job":
 				Expect(d.Kind).To(Equal(contract.ToolKindAction), "job runs code as the user")
 				Expect(d.UIOnly).To(BeTrue(), "no model calls the job tool")
-			case "execution-status", "set-backend", "confirm-host", "set-start-limit", contract.ToolProgressTool:
+			case "execution-status", "set-backend", "confirm-host", "set-start-limit", "set-shared-base", contract.ToolProgressTool:
 				Expect(d.Kind).To(Equal(contract.ToolKindRead), "%s must be a read tool for the settings page only", d.Name)
 				Expect(d.UIOnly).To(BeTrue(), "%s must be a read tool for the settings page only", d.Name)
 			default:

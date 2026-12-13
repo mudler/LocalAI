@@ -29,7 +29,7 @@ var _ = Describe("serveCtl", func() {
 	// The agent socket must exist only after the control folder is hidden.
 	It("hides the control folder before it listens", func() {
 		f := &fakeCtl{}
-		sl, _, err := serveCtl(f, nil)
+		sl, _, err := serveCtl(f, nil, false)
 		Expect(err).ToNot(HaveOccurred())
 		defer func() { _ = sl.Stop() }()
 		Expect(strings.Join(f.events, "|")).To(Equal("hide|listen agent.sock"))
@@ -37,7 +37,7 @@ var _ = Describe("serveCtl", func() {
 
 	It("does not serve when hide fails", func() {
 		f := &fakeCtl{hideErr: errors.New("EPERM")}
-		_, _, err := serveCtl(f, nil)
+		_, _, err := serveCtl(f, nil, false)
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("EPERM"))
 		Expect(strings.Join(f.events, "|")).To(Equal("hide"), "the agent listened after a failed Hide")

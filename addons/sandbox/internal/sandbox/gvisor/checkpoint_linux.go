@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
 
@@ -197,6 +198,7 @@ func (s *sbx) Refresh(ctx context.Context) error {
 	discard := func() {
 		_ = removeAll(fresh)
 		_ = removeAll(upperNew)
+		_ = removeAll(filepath.Join(s.dir, deltaDir+".new"))
 	}
 	// Leftovers of an earlier refresh, whose removal failed, would block the
 	// renames below.
@@ -213,7 +215,15 @@ func (s *sbx) Refresh(ctx context.Context) error {
 	discard()
 	// When the store can say what changed, only those paths of the lower are
 	// replaced, which costs what changed and not what the home holds.
-	if done, err := s.refreshByPaths(ctx, lower, upper, upperNew, upperOld); done {
+	var shared *sharedbase.Base
+	if s.st.Shared != nil {
+		// A shared base is never written: the delta above it is made again.
+		b := *s.st.Shared
+		shared = &b
+		if done, err := s.refreshShared(ctx, upper, upperNew, upperOld); done {
+			return err
+		}
+	} else if done, err := s.refreshByPaths(ctx, lower, upper, upperNew, upperOld); done {
 		return err
 	}
 	// Build the new lower and upper beside the live ones.
@@ -244,7 +254,7 @@ func (s *sbx) Refresh(ctx context.Context) error {
 		return errors.Join(fmt.Errorf("gvisor: refresh: %w", renameErr), s.revive(ctx))
 	}
 	oldSt := s.st
-	s.st.Base, s.st.Own, s.st.Index = base, nil, sandbox.UpperIndex{}
+	s.st.Base, s.st.Own, s.st.Index, s.st.Shared = base, nil, sandbox.UpperIndex{}, nil
 	if err := s.st.save(s.dir); err != nil {
 		return s.abandon(moves, oldSt, fmt.Errorf("gvisor: refresh: saving the state: %w", err))
 	}
@@ -254,6 +264,11 @@ func (s *sbx) Refresh(ctx context.Context) error {
 		return s.abandon(moves, oldSt, fmt.Errorf("gvisor: refresh: the new sandbox did not start: %w", err))
 	}
 	s.diskFull.Store(false)
+	if shared != nil {
+		// The sandbox has its own copy now.
+		_ = removeAll(filepath.Join(s.dir, deltaDir))
+		s.b.bases.Release(shared.Dir, s.dir)
+	}
 	if err := errors.Join(removeAll(lowerOld), removeAll(upperOld)); err != nil {
 		return fmt.Errorf("gvisor: refresh: the new sandbox runs, but the old folders stay: %w", err)
 	}

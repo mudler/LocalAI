@@ -1754,12 +1754,15 @@ func (s *gormStore) TouchTurn(ctx context.Context, principal, id, runID string) 
 	return ErrNotClaimed
 }
 
-func (s *gormStore) Stranded(ctx context.Context) ([]ReapedTurn, error) {
+func (s *gormStore) Stranded(ctx context.Context, lined bool) ([]ReapedTurn, error) {
 	db := s.db.WithContext(ctx)
 	waiting := db.Model(&pendingRow{}).Select("chat_id").Where("delivered = ?", false)
 	var rows []chatRow
-	err := db.Where("(run_id = ? OR run_id IS NULL) AND last_turn = ? AND id IN (?)", "", string(TurnInterrupted), waiting).
-		Find(&rows).Error
+	q := db.Where("(run_id = ? OR run_id IS NULL) AND last_turn = ? AND id IN (?)", "", string(TurnInterrupted), waiting)
+	if !lined {
+		q = q.Where("wait_agent = ? OR wait_agent IS NULL", "")
+	}
+	err := q.Find(&rows).Error
 	if err != nil {
 		return nil, err
 	}

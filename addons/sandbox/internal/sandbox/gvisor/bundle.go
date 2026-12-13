@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/guestagent"
 )
 
 // Guest paths of the three folders the host binds into the sandbox, and the
@@ -13,6 +15,7 @@ const (
 	guestLower = "/mnt/lower"
 	guestUpper = "/mnt/upper"
 	guestCtl   = "/mnt/ctl"
+	guestDelta = "/mnt/delta"
 	guestAgent = "/sbin/sandbox-agent"
 
 	// agentUID is the user of the agent and of every command. The one id map
@@ -33,6 +36,7 @@ var initCaps = []string{
 type bundleParams struct {
 	Rootfs           string // unpacked image, mounted read-only
 	Lower, Upper     string // host folders
+	Delta            string // host folder with the layer above a shared Lower, or ""
 	Ctl              string // host folder with the sockets
 	HostUID, HostGID int
 	Ports            []int
@@ -88,6 +92,11 @@ func bundleConfig(p bundleParams) ([]byte, error) {
 			"uidMappings": []m{{"containerID": agentUID, "hostID": p.HostUID, "size": 1}},
 			"gidMappings": []m{{"containerID": agentUID, "hostID": p.HostGID, "size": 1}},
 		},
+	}
+	if p.Delta != "" {
+		proc := cfg["process"].(m)
+		proc["env"] = append(proc["env"].([]string), guestagent.EnvDelta+"=1")
+		cfg["mounts"] = append(cfg["mounts"].([]m), m{"destination": guestDelta, "type": "bind", "source": p.Delta, "options": []string{"rbind", "ro"}})
 	}
 	return json.MarshalIndent(cfg, "", "  ")
 }

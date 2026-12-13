@@ -70,6 +70,22 @@ func ctxErr(ctx context.Context, err error) error {
 	return err
 }
 
+// Health is Call with TypeHealth that also returns what the agent says it can
+// do: CapDelta, or nothing. It closes conn.
+func Health(ctx context.Context, conn net.Conn) (string, error) {
+	defer func() { _ = conn.Close() }()
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	if err := WriteFrame(conn, Frame{Type: TypeHealth}); err != nil {
+		return "", ctxErr(ctx, err)
+	}
+	f, err := ReadFrame(conn)
+	if err != nil {
+		return "", ctxErr(ctx, err)
+	}
+	return f.Message, replyErr(f)
+}
+
 func replyErr(f Frame) error {
 	switch f.Type {
 	case TypeOK:

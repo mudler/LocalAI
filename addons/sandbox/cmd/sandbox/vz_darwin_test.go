@@ -29,7 +29,9 @@ type selectorSettings struct {
 	sel *backends.Selector
 }
 
-func (s selectorSettings) Status() backends.Status { return s.sel.Status() }
+func (s selectorSettings) Status() backends.Status     { return s.sel.Status() }
+func (s selectorSettings) SetSharedBase(on bool) error { return s.sel.SetSharedBase(on) }
+
 func (s selectorSettings) SetStartLimit(d time.Duration) error {
 	return s.sel.SetStartLimit(d)
 }
