@@ -271,12 +271,30 @@ func (h *WorkspaceHost) materialize(ctx context.Context, c Call) (json.RawMessag
 		// folders above them: the add-on keeps a tree it built before and
 		// asks for what changed.
 		Paths []string `json:"paths"`
+		// Key asks for the key of the content of the view (contract.
+		// ViewKeyFeatureLevel). With no Dir nothing is built; with a Dir the
+		// tree is built and the key is that of what it holds.
+		Key bool `json:"key"`
 	}
 	if err := decodeArgs(c.Arguments, &a); err != nil {
 		return nil, err
 	}
 	if len(a.Paths) > maxPaths || workspace.CheckViewPaths(a.Paths) != nil {
 		return nil, fmt.Errorf("%w: paths must be clean relative paths, at most %d", ErrBadRequest, maxPaths)
+	}
+	if a.Key && a.Paths != nil {
+		return nil, fmt.Errorf("%w: a key names a whole view, not some paths", ErrBadRequest)
+	}
+	if a.Key && a.Dir == "" {
+		x, err := h.access(ctx, c)
+		if err != nil {
+			return nil, err
+		}
+		v, err := h.view(ctx, x, a.Mounts)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(map[string]string{"viewKey": workspace.ViewKey(v)})
 	}
 	dir, err := h.dataDir(c.AddonID, a.Dir, true)
 	if err != nil {
@@ -310,7 +328,25 @@ func (h *WorkspaceHost) materialize(ctx context.Context, c Call) (json.RawMessag
 	if err != nil {
 		return nil, workspaceErr(err)
 	}
-	return json.Marshal(map[string]int64{"revision": rev})
+	if !a.Key {
+		return json.Marshal(map[string]int64{"revision": rev})
+	}
+	// The store asks a gate again while it builds. A key is given only for a
+	// view that did not change meanwhile, so that no tree is filed under the
+	// key of a narrower one.
+	x, err = h.access(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	after, err := h.view(ctx, x, a.Mounts)
+	if err != nil {
+		return nil, err
+	}
+	key := workspace.ViewKey(v)
+	if workspace.ViewKey(after) != key {
+		return nil, fmt.Errorf("%w: the view changed while it was read", ErrBadRequest)
+	}
+	return json.Marshal(map[string]any{"revision": rev, "viewKey": key})
 }
 
 func (h *WorkspaceHost) commit(ctx context.Context, c Call) (json.RawMessage, error) {
