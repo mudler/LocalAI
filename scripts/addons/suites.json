@@ -8854,7 +8854,8 @@
       "names the changed paths in the terms of the mounts, and leaves out what no mount reaches",
       "materializes only the paths it is given",
       "refuses paths that leave the tree",
-      "leaves the add-on's own deadline in charge for as long as an action call runs"
+      "leaves the add-on's own deadline in charge for as long as an action call runs",
+      "runs to its end, while a new one is refused"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
