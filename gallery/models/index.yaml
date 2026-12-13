@@ -99545,3 +99545,60 @@
         model: llama-cpp/models/Qwen4-35B-A3B-UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf
       template:
         use_tokenizer_template: true
+- kind: model
+  id: qwen4-35b-a3b-cyber
+  name: qwen4-35b-a3b-cyber
+  version: 0.0.0-gallery.dbdf0070144f
+  description: |
+    # Qwen4-35B-A3B-Cyber
+
+    Full BF16 weights of Qwen/Qwen4-35B-A3B (`35B` total / `3B` active MoE with Hyper-Connections and Per-Layer Embeddings) modified for authorized cybersecurity research, red-team engineering, vulnerability analysis, and CTI workflows.
+
+    Ready-to-run imatrix GGUF quantizations (`Q3_K_M`, `IQ4_XS`, `Q4_K_M`, `Q5_K_M`, `Q6_K`, `Q8_0`), the unmodified vision projector (`mmproj`), `imatrix`, and a `74 MB` GGUF LoRA are in sergiogmn/Qwen4-35B-A3B-Cyber-GGUF.
+
+    MLX builds for Apple Silicon (vision encoder included, without MTP) are available in 4-bit (`32.2 GB`), 6-bit (`46.0 GB`), and 8-bit (`59.9 GB`).
+
+    > **Authorized Research Notice:** This checkpoint has intentionally reduced refusal behavior on technical security and offensive-cyber prompts so security practitioners can work on authorized assessments, exploit reproduction, detection engineering, and lab simulations without false refusals. It adds no guardrails back. Do not deploy it unfiltered to untrusted end users.
+
+    ## Summary
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
+  tags:
+    - llm
+    - gguf
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/Qwen4-35B-A3B-Cyber-Q4_K_M/Qwen4-35B-A3B-Cyber-Q4_K_M.gguf
+        sha256: ec9f7bb8f191c4e89771199f17a8f32d0472d8fcd2707f4c9daffeab073e6d4a
+        uri: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/resolve/main/Qwen4-35B-A3B-Cyber-Q4_K_M.gguf
+      - filename: llama-cpp/mmproj/Qwen4-35B-A3B-Cyber-Q4_K_M/mmproj-Qwen4-35B-A3B-BF16.gguf
+        sha256: b571c7c244a288c4945979e431fc798d0115151e8c5092a7df040706e0b77cfc
+        uri: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf
+    overrides:
+      backend: llama-cpp
+      function:
+        automatic_tool_parsing_fallback: true
+        grammar:
+          disable: true
+      known_usecases:
+        - chat
+      mmproj: llama-cpp/mmproj/Qwen4-35B-A3B-Cyber-Q4_K_M/mmproj-Qwen4-35B-A3B-BF16.gguf
+      options:
+        - use_jinja:true
+      parameters:
+        min_p: 0
+        model: llama-cpp/models/Qwen4-35B-A3B-Cyber-Q4_K_M/Qwen4-35B-A3B-Cyber-Q4_K_M.gguf
+        repeat_penalty: 1
+        temperature: 1
+        top_k: 20
+        top_p: 0.95
+      template:
+        use_tokenizer_template: true
