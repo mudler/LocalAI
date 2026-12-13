@@ -198,19 +198,19 @@ func heldInWorkflow(rec session.ChatRecord, req builtins.ActTool) bool {
 }
 
 // gateActNoHold is gateAct without the approval of an agent step's call.
-func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, t session.Tool, req builtins.ActTool) session.Tool {
+func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, tool session.Tool, req builtins.ActTool) session.Tool {
 	if req.Name == "" {
-		req.Name = t.Name
+		req.Name = tool.Name
 	}
-	run := t.Run
+	run := tool.Run
 	if pol.Attended {
 		// A person watches: a refused call asks them, at each call, with the
 		// rights read again then (gateAttendedAct).
-		t.Run = s.gateAttendedAct(rec, req, run)
-		return t
+		tool.Run = s.gateAttendedAct(rec, req, run)
+		return tool
 	}
-	t.ActRefused = t.ActRefused || !pol.Decide(req).Allowed
-	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
+	tool.ActRefused = tool.ActRefused || !pol.Decide(req).Allowed
+	tool.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
 		v := pol.Decide(req)
 		if !req.Read {
 			s.log.Info("studio: unattended action", "chat", rec.ID, "origin", rec.Origin, "origin_id", rec.OriginID,
@@ -228,7 +228,7 @@ func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, 
 		}
 		return run(ctx, args)
 	}
-	return t
+	return tool
 }
 
 // gateAddonAct applies the policy to the tool of an add-on. The kind that the
