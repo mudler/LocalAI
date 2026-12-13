@@ -130,6 +130,10 @@ The rules:
   folder (see [Workspace operations]({{% relref "/addons/contract-reference/first-party-packages#workspace-operations" %}})).
   A System operation never runs under such an apply: it needs a person on an
   add-on page, and LocalAI refuses to register an operation that is both.
+- The check is made when the call arrives. An operation that the host accepted
+  runs to its end, within its own time limit, even when the request returns
+  before it does, as long as the add-on keeps the connection of the operation
+  open. A new call for that request is refused.
 - The operation runs as the actor of that envelope, never as a user named in
   the arguments. The host refuses an argument with a name of identity or
   authority (for example `userId`, `scope` or `approved`).

@@ -240,3 +240,34 @@ var _ = Describe("Host operation broker, inbound class", func() {
 		Expect(code).To(Equal(http.StatusForbidden))
 	})
 })
+
+var _ = Describe("an operation that outlives its request", func() {
+	// The sandbox add-on relies on this: the copy of a large workspace goes on
+	// after the call that asked for it returned "still preparing".
+	It("runs to its end, while a new one is refused", func() {
+		f := newFixture(always)
+		entered, release := make(chan struct{}), make(chan struct{})
+		var ctxErr error
+		Expect(f.b.Register(Spec{Op: "finetune.slow", Scope: "read", Feature: "fine_tuning", Handler: func(ctx context.Context, _ Call) (json.RawMessage, error) {
+			close(entered)
+			<-release
+			ctxErr = ctx.Err()
+			return json.RawMessage(`{}`), nil
+		}})).To(Succeed())
+		end := f.inflight.Begin(env("fine-tuning", "op1", "read", time.Now().Add(time.Minute)))
+		code := make(chan int, 1)
+		go func() {
+			defer GinkgoRecover()
+			c, _ := f.call("secret", "op1", "finetune.slow", `{}`)
+			code <- c
+		}()
+		Eventually(entered).Should(BeClosed())
+		end()
+		status, out := f.call("secret", "op1", "finetune.get", `{}`)
+		Expect(status).To(Equal(http.StatusForbidden))
+		Expect(out.Error.Code).To(Equal(contract.HostNoLiveOperation))
+		close(release)
+		Eventually(code).Should(Receive(Equal(http.StatusOK)))
+		Expect(ctxErr).NotTo(HaveOccurred())
+	})
+})
