@@ -994,12 +994,17 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 			// switching it off.
 			status = triggers.StatusSkipped
 		}
-		if missing, ok := h.svc.refusedActs.LoadAndDelete(chatID); ok && status == triggers.StatusDone && reason == "" {
+		if v, ok := h.svc.refusedActs.LoadAndDelete(chatID); ok && status == triggers.StatusDone && reason == "" {
 			// The run ended, but an action it tried was refused: the owner has
-			// to grant it before the run can do its job.
+			// to grant it before the run can do its job. The request waits in
+			// the run's chat, where the owner can allow it and run it again.
+			ref := v.(actRefusal)
 			ctx, done := context.WithTimeout(context.Background(), finishTimeout)
-			status, reason = triggers.StatusBlocked, h.missingGrantReason(ctx, t, missing.(string))
+			status, reason = triggers.StatusBlocked, h.missingGrantReason(ctx, t, ref.Missing)
 			done()
+			if ref.Request != "" {
+				reason += "; the request waits in the run's chat"
+			}
 		}
 		recordOnly := false
 		if status == triggers.StatusDone && reason == "" {

@@ -1277,7 +1277,11 @@
     "run": "For this chat",
     "permanent": "Always",
     "deny": "Deny",
-    "permanentHint": "Always saves the permission on this agent, and is recorded like a settings change."
+    "permanentHint": "Always saves the permission on this agent, and is recorded like a settings change.",
+    "endedTitle": "A run that ended needs your permission",
+    "endedHint": "This run started by itself and has ended. Allow it for good and run it again, or deny it.",
+    "rerun": "Re-run with this grant",
+    "rerunHint": "Permission saved. Run it again to do what was refused; it starts once."
   },
   "egress": {
     "label": "Network",

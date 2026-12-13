@@ -256,6 +256,7 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.POST(base+"/:id/egress/consent", h.EgressConsent)
 	e.GET(base+"/:id/act-requests", h.ListActRequests)
 	e.POST(base+"/:id/act-requests/:rid/decide", h.DecideActRequest)
+	e.POST(base+"/:id/act-requests/:rid/repropose", h.ReproposeActRequest)
 	e.GET(base+"/files/search", h.SearchFiles)
 	// The pages of the workspace: the chats feature lets the request in, and
 	// the handlers check the pages feature too.

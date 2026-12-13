@@ -58,6 +58,9 @@ type Request struct {
 	// Origin is the origin of the chat (see session.Origin*); empty for a chat
 	// the person started.
 	Origin string `json:"origin,omitempty"`
+	// OriginID names the trigger or the task of the run that asked (see
+	// session.ChatRecord.OriginID); empty for a chat the person started.
+	OriginID string `json:"origin_id,omitempty"`
 	// Text is the sentence of the card. The host builds it, never the model.
 	Text       string    `json:"text"`
 	State      string    `json:"state"`
@@ -66,6 +69,46 @@ type Request struct {
 	ExpiresAt  time.Time `json:"expires_at"`
 	AnsweredAt time.Time `json:"answered_at,omitempty"`
 	AnsweredBy string    `json:"answered_by,omitempty"`
+	// ReproposedAt is when the host offered the call of a run that ended again
+	// (see Service.ActRepropose). It is set once, in the same atomic step that
+	// checks it, so a request is proposed again at most once.
+	ReproposedAt time.Time `json:"reproposed_at,omitempty"`
+}
+
+// Unattended says whether the request comes from a run nobody watched.
+func (r Request) Unattended() bool { return r.Origin != "" }
+
+// ProposalKey is the idempotency key of the run that proposes r again: the same
+// for every attempt, so a second attempt claims nothing. It names the request
+// and the hash of the call, never its content.
+func (r Request) ProposalKey() string { return "act-" + r.ID + "-" + r.ArgsHash }
+
+// SameGrant says whether r asks the same tool for the same grants as another
+// request, whatever the arguments: the unit that a run keeps only once.
+func (r Request) SameGrant(tool string, missing []string) bool {
+	if r.Tool != tool || len(r.Missing) != len(missing) {
+		return false
+	}
+	a, b := slices.Clone(r.Missing), slices.Clone(missing)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(a, b)
+}
+
+// Waiting says whether the host may still do something for r at now: a pending
+// request of a run nobody watched that did not run out, or a permanent one
+// that has not been proposed again.
+func (r Request) Waiting(now time.Time) bool {
+	if !r.Unattended() {
+		return false
+	}
+	switch r.State {
+	case StatePending:
+		return r.ExpiresAt.After(now)
+	case StatePermanent:
+		return r.ReproposedAt.IsZero()
+	}
+	return false
 }
 
 // Grant is the one-use permission that a once answer makes. It is bound to the

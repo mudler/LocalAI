@@ -26,7 +26,8 @@ export default function ActRequestCard({ request, chatId, onChange }) {
     setBusy(decision)
     setError('')
     try {
-      await chatActApi.decide(chatId, request.id, decision)
+      if (decision === 'rerun') await chatActApi.repropose(chatId, request.id)
+      else await chatActApi.decide(chatId, request.id, decision)
       onChange?.()
     } catch (e) {
       setError(e.message || 'error')
@@ -35,6 +36,36 @@ export default function ActRequestCard({ request, chatId, onChange }) {
     } finally {
       sending.current = false
     }
+  }
+
+  // The run that asked started by itself and has ended: nothing waits for a
+  // yes, so once and for this chat do nothing. The person makes the permission
+  // permanent (or denies it), and then runs it again, once.
+  if (request.unattended) {
+    const saved = request.state === 'permanent'
+    return (
+      <Callout
+        tone="warn"
+        icon="shield"
+        className="cmd-consent"
+        role="alertdialog"
+        title={t('actRequest.endedTitle')}
+        testId="chat-act-request"
+        actions={saved ? (
+          <Button size="sm" variant="primary" disabled={!!busy} onClick={() => answer('rerun')} data-testid="chat-act-request-rerun">{t('actRequest.rerun')}</Button>
+        ) : (
+          <>
+            {request.permanent && <Button size="sm" variant="primary" disabled={!!busy} onClick={() => answer('permanent')} data-testid="chat-act-request-permanent">{t('actRequest.permanent')}</Button>}
+            <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => answer('deny')} data-testid="chat-act-request-deny">{t('actRequest.deny')}</Button>
+          </>
+        )}
+      >
+        <p data-testid="chat-act-request-text">{request.text}</p>
+        {request.summary && <p className="cmd-consent__hint"><code>{request.summary}</code></p>}
+        <p className="cmd-consent__hint">{saved ? t('actRequest.rerunHint') : t('actRequest.endedHint')}</p>
+        {error && <p className="cmd-consent__error" role="alert">{error}</p>}
+      </Callout>
+    )
   }
 
   return (

@@ -28,6 +28,10 @@ import (
 // wanted to do. The refusal is a result, not an error: an error would make
 // the model retry.
 
+// actRefusal is the first refusal of an unattended run: the grant it lacked and
+// the request that holds it ("" when none could be kept).
+type actRefusal struct{ Missing, Request string }
+
 // unattended says whether a chat started by itself: no person watches it and
 // nobody can approve a step.
 func unattended(origin string) bool {
@@ -214,10 +218,10 @@ func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, 
 		}
 		if !v.Allowed {
 			if v.Reason == "not_granted" {
-				s.refusedActs.LoadOrStore(rec.ID, v.Missing)
 				// The run ends as before; the request stays with the chat for
-				// the host to propose again.
-				s.recordUnattendedAct(ctx, rec, req, v, args)
+				// the host to propose again, and the run's result names it.
+				id := s.recordUnattendedAct(ctx, rec, req, v, args)
+				s.refusedActs.LoadOrStore(rec.ID, actRefusal{Missing: v.Missing, Request: id})
 			}
 			addontools.OutcomeFrom(ctx).Deny("act_" + v.Reason)
 			return v.Sentence, nil

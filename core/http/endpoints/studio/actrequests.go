@@ -28,8 +28,9 @@ func (h *Handlers) ListActRequests(c echo.Context) error {
 	for _, r := range reqs {
 		out.Requests = append(out.Requests, schema.ChatsActRequest{
 			ID: r.ID, Tool: r.Tool, ArgsHash: r.ArgsHash, Summary: r.Summary, Missing: r.Missing, Text: r.Text, Origin: r.Origin, State: r.State,
-			Permanent: !slices.ContainsFunc(r.Missing, func(n string) bool { return !slices.Contains(builtins.ActGrants(), n) }),
-			AskedAt:   r.AskedAt.Format(time.RFC3339), ExpiresAt: r.ExpiresAt.Format(time.RFC3339),
+			Permanent:  !slices.ContainsFunc(r.Missing, func(n string) bool { return !slices.Contains(builtins.ActGrants(), n) }),
+			Unattended: r.Unattended(), Reproposed: !r.ReproposedAt.IsZero(),
+			AskedAt: r.AskedAt.Format(time.RFC3339), ExpiresAt: r.ExpiresAt.Format(time.RFC3339),
 		})
 	}
 	return c.JSON(http.StatusOK, out)
@@ -54,6 +55,24 @@ func (h *Handlers) DecideActRequest(c echo.Context) error {
 		return fail(c, http.StatusBadRequest, typeInvalid, "the body must be {decision}")
 	}
 	if err := h.svc.ActDecide(c.Request().Context(), userID(c), c.Param("id"), c.Param("rid"), in.Decision); err != nil {
+		return failFor(c, err)
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+// ReproposeActRequest proposes the call of a run that ended again.
+// @Summary Run again with the permission of an action request.
+// @Description For a request of a run nobody watched whose permission you made permanent: starts the run again, once. The host never kept the arguments, so it is the run that starts, under the same policy as any run. Asking again is 204 and starts nothing: the run is claimed under a key that names the request. The ceiling is read again now: a permission this account or server no longer offers, or the agent no longer holds, is 400 act_above_ceiling and the request stays refused. Another user's chat is 404.
+// @Tags chats
+// @Param id path string true "conversation id"
+// @Param rid path string true "request id"
+// @Success 204 "The run was started, or had been started before"
+// @Failure 400 {object} schema.ErrorResponse "Above the ceiling, or read only"
+// @Failure 404 {object} schema.ErrorResponse "No such conversation or request"
+// @Failure 409 {object} schema.ErrorResponse "Not a permanent request of an ended run, the run would still lack the permission (act_not_held), or this kind of run cannot start again"
+// @Router /api/chats/{id}/act-requests/{rid}/repropose [post]
+func (h *Handlers) ReproposeActRequest(c echo.Context) error {
+	if err := h.svc.ActRepropose(c.Request().Context(), userID(c), c.Param("id"), c.Param("rid")); err != nil {
 		return failFor(c, err)
 	}
 	return c.NoContent(http.StatusNoContent)
