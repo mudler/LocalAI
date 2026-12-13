@@ -3627,6 +3627,46 @@ Open, if someone asks again:
 - Types that stay on this kernel on GB10 (Q4_0, Q4_1, Q5_1) and MXFP4 experts
   on Thor were not measured end to end.
 
+### Two scheduler changes to the paged serving policy (not carried)
+
+Measured on NVIDIA Thor with Qwen3-8B Q4_K_M, `-b 2048 -ub 2048`, 32 slots,
+unified KV, paged serving with its defaults, greedy, same binary with the
+change switched on and off, medians. The long prompts are 8192 tokens.
+GB10 was not run.
+
+**A fair-share floor for `prefill_cap`** (`cap = max(prefill_cap, prompt room
+of the step / prompts being read)`, as vLLM raises its long-prompt threshold).
+The floor acts only when two or three prompts are read at once: with four or
+more, the share of a 2048-token step is at most the default cap of 512.
+
+| Cell (4 or 5 runs per arm) | Cap 512 | With the floor |
+|---|---:|---:|
+| 2 long prompts beside 1 decoding stream: mean first token | 11.37 s | 10.61 s |
+| the same: tokens/s | 482 | 495 |
+| the same: longest gap of the decoding stream | 1.29 s | 2.35 s |
+| 2 long prompts, idle server: mean first token | 13.26 s | 13.65 s |
+| 2 long prompts, idle server: tokens/s | 921 | 930 |
+| 3 long prompts: mean first token | 21.26 s | 21.39 s |
+
+Why not carried: one cell is faster, and it pays for it with a stall of the
+running stream that is almost twice as long. Larger prompt steps are not
+cheaper per token on this model, so the total prefill work does not change.
+The 99th percentile of the gaps in that cell falls from 986 ms to 47 ms, but
+only because half as many gaps (8 instead of 16) now fall below the 1% mark.
+
+**Order by uncached tokens only under KV pressure.** Without pressure the
+gate is the same as order by arrival, so that order was measured.
+
+| Cell, no KV pressure (3 runs per arm) | By uncached tokens | By arrival |
+|---|---:|---:|
+| 32 prompts of 256 to 8192 tokens: mean first token | 36.4 s | 45.0 s |
+| the same: median first token | 18.4 s | 29.8 s |
+| 16 such prompts beside 8 decoding streams: mean first token | 11.1 s | 13.1 s |
+| the same: median first token | 5.0 s | 6.2 s |
+
+Why not carried: the order by uncached tokens (shortest first) helps with and
+without KV pressure. Throughput is the same within 1%.
+
 ## Rules for 0002
 
 - Scope: server scheduling policy and small getters. The hooks live in
