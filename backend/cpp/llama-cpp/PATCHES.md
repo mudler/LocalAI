@@ -3586,6 +3586,47 @@ Open, if someone asks again:
 - Where the rule fires, F32 runs in FP32 instead of TF32, so the pull request
   says its output differs slightly from upstream. It is not bit-identical.
 
+### ggml-org/llama.cpp#34218 (CUDA: MoE mat-vec for 2 to 8 tokens)
+
+Open pull request. It tunes the upstream `MUL_MAT_ID` kernel for 2 to 8
+tokens on Hopper (compute capability 9.0) in two ways: 4 rows per block when
+the K loop has 1 or 2 iterations, and 2 warps per token for the fused gate
+and up of Q4_K, Q5_K and Q6_K at up to 3 tokens. It leaves every other GPU as
+before. It applies on top of the series at the pin with line offsets only, and
+it does not touch the kernels of 0016, 0026 or 0092.
+
+Measured on NVIDIA Thor (compute capability 11.0), Qwen4-35B-A3B with Q5_K,
+Q6_K and Q8_0 experts, with the Hopper condition replaced by a switch, same
+binary, 3 alternated rounds, median. `test-backend-ops -o MUL_MAT_ID`
+(1596 of 1596) and `-o MUL_MAT_FUSION` (2072 of 2072) pass with the changes
+off and on.
+
+| Setting | Off | 4 rows | 2 warps | Both |
+|---|---:|---:|---:|---:|
+| `llama-bench -p 512 -ub 2`, tok/s | 111.4 | +0.6% | -1.3% | -0.4% |
+| `-ub 3` | 141.8 | +1.4% | -2.5% | -1.3% |
+| `-ub 4` | 150.2 | +1.4% | -0.1% | +1.2% |
+| `-ub 8` | 204.6 | +1.9% | 0.0% | +1.7% |
+| `llama-batched-bench` decode, 2 sequences | 93.1 | 0.0% | -0.1% | -1.3% |
+| decode, 4 sequences | 130.8 | +1.3% | +0.2% | +1.0% |
+| decode, 8 sequences | 177.7 | +1.4% | +0.2% | +1.4% |
+| `draft-dflash2`, 3 draft tokens, 1 stream | 73.1 | +1.0% | -0.6% | +0.1% |
+| `draft-dflash2`, 7 draft tokens, 1 stream | 63.7 | +1.1% | -0.5% | +1.2% |
+
+The text and the draft counts of the drafting runs were identical in all four
+arms, greedy and at temperature 0.8 with a fixed seed.
+
+Why not carried: no setting reaches 2%. The split over 2 warps is slower on
+Thor. No GB10 run: there, few-row MMQ takes Q4_K, Q5_K, Q6_K and Q8_0 experts
+from 2 tokens, so this model does not reach the changed kernel.
+
+Open, if someone asks again:
+
+- Hopper: the pull request reports +0.7% to +6% on an H200 at `-ub` 2 to 8.
+  LocalAI has not measured it. It needs a discrete-GPU measurement.
+- Types that stay on this kernel on GB10 (Q4_0, Q4_1, Q5_1) and MXFP4 experts
+  on Thor were not measured end to end.
+
 ## Rules for 0002
 
 - Scope: server scheduling policy and small getters. The hooks live in
