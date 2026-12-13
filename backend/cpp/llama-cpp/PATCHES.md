@@ -3688,6 +3688,50 @@ gate is the same as order by arrival, so that order was measured.
 Why not carried: the order by uncached tokens (shortest first) helps with and
 without KV pressure. Throughput is the same within 1%.
 
+### ggml-org/llama.cpp#34122 (CUDA: q8_1 rows of RMS_NORM*w written by the norm)
+
+Open pull request, read at its head `3a845a3d`. The fused norm kernel also
+writes its output as q8_1 rows, and MMVQ reads them instead of quantizing its
+input once per matmul. It applies on top of the series with small fuzz.
+
+Measured on NVIDIA Thor (compute capability 11.0), one build, the pull
+request's environment variable `GGML_CUDA_CONVERT_SCRATCH` 0 and 1.
+
+- `test-backend-ops` for RMS_NORM, RMS_NORM_MUL_ADD, MUL_MAT and MUL_MAT_ID
+  passes. These tests do not go through `graph_optimize`, so they do not cover
+  the new path.
+- `llama-perplexity` output is identical on Qwen4-35B-A3B and Qwen3.8-27B
+  Q4_K_M at ubatch 1, 4 and 8, also with the V projection on the CPU.
+- Server, 192 tokens, 1 and 8 streams, 3 alternated rounds: single-stream text
+  is identical. Text at 8 streams differs between repeats of the same arm too.
+- On dense models the path runs: with `GGML_CUDA_DISABLE_GRAPHS=1`,
+  `quantize_q8_1` calls over one prompt and 16 decode tokens drop from 2707 to
+  897 (Qwen3-0.6B). With graph replay on, Qwen3.8-27B drops from 677 to 257.
+- **On Qwen4-35B-A3B it does not run at all**: 7289 calls with 0 and with 1,
+  also with `LLAMA_LOCALAI_HC_NORM=0`. In `qwen4exp.cpp`, attention and FFN
+  read the output of the hyper-connection mix (`DSV4_HC_PRE`), not of
+  `RMS_NORM * w`, and the one norm that does feed a matmul is reshaped to a
+  wider row, which the pull request's lookup rejects. The Qwen4 rows below
+  therefore show only noise.
+
+| Setting (decode tok/s, 3 rounds) | Change with the rows from the norm |
+|---|---:|
+| Qwen4-35B-A3B, `llama-batched-bench`, 1 and 8 streams | 55.6 to 55.6, 175.5 to 175.8 |
+| Qwen4-35B-A3B, server, plain, MTP and DFlash2, 15 cells | -2.0% to +0.8% |
+| Qwen3.8-27B Q4_K_M, `llama-batched-bench`, 1 and 8 streams | 13.3 to 13.4, 88.9 to 87.9 |
+| Qwen3.8-27B Q4_K_M, server, plain and DFlash2, 12 cells | -0.8% to +0.2% |
+| Qwen3-0.6B Q4_K_M, `llama-batched-bench`, 1 and 8 streams | +0.2%, +1.1% |
+
+Why not carried: no setting gains 2%. Where the path runs, the quantize
+launches go away, but they do not cost measurable decode time on this GPU.
+For Qwen4 there is nothing to gain from it.
+
+Open, if someone asks again:
+
+- Discrete GPUs: the pull request reports +2.5% to +7% decode on an RTX PRO
+  6000 Blackwell. LocalAI has not measured it.
+- GB10 was not run.
+
 ## Rules for 0002
 
 - Scope: server scheduling policy and small getters. The hooks live in
