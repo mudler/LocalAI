@@ -57,6 +57,16 @@ The start time limit is how long a command may wait for its sandbox: while the S
 - A pull of a profile image counts too. It falls back to `base` after 20 minutes.
 - A limit above 10 minutes needs a LocalAI that waits that long for the copy of the files. An older LocalAI ends the copy after 10 minutes.
 
+#### Shared files
+
+Normally each sandbox gets its own copy of the files it sees. With **Shared files** turned on, sandboxes that see the same files of a user start from one copy, and each keeps only what differs. An administrator turns it on or off on the same Settings tab. It is off by default. The change applies to new sandboxes; a sandbox keeps the way it was made.
+
+- **What is shared.** LocalAI decides which calls see the same files: the same user with the same groups and access rules, and the same folders mounted at the same places with the same access. Chats that see other files never share a copy, and users never do. The add-on cannot widen this.
+- **What a sandbox changes** stays its own, and is saved to the files as before. Conflicts are handled as before.
+- **gVisor** puts the changes made since the shared copy, and the changes of the sandbox, in layers above the copy, which is mounted read-only. It needs a guest image of this release or a later one, also as the base of a custom profile image, and a data directory that is not itself on an overlay file system (in a container, mount a volume). **On a Mac**, each sandbox gets an APFS clone of the copy. **KVM and the host backend do not share**: they copy, whatever the setting says.
+- **When sharing fails** (an older LocalAI or guest image, the disk limit, or any error), the sandbox copies all the files and runs as usual. The Settings tab shows how many sandboxes shared and copied since the add-on started, and why the last one copied. The add-on log has a line for each.
+- **Disk.** The shared copies are in `run/base/` in the data directory of the add-on. A copy that no sandbox uses is removed when a newer one replaces it, after a day, and when the add-on starts. A copy that a running or sleeping sandbox uses is never removed. When the copies in use reach 20 GiB, no new one is made. A sandbox whose own changes pass 1000 files, or a quarter of the shared copy and at least 32 MiB, moves to a new copy at its next refresh.
+
 #### What the Sandbox needs to run isolated
 
 The Sandbox reports a backend as `isolated` or as `host` (see
