@@ -20,3 +20,8 @@ var _ = DescribeTable("a health answer says whether a delta layer is stacked",
 	Entry("with one", true, guestagent.CapDelta),
 	Entry("without", false, ""),
 )
+
+// Images whose agent answers "delta" leave a shared tree readable in the guest.
+var _ = It("does not answer for a delta layer as an agent that left the shared tree readable did", func() {
+	Expect(guestagent.CapDelta).ToNot(Equal("delta"))
+})
