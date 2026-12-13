@@ -14,6 +14,7 @@ import (
 	"github.com/mudler/LocalAI/addons/sandbox/internal/remote"
 	coresandbox "github.com/mudler/LocalAI/core/services/studio/sandbox"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -70,6 +71,16 @@ func view(s *remote.Store) workspace.View {
 }
 
 var _ = Describe("Remote workspace store", func() {
+	It("says the call ended when the host refuses the copy for that reason", func() {
+		s, h, dir := newStore()
+		h.err = &contract.HostError{Code: contract.HostNoLiveOperation, Message: "no live request"}
+		_, err := s.Materialize(ctxOf("op1"), view(s), filepath.Join(dir, "lower"))
+		Expect(err).To(MatchError(coresandbox.ErrCallEnded))
+		h.err = &contract.HostError{Code: contract.HostScope, Message: "scope too low"}
+		_, err = s.Materialize(ctxOf("op1"), view(s), filepath.Join(dir, "lower"))
+		Expect(err).NotTo(MatchError(coresandbox.ErrCallEnded))
+	})
+
 	It("asks the host to materialize the mounts inside the data directory", func() {
 		s, h, dir := newStore()
 		h.answers["workspace.materialize"] = map[string]int64{"revision": 7}

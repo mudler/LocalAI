@@ -70,7 +70,9 @@ func (s *countStore) MaterializePaths(ctx context.Context, v workspace.View, dir
 type hookBackend struct {
 	sandbox.Backend
 	create, refresh, resume func(ctx context.Context) error
-	refreshes               atomic.Int32
+	// created runs after the sandbox has read the files, before Create returns.
+	created   func(ctx context.Context) error
+	refreshes atomic.Int32
 }
 
 func (b *hookBackend) Create(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbox, error) {
@@ -82,6 +84,12 @@ func (b *hookBackend) Create(ctx context.Context, spec sandbox.Spec) (sandbox.Sa
 	sb, err := b.Backend.Create(ctx, spec)
 	if err != nil {
 		return nil, err
+	}
+	if b.created != nil {
+		if err := b.created(ctx); err != nil {
+			_ = sb.Destroy(context.Background())
+			return nil, err
+		}
 	}
 	return &hookSandbox{Sandbox: sb, b: b}, nil
 }
@@ -313,7 +321,7 @@ var _ = Describe("a call that finds the files changed elsewhere", func() {
 		Expect(errors.Is(err, context.Canceled)).To(BeFalse())
 		Expect(errors.Is(err, context.DeadlineExceeded)).To(BeFalse())
 		text := err.Error()
-		for _, want := range []string{"not ready in time", "starting the sandbox", "the limit is", "run the command again", "without the sandbox"} {
+		for _, want := range []string{"still being prepared", "starting the sandbox", "the limit is", "run the command again", "without the sandbox"} {
 			Expect(text).To(ContainSubstring(want))
 		}
 		Expect(text).NotTo(ContainSubstring("context"))

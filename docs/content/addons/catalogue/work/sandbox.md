@@ -53,7 +53,7 @@ The `base` profile has Python with pandas, matplotlib, openpyxl, python-docx, py
 |---|---|
 | The chat says it cannot run commands | Open the Sandbox page. It names the backend that runs, or why none works. An administrator sees the reason for each backend. |
 | gVisor fails with `cannot read client sync file` | The host needs an AppArmor profile that allows user namespaces, and a container that may create them. |
-| The sandbox was not ready in time | Run the command again. With many files, an administrator can raise the [start time limit]({{% relref "/addons/catalogue/work/sandbox-settings#start-time-limit" %}}). |
+| The sandbox was not ready in time | Run the command again. A new sandbox goes on being prepared in the background. With many files, an administrator can raise the [start time limit]({{% relref "/addons/catalogue/work/sandbox-settings#start-time-limit" %}}). |
 | `pip install` fails | The network is Off. Ask an administrator to raise the most a chat can choose. |
 
 For the settings and the host backend, see [Sandbox backends and settings]({{% relref "/addons/catalogue/work/sandbox-settings#sandbox-backends-and-settings" %}}).

@@ -147,6 +147,10 @@ type Options struct {
 	// RefreshBackoff is the time between a refresh that ran out of budget and the
 	// next one. Zero: DefaultRefreshWait.
 	RefreshBackoff time.Duration
+	// CreateBudget bounds the making of a sandbox. The call that starts one
+	// waits for it within PrepareBudget; the creation goes on without it.
+	// Zero: DefaultCreateBudget.
+	CreateBudget time.Duration
 }
 
 // Request is one tool call of one user in one conversation.
@@ -180,6 +184,9 @@ type Manager struct {
 
 	mu      sync.Mutex
 	entries map[string]*entry
+	// creating are the creations that run, or whose sandbox no call has
+	// taken yet. It holds those of entries that are gone, too.
+	creating map[*creation]struct{}
 }
 
 type entry struct {
@@ -196,6 +203,9 @@ type entry struct {
 	trk      *tracker
 	gone     bool
 	hasBuilt bool
+	// pending is the sandbox that is being made. While it is set, sb and snap
+	// are nil. Guarded by the entry lock.
+	pending *creation
 	// suspendFails counts the failed suspends since the last call, and
 	// suspendAfter is the earliest time the sweep tries again. Both are
 	// guarded by mu.
@@ -259,7 +269,7 @@ func New(o Options) (*Manager, error) {
 	for _, d := range []struct {
 		v *time.Duration
 		d time.Duration
-	}{{&o.PrepareBudget, DefaultPrepareBudget}, {&o.LockBudget, DefaultLockBudget}, {&o.CheckBudget, DefaultCheckBudget}, {&o.RefreshBudget, DefaultRefreshBudget}, {&o.FullRefreshBudget, DefaultFullRefreshBudget}, {&o.RefreshBackoff, DefaultRefreshWait}, {&o.CheckBackoff, DefaultCheckWait}} {
+	}{{&o.PrepareBudget, DefaultPrepareBudget}, {&o.LockBudget, DefaultLockBudget}, {&o.CheckBudget, DefaultCheckBudget}, {&o.RefreshBudget, DefaultRefreshBudget}, {&o.FullRefreshBudget, DefaultFullRefreshBudget}, {&o.RefreshBackoff, DefaultRefreshWait}, {&o.CheckBackoff, DefaultCheckWait}, {&o.CreateBudget, DefaultCreateBudget}} {
 		if *d.v <= 0 {
 			*d.v = d.d
 		}
@@ -275,7 +285,7 @@ func New(o Options) (*Manager, error) {
 			return nil, err
 		}
 	}
-	return &Manager{o: o, entries: map[string]*entry{}}, nil
+	return &Manager{o: o, entries: map[string]*entry{}, creating: map[*creation]struct{}{}}, nil
 }
 
 // clearDir removes the content of dir and keeps dir. It refuses a path that is
@@ -335,7 +345,7 @@ func (m *Manager) Running() int {
 	n := 0
 	for _, e := range list {
 		if e.mu.TryLock() {
-			if e.sb != nil {
+			if e.sb != nil || e.preparing() {
 				n++
 			}
 			e.mu.Unlock()
@@ -370,7 +380,7 @@ func (m *Manager) find(user, conv string, ro bool) (*entry, error) {
 			if !c.mu.TryLock() {
 				continue
 			}
-			if c.sb != nil || len(c.jobs) > 0 {
+			if c.sb != nil || c.preparing() || len(c.jobs) > 0 {
 				c.mu.Unlock()
 				continue
 			}
@@ -392,14 +402,25 @@ func (m *Manager) find(user, conv string, ro bool) (*entry, error) {
 	if len(own) >= m.o.PerUser {
 		sort.Slice(own, func(i, j int) bool { return own[i].lastUse.Before(own[j].lastUse) })
 		evicted := false
-		for _, c := range own {
-			if len(c.jobs) > 0 {
-				continue // a job runs in it: the sandbox is not ours to take
-			}
-			if c.mu.TryLock() { // an idle one; a busy one is not touched
+		// A sandbox that is being made goes last: its work would be lost.
+		for _, preparingToo := range []bool{false, true} {
+			for _, c := range own {
+				if len(c.jobs) > 0 {
+					continue // a job runs in it: the sandbox is not ours to take
+				}
+				if !c.mu.TryLock() { // a busy one is not touched
+					continue
+				}
+				if !preparingToo && c.preparing() {
+					c.mu.Unlock()
+					continue
+				}
 				victims = append(victims, c)
 				delete(m.entries, ekey(c.user, c.conv, c.ro))
 				evicted = true
+				break
+			}
+			if evicted {
 				break
 			}
 		}
@@ -438,6 +459,10 @@ func (m *Manager) forget(e *entry) {
 func (m *Manager) destroy(ctx context.Context, e *entry) {
 	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
+	if e.pending != nil {
+		m.dropCreation(dctx, e.pending)
+		e.pending = nil
+	}
 	if e.sb != nil {
 		if err := e.sb.Destroy(dctx); err != nil {
 			xlog.Warn("sandbox: destroy failed", "error", err)
@@ -542,6 +567,10 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 			e.trk = nil
 		}
 	}
+	if p := e.pending; p != nil && (!sameActor(p.actor, a) || !slices.Equal(p.mounts, v.Mounts) || (ch != nil && p.choice.ID != ch.ID)) {
+		// What is being made is for another access or profile.
+		m.destroy(ctx, e)
+	}
 	if e.trk == nil {
 		e.trk = &tracker{Store: m.o.Store}
 	}
@@ -576,28 +605,7 @@ func (m *Manager) ready(ctx context.Context, e *entry, pp *prep) error {
 	if ch != nil {
 		spec.Image, spec.CPUs, spec.Memory, spec.Disk = ch.Image, ch.CPUs, ch.Memory, ch.Disk
 	}
-	var sb sandbox.Sandbox
-	pp.enter(stageStarting)
-	err = m.stage(ctx, "create", stageStarting, []any{"user", e.user, "conversation", e.conv}, func() (err error) {
-		sb, err = b.Create(ctx, spec)
-		return err
-	})
-	if err != nil {
-		if ch != nil && ch.FailText != "" {
-			return hidden(ctx, ch, err)
-		}
-		if errors.Is(err, ErrNoSandbox) {
-			return err
-		}
-		return pp.fail(ctx, err)
-	}
-	e.sb, e.hasBuilt, e.mounts, e.actor = sb, true, v.Mounts, a
-	if ch != nil {
-		m.mu.Lock() // the pages read these while a call holds the entry
-		e.profile, e.image = ch.ID, ch.Image
-		m.mu.Unlock()
-	}
-	return nil
+	return m.create(ctx, e, pp, b, spec, ch)
 }
 
 // keepConflicts runs fn, a suspend or a refresh of the entry's sandbox, and
@@ -743,7 +751,7 @@ func (m *Manager) prepared(ctx context.Context, e *entry, r Request) (context.Co
 		if errors.Is(context.Cause(ctx), errPrepareBudget) {
 			err = pp.fail(ctx, err)
 		}
-		if e.sb == nil && e.snap == nil {
+		if e.sb == nil && e.snap == nil && e.pending == nil {
 			m.forget(e)
 		}
 		return ctx, cancel, err
@@ -901,6 +909,20 @@ func (m *Manager) Sweep(ctx context.Context) {
 		m.mu.Lock()
 		idle := now.Sub(e.lastUse)
 		m.mu.Unlock()
+		if p := e.pending; p != nil && now.Sub(e.created) < m.o.MaxAge {
+			switch {
+			case !p.finished():
+				e.mu.Unlock()
+				continue
+			case !p.failed():
+				// No call came back for it: it is a sandbox like any other.
+				m.adopt(e, p)
+			case idle >= m.o.IdleAfter:
+				e.gone = true
+				m.destroy(ctx, e)
+				m.forget(e)
+			}
+		}
 		switch {
 		case now.Sub(e.created) >= m.o.MaxAge:
 			e.gone = true
@@ -965,8 +987,18 @@ func (m *Manager) Close(ctx context.Context) error {
 		list = append(list, e)
 	}
 	m.entries = map[string]*entry{}
+	creating := make([]*creation, 0, len(m.creating))
+	for p := range m.creating {
+		creating = append(creating, p)
+	}
 	m.mu.Unlock()
 	var wg sync.WaitGroup
+	// The creations end first, without the entry locks: a call that holds one
+	// may be waiting for its creation. The wait for them has no deadline here,
+	// as the select below has it.
+	for _, p := range creating {
+		wg.Go(func() { m.dropCreation(context.WithoutCancel(ctx), p) })
+	}
 	for _, e := range list {
 		wg.Go(func() {
 			// The jobs end before the entry lock is taken: a call that holds
@@ -1177,7 +1209,8 @@ func (m *Manager) Info(user, conv string) (profile, image string, ok bool) {
 	return e.profile, e.image, true
 }
 
-// ImagesInUse returns the images that the sandboxes use, running or asleep.
+// ImagesInUse returns the images that the sandboxes use: running, asleep or
+// being made.
 func (m *Manager) ImagesInUse() map[string]bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1185,6 +1218,11 @@ func (m *Manager) ImagesInUse() map[string]bool {
 	for _, e := range m.entries {
 		if e.image != "" {
 			out[e.image] = true
+		}
+	}
+	for p := range m.creating {
+		if p.choice.Image != "" {
+			out[p.choice.Image] = true
 		}
 	}
 	return out

@@ -28,6 +28,7 @@ import (
 	coresandbox "github.com/mudler/LocalAI/core/services/studio/sandbox"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/runner"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // Engine is the host operation channel.
@@ -151,6 +152,12 @@ func (s *Store) Materialize(ctx context.Context, v workspace.View, dir string) (
 		Revision int64 `json:"revision"`
 	}
 	if err := s.do(ctx, op, "workspace.materialize", map[string]any{"mounts": mountsOf(v), "dir": rel}, &got); err != nil {
+		var he *contract.HostError
+		if errors.As(err, &he) && he.Code == contract.HostNoLiveOperation {
+			// A sandbox that was still being made when its call returned
+			// asks too late; the runner makes it again.
+			err = fmt.Errorf("%w: %w", coresandbox.ErrCallEnded, err)
+		}
 		return 0, err
 	}
 	return got.Revision, nil

@@ -15,7 +15,9 @@ import (
 // first, with a budget of its own. Then the prepare budget, the longest, covers
 // the check, and making, waking or refreshing the sandbox: a new sandbox
 // copies the user's files once, which takes minutes for a large home. The
-// worst case is the two together. A sync of the changed paths in a sandbox that
+// worst case is the two together. A new sandbox that is not ready when the
+// budget ends is made on in the background, within DefaultCreateBudget, and a
+// later call of the chat takes it. A sync of the changed paths in a sandbox that
 // runs has a short budget, because the call can go on with the files it has.
 const (
 	DefaultPrepareBudget = 10 * time.Minute
@@ -29,6 +31,11 @@ const (
 	DefaultFullRefreshBudget = 7 * time.Minute
 	DefaultCheckWait         = time.Minute
 	DefaultRefreshWait       = 5 * time.Minute
+	// DefaultCreateBudget bounds the making of a sandbox, which goes on when
+	// the call that started it has returned. It is well above the longest
+	// prepare budget and the longest a host copies files (30 minutes), so it
+	// only ends a creation that hangs.
+	DefaultCreateBudget = 45 * time.Minute
 )
 
 // OutOfDateNote ends the output of a call that ran on files older than the
@@ -49,6 +56,8 @@ const (
 	stageSyncing  = "syncing your files into the sandbox"
 	stageStarting = "starting the sandbox"
 	stageWaking   = "waking the sandbox"
+	// stagePreparing is the wait for a sandbox that an earlier call started.
+	stagePreparing = "preparing the sandbox"
 )
 
 // progressText is what a person sees for a stage while it runs.
@@ -58,6 +67,8 @@ var progressText = map[string]string{
 	stageSyncing:  "Syncing your files into the sandbox",
 	stageStarting: "Starting the sandbox: copying your files and booting it",
 	stageWaking:   "Waking the sandbox",
+
+	stagePreparing: "Still preparing the sandbox: copying your files and booting it",
 }
 
 // runningText is the last thing a person sees before the output.
@@ -74,10 +85,18 @@ type PrepareError struct {
 	Elapsed, Limit time.Duration
 	// Cause is what failed; nil when the budget ended the stage.
 	Cause error
+	// Preparing says that the budget ended the wait but not the work: the
+	// sandbox is still being made, and a later call takes it. Elapsed then
+	// counts from the start of the creation.
+	Preparing bool
 }
 
 func (e *PrepareError) Error() string {
 	const advice = "Files already saved are safe. You can run the command again, or carry on without the sandbox."
+	if e.Preparing {
+		return fmt.Sprintf("The sandbox was not ready in time: it was still %s after %s (the limit is %s). It is still being prepared in the background: run the command again in a few minutes to use it. Files already saved are safe. You can also carry on without the sandbox.",
+			e.Stage, roundFor(e.Elapsed), roundFor(e.Limit))
+	}
 	if e.Limit > 0 {
 		return fmt.Sprintf("The sandbox was not ready in time: it was still %s after %s (the limit is %s). %s",
 			e.Stage, roundFor(e.Elapsed), roundFor(e.Limit), advice)
@@ -176,6 +195,9 @@ func (p *prep) fail(ctx context.Context, err error) error {
 	p.mu.Unlock()
 	if words == "" {
 		return err
+	}
+	if pe := (*PrepareError)(nil); errors.As(err, &pe) && pe.Preparing {
+		return err // the budget ended the wait, and this says more
 	}
 	if spent && errors.Is(context.Cause(ctx), errPrepareBudget) {
 		return &PrepareError{Stage: words, Elapsed: time.Since(p.start), Limit: p.budget}
