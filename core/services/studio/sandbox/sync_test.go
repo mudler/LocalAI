@@ -5,6 +5,7 @@ package sandbox_test
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,6 +50,46 @@ var _ = Describe("SyncLower", func() {
 		base, err = st.Materialize(ctx, view, lower)
 		Expect(err).NotTo(HaveOccurred())
 	})
+
+	// The default file system of macOS takes "a.txt" and "A.txt" for one name.
+	// These specs tell the two apart there; elsewhere they always did.
+	DescribeTable("keeps a file or folder whose name changed only in case",
+		func(from, to string, want []string) {
+			put("/w/"+from, "content")
+			base, err := st.Materialize(ctx, view, GinkgoT().TempDir())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(os.RemoveAll(lower)).To(Succeed())
+			_, err = st.Materialize(ctx, view, lower)
+			Expect(err).NotTo(HaveOccurred())
+			work2 := filepath.Join(GinkgoT().TempDir(), "work")
+			Expect(os.CopyFS(work2, os.DirFS(lower))).To(Succeed())
+
+			first, _, _ := strings.Cut(from, "/")
+			newFirst, _, _ := strings.Cut(to, "/")
+			_, err = st.Move(ctx, sbtest.Admin, "/w/"+first, "/w/"+newFirst)
+			Expect(err).NotTo(HaveOccurred())
+			res, err := sandbox.SyncLower(ctx, st, view, base, lower, work)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(sandbox.CopyPaths(lower, work2, res.Applied)).To(Succeed())
+			for _, tree := range []string{lower, work2} {
+				var names []string
+				Expect(fs.WalkDir(os.DirFS(filepath.Join(tree, "home")), ".", func(p string, _ fs.DirEntry, err error) error {
+					if p != "." && !strings.HasPrefix(p, "dir") && p != "keep.txt" && p != "edit.txt" && p != "gone.txt" {
+						names = append(names, p)
+					}
+					return err
+				})).To(Succeed())
+				Expect(names).To(Equal(want))
+				b, err := os.ReadFile(filepath.Join(tree, "home", filepath.FromSlash(to)))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(string(b)).To(Equal("content"))
+			}
+		},
+		Entry("a file, to upper case", "a.txt", "A.txt", []string{"A.txt"}),
+		Entry("a file, to lower case", "B.txt", "b.txt", []string{"b.txt"}),
+		Entry("a folder, to upper case", "f/x.txt", "F/x.txt", []string{"F", "F/x.txt"}),
+		Entry("a folder, to lower case", "G/x.txt", "g/x.txt", []string{"g", "g/x.txt"}),
+	)
 
 	It("applies edits, deletes, moves and new files, and touches nothing else", func() {
 		keepInfo, err := os.Stat(filepath.Join(lower, "home", "keep.txt"))
