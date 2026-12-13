@@ -29,6 +29,14 @@ function startLimitOf(v) {
   return { minutes, min, max, default: v.default }
 }
 
+// What the status says about files shared between sandboxes, or null when the
+// backend in use cannot share or the answer says nothing.
+function sharedBaseOf(v) {
+  if (!v || typeof v !== 'object' || v.supported !== true) return null
+  const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0)
+  return { enabled: v.enabled === true, chosen: v.chosen === true, shared: count(v.shared), copied: count(v.copied), fallback: text(v.fallback) }
+}
+
 // The minutes typed in the start limit field, or null when they are not a
 // whole number in the range.
 export function parseStartLimit(value, range) {
@@ -60,6 +68,7 @@ export function settingsModel(status) {
     needsHostConfirmation: status.hostConfirmed !== true && setting !== 'host',
     note: text(status.note),
     startLimit: startLimitOf(status.startLimit),
+    sharedBase: sharedBaseOf(status.sharedBase),
   }
 }
 
