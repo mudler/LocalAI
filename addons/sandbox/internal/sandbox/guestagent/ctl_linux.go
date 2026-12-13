@@ -16,9 +16,6 @@ import (
 const (
 	EnvCtl   = "SANDBOX_AGENT_CTL"
 	EnvPorts = "SANDBOX_AGENT_PORTS"
-	// EnvDelta is "1" when the host bound a delta layer (see
-	// BootConfig.DeltaBind).
-	EnvDelta = "SANDBOX_AGENT_DELTA"
 )
 
 // CtlDir is the control folder of a sandbox: the agent socket and the port

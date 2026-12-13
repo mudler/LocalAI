@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/guestagent"
 )
 
 // Guest paths of the three folders the host binds into the sandbox, and the
@@ -93,7 +95,7 @@ func bundleConfig(p bundleParams) ([]byte, error) {
 	}
 	if p.Delta != "" {
 		proc := cfg["process"].(m)
-		proc["env"] = append(proc["env"].([]string), "SANDBOX_AGENT_DELTA=1")
+		proc["env"] = append(proc["env"].([]string), guestagent.EnvDelta+"=1")
 		cfg["mounts"] = append(cfg["mounts"].([]m), m{"destination": guestDelta, "type": "bind", "source": p.Delta, "options": []string{"rbind", "ro"}})
 	}
 	return json.MarshalIndent(cfg, "", "  ")

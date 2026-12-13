@@ -58,6 +58,10 @@ const TypeCheckpoint = "checkpoint"
 // alone, which would be stale files.
 const CapDelta = "delta"
 
+// EnvDelta is "1" in the environment of the agent when the host offers a delta
+// layer (see BootConfig.DeltaBind and DeltaTag).
+const EnvDelta = "SANDBOX_AGENT_DELTA"
+
 // ErrFrameTooLarge means a frame body is larger than MaxFrame.
 var ErrFrameTooLarge = errors.New("guestagent: frame too large")
 

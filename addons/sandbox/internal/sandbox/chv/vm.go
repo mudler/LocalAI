@@ -15,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/guestagent"
 )
 
 // vm is one Cloud Hypervisor process and its virtiofsd.
@@ -126,21 +128,34 @@ func (b *Backend) bwrap(bin string, binds ...string) []string {
 	return append(args, binds...)
 }
 
+// A share is a folder of the host that a virtiofsd offers to the guest.
+const (
+	lowerSockDir = "vfs"       // below the session folder, for the lower tree
+	deltaSockDir = "vfs-delta" // for the layer above a shared lower tree
+	sockName     = "virtiofs.sock"
+)
+
+// virtiofsdArgv is the command line that shares the folder shared read-only on
+// a socket in sockDir.
+func (b *Backend) virtiofsdArgv(shared, sockDir string) []string {
+	sockArg := filepath.Join(sockDir, sockName)
+	var argv []string
+	if !b.opts.NoBwrap {
+		argv = b.bwrap(b.bins.Virtiofsd, "--ro-bind", shared, "/share", "--bind", sockDir, "/sock")
+		shared, sockArg = "/share", "/sock/"+sockName
+	}
+	return append(argv, b.bins.Virtiofsd, "--socket-path="+sockArg, "--shared-dir="+shared, "--sandbox", "none", "--readonly", "--xattr")
+}
+
 // startVirtiofsd shares dir/lower read-only on the socket dir/vfs/virtiofs.sock.
 func (b *Backend) startVirtiofsd(dir string) (*exec.Cmd, chan struct{}, error) {
-	sockDir := filepath.Join(dir, "vfs")
+	sockDir := filepath.Join(dir, lowerSockDir)
 	if err := os.MkdirAll(sockDir, 0o700); err != nil {
 		return nil, nil, err
 	}
-	sock := filepath.Join(sockDir, "virtiofs.sock")
+	sock := filepath.Join(sockDir, sockName)
 	_ = os.Remove(sock)
-	lower, sockArg := filepath.Join(dir, "lower"), sock
-	var argv []string
-	if !b.opts.NoBwrap {
-		argv = b.bwrap(b.bins.Virtiofsd, "--ro-bind", lower, "/share", "--bind", sockDir, "/sock")
-		lower, sockArg = "/share", "/sock/virtiofs.sock"
-	}
-	argv = append(argv, b.bins.Virtiofsd, "--socket-path="+sockArg, "--shared-dir="+lower, "--sandbox", "none", "--readonly", "--xattr")
+	argv := b.virtiofsdArgv(filepath.Join(dir, "lower"), sockDir)
 	cmd, done, err := start(argv, filepath.Join(dir, "virtiofsd.log"))
 	if err != nil {
 		return nil, nil, err
@@ -205,18 +220,25 @@ func chArgs(dir string, img guestImage, st state) []string {
 		}
 		cmdline += " sandbox.ports=" + strings.Join(ps, ",")
 	}
-	return []string{
+	// --fs takes one value for each share.
+	fs := []string{"--fs", "tag=lower,socket=" + filepath.Join(dir, lowerSockDir, sockName)}
+	if st.Delta {
+		fs = append(fs, "tag=delta,socket="+filepath.Join(dir, deltaSockDir, sockName))
+		// A parameter the kernel does not know reaches init as environment.
+		cmdline += " " + guestagent.EnvDelta + "=1"
+	}
+	argv := []string{
 		"--api-socket", "path=" + filepath.Join(dir, "chv.sock"),
 		"--kernel", img.Kernel,
 		"--cmdline", cmdline,
 		"--disk", "path=" + img.Root + ",readonly=on,image_type=raw", "path=" + filepath.Join(dir, "upper.ext4") + ",image_type=raw",
-		"--fs", "tag=lower,socket=" + filepath.Join(dir, "vfs", "virtiofs.sock"),
 		"--vsock", "cid=3,socket=" + filepath.Join(dir, "vsock.sock"),
 		"--cpus", "boot=" + strconv.Itoa(st.CPUs),
 		"--memory", "size=" + strconv.FormatInt(st.Memory>>20, 10) + "M,shared=on",
 		"--console", "file=" + filepath.Join(dir, "console.log"),
 		"--serial", "off",
 	}
+	return append(argv, fs...)
 }
 
 // tail returns the last n bytes of a file.
