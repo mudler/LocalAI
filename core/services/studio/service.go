@@ -25,6 +25,7 @@ import (
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/plugins"
+	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/bgjob"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
@@ -591,6 +592,9 @@ type Service struct {
 	// refusedActs holds, for each chat of an unattended run, the first grant a
 	// refused action lacked, until the run ends and its status is set.
 	refusedActs sync.Map
+	// proposeRun starts a run again for an action request (ActRepropose). Nil:
+	// the trigger of the request starts it. Tests replace it.
+	proposeRun func(ctx context.Context, principal string, r acts.Request) error
 	// addonRunLeftOut holds the chats of add-on runs whose left-out tools were
 	// logged, so a run says it once and not at every turn.
 	addonRunLeftOut sync.Map

@@ -3965,9 +3965,14 @@ type ChatsActRequest struct {
 	State  string `json:"state" enums:"pending,once,run,permanent,denied,expired,refused"`
 	// Permanent says whether the permission can be made permanent (plain
 	// act.* classes only).
-	Permanent bool   `json:"permanent"`
-	AskedAt   string `json:"asked_at"`
-	ExpiresAt string `json:"expires_at"`
+	Permanent bool `json:"permanent"`
+	// Unattended says the request comes from a run nobody watched: it can be
+	// made permanent or denied, and then the run proposed again.
+	Unattended bool `json:"unattended"`
+	// Reproposed says the run was proposed again for this request.
+	Reproposed bool   `json:"reproposed"`
+	AskedAt    string `json:"asked_at"`
+	ExpiresAt  string `json:"expires_at"`
 }
 
 // ChatsActRequestList lists the action requests of a chat.

@@ -608,6 +608,8 @@ export const chatHostExecApi = {
 export const chatActApi = {
   list: (chat) => fetchJSON(`/api/chats/${enc2(chat)}/act-requests`),
   decide: (chat, id, decision) => fetchJSON(`/api/chats/${enc2(chat)}/act-requests/${enc2(id)}/decide`, { method: 'POST', body: JSON.stringify({ decision }) }),
+  // Starts the run of a request again, once, after its permission was made permanent.
+  repropose: (chat, id) => fetchJSON(`/api/chats/${enc2(chat)}/act-requests/${enc2(id)}/repropose`, { method: 'POST' }),
 }
 
 // The network of a chat's isolated commands: its preset, rules and cards, for

@@ -3,11 +3,13 @@ package studio_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
@@ -254,6 +256,147 @@ var _ = Describe("the approve cards of an action", func() {
 			Expect(acts0().Pending()).To(HaveLen(1), "a run nobody watched keeps its request")
 			Expect(svc.ActDecide(ctx, alice, id, p[0].ID, studio.ActOnce)).To(MatchError(studio.ErrActNotAttended))
 		})
+	})
+})
+
+var _ = Describe("the action requests of a run that ended", func() {
+	ctx := context.Background()
+	var (
+		svc     *studio.Service
+		st      store.Store
+		ns      notify.Store
+		agents0 agents.Store
+		ag      agents.Agent
+		ran     atomic.Int32
+		starts  []string
+		mu      sync.Mutex
+	)
+	spend := builtins.ActTool{Name: "mcp_search", Class: builtins.ClassSpend}
+	run := func(context.Context, json.RawMessage) (string, error) { ran.Add(1); return "ran", nil }
+	const chat, bob = "run1", "bob"
+	stored := func() acts.ChatState {
+		rec, err := st.GetChat(ctx, alice, chat)
+		Expect(err).NotTo(HaveOccurred())
+		return rec.Acts
+	}
+	refuse := func(args string) string {
+		out, err := svc.GateUnattendedActForTest(ctx, alice, chat, spend, run)(ctx, json.RawMessage(args))
+		Expect(err).NotTo(HaveOccurred())
+		return out
+	}
+	rows := func() []notify.Notification {
+		l, err := ns.List(ctx, alice, false, 0)
+		Expect(err).NotTo(HaveOccurred())
+		return l
+	}
+	BeforeEach(func() {
+		var err error
+		st, err = store.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		agents0, err = agents.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		ns, err = notify.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		svc = newServiceOn(st, studiotest.NewGateHarness(), func(d *studio.Deps) {
+			d.Agents = agents0
+			d.Notify = notify.NewService(notify.Options{Store: ns})
+		})
+		ag, err = svc.SaveAgent(ctx, alice, agents.Agent{Name: "Worker", Model: "m"})
+		Expect(err).NotTo(HaveOccurred())
+		now := time.Now()
+		Expect(st.CreateChat(ctx, session.ChatRecord{ID: chat, Principal: alice, Model: "m", AgentID: ag.ID, Created: now, Updated: now,
+			Origin: session.OriginJob, OriginID: "task1"})).To(Succeed())
+		ran.Store(0)
+		mu.Lock()
+		starts = nil
+		mu.Unlock()
+		svc.SetProposeRunForTest(func(key string) error {
+			mu.Lock()
+			defer mu.Unlock()
+			if !slices.Contains(starts, key) { // the claim of the real path: once for a key
+				starts = append(starts, key)
+			}
+			return nil
+		})
+	})
+
+	It("keeps the refusal as one pending request, tells the inbox once, and batches the next calls", func() {
+		Expect(refuse(`{"q":"1"}`)).To(ContainSubstring("nobody is here to approve it"))
+		Expect(refuse(`{"q":"2"}`)).To(ContainSubstring("nobody is here to approve it"))
+		Expect(ran.Load()).To(BeZero())
+		p := stored().Pending()
+		Expect(p).To(HaveLen(1), "the same tool and grant is one request for the run")
+		Expect(p[0].Summary).NotTo(BeEmpty())
+		Expect(p[0].OriginID).To(Equal("task1"))
+		got := rows()
+		Expect(got).To(HaveLen(1), "one inbox row for the run, not one for each call")
+		Expect(got[0].Link).To(Equal(notify.ChatLink(chat)))
+		Expect(got[0].Body).To(ContainSubstring("mcp_search"))
+		Expect(got[0].Body).NotTo(ContainSubstring("q="))
+	})
+
+	It("lists the request after the run ended, and the inbox row goes when it is denied", func() {
+		refuse(`{"q":"1"}`)
+		svc.SettleActCardsForTest(ctx, alice, chat)
+		list, err := svc.ActRequests(ctx, alice, chat)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(list).To(HaveLen(1))
+		Expect(list[0].State).To(Equal(acts.StatePending))
+		Expect(svc.ActDecide(ctx, alice, chat, list[0].ID, studio.ActDeny)).To(Succeed())
+		Expect(rows()).To(BeEmpty())
+	})
+
+	It("proposes the run again once after the permission was made permanent", func() {
+		refuse(`{"q":"1"}`)
+		r := stored().Pending()[0]
+		Expect(svc.ActRepropose(ctx, alice, chat, r.ID)).To(MatchError(studio.ErrActNotProposable), "not before the answer")
+		Expect(svc.ActDecide(ctx, alice, chat, r.ID, studio.ActPermanent)).To(Succeed())
+		Expect(rows()).To(HaveLen(1), "a permanent request not proposed again still waits")
+		Expect(svc.ActRepropose(ctx, alice, chat, r.ID)).To(Succeed())
+		Expect(svc.ActRepropose(ctx, alice, chat, r.ID)).To(Succeed(), "asking again is the same answer")
+		var wg sync.WaitGroup
+		for range 5 {
+			wg.Add(1)
+			go func() { defer GinkgoRecover(); defer wg.Done(); _ = svc.ActRepropose(ctx, alice, chat, r.ID) }()
+		}
+		wg.Wait()
+		mu.Lock()
+		Expect(starts).To(Equal([]string{r.ProposalKey()}), "the call is claimed once for its key")
+		mu.Unlock()
+		got, _ := stored().Request(r.ID)
+		Expect(got.ReproposedAt).NotTo(BeZero())
+		Expect(rows()).To(BeEmpty(), "the inbox row goes with the proposal")
+		Expect(ran.Load()).To(BeZero(), "the host runs nothing itself")
+		Expect(svc.ActRepropose(ctx, bob, chat, r.ID)).To(MatchError(session.ErrNotFound))
+	})
+
+	It("refuses to propose again when the ceiling went down after the answer", func() {
+		refuse(`{"q":"1"}`)
+		r := stored().Pending()[0]
+		Expect(svc.ActDecide(ctx, alice, chat, r.ID, studio.ActPermanent)).To(Succeed())
+		cur, err := agents0.Get(ctx, alice, ag.ID)
+		Expect(err).NotTo(HaveOccurred())
+		cur.Builtins = slices.DeleteFunc(slices.Clone(cur.Builtins), func(n string) bool { return n == "act.spend" })
+		_, err = svc.SaveAgent(ctx, alice, cur)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(svc.ActRepropose(ctx, alice, chat, r.ID)).To(MatchError(studio.ErrActAboveCeiling))
+		Expect(svc.ActRepropose(ctx, alice, chat, r.ID)).To(MatchError(studio.ErrActAboveCeiling), "refused for good")
+		got, _ := stored().Request(r.ID)
+		Expect(got.State).To(Equal(acts.StateRefused))
+		mu.Lock()
+		Expect(starts).To(BeEmpty())
+		mu.Unlock()
+	})
+
+	It("says so when this kind of run cannot start again, and keeps the request", func() {
+		svc.ClearProposeRunForTest() // a job cannot be started again from the request
+		refuse(`{"q":"1"}`)
+		r := stored().Pending()[0]
+		Expect(svc.ActDecide(ctx, alice, chat, r.ID, studio.ActPermanent)).To(Succeed())
+		Expect(svc.ActRepropose(ctx, alice, chat, r.ID)).To(MatchError(studio.ErrActNoRepropose))
+		got, _ := stored().Request(r.ID)
+		Expect(got.ReproposedAt).To(BeZero(), "a failed proposal is not recorded")
+		Expect(got.State).To(Equal(acts.StatePermanent))
 	})
 })
 

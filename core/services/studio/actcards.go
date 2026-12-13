@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -60,6 +61,19 @@ var (
 	// ErrActNeedsAgentOwner means only the owner of the agent can change its
 	// permissions.
 	ErrActNeedsAgentOwner = errors.New("studio: only the owner of the agent can make a permission permanent")
+)
+
+var (
+	// ErrActNotProposable means the request cannot be proposed again: it is not
+	// the permanent answer of a run that ended without anybody watching.
+	ErrActNotProposable = errors.New("studio: only a permission made permanent for a run that ended can be proposed again")
+	// ErrActNotHeld means the next run would still lack the permission (for a
+	// trigger: it does not list it), so proposing the call again would only be
+	// refused again.
+	ErrActNotHeld = errors.New("studio: the next run would still lack this permission; add it to the trigger's permissions first")
+	// ErrActNoRepropose means this kind of run cannot be started again from
+	// here. The permission still applies to its next run.
+	ErrActNoRepropose = errors.New("studio: this kind of run cannot be started again from the request; the permission applies to its next run")
 )
 
 var errActCardsFull = errors.New("studio: the chat has as many action requests waiting as it may")
@@ -308,18 +322,27 @@ func (s *Service) refuseAct(ctx context.Context, owner session.ChatRecord, id st
 }
 
 // recordUnattendedAct keeps a refusal of a run nobody watches as a pending
-// request of the chat, once per tool and arguments, for the host to propose
-// again. It never waits and never publishes a card to answer now.
-func (s *Service) recordUnattendedAct(ctx context.Context, rec session.ChatRecord, req builtins.ActTool, v builtins.ActVerdict, args json.RawMessage) {
+// request of the chat, once per tool and grants (a run that tries the same tool
+// with other arguments adds nothing, so a batch of calls is one card), for the
+// host to propose again. It never waits and never publishes a card to answer
+// now. It returns the ID of the request that holds the refusal, "" when the
+// request could not be kept, and tells the owner's inbox.
+func (s *Service) recordUnattendedAct(ctx context.Context, rec session.ChatRecord, req builtins.ActTool, v builtins.ActVerdict, args json.RawMessage) string {
 	call := req
 	call.ArgsHash = acts.Hash(args)
 	now := s.now().UTC()
+	missing := v.MissingAll
+	if len(missing) == 0 && v.Missing != "" {
+		missing = []string{v.Missing}
+	}
+	var id string
 	err := s.d.Store.UpdateActs(context.WithoutCancel(ctx), rec.Principal, rec.ID, func(st *acts.ChatState) error {
 		live := 0
 		for _, r := range st.Pending() {
 			if r.ExpiresAt.After(now) {
 				live++
-				if r.Tool == call.Name && r.ArgsHash == call.ArgsHash {
+				if r.SameGrant(call.Name, missing) {
+					id = r.ID
 					return nil
 				}
 			}
@@ -327,18 +350,156 @@ func (s *Service) recordUnattendedAct(ctx context.Context, rec session.ChatRecor
 		if live >= acts.MaxPending {
 			return errActCardsFull
 		}
-		missing := v.MissingAll
-		if len(missing) == 0 && v.Missing != "" {
-			missing = []string{v.Missing}
-		}
-		st.PutRequest(acts.Request{ID: newID(), ChatID: rec.ID, Owner: rec.Principal, Tool: call.Name, ArgsHash: call.ArgsHash,
-			Summary: acts.Summarize(args), Missing: slices.Clone(missing), Origin: rec.Origin, Text: actCardText(call.Name, missing),
+		id = newID()
+		st.PutRequest(acts.Request{ID: id, ChatID: rec.ID, Owner: rec.Principal, Tool: call.Name, ArgsHash: call.ArgsHash,
+			Summary: acts.Summarize(args), Missing: slices.Clone(missing), Origin: rec.Origin, OriginID: rec.OriginID, Text: actCardText(call.Name, missing),
 			State: acts.StatePending, AskedAt: now, ExpiresAt: now.Add(acts.UnattendedTTL)})
 		return nil
 	})
-	if err != nil && !errors.Is(err, errActCardsFull) {
-		s.log.Warn("Chats: could not keep an action request of an unattended run", "chat", rec.ID, "error", err)
+	if err != nil {
+		if !errors.Is(err, errActCardsFull) {
+			s.log.Warn("Chats: could not keep an action request of an unattended run", "chat", rec.ID, "error", err)
+		}
+		return ""
 	}
+	s.syncActInbox(ctx, rec.Principal, rec.ID)
+	return id
+}
+
+// actInboxKey is the key of the inbox row of a chat's waiting action requests.
+func actInboxKey(conv string) string { return "act-requests:" + conv }
+
+// syncActInbox makes the owner's inbox show the action requests of a run that
+// outlived its chat: one row for each chat, a set of the request IDs. Further
+// requests of the same run join the row, and only a new request brings it back
+// as unread (notify.ModeSet), so a run that asks five times is one item. A
+// request that was answered, proposed again or ran out leaves the row, and an
+// empty row goes away.
+func (s *Service) syncActInbox(ctx context.Context, p, conv string) {
+	n := s.d.Notify
+	if n == nil {
+		return
+	}
+	ctx = context.WithoutCancel(ctx)
+	rec, err := s.getChatEffective(ctx, p, conv)
+	if err != nil {
+		return
+	}
+	now := s.now().UTC()
+	row := notify.Notification{Principal: p, Kind: notify.KindNeedsAttention, Status: notify.StatusOK, Source: notify.SourceTrigger,
+		Key: actInboxKey(conv), Link: notify.ChatLink(conv)}
+	var tools []string
+	for _, r := range rec.Acts.Requests {
+		if r.Waiting(now) {
+			row.Ids = append(row.Ids, r.ID)
+			if !slices.Contains(tools, r.Tool) {
+				tools = append(tools, r.Tool)
+			}
+		}
+	}
+	if len(row.Ids) > 0 {
+		row.Title = "A run waits for your permission"
+		row.Body = "It was refused: " + strings.Join(tools, ", ") + ". Open the run's chat to allow it and run it again."
+	}
+	if _, _, err := n.Upsert(ctx, notify.Clean(row), notify.ModeSet); err != nil {
+		s.log.Warn("studio: could not update the Inbox row of action requests", "chat", conv, "error", err)
+	}
+}
+
+// ActRepropose proposes the call of a run that ended again, after the person
+// made its permission permanent ("Re-run with this grant"). The host never kept
+// the arguments, so what it proposes again is the run: the trigger starts a new
+// run, under the same policy as any run.
+//
+//   - It happens at most once for a request. The run is claimed under a key
+//     that names the request and the call (acts.Request.ProposalKey), the same
+//     for every attempt, so a second click, another frontend or a retry claims
+//     nothing and starts nothing; the answer is the same as for the first.
+//   - The ceiling is read again now. A permission that the account or server no
+//     longer offers, or that the agent no longer holds, refuses the request for
+//     good (ErrActAboveCeiling), and a run that is fixed to read only is
+//     ErrActReadOnly. The run itself is decided by the policy at each call, so
+//     a ceiling lowered after this point wins as well.
+//
+// The chat of another user is session.ErrNotFound.
+func (s *Service) ActRepropose(ctx context.Context, user, conv, id string) error {
+	p := principal(user)
+	rec, err := s.getChatEffective(ctx, p, conv)
+	if err != nil {
+		return err
+	}
+	r, ok := rec.Acts.Request(id)
+	if !ok {
+		return ErrActNoRequest
+	}
+	if !r.Unattended() || (r.State != acts.StatePermanent && r.State != acts.StateRefused) {
+		return ErrActNotProposable
+	}
+	if r.State == acts.StateRefused {
+		return ErrActAboveCeiling
+	}
+	if !r.ReproposedAt.IsZero() {
+		return nil // proposed already: the same answer, nothing more runs
+	}
+	if slices.ContainsFunc(r.Missing, func(n string) bool {
+		return !withinCeiling(n, s.actCeiling(ctx, p)) || !withinCeiling(n, actNames(s.chatGrants(ctx, rec)))
+	}) {
+		s.refuseActStored(ctx, p, conv, id)
+		return ErrActAboveCeiling
+	}
+	pol, ok := s.actPolicy(ctx, rec)
+	if !ok || pol.ReadOnly {
+		return ErrActReadOnly
+	}
+	if slices.ContainsFunc(r.Missing, func(n string) bool { return !withinCeiling(n, pol.Held) }) {
+		return ErrActNotHeld
+	}
+	propose := s.proposeRun
+	if propose == nil {
+		propose = s.proposeTriggerRun
+	}
+	// Claim first, then record: a crash in between leaves a claimed run and an
+	// unmarked request, and the next attempt claims nothing.
+	if err := propose(ctx, p, r); err != nil {
+		return err
+	}
+	now := s.now().UTC()
+	err = s.d.Store.UpdateActs(ctx, p, conv, func(st *acts.ChatState) error {
+		if cur, ok := st.Request(id); ok && cur.ReproposedAt.IsZero() {
+			cur.ReproposedAt = now
+			st.PutRequest(cur)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	s.syncActInbox(ctx, p, conv)
+	s.publishActs(p, conv, id)
+	return nil
+}
+
+// proposeTriggerRun starts the run of a trigger again for r, under the key of
+// the request. Other kinds of run cannot be started from here.
+func (s *Service) proposeTriggerRun(ctx context.Context, p string, r acts.Request) error {
+	if r.Origin != session.OriginTrigger || s.triggers == nil || r.OriginID == "" {
+		return ErrActNoRepropose
+	}
+	_, err := s.triggers.ProposeAgain(ctx, p, r.OriginID, r.ProposalKey())
+	return err
+}
+
+// refuseActStored marks a request refused by id, whatever its state was.
+func (s *Service) refuseActStored(ctx context.Context, p, conv, id string) {
+	_ = s.d.Store.UpdateActs(context.WithoutCancel(ctx), p, conv, func(st *acts.ChatState) error {
+		if r, ok := st.Request(id); ok && r.ReproposedAt.IsZero() {
+			r.State, r.AnsweredAt = acts.StateRefused, s.now().UTC()
+			st.PutRequest(r)
+		}
+		return nil
+	})
+	s.syncActInbox(ctx, p, conv)
+	s.publishActs(p, conv, id)
 }
 
 // ActRequests lists the action requests of the user's chat, a pending one that
@@ -355,6 +516,9 @@ func (s *Service) ActRequests(ctx context.Context, user, conv string) ([]acts.Re
 	out := slices.Clone(rec.Acts.Requests)
 	for i, r := range out {
 		if r.State == acts.StatePending && r.Origin == "" && !consentLive(r.Turn, r.AskedAt, wait, info, now) {
+			out[i].State = acts.StateExpired
+		}
+		if r.State == acts.StatePending && r.Unattended() && !r.ExpiresAt.After(now) {
 			out[i].State = acts.StateExpired
 		}
 	}
@@ -473,6 +637,7 @@ func (s *Service) ActDecide(ctx context.Context, user, conv, id, decision string
 	}
 	s.bus.Control(key(p, conv), ControlMsg{Act: &ActDecision{ID: id, Decision: decision}})
 	s.publishActs(p, conv, id)
+	s.syncActInbox(ctx, p, conv)
 	return refusal
 }
 
@@ -545,4 +710,5 @@ func (s *Service) settleActCards(ctx context.Context, p, conv string) {
 	if changed {
 		s.publishActs(p, conv, "")
 	}
+	s.syncActInbox(ctx, p, conv)
 }

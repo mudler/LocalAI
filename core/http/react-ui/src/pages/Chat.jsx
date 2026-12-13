@@ -1654,7 +1654,7 @@ function ChatPage() {
               {chat.hostConsent && !streaming.tools.some(tc => tc.consent?.id === chat.hostConsent.id) && (
                 <CommandsConsentCard consent={chat.hostConsent} />
               )}
-              {actRequests.requests.filter(r => r.state === 'pending').map(r => <ActRequestCard key={r.id} request={r} chatId={activeId} onChange={actRequests.refresh} />)}
+              {actRequests.requests.filter(r => r.state === 'pending' || (r.unattended && r.state === 'permanent' && !r.reproposed)).map(r => <ActRequestCard key={r.id} request={r} chatId={activeId} onChange={actRequests.refresh} />)}
               {waitingCards.map(c => <NetworkConsentCard key={c.id} card={c} chatId={activeId} egress={egress} />)}
 
               {(showFailure || showInterrupted) && (

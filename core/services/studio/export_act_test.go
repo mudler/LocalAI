@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 )
@@ -34,3 +35,12 @@ func (s *Service) GateUnattendedActForTest(ctx context.Context, user, conv strin
 func (s *Service) SettleActCardsForTest(ctx context.Context, user, conv string) {
 	s.settleActCards(ctx, principal(user), conv)
 }
+
+// SetProposeRunForTest replaces what starts a run again for an action request
+// with fn, which gets the idempotency key of the request.
+func (s *Service) SetProposeRunForTest(fn func(key string) error) {
+	s.proposeRun = func(_ context.Context, _ string, r acts.Request) error { return fn(r.ProposalKey()) }
+}
+
+// ClearProposeRunForTest puts back what starts a run again by itself.
+func (s *Service) ClearProposeRunForTest() { s.proposeRun = nil }
