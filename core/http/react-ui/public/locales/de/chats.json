@@ -627,6 +627,18 @@
     "describedBy": "Dieses Modell kann keine Bilder ansehen. Wähle ein anderes Modell, sonst beschreibt {{model}} das Bild.",
     "none": "Dieses Modell kann keine Bilder ansehen, und kein Modell hier kann sie beschreiben. Wähle ein Modell, das Bilder ansehen kann."
   },
+  "actRequest": {
+    "title": "Approve this action?",
+    "once": "Allow once",
+    "run": "For this chat",
+    "permanent": "Always",
+    "deny": "Deny",
+    "permanentHint": "Always saves the permission on this agent, and is recorded like a settings change.",
+    "endedTitle": "A run that ended needs your permission",
+    "endedHint": "This run started by itself and has ended. Allow it for good and run it again, or deny it.",
+    "rerun": "Re-run with this grant",
+    "rerunHint": "Permission saved. Run it again to do what was refused; it starts once."
+  },
   "egress": {
     "label": "Netzwerk",
     "preset": {

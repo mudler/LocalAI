@@ -1015,6 +1015,29 @@ func (h *Triggers) RunTrigger(ctx context.Context, user, id string) (triggers.Ru
 	return run, nil
 }
 
+// ProposeAgain queues a run of a trigger of the user under key, once: it
+// returns false, and starts nothing, when a run with this key was claimed
+// before (the unique index on the trigger and the due key). The run is started
+// by the leader as a run made by hand is, whether the trigger is on or not.
+func (h *Triggers) ProposeAgain(ctx context.Context, user, id, key string) (bool, error) {
+	t, err := h.owned(ctx, user, id)
+	if err != nil {
+		return false, err
+	}
+	if h.closed() {
+		return false, ErrTriggersClosed
+	}
+	run := triggers.Run{ID: newID(), TriggerID: t.ID, DueKey: triggers.ManualPrefix + key, Due: h.o.Clock().UTC(), Status: triggers.StatusQueued}
+	claimed, err := h.o.Store.Claim(ctx, run)
+	if err != nil {
+		return false, err
+	}
+	if claimed {
+		h.Notify()
+	}
+	return claimed, nil
+}
+
 // PreviewTrigger returns the next n times a schedule text runs in a time zone.
 func (h *Triggers) PreviewTrigger(text, tz string, n int) ([]time.Time, error) {
 	sch, err := triggers.ParseSchedule(text)

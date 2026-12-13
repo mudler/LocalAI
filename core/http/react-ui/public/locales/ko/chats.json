@@ -627,6 +627,18 @@
     "describedBy": "이 모델은 이미지를 볼 수 없습니다. 다른 모델을 선택하지 않으면 {{model}}이(가) 이미지를 설명합니다.",
     "none": "이 모델은 이미지를 볼 수 없고, 여기에는 이미지를 설명할 수 있는 모델이 없습니다. 이미지를 볼 수 있는 모델을 선택하세요."
   },
+  "actRequest": {
+    "title": "Approve this action?",
+    "once": "Allow once",
+    "run": "For this chat",
+    "permanent": "Always",
+    "deny": "Deny",
+    "permanentHint": "Always saves the permission on this agent, and is recorded like a settings change.",
+    "endedTitle": "A run that ended needs your permission",
+    "endedHint": "This run started by itself and has ended. Allow it for good and run it again, or deny it.",
+    "rerun": "Re-run with this grant",
+    "rerunHint": "Permission saved. Run it again to do what was refused; it starts once."
+  },
   "egress": {
     "label": "네트워크",
     "preset": {

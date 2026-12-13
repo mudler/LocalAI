@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/bgjob"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
@@ -344,6 +345,47 @@ func Run(newStore New) {
 		wg.Wait()
 		rec, _ = s.GetChat(ctx(), "alice", "c1")
 		Expect(rec.Egress.Rules).To(HaveLen(9), "no change was lost")
+	})
+
+	It("keeps the action requests, survives a chat update, belongs to the owner and uses a one-use grant up once", func() {
+		s := newStore()
+		Expect(s.CreateChat(ctx(), session.ChatRecord{ID: "c1", Principal: "alice", Title: "New chat", Created: t0, Updated: t0})).To(Succeed())
+		Expect(s.UpdateActs(ctx(), "alice", "c1", func(st *acts.ChatState) error {
+			st.PutRequest(acts.Request{ID: "r1", Tool: "send", ArgsHash: "h", Missing: []string{"act.send"}, State: acts.StatePending, AskedAt: t0})
+			st.AddGrant(acts.Grant{RequestID: "r1", Tool: "send", ArgsHash: "h", Missing: []string{"act.send"}, ExpiresAt: t0.Add(time.Hour)}, t0)
+			st.AddRun("act.spend")
+			return nil
+		})).To(Succeed())
+		rec, _ := s.GetChat(ctx(), "alice", "c1")
+		stale := rec
+		stale.Acts = acts.ChatState{}
+		stale.Title, stale.Updated = "Renamed", t0.Add(time.Minute)
+		Expect(s.UpdateChat(ctx(), stale)).To(Succeed())
+		rec, _ = s.GetChat(ctx(), "alice", "c1")
+		r, ok := rec.Acts.Request("r1")
+		Expect(ok).To(BeTrue(), "UpdateChat keeps the requests")
+		Expect(r.Missing).To(Equal([]string{"act.send"}))
+		Expect(rec.Acts.Once).To(HaveLen(1))
+		Expect(rec.Acts.Run).To(Equal([]string{"act.spend"}))
+		Expect(s.UpdateActs(ctx(), "bob", "c1", func(*acts.ChatState) error { return nil })).To(MatchError(session.ErrNotFound))
+
+		var taken atomic.Int32
+		var wg sync.WaitGroup
+		for range 8 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				defer GinkgoRecover()
+				Expect(s.UpdateActs(ctx(), "alice", "c1", func(st *acts.ChatState) error {
+					if _, ok := st.Take("r1", t0); ok {
+						taken.Add(1)
+					}
+					return nil
+				})).To(Succeed())
+			}()
+		}
+		wg.Wait()
+		Expect(taken.Load()).To(Equal(int32(1)), "one grant serves one call")
 	})
 
 	It("keeps the job index, survives a chat update, belongs to the owner and loses no concurrent change", func() {

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -454,6 +455,7 @@ func (s *jsonStore) CreateChat(_ context.Context, rec session.ChatRecord) error 
 	c := chatState{Rec: cloneRec(rec)}
 	c.Rec.HarnessState = nil
 	c.Rec.Egress = rec.Egress.Clone()
+	c.Rec.Acts = rec.Acts.Clone()
 	c.Rec.Goal = rec.Goal.Clone()
 	c.Rec.Dock = rec.Dock.Clone()
 	if len(rec.HarnessState) > 0 {
@@ -519,6 +521,7 @@ func cloneRec(r session.ChatRecord) session.ChatRecord {
 
 	r.HarnessState = append([]byte(nil), r.HarnessState...)
 	r.Egress = r.Egress.Clone()
+	r.Acts = r.Acts.Clone()
 	r.Goal = r.Goal.Clone()
 	r.Dock = r.Dock.Clone()
 	return r
@@ -684,6 +687,17 @@ func (s *jsonStore) UpdateEgress(_ context.Context, principal, id string, change
 			return err
 		}
 		next.Rec.Egress = st
+		return nil
+	})
+}
+
+func (s *jsonStore) UpdateActs(_ context.Context, principal, id string, change func(*acts.ChatState) error) error {
+	return s.edit(principal, id, func(next *chatState) error {
+		st := next.Rec.Acts.Clone()
+		if err := change(&st); err != nil {
+			return err
+		}
+		next.Rec.Acts = st
 		return nil
 	})
 }

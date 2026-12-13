@@ -979,10 +979,15 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 		h.finishRun(run, t, chatID, triggers.StatusFailed, "took longer than "+limitText(runLimit), end.Tokens, false)
 	default:
 		status, reason := outcome(end.Info.Last, end.ErrText)
-		if missing, ok := h.svc.refusedActs.LoadAndDelete(chatID); ok && status == triggers.StatusDone && reason == "" {
+		if v, ok := h.svc.refusedActs.LoadAndDelete(chatID); ok && status == triggers.StatusDone && reason == "" {
 			// The run ended, but an action it tried was refused: the owner has
-			// to grant it before the run can do its job.
-			status, reason = triggers.StatusBlocked, "needs "+missing.(string)+", which this trigger does not have"
+			// to grant it before the run can do its job. The request waits in
+			// the run's chat, where the owner can allow it and run it again.
+			ref := v.(actRefusal)
+			status, reason = triggers.StatusBlocked, "needs "+ref.Missing+", which this trigger does not have"
+			if ref.Request != "" {
+				reason += "; the request waits in the run's chat"
+			}
 		}
 		recordOnly := false
 		if status == triggers.StatusDone && reason == "" {
