@@ -68,7 +68,13 @@ func (c *Connectors) AddonBindingOf(ctx context.Context, id string) (AddonBindin
 // manager's to delete, unless PostAddonMessage fails. onFail runs when a
 // queued message could not be sent in the end; it may be nil.
 func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func()) (queued bool, results []contract.MessageFileResult, err error) {
-	return c.postOwner(ctx, Post{Binding: bindingID, Text: text, Actions: actions, OnFail: func(err error) {
+	return c.PostCheckedAddonMessage(ctx, bindingID, text, actions, code, files, onFail, "", nil)
+}
+
+// PostCheckedAddonMessage pins a targeted notification to the chat that
+// the host authorized. The outbox calls check on each delayed copy.
+func (c *Connectors) PostCheckedAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func(), chat string, check func(context.Context) bool) (bool, []contract.MessageFileResult, error) {
+	return c.postOwner(ctx, Post{Binding: bindingID, Text: text, Actions: actions, Chat: chat, check: check, OnFail: func(err error) {
 		c.log.Warn("studio: could not send a queued add-on message", "binding", bindingID, "error", err)
 		if onFail != nil {
 			onFail()
@@ -105,7 +111,7 @@ func (c *Connectors) postOwner(ctx context.Context, p Post, files []connectors.O
 		return false, nil, ErrBindingOff
 	}
 	chat := c.notifyTarget(ctx, b).Chat
-	if chat == "" {
+	if chat == "" || (p.check != nil && chat != p.Chat) {
 		return false, nil, ErrBindingOff
 	}
 	p.Chat = chat
@@ -189,6 +195,10 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 	allowed := slices.ContainsFunc(d.Connections(), func(cn delegations.Connection) bool { return cn.Binding == b.ID })
 	if a.Conversation != "" {
 		allowed = d.ConversationsAllowed() && conversationStands(ctx, store, a)
+		if telegramGroup(b, a.Chat) {
+			allowed = allowed && a.Thread == m.Thread && c.groupOwner(ctx, b, a.HostChat, m) &&
+				c.conversationStillOpen(ctx, b, a.HostChat, a.Chat, a.Thread)
+		}
 	}
 	if err != nil || !ok || !allowed || d.UserID != b.Owner || d.AddonID != a.AddonID {
 		return v.T("addon_action.gone")

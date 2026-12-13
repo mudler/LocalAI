@@ -155,10 +155,13 @@ type DelegationView struct {
 // DelegationConnection is one connection of a delegation as an add-on may
 // see it.
 type DelegationConnection struct {
-	Kind     string   `json:"kind"`
-	Name     string   `json:"name"`
-	Buttons  bool     `json:"buttons,omitempty"`
-	Purposes []string `json:"purposes"`
+	// ConnectionID identifies this connection within this delegation at
+	// NotifyConnectionFeatureLevel. It stays the same when the list changes.
+	ConnectionID string   `json:"connectionId,omitempty"`
+	Kind         string   `json:"kind"`
+	Name         string   `json:"name"`
+	Buttons      bool     `json:"buttons,omitempty"`
+	Purposes     []string `json:"purposes"`
 }
 
 // SupportsPurposes reports whether the host routes connector.notify by
@@ -262,11 +265,14 @@ type DelegationBinding struct {
 }
 
 // NotifyRequest is the argument object of ConnectorNotifyOp. Purpose is one
-// of the declared notifyPurposes (AgentSetupFeatureLevel): the host sends the
-// message to every connection the person chose for it, and to their LocalAI
-// inbox when none can take it and they allowed it. Without a purpose the
-// message goes to the first connection, as before purposes existed.
+// of the declared notifyPurposes (AgentSetupFeatureLevel). By default the
+// host sends to every connection the person chose for the purpose, or the
+// first connection if no purpose is given. If none can take it, the host
+// uses the inbox when the person allowed it.
 type NotifyRequest struct {
+	// ConnectionID selects exactly one DelegationConnection. The host
+	// refuses an unavailable target, even when the inbox is enabled.
+	ConnectionID     string          `json:"connectionId,omitempty"`
 	Delegation       string          `json:"delegation,omitempty"`
 	Purpose          string          `json:"purpose,omitempty"`
 	Text             string          `json:"text"`
@@ -275,8 +281,9 @@ type NotifyRequest struct {
 	// Files are sent after the text (FileHandoffFeatureLevel).
 	Files []MessageFile `json:"files,omitempty"`
 	// ResourceID narrows the choice of connections to the ones whose agent
-	// lists this resource (AgentScopeFeatureLevel). It never adds a
-	// connection: when none lists it, the message goes as without it.
+	// lists this resource (AgentScopeFeatureLevel). If none lists it,
+	// automatic routing ignores the resource. With ConnectionID the agent
+	// of that connection must have access to the resource.
 	ResourceID string `json:"resourceId,omitempty"`
 }
 
@@ -295,8 +302,13 @@ type NotifyResult struct {
 	Files []MessageFileResult `json:"files,omitempty"`
 }
 
+var notifyConnectionID = regexp.MustCompile(`^[a-f0-9]{32}$`)
+
 // Validate checks a notify request and fills the default expiry.
 func (r *NotifyRequest) Validate() error {
+	if r.ConnectionID != "" && !notifyConnectionID.MatchString(r.ConnectionID) {
+		return errors.New("connectionId must identify a delegated connection")
+	}
 	if r.Delegation != "" && !ValidDelegationID(r.Delegation) {
 		return errors.New("delegation")
 	}

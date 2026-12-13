@@ -4,6 +4,8 @@ package hostops
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -59,6 +61,8 @@ const NoNotifyChatText = "the chosen connection has no chat for notifications: t
 
 // NotifyPost is one message to send.
 type NotifyPost struct {
+	// Check revalidates a targeted message and its files before delivery.
+	Check   func(context.Context) bool
 	Binding NotifyBinding
 	Text    string
 	// Actions carry the host's IDs (contract.DelegatedActionsPrefix and a
@@ -333,8 +337,10 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 		if err != nil {
 			continue
 		}
-		view.Connections = append(view.Connections, contract.DelegationConnection{Kind: b.Kind, Name: b.Name, Buttons: b.Buttons,
-			Purposes: purposes})
+		view.Connections = append(view.Connections, contract.DelegationConnection{
+			ConnectionID: notifyConnectionID(d, conn.Binding),
+			Kind:         b.Kind, Name: b.Name, Buttons: b.Buttons, Purposes: purposes,
+		})
 	}
 	if h.Agents != nil {
 		for _, a := range d.Agents() {
@@ -475,9 +481,18 @@ func (h *DelegatedHost) allowN(id string, now time.Time, n int) bool {
 }
 
 func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, error) {
-	var req contract.NotifyRequest
-	if err := decodeStrict(c.Arguments, &req); err != nil {
+	// Only omission requests automatic routing. An explicit null or empty
+	// string must never turn a targeted message into a broadcast.
+	var args struct {
+		contract.NotifyRequest
+		ConnectionID json.RawMessage `json:"connectionId"`
+	}
+	if err := decodeStrict(c.Arguments, &args); err != nil {
 		return nil, err
+	}
+	req := args.NotifyRequest
+	if args.ConnectionID != nil && (json.Unmarshal(args.ConnectionID, &req.ConnectionID) != nil || req.ConnectionID == "") {
+		return nil, fmt.Errorf("%w: connectionId", ErrBadRequest)
 	}
 	if err := req.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: %s", ErrBadRequest, err.Error())
@@ -495,11 +510,11 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 	}
 	defer files.close()
 	now := h.now()
-	targets, why := h.notifyTargets(ctx, c.AddonID, d, req.Purpose, req.ResourceID)
+	targets, why := h.notifyTargets(ctx, c.AddonID, d, req.Purpose, req.ResourceID, req.ConnectionID)
 	if len(targets) == 0 {
 		// Nothing can carry the message: the person's inbox takes it when
 		// they allowed it, else the add-on hears why.
-		if h.inboxFallback(ctx, c, d) {
+		if req.ConnectionID == "" && h.inboxFallback(ctx, c, d) {
 			if !h.allow(d.ID, now) {
 				return nil, &refusal{fmt.Sprintf("at most %d messages an hour", NotifyPerHour)}
 			}
@@ -523,6 +538,9 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 	posts := make([]NotifyPost, 0, len(targets))
 	for i, b := range targets {
 		post := NotifyPost{Binding: b, Text: text, Notification: notification, Files: files.forSend(i)}
+		if req.ConnectionID != "" {
+			post.Check = h.targetCheck(d.ID, c.AddonID, b, req.Purpose, req.ResourceID, req.ConnectionID)
+		}
 		if len(req.Actions) > 0 {
 			if !b.Buttons {
 				if code == "" {
@@ -570,28 +588,87 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 	}
 	xlog.Info("add-on notification sent", "addon", c.AddonID, "connections", sent, "actions", len(req.Actions), "queued", queuedAny)
 	res := contract.NotifyResult{Delegation: d.ID, Notification: notification, Queued: queuedAny, Buttons: targets[0].Buttons, Files: files.results}
-	if req.Purpose != "" || len(targets) > 1 {
+	if req.ConnectionID != "" || req.Purpose != "" || len(targets) > 1 {
 		res.Connections = sent
 	}
 	return json.Marshal(res)
 }
 
+// A message can wait in the outbox past a change to the delegation or the
+// connection. Recheck the original target without retaining the request.
+func (h *DelegatedHost) targetCheck(id, addonID string, was NotifyBinding, purpose, resource, selector string) func(context.Context) bool {
+	return func(ctx context.Context) bool {
+		d, ok, err := h.Store.ByID(ctx, id)
+		if err != nil || !ok || d.UserID != was.Owner || d.AddonID != addonID {
+			return false
+		}
+		if h.MayUse != nil && h.MayUse(ctx, d.UserID, addonID) != nil {
+			return false
+		}
+		if purpose != "" && !slices.Contains(h.declared(ctx, addonID).Purposes, purpose) {
+			return false
+		}
+		targets, _ := h.notifyTargets(ctx, addonID, d, purpose, resource, selector)
+		return len(targets) == 1 && targets[0].ID == was.ID && targets[0].NotifyChat == was.NotifyChat &&
+			targets[0].AgentID == was.AgentID && targets[0].Kind == was.Kind
+	}
+}
+
+// The delegation ID is random and changes on revocation. Include it so
+// the same binding has unrelated IDs in different delegations. A selector
+// is never authority to send. Check it against the current list each time.
+func notifyConnectionID(d delegations.Delegation, binding string) string {
+	sum := sha256.Sum256([]byte(d.ID + "\x00" + binding))
+	return hex.EncodeToString(sum[:16])
+}
+
 // notifyTargets are the connections that can take a message of the purpose
-// now. Without a purpose it is the first connection, as before purposes
-// existed. why says why there is none.
+// now. An explicit connection must carry the purpose and allow the resource.
+// Only automatic routing uses the following defaults.
 //
+// Without a purpose, the first connection takes the message.
 // A resource narrows the choice: when the host can say what each agent may
 // use, and at least one connection that is ready has an agent that lists the
 // resource, only those take the message. It never adds a connection and never
 // leaves the message without one: when no ready connection qualifies, the
 // choice is the one made without a resource. An agent with no limit does not
 // count as listing it, because it did not choose the resource.
-func (h *DelegatedHost) notifyTargets(ctx context.Context, addonID string, d delegations.Delegation, purpose, resource string) ([]NotifyBinding, error) {
+func (h *DelegatedHost) notifyTargets(ctx context.Context, addonID string, d delegations.Delegation, purpose, resource, connectionID string) ([]NotifyBinding, error) {
 	all := d.Connections()
 	if len(all) > 0 {
 		if err := h.owner(ctx, d, featureConnectors); err != nil {
 			return nil, err
 		}
+	}
+	if connectionID != "" {
+		i := slices.IndexFunc(all, func(conn delegations.Connection) bool {
+			return notifyConnectionID(d, conn.Binding) == connectionID && conn.Carries(purpose)
+		})
+		if i < 0 {
+			return nil, &refusal{"the person did not choose this connection for this purpose"}
+		}
+		ready, why := h.readyTargets(ctx, d, all[i:i+1], purpose)
+		if len(ready) == 0 {
+			return nil, why
+		}
+		if agent := ready[0].AgentID; agent != "" && resource != "" {
+			sc, ok := h.Agents.(AgentScoper)
+			if !ok {
+				return nil, &refusal{"cannot check the resources of the chosen connection"}
+			}
+			lim, err := sc.AgentLimit(ctx, d.UserID, agent, addonID)
+			// A deleted agent can also return a nil limit. Only a live
+			// agent may use the unrestricted default.
+			if err == nil && lim == nil {
+				if _, exists, lookupErr := h.Agents.AgentName(ctx, d.UserID, agent); lookupErr != nil || !exists {
+					return nil, &refusal{"the agent of the chosen connection is unavailable"}
+				}
+			}
+			if err != nil || !lim.Allows(resource, false) {
+				return nil, &refusal{"the chosen connection cannot take messages for this resource"}
+			}
+		}
+		return ready, nil
 	}
 	if sc, ok := h.Agents.(AgentScoper); ok && resource != "" {
 		if ready, _ := h.readyTargets(ctx, d, all, purpose); len(ready) > 0 {

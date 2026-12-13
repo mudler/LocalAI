@@ -292,18 +292,18 @@ person uses it, and stores for later.
   package installed later under the same ID starts with none. Deleting an
   account deletes its delegations and the actions of the messages sent to it.
 - An argument that names an owner, a user or an add-on is refused with
-  `bad_request` before the operation runs. There is no argument for the
-  connection, and `model`, when given, must equal the delegated model.
+  `bad_request` before the operation runs. Only the person can choose which connections
+  to delegate. If supplied, `model` must equal the delegated model.
 
 **`connector.notify`** takes `text` (1 to 4000 characters, line breaks and
 tabs allowed, no other control character), `actions` (at most 4, each
 `{id, label}`: `id` of 1 to 32 letters, digits, `.`, `_` or `-`, labels that
 differ as reply words), `expiresInSeconds` (60 to 604800, default 86400) and,
-at feature level 33, `resourceId`. With a `resourceId` the message goes to the
-ready connections whose agent lists that resource of the add-on, when there is
-one, and otherwise as without it: a message is never lost and no connection is
-added. An agent with no limit does not count as listing a resource. It
-answers `{delegation, notification, queued, buttons}`. It also takes
+at feature level 33, `resourceId`. Level 36 also accepts `connectionId` to select
+one connection. Without `connectionId`, the host prefers ready connections
+whose agent lists the requested resource. If no agent lists it, the host
+uses the same rules as a request without `resourceId`. An agent with no
+limit does not count as listing a resource. The operation answers `{delegation, notification, queued, buttons}`. It also takes
 [`files`](#send-files-with-a-message-feature-level-29). `queued` is true when the
 connection was at its limit and the message waits. `buttons` says whether the
 platform shows the actions as buttons; otherwise the host adds one line with
@@ -322,6 +322,23 @@ who wrote to the bot directly
 The host does not store that chat, and the person's page shows it. The same rule
 applies to the reply of `agent.run`. An add-on cannot set the chat: only the
 person can, with their own session.
+
+**One connection (feature level 36).** To send one copy, pass the
+`connectionId` from `delegation.get` in `connector.notify`.
+This opaque ID belongs to one delegation. It stays the
+same when the person renames or reorders connections. The host checks the
+current choices each time. If the connection has assigned purposes, include
+one of them in `purpose`. If you include `resourceId`, the connection's agent
+must have access to that resource.
+
+If the connection cannot take the message, the call fails. The host sends
+nothing to other connections or the inbox. The host checks access and the
+original destination again before sending queued text and each attached file.
+This also applies to queued replies from `conversation.post`.
+An empty or null ID is invalid.
+Omit the field for automatic routing. Older hosts omit the ID from the list.
+In Go, check that `DelegationConnection.ConnectionID` is nonempty before
+copying it to `NotifyRequest.ConnectionID`.
 
 **`connector.actions`** takes `waitSeconds` (0 to 20, the call waits that long
 for a first answer), `limit` (1 to 50, default 20) and `ack` (at most 50
@@ -584,7 +601,7 @@ buttons}` for a chat on a connection. When no message can go there,
 | `not_allowed` | the person did not agree, or has no delegation |
 | `unattended` | the call is not from a chat of a person (a run, a trigger, a job, a page) |
 | `private` | the chat is incognito |
-| `shared` | other people can read it |
+| `shared` | this chat does not meet the privacy or group ownership checks below |
 
 **`conversation.post`** takes `conversation`, `text`, `actions` and
 `expiresInSeconds` with the same bounds as `connector.notify`, and `delegation`
@@ -603,11 +620,14 @@ buttons}` for a chat on a connection. When no message can go there,
   manifest asks for it too), with
   `conversation` set, and `via` `ui` for a click in the web chat. A click
   there is accepted only from the person's own browser session.
-- **Who can read it.** A web chat belongs to one person. A chat on a connection
-  takes messages only when it is a direct chat that is the person's: the
-  notification chat of the connection, or a chat in which every message came
-  from an account the person paired. Group chats and channels take none, and
-  neither does a direct chat with someone else who may use the bot.
+- **Who can read it.** A web chat belongs to one person. A direct chat can
+  receive posts if it is the notification chat or every sender is paired.
+  In a Telegram group, the owner must start a new conversation from a paired
+  account marked **This is me**. Only that account can use the conversation
+  and answer its actions on Telegram. Posts and files are visible to the group.
+  The host checks the original connection, group, topic and account again on
+  each post. If another sender joins that conversation, it stops accepting posts.
+  Other group chats and channels cannot receive posts.
 - **When it is refused:**
   - `scope`: no agreement, no delegation, or the handle is not this
     delegation's.
@@ -885,8 +905,8 @@ no agent has is `conflict`. The argument is not named `role`: the host refuses
 that name in every call.
 
 **Purposes.** The person chooses one or more connections and the purposes
-each carries; one purpose may be on several connections. `connector.notify`
-takes `purpose`:
+each carries. Several connections can carry one purpose. When you omit
+`connectionId`, `connector.notify` uses the following rules.
 
 - With `purpose`, the message goes to every connection that carries it and is
   on, as one message: the first answer on any of them is the answer. The result
@@ -906,7 +926,7 @@ takes `purpose`:
 - A choice made before purposes, or saved by an older page, is one connection
   that carries every purpose.
 
-`delegation.get` gives `connections`: each `{kind, name, buttons, purposes}`,
+`delegation.get` gives `connections`: each `{connectionId, kind, name, buttons, purposes}`,
 the first one first, with only the purposes the add-on still declares (an
 empty list is every purpose). A connection, other than the first, whose
 purposes a new version no longer declares takes no message and is not

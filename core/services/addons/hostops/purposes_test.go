@@ -159,9 +159,144 @@ var _ = Describe("connections by purpose and agents by role", func() {
 		var view contract.DelegationView
 		Expect(json.Unmarshal(out.Result, &view)).To(Succeed())
 		Expect(view.SupportsPurposes()).To(BeTrue())
-		Expect(view.Connections).To(Equal([]contract.DelegationConnection{{Kind: "telegram", Name: "Ann's bot", Buttons: true, Purposes: []string{"questions"}}}))
+		Expect(view.Connections).To(HaveLen(1))
+		Expect(view.Connections[0]).To(Equal(contract.DelegationConnection{
+			ConnectionID: notifyConnectionID(delegations.Delegation{ID: view.Delegation}, "b-ann"),
+			Kind:         "telegram", Name: "Ann's bot", Buttons: true, Purposes: []string{"questions"},
+		}))
 		Expect(view.Agents[0].Roles).To(Equal([]string{"worker"}))
 		Expect(view.Agents[1].Roles).To(BeEmpty())
+	})
+
+	Describe("one explicit connection", func() {
+		var id, selector string
+		var choices []delegations.Connection
+		read := func(op string) []contract.DelegationConnection {
+			GinkgoHelper()
+			f.live("notes", op, "ann")
+			code, out := f.call("notes", op, contract.DelegationGetOp, map[string]any{})
+			Expect(code).To(Equal(http.StatusOK))
+			var view contract.DelegationView
+			Expect(json.Unmarshal(out.Result, &view)).To(Succeed())
+			return view.Connections
+		}
+		BeforeEach(func() {
+			choices = []delegations.Connection{
+				{Binding: "b-ann", Purposes: []string{"questions", "results"}},
+				{Binding: "b-sms", Purposes: []string{"questions"}},
+			}
+			id = choose(choices, nil, delegations.AllowInbox())
+			conns := read("list")
+			Expect(conns).To(HaveLen(2))
+			selector = conns[1].ConnectionID
+			Expect(selector).To(MatchRegexp("^[0-9a-f]{32}$"))
+			Expect(selector).NotTo(Equal(conns[0].ConnectionID))
+		})
+		send := func(target any, purpose string) (int, contract.HostResponse) {
+			return f.call("notes", "bg", contract.ConnectorNotifyOp, map[string]any{
+				"delegation": id, "connectionId": target, "purpose": purpose, "text": "Hi",
+			})
+		}
+		It("selects just the second connection and keeps its ID across reordering", func() {
+			Expect(notifyResult(send(selector, "questions")).Connections).To(Equal(1))
+			Expect(f.posts).To(HaveLen(1))
+			Expect(f.posts[0].Binding.ID).To(Equal("b-sms"))
+			choose([]delegations.Connection{choices[1], choices[0]}, nil)
+			Expect(read("again")[0].ConnectionID).To(Equal(selector))
+		})
+		It("checks the target again after a queue delay", func() {
+			notifyResult(send(selector, "questions"))
+			check := f.posts[0].Check
+			Expect(check).NotTo(BeNil())
+			Expect(check(ctx)).To(BeTrue())
+			b := f.bindings["b-sms"]
+			changed := b
+			changed.NotifyChat = "elsewhere"
+			f.bindings["b-sms"] = changed
+			Expect(check(ctx)).To(BeFalse())
+			f.bindings["b-sms"] = b
+			choose(choices[:1], nil)
+			Expect(check(ctx)).To(BeFalse())
+			Expect(f.store.Delete(ctx, "ann", "notes")).To(Succeed())
+			choose(choices, nil)
+			Expect(check(ctx)).To(BeFalse())
+		})
+		It("refuses a deleted agent instead of treating it as unrestricted", func() {
+			b := f.bindings["b-sms"]
+			b.AgentID = "deleted"
+			f.bindings["b-sms"] = b
+			f.host.Agents = scopingRunner{fr, nil}
+			req := contract.NotifyRequest{Delegation: id, ConnectionID: selector, Purpose: "questions", Text: "Hi", ResourceID: "r1"}
+			code, out := f.call("notes", "bg", contract.ConnectorNotifyOp, req)
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			Expect(f.posts).To(BeEmpty())
+			Expect(rows()).To(BeEmpty())
+			b.AgentID = "ag1"
+			f.bindings["b-sms"] = b
+			notifyResult(f.call("notes", "bg", contract.ConnectorNotifyOp, req))
+			Expect(f.posts).To(HaveLen(1))
+		})
+		It("rejects a selector from a revoked delegation even when the person chooses the same binding", func() {
+			Expect(f.store.Delete(ctx, "ann", "notes")).To(Succeed())
+			id = choose(choices, nil, delegations.AllowInbox())
+			Expect(read("replaced")[1].ConnectionID).NotTo(Equal(selector))
+			code, out := send(selector, "questions")
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			Expect(f.posts).To(BeEmpty())
+			Expect(rows()).To(BeEmpty())
+		})
+		It("never redirects a missing, invalid, stale or unauthorized target to another connection or the inbox", func() {
+			for _, bad := range []any{nil, "", 1, "b-sms"} {
+				code, out := send(bad, "questions")
+				refusedWith(code, out, http.StatusBadRequest, contract.HostBadRequest)
+			}
+			for _, purpose := range []string{"results", ""} {
+				code, out := send(selector, purpose)
+				refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			}
+			b := f.bindings["b-sms"]
+			for _, change := range []func(*NotifyBinding){
+				func(b *NotifyBinding) { b.Enabled = false },
+				func(b *NotifyBinding) { b.NotifyChat = "" },
+				func(b *NotifyBinding) { b.Owner = "bob" },
+			} {
+				copy := b
+				change(&copy)
+				f.bindings["b-sms"] = copy
+				code, _ := send(selector, "questions")
+				Expect(code).NotTo(Equal(http.StatusOK))
+			}
+			f.bindings["b-sms"] = b
+			f.denied["ann"] = true
+			code, out := send(selector, "questions")
+			refusedWith(code, out, http.StatusForbidden, contract.HostScope)
+			f.denied["ann"] = false
+			choose(choices[:1], nil, delegations.AllowInbox())
+			code, out = send(selector, "questions")
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			Expect(f.posts).To(BeEmpty())
+			Expect(rows()).To(BeEmpty())
+		})
+		It("checks the selected agent's resource limit and refuses a failed lookup", func() {
+			b := f.bindings["b-sms"]
+			b.AgentID = "ag"
+			f.bindings["b-sms"] = b
+			req := contract.NotifyRequest{Delegation: id, ConnectionID: selector, Purpose: "questions", Text: "Hi", ResourceID: "r1"}
+			sc := scopingRunner{fr, map[string]map[string]*contract.AgentLimit{"ag": {"notes": limitOf("r2", "read")}}}
+			f.host.Agents = sc
+			code, out := f.call("notes", "bg", contract.ConnectorNotifyOp, req)
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			f.host.Agents = failingScoper{sc}
+			code, out = f.call("notes", "bg", contract.ConnectorNotifyOp, req)
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			Expect(f.posts).To(BeEmpty())
+			Expect(rows()).To(BeEmpty())
+			f.host.Agents = sc
+			req.ResourceID = "r2"
+			notifyResult(f.call("notes", "bg", contract.ConnectorNotifyOp, req))
+			Expect(f.posts).To(HaveLen(1))
+			Expect(f.posts[0].Binding.ID).To(Equal("b-sms"))
+		})
 	})
 
 	Describe("agent.run by role", func() {

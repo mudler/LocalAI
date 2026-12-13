@@ -158,7 +158,7 @@ func (c *Connectors) sendQueuedFile(was connectors.Binding, it outItem) {
 		return
 	}
 	c.auditFile(b, "out", f.Size, "failed", limit, time.Since(start))
-	if _, err := c.Post(ctx, Post{Binding: b.ID, Chat: it.Chat, Thread: it.Thread, Text: notSent(err)}); err != nil {
+	if _, err := c.Post(ctx, Post{Binding: b.ID, Chat: it.Chat, Thread: it.Thread, Text: notSent(err), check: it.check}); err != nil {
 		c.log.Warn("studio: could not say that a file was not sent", "binding", b.ID, "error", err)
 	}
 }

@@ -208,6 +208,7 @@ var _ = Describe("conversation.get and conversation.post", func() {
 			tg := get("ann", "tg").Conversation
 			code, res := post(tg, map[string]any{"actions": []contract.MessageAction{{ID: "ok", Label: "Ok"}}})
 			Expect(code).To(Equal(http.StatusOK), "%+v", res)
+			Expect(fc.posts[0].Handle).To(Equal(tg))
 			a, _, _ := f.store.ActionByToken(ctx, fc.posts[0].Actions[0].ID)
 			Expect(a).To(And(HaveField("Binding", "b-ann"), HaveField("Chat", "100"), HaveField("Thread", "7"), HaveField("Word", "")))
 

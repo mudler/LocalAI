@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/projects"
@@ -25,7 +26,8 @@ import (
 // chat on a connection takes a message only while the connection writes to a
 // direct chat that is the person's: the notification chat of the connection,
 // or a chat in which every message came from an account the person paired.
-// Group chats and channels take none.
+// A Telegram group can also receive follow-ups to the owner's own request
+// in the original group and topic.
 
 var (
 	// ErrAddonBusy means a turn is running or about to go on, so the chat
@@ -59,6 +61,7 @@ type AddonPlace struct {
 
 // AddonPost is one message of an add-on.
 type AddonPost struct {
+	Handle                string
 	Place                 AddonPlace
 	AddonID, Notification string
 	Text                  string
@@ -122,6 +125,27 @@ func (s *Service) AddonConversationPlace(ctx context.Context, owner, chatID stri
 	return out, nil
 }
 
+func telegramGroup(b connectors.Binding, chat string) bool {
+	return b.Kind == "telegram" && b.AddonID == "telegram" && strings.HasPrefix(chat, "-")
+}
+
+func groupOriginKey(chatID string) string { return "group-origin:" + chatID }
+
+func groupOrigin(b connectors.Binding, m contract.ConnectorMessage) string {
+	return hashKey("origin:", b.ID, b.ConversationMode(), m.Chat, m.Thread, m.SenderID)
+}
+
+// groupOwner checks the immutable origin as well as today's pairing and access.
+// A listed room or a pairing with a colleague is insufficient.
+func (c *Connectors) groupOwner(ctx context.Context, b connectors.Binding, id string, m contract.ConnectorMessage) bool {
+	if m.Direct || !telegramGroup(b, m.Chat) || m.SenderID == "" || !b.IsMe(m.SenderID, c.o.Clock()) ||
+		!letsIn(b, m.SenderID, m.SenderUsername, m.Chat, false) {
+		return false
+	}
+	pin, ok, err := c.o.Store.ChatOf(ctx, b.ID, groupOriginKey(id))
+	return err == nil && ok && pin == groupOrigin(b, m)
+}
+
 // addonPlace fills where a connector chat is now.
 func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.ChatRecord, out *AddonPlace) error {
 	b, err := c.o.Store.GetBinding(ctx, rec.OriginID)
@@ -134,24 +158,46 @@ func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.C
 	}
 	chat, thread, ok := c.PlaceOf(ctx, b.ID, rec.ID)
 	_, known := c.InfoOf(ctx, b.ID, rec.ID)
-	if !ok || !known || !c.directAt(ctx, b.ID, rec.ID) {
+	direct := c.directAt(ctx, b.ID, rec.ID)
+	group := telegramGroup(b, chat)
+	if !ok || !known || (!direct && !group) || (direct && group) {
 		out.Reason = contract.ConversationShared
 		return nil
+	}
+	if direct && b.Kind == "telegram" {
+		// A group handle must never turn into permission to send a direct message.
+		if _, pinned, err := c.o.Store.ChatOf(ctx, b.ID, groupOriginKey(rec.ID)); err != nil || pinned {
+			out.Reason = contract.ConversationShared
+			return nil
+		}
 	}
 	entries, err := c.svc.d.Store.Entries(ctx, rec.ID, 0, 0)
 	if err != nil {
 		return err
 	}
-	var sender string
+	var sender, username string
 	paired := true
 	for _, e := range entries {
-		if e.Role == session.RoleUser && e.Sender != nil && e.Sender.ID != "" {
+		if e.Role != session.RoleUser {
+			continue
+		}
+		if !direct && (e.Sender == nil || e.Sender.ID == "" || e.Sender.Standing != session.StandingOwner || (sender != "" && sender != e.Sender.ID)) {
+			out.Reason = contract.ConversationShared
+			return nil
+		}
+		if e.Sender != nil && e.Sender.ID != "" {
+			username = e.Sender.Username
 			sender = e.Sender.ID
 			paired = paired && b.IsPaired(sender, c.o.Clock())
 		}
 	}
-	// The chat of the notices counts as the person's own, also when the host took it.
-	if chat != c.notifyTarget(ctx, b).Chat && (sender == "" || !paired) {
+	if group {
+		m := contract.ConnectorMessage{SenderID: sender, SenderUsername: username, Chat: chat, Thread: thread}
+		if !c.groupOwner(ctx, b, rec.ID, m) {
+			out.Reason = contract.ConversationShared
+			return nil
+		}
+	} else if chat != c.notifyTarget(ctx, b).Chat && (sender == "" || !paired) {
 		out.Reason = contract.ConversationShared
 		return nil
 	}
@@ -169,23 +215,49 @@ func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.C
 // goesOn says whether the next message at the place would still continue the
 // chat: the person did not start a new one, and a time window did not end.
 func (c *Connectors) goesOn(ctx context.Context, b connectors.Binding, chatID, chat, thread, sender string) bool {
-	var key string
-	switch mode := b.ConversationMode(); {
-	case mode == connectors.ConversationThread:
-		// Each thread keeps its chat; a reply goes on in it.
+	if b.ConversationMode() == connectors.ConversationThread && !(telegramGroup(b, chat) && thread != "") {
+		// Each message keeps its chat. A Telegram forum topic has its own mapping.
 		return true
-	case thread != "":
-		key = threadKey(chat, thread)
-	case mode == connectors.ConversationChat:
-		key = hashKey("chat:", chat)
-	default:
-		key = sender
 	}
+	m := contract.ConnectorMessage{SenderID: sender, Chat: chat, Thread: thread}
+	key := c.conversationOf(ctx, b, m)
 	cur, ok, err := c.o.Store.ChatOf(ctx, b.ID, key)
 	if err != nil || !ok || cur != chatID {
 		return false
 	}
-	return !c.windowEnded(ctx, b, contract.ConnectorMessage{SenderID: sender, Thread: thread})
+	return !c.windowEnded(ctx, b, m)
+}
+
+// A handle is removed when consent ends, including when a person later
+// grants the add-on access again.
+func (c *Connectors) conversationAllowed(ctx context.Context, owner, addonID, handle, chatID string) bool {
+	if c.addonAllowed(ctx, owner, addonID) != nil {
+		return false
+	}
+	if deps := c.svc.d; deps.Users != nil {
+		u, err := deps.Users(ctx, owner)
+		if err != nil || u == nil || (deps.Allowed != nil && (!deps.Allowed(u, auth.FeatureChats) || !deps.Allowed(u, auth.FeatureConnectors))) {
+			return false
+		}
+	}
+	st := c.o.AddonActions
+	if st == nil {
+		return false
+	}
+	rec, ok, err := st.ConversationByHandle(ctx, handle)
+	if err != nil || !ok || rec.ChatID != chatID || rec.UserID != owner || rec.AddonID != addonID {
+		return false
+	}
+	d, ok, err := st.ByID(ctx, rec.Delegation)
+	return err == nil && ok && d.UserID == owner && d.AddonID == addonID && d.ConversationsAllowed()
+}
+
+// conversationStillOpen runs again when a queued message or file leaves the outbox
+// and when someone answers an action on the platform.
+func (c *Connectors) conversationStillOpen(ctx context.Context, b connectors.Binding, id, chat, thread string) bool {
+	p, err := c.svc.AddonConversationPlace(ctx, b.Owner, id)
+	return err == nil && p.Reason == "" && p.Closed == "" && p.Binding != nil &&
+		p.Binding.Binding.ID == b.ID && p.ChatID == id && p.Chat == chat && p.Thread == thread
 }
 
 // postAddon sends the copy of a posted message to the connection.
@@ -215,6 +287,12 @@ func (c *Connectors) postAddon(ctx context.Context, in AddonPost) (bool, []contr
 			}
 		}}
 	after, results := c.addFiles(ctx, b, &p, in.Files)
+	p.check = func(ctx context.Context) bool {
+		if in.Handle != "" && !c.conversationAllowed(ctx, b.Owner, in.AddonID, in.Handle, pl.ChatID) {
+			return false
+		}
+		return c.conversationStillOpen(ctx, b, pl.ChatID, pl.Chat, pl.Thread)
+	}
 	queued, err := c.Post(ctx, p, after...)
 	if err != nil {
 		return false, nil, err

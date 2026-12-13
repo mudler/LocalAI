@@ -38,6 +38,8 @@ type ConversationPlace struct {
 // ConversationMessage is one message to post. The ID of each action is the
 // token the host stored for it.
 type ConversationMessage struct {
+	// Handle lets the receiving frontend recheck consent after a queue delay.
+	Handle                string
 	Place                 ConversationPlace
 	AddonID, Notification string
 	Text                  string
@@ -199,7 +201,7 @@ func (h *DelegatedHost) conversationPost(ctx context.Context, c Call) (json.RawM
 	} else if err := files.stage(ctx, h, c, 1); err != nil {
 		return nil, err
 	}
-	msg := ConversationMessage{Place: p, AddonID: c.AddonID, Notification: delegations.NewToken(), Text: files.text(req.Text), Files: files.forSend(0)}
+	msg := ConversationMessage{Handle: rec.Handle, Place: p, AddonID: c.AddonID, Notification: delegations.NewToken(), Text: files.text(req.Text), Files: files.forSend(0)}
 	buttons := p.Connection == nil || p.Connection.Buttons
 	if !buttons && len(req.Actions) > 0 {
 		msg.Code = delegations.NewCode()

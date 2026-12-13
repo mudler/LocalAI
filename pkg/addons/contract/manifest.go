@@ -202,7 +202,11 @@ func (r VersionRange) isHostAPI() bool {
 // Level 35: the key argument of workspace.materialize, which answers with the
 // key of the content of the view. Not a manifest field, see
 // ViewKeyFeatureLevel.
-const HostFeatureLevel uint64 = 35
+// Level 36: connectionId on delegation.get connections and connector.notify.
+const HostFeatureLevel uint64 = 36
+
+// NotifyConnectionFeatureLevel lets an add-on address one delegated connection.
+const NotifyConnectionFeatureLevel uint64 = 36
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22

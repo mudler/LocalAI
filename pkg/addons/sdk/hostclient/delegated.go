@@ -27,7 +27,9 @@ func Delegation(ctx context.Context, h Doer, operationID string) (contract.Deleg
 // the host sends it to every connection the person chose for that purpose, or
 // to their LocalAI inbox when none can take it and they allowed it
 // (NotifyResult.Inbox). Set it only when DelegationView.SupportsPurposes is
-// true, because an older host refuses it.
+// true, because an older host refuses it. To send to one connection, copy
+// its nonempty ConnectionID from the delegation into req.ConnectionID.
+// If it cannot take the message, the call fails without an inbox copy.
 func Notify(ctx context.Context, h Doer, operationID string, req contract.NotifyRequest) (contract.NotifyResult, error) {
 	var r contract.NotifyResult
 	err := h.Do(ctx, operationID, contract.ConnectorNotifyOp, req, &r)

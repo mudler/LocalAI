@@ -195,6 +195,19 @@ that part.
 | `window` | As `sender`, but a message that comes `window_minutes` (1 to 10,080) or more after the same person's previous message starts a new chat. A thread keeps its chat. |
 | `thread` | Each message starts a new chat. A reply to an answer of the bot, or to the message that started a chat, goes on in that chat; on Slack, so does a thread under either one. |
 
+In Telegram, `sender` and `window` keep each person's direct chat separate from
+each group. Each forum topic has its own conversation, including in `thread` mode.
+
+**Add-on replies in Telegram groups.** Pair your account and mark it **This is me**
+in the connection settings. Allow the add-on to post in conversations.
+Start a new conversation in the group or topic and mention the bot in your request.
+All members who can read the group can see the follow-up and its files.
+If another sender uses the same conversation, it stops accepting add-on replies.
+
+Conversations created before the upgrade have no verified group destination.
+Use `/new@your_bot` in the group or topic to start again. In `thread` mode,
+start a separate message or a new forum topic. Existing tasks keep their original settings.
+
 An answer goes to the chat and thread of the message that asked for it, and so do its preview, its
 files and what the host writes there during that turn. A chat can be written from two places, for
 example when a reply in another thread goes on in it. A message from another place does not join the

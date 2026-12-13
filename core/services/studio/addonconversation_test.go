@@ -219,7 +219,118 @@ var _ = Describe("messages of an add-on in a conversation", func() {
 			Expect(x.bot.answers()[1]).To(Equal("From the add-on notes:\nThe build is green."))
 		})
 
-		It("refuses a group chat", func() {
+		ownerGroup := func() rig {
+			x := setup(studio.ConnectorInput{Allow: []string{"-500", "11"}}, false)
+			b, err := x.r.store.GetBinding(ctx, x.b.ID)
+			Expect(err).NotTo(HaveOccurred())
+			b.Paired[0].Me = true
+			Expect(x.r.store.PutBinding(ctx, b)).To(Succeed())
+			return x
+		}
+		groupMessage := func(x rig, update, sender, topic int) {
+			x.bot.mu.Lock()
+			defer x.bot.mu.Unlock()
+			x.bot.updates = append(x.bot.updates, map[string]any{"update_id": update, "message": map[string]any{
+				"chat": map[string]any{"id": -500, "type": "supergroup"}, "from": map[string]any{"id": sender, "first_name": "Ada"}, "text": "@helper_bot hi",
+				"is_topic_message": topic != 0, "message_thread_id": topic,
+				"entities": []any{map[string]any{"type": "mention", "offset": 0, "length": 11}}}})
+		}
+
+		It("keeps an owner's Telegram group separate from their direct chat", func() {
+			x := ownerGroup()
+			groupMessage(x, 1, 11, 0)
+			id := chatOf(x)
+			p := place(x.r.svc, alice, id)
+			Expect(p.Reason).To(BeEmpty())
+			Expect(p.Closed).To(BeEmpty())
+			x.bot.say(2, 11, "Ada", "ada", "private")
+			waitFor("the direct answer", func() bool { return len(x.bot.answers()) == 2 })
+			chats, err := x.r.svc.List(ctx, alice, 10)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(chats).To(HaveLen(2))
+			_, _, err = x.r.svc.PostAddonConversation(ctx, alice, post(p, "update"))
+			Expect(err).NotTo(HaveOccurred())
+			waitFor("the follow-up", func() bool { return len(x.bot.answers()) == 3 })
+			x.bot.mu.Lock()
+			defer x.bot.mu.Unlock()
+			Expect(x.bot.sentTo).To(Equal([]int64{-500, 11, -500}))
+		})
+
+		It("posts to the original Telegram topic and rechecks owner authorization", func() {
+			x := ownerGroup()
+			groupMessage(x, 1, 11, 42)
+			id := chatOf(x)
+			p := place(x.r.svc, alice, id)
+			Expect(p.Reason).To(BeEmpty())
+			Expect(p.Thread).To(Equal("42"))
+			_, _, err := x.r.svc.PostAddonConversation(ctx, alice, post(p, "update"))
+			Expect(err).NotTo(HaveOccurred())
+			waitFor("the follow-up", func() bool { return len(x.bot.answers()) == 2 })
+			x.bot.mu.Lock()
+			thread := x.bot.sentThr[1]
+			x.bot.mu.Unlock()
+			Expect(thread).To(Equal(int64(42)))
+			b, err := x.r.store.GetBinding(ctx, x.b.ID)
+			Expect(err).NotTo(HaveOccurred())
+			b.Paired[0].Me = false
+			Expect(x.r.store.PutBinding(ctx, b)).To(Succeed())
+			_, _, err = x.r.svc.PostAddonConversation(ctx, alice, post(p, "late"))
+			Expect(err).To(MatchError(studio.ErrAddonPlaceChanged))
+			Expect(x.bot.answers()).To(HaveLen(2))
+		})
+
+		It("does not move the group's handle to another topic or trust a missing origin", func() {
+			x := ownerGroup()
+			groupMessage(x, 1, 11, 42)
+			id := chatOf(x)
+			p := place(x.r.svc, alice, id)
+			Expect(p.Reason).To(BeEmpty())
+			Expect(x.r.store.SetChat(ctx, x.b.ID, "place:"+id, "-500\x1f43\x1f0")).To(Succeed())
+			Expect(place(x.r.svc, alice, id).Reason).To(Equal(contract.ConversationShared))
+			Expect(x.r.store.SetChat(ctx, x.b.ID, "place:"+id, "-500\x1f42\x1f0")).To(Succeed())
+			Expect(x.r.store.ClearChat(ctx, x.b.ID, "group-origin:"+id)).To(Succeed())
+			_, _, err := x.r.svc.PostAddonConversation(ctx, alice, post(p, "late"))
+			Expect(err).To(MatchError(studio.ErrAddonPlaceChanged))
+			Expect(x.bot.answers()).To(HaveLen(1))
+		})
+
+		It("stops accepting posts once a second person uses the topic", func() {
+			x := ownerGroup()
+			groupMessage(x, 1, 11, 42)
+			id := chatOf(x)
+			Expect(place(x.r.svc, alice, id).Reason).To(BeEmpty())
+			groupMessage(x, 2, 22, 42)
+			waitFor("the other person's answer", func() bool { return len(x.bot.answers()) == 2 })
+			Expect(place(x.r.svc, alice, id).Reason).To(Equal(contract.ConversationShared))
+		})
+
+		It("only accepts a group action from the originating owner in the original topic", func() {
+			x := ownerGroup()
+			groupMessage(x, 1, 11, 42)
+			id := chatOf(x)
+			now := x.r.sh.clock.Now()
+			d, err := x.store.SetAgents(ctx, alice, "notes", nil, now, delegations.AllowConversations())
+			Expect(err).NotTo(HaveOccurred())
+			c, err := x.store.Conversation(ctx, d, id, now)
+			Expect(err).NotTo(HaveOccurred())
+			tok := delegations.NewToken()
+			Expect(x.store.AddActions(ctx, []delegations.Action{{Token: tok, Notification: "n1", AddonID: "notes", Delegation: d.ID, UserID: alice,
+				HostChat: id, Conversation: c.Handle, Binding: x.b.ID, Chat: "-500", Thread: "42", Action: "yes", Label: "Yes", CreatedAt: now, ExpiresAt: now.Add(time.Hour)}})).To(Succeed())
+			tap := func(update, sender, topic int) {
+				x.bot.mu.Lock()
+				x.bot.updates = append(x.bot.updates, map[string]any{"update_id": update, "callback_query": map[string]any{
+					"id": "cb", "from": map[string]any{"id": sender}, "data": contract.DelegatedActionsPrefix + tok,
+					"message": map[string]any{"message_id": 5, "chat": map[string]any{"id": -500, "type": "supergroup"}, "is_topic_message": true, "message_thread_id": topic}}})
+				x.bot.mu.Unlock()
+				waitFor("the tap response", func() bool { return len(x.bot.answers()) == update })
+			}
+			tap(2, 22, 42)
+			tap(3, 11, 43)
+			tap(4, 11, 42)
+			Expect(x.bot.answers()[1:]).To(Equal([]string{"This action is no longer available.", "This action is no longer available.", "Got it: Yes."}))
+		})
+
+		It("refuses a group chat without a verified owner", func() {
 			x := setup(studio.ConnectorInput{Allow: []string{"-500"}}, false)
 			x.bot.mu.Lock()
 			x.bot.updates = append(x.bot.updates, map[string]any{"update_id": 1, "message": map[string]any{

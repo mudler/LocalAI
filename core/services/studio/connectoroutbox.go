@@ -33,6 +33,8 @@ var (
 // Post is one message the host writes to a chat of a binding.
 type Post struct {
 	Binding, Chat, Thread, Text string
+	// check revalidates access to the original destination before delivery.
+	check func(context.Context) bool
 	// Actions are the buttons of the message. A kind that does not show
 	// buttons gets Hint as one more line instead.
 	Actions []contract.MessageAction
@@ -133,6 +135,9 @@ func (c *Connectors) Post(ctx context.Context, p Post, after ...Post) (queued bo
 	lead := new(bool)
 	items := []outItem{{token: token, lead: lead, Post: p}}
 	for _, a := range after {
+		if p.check != nil {
+			a.check = p.check
+		}
 		items = append(items, outItem{token: token, lead: lead, follows: true, Post: a})
 	}
 	o := &c.outbox
@@ -142,6 +147,9 @@ func (c *Connectors) Post(ctx context.Context, p Post, after ...Post) (queued bo
 	if p.File == nil && len(q.queue) == 0 && len(q.sent) < outboxPerMinute {
 		q.sent = append(q.sent, c.o.Clock())
 		o.mu.Unlock()
+		if p.check != nil && !p.check(ctx) {
+			return refuse(ErrAddonPlaceChanged)
+		}
 		if err := c.sendPost(ctx, b, items[0]); err != nil {
 			return refuse(err)
 		}
@@ -248,7 +256,14 @@ func (c *Connectors) drain(b connectors.Binding) {
 		q.queue = q.queue[1:]
 		q.sent = append(q.sent, c.o.Clock())
 		o.mu.Unlock()
-		if it.File != nil {
+		if it.check != nil && !it.check(context.Background()) {
+			if !it.follows {
+				*it.lead = true
+			}
+			if it.OnFail != nil {
+				it.OnFail(ErrAddonPlaceChanged)
+			}
+		} else if it.File != nil {
 			c.sendQueuedFile(b, it)
 		} else if err := c.sendPost(context.Background(), b, it); err != nil {
 			if !it.follows {

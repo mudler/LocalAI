@@ -772,6 +772,19 @@ func replyKey(chat, msg string) string { return hashKey("reply:", chat, msg) }
 // conversationOf is the key of the chat that a message belongs to, by the
 // conversation mode of the binding.
 func (c *Connectors) conversationOf(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage) string {
+	// A Telegram group must never inherit the sender's private conversation
+	// or another group's handle. Forum topics also isolate replies to messages.
+	if telegramGroup(b, m.Chat) {
+		if m.Thread != "" {
+			if b.ConversationMode() == connectors.ConversationThread {
+				return hashKey("topic:", m.Chat, m.Thread)
+			}
+			return threadKey(m.Chat, m.Thread)
+		}
+		if b.ConversationMode() == connectors.ConversationSender || b.ConversationMode() == connectors.ConversationWindow {
+			return hashKey("group:", m.Chat, m.SenderID)
+		}
+	}
 	switch b.ConversationMode() {
 	case connectors.ConversationChat:
 		if m.Thread != "" {
@@ -981,6 +994,12 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 		}
 		tell("unavailable")
 		return
+	}
+	if created && !m.Direct && telegramGroup(b, m.Chat) && b.IsMe(m.SenderID, c.o.Clock()) {
+		// Pin only at creation. A later turn cannot redirect an existing handle.
+		if err := c.o.Store.SetChat(ctx, b.ID, groupOriginKey(chatID), groupOrigin(b, m)); err != nil {
+			c.log.Warn("studio: could not keep the original group of a conversation", "binding", b.ID, "error", err)
+		}
 	}
 	c.rememberInfo(ctx, b, chatID, m)
 	// One reply goroutine serves a chat; the rate limit stays the sender's.

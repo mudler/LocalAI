@@ -123,11 +123,14 @@ func (c addonConversations) Post(ctx context.Context, owner string, in hostops.C
 	// claim of the chat and refuses when it moved.
 	place := studio.AddonPlace{ChatID: in.Place.ChatID, Chat: in.Place.PlatformChat, Thread: in.Place.Thread}
 	if b := in.Place.Connection; b != nil {
+		if in.Handle == "" {
+			return false, nil, hostops.Refusal("the conversation handle is missing")
+		}
 		ab := studio.AddonBinding{Buttons: b.Buttons}
 		ab.Binding.ID = b.ID
 		place.Binding = &ab
 	}
-	queued, outcomes, err := svc.PostAddonConversation(ctx, owner, studio.AddonPost{Place: place, AddonID: in.AddonID, Notification: in.Notification,
+	queued, outcomes, err := svc.PostAddonConversation(ctx, owner, studio.AddonPost{Handle: in.Handle, Place: place, AddonID: in.AddonID, Notification: in.Notification,
 		Text: in.Text, Actions: in.Actions, Code: in.Code, Files: in.Files, OnFail: func() {
 			if len(in.Actions) == 0 {
 				return
@@ -374,7 +377,7 @@ func (a *Application) RegisterAddonDelegated() error {
 					xlog.Warn("Could not remove the actions of an add-on message that was not sent", "error", err)
 				}
 			}
-			queued, outcomes, err := c.PostAddonMessage(ctx, p.Binding.ID, p.Text, p.Actions, p.Code, p.Files, onFail)
+			queued, outcomes, err := c.PostCheckedAddonMessage(ctx, p.Binding.ID, p.Text, p.Actions, p.Code, p.Files, onFail, p.Binding.NotifyChat, p.Check)
 			switch {
 			case errors.Is(err, studio.ErrBindingOff):
 				return false, nil, hostops.Refusal("the chosen connection is turned off")

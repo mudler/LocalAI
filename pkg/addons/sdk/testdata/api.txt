@@ -312,6 +312,7 @@ contract: field Limits.ArtifactCount int64 "json:\"artifactCount\""
 contract: field Limits.Concurrency int64 "json:\"concurrency\""
 contract: method (Limits) Validate() error
 contract: type NotifyRequest struct
+contract: field NotifyRequest.ConnectionID string "json:\"connectionId,omitempty\""
 contract: field NotifyRequest.Delegation string "json:\"delegation,omitempty\""
 contract: field NotifyRequest.Purpose string "json:\"purpose,omitempty\""
 contract: field NotifyRequest.Text string "json:\"text\""
@@ -422,6 +423,7 @@ contract: method (*DelegationCapability) Clone() *contract.DelegationCapability
 contract: method (*DelegationCapability) PurposeIDs() []string
 contract: method (*DelegationCapability) RoleIDs() []string
 contract: type DelegationConnection struct
+contract: field DelegationConnection.ConnectionID string "json:\"connectionId,omitempty\""
 contract: field DelegationConnection.Kind string "json:\"kind\""
 contract: field DelegationConnection.Name string "json:\"name\""
 contract: field DelegationConnection.Buttons bool "json:\"buttons,omitempty\""

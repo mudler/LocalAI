@@ -17,6 +17,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/mudler/LocalAI/addons/telegram/transport"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
@@ -129,7 +130,7 @@ var _ = Describe("files of add-on messages on a connection", func() {
 		b   connectors.Binding
 		st  *delegations.FileStore
 	}
-	setupWith := func(in studio.ConnectorInput, kind func(*studiobot.Addon), deps func(*studio.Deps)) rig {
+	setupWith := func(in studio.ConnectorInput, kind func(*studiobot.Addon), deps func(*studio.Deps), options ...func(*studio.ConnectorOptions)) rig {
 		sh, bot := newShared(), newScriptedBot()
 		st, err := delegations.NewFileStore("")
 		Expect(err).NotTo(HaveOccurred())
@@ -146,6 +147,9 @@ var _ = Describe("files of add-on messages on a connection", func() {
 		log := &callLog{}
 		r := newConnRigOpts(sh, connStore(), studiobot.NewTransport(addon), connSay("Hello."), nil, func(o *studio.ConnectorOptions) {
 			o.AddonActions, o.OutboxPoll = st, 10*time.Millisecond
+			for _, opt := range options {
+				opt(o)
+			}
 			log.ConnectorTransport = o.Transport
 			o.Transport = log
 		})
@@ -193,6 +197,22 @@ var _ = Describe("files of add-on messages on a connection", func() {
 	named := func(name, reason string) contract.MessageFileResult {
 		return contract.MessageFileResult{Name: name, State: contract.MessageFileNamed, Reason: reason}
 	}
+
+	DescribeTable("drops a targeted notification after the connection is revoked", func(n int) {
+		x := setup()
+		fill(x, n)
+		f := stage(x, "a.txt", []byte("a"))
+		var revoked atomic.Bool
+		check := func(context.Context) bool { return !revoked.Load() }
+		queued, _, err := x.r.conns.PostCheckedAddonMessage(ctx, x.b.ID, "update", nil, "", []connectors.OutboundFile{f}, nil, "11", check)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(queued).To(Equal(n == 20))
+		revoked.Store(true)
+		x.r.sh.clock.Advance(61 * time.Second)
+		waitFor("the copy to go", gone(x, f))
+		Expect(x.log.sends()).To(HaveLen(20))
+		Expect(x.bot.sentFiles()).To(BeEmpty())
+	}, Entry("while the text waits", 20), Entry("while only the file waits", 19))
 
 	It("sends the text, then each file in order with its name, type and bytes", func() {
 		x := setup()
@@ -595,6 +615,50 @@ var _ = Describe("files of add-on messages on a connection", func() {
 			waitFor("the file", func() bool { return len(x.bot.sentFiles()) == 1 })
 			Expect(x.log.sends()[2]).To(Equal("file a.txt text/plain to 11"))
 		})
+
+		DescribeTable("drops a queued conversation post when access ends", func(n int, revoked string) {
+			var denied atomic.Bool
+			x := setupWith(studio.ConnectorInput{}, nil, func(d *studio.Deps) {
+				d.Users = func(_ context.Context, id string) (*auth.User, error) { return &auth.User{ID: id}, nil }
+				d.Allowed = func(_ *auth.User, feature string) bool { return !denied.Load() || feature != revoked }
+			}, func(o *studio.ConnectorOptions) {
+				o.Access = func(_ context.Context, _, addonID string) error {
+					if denied.Load() && addonID == revoked {
+						return connectors.ErrForbidden
+					}
+					return nil
+				}
+			})
+			p, id := chatOf(x)
+			now := x.r.sh.clock.Now()
+			d, err := x.st.SetAgents(ctx, alice, "notes", nil, now, delegations.AllowConversations())
+			Expect(err).NotTo(HaveOccurred())
+			rec, err := x.st.Conversation(ctx, d, id, now)
+			Expect(err).NotTo(HaveOccurred())
+			fill(x, n)
+			f := stage(x, "a.txt", []byte("a"))
+			msg := post(p, f)
+			msg.Handle = rec.Handle
+			queued, _, err := x.r.svc.PostAddonConversation(ctx, alice, msg)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(queued).To(Equal(n == 20))
+			if revoked == "consent" {
+				_, err = x.st.SetAgents(ctx, alice, "notes", nil, now.Add(time.Second))
+				Expect(err).NotTo(HaveOccurred())
+			} else {
+				denied.Store(true)
+			}
+			x.r.sh.clock.Advance(61 * time.Second)
+			waitFor("the copy to go", gone(x, f))
+			Expect(x.log.sends()).To(HaveLen(21))
+			Expect(x.bot.sentFiles()).To(BeEmpty())
+		},
+			Entry("consent revoked while the text waits", 20, "consent"),
+			Entry("consent revoked while only the file waits", 19, "consent"),
+			Entry("the add-on is denied", 19, "notes"),
+			Entry("chats are denied", 19, auth.FeatureChats),
+			Entry("connectors are denied", 19, auth.FeatureConnectors),
+		)
 
 		It("keeps the queued files when the line cannot be written", func() {
 			x := setupWith(studio.ConnectorInput{}, nil, func(d *studio.Deps) { d.Store = failingAppend{d.Store} })
