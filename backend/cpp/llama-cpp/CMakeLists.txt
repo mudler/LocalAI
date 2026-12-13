@@ -294,6 +294,15 @@ if(LLAMA_GRPC_BUILD_TESTS)
         add_test(NAME realtime_chat_check COMMAND realtime_chat_check "${CMAKE_SOURCE_DIR}/models/templates/LFM3.jinja")
     endif()
 
+    # patches/0006 and 0007: the disk prompt cache against the real server_prompt_cache_disk.
+    if(TARGET server-context AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/prompt_cache_policy.h")
+        add_executable(prompt_cache_disk_check prompt_cache_disk_check.cpp)
+        target_include_directories(prompt_cache_disk_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(prompt_cache_disk_check PRIVATE server-context ${_LLAMA_COMMON_TARGET} llama mtmd ${CMAKE_THREAD_LIBS_INIT})
+        target_compile_features(prompt_cache_disk_check PRIVATE cxx_std_17)
+        add_test(NAME prompt_cache_disk_check COMMAND prompt_cache_disk_check "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
+
     # patches/0011: with thinking off, Gemma 4 closes the thought channel after a tool result.
     if(EXISTS "${CMAKE_SOURCE_DIR}/models/templates/google-gemma-4-31B-it.jinja")
         add_executable(gemma4_thinking_check gemma4_thinking_check.cpp)
