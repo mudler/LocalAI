@@ -27,6 +27,7 @@ func (r *recSys) rec(s string) error {
 func (r *recSys) Mount(source, target, fstype string, flags uintptr, data string) error {
 	return r.rec(fmt.Sprintf("mount %s %s %s %#x %s", source, target, fstype, flags, data))
 }
+func (r *recSys) DenyUserNamespaces() error                 { return r.rec("deny user namespaces") }
 func (r *recSys) MkdirAll(p string, perm os.FileMode) error { return r.rec("mkdir " + p) }
 func (r *recSys) Chown(p string, uid, gid int) error {
 	return r.rec(fmt.Sprintf("chown %s %d:%d", p, uid, gid))
@@ -103,17 +104,31 @@ var _ = Describe("Boot", func() {
 		Entry("over virtiofs", BootConfig{DeltaTag: "delta"}, "mount delta /run/delta virtiofs"),
 	)
 
-	It("hides a shared tree and its delta from the guest once they are stacked", func() {
-		r := &recSys{}
-		Expect(Boot(r, BootConfig{Uid: 1000, Gid: 1000, DeltaTag: "delta"})).To(Succeed())
-		got := strings.Join(r.calls, "\n")
-		overlay := strings.Index(got, "mount overlay /workspace")
-		for _, d := range []string{"/run/lower", "/run/delta"} {
-			Expect(strings.Index(got, "mount tmpfs "+d)).To(BeNumerically(">", overlay), d)
+	DescribeTable("hides a shared tree and its delta from the guest once they are stacked",
+		func(cfg BootConfig, hidden []string) {
+			r := &recSys{}
+			cfg.Uid, cfg.Gid = 1000, 1000
+			Expect(Boot(r, cfg)).To(Succeed())
+			got := strings.Join(r.calls, "\n")
+			overlay := strings.Index(got, "mount overlay /workspace")
+			for _, step := range hidden {
+				Expect(strings.Index(got, step)).To(BeNumerically(">", overlay), step)
+			}
+		},
+		Entry("bound by the host", BootConfig{UpperBind: "/mnt/upper", LowerBind: "/mnt/lower", DeltaBind: "/mnt/delta"},
+			[]string{"mount tmpfs /run/lower", "mount tmpfs /run/delta", "mount tmpfs /mnt/lower", "mount tmpfs /mnt/delta", "deny user namespaces"}),
+		Entry("over virtiofs", BootConfig{DeltaTag: "delta"}, []string{"mount tmpfs /run/lower", "mount tmpfs /run/delta"}),
+	)
+
+	It("changes nothing for a tree that is not shared", func() {
+		for _, cfg := range []BootConfig{{}, {UpperBind: "/mnt/upper", LowerBind: "/mnt/lower"}} {
+			r := &recSys{}
+			Expect(Boot(r, cfg)).To(Succeed())
+			got := strings.Join(r.calls, "\n")
+			Expect(got).ToNot(ContainSubstring("mount tmpfs /run/lower"), "a copy holds only the view")
+			Expect(got).ToNot(ContainSubstring("mount tmpfs /mnt/lower"))
+			Expect(got).ToNot(ContainSubstring("deny user namespaces"))
 		}
-		plain := &recSys{}
-		Expect(Boot(plain, BootConfig{Uid: 1000, Gid: 1000})).To(Succeed())
-		Expect(strings.Join(plain.calls, "\n")).ToNot(ContainSubstring("mount tmpfs /run/lower"), "a copy holds only the view")
 	})
 
 	It("supports binds and a plain overlay", func() {

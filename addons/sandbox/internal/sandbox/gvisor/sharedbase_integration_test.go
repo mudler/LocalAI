@@ -102,6 +102,58 @@ var _ = Describe("sandboxes on a shared tree", func() {
 		Expect(sharing.Stats().Copied).To(BeZero(), sharing.Stats().Fallback)
 	})
 
+	// A base holds files as they were when it was built. What has been deleted
+	// or replaced since is hidden by the delta, and must be hidden from the
+	// guest by every path, not only in /workspace.
+	It("keeps what the delta hides away from the processes of the guest", func() {
+		b, sharing := sharingBackend()
+		DeferCleanup(func() { _ = b.Close() })
+		st := sbtest.OpenStore()
+		_, err := st.Mkdir(ctx, sbtest.Admin, "/proj")
+		Expect(err).ToNot(HaveOccurred())
+		put := func(p, body string) {
+			_, err := st.Put(ctx, sbtest.Admin, p, strings.NewReader(body), workspace.PutOptions{Overwrite: true})
+			Expect(err).ToNot(HaveOccurred())
+		}
+		put("/proj/deleted.txt", "gone-4f1c")
+		put("/proj/replaced.txt", "stale-9a2e")
+		v, err := st.View(ctx, sbtest.Admin, []workspace.MountRequest{{Path: "/proj", At: "proj", Mode: workspace.ModeWrite}})
+		Expect(err).ToNot(HaveOccurred())
+		create := func() *sbx {
+			sb, err := b.Create(ctx, sandbox.Spec{Env: sandbox.Env{Store: sbtest.Keyed(st), Actor: sbtest.Admin}, View: v, Memory: 1 << 30, Disk: 1 << 30})
+			Expect(err).ToNot(HaveOccurred())
+			DeferCleanup(func() { _ = sb.Destroy(ctx) })
+			return sb.(*sbx)
+		}
+		one := create()
+		Expect(st.Delete(ctx, sbtest.Admin, "/proj/deleted.txt")).To(Succeed())
+		put("/proj/replaced.txt", "fresh")
+		two := create()
+		Expect(two.st.Shared).ToNot(BeNil())
+		Expect(two.st.Shared.Dir).To(Equal(one.st.Shared.Dir))
+		Expect(filepath.Join(two.st.Shared.Tree, "proj", "deleted.txt")).To(BeARegularFile(), "the base still holds the file")
+
+		Expect(one.Refresh(ctx)).To(Succeed())
+		hidden := func(sb sandbox.Sandbox, when string) {
+			GinkgoHelper()
+			Expect(sh(sb, leakScript)).To(Equal("0\n"), when)
+		}
+		hidden(two, "after create")
+		hidden(one, "after refresh")
+		_, _, err = two.Checkpoint(ctx, "a checkpoint")
+		Expect(err).ToNot(HaveOccurred())
+		hidden(two, "after checkpoint")
+		ref, err := two.Suspend(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		resumed, err := b.Resume(ctx, ref, sandbox.Env{Store: sbtest.Keyed(st), Actor: sbtest.Admin})
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(func() { _ = resumed.Destroy(ctx) })
+		hidden(resumed, "after resume")
+		Expect(resumed.Refresh(ctx)).To(Succeed())
+		hidden(resumed, "after resume and refresh")
+		Expect(sharing.Stats().Copied).To(BeZero(), sharing.Stats().Fallback)
+	})
+
 	// A large delta that takes longer to read than a refresh is given would
 	// fail every refresh until another sandbox made a newer base.
 	It("finishes a refresh that can not read the delta in time", func() {
@@ -133,3 +185,36 @@ var _ = Describe("sandboxes on a shared tree", func() {
 		Expect(sb.Refresh(ctx)).To(Succeed())
 	})
 })
+
+// leakScript prints every file of the guest that holds the content of a
+// deleted or replaced file, by the paths a command has, and then "0" when the
+// command can get no other path: no user namespace, in which it could mount,
+// and no capability to mount or to take a mount away. The patterns are split
+// so that the script does not find itself.
+const leakScript = `
+grep -rsa --exclude=cmdline -e gone-""4f1c -e stale-""9a2e /run /mnt /tmp /workspace /home
+for d in /run/lower /run/delta /mnt/lower /mnt/delta; do umount -l $d 2>/dev/null && echo unmounted $d; done
+for p in /run /mnt /; do
+	mkdir -p /tmp/copy /tmp/empty
+	mount --rbind $p /tmp/copy 2>/dev/null && echo copied $p
+	mount -t overlay overlay -o lowerdir=$p:/tmp/empty /tmp/copy 2>/dev/null && echo stacked $p
+done
+unshare -Ur true 2>/dev/null && echo "made a user namespace"
+unshare -Urm true 2>/dev/null && echo "made a mount namespace"
+python3 - <<'END'
+import ctypes, errno, os, platform, signal, threading
+libc = ctypes.CDLL(None, use_errno=True)
+clone = {"x86_64": 56, "aarch64": 220}[platform.machine()]
+pid = libc.syscall(clone, 0x10000000 | signal.SIGCHLD, 0, 0, 0, 0)  # CLONE_NEWUSER
+if pid == 0:
+    os._exit(0)
+if pid > 0 or ctypes.get_errno() != errno.EPERM:
+    print("clone with a user namespace", pid, ctypes.get_errno())
+if libc.syscall(435, None, 0) != -1 or ctypes.get_errno() != errno.ENOSYS:
+    print("clone3", ctypes.get_errno())
+t = threading.Thread(target=os.getpid)  # the C library still makes threads
+t.start()
+t.join()
+END
+echo 0
+`
