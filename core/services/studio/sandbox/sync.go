@@ -62,18 +62,32 @@ func WithSyncBudget(ctx context.Context, d time.Duration) context.Context {
 
 // SyncLowerBudget is SyncLower under the budget of WithSyncBudget, if ctx has
 // one. When the budget is spent and ctx is not, it returns ErrSyncBudget.
-func SyncLowerBudget(ctx context.Context, st workspace.Store, v workspace.View, base int64, lower, scratch string) (SyncResult, error) {
+func SyncLowerBudget(ctx context.Context, st workspace.Store, v workspace.View, base int64, lower, scratch string) (res SyncResult, err error) {
+	err = UnderSyncBudget(ctx, func(ctx context.Context) error {
+		res, err = SyncLower(ctx, st, v, base, lower, scratch)
+		return err
+	})
+	if err != nil {
+		return SyncResult{}, err
+	}
+	return res, nil
+}
+
+// UnderSyncBudget runs fn under the budget of WithSyncBudget, if ctx has one.
+// A backend that brings a tree up to date in another way than SyncLower uses
+// it. When the budget is spent and ctx is not, the error is ErrSyncBudget.
+func UnderSyncBudget(ctx context.Context, fn func(context.Context) error) error {
 	d, ok := ctx.Value(syncBudgetKey{}).(time.Duration)
 	if !ok || d <= 0 {
-		return SyncLower(ctx, st, v, base, lower, scratch)
+		return fn(ctx)
 	}
 	sctx, cancel := context.WithTimeout(ctx, d)
 	defer cancel()
-	res, err := SyncLower(sctx, st, v, base, lower, scratch)
+	err := fn(sctx)
 	if err != nil && sctx.Err() != nil && ctx.Err() == nil {
-		return SyncResult{}, errors.Join(ErrSyncBudget, err)
+		return errors.Join(ErrSyncBudget, err)
 	}
-	return res, err
+	return err
 }
 
 // SyncLower brings the tree at lower, which Materialize built at revision
