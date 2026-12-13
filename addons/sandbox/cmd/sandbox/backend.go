@@ -333,6 +333,15 @@ func (s settingsAdapter) CurrentImage(profile string) string {
 
 func (s settingsAdapter) Reset() { s.m.Reset(context.Background()) }
 
+// Close ends the image pulls, preparations and sweeps at shutdown, so that
+// none of them writes to the data directory after the add-on has closed.
+func (s settingsAdapter) Close(ctx context.Context) error {
+	if s.d == nil {
+		return nil
+	}
+	return s.d.Close(ctx)
+}
+
 var (
 	_ tools.ProfilePreparer = settingsAdapter{}
 	_ tools.CustomPreparer  = settingsAdapter{}

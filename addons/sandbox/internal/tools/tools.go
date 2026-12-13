@@ -151,12 +151,20 @@ func New(r Runner, s Settings, a Admin, opts ...Option) contract.Runtime {
 // Close stops every sandbox the runner holds. The add-on process calls it
 // before it exits: a gVisor sandbox is detached from the process that started
 // it and would otherwise stay on the host. (A VM of the vz backend stops with
-// the process either way.)
+// the process either way.) Settings that own work in the background, such as
+// image pulls, end it too. Both close at once: a call that the runner waits
+// for may itself be waiting for an image.
 func (r *runtime) Close(ctx context.Context) error {
-	if c, ok := r.run.(interface{ Close(context.Context) error }); ok {
-		return c.Close(ctx)
+	type closer = interface{ Close(context.Context) error }
+	var wg sync.WaitGroup
+	var errs [2]error
+	for i, v := range []any{r.run, r.settings} {
+		if c, ok := v.(closer); ok {
+			wg.Go(func() { errs[i] = c.Close(ctx) })
+		}
 	}
-	return nil
+	wg.Wait()
+	return errors.Join(errs[:]...)
 }
 
 var errNoTool = errors.New("this tool is not served by the sandbox add-on")
