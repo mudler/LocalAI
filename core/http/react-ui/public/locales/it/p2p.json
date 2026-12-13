@@ -1,4 +1,5 @@
 {
+  "lanInstance": "Istanza LAN",
   "title": "Condivisione",
   "supporting": "Dispositivi e client remoti che raggiungono questo server tramite P2P, e gli inviti che permettono loro di entrare.",
   "loadStatusFailed": "Impossibile leggere lo stato di P2P.",

@@ -82,6 +82,8 @@ export const API_CONFIG = {
     clearBackendLogs: (modelId) => `/api/backend-logs/${encodeURIComponent(modelId)}/clear`,
 
     // P2P layer (p2pnet): status, invites, devices, relays, identity
+    p2pLan: '/api/p2p/lan',
+    p2pLanDecision: '/api/p2p/lan/decision',
     p2pStatus: '/api/p2p/status',
     p2pInvites: '/api/p2p/invites',
     p2pInvite: (id) => `/api/p2p/invites/${encodeURIComponent(id)}`,

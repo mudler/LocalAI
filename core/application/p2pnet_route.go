@@ -239,6 +239,15 @@ var (
 
 func (a *Application) routedP2P() p2pRouted { return p2pRouted{p2pService{n: a.p2p()}} }
 
+func (r p2pRouted) LAN(ctx context.Context) (p2papi.LANState, error) {
+	return opLAN.call(ctx, r.n, p2pNone{})
+}
+
+func (r p2pRouted) DecideLAN(ctx context.Context, req p2papi.LANDecision) error {
+	_, err := opDecideLAN.call(ctx, r.n, req)
+	return err
+}
+
 // Status answers also when the owner cannot, and says why.
 func (r p2pRouted) Status(ctx context.Context) (p2papi.Status, error) {
 	st, err := opStatus.call(ctx, r.n, p2pNone{})

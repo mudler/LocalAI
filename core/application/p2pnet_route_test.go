@@ -102,6 +102,22 @@ var _ = Describe("P2P of frontends that share an identity", func() {
 		signInUser(a, "alice", auth.RoleUser, true)
 	})
 
+	It("forwards LAN comparisons and the decision for that session to the owner", func() {
+		server.lan = newLANSessions("owner")
+		server.lan.runtime.Store(server)
+		ch, finish, ok := server.lan.begin(server.host.ID(), hintPeer(), "other", "1", "", make([]byte, 32), make([]byte, 32))
+		Expect(ok).To(BeTrue())
+		defer finish(false)
+		state, err := b.P2P().LAN(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(state.Name).To(Equal("owner"))
+		Expect(state.Peers).To(HaveLen(1))
+		p := state.Peers[0]
+		reject := false
+		Expect(b.P2P().DecideLAN(ctx, p2papi.LANDecision{PeerID: p.PeerID, SessionID: p.SessionID, Approve: &reject})).To(Succeed())
+		Expect(ch).To(Receive(BeFalse()))
+	})
+
 	It("answers the status of the owner", func() {
 		want, err := a.P2P().Status(ctx)
 		Expect(err).ToNot(HaveOccurred())

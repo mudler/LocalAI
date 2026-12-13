@@ -1,4 +1,5 @@
 {
+  "lanInstance": "Instance du réseau local",
   "title": "Partage",
   "supporting": "Appareils et accès distants qui atteignent ce serveur via P2P, et les invitations qui leur donnent accès.",
   "loadStatusFailed": "Impossible de lire l'état du P2P.",

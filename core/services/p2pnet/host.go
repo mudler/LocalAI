@@ -88,6 +88,8 @@ type Config struct {
 	RelayRetry time.Duration
 	// MDNS finds peers on the local network.
 	MDNS bool
+	// LANPair enables local pairing only when MDNS is also on.
+	LANPair *LANPairing
 	// NoReservations keeps AutoRelay off: the host holds no relay
 	// reservation, so no peer can reach it through a relay. It is for hosts
 	// that only dial out. A hole punch does not need one on the dialling
@@ -115,6 +117,7 @@ type Host struct {
 	dht   atomic.Pointer[dht.IpfsDHT]
 	gate  Gate
 	disco *mdnsRunner
+	lan   *lanDiscovery
 	addrs *addrWatcher
 	punch *punchTracer
 	hints *hintRelays
@@ -178,6 +181,9 @@ func New(ctx context.Context, cfg Config) (*Host, error) {
 		cancel:       cancel,
 		listeners:    map[protocol.ID]*listener{},
 	}
+	if cfg.MDNS && cfg.LANPair != nil && cfg.LANPair.Begin != nil {
+		n.lan = newLANDiscovery(*cfg.LANPair)
+	}
 	cm, err := connmgr.NewConnManager(connLowWater, connHighWater, connmgr.WithGracePeriod(connGracePeriod))
 	if err != nil {
 		cancel()
@@ -197,7 +203,7 @@ func New(ctx context.Context, cfg Config) (*Host, error) {
 		libp2p.Identity(key),
 		libp2p.UserAgent(ua),
 		libp2p.ConnectionManager(cm),
-		libp2p.ConnectionGater(connGater{gate: gate, hints: n.hints, selected: selected}),
+		libp2p.ConnectionGater(connGater{lan: n.lan, gate: gate, hints: n.hints, selected: selected}),
 		libp2p.EnableNATService(),
 		libp2p.EnableAutoNATv2(),
 	}
@@ -287,6 +293,9 @@ func (n *Host) start(cfg Config, boot []peer.AddrInfo) error {
 		// mDNS only finds peers on the local network, so a host that cannot
 		// start it still works. A host with no listen address has no address
 		// to announce, and discovery waits for one.
+		if n.lan != nil {
+			n.h.SetStreamHandler(ProtoDiscovery, n.receiveDiscovery)
+		}
 		n.startMDNS(w)
 	}
 	return n.watchAddrs(w)
@@ -318,10 +327,19 @@ func (n *Host) connectAll(ais []peer.AddrInfo) {
 	}
 }
 
-type mdnsNotifee struct{ n *Host }
+type mdnsNotifee struct {
+	n       *Host
+	capable bool
+}
 
 func (m mdnsNotifee) HandlePeerFound(ai peer.AddrInfo) {
 	if ai.ID == m.n.h.ID() {
+		return
+	}
+	if m.n.lan != nil && !m.n.paired(ai.ID) {
+		if m.capable {
+			m.n.discover(ai)
+		}
 		return
 	}
 	m.n.connectAll([]peer.AddrInfo{ai})

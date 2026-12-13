@@ -1,4 +1,16 @@
 {
+  "lan": {
+    "found": "{{appName}}-Instanz {{name}} gefunden. Koppeln?",
+    "local": "Diese Instanz heißt {{name}}",
+    "prompts": "Kopplungsanfragen in diesem Browser anzeigen",
+    "compare": "Vergleiche alle vier Wörter auf beiden Bildschirmen. Bestätige auf beiden nur bei gleicher Reihenfolge und Übereinstimmung.",
+    "reject": "Ablehnen",
+    "approve": "Wörter stimmen, koppeln",
+    "wait": "Warten auf die andere Instanz",
+    "review": "Prüfen",
+    "ended": "Diese Sitzung ist beendet. Gekoppelte Instanzen findest du unter Geräte.",
+    "failed": "LAN-Kopplung konnte nicht aktualisiert werden. Versuche es erneut."
+  },
   "title": "P2P-Einstellungen",
   "lede": {
     "off": "P2P ist aus. Wähle einen Modus, um andere Instanzen zu nutzen oder diese zu teilen.",

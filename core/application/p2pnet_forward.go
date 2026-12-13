@@ -175,6 +175,12 @@ type (
 func p2pDone(err error) (p2pNone, error) { return p2pNone{}, err }
 
 var (
+	opLAN = defineP2POp("lan", "LAN", 10*time.Second, func(ctx context.Context, s p2pService, _ p2pNone) (p2papi.LANState, error) {
+		return s.LAN(ctx)
+	})
+	opDecideLAN = defineP2POp("decide_lan", "DecideLAN", 10*time.Second, func(ctx context.Context, s p2pService, req p2papi.LANDecision) (p2pNone, error) {
+		return p2pDone(s.DecideLAN(ctx, req))
+	})
 	opStatus = defineP2POp("status", "Status", 10*time.Second, func(ctx context.Context, s p2pService, _ p2pNone) (p2papi.Status, error) {
 		return s.Status(ctx)
 	})

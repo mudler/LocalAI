@@ -259,7 +259,8 @@ func (rt *p2pRuntime) deviceViews(ctx context.Context, devs []p2ppair.Device) []
 	out := make([]p2papi.DeviceView, 0, len(devs))
 	for _, d := range devs {
 		v := p2papi.DeviceView{
-			ID: d.ID, Kind: string(d.Kind), Label: d.Label, PeerID: d.PeerID, CreatedAt: d.CreatedAt,
+			LANPaired: d.InviteID == "" && d.Scope.Labels["lan_pair"] == "1",
+			ID:        d.ID, Kind: string(d.Kind), Label: d.Label, PeerID: d.PeerID, CreatedAt: d.CreatedAt,
 			LastSeenAt: d.LastSeenAt, Status: string(d.Status()), Path: p2papi.PathView{Kind: string(p2pnet.PathNone)},
 			OwnerID: d.OwnerID, OwnerName: names[d.OwnerID], SignIn: d.SignIn,
 		}

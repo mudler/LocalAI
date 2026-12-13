@@ -13,6 +13,8 @@ import (
 
 // Service is what the handlers need from the P2P layer.
 type Service interface {
+	LAN(ctx context.Context) (LANState, error)
+	DecideLAN(ctx context.Context, req LANDecision) error
 	Status(ctx context.Context) (Status, error)
 	MintInvite(ctx context.Context, by string, req MintRequest) (MintResult, error)
 	ListInvites(ctx context.Context) ([]InviteView, error)
@@ -327,6 +329,7 @@ type InviteView struct {
 
 // DeviceView is one device in GET /api/p2p/devices.
 type DeviceView struct {
+	LANPaired  bool       `json:"lan_paired,omitempty"`
 	ID         string     `json:"id"`
 	Kind       string     `json:"kind"`
 	Label      string     `json:"label"`

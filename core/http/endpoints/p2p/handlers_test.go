@@ -36,6 +36,11 @@ type fakeService struct {
 	setPair  SetUserPairingRequest
 }
 
+func (f *fakeService) LAN(context.Context) (LANState, error) {
+	return LANState{}, f.err
+}
+func (f *fakeService) DecideLAN(context.Context, LANDecision) error { return f.err }
+
 func (f *fakeService) Status(context.Context) (Status, error) {
 	return Status{Mode: "share", Enabled: true, Running: true, PeerID: "peer"}, f.err
 }

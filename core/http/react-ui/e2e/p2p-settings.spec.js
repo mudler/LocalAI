@@ -290,3 +290,65 @@ test.describe('P2P settings: identity', () => {
     await expect(dialog).toHaveCount(0)
   })
 })
+
+test.describe('LAN pairing', () => {
+  const peer = { peer_id: OTHER_ID, name: 'Studio', version: 'v1', session_id: 's1', words: ['amber', 'canal', 'dune', 'echo'] }
+
+  async function openLan(page, enabled = true) {
+    await mockP2PSettings(page)
+    const decisions = []
+    const state = { enabled, name: 'Desk', peers: [peer] }
+    await page.route('**/api/p2p/lan', route => route.fulfill({ json: state }))
+    await page.route('**/api/p2p/lan/decision', route => {
+      const body = route.request().postDataJSON()
+      decisions.push(body)
+      state.peers = body.approve ? [{ ...peer, approved: true }] : []
+      return route.fulfill({ status: 204 })
+    })
+    await page.goto(PAGE)
+    await ready(page)
+    return { decisions, state, dialog: page.getByTestId('lan-pair') }
+  }
+
+  test('shows four words and waits for mutual approval', async ({ page }) => {
+    const { decisions, state, dialog } = await openLan(page)
+    await expect(dialog).toContainText('Studio')
+    await expect(dialog).toContainText('Desk')
+    await expect(dialog).toContainText('amber canal dune echo')
+    await dialog.getByRole('button', { name: 'Words match, pair' }).click()
+    await expect(dialog.getByRole('status')).toContainText('Waiting for the other instance')
+    expect(decisions).toEqual([{ peer_id: OTHER_ID, session_id: 's1', approve: true }])
+    state.peers = []
+    await expect(dialog).toContainText('This session ended')
+    await expect(dialog.getByRole('link')).toHaveAttribute('href', '/app/p2p')
+  })
+
+  test('muting persists, allows manual review and rejects only that session', async ({ page }) => {
+    const { decisions, dialog } = await openLan(page)
+    await dialog.getByRole('switch').click()
+    await page.keyboard.press('Escape')
+    await page.reload()
+    const settings = page.getByTestId('lan-settings')
+    await expect(settings.getByRole('switch')).not.toBeChecked()
+    await expect(dialog).toHaveCount(0)
+    await settings.getByRole('button', { name: 'Review' }).click()
+    await dialog.getByRole('button', { name: 'Reject' }).click()
+    await expect(dialog).toHaveCount(0)
+    expect(decisions).toEqual([{ peer_id: OTHER_ID, session_id: 's1', approve: false }])
+  })
+
+  test('cannot approve a new session in an old dialog', async ({ page }) => {
+    const { decisions, dialog, state } = await openLan(page)
+    await expect(dialog).toBeVisible()
+    state.peers = [{ ...peer, session_id: 's2' }]
+    await expect(dialog).toContainText('This session ended')
+    await expect(dialog.getByRole('button', { name: 'Words match, pair' })).toHaveCount(0)
+    expect(decisions).toEqual([])
+  })
+
+  test('server disable suppresses both review and prompts', async ({ page }) => {
+    const { dialog } = await openLan(page, false)
+    await expect(page.getByTestId('lan-settings')).toHaveCount(0)
+    await expect(dialog).toHaveCount(0)
+  })
+})

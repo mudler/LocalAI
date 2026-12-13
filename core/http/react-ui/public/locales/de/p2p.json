@@ -1,4 +1,5 @@
 {
+  "lanInstance": "LAN-Instanz",
   "title": "Teilen",
   "supporting": "Geräte und Remote-Zugänge, die über P2P auf diesen Server zugreifen, und die Einladungen, mit denen sie hineinkommen.",
   "loadStatusFailed": "Der Status von P2P konnte nicht gelesen werden.",

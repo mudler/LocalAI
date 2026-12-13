@@ -73,6 +73,9 @@ type Store interface {
 	// device gets ErrPeerPaired and the invite stays unused.
 	Redeem(ctx context.Context, p RedeemParams) (Invite, Device, error)
 
+	// AddLANDevice inserts a device after mutual confirmation, enforcing
+	// the same one-active-device-per-peer invariant as Redeem.
+	AddLANDevice(ctx context.Context, d Device) error
 	// GetDevice returns one device or ErrNotFound.
 	GetDevice(ctx context.Context, id string) (Device, error)
 	// GetActiveDeviceByPeer returns the device of peer p that is not

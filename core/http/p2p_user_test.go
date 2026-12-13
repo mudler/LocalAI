@@ -108,6 +108,22 @@ var _ = Describe("P2P pairing by users through the API", func() {
 		Expect(err).NotTo(HaveOccurred())
 	})
 
+	It("serves LAN comparisons only to administrators and refuses decisions without mDNS", func() {
+		for _, route := range [][2]string{{"GET", "/api/p2p/lan"}, {"POST", "/api/p2p/lan/decision"}} {
+			code, _ := do(route[0], route[1], "", nil)
+			Expect(code).To(Equal(http.StatusUnauthorized))
+		}
+		code, body := do("GET", "/api/p2p/lan", admin, nil)
+		Expect(code).To(Equal(http.StatusOK))
+		Expect(string(body)).To(MatchJSON(`{"enabled":false,"name":"","peers":[]}`))
+		req := map[string]any{"peer_id": "other", "session_id": "expired"}
+		code, _ = do("POST", "/api/p2p/lan/decision", admin, req)
+		Expect(code).To(Equal(http.StatusBadRequest))
+		req["approve"] = true
+		code, _ = do("POST", "/api/p2p/lan/decision", admin, req)
+		Expect(code).To(Equal(http.StatusConflict))
+	})
+
 	It("opens the user routes to users with p2p_pair and nobody else", func() {
 		userRoutes := [][2]string{
 			{http.MethodGet, "/api/p2p/me"},
@@ -137,6 +153,8 @@ var _ = Describe("P2P pairing by users through the API", func() {
 
 		By("keeping every other P2P route to administrators")
 		for _, r := range [][2]string{
+			{http.MethodGet, "/api/p2p/lan"},
+			{http.MethodPost, "/api/p2p/lan/decision"},
 			{http.MethodGet, "/api/p2p/status"},
 			{http.MethodPost, "/api/p2p/invites"},
 			{http.MethodGet, "/api/p2p/invites"},
