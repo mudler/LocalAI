@@ -75,6 +75,7 @@ func (b *Backend) Close() error {
 	b.closed = true
 	b.liveMu.Unlock()
 	b.stopAll()
+	b.bases.Close()
 	b.lockMu.Lock()
 	defer b.lockMu.Unlock()
 	if b.lock == nil {

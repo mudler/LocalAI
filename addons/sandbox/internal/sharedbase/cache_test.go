@@ -125,8 +125,95 @@ var _ = Describe("Cache", func() {
 		Expect(b.Tree).To(BeADirectory())
 	})
 
-	It("builds nothing when the bases in use reach the bound", func() {
+	// oneBase is a bound that fits one base of p and not two.
+	oneBase := func() int64 {
+		c, err := sharedbase.Open(filepath.Join(GinkgoT().TempDir(), "probe"), sharedbase.Options{})
+		Expect(err).ToNot(HaveOccurred())
+		b, err := c.Acquire(bg(), p.st, p.v, holder(), -1)
+		Expect(err).ToNot(HaveOccurred())
+		return b.Bytes + b.Bytes/2
+	}
+
+	It("publishes no base that would pass the bound, and does not build it again", func() {
 		opts.MaxBytes = 1
+		c := open()
+		for range 2 {
+			_, err := c.Acquire(bg(), st, p.v, holder(), -1)
+			Expect(err).To(MatchError(sharedbase.ErrFull))
+		}
+		Expect(st.builds.Load()).To(Equal(int32(1)))
+		left, err := os.ReadDir(dir)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(left).To(BeEmpty())
+	})
+
+	It("keeps builds that run together within the bound", func() {
+		opts.MaxBytes = oneBase()
+		other, err := p.st.View(bg(), sbtest.Admin, []workspace.MountRequest{{Path: "/proj", At: "other", Mode: workspace.ModeRead}})
+		Expect(err).ToNot(HaveOccurred())
+		c := open()
+		views := []workspace.View{p.v, other}
+		errs := make([]error, len(views))
+		holders := []string{holder(), holder()}
+		var wg sync.WaitGroup
+		for i := range views {
+			wg.Go(func() {
+				defer GinkgoRecover()
+				_, errs[i] = c.Acquire(bg(), st, views[i], holders[i], -1)
+			})
+		}
+		wg.Wait()
+		Expect(errs).To(ContainElement(BeNil()))
+		Expect(errs).To(ContainElement(MatchError(sharedbase.ErrFull)))
+	})
+
+	It("removes the bases of before a purge, once nothing uses them", func() {
+		c := open()
+		used, idle := holder(), holder()
+		held, err := c.Acquire(bg(), st, p.v, used, -1)
+		Expect(err).ToNot(HaveOccurred())
+		sub, err := p.st.View(bg(), sbtest.Admin, []workspace.MountRequest{{Path: "/proj/dir", At: "dir", Mode: workspace.ModeRead}})
+		Expect(err).ToNot(HaveOccurred())
+		free, err := c.Acquire(bg(), st, sub, idle, -1)
+		Expect(err).ToNot(HaveOccurred())
+		c.Release(free.Dir, idle)
+		Expect(free.Tree).To(BeADirectory())
+
+		p.rm("a.txt")
+		_, err = p.st.DeltaStore.(workspace.Purger).PurgeAll(bg(), sbtest.Admin, "/proj", false)
+		Expect(err).ToNot(HaveOccurred())
+		after, err := c.Acquire(bg(), st, p.v, holder(), -1)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(after.Dir).ToNot(Equal(held.Dir))
+		Expect(listing(after.Tree)).ToNot(HaveKey("proj/a.txt"))
+		Expect(free.Dir).ToNot(BeADirectory())
+		Expect(held.Tree).To(BeADirectory(), "a sandbox uses it")
+		c.Release(held.Dir, used)
+		Expect(held.Dir).ToNot(BeADirectory())
+	})
+
+	It("removes old bases on its own, with no sandbox asking", func() {
+		var late atomic.Bool
+		opts.Now = func() time.Time {
+			if late.Load() {
+				return now.Add(2 * sharedbase.DefaultMaxIdle)
+			}
+			return now
+		}
+		opts.SweepEvery = 10 * time.Millisecond
+		c := open()
+		defer c.Close()
+		h := holder()
+		b, err := c.Acquire(bg(), st, p.v, h, -1)
+		Expect(err).ToNot(HaveOccurred())
+		c.Release(b.Dir, h)
+		Expect(b.Tree).To(BeADirectory())
+		late.Store(true)
+		Eventually(func() error { _, err := os.Stat(b.Dir); return err }).Should(MatchError(os.ErrNotExist))
+	})
+
+	It("builds nothing when the bases in use reach the bound", func() {
+		opts.MaxBytes = oneBase()
 		c := open()
 		h := holder()
 		first, err := c.Acquire(bg(), st, p.v, h, -1)
@@ -137,7 +224,8 @@ var _ = Describe("Cache", func() {
 		Expect(first.Tree).To(BeADirectory())
 		// Over the bound, a base goes as soon as nothing uses it.
 		c.Release(first.Dir, h)
-		Expect(first.Dir).ToNot(BeADirectory())
+		c.Collect()
+		Expect(first.Tree).To(BeADirectory())
 	})
 
 	It("keeps after a restart only what a holder references", func() {

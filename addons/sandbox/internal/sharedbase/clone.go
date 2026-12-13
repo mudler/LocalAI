@@ -27,16 +27,15 @@ func (c *Cache) Clone(ctx context.Context, st workspace.Store, v workspace.View,
 	// A base that is too far behind: take a newer one, for this sandbox and
 	// for the ones after it.
 	if errors.Is(err, sandbox.ErrFullSync) || (err == nil && TooLarge(res.Paths, bytes, base.Bytes)) {
+		// Released first, so that it does not count against the bound.
+		c.Release(base.Dir, holder)
 		if err := removeTree(dst); err != nil {
-			c.Release(base.Dir, holder)
 			return sandbox.SyncResult{}, err
 		}
 		next, aerr := c.Acquire(ctx, st, v, holder, base.Rev)
 		if aerr != nil {
-			c.Release(base.Dir, holder)
 			return sandbox.SyncResult{}, aerr
 		}
-		c.Release(base.Dir, holder)
 		base = next
 		res, _, err = c.cloneFrom(ctx, st, v, base, dst, scratch)
 	}

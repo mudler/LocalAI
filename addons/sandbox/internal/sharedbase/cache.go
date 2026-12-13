@@ -33,8 +33,11 @@ const (
 	// reach the bound, and the sandboxes copy their files.
 	DefaultMaxBytes int64 = 20 << 30
 	// DefaultMaxIdle is how long a base that nothing uses is kept for the next
-	// sandbox.
-	DefaultMaxIdle = 24 * time.Hour
+	// sandbox. A base holds files that may since have been deleted, so it is
+	// not long.
+	DefaultMaxIdle = time.Hour
+	// DefaultSweepEvery is how often the cache collects on its own.
+	DefaultSweepEvery = 10 * time.Minute
 )
 
 var (
@@ -43,6 +46,9 @@ var (
 	ErrNotShareable = errors.New("sharedbase: the host cannot name the content of the files")
 	// ErrFull means the bases in use reach the bound of the cache.
 	ErrFull = errors.New("sharedbase: the shared bases in use reach the disk limit")
+	// ErrNeedBase means a sandbox cannot keep the base it has and there is no
+	// other: one must be built, which Layer does only when it is given none.
+	ErrNeedBase = errors.New("sharedbase: a new base is needed")
 )
 
 // Options configures a Cache. The zero value has the defaults.
@@ -50,6 +56,8 @@ type Options struct {
 	MaxBytes int64
 	MaxIdle  time.Duration
 	Now      func() time.Time
+	// SweepEvery is how often the cache collects on its own.
+	SweepEvery time.Duration
 	// Clone makes a copy of a tree for Cache.Clone. nil is an APFS clone,
 	// which only macOS has.
 	Clone func(src, dst string) error
@@ -67,9 +75,22 @@ type Cache struct {
 	dir string
 	o   Options
 
-	mu    sync.Mutex // guards the folders of the bases and building
+	mu    sync.Mutex // guards the folders of the bases and what follows
 	build map[string]chan struct{}
+	// history is that of the last key asked for. A base of another history
+	// can not be asked for again, and may hold purged files.
+	history string
+	// big holds the sizes of the bases that did not fit the bound, so that
+	// they are not built again in vain.
+	big map[string]int64
+
+	stop     chan struct{}
+	stopOnce sync.Once
+	swept    sync.WaitGroup
 }
+
+// Key is the key of the view that the base was built for.
+func (b Base) Key() string { return filepath.Base(filepath.Dir(b.Dir)) }
 
 // Base is one base of the cache.
 type Base struct {
@@ -116,9 +137,66 @@ func Open(dir string, o Options) (*Cache, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	c := &Cache{dir: dir, o: o, build: map[string]chan struct{}{}}
+	if o.SweepEvery <= 0 {
+		o.SweepEvery = DefaultSweepEvery
+	}
+	c := &Cache{dir: dir, o: o, build: map[string]chan struct{}{}, big: map[string]int64{}, stop: make(chan struct{})}
 	c.collect(true)
+	c.swept.Go(c.sweep)
 	return c, nil
+}
+
+// sweep removes, from time to time, what nothing has used for long: with no
+// new sandbox nothing else would.
+func (c *Cache) sweep() {
+	t := time.NewTicker(c.o.SweepEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-c.stop:
+			return
+		case <-t.C:
+			c.collect(false)
+		}
+	}
+}
+
+// Close stops the sweep. A nil Cache has none.
+func (c *Cache) Close() {
+	if c == nil {
+		return
+	}
+	c.stopOnce.Do(func() { close(c.stop) })
+	c.swept.Wait()
+}
+
+// keyOf asks the store for the key of v.
+func (c *Cache) keyOf(ctx context.Context, st workspace.Store, v workspace.View) (sandbox.ViewKeyer, string, error) {
+	k, ok := st.(sandbox.ViewKeyer)
+	if !ok {
+		return nil, "", ErrNotShareable
+	}
+	key, err := k.ViewKey(ctx, v)
+	if err != nil {
+		return nil, "", fmt.Errorf("%w: %w", ErrNotShareable, err)
+	}
+	// The key is a folder name, and it comes from another process.
+	if !keyShape.MatchString(key) {
+		return nil, "", fmt.Errorf("%w: the key is not valid", ErrNotShareable)
+	}
+	// A new history, as after a purge: remove what was built before it.
+	c.mu.Lock()
+	h := workspace.HistoryOfKey(key)
+	changed := h != c.history
+	c.history = h
+	if changed {
+		clear(c.big)
+	}
+	c.mu.Unlock()
+	if changed {
+		c.collect(false)
+	}
+	return k, key, nil
 }
 
 // Acquire returns the newest base of the view v whose revision is above newer
@@ -126,17 +204,9 @@ func Open(dir string, o Options) (*Cache, error) {
 // holder, a folder that exists, as a user of the base. Only one base of a key
 // is built at a time, so sandboxes that start together wait for one build.
 func (c *Cache) Acquire(ctx context.Context, st workspace.Store, v workspace.View, holder string, newer int64) (Base, error) {
-	k, ok := st.(sandbox.ViewKeyer)
-	if !ok {
-		return Base{}, ErrNotShareable
-	}
-	key, err := k.ViewKey(ctx, v)
+	k, key, err := c.keyOf(ctx, st, v)
 	if err != nil {
-		return Base{}, fmt.Errorf("%w: %w", ErrNotShareable, err)
-	}
-	// The key is a folder name, and it comes from another process.
-	if !keyShape.MatchString(key) {
-		return Base{}, fmt.Errorf("%w: the key is not valid", ErrNotShareable)
+		return Base{}, err
 	}
 	unlock, err := c.lockKey(ctx, key)
 	if err != nil {
@@ -147,7 +217,10 @@ func (c *Cache) Acquire(ctx context.Context, st workspace.Store, v workspace.Vie
 		return b, err
 	}
 	c.collect(false)
-	if c.usedBytes() >= c.o.MaxBytes {
+	c.mu.Lock()
+	used, size := c.usedBytes(), c.big[key]
+	c.mu.Unlock()
+	if used >= c.o.MaxBytes || used+size > c.o.MaxBytes {
 		return Base{}, ErrFull
 	}
 	tmp, err := os.MkdirTemp(c.dir, tmpName)
@@ -177,6 +250,12 @@ func (c *Cache) Acquire(ctx context.Context, st workspace.Store, v workspace.Vie
 	b, err := func() (Base, error) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
+		// Checked here, where one base at a time is published: builds that ran
+		// together can not pass the bound between them.
+		if c.usedBytes()+m.Bytes > c.o.MaxBytes {
+			c.big[key] = m.Bytes
+			return Base{}, ErrFull
+		}
 		if err := os.MkdirAll(filepath.Join(c.dir, key), 0o700); err != nil {
 			return Base{}, err
 		}
@@ -292,10 +371,9 @@ func (c *Cache) all() []entry {
 	return out
 }
 
-// usedBytes is the size of the bases that something references.
+// usedBytes is the size of the bases that something references. The caller
+// holds mu.
 func (c *Cache) usedBytes() int64 {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	var n int64
 	for _, e := range c.all() {
 		if e.refs > 0 {
@@ -332,7 +410,8 @@ func (c *Cache) collect(start bool) {
 		if e.refs > 0 {
 			continue
 		}
-		if !start && e.Rev == newest[e.key] && now.Sub(e.used) < c.o.MaxIdle && total <= c.o.MaxBytes {
+		stale := c.history != "" && workspace.HistoryOfKey(e.key) != c.history
+		if !start && !stale && e.Rev == newest[e.key] && now.Sub(e.used) < c.o.MaxIdle && total <= c.o.MaxBytes {
 			continue
 		}
 		// Out of the way first, so that no one takes it while it is removed.
