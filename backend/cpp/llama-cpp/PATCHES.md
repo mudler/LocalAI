@@ -1391,6 +1391,12 @@ on code and edit at 2 and 4 streams with prose at -4% to +11%, and a dense
 Qwen3.8-27B with an MTP head gained +74% to +167% at 4 streams and +12% to
 +75% at 8, one stream unchanged.
 
+Decision (December 2026): on by default on all hardware, because the path
+decides from step times that it measures on the machine it runs on. Measured on
+GB10 and Jetson Thor only; not on discrete NVIDIA, AMD, Apple or CPU. This
+differs from the kernel patches, which run by default only where they were
+measured. `spec_max_streams: 1` restores the earlier behaviour for a model.
+
 Ornith-1.5-35B-A3B Q8_0 is the model where MTP unpaused under the arms lost
 (-6% on prose at 8 streams on GB10). On Thor, 2 runs, new against previous
 default at 4 and 8 streams: prose +4% and -4%, code +22% and +8%, edit +36%
