@@ -275,7 +275,9 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 			if err := noImage(); err != nil {
 				return nil, err
 			}
-			return vz.New(vz.Options{StateDir: filepath.Join(dataDir, "run", "vz"), CacheDir: filepath.Join(dataDir, imagesDir, "vz"), DefaultImage: guestImage})
+			return vz.New(vz.Options{
+				BaseDir: bases(backends.VZ), Sharing: sel.Sharing(backends.VZ),
+				StateDir: filepath.Join(dataDir, "run", "vz"), CacheDir: filepath.Join(dataDir, imagesDir, "vz"), DefaultImage: guestImage})
 		},
 		Host: func() (sandbox.Backend, error) {
 			if ownerInWSL() {

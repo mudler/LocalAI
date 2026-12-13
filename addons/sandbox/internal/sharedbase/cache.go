@@ -50,6 +50,9 @@ type Options struct {
 	MaxBytes int64
 	MaxIdle  time.Duration
 	Now      func() time.Time
+	// Clone makes a copy of a tree for Cache.Clone. nil is an APFS clone,
+	// which only macOS has.
+	Clone func(src, dst string) error
 }
 
 // Cache holds the bases of one backend in a folder:
@@ -103,6 +106,9 @@ func Open(dir string, o Options) (*Cache, error) {
 	}
 	if o.MaxIdle <= 0 {
 		o.MaxIdle = DefaultMaxIdle
+	}
+	if o.Clone == nil {
+		o.Clone = cloneTree
 	}
 	if o.Now == nil {
 		o.Now = time.Now

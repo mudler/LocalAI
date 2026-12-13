@@ -22,6 +22,7 @@ import (
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/guestagent"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/ociimage"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/sbtest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
@@ -56,12 +57,26 @@ func testProfile() string { return os.Getenv("SANDBOX_TEST_PROFILE") }
 
 func testRealBackend() *Backend {
 	GinkgoHelper()
+	return newRealBackend(Options{StateDir: shortDir()})
+}
+
+// sharingRealBackend is testRealBackend with shared bases turned on.
+func sharingRealBackend() (*Backend, *sharedbase.Sharing) {
+	GinkgoHelper()
+	dir := shortDir()
+	sharing := &sharedbase.Sharing{Enabled: func() bool { return true }}
+	return newRealBackend(Options{StateDir: filepath.Join(dir, "state"), BaseDir: filepath.Join(dir, "bases"), Sharing: sharing}), sharing
+}
+
+func newRealBackend(o Options) *Backend {
+	GinkgoHelper()
 	img := os.Getenv("SANDBOX_TEST_IMAGE")
 	root := os.Getenv("SANDBOX_TEST_ROOT")
 	if img == "" && root == "" {
 		Skip("set SANDBOX_TEST_IMAGE to the guest image (name@sha256:... or oci-layout:<dir>@sha256:...)")
 	}
-	b, err := New(Options{StateDir: shortDir(), CacheDir: testCache(), DefaultImage: img})
+	o.CacheDir, o.DefaultImage = testCache(), img
+	b, err := New(o)
 	Expect(err).To(Succeed(), "this host cannot run the backend")
 	DeferCleanup(func() { _ = b.Close() })
 	if root != "" {
@@ -129,6 +144,22 @@ func newLayerCreate(b *Backend, img string) error {
 var _ = Describe("Virtualization.framework backend", func() {
 	Describe("the conformance suite", func() {
 		sbtest.RunBackendSuite(func() sandbox.Backend { return testRealBackend() })
+	})
+
+	Describe("the conformance suite with shared bases", func() {
+		var sharing *sharedbase.Sharing
+		sbtest.RunBackendSuite(func() sandbox.Backend {
+			b, s := sharingRealBackend()
+			sharing = s
+			return sbtest.Sharing(b)
+		})
+		// A sandbox that falls back to a copy would pass the suite unnoticed.
+		AfterEach(func() {
+			if sharing != nil {
+				Expect(sharing.Stats().Copied).To(BeZero(), sharing.Stats().Fallback)
+			}
+			sharing = nil
+		})
 	})
 
 	It("has the Python packages and PDF tools in the guest image", func() {
