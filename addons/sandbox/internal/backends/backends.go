@@ -108,6 +108,7 @@ type Selector struct {
 	failed   map[Setting]probeFailure
 	loadNote string
 	// sharing counts, for each backend, how its sandboxes got their files.
+	// Open fills it and nothing writes it afterwards.
 	sharing map[Setting]*sharedbase.Sharing
 }
 
@@ -139,6 +140,9 @@ func Open(o Options) (*Selector, error) {
 		o.Sharing = sharedbase.Backends()
 	}
 	s := &Selector{o: o, sharing: map[Setting]*sharedbase.Sharing{}, path: filepath.Join(o.DataDir, "settings.json"), held: map[Setting]sandbox.Backend{}, failed: map[Setting]probeFailure{}}
+	for _, b := range []Setting{KVM, GVisor, VZ, Host} {
+		s.sharing[b] = s.newSharing(b)
+	}
 	s.set = settings{Backend: Auto}
 	raw, err := os.ReadFile(s.path)
 	switch {
@@ -352,20 +356,16 @@ func (s *Selector) SetStartLimit(d time.Duration) error {
 	return nil
 }
 
-// Sharing is what the backend of kind b asks when it makes a sandbox.
-func (s *Selector) Sharing(b Setting) *sharedbase.Sharing {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sh := s.sharing[b]
-	if sh == nil {
-		sh = &sharedbase.Sharing{Enabled: func() bool {
-			s.mu.Lock()
-			defer s.mu.Unlock()
-			return s.o.Sharing.On(s.set.SharedBase, string(b))
-		}}
-		s.sharing[b] = sh
-	}
-	return sh
+// Sharing is what the backend of kind b asks when it makes a sandbox. It takes
+// no lock: a constructor calls it while get holds it.
+func (s *Selector) Sharing(b Setting) *sharedbase.Sharing { return s.sharing[b] }
+
+func (s *Selector) newSharing(b Setting) *sharedbase.Sharing {
+	return &sharedbase.Sharing{Enabled: func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.o.Sharing.On(s.set.SharedBase, string(b))
+	}}
 }
 
 // SetSharedBase saves whether new sandboxes share their files. Running

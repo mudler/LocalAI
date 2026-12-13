@@ -95,4 +95,28 @@ var _ = Describe("the choice to share files between sandboxes", func() {
 		Expect(s.Status().SharedBase).To(Equal(backends.SharedBaseStatus{Supported: true, Enabled: true, Chosen: true,
 			Stats: sharedbase.Stats{Shared: 1, Copied: 1, Fallback: "no room"}}))
 	})
+
+	// The add-on's constructors ask for their Sharing while the selector
+	// starts them, so the first call must not wait on itself.
+	It("starts a backend whose constructor asks for its sharing", func() {
+		var s *backends.Selector
+		asks := func(kind backends.Setting) func() (sandbox.Backend, error) {
+			return func() (sandbox.Backend, error) {
+				Expect(s.Sharing(kind)).ToNot(BeNil())
+				return &stub{name: string(kind)}, nil
+			}
+		}
+		no := func() (sandbox.Backend, error) { return nil, sandbox.ErrUnsupported }
+		s, err := backends.Open(backends.Options{DataDir: dir, KVM: no, GVisor: asks(backends.GVisor), VZ: asks(backends.VZ), Host: no})
+		Expect(err).ToNot(HaveOccurred())
+		done := make(chan struct{})
+		go func() {
+			defer GinkgoRecover()
+			defer close(done)
+			_, err := s.Backend()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(s.Status().Active).To(Equal("gvisor"))
+		}()
+		Eventually(done, "5s").Should(BeClosed())
+	})
 })
