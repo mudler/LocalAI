@@ -72,6 +72,7 @@ description. `patch` ignores all of it.
 | `0095-dflash2-attn-mix-tap.patch` | DFlash2 drafter for Qwen4-35B-A3B: the target layers it reads are tapped at the gated attention pre-mix (`attn_mix.cur`), the tensor the drafter was trained on, instead of the plain mean of the hyper-connection streams. Same layers, same extraction path; about 15 lines in `src/models/qwen4exp.cpp`. Ideas of ggml-org/llama.cpp#33695 and #33879 (both open), without their other parts. On Thor, code drafts of 7 were accepted at a mean length of 5.0 instead of 3.5, and 92 instead of 65 tokens per second. On by default; `LLAMA_LOCALAI_DFLASH_TAP=mean` taps the stream mean as upstream (no model option). Drop it when the pin contains #33695 or #33879. Rules below. |
 | `0096-cuda-lightning-indexer-small-tile.patch` | **Changes output: greedy results can differ from upstream (keys rounded to half precision for batches of 2 to 7 tokens); seen on GB10 with MTP at 8K and 100K.** Backport of ggml-org/llama.cpp#33993 (open): for 2 to 7 tokens (a speculative verify window, several decoding sequences) the 4-head lightning indexer of the qwen4exp layers runs the tile kernel, which reads the keys once for several tokens. The prompt path does not change. On Thor, Qwen4-35B-A3B decoding 4 or 6 sequences at a 32K context was 2.6% to 4.8% faster, and 4 sequences at 100K 11% faster; with MTP, one stream, 0% to 1.6%. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_LI_SMALL_TILE=0` or the model option `localai_li_small_tile:false` turns it off, `LLAMA_LOCALAI_LI_SMALL_TILE=1` or `localai_li_small_tile:true` turns it on for every GPU. On GB10, 6 sequences decoded 5% faster at 32K and 34% faster at 100K, 4 sequences 18% faster at 100K. Drop it when the pin contains #33993. Rules below. |
 | `0097-cuda-hc-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, models with hyper-connection residual streams (qwen4exp): the RMS_NORM and MUL in front of each mix are not run. The matmul quantises its input straight from the raw stream and the DSV4_HC_PRE computes the norm again. Same arithmetic, bit-identical output. On GB10, Qwen4-35B-A3B read 4K, 16K and 100K token prompts 4% to 5% faster; on Thor, 4K and 16K prompts about 2% faster. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_HC_NORM=0` or the model option `localai_hc_norm:false` turns it off, `LLAMA_LOCALAI_HC_NORM=1` or `localai_hc_norm:true` turns it on for every NVIDIA GPU. Rules below. |
+| `0101-checkpoint-fork.patch` | RAM prompt cache, models that restore from context checkpoints (hybrid, recurrent, SWA): a request that leaves a cached conversation before its last checkpoint (another conversation with the same system prompt) saves or keeps that conversation instead of overwriting it. Switch: `LLAMA_LOCALAI_CKPT_FORK=0`. See "Rules for 0101" below. |
 
 ## Runtime switches
 
@@ -3541,6 +3542,97 @@ of 1 run.
 | Thor | 512 | 1020 | 1023 | +0.3% (noise) |
 | Thor | 4096 | 1219 | 1245 | +2.1% |
 | Thor | 16384 | 1190 | 1212 | +1.8% |
+
+## Rules for 0101 (a fork does not destroy the other conversation)
+
+A hybrid or recurrent state cannot be rolled back. When two conversations
+share a long system prompt, upstream picks the slot of the first one by
+prefix similarity, saves it only if more than half of its tokens would be
+lost, and then restores the checkpoint at the end of the system prompt. The
+first conversation is gone, and its next turn computes its whole history
+again. The same happens to an entry of the RAM cache, which a load removes.
+
+The rule: a request is a **fork** of a prompt when it shares fewer tokens with
+it than the prompt's last checkpoint covers. The next turn of a conversation is
+never a fork, because it diverges after the checkpoint made 4 tokens before the
+end of the previous prompt (`prompt_cache_policy::is_fork`).
+
+- A slot that a fork takes over is saved to the RAM cache first.
+- A load by a fork copies the entry and keeps it.
+- The entry of the returning conversation wins over a forked slot, also when
+  it keeps a smaller share of its tokens.
+
+`LLAMA_LOCALAI_CKPT_FORK=0` is exactly upstream. There is no model option.
+
+Measured on Thor (not on GB10 or other hardware): Qwen4-35B-A3B (iBalanced),
+4 slots, unified KV, ubatch 512, one client per user, greedy, system prompt of
+about 4.9K tokens, a next turn of about 110 new tokens. Median of 3 runs for
+stock and 0101 in the first row, of 2 or 3 in the others. "Re-read" is the sum
+of prompt tokens computed in the whole run.
+
+| Workload | Re-read, stock | Re-read, 0101 | First token p50 from turn 2, stock | 0101 | Run time, stock | 0101 |
+|---|---|---|---|---|---|---|
+| 4 users in turn, 5 turns | 17296 | 7122 | 1.20 s | 0.34 s | 68.1 s | 57.2 s |
+| the same, with thinking | 14832 | 7940 | 0.83 s | 0.44 s | 49.7 s | 41.7 s |
+| per-user lines after the system prompt | 22482 | 8401 | 1.34 s | 0.34 s | 62.7 s | 46.0 s |
+| 6 users at once, 4 slots | 27193 | 22367 | 1.58 s | 0.84 s | 55.9 s | 50.4 s |
+| 4 users, 2 slots, 2.8K-token turns | 57187 | 57187 | 2.97 s | 2.97 s | 86.2 s | 86.1 s |
+| 3 users, no shared system prompt, thinking | 6884 | 6884 | 0.58 s | 0.57 s | 32.5 s | 32.4 s |
+
+The run-to-run spread of the run time was 0.4 s or less, except 1.7 s for
+stock with concurrent users.
+
+**Output.** Greedy text can differ from upstream in the shared-prompt rows:
+upstream computes the history again in one piece, 0101 restores the state that
+the conversation itself computed turn by turn, and the two differ in float
+rounding. The reference is stock with every conversation in a slot of its own
+(`id_slot`, `--no-cache-idle-slots`), where nothing disturbs it: 0101 gave the
+same text as that reference in every turn of the four shared-prompt workloads
+with one client at a time and of the no-shared-prompt one. With 6 concurrent
+users there is no fixed reference, stock text already differs between its own
+runs. With the switch off the text was that of stock.
+
+**Memory.** A checkpoint of this model is 63 MiB. A cached conversation with 3
+checkpoints and its state is about 400 MiB, so conversations that upstream
+destroyed now use the RAM cache (1.6 GiB after the 4-user run against 63 MiB),
+up to `cache_ram` (8192 MiB by default). A save took 10 to 46 ms. Against the undisturbed reference the first token
+comes about 60 ms later (0.34 s against 0.28 s): the save and the restore.
+
+**With paged serving** (the `grpc-server`, LocalAI's defaults, same model and
+workloads, one client at a time, Thor). With the disk prompt cache off the gain
+is that of the table above; with it on (the default) upstream recovers by
+itself after the first turns, because a disk entry of the shared prefix makes
+it save the slots, and little is left.
+
+| Disk cache, workload | Re-read, stock | 0101 | First token p50 from turn 2, stock | 0101 | Run time, stock | 0101 | Runs |
+|---|---|---|---|---|---|---|---|
+| off, 4 users in turn | 17296 | 7119 | 1.19 s | 0.34 s | 60.7 s | 44.7 s | 2 |
+| off, with thinking | 14832 | 7940 | 0.83 s | 0.43 s | 49.7 s | 41.7 s | 2 |
+| off, per-user lines | 22594 | 8401 | 1.34 s | 0.34 s | 64.0 s | 44.9 s | 2 |
+| on, 4 users in turn | 7353 | 7119 | 0.32 s | 0.33 s | 50.1 s | 46.0 s | 2 to 3 |
+| on, per-user lines | 9038 | 8400 | 0.32 s | 0.33 s | 45.0 s | 44.8 s | 2 to 3 |
+| on, 1 GiB `cache_ram` | 17296 | 16100 | 1.20 s | 1.07 s | 61.0 s | 53.8 s | 1 |
+| on, 6 users at once | 32244 | 32242 | 1.20 s | 1.18 s | 55.9 s | 55.7 s | 1 |
+| on, 6 users at once, 24K pool | 23463 | 22364 | 1.40 s | 0.91 s | 46.6 s | 44.5 s | 1 |
+
+No request failed, was preempted or failed a restore in any cell, and the lowest
+free memory and the server's RSS were as with stock. With paged serving the text
+of 0101 is not always that of the undisturbed reference (all turns with
+thinking, 11 to 15 of 20 in the other two cells; stock 4 to 10 of 20), and some
+cells differ between their own runs, for stock as well.
+
+Not measured: SWA models, discrete GPUs, GB10.
+
+Measured and not carried, same runs:
+
+- **A checkpoint where two prompts diverge** (vLLM's shared-prefix checkpoint).
+  With the rule above it changed re-read by 3 tokens or fewer. Alone it cut
+  re-read by 1% to 19%, added a 63 MiB checkpoint per fork, and changed text.
+  A chat template already gives a checkpoint where each user message starts.
+- **Always keeping the newest checkpoint and the one before it.** Not built:
+  without a shared prompt each turn already re-read only its new message
+  (the checkpoint 4 tokens before the end of the previous prompt is restored),
+  although the spacing rule of `create_checkpoint` removed older checkpoints.
 
 ## Measured and not carried (small upstream pull requests, December 2026)
 

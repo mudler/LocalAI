@@ -287,6 +287,19 @@ static void test_env() {
     EXPECT(!transfer_beats_recompute(1000000, 100, s), "a large overhead: it does not");
 }
 
+static void test_fork() {
+    EXPECT(switch_on(nullptr), "fork");
+    EXPECT(switch_on("1"), "fork");
+    EXPECT(!switch_on("0"), "fork");
+    // next turn: diverges after the checkpoint 4 tokens before the previous prompt end
+    EXPECT(!is_fork(997, 996), "fork");
+    EXPECT(!is_fork(996, 996), "fork");
+    // another conversation with the same system prompt
+    EXPECT(is_fork(600, 996), "fork");
+    // a prompt without checkpoints is never a fork
+    EXPECT(!is_fork(0, 0), "fork");
+}
+
 int main() {
     test_env();
     test_salt();
@@ -298,6 +311,7 @@ int main() {
     test_watermarks();
     test_reuse();
     test_resolve();
+    test_fork();
     if (failures > 0) {
         std::fprintf(stderr, "%d prompt cache policy check(s) failed\n", failures);
         return 1;

@@ -35,6 +35,22 @@ constexpr uint64_t meter_min_tokens = 256;
 // of MiB), so a file keeps only this many.
 constexpr size_t max_checkpoints = 3;
 
+// Fork rule of the RAM prompt cache for hybrid, recurrent and SWA models
+// (patches/0101-checkpoint-fork.patch). The switch is on unless its variable
+// is "0".
+inline bool switch_on(const char * value) {
+    return value == nullptr || std::string(value) != "0";
+}
+
+// Whether a new prompt forks a cached conversation instead of continuing it: it
+// shares less than the last checkpoint of the cached prompt covers. A next turn
+// diverges after that checkpoint (4 tokens before the end of the previous
+// prompt), another conversation with the same system prompt diverges before it.
+// n_ckpt_last is 0 for a prompt without checkpoints.
+inline bool is_fork(int64_t n_shared, int64_t n_ckpt_last) {
+    return n_shared < n_ckpt_last;
+}
+
 // Transfer speed of the cache tier and prompt speed of the model. 0 = not
 // known yet. The rule is "transfer time against recompute time", so the same
 // gate fits a network tier: there transfer_bps is the measured network read
