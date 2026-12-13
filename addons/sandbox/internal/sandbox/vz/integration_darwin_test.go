@@ -162,6 +162,43 @@ var _ = Describe("Virtualization.framework backend", func() {
 		})
 	})
 
+	It("sees the changes made elsewhere from a clone of a shared base", func() {
+		ctx := context.Background()
+		b, sharing := sharingRealBackend()
+		st := sbtest.OpenStore()
+		put := func(p, body string) {
+			GinkgoHelper()
+			_, err := st.Put(ctx, sbtest.Admin, p, strings.NewReader(body), workspace.PutOptions{Overwrite: true})
+			Expect(err).To(Succeed())
+		}
+		for _, d := range []string{"/proj", "/proj/gone"} {
+			_, err := st.Mkdir(ctx, sbtest.Admin, d)
+			Expect(err).To(Succeed())
+		}
+		put("/proj/a.txt", "one")
+		put("/proj/gone/c.txt", "three")
+		v, err := st.View(ctx, sbtest.Admin, []workspace.MountRequest{{Path: "/proj", At: "proj", Mode: workspace.ModeWrite}})
+		Expect(err).To(Succeed())
+		create := func() *sbx {
+			GinkgoHelper()
+			sb, err := b.Create(ctx, sandbox.Spec{Env: sandbox.Env{Store: sbtest.Keyed(st), Actor: sbtest.Admin}, View: v, Memory: 1 << 30, Disk: 1 << 30})
+			Expect(err).To(Succeed())
+			DeferCleanup(func() { _ = sb.Destroy(context.Background()) })
+			return sb.(*sbx)
+		}
+		list := `cd /workspace/proj && find . | sort | tr '\n' ' ' && cat a.txt`
+		one := create()
+		put("/proj/a.txt", "changed")
+		Expect(st.Delete(ctx, sbtest.Admin, "/proj/gone")).To(Succeed())
+		two := create()
+		Expect(sh(two, list)).To(Equal(". ./a.txt changed"))
+		Expect(sh(one, list)).To(Equal(". ./a.txt ./gone ./gone/c.txt one"))
+		sh(one, "echo mine > /workspace/proj/mine.txt")
+		Expect(one.Refresh(ctx)).To(Succeed())
+		Expect(sh(one, list)).To(Equal(". ./a.txt ./mine.txt changed"))
+		Expect(sharing.Stats()).To(Equal(sharedbase.Stats{Shared: 2}))
+	})
+
 	It("has the Python packages and PDF tools in the guest image", func() {
 		sb, _ := realFixture(testRealBackend(), "")
 		sh(sb, `python3 -c "import docx, openpyxl, pptx, pypdf, pandas, matplotlib, PIL, reportlab, pdfplumber, pdf2image"`)
