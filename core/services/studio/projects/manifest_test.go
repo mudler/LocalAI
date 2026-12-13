@@ -103,6 +103,31 @@ var _ = Describe("Manifest", func() {
 			Expect(strings.ToLower(string(m.Marshal()))).NotTo(ContainSubstring("someone"))
 		})
 
+		It("canonicalises access groups: lowercases names and modes and defaults the mode to read", func() {
+			m, err := projects.ParseManifest([]byte(`{"version": 1, "name": "x", "access": {"groups": [{"name": " Admins ", "mode": "WRITE"}, {"name": "Devs"}]}}`))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(m.Access.Groups).To(Equal([]projects.AccessGrant{
+				{Name: "admins", Mode: "write"},
+				{Name: "devs", Mode: "read"},
+			}))
+			again, err := projects.ParseManifest(m.Marshal())
+			Expect(err).ToNot(HaveOccurred())
+			Expect(again.Access.Groups).To(Equal(m.Access.Groups), "the canonical form round-trips")
+		})
+
+		It("deduplicates access groups case-insensitively", func() {
+			m, err := projects.ParseManifest([]byte(`{"version": 1, "name": "x", "access": {"groups": [{"name": "Admins"}, {"name": "ADMINS", "mode": "write"}]}}`))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(m.Access.Groups).To(Equal([]projects.AccessGrant{{Name: "admins", Mode: "read"}}))
+		})
+
+		It("rejects an unknown access group mode and an empty access group name", func() {
+			_, err := projects.ParseManifest([]byte(`{"version": 1, "name": "x", "access": {"groups": [{"name": "admins", "mode": "admin"}]}}`))
+			Expect(err).To(MatchError(projects.ErrInvalid))
+			_, err = projects.ParseManifest([]byte(`{"version": 1, "name": "x", "access": {"groups": [{"name": "  "}]}}`))
+			Expect(err).To(MatchError(projects.ErrInvalid))
+		})
+
 		It("accepts a safe ID", func() {
 			m, err := projects.ParseManifest([]byte(`{"version": 1, "name": "x", "id": "p-1"}`))
 			Expect(err).ToNot(HaveOccurred())

@@ -14,8 +14,13 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/workspace/workfiles"
 )
 
-// OIDCGroupPrincipal returns the workspace group principal for an OIDC group name.
-func OIDCGroupPrincipal(name string) string { return "oidc-group:" + name }
+// OIDCGroupPrincipal returns the workspace group principal for an OIDC group
+// name. The name is canonicalised to lower case (matching how groups are
+// stored on the user at sign-in), so a group recorded before that
+// canonicalisation still resolves to the same principal.
+func OIDCGroupPrincipal(name string) string {
+	return "oidc-group:" + strings.ToLower(strings.TrimSpace(name))
+}
 
 // Actor returns the actor that acts for a user. Every user is in the
 // EveryoneGroup, so a grant to that group reaches them all. External groups

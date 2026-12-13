@@ -97,7 +97,10 @@ func ParseManifest(b []byte) (Manifest, error) {
 	seenGroups := map[string]bool{}
 	cleanGroups := make([]AccessGrant, 0, len(m.Access.Groups))
 	for _, g := range m.Access.Groups {
-		g.Name = strings.TrimSpace(g.Name)
+		// Canonical lower case, matching normalizeOIDCGroups: the grant a
+		// manifest declares must name the same principal the IdP claim
+		// produces, whatever casing either side was written with.
+		g.Name = strings.ToLower(strings.TrimSpace(g.Name))
 		g.Mode = strings.ToLower(strings.TrimSpace(g.Mode))
 		if g.Name == "" {
 			return Manifest{}, fmt.Errorf("%w: access.groups.name is empty", ErrInvalid)

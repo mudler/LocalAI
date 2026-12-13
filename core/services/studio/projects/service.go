@@ -524,7 +524,7 @@ func (s *Service) reconcileAccess(ctx context.Context, owner, slug string, acces
 	}
 	want := map[string]workspace.Mode{}
 	for _, g := range access.Groups {
-		principal := oidcGroupPrincipalPrefix + g.Name
+		principal := oidcGroupPrincipalPrefix + strings.ToLower(strings.TrimSpace(g.Name))
 		mode := workspace.ModeRead
 		if g.Mode == "write" {
 			mode = workspace.ModeWrite

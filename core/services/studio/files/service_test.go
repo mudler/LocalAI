@@ -79,6 +79,18 @@ var _ = Describe("the files service", func() {
 		}
 	})
 
+	It("includes external groups from the resolver, with canonical OIDC principals", func() {
+		Expect(files.OIDCGroupPrincipal(" Admins ")).To(Equal("oidc-group:admins"))
+		f := newFiles(files.WithGroupsFor(func(principal string) []string {
+			if principal != "alice" {
+				return nil
+			}
+			return []string{files.OIDCGroupPrincipal("Admins"), files.OIDCGroupPrincipal("devs")}
+		}))
+		Expect(f.Actor("alice").Groups).To(ConsistOf(files.EveryoneGroup, "oidc-group:admins", "oidc-group:devs"))
+		Expect(f.Actor("bob").Groups).To(ConsistOf(files.EveryoneGroup))
+	})
+
 	It("says why when there is no workspace", func() {
 		f := files.Disabled("There is no data path, so files are off.")
 		Expect(f.Available()).To(BeFalse())
