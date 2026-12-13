@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/mudler/LocalAI/core/services/studio/workspace/blob"
@@ -245,6 +246,23 @@ func (s *Workspace) purge(ctx context.Context, a Actor, pick func(q querier) ([]
 		return err
 	})
 	if err != nil {
+		return res, err
+	}
+	// The purge takes a revision of its own, with no change set, and records
+	// it: a tree built before cannot be brought up to date from the journal.
+	cur, err := s.currentRev(ctx, t)
+	if err != nil {
+		return res, err
+	}
+	next := strconv.FormatInt(cur+1, 10)
+	if _, err := t.ExecContext(ctx, `UPDATE studio_ws_meta SET value = ? WHERE key = 'rev'`, next); err != nil {
+		return res, err
+	}
+	if _, err := t.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES ('purged_rev', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, next); err != nil {
+		return res, err
+	}
+	// The revision has nothing for the Trash index, which must not fall behind.
+	if err := maintainTrash(ctx, t, cur+1); err != nil {
 		return res, err
 	}
 	if err := t.Commit(); err != nil {

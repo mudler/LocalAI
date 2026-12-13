@@ -152,6 +152,11 @@ func (s *Workspace) View(ctx context.Context, a Actor, reqs []MountRequest) (Vie
 		}
 		v.Mounts = append(v.Mounts, Mount{Path: p, At: at, Mode: mode, NodeID: n.id, Shown: shown})
 	}
+	// Read after the mounts: a purge meanwhile gives the newer history.
+	var err error
+	if v.History, err = s.history(ctx); err != nil {
+		return View{}, err
+	}
 	return v, nil
 }
 

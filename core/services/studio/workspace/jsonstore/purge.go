@@ -139,6 +139,9 @@ func (s *Store) purgeLocked(ctx context.Context, a workspace.Actor, pick func(d 
 		}
 	}
 	snap.Grants = grants
+	// The purge takes a revision of its own: see workspace.ViewDeltaOf.
+	snap.Rev++
+	snap.Purged = snap.Rev
 
 	if s.dir != "" {
 		if err := s.writeSnapshot(snap); err != nil {

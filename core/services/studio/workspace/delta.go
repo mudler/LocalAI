@@ -118,12 +118,39 @@ const maxDeltaPages = 50
 // deltaPageSize is how many change sets ViewDeltaOf asks the journal for at once.
 const deltaPageSize = 200
 
+// Purger stores also tell ViewDeltaOf where their history has a gap.
+type purgeMarked interface {
+	// PurgedRev is the revision that the last purge took, or 0.
+	PurgedRev(ctx context.Context) (int64, error)
+}
+
 // ViewDeltaOf is the ViewDelta of a store that keeps a journal: it maps the
 // operations of ChangesSince into the terms of v. The journal holds every
 // change set of the actor, so it reads page after page past the ones that
 // touch nothing of the view, and stops at limit change sets that do. Delta is
-// Truncated when it stopped at that limit, or after maxDeltaPages pages.
+// Truncated when it stopped at that limit, or after maxDeltaPages pages. It is
+// Truncated and names nothing when a purge came after since: a purge removes
+// change sets, so the journal no longer says all that changed.
 func ViewDeltaOf(ctx context.Context, s Store, v View, since int64, limit int) (Delta, error) {
+	d, err := viewDelta(ctx, s, v, since, limit)
+	if err != nil {
+		return Delta{}, err
+	}
+	// After the journal is read, so that a purge during the reading counts.
+	if p, ok := s.(purgeMarked); ok {
+		purged, err := p.PurgedRev(ctx)
+		if err != nil {
+			return Delta{}, err
+		}
+		if since < purged {
+			return Delta{Truncated: true}, nil
+		}
+	}
+	return d, nil
+}
+
+// viewDelta is ViewDeltaOf as far as the journal goes.
+func viewDelta(ctx context.Context, s Store, v View, since int64, limit int) (Delta, error) {
 	pts, err := CheckMountPoints(v)
 	if err != nil {
 		return Delta{}, err

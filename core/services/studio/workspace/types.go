@@ -382,6 +382,10 @@ type View struct {
 	// Notes are plain sentences for the prompt: what the product left out of
 	// this view for this turn. They grant nothing.
 	Notes []string
+	// History names the history that the revisions of the view count in: the
+	// identity of the store and the last purge. It is opaque, and the store
+	// that made the view fills it in. See ViewKey.
+	History string
 }
 
 // HistoryQuery selects change sets for History.

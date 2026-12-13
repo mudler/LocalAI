@@ -3,6 +3,8 @@ package gormstore
 import (
 	"context"
 	"fmt"
+
+	"github.com/google/uuid"
 )
 
 const schemaVersion = 1
@@ -124,6 +126,11 @@ func migrate(ctx context.Context, c *conn) error {
 	// up is not proof that all old writers have been drained.
 	created, err := res.RowsAffected()
 	if err != nil {
+		return err
+	}
+	// The identity of this workspace: revisions and node ids of one made again
+	// in the same place start over. Views carry it.
+	if _, err = t.ExecContext(ctx, `INSERT INTO studio_ws_meta(key,value) VALUES ('store_id',?) ON CONFLICT(key) DO NOTHING`, uuid.NewString()); err != nil {
 		return err
 	}
 	enabled := "0"

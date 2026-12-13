@@ -13,6 +13,10 @@ import (
 // materialized tree may give a copy of it to a second holder whose view has
 // the same key.
 //
+// The first historyKeyLen characters name the history of the store alone
+// (View.History): when they change, no tree that was built before has a key
+// that can still be asked for, and its holder may remove it.
+//
 // It covers who reads (the principal, its groups and its fence) and what is
 // read (each readable folder, where it appears, its mode and the Shown mark of
 // a gated folder). The chat is left out on purpose: two chats that reach the
@@ -34,7 +38,8 @@ func ViewKey(v View) string {
 		Groups    []string
 		Fence     [][]FenceRoot
 		Mounts    []mount
-	}{Version: 1, Principal: v.Actor.Principal, Groups: slices.Clone(v.Actor.Groups), Fence: v.Actor.fence}
+		History   string
+	}{Version: 2, History: v.History, Principal: v.Actor.Principal, Groups: slices.Clone(v.Actor.Groups), Fence: v.Actor.fence}
 	slices.Sort(k.Groups)
 	for _, m := range v.Mounts {
 		if m.Mode < ModeRead {
@@ -47,6 +52,12 @@ func ViewKey(v View) string {
 	if err != nil {
 		panic(err) // strings and integers only
 	}
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:])
+	history, sum := sha256.Sum256([]byte(v.History)), sha256.Sum256(b)
+	return hex.EncodeToString(history[:])[:historyKeyLen] + hex.EncodeToString(sum[:])[:sha256.Size*2-historyKeyLen]
 }
+
+// historyKeyLen is how much of a ViewKey names the history alone.
+const historyKeyLen = 16
+
+// HistoryOfKey is the part of a ViewKey that names the history of the store.
+func HistoryOfKey(key string) string { return key[:min(len(key), historyKeyLen)] }

@@ -99,6 +99,7 @@ type mark struct{ undo, journal int }
 // and the grants. The store guards it with one lock. Inside an open change set
 // every change is logged, so it can be undone.
 type data struct {
+	purged    int64                              // the revision that the last purge took
 	trash     map[string]map[int64]map[int64]int // historical scope -> revision -> root node -> journal position
 	trashNode map[int64]int
 

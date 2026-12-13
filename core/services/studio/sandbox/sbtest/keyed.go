@@ -19,15 +19,28 @@ var _ sandbox.ViewKeyer = KeyedStore{}
 // Keyed returns st, which must list changes by path, with view keys.
 func Keyed(st workspace.Store) KeyedStore { return KeyedStore{st.(workspace.DeltaStore)} }
 
-// ViewKey implements sandbox.ViewKeyer.
-func (KeyedStore) ViewKey(_ context.Context, v workspace.View) (string, error) {
-	return workspace.ViewKey(v), nil
+// ViewKey implements sandbox.ViewKeyer. As a host does, it resolves the
+// mounts of v again, so that the key is of the store as it is now.
+func (s KeyedStore) ViewKey(ctx context.Context, v workspace.View) (string, error) {
+	reqs := make([]workspace.MountRequest, len(v.Mounts))
+	for i, m := range v.Mounts {
+		reqs[i] = workspace.MountRequest{Path: m.Path, At: m.At, Mode: m.Mode}
+	}
+	now, err := s.View(ctx, v.Actor, reqs)
+	if err != nil {
+		return "", err
+	}
+	return workspace.ViewKey(now), nil
 }
 
 // MaterializeKeyed implements sandbox.ViewKeyer.
 func (s KeyedStore) MaterializeKeyed(ctx context.Context, v workspace.View, dir string) (int64, string, error) {
+	key, err := s.ViewKey(ctx, v)
+	if err != nil {
+		return 0, "", err
+	}
 	rev, err := s.Materialize(ctx, v, dir)
-	return rev, workspace.ViewKey(v), err
+	return rev, key, err
 }
 
 // Synced implements sandbox.Syncer for a store that tracks it.

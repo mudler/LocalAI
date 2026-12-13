@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
@@ -104,6 +105,7 @@ func (s *Store) View(ctx context.Context, a workspace.Actor, reqs []workspace.Mo
 		return workspace.View{}, err
 	}
 	err := s.readLocked(ctx, func(d *data) error {
+		v.History = s.id + "/" + strconv.FormatInt(d.purged, 10)
 		seen := map[string]bool{}
 		for _, r := range reqs {
 			at, err := workspace.CleanName(r.At)

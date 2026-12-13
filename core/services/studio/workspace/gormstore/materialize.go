@@ -4,14 +4,40 @@ import (
 	. "github.com/mudler/LocalAI/core/services/studio/workspace"
 
 	"context"
+	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 )
 
 func (s *Workspace) currentRev(ctx context.Context, q querier) (int64, error) {
 	var rev int64
 	err := q.QueryRowContext(ctx, `SELECT CAST(value AS BIGINT) FROM studio_ws_meta WHERE key = 'rev'`).Scan(&rev)
 	return rev, err
+}
+
+// PurgedRev is the revision that the last purge took, or 0.
+func (s *Workspace) PurgedRev(ctx context.Context) (int64, error) {
+	var rev int64
+	err := s.db.QueryRowContext(ctx, `SELECT CAST(value AS BIGINT) FROM studio_ws_meta WHERE key = 'purged_rev'`).Scan(&rev)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return rev, err
+}
+
+// history is the History of a view.
+func (s *Workspace) history(ctx context.Context) (string, error) {
+	id, err := s.metaValue(ctx, "store_id")
+	if err != nil {
+		return "", err
+	}
+	purged, err := s.PurgedRev(ctx)
+	if err != nil {
+		return "", err
+	}
+	return id + "/" + strconv.FormatInt(purged, 10), nil
 }
 
 // MaterializeRoot builds the view in dir: one folder per mount, named by its At,

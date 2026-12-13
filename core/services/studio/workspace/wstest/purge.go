@@ -54,6 +54,63 @@ func describePurge(newStore NewStore) {
 			Expect(MustRead(s, AdminActor, "/a.txt")).To(Equal("again"))
 		})
 
+		// A holder of a tree built from a view reuses it by the key of the view
+		// and brings it up to date with the delta. A purge leaves no change set
+		// behind, so it must show in both, or the purged files stay in the tree.
+		It("changes the key of a view and ends the deltas that started before it", func() {
+			s := newStore()
+			MustPut(s, AdminActor, "/h/secret.txt", "secret")
+			MustPut(s, AdminActor, "/h/keep.txt", "keep")
+			view := func() workspace.View {
+				GinkgoHelper()
+				v, err := s.View(Ctx(), AdminActor, []workspace.MountRequest{{Path: "/h", At: "h", Mode: workspace.ModeRead}})
+				Expect(err).ToNot(HaveOccurred())
+				return v
+			}
+			key := workspace.ViewKey(view())
+			base, err := s.Materialize(Ctx(), view(), GinkgoT().TempDir())
+			Expect(err).ToNot(HaveOccurred())
+
+			del := deleteAt(s, AdminActor, "/h/secret.txt")
+			Expect(workspace.ViewKey(view())).To(Equal(key), "a delete is in the delta")
+			_, err = purger(s).Purge(Ctx(), AdminActor, "/", []int64{del.Rev}, true)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(workspace.ViewKey(view())).To(Equal(key), "a dry run removes nothing")
+			_, err = purger(s).Purge(Ctx(), AdminActor, "/", []int64{del.Rev}, false)
+			Expect(err).ToNot(HaveOccurred())
+
+			Expect(workspace.ViewKey(view())).ToNot(Equal(key))
+			ds := s.(workspace.DeltaStore)
+			d, err := ds.ViewDelta(Ctx(), view(), base, 100)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(d.Truncated).To(BeTrue(), "the delta since before the purge is not complete")
+			Expect(d.Sets).To(BeEmpty())
+
+			now, err := s.Materialize(Ctx(), view(), GinkgoT().TempDir())
+			Expect(err).ToNot(HaveOccurred())
+			Expect(now).To(BeNumerically(">", base))
+			d, err = ds.ViewDelta(Ctx(), view(), now, 100)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(d.Truncated).To(BeFalse(), "a tree built after the purge follows the journal again")
+			MustPut(s, AdminActor, "/h/new.txt", "new")
+			d, err = ds.ViewDelta(Ctx(), view(), now, 100)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(d.Paths()).To(Equal([]string{"h/new.txt"}))
+		})
+
+		It("gives two stores with the same content different keys", func() {
+			key := func() string {
+				GinkgoHelper()
+				s := newStore()
+				MustPut(s, AdminActor, "/h/a.txt", "a")
+				v, err := s.View(Ctx(), AdminActor, []workspace.MountRequest{{Path: "/h", At: "h", Mode: workspace.ModeRead}})
+				Expect(err).ToNot(HaveOccurred())
+				return workspace.ViewKey(v)
+			}
+			// A store that was set up again starts its numbers at the beginning.
+			Expect(key()).ToNot(Equal(key()))
+		})
+
 		It("erases a deleted folder with everything below it", func() {
 			s := newStore()
 			MustPut(s, AdminActor, "/d/a.txt", "aa")
