@@ -63,11 +63,12 @@ const (
 	ToolSetBackend      = "set-backend"
 	ToolConfirmHost     = "confirm-host"
 	ToolSetStartLimit   = "set-start-limit"
+	ToolSetSharedBase   = "set-shared-base"
 )
 
 // Declared is everything the manifest lists under capabilities.tools.
 func Declared() []string {
-	return append(append([]string{}, Tools...), ToolExecutionStatus, ToolStatus, ToolSetBackend, ToolConfirmHost, ToolSetStartLimit, ToolJob, ToolPrepareProfile, contract.ToolProgressTool)
+	return append(append([]string{}, Tools...), ToolExecutionStatus, ToolStatus, ToolSetBackend, ToolConfirmHost, ToolSetStartLimit, ToolSetSharedBase, ToolJob, ToolPrepareProfile, contract.ToolProgressTool)
 }
 
 // JobSchema is the arguments schema of the job tool: contract.JobArgs. The
@@ -94,6 +95,7 @@ type Settings interface {
 	Set(backends.Setting) error
 	ConfirmHost(phrase string) error
 	SetStartLimit(time.Duration) error
+	SetSharedBase(bool) error
 	Reset()
 }
 
@@ -234,6 +236,10 @@ func Definitions() []contract.ToolDefinition {
 		Description: "Set how long a command may wait for its sandbox, in minutes. Administrators only. The Settings page calls it; no model does.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{"minutes":{"type":"integer","minimum":1,"maximum":25}},"required":["minutes"],"additionalProperties":false}`),
 	}, contract.ToolDefinition{
+		Name: ToolSetSharedBase, Kind: contract.ToolKindRead, UIOnly: true,
+		Description: "Set whether new sandboxes of a user share one copy of the files. Administrators only. The Settings page calls it; no model does.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"enabled":{"type":"boolean"}},"required":["enabled"],"additionalProperties":false}`),
+	}, contract.ToolDefinition{
 		// The background jobs of the host's job tool (ExecutionProvider.Jobs).
 		// An action tool, because a job runs code as the user; page-only, so
 		// no model is offered it.
@@ -263,6 +269,7 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		Phrase       string `json:"phrase"`
 		Conversation string `json:"conversation"`
 		Minutes      int    `json:"minutes"`
+		Enabled      *bool  `json:"enabled"`
 	}
 	if json.Unmarshal(env.Request.Arguments, &a) != nil {
 		return contract.Result{}, protocol.ErrBadRequest
@@ -318,6 +325,7 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		if admin {
 			out["backends"], out["hostConfirmed"], out["note"] = st.Backends, st.HostConfirmed, st.Note
 			out["startLimit"] = st.StartLimit
+			out["sharedBase"] = st.SharedBase
 		}
 		if pi, ok := r.settings.(ProfileInfo); ok {
 			states := r.profileStates(ctx, pi)
@@ -342,6 +350,18 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		}
 		// No Reset: the sandboxes stay, and the next call reads the limit.
 		if err := r.settings.SetStartLimit(time.Duration(a.Minutes) * time.Minute); err != nil {
+			return refuse(err.Error())
+		}
+		return contract.Result{Payload: protocol.Payload(map[string]any{"ok": true})}, nil
+	case ToolSetSharedBase:
+		if r.settings == nil || !admin {
+			return refuse("only an administrator can change this setting")
+		}
+		if a.Enabled == nil {
+			return refuse("say whether to share")
+		}
+		// No Reset: a sandbox keeps the mode it was made with.
+		if err := r.settings.SetSharedBase(*a.Enabled); err != nil {
 			return refuse(err.Error())
 		}
 		return contract.Result{Payload: protocol.Payload(map[string]any{"ok": true})}, nil

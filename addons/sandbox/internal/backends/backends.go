@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/runner"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -92,6 +93,9 @@ type Options struct {
 	VZ      func() (sandbox.Backend, error)
 	Host    func() (sandbox.Backend, error)
 	Now     func() time.Time
+	// Sharing says what each backend does with shared trees. nil is
+	// sharedbase.Backends().
+	Sharing sharedbase.Policy
 }
 
 // Selector picks the backend for each call.
@@ -103,6 +107,8 @@ type Selector struct {
 	held     map[Setting]sandbox.Backend
 	failed   map[Setting]probeFailure
 	loadNote string
+	// sharing counts, for each backend, how its sandboxes got their files.
+	sharing map[Setting]*sharedbase.Sharing
 }
 
 type settings struct {
@@ -110,6 +116,9 @@ type settings struct {
 	HostConfirmed bool    `json:"hostConfirmed,omitempty"`
 	// StartLimitMinutes is 0 for the default.
 	StartLimitMinutes int `json:"startLimitMinutes,omitempty"`
+	// SharedBase is nil while the administrator never chose, so that a later
+	// release can change the default without changing a saved "off".
+	SharedBase *bool `json:"sharedBase,omitempty"`
 }
 
 type probeFailure struct {
@@ -126,7 +135,10 @@ func Open(o Options) (*Selector, error) {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	s := &Selector{o: o, path: filepath.Join(o.DataDir, "settings.json"), held: map[Setting]sandbox.Backend{}, failed: map[Setting]probeFailure{}}
+	if o.Sharing == nil {
+		o.Sharing = sharedbase.Backends()
+	}
+	s := &Selector{o: o, sharing: map[Setting]*sharedbase.Sharing{}, path: filepath.Join(o.DataDir, "settings.json"), held: map[Setting]sandbox.Backend{}, failed: map[Setting]probeFailure{}}
 	s.set = settings{Backend: Auto}
 	raw, err := os.ReadFile(s.path)
 	switch {
@@ -147,6 +159,7 @@ func Open(o Options) (*Selector, error) {
 		if m := f.StartLimitMinutes; m >= int(MinStartLimit/time.Minute) && m <= int(MaxStartLimit/time.Minute) {
 			s.set.StartLimitMinutes = m
 		}
+		s.set.SharedBase = f.SharedBase
 	}
 	return s, nil
 }
@@ -281,7 +294,7 @@ func (s *Selector) Set(b Setting) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	next := settings{Backend: b, HostConfirmed: s.set.HostConfirmed && b == Host, StartLimitMinutes: s.set.StartLimitMinutes}
+	next := settings{Backend: b, HostConfirmed: s.set.HostConfirmed && b == Host, StartLimitMinutes: s.set.StartLimitMinutes, SharedBase: s.set.SharedBase}
 	if b == Host {
 		if !s.set.HostConfirmed {
 			return ErrNotConfirmed
@@ -337,6 +350,48 @@ func (s *Selector) SetStartLimit(d time.Duration) error {
 		return err
 	}
 	return nil
+}
+
+// Sharing is what the backend of kind b asks when it makes a sandbox.
+func (s *Selector) Sharing(b Setting) *sharedbase.Sharing {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sh := s.sharing[b]
+	if sh == nil {
+		sh = &sharedbase.Sharing{Enabled: func() bool {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			return s.o.Sharing.On(s.set.SharedBase, string(b))
+		}}
+		s.sharing[b] = sh
+	}
+	return sh
+}
+
+// SetSharedBase saves whether new sandboxes share their files. Running
+// sandboxes keep their mode.
+func (s *Selector) SetSharedBase(on bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prev := s.set
+	s.set.SharedBase = &on
+	if err := s.save(); err != nil {
+		s.set = prev
+		return err
+	}
+	return nil
+}
+
+// SharedBaseStatus is what the administrator sees of shared trees.
+type SharedBaseStatus struct {
+	// Supported says the backend in use can share.
+	Supported bool `json:"supported"`
+	// Enabled says a new sandbox shares.
+	Enabled bool `json:"enabled"`
+	// Chosen says the administrator chose; false means the default holds.
+	Chosen bool `json:"chosen"`
+	// The sandboxes made since the add-on started.
+	sharedbase.Stats
 }
 
 // ConfirmHost records that the phrase was typed. It does not choose the host.
@@ -400,6 +455,8 @@ type Status struct {
 	Note       string `json:"note,omitempty"`
 	// StartLimit is how long a call may wait for its sandbox.
 	StartLimit StartLimitStatus `json:"startLimit"`
+	// SharedBase is about the backend in use.
+	SharedBase SharedBaseStatus `json:"sharedBase"`
 }
 
 // Status probes every backend and says which one runs now.
@@ -431,6 +488,13 @@ func (s *Selector) Status() Status {
 			st.Active = string(k)
 			break
 		}
+	}
+	active := Setting(st.Active)
+	st.SharedBase = SharedBaseStatus{
+		Supported: s.o.Sharing[st.Active].Able,
+		Enabled:   s.o.Sharing.On(s.set.SharedBase, st.Active),
+		Chosen:    s.set.SharedBase != nil,
+		Stats:     s.sharing[active].Stats(),
 	}
 	st.HostNotice = st.Active == string(Host)
 	return st
