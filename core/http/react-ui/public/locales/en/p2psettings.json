@@ -1,4 +1,16 @@
 {
+  "lan": {
+    "found": "Found {{appName}} instance {{name}}. Pair?",
+    "local": "This instance is {{name}}",
+    "prompts": "Show pairing prompts in this browser",
+    "compare": "Compare all four words on both screens. Approve on both only if they match in order.",
+    "reject": "Reject",
+    "approve": "Words match, pair",
+    "wait": "Waiting for the other instance",
+    "review": "Review",
+    "ended": "This session ended. Check Devices for paired instances.",
+    "failed": "Could not update LAN pairing. Try again."
+  },
   "title": "P2P settings",
   "lede": {
     "off": "P2P is off. Choose a mode to use other instances or to share this one.",

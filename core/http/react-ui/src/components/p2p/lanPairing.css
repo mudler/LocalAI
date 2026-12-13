@@ -1,0 +1,10 @@
+.lan-dialog, .lan-peer { overflow-wrap: anywhere; }
+.lan-words {
+  padding: var(--dk-space-3);
+  border-radius: var(--dk-radius-2);
+  background: var(--dk-inset);
+  color: var(--dk-text);
+  font-family: var(--dk-font-mono);
+  word-spacing: 0.4em;
+  text-align: center;
+}

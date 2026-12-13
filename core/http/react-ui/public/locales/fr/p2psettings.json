@@ -1,4 +1,16 @@
 {
+  "lan": {
+    "found": "Instance {{appName}} {{name}} trouvée. L’associer ?",
+    "local": "Cette instance s’appelle {{name}}",
+    "prompts": "Afficher les demandes d’association dans ce navigateur",
+    "compare": "Comparez les quatre mots sur les deux écrans. Confirmez des deux côtés uniquement si les mots et leur ordre correspondent.",
+    "reject": "Refuser",
+    "approve": "Mots identiques, associer",
+    "wait": "En attente de l’autre instance",
+    "review": "Vérifier",
+    "ended": "Session terminée. Consultez les instances associées dans Appareils.",
+    "failed": "Impossible de mettre à jour l’association sur le réseau local. Réessayez."
+  },
   "title": "Paramètres P2P",
   "lede": {
     "off": "P2P est désactivé. Choisissez un mode pour utiliser d'autres instances ou pour partager celle-ci.",

@@ -1,4 +1,5 @@
 {
+  "lanInstance": "LAN örneği",
   "title": "Paylaşım",
   "supporting": "Bu sunucuya P2P üzerinden ulaşan cihazlar ve uzak örnekler, bir de onları içeri alan davetler.",
   "loadStatusFailed": "P2P durumu okunamadı.",

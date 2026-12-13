@@ -452,6 +452,20 @@ func validLabel(l string) bool {
 	return len(l) <= maxLabelLen && utf8.ValidString(l) && !strings.ContainsFunc(l, func(r rune) bool { return r < 0x20 || r == 0x7f })
 }
 
+// PairLAN records an authenticated peer after both operators confirmed
+// the same live session. It issues no invite, sign-in credential or key.
+func (s *Service) PairLAN(ctx context.Context, remote peer.ID, label string) error {
+	if remote == "" || remote == s.cfg.ServerPeer || !validLabel(label) {
+		return ErrMalformed
+	}
+	return s.st.AddLANDevice(ctx, Device{
+		ID: uuid.NewString(), Kind: KindDevice, PeerID: remote.String(),
+		Scope:          Scope{Labels: map[string]string{"lan_pair": "1"}},
+		OmitOpenRelays: true,
+		Label:          label, CreatedAt: s.cfg.Now(),
+	})
+}
+
 // RedeemRequest is the body of a redeem call.
 type RedeemRequest struct {
 	// OmitOpenRelays narrows the invite routes for future reconnects.

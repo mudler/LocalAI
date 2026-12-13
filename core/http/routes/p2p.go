@@ -24,6 +24,8 @@ func RegisterP2PRoutes(e *echo.Echo, app *application.Application, adminMw echo.
 }
 
 func registerP2PAdminRoutes(e *echo.Echo, svc p2papi.Service, adminMw echo.MiddlewareFunc) {
+	e.GET("/api/p2p/lan", p2papi.LANEndpoint(svc), adminMw)
+	e.POST("/api/p2p/lan/decision", p2papi.DecideLANEndpoint(svc), adminMw)
 	e.GET("/api/p2p/status", p2papi.StatusEndpoint(svc), adminMw)
 	e.POST("/api/p2p/invites", p2papi.MintInviteEndpoint(svc), adminMw)
 	e.GET("/api/p2p/invites", p2papi.ListInvitesEndpoint(svc), adminMw)

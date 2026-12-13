@@ -1092,6 +1092,10 @@ export const metricsApi = {
 // P2P layer: status, invites and paired devices (admin). Invites and devices
 // answer 409 outside mode "share". The invite link is in the mint answer only.
 export const p2pNetApi = {
+  lan: (signal) => fetchJSON(API_CONFIG.endpoints.p2pLan, { signal, cache: 'no-store' }),
+  decideLan: (peerId, sessionId, approve) => postJSON(API_CONFIG.endpoints.p2pLanDecision, {
+    peer_id: peerId, session_id: sessionId, approve,
+  }),
   status: () => fetchJSON(API_CONFIG.endpoints.p2pStatus),
   mintInvite: (body) => postJSON(API_CONFIG.endpoints.p2pInvites, body),
   invites: () => fetchJSON(API_CONFIG.endpoints.p2pInvites),
