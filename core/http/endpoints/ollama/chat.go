@@ -93,7 +93,7 @@ func handleOllamaChatNonStream(c echo.Context, input *schema.OllamaChatRequest, 
 			Content: result,
 		},
 		Done:            true,
-		DoneReason:      "stop",
+		DoneReason:      doneReason(tokenUsage.Completion, cfg.Maxtokens),
 		TotalDuration:   totalDuration.Nanoseconds(),
 		PromptEvalCount: tokenUsage.Prompt,
 		EvalCount:       tokenUsage.Completion,
@@ -142,7 +142,7 @@ func handleOllamaChatStream(c echo.Context, input *schema.OllamaChatRequest, cfg
 		CreatedAt:       time.Now().UTC(),
 		Message:         schema.OllamaMessage{Role: "assistant", Content: ""},
 		Done:            true,
-		DoneReason:      "stop",
+		DoneReason:      doneReason(tokenUsage.Completion, cfg.Maxtokens),
 		TotalDuration:   totalDuration.Nanoseconds(),
 		PromptEvalCount: tokenUsage.Prompt,
 		EvalCount:       tokenUsage.Completion,
@@ -150,4 +150,15 @@ func handleOllamaChatStream(c echo.Context, input *schema.OllamaChatRequest, cfg
 	writeNDJSON(c, finalChunk)
 
 	return nil
+}
+
+// doneReason reports "length" when generation stopped because it used up the
+// token budget (num_predict or the model's max_tokens), as Ollama does, and
+// "stop" otherwise. It mirrors the "length" finish_reason of
+// /v1/chat/completions and the "max_tokens" stop_reason of /v1/messages.
+func doneReason(completionTokens int, maxTokens *int) string {
+	if maxTokens != nil && *maxTokens > 0 && completionTokens >= *maxTokens {
+		return "length"
+	}
+	return "stop"
 }
