@@ -221,6 +221,48 @@ static void test_reuse() {
     EXPECT(small.count(salt_of(13)) == 2, "a count survives a generation move");
 }
 
+static void test_block_chain() {
+    std::vector<int32_t> a(200);
+    for (size_t i = 0; i < a.size(); i++) {
+        a[i] = (int32_t) (i * 7 + 1);
+    }
+    const salt_t zero = salt_of(0);
+
+    const auto ca = block_chain(a.data(), a.size(), zero, 64);
+    EXPECT(ca.size() == 3, "200 tokens hold three full blocks of 64");
+    EXPECT(block_chain(a.data(), 63, zero, 64).empty(), "under one block: no chain");
+    EXPECT(block_chain(a.data(), a.size(), zero, 0).empty(), "block 0 is refused");
+
+    // a longer prompt with the same start shares the chain as far as the tokens agree
+    std::vector<int32_t> b = a;
+    b[100] = -5; // second block (64..127) differs
+    const auto cb = block_chain(b.data(), b.size(), zero, 64);
+    EXPECT(cb[0] == ca[0], "the first block is shared");
+    EXPECT(cb[1] != ca[1] && cb[2] != ca[2], "a block after the change differs, the chain never rejoins");
+
+    // the tail after the last block does not matter
+    std::vector<int32_t> c(a.begin(), a.begin() + 192);
+    EXPECT(block_chain(c.data(), c.size(), zero, 64) == ca, "same blocks, same chain");
+
+    // another namespace shares nothing
+    const auto cs = block_chain(a.data(), a.size(), salt_of(9), 64);
+    EXPECT(cs[0] != ca[0] && cs[1] != ca[1] && cs[2] != ca[2], "the salt seeds the chain");
+
+    // media: same placeholder tokens, another image
+    const std::vector<std::array<uint64_t, 3>> m1 = { { 70, 16, 111 } };
+    const std::vector<std::array<uint64_t, 3>> m2 = { { 70, 16, 222 } };
+    const auto d1 = block_chain(a.data(), a.size(), zero, 64, m1);
+    const auto d2 = block_chain(a.data(), a.size(), zero, 64, m2);
+    EXPECT(d1[0] == ca[0] && d2[0] == ca[0], "blocks before the media chunk are unchanged");
+    EXPECT(d1[1] != d2[1] && d1[1] != ca[1], "the media id changes the block of its first token");
+
+    // it counts requests with the seen counter
+    seen_counter<uint64_t, u64_bucket> seen;
+    seen.observe(ca);
+    seen.observe(cb);
+    EXPECT(reused_tokens(seen.counts(ca), block_tokens) == 64, "two requests share the first block only");
+}
+
 static void test_resolve() {
     disk_options o;
     EXPECT(resolve_disk(o, "/data/prompt-cache", 8192).on, "on by default");
@@ -297,6 +339,7 @@ int main() {
     test_retention();
     test_watermarks();
     test_reuse();
+    test_block_chain();
     test_resolve();
     if (failures > 0) {
         std::fprintf(stderr, "%d prompt cache policy check(s) failed\n", failures);

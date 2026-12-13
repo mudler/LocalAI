@@ -2369,7 +2369,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 // What an entry depends on, in clear, next to the entries. The
                 // file names carry hashes of it (directory: pin and model;
                 // compat: model file, KV types and layout, RoPE; namespace;
-                // prefix hash). A tier shared between nodes can read this to
+                // prompt hash). A tier shared between nodes can read this to
                 // check that another node's entries fit before loading them.
                 {
                     std::error_code fec;
@@ -2386,8 +2386,8 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                         { "flash_attn", (int) params.flash_attn_type },
                         { "swa_full", params.swa_full },
                         { "compat", server_prompt_cache_disk_compat(params) },
-                        { "prefix_block_tokens", (int) server_tokens::hash_block_size },
-                        { "file_name", "<compat>-<namespace>-<prefix hash>.cache" },
+                        { "prefix_block_tokens", (int) prompt_cache_policy::block_tokens },
+                        { "file_name", "<compat>-<namespace>-<prompt hash>.cache" },
                     };
                     const auto path = fs::u8path(dir) / "manifest.json";
                     const auto tmp  = fs::u8path(dir) / "manifest.json.tmp";
