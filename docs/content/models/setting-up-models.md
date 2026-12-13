@@ -456,7 +456,7 @@ For Kubernetes deployment, see the [Kubernetes installation guide]({{% relref "/
 {{% /tab %}}
 {{% tab title="From Binary" %}}
 
-LocalAI binary releases are available on [GitHub](https://github.com/go-skynet/LocalAI/releases).
+LocalAI binary releases are available on [GitHub](https://github.com/mudler/LocalAI/releases).
 
 ```bash
 # With binary
