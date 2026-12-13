@@ -26,8 +26,8 @@ import (
 // chat on a connection takes a message only while the connection writes to a
 // direct chat that is the person's: the notification chat of the connection,
 // or a chat in which every message came from an account the person paired.
-// A Telegram group can also receive follow-ups to the owner's own request
-// in the original group and topic.
+// A group identified by the connector can receive follow-ups to the owner's request
+// in the original group and thread.
 
 var (
 	// ErrAddonBusy means a turn is running or about to go on, so the chat
@@ -125,10 +125,6 @@ func (s *Service) AddonConversationPlace(ctx context.Context, owner, chatID stri
 	return out, nil
 }
 
-func telegramGroup(b connectors.Binding, chat string) bool {
-	return b.Kind == "telegram" && b.AddonID == "telegram" && strings.HasPrefix(chat, "-")
-}
-
 func groupOriginKey(chatID string) string { return "group-origin:" + chatID }
 
 func groupOrigin(b connectors.Binding, m contract.ConnectorMessage) string {
@@ -138,7 +134,7 @@ func groupOrigin(b connectors.Binding, m contract.ConnectorMessage) string {
 // groupOwner checks the immutable origin as well as today's pairing and access.
 // A listed room or a pairing with a colleague is insufficient.
 func (c *Connectors) groupOwner(ctx context.Context, b connectors.Binding, id string, m contract.ConnectorMessage) bool {
-	if m.Direct || !telegramGroup(b, m.Chat) || m.SenderID == "" || !b.IsMe(m.SenderID, c.o.Clock()) ||
+	if m.Direct || !m.Group || m.SenderID == "" || !b.IsMe(m.SenderID, c.o.Clock()) ||
 		!letsIn(b, m.SenderID, m.SenderUsername, m.Chat, false) {
 		return false
 	}
@@ -157,14 +153,14 @@ func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.C
 		return err
 	}
 	chat, thread, ok := c.PlaceOf(ctx, b.ID, rec.ID)
-	_, known := c.InfoOf(ctx, b.ID, rec.ID)
+	info, known := c.InfoOf(ctx, b.ID, rec.ID)
 	direct := c.directAt(ctx, b.ID, rec.ID)
-	group := telegramGroup(b, chat)
+	group := info.Group
 	if !ok || !known || (!direct && !group) || (direct && group) {
 		out.Reason = contract.ConversationShared
 		return nil
 	}
-	if direct && b.Kind == "telegram" {
+	if direct {
 		// A group handle must never turn into permission to send a direct message.
 		if _, pinned, err := c.o.Store.ChatOf(ctx, b.ID, groupOriginKey(rec.ID)); err != nil || pinned {
 			out.Reason = contract.ConversationShared
@@ -191,8 +187,8 @@ func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.C
 			paired = paired && b.IsPaired(sender, c.o.Clock())
 		}
 	}
+	m := contract.ConnectorMessage{Direct: direct, Group: group, SenderID: sender, SenderUsername: username, Chat: chat, Thread: thread}
 	if group {
-		m := contract.ConnectorMessage{SenderID: sender, SenderUsername: username, Chat: chat, Thread: thread}
 		if !c.groupOwner(ctx, b, rec.ID, m) {
 			out.Reason = contract.ConversationShared
 			return nil
@@ -206,7 +202,7 @@ func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.C
 	switch {
 	case !b.Enabled:
 		out.Closed = "the connection of the conversation is turned off"
-	case rec.AgentID != b.AgentID || c.svc.chatMoved(ctx, rec) || !c.goesOn(ctx, b, rec.ID, chat, thread, sender):
+	case rec.AgentID != b.AgentID || c.svc.chatMoved(ctx, rec) || !c.goesOn(ctx, b, rec.ID, m):
 		out.Closed = "the connection no longer uses this conversation"
 	}
 	return nil
@@ -214,12 +210,11 @@ func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.C
 
 // goesOn says whether the next message at the place would still continue the
 // chat: the person did not start a new one, and a time window did not end.
-func (c *Connectors) goesOn(ctx context.Context, b connectors.Binding, chatID, chat, thread, sender string) bool {
-	if b.ConversationMode() == connectors.ConversationThread && !(telegramGroup(b, chat) && thread != "") {
-		// Each message keeps its chat. A Telegram forum topic has its own mapping.
+func (c *Connectors) goesOn(ctx context.Context, b connectors.Binding, chatID string, m contract.ConnectorMessage) bool {
+	if b.ConversationMode() == connectors.ConversationThread && !(m.Group && m.Thread != "") {
+		// Each message keeps its chat. A group thread has its own mapping.
 		return true
 	}
-	m := contract.ConnectorMessage{SenderID: sender, Chat: chat, Thread: thread}
 	key := c.conversationOf(ctx, b, m)
 	cur, ok, err := c.o.Store.ChatOf(ctx, b.ID, key)
 	if err != nil || !ok || cur != chatID {

@@ -24,6 +24,8 @@ import (
 type PlaceInfo struct {
 	// Direct is true for a conversation with one person.
 	Direct bool `json:"direct,omitempty"`
+	// Group is an affirmative classification from the connector.
+	Group bool `json:"group,omitempty"`
 	// Thread is true when the chat belongs to a thread of the platform.
 	Thread bool `json:"thread,omitempty"`
 	// Name is the channel or group name the add-on gave.
@@ -71,10 +73,10 @@ func safeLink(link string) string {
 // the person, and later messages do not move it. A value that did not change is
 // not written again.
 func (c *Connectors) rememberInfo(ctx context.Context, b connectors.Binding, chatID string, m contract.ConnectorMessage) {
-	info := PlaceInfo{Direct: m.Direct, Thread: m.Thread != "", Name: cutRunes(flatten(m.ChatName), maxPlaceName)}
+	info := PlaceInfo{Direct: m.Direct, Group: m.Group, Thread: m.Thread != "", Name: cutRunes(flatten(m.ChatName), maxPlaceName)}
 	raw, err := json.Marshal(info)
 	if err != nil || len(raw) > maxPlaceValue {
-		raw, _ = json.Marshal(PlaceInfo{Direct: info.Direct, Thread: info.Thread})
+		raw, _ = json.Marshal(PlaceInfo{Direct: info.Direct, Group: info.Group, Thread: info.Thread})
 	}
 	if cur, ok, err := c.o.Store.ChatOf(ctx, b.ID, infoKey(chatID)); err != nil || !ok || cur != string(raw) {
 		if err := c.o.Store.SetChat(ctx, b.ID, infoKey(chatID), string(raw)); err != nil {

@@ -195,9 +195,13 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 	allowed := slices.ContainsFunc(d.Connections(), func(cn delegations.Connection) bool { return cn.Binding == b.ID })
 	if a.Conversation != "" {
 		allowed = d.ConversationsAllowed() && conversationStands(ctx, store, a)
-		if telegramGroup(b, a.Chat) {
-			allowed = allowed && a.Thread == m.Thread && c.groupOwner(ctx, b, a.HostChat, m) &&
-				c.conversationStillOpen(ctx, b, a.HostChat, a.Chat, a.Thread)
+		// Check the stored origin even if the callback omits its group flag
+		// or describes the same destination as a direct chat.
+		allowed = allowed && c.conversationStillOpen(ctx, b, a.HostChat, a.Chat, a.Thread)
+		if c.directAt(ctx, b.ID, a.HostChat) {
+			allowed = allowed && m.Direct
+		} else {
+			allowed = allowed && a.Thread == m.Thread && c.groupOwner(ctx, b, a.HostChat, m)
 		}
 	}
 	if err != nil || !ok || !allowed || d.UserID != b.Owner || d.AddonID != a.AddonID {

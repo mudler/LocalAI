@@ -622,12 +622,12 @@ buttons}` for a chat on a connection. When no message can go there,
   there is accepted only from the person's own browser session.
 - **Who can read it.** A web chat belongs to one person. A direct chat can
   receive posts if it is the notification chat or every sender is paired.
-  In a Telegram group, the owner must start a new conversation from a paired
-  account marked **This is me**. Only that account can use the conversation
-  and answer its actions on Telegram. Posts and files are visible to the group.
-  The host checks the original connection, group, topic and account again on
-  each post. If another sender joins that conversation, it stops accepting posts.
-  Other group chats and channels cannot receive posts.
+  A connector must explicitly identify a group with `group: true` (feature level 37).
+  The owner must start a new conversation from a paired account marked **This is me**.
+  Only that account can answer actions in the group. Group members can read posts and files.
+  The host checks the original connection, group, thread and account on each post.
+  If another sender joins that conversation, it stops accepting posts.
+  Channels and unclassified destinations cannot receive posts.
 - **When it is refused:**
   - `scope`: no agreement, no delegation, or the handle is not this
     delegation's.

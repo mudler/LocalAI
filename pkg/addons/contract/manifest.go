@@ -203,7 +203,11 @@ func (r VersionRange) isHostAPI() bool {
 // key of the content of the view. Not a manifest field, see
 // ViewKeyFeatureLevel.
 // Level 36: connectionId on delegation.get connections and connector.notify.
-const HostFeatureLevel uint64 = 36
+// Level 37: explicit group destinations on connector messages and actions.
+const HostFeatureLevel uint64 = 37
+
+// ConnectorGroupFeatureLevel lets connectors identify group conversations.
+const ConnectorGroupFeatureLevel uint64 = 37
 
 // NotifyConnectionFeatureLevel lets an add-on address one delegated connection.
 const NotifyConnectionFeatureLevel uint64 = 36

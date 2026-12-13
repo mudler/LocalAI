@@ -47,7 +47,7 @@ var _ = Describe("the Bot API client", func() {
 	})
 
 	DescribeTable("marks a conversation as direct only for a private chat",
-		func(chatType string, direct bool) {
+		func(chatType string, direct, group bool) {
 			f := newFakeBot()
 			f.reply["getUpdates"] = func(map[string]any) (int, string) {
 				return 200, fmt.Sprintf(`{"ok":true,"result":[
@@ -57,12 +57,14 @@ var _ = Describe("the Bot API client", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(ups).To(HaveLen(1))
 			Expect(ups[0].Direct).To(Equal(direct), chatType)
+			Expect(ups[0].Group).To(Equal(group), chatType)
 		},
-		Entry("private", "private", true),
-		Entry("group", "group", false),
-		Entry("supergroup", "supergroup", false),
-		Entry("a type nobody knows counts as a group", "forum", false),
-		Entry("no type counts as a group", "", false),
+		Entry("private", "private", true, false),
+		Entry("group", "group", false, true),
+		Entry("supergroup", "supergroup", false, true),
+		Entry("channel", "channel", false, false),
+		Entry("unknown type", "forum", false, false),
+		Entry("no type", "", false, false),
 	)
 
 	DescribeTable("types an error and keeps the token out of it",

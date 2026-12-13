@@ -397,6 +397,7 @@ func (t *API) updates(ctx context.Context, token string, offset int64, timeoutSe
 			m.Text, m.Entities = m.Caption, m.CaptionEntities
 		}
 		u.Chat, u.Direct = strconv.FormatInt(m.Chat.ID, 10), m.Chat.Type == "private"
+		u.Group = m.Chat.Type == "group" || m.Chat.Type == "supergroup"
 		if !u.Direct {
 			u.ChatName = m.Chat.Title // a group names itself in every update
 		}
@@ -711,6 +712,7 @@ func (t *API) tapped(ctx context.Context, token string, u contract.ConnectorMess
 	}
 	m := cb.Message
 	u.Chat, u.Direct = strconv.FormatInt(m.Chat.ID, 10), m.Chat.Type == "private"
+	u.Group = m.Chat.Type == "group" || m.Chat.Type == "supergroup"
 	if !u.Direct {
 		u.ChatName = m.Chat.Title
 		// A tap is aimed at the bot's own message: it is addressed to the bot.

@@ -484,7 +484,7 @@ var _ = Describe("a chat that is written from two threads", func() {
 		Expect(fake.said("7")).NotTo(ContainSubstring("note of tell"))
 	})
 
-	It("does not call a group private because a direct message waits", func() {
+	It("keeps a direct message separate from an unclassified room during a turn", func() {
 		setup(nil, studio.ConnectorInput{})
 		group := contract.ConnectorMessage{Chat: "G1", Mention: true, MessageID: "g1", SenderID: "11", SenderName: "S", Text: "alpha"}
 		ingest(group)
@@ -492,9 +492,11 @@ var _ = Describe("a chat that is written from two threads", func() {
 			l, _ := r.svc.List(ctx, alice, 10)
 			return len(l) == 1 && len(r.h.Sent(l[0].ID)) == 1
 		})
+		roomID := chatID()
 		ingest(contract.ConnectorMessage{Chat: "D11", Direct: true, MessageID: "d1", SenderID: "11", SenderName: "S", Text: "bravo"})
-		Expect(queued()).To(HaveLen(1))
-		p, err := r.svc.AddonConversationPlace(ctx, alice, chatID())
+		Expect(r.svc.List(ctx, alice, 10)).To(HaveLen(2))
+		Expect(r.svc.Pending(ctx, alice, roomID)).To(BeEmpty())
+		p, err := r.svc.AddonConversationPlace(ctx, alice, roomID)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(p.Reason).To(Equal(contract.ConversationShared))
 		openA()

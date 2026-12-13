@@ -242,7 +242,7 @@ calls. The limits come from the platforms' own documents: see the table in
 [File limits]({{% relref "/features/chat-apps/answers#file-limits" %}}).
 
 **Inbound.** A pull add-on answers `poll` with normalized messages (`cursor`, `chat`,
-`thread`, `direct`, `mention`, `messageId`, `replyTo`, `senderId`, `senderName`,
+`thread`, `direct`, `group`, `mention`, `messageId`, `replyTo`, `senderId`, `senderName`,
 `senderUsername`, `chatName`, `link`, `text`, `unsupported`, `media`, `mediaKinds`, `skip`) and
 the next offset. `chatName` (the channel or group name) and `link` (an https address of the message or
 its thread) are optional and are only shown to the owner in the header of the chat.
@@ -257,6 +257,17 @@ where the old one stopped. A push add-on calls the host operation `connector.inb
 with `{"bindingId", ...message}`; it is an [inbound operation]({{% relref "/addons/contract-reference/host-operations#inbound-operations" %}}).
 Both paths end in one function of the host, so the allowlist, the sender log and the
 rate limit are the same.
+
+**Group replies (feature level 37).** Set `group: true` only when the platform
+identifies the destination as a group. Include it on messages and action
+callbacks, with the same `chat`, `thread` and stable `senderId`. Leave `group` out
+for channels and unknown destinations. The host rejects a message that sets
+both `direct` and `group`. Set `featureLevel` to at least 37 in your manifest
+before sending `group`.
+
+A mention alone allows the bot to answer a message. It does not authorize
+a later add-on post. For group follow-ups, the host also checks the
+[account and original conversation]({{% relref "/addons/contract-reference/host-operations#post-into-a-conversation-feature-level-25" %}}).
 
 A message is answered when it is `direct` (a private chat) or a `mention` (it
 addresses the bot in a group, such as a Slack mention or a reply in a thread the bot

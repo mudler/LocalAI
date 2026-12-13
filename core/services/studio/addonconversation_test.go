@@ -219,6 +219,64 @@ var _ = Describe("messages of an add-on in a conversation", func() {
 			Expect(x.bot.answers()[1]).To(Equal("From the add-on notes:\nThe build is green."))
 		})
 
+		DescribeTable("uses connector group metadata with opaque identifiers", func(mode, thread string) {
+			fake := &placeAddon{}
+			kind := contract.ConnectorKind{ID: "chatty", Title: "Chatty", Delivery: contract.DeliveryPull}
+			tr := studiobot.NewTransport(studiobot.Addon{ID: "chat-addon", Kind: kind, Runtime: fake})
+			r := newConnRigWith(newShared(), connStore(), tr, connSay("reply"), nil)
+			b := r.bind(studio.ConnectorInput{Kind: kind.ID, Allow: []string{"U1"}, Conversation: mode})
+			b, err := r.store.GetBinding(ctx, b.ID)
+			Expect(err).NotTo(HaveOccurred())
+			for i := range b.Paired {
+				b.Paired[i].Me = true
+			}
+			Expect(r.store.PutBinding(ctx, b)).To(Succeed())
+			ingest := func(chat string, direct, group bool) error {
+				m := contract.ConnectorMessage{Chat: chat, Thread: thread, Direct: direct, Group: group, Mention: true, SenderID: "U1", Text: "hello", MessageID: "msg"}
+				return r.conns.Ingest(ctx, b.AddonID, contract.ConnectorInbound{BindingID: b.ID, ConnectorMessage: m})
+			}
+			idle := func() {
+				Eventually(r.conns.RepliesActiveForTest, "10s", "10ms").Should(BeFalse())
+			}
+			Expect(ingest("room:blue", true, true)).To(MatchError(connectors.ErrInvalid))
+			Expect(ingest("room:blue", false, true)).To(Succeed())
+			idle()
+			chats, err := r.svc.List(ctx, alice, 10)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(chats).To(HaveLen(1))
+			p := place(r.svc, alice, chats[0].ID)
+			Expect(p.Reason).To(BeEmpty())
+			Expect(p.Closed).To(BeEmpty())
+			Expect(p.Chat).To(Equal("room:blue"))
+			Expect(p.Thread).To(Equal(thread))
+			Expect(ingest("room:red", false, true)).To(Succeed())
+			idle()
+			Expect(ingest("-opaque", true, false)).To(Succeed())
+			idle()
+			Expect(ingest("-channel", false, false)).To(Succeed())
+			idle()
+			chats, err = r.svc.List(ctx, alice, 10)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(chats).To(HaveLen(4))
+			var refused int
+			for _, chat := range chats {
+				if place(r.svc, alice, chat.ID).Reason == contract.ConversationShared {
+					refused++
+				}
+			}
+			Expect(refused).To(Equal(1))
+			_, _, err = r.svc.PostAddonConversation(ctx, alice, post(p, "update"))
+			Expect(err).NotTo(HaveOccurred())
+			fake.mu.Lock()
+			defer fake.mu.Unlock()
+			last := fake.ops[len(fake.ops)-1]
+			Expect(last.Chat).To(Equal(p.Chat))
+			Expect(last.Thread).To(Equal(thread))
+		},
+			Entry("per sender", connectors.ConversationSender, ""),
+			Entry("per thread", connectors.ConversationThread, "thread:blue"),
+		)
+
 		ownerGroup := func() rig {
 			x := setup(studio.ConnectorInput{Allow: []string{"-500", "11"}}, false)
 			b, err := x.r.store.GetBinding(ctx, x.b.ID)
@@ -316,18 +374,26 @@ var _ = Describe("messages of an add-on in a conversation", func() {
 			tok := delegations.NewToken()
 			Expect(x.store.AddActions(ctx, []delegations.Action{{Token: tok, Notification: "n1", AddonID: "notes", Delegation: d.ID, UserID: alice,
 				HostChat: id, Conversation: c.Handle, Binding: x.b.ID, Chat: "-500", Thread: "42", Action: "yes", Label: "Yes", CreatedAt: now, ExpiresAt: now.Add(time.Hour)}})).To(Succeed())
-			tap := func(update, sender, topic int) {
+			tap := func(update, sender, topic int, kind string) {
 				x.bot.mu.Lock()
 				x.bot.updates = append(x.bot.updates, map[string]any{"update_id": update, "callback_query": map[string]any{
 					"id": "cb", "from": map[string]any{"id": sender}, "data": contract.DelegatedActionsPrefix + tok,
-					"message": map[string]any{"message_id": 5, "chat": map[string]any{"id": -500, "type": "supergroup"}, "is_topic_message": true, "message_thread_id": topic}}})
+					"message": map[string]any{"message_id": 5, "chat": map[string]any{"id": -500, "type": kind}, "is_topic_message": true, "message_thread_id": topic}}})
 				x.bot.mu.Unlock()
 				waitFor("the tap response", func() bool { return len(x.bot.answers()) == update })
 			}
-			tap(2, 22, 42)
-			tap(3, 11, 43)
-			tap(4, 11, 42)
-			Expect(x.bot.answers()[1:]).To(Equal([]string{"This action is no longer available.", "This action is no longer available.", "Got it: Yes."}))
+			tap(2, 22, 42, "supergroup")
+			tap(3, 11, 43, "supergroup")
+			tap(4, 11, 42, "channel")
+			pin, ok, err := x.r.store.ChatOf(ctx, x.b.ID, "group-origin:"+id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ok).To(BeTrue())
+			Expect(x.r.store.ClearChat(ctx, x.b.ID, "group-origin:"+id)).To(Succeed())
+			tap(5, 11, 42, "private")
+			Expect(x.r.store.SetChat(ctx, x.b.ID, "group-origin:"+id, pin)).To(Succeed())
+			tap(6, 11, 42, "supergroup")
+			Expect(x.bot.answers()[1:5]).To(HaveEach(Equal("This action is no longer available.")))
+			Expect(x.bot.answers()[5]).To(Equal("Got it: Yes."))
 		})
 
 		It("refuses a group chat without a verified owner", func() {

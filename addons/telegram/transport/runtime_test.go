@@ -3,6 +3,7 @@ package transport_test
 
 import (
 	"context"
+	"os"
 	"strings"
 
 	"github.com/mudler/LocalAI/addons/telegram/transport"
@@ -14,6 +15,20 @@ import (
 var _ = Describe("the connector route", func() {
 	ctx := context.Background()
 	run := func(f *fakeBot) transport.Runtime { return transport.Runtime{API: f.client()} }
+
+	It("keeps a connector that sends group metadata off hosts that cannot decode it", func() {
+		raw, err := os.ReadFile("../manifest.json")
+		Expect(err).NotTo(HaveOccurred())
+		m, err := contract.ParseManifest(raw)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(m.RequiredFeatureLevel()).To(BeNumerically(">=", contract.ConnectorGroupFeatureLevel))
+		h := contract.HostCompatibility{Host: contract.HostVersion, API: contract.HostAPIVersion,
+			Protocol: contract.HostProtocolVersion, SDK: contract.HostSDKVersion, DataFormat: contract.HostDataFormatVersion,
+			FeatureLevel: contract.HostFeatureLevel, OS: m.OS, Arch: m.Arch}
+		Expect(contract.ValidateManifest(m, h)).To(Succeed())
+		h.FeatureLevel = contract.ConnectorGroupFeatureLevel - 1
+		Expect(contract.ValidateManifest(m, h)).To(MatchError("needs a newer LocalAI"))
+	})
 
 	It("polls and answers the next offset past the last update, skipped ones included", func() {
 		f := newFakeBot()
