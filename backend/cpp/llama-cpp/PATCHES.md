@@ -72,6 +72,7 @@ description. `patch` ignores all of it.
 | `0095-dflash2-attn-mix-tap.patch` | DFlash2 drafter for Qwen4-35B-A3B: the target layers it reads are tapped at the gated attention pre-mix (`attn_mix.cur`), the tensor the drafter was trained on, instead of the plain mean of the hyper-connection streams. Same layers, same extraction path; about 15 lines in `src/models/qwen4exp.cpp`. Ideas of ggml-org/llama.cpp#33695 and #33879 (both open), without their other parts. On Thor, code drafts of 7 were accepted at a mean length of 5.0 instead of 3.5, and 92 instead of 65 tokens per second. On by default; `LLAMA_LOCALAI_DFLASH_TAP=mean` taps the stream mean as upstream (no model option). Drop it when the pin contains #33695 or #33879. Rules below. |
 | `0096-cuda-lightning-indexer-small-tile.patch` | **Changes output: greedy results can differ from upstream (keys rounded to half precision for batches of 2 to 7 tokens); seen on GB10 with MTP at 8K and 100K.** Backport of ggml-org/llama.cpp#33993 (open): for 2 to 7 tokens (a speculative verify window, several decoding sequences) the 4-head lightning indexer of the qwen4exp layers runs the tile kernel, which reads the keys once for several tokens. The prompt path does not change. On Thor, Qwen4-35B-A3B decoding 4 or 6 sequences at a 32K context was 2.6% to 4.8% faster, and 4 sequences at 100K 11% faster; with MTP, one stream, 0% to 1.6%. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_LI_SMALL_TILE=0` or the model option `localai_li_small_tile:false` turns it off, `LLAMA_LOCALAI_LI_SMALL_TILE=1` or `localai_li_small_tile:true` turns it on for every GPU. On GB10, 6 sequences decoded 5% faster at 32K and 34% faster at 100K, 4 sequences 18% faster at 100K. Drop it when the pin contains #33993. Rules below. |
 | `0097-cuda-hc-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, models with hyper-connection residual streams (qwen4exp): the RMS_NORM and MUL in front of each mix are not run. The matmul quantises its input straight from the raw stream and the DSV4_HC_PRE computes the norm again. Same arithmetic, bit-identical output. On GB10, Qwen4-35B-A3B read 4K, 16K and 100K token prompts 4% to 5% faster; on Thor, 4K and 16K prompts about 2% faster. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_HC_NORM=0` or the model option `localai_hc_norm:false` turns it off, `LLAMA_LOCALAI_HC_NORM=1` or `localai_hc_norm:true` turns it on for every NVIDIA GPU. Rules below. |
+| `0101-checkpoint-fork.patch` | RAM prompt cache, models that restore from context checkpoints (hybrid, recurrent, SWA): a request that leaves a cached conversation before its last checkpoint (another conversation with the same system prompt) saves or keeps that conversation instead of overwriting it. Switch: `LLAMA_LOCALAI_CKPT_FORK=0`. See "Rules for 0101" below. |
 
 ## Runtime switches
 
@@ -2057,6 +2058,27 @@ slower from 4 tokens up (8 tokens: 317 vs 281 us, 303 vs 272 us), but the
 2-token gain does not show end to end. On Thor few-row MMQ for `MUL_MAT_ID`
 starts at 6 tokens, as in the table above.
 
+Draft acceptance with the changed verify windows (NVIDIA Thor, switch off
+against on, `llama-server`, one stream, greedy, 8 requests of up to 384
+tokens, 3 runs; drafts below are the largest number per step):
+
+| Model and drafter | Accepted, off / on | Decode t/s, off / on |
+|---|---|---|
+| Qwen4-35B-A3B (mostly Q6_K and Q5_K), MTP, 6 drafts | 80.3% / 81.5% | 63.2 / 64.0 |
+| Same, MTP, 3 drafts | 70.5% / 68.6% | 60.5 / 60.1 |
+| Same, DFlash2, 7 drafts | 38.8% / 41.6% | 57.1 / 59.5 |
+| Qwen3-8B Q4_K_M, Qwen3-0.6B draft model, 1 draft | 82.3% / 81.7% | 51.0 / 54.8 (+7.5%) |
+| Same, 2 drafts | 74.6% / 75.0% | 53.7 / 63.2 (+17.6%) |
+
+No loss of acceptance was found: the differences have both signs, and on the
+requests whose text is the same with both settings the total accepted count
+differs by 3 tokens or less and the total rate by 1.3 points or less (one
+DFlash2 request alone went from 91% to 85%). The Qwen4 differences in t/s are not a gain of the patch,
+because the texts differ. Drafted greedy text differs from plain greedy text in
+3 to 5 of the 8 requests with the switch off as well as on, so verify batches
+are not exact either way. With no drafting, the switch changed the Qwen4 text
+in 5 of 8 requests and did not change the Qwen3 text.
+
 Drop or retune it when the pin changes `ggml_cuda_mmq_few_min_ncols` for
 these GPUs (probe: a Thor entry, or a GB10 start other than 2).
 
@@ -3521,6 +3543,97 @@ of 1 run.
 | Thor | 4096 | 1219 | 1245 | +2.1% |
 | Thor | 16384 | 1190 | 1212 | +1.8% |
 
+## Rules for 0101 (a fork does not destroy the other conversation)
+
+A hybrid or recurrent state cannot be rolled back. When two conversations
+share a long system prompt, upstream picks the slot of the first one by
+prefix similarity, saves it only if more than half of its tokens would be
+lost, and then restores the checkpoint at the end of the system prompt. The
+first conversation is gone, and its next turn computes its whole history
+again. The same happens to an entry of the RAM cache, which a load removes.
+
+The rule: a request is a **fork** of a prompt when it shares fewer tokens with
+it than the prompt's last checkpoint covers. The next turn of a conversation is
+never a fork, because it diverges after the checkpoint made 4 tokens before the
+end of the previous prompt (`prompt_cache_policy::is_fork`).
+
+- A slot that a fork takes over is saved to the RAM cache first.
+- A load by a fork copies the entry and keeps it.
+- The entry of the returning conversation wins over a forked slot, also when
+  it keeps a smaller share of its tokens.
+
+`LLAMA_LOCALAI_CKPT_FORK=0` is exactly upstream. There is no model option.
+
+Measured on Thor (not on GB10 or other hardware): Qwen4-35B-A3B (iBalanced),
+4 slots, unified KV, ubatch 512, one client per user, greedy, system prompt of
+about 4.9K tokens, a next turn of about 110 new tokens. Median of 3 runs for
+stock and 0101 in the first row, of 2 or 3 in the others. "Re-read" is the sum
+of prompt tokens computed in the whole run.
+
+| Workload | Re-read, stock | Re-read, 0101 | First token p50 from turn 2, stock | 0101 | Run time, stock | 0101 |
+|---|---|---|---|---|---|---|
+| 4 users in turn, 5 turns | 17296 | 7122 | 1.20 s | 0.34 s | 68.1 s | 57.2 s |
+| the same, with thinking | 14832 | 7940 | 0.83 s | 0.44 s | 49.7 s | 41.7 s |
+| per-user lines after the system prompt | 22482 | 8401 | 1.34 s | 0.34 s | 62.7 s | 46.0 s |
+| 6 users at once, 4 slots | 27193 | 22367 | 1.58 s | 0.84 s | 55.9 s | 50.4 s |
+| 4 users, 2 slots, 2.8K-token turns | 57187 | 57187 | 2.97 s | 2.97 s | 86.2 s | 86.1 s |
+| 3 users, no shared system prompt, thinking | 6884 | 6884 | 0.58 s | 0.57 s | 32.5 s | 32.4 s |
+
+The run-to-run spread of the run time was 0.4 s or less, except 1.7 s for
+stock with concurrent users.
+
+**Output.** Greedy text can differ from upstream in the shared-prompt rows:
+upstream computes the history again in one piece, 0101 restores the state that
+the conversation itself computed turn by turn, and the two differ in float
+rounding. The reference is stock with every conversation in a slot of its own
+(`id_slot`, `--no-cache-idle-slots`), where nothing disturbs it: 0101 gave the
+same text as that reference in every turn of the four shared-prompt workloads
+with one client at a time and of the no-shared-prompt one. With 6 concurrent
+users there is no fixed reference, stock text already differs between its own
+runs. With the switch off the text was that of stock.
+
+**Memory.** A checkpoint of this model is 63 MiB. A cached conversation with 3
+checkpoints and its state is about 400 MiB, so conversations that upstream
+destroyed now use the RAM cache (1.6 GiB after the 4-user run against 63 MiB),
+up to `cache_ram` (8192 MiB by default). A save took 10 to 46 ms. Against the undisturbed reference the first token
+comes about 60 ms later (0.34 s against 0.28 s): the save and the restore.
+
+**With paged serving** (the `grpc-server`, LocalAI's defaults, same model and
+workloads, one client at a time, Thor). With the disk prompt cache off the gain
+is that of the table above; with it on (the default) upstream recovers by
+itself after the first turns, because a disk entry of the shared prefix makes
+it save the slots, and little is left.
+
+| Disk cache, workload | Re-read, stock | 0101 | First token p50 from turn 2, stock | 0101 | Run time, stock | 0101 | Runs |
+|---|---|---|---|---|---|---|---|
+| off, 4 users in turn | 17296 | 7119 | 1.19 s | 0.34 s | 60.7 s | 44.7 s | 2 |
+| off, with thinking | 14832 | 7940 | 0.83 s | 0.43 s | 49.7 s | 41.7 s | 2 |
+| off, per-user lines | 22594 | 8401 | 1.34 s | 0.34 s | 64.0 s | 44.9 s | 2 |
+| on, 4 users in turn | 7353 | 7119 | 0.32 s | 0.33 s | 50.1 s | 46.0 s | 2 to 3 |
+| on, per-user lines | 9038 | 8400 | 0.32 s | 0.33 s | 45.0 s | 44.8 s | 2 to 3 |
+| on, 1 GiB `cache_ram` | 17296 | 16100 | 1.20 s | 1.07 s | 61.0 s | 53.8 s | 1 |
+| on, 6 users at once | 32244 | 32242 | 1.20 s | 1.18 s | 55.9 s | 55.7 s | 1 |
+| on, 6 users at once, 24K pool | 23463 | 22364 | 1.40 s | 0.91 s | 46.6 s | 44.5 s | 1 |
+
+No request failed, was preempted or failed a restore in any cell, and the lowest
+free memory and the server's RSS were as with stock. With paged serving the text
+of 0101 is not always that of the undisturbed reference (all turns with
+thinking, 11 to 15 of 20 in the other two cells; stock 4 to 10 of 20), and some
+cells differ between their own runs, for stock as well.
+
+Not measured: SWA models, discrete GPUs, GB10.
+
+Measured and not carried, same runs:
+
+- **A checkpoint where two prompts diverge** (vLLM's shared-prefix checkpoint).
+  With the rule above it changed re-read by 3 tokens or fewer. Alone it cut
+  re-read by 1% to 19%, added a 63 MiB checkpoint per fork, and changed text.
+  A chat template already gives a checkpoint where each user message starts.
+- **Always keeping the newest checkpoint and the one before it.** Not built:
+  without a shared prompt each turn already re-read only its new message
+  (the checkpoint 4 tokens before the end of the previous prompt is restored),
+  although the spacing rule of `create_checkpoint` removed older checkpoints.
+
 ## Measured and not carried (small upstream pull requests, December 2026)
 
 GB10, Qwen3.8 Flash-Next IQ3_XXS unless said, greedy, three alternating runs,
@@ -3666,6 +3779,50 @@ gate is the same as order by arrival, so that order was measured.
 
 Why not carried: the order by uncached tokens (shortest first) helps with and
 without KV pressure. Throughput is the same within 1%.
+
+### ggml-org/llama.cpp#34122 (CUDA: q8_1 rows of RMS_NORM*w written by the norm)
+
+Open pull request, read at its head `3a845a3d`. The fused norm kernel also
+writes its output as q8_1 rows, and MMVQ reads them instead of quantizing its
+input once per matmul. It applies on top of the series with small fuzz.
+
+Measured on NVIDIA Thor (compute capability 11.0), one build, the pull
+request's environment variable `GGML_CUDA_CONVERT_SCRATCH` 0 and 1.
+
+- `test-backend-ops` for RMS_NORM, RMS_NORM_MUL_ADD, MUL_MAT and MUL_MAT_ID
+  passes. These tests do not go through `graph_optimize`, so they do not cover
+  the new path.
+- `llama-perplexity` output is identical on Qwen4-35B-A3B and Qwen3.8-27B
+  Q4_K_M at ubatch 1, 4 and 8, also with the V projection on the CPU.
+- Server, 192 tokens, 1 and 8 streams, 3 alternated rounds: single-stream text
+  is identical. Text at 8 streams differs between repeats of the same arm too.
+- On dense models the path runs: with `GGML_CUDA_DISABLE_GRAPHS=1`,
+  `quantize_q8_1` calls over one prompt and 16 decode tokens drop from 2707 to
+  897 (Qwen3-0.6B). With graph replay on, Qwen3.8-27B drops from 677 to 257.
+- **On Qwen4-35B-A3B it does not run at all**: 7289 calls with 0 and with 1,
+  also with `LLAMA_LOCALAI_HC_NORM=0`. In `qwen4exp.cpp`, attention and FFN
+  read the output of the hyper-connection mix (`DSV4_HC_PRE`), not of
+  `RMS_NORM * w`, and the one norm that does feed a matmul is reshaped to a
+  wider row, which the pull request's lookup rejects. The Qwen4 rows below
+  therefore show only noise.
+
+| Setting (decode tok/s, 3 rounds) | Change with the rows from the norm |
+|---|---:|
+| Qwen4-35B-A3B, `llama-batched-bench`, 1 and 8 streams | 55.6 to 55.6, 175.5 to 175.8 |
+| Qwen4-35B-A3B, server, plain, MTP and DFlash2, 15 cells | -2.0% to +0.8% |
+| Qwen3.8-27B Q4_K_M, `llama-batched-bench`, 1 and 8 streams | 13.3 to 13.4, 88.9 to 87.9 |
+| Qwen3.8-27B Q4_K_M, server, plain and DFlash2, 12 cells | -0.8% to +0.2% |
+| Qwen3-0.6B Q4_K_M, `llama-batched-bench`, 1 and 8 streams | +0.2%, +1.1% |
+
+Why not carried: no setting gains 2%. Where the path runs, the quantize
+launches go away, but they do not cost measurable decode time on this GPU.
+For Qwen4 there is nothing to gain from it.
+
+Open, if someone asks again:
+
+- Discrete GPUs: the pull request reports +2.5% to +7% decode on an RTX PRO
+  6000 Blackwell. LocalAI has not measured it.
+- GB10 was not run.
 
 ## Rules for 0002
 

@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -108,6 +109,7 @@ type Selector struct {
 	failed   map[Setting]probeFailure
 	loadNote string
 	// sharing counts, for each backend, how its sandboxes got their files.
+	// Open fills it and nothing writes it afterwards.
 	sharing map[Setting]*sharedbase.Sharing
 }
 
@@ -119,7 +121,14 @@ type settings struct {
 	// SharedBase is nil while the administrator never chose, so that a later
 	// release can change the default without changing a saved "off".
 	SharedBase *bool `json:"sharedBase,omitempty"`
+	// SharedBaseBackends names the backends that could share when a saved
+	// "on" was chosen; it turns on no other. A file without it is from a
+	// release in which KVM could not share.
+	SharedBaseBackends []string `json:"sharedBaseBackends,omitempty"`
 }
+
+// sharedBefore are the backends of a saved "on" without SharedBaseBackends.
+var sharedBefore = []string{string(GVisor), string(VZ)}
 
 type probeFailure struct {
 	err error
@@ -139,6 +148,9 @@ func Open(o Options) (*Selector, error) {
 		o.Sharing = sharedbase.Backends()
 	}
 	s := &Selector{o: o, sharing: map[Setting]*sharedbase.Sharing{}, path: filepath.Join(o.DataDir, "settings.json"), held: map[Setting]sandbox.Backend{}, failed: map[Setting]probeFailure{}}
+	for _, b := range []Setting{KVM, GVisor, VZ, Host} {
+		s.sharing[b] = s.newSharing(b)
+	}
 	s.set = settings{Backend: Auto}
 	raw, err := os.ReadFile(s.path)
 	switch {
@@ -159,7 +171,7 @@ func Open(o Options) (*Selector, error) {
 		if m := f.StartLimitMinutes; m >= int(MinStartLimit/time.Minute) && m <= int(MaxStartLimit/time.Minute) {
 			s.set.StartLimitMinutes = m
 		}
-		s.set.SharedBase = f.SharedBase
+		s.set.SharedBase, s.set.SharedBaseBackends = f.SharedBase, f.SharedBaseBackends
 	}
 	return s, nil
 }
@@ -294,7 +306,8 @@ func (s *Selector) Set(b Setting) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	next := settings{Backend: b, HostConfirmed: s.set.HostConfirmed && b == Host, StartLimitMinutes: s.set.StartLimitMinutes, SharedBase: s.set.SharedBase}
+	next := settings{Backend: b, HostConfirmed: s.set.HostConfirmed && b == Host, StartLimitMinutes: s.set.StartLimitMinutes,
+		SharedBase: s.set.SharedBase, SharedBaseBackends: s.set.SharedBaseBackends}
 	if b == Host {
 		if !s.set.HostConfirmed {
 			return ErrNotConfirmed
@@ -352,20 +365,16 @@ func (s *Selector) SetStartLimit(d time.Duration) error {
 	return nil
 }
 
-// Sharing is what the backend of kind b asks when it makes a sandbox.
-func (s *Selector) Sharing(b Setting) *sharedbase.Sharing {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sh := s.sharing[b]
-	if sh == nil {
-		sh = &sharedbase.Sharing{Enabled: func() bool {
-			s.mu.Lock()
-			defer s.mu.Unlock()
-			return s.o.Sharing.On(s.set.SharedBase, string(b))
-		}}
-		s.sharing[b] = sh
-	}
-	return sh
+// Sharing is what the backend of kind b asks when it makes a sandbox. It takes
+// no lock: a constructor calls it while get holds it.
+func (s *Selector) Sharing(b Setting) *sharedbase.Sharing { return s.sharing[b] }
+
+func (s *Selector) newSharing(b Setting) *sharedbase.Sharing {
+	return &sharedbase.Sharing{Enabled: func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.o.Sharing.On(s.sharedChoice(string(b)), string(b))
+	}}
 }
 
 // SetSharedBase saves whether new sandboxes share their files. Running
@@ -374,12 +383,38 @@ func (s *Selector) SetSharedBase(on bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	prev := s.set
-	s.set.SharedBase = &on
+	s.set.SharedBase, s.set.SharedBaseBackends = &on, nil
+	if on {
+		for name, sup := range s.o.Sharing {
+			if sup.Able {
+				s.set.SharedBaseBackends = append(s.set.SharedBaseBackends, name)
+			}
+		}
+		slices.Sort(s.set.SharedBaseBackends)
+	}
 	if err := s.save(); err != nil {
 		s.set = prev
 		return err
 	}
 	return nil
+}
+
+// sharedChoice is the saved choice as it holds for backend: an "on" that was
+// chosen when backend could not share is no choice about it. An "off" holds
+// for every backend. The caller holds mu.
+func (s *Selector) sharedChoice(backend string) *bool {
+	on := s.set.SharedBase
+	if on == nil || !*on {
+		return on
+	}
+	chosen := s.set.SharedBaseBackends
+	if chosen == nil {
+		chosen = sharedBefore
+	}
+	if !slices.Contains(chosen, backend) {
+		return nil
+	}
+	return on
 }
 
 // SharedBaseStatus is what the administrator sees of shared trees.
@@ -492,8 +527,8 @@ func (s *Selector) Status() Status {
 	active := Setting(st.Active)
 	st.SharedBase = SharedBaseStatus{
 		Supported: s.o.Sharing[st.Active].Able,
-		Enabled:   s.o.Sharing.On(s.set.SharedBase, st.Active),
-		Chosen:    s.set.SharedBase != nil,
+		Enabled:   s.o.Sharing.On(s.sharedChoice(st.Active), st.Active),
+		Chosen:    s.sharedChoice(st.Active) != nil,
 		Stats:     s.sharing[active].Stats(),
 	}
 	st.HostNotice = st.Active == string(Host)

@@ -6,13 +6,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 )
 
 // geteuid is os.Geteuid. It is a variable so that a test can check the
@@ -105,5 +108,36 @@ func New(opts Options) (*Backend, error) {
 	if err := sweepOnce(opts.StateDir); err != nil {
 		return nil, err
 	}
+	// After the sweep: a base that only a removed sandbox used goes. Only the
+	// process that owns the sandboxes owns their bases.
+	if opts.BaseDir != "" && ownsState(opts.StateDir) {
+		b.bases = openBases(opts.BaseDir, opts.BaseLimits)
+	}
 	return b, nil
+}
+
+var (
+	basesMu sync.Mutex
+	// bases holds the cache of each folder for the life of the process. The
+	// add-on makes a Backend again for a status probe or a change of backend,
+	// while sandboxes of an earlier one still run, and a second Cache on their
+	// folder would remove what the first one is building.
+	bases = map[string]*sharedbase.Cache{}
+)
+
+// openBases returns the cache of dir, or nil when it can not be opened:
+// sandboxes still work, each with its own copy.
+func openBases(dir string, limits sharedbase.Options) *sharedbase.Cache {
+	basesMu.Lock()
+	defer basesMu.Unlock()
+	if c, ok := bases[dir]; ok {
+		return c
+	}
+	c, err := sharedbase.Open(dir, limits)
+	if err != nil {
+		log.Printf("chv: no shared trees: %v", err)
+		return nil
+	}
+	bases[dir] = c
+	return c
 }

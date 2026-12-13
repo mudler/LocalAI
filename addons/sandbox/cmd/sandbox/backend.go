@@ -245,6 +245,8 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 				return nil, err
 			}
 			return chv.New(chv.Options{
+				BaseDir:      bases(backends.KVM),
+				Sharing:      sel.Sharing(backends.KVM),
 				StateDir:     filepath.Join(dataDir, "run", "kvm"),
 				CacheDir:     filepath.Join(dataDir, imagesDir, "kvm"),
 				DefaultImage: guestImage,

@@ -19,6 +19,9 @@ type Sys interface {
 	Remove(path string) error
 	Symlink(target, path string) error
 	LoopbackUp() error
+	// DenyUserNamespaces stops this process and all that it starts from
+	// making a user namespace.
+	DenyUserNamespaces() error
 	Glob(pattern string) ([]string, error)
 }
 
@@ -161,6 +164,32 @@ func Boot(sys Sys, cfg BootConfig) error {
 				"lowerdir="+cfg.Home+",upperdir=/run/upper/home/data,workdir=/run/upper/home/work"+overlay)
 		},
 	)
+	// A shared tree still holds the files that the delta hides, deleted ones
+	// too. The overlay has its own reference to the tree and to the delta, so
+	// an empty mount on top of each takes them away from the processes of the
+	// guest.
+	if cfg.DeltaBind != "" || cfg.DeltaTag != "" {
+		hide := []string{"/run/lower", "/run/delta"}
+		if cfg.DeltaBind != "" {
+			// gVisor: the folders that the host bound into the sandbox show
+			// the same files.
+			hide = append(hide, cfg.LowerBind, cfg.DeltaBind)
+		}
+		for _, d := range hide {
+			steps = append(steps, func() error {
+				return sys.Mount("tmpfs", d, "tmpfs", syscall.MS_RDONLY|nosuid|nodev|noexec, "mode=000")
+			})
+		}
+	}
+	// Under gVisor the cover is not enough on its own. runsc also binds the
+	// folders into the tree that it serves as "/", below the mounts of the
+	// sandbox, and no mount of the guest can take them out of it. A process in
+	// a new user namespace reads them there through an overlay of a parent
+	// folder. A VM needs no such filter: Linux keeps what a cover hides from
+	// a user namespace.
+	if cfg.DeltaBind != "" {
+		steps = append(steps, sys.DenyUserNamespaces)
+	}
 	for _, d := range cfg.RemoveDevices {
 		steps = append(steps, func() error {
 			if err := sys.Remove(d); err != nil && !errors.Is(err, os.ErrNotExist) {

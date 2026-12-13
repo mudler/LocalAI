@@ -7,7 +7,7 @@ description = "Browse and install models from the model gallery, with the web in
 keywords = ["models","gallery","install model"]
 +++
 
-The model gallery is a curated collection of models configurations for [LocalAI](https://github.com/go-skynet/LocalAI) that enables one-click install of models directly from the LocalAI Web interface.
+The model gallery is a curated collection of models configurations for [LocalAI](https://github.com/mudler/LocalAI) that enables one-click install of models directly from the LocalAI Web interface.
 
 To see what the models can do, such as text, speech, images and video, see [What models can do]({{% relref "/models/capabilities" %}}). For engines with their own page, see [Engines]({{% relref "/models/engines" %}}). To fine-tune or quantize a model, see [Train and quantize]({{% relref "/models/training" %}}).
 

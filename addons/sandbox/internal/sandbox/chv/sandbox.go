@@ -54,7 +54,7 @@ var _ sandbox.Sandbox = (*sbx)(nil)
 
 func (s *sbx) ID() string { return s.id }
 
-// boot starts virtiofsd and a fresh guest and waits for the ready frame. On
+// boot starts the shares and a fresh guest and waits for the ready frame. On
 // an error everything it started is stopped.
 func (s *sbx) boot(ctx context.Context) error {
 	if s.hooks.bootFail != nil {
@@ -73,11 +73,11 @@ func (s *sbx) boot(ctx context.Context) error {
 		return err
 	}
 	defer func() { _ = rl.Close(); _ = os.Remove(readySock) }()
-	vfsd, vfsdDone, err := s.b.startVirtiofsd(s.dir)
+	vfsd, err := s.b.startShares(s.dir, s.st)
 	if err != nil {
 		return err
 	}
-	v := &vm{dir: s.dir, api: newAPI(filepath.Join(s.dir, "chv.sock")), vfsd: vfsd, vfsdDone: vfsdDone}
+	v := &vm{dir: s.dir, api: newAPI(filepath.Join(s.dir, "chv.sock")), vfsd: vfsd}
 	argv := append([]string{s.b.bins.CloudHypervisor}, chArgs(s.dir, s.img, s.st)...)
 	v.ch, v.done, err = start(argv, filepath.Join(s.dir, "chv.log"))
 	if err != nil {
@@ -125,8 +125,34 @@ wait:
 		return fmt.Errorf("chv: guest not ready: %w\nconsole: %s\ncloud-hypervisor: %s", err,
 			tail(filepath.Join(s.dir, "console.log"), 4096), tail(filepath.Join(s.dir, "chv.log"), 1024))
 	}
+	// Without the delta the guest would see the shared base alone, so an agent
+	// that does not stack it must not be used.
+	if s.st.Shared != nil {
+		if err := checkDelta(ctx, v, timeout); err != nil {
+			v.stop()
+			return err
+		}
+	}
 	s.vm = v
 	s.watch(v)
+	return nil
+}
+
+// checkDelta asks the agent whether it stacked the delta layer.
+func checkDelta(ctx context.Context, v *vm, timeout time.Duration) error {
+	c, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	conn, err := dialGuestRetry(c, v.vsock(), guestagent.AgentPort, timeout)
+	if err != nil {
+		return err
+	}
+	can, err := guestagent.Health(c, conn)
+	if err != nil {
+		return fmt.Errorf("chv: asking the guest agent what it can do: %w", err)
+	}
+	if can != guestagent.CapDelta {
+		return errNoDelta
+	}
 	return nil
 }
 
@@ -303,5 +329,7 @@ func (s *sbx) Destroy(ctx context.Context) error {
 	if st, err := loadState(s.dir); err == nil && st.Epoch != s.epoch {
 		return nil
 	}
-	return os.RemoveAll(s.dir)
+	err = os.RemoveAll(s.dir)
+	s.b.bases.Collect() // the reference of the folder ended with it
+	return err
 }
