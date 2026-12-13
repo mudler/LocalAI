@@ -103,6 +103,19 @@ var _ = Describe("Boot", func() {
 		Entry("over virtiofs", BootConfig{DeltaTag: "delta"}, "mount delta /run/delta virtiofs"),
 	)
 
+	It("hides a shared tree and its delta from the guest once they are stacked", func() {
+		r := &recSys{}
+		Expect(Boot(r, BootConfig{Uid: 1000, Gid: 1000, DeltaTag: "delta"})).To(Succeed())
+		got := strings.Join(r.calls, "\n")
+		overlay := strings.Index(got, "mount overlay /workspace")
+		for _, d := range []string{"/run/lower", "/run/delta"} {
+			Expect(strings.Index(got, "mount tmpfs "+d)).To(BeNumerically(">", overlay), d)
+		}
+		plain := &recSys{}
+		Expect(Boot(plain, BootConfig{Uid: 1000, Gid: 1000})).To(Succeed())
+		Expect(strings.Join(plain.calls, "\n")).ToNot(ContainSubstring("mount tmpfs /run/lower"), "a copy holds only the view")
+	})
+
 	It("supports binds and a plain overlay", func() {
 		r := &recSys{}
 		cfg := BootConfig{Uid: 1000, Gid: 1000, UpperBind: "/mnt/upper", LowerBind: "/mnt/lower", PlainOverlay: true}

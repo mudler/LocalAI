@@ -161,6 +161,16 @@ func Boot(sys Sys, cfg BootConfig) error {
 				"lowerdir="+cfg.Home+",upperdir=/run/upper/home/data,workdir=/run/upper/home/work"+overlay)
 		},
 	)
+	// A shared tree still holds the files that the delta hides, deleted ones
+	// too. The overlay has its own reference to both mounts, so an empty one
+	// on top of each takes them away from the processes of the guest.
+	if cfg.DeltaTag != "" {
+		for _, d := range []string{"/run/lower", "/run/delta"} {
+			steps = append(steps, func() error {
+				return sys.Mount("tmpfs", d, "tmpfs", syscall.MS_RDONLY|nosuid|nodev|noexec, "mode=000")
+			})
+		}
+	}
 	for _, d := range cfg.RemoveDevices {
 		steps = append(steps, func() error {
 			if err := sys.Remove(d); err != nil && !errors.Is(err, os.ErrNotExist) {
