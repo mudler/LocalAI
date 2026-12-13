@@ -213,7 +213,7 @@ func (c *Cache) reuse(key, holder string, newer int64) (Base, bool, error) {
 // Release says holder does not use the base in dir any more, and removes what
 // that leaves unused. A holder whose folder is removed needs no Release.
 func (c *Cache) Release(dir, holder string) {
-	if dir == "" {
+	if c == nil || dir == "" {
 		return
 	}
 	c.mu.Lock()
@@ -223,8 +223,12 @@ func (c *Cache) Release(dir, holder string) {
 }
 
 // Collect removes the bases that nothing uses and that are old, replaced by a
-// newer one or over the disk limit.
-func (c *Cache) Collect() { c.collect(false) }
+// newer one or over the disk limit. A nil Cache holds none.
+func (c *Cache) Collect() {
+	if c != nil {
+		c.collect(false)
+	}
+}
 
 type entry struct {
 	Base

@@ -90,6 +90,19 @@ var _ = Describe("Boot", func() {
 		Expect(strings.Join(r.calls, "\n")).To(Equal(strings.Join(want, "\n")))
 	})
 
+	DescribeTable("stacks a delta layer above the lower tree",
+		func(cfg BootConfig, mount string) {
+			r := &recSys{}
+			cfg.Uid, cfg.Gid = 1000, 1000
+			Expect(Boot(r, cfg)).To(Succeed())
+			got := strings.Join(r.calls, "\n") + "\n"
+			Expect(got).To(ContainSubstring(mount))
+			Expect(got).To(ContainSubstring("lowerdir=/run/delta:/run/lower,upperdir=/run/upper/data"))
+		},
+		Entry("bound by the host", BootConfig{UpperBind: "/mnt/upper", LowerBind: "/mnt/lower", DeltaBind: "/mnt/delta"}, "mount /mnt/delta /run/delta"),
+		Entry("over virtiofs", BootConfig{DeltaTag: "delta"}, "mount delta /run/delta virtiofs"),
+	)
+
 	It("supports binds and a plain overlay", func() {
 		r := &recSys{}
 		cfg := BootConfig{Uid: 1000, Gid: 1000, UpperBind: "/mnt/upper", LowerBind: "/mnt/lower", PlainOverlay: true}

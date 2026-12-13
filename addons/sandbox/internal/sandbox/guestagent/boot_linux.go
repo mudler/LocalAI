@@ -43,6 +43,12 @@ type BootConfig struct {
 	// folder UpperBind is bound at /run/upper, and LowerBind is bound
 	// read-only at /run/lower. Both empty is the VM layout.
 	UpperBind, LowerBind string
+	// DeltaBind and DeltaTag add a layer above the lower tree, for a sandbox
+	// whose lower tree it shares with others: the files that changed and
+	// whiteouts for the files that are gone. DeltaBind is a folder that the
+	// host binds into the sandbox, DeltaTag a virtiofs tag. It is mounted
+	// read-only at /run/delta. At most one of the two is set.
+	DeltaBind, DeltaTag string
 	// PlainOverlay leaves redirect_dir, metacopy and index out of the overlay
 	// options. gVisor refuses all three.
 	PlainOverlay bool
@@ -57,6 +63,7 @@ const overlayOpts = ",redirect_dir=off,metacopy=off,index=off"
 //	/proc (with /proc/sys read-only), /sys (read-only), /dev, /dev/pts, /tmp, /run
 //	/run/upper   the upper disk (ext4)
 //	/run/lower   the lower tree (virtiofs, read-only)
+//	/run/delta   with a delta: the layer above the lower tree, read-only
 //	/workspace   overlay of /run/lower and /run/upper/data
 //	/home/agent  overlay of the image's home and /run/upper/home/data
 //
@@ -134,19 +141,20 @@ func Boot(sys Sys, cfg BootConfig) error {
 		func() error { return sys.Chown("/run/upper/data", cfg.Uid, cfg.Gid) },
 		func() error { return sys.Chown("/run/upper/home/data", cfg.Uid, cfg.Gid) },
 		func() error { return sys.MkdirAll("/run/lower", 0o755) },
-		func() error {
-			if cfg.LowerBind != "" {
-				if err := sys.Mount(cfg.LowerBind, "/run/lower", "", syscall.MS_BIND|syscall.MS_REC, ""); err != nil {
-					return err
-				}
-				// MS_REC: a mount below the lower folder becomes read-only too.
-				return sys.Mount("", "/run/lower", "", syscall.MS_BIND|syscall.MS_REC|syscall.MS_REMOUNT|syscall.MS_RDONLY, "")
-			}
-			return sys.Mount(cfg.LowerTag, "/run/lower", "virtiofs", syscall.MS_RDONLY|nosuid|nodev, "")
-		},
+		func() error { return mountTree(sys, cfg.LowerBind, cfg.LowerTag, "/run/lower") },
+	)
+	lowerdir := "/run/lower"
+	if cfg.DeltaBind != "" || cfg.DeltaTag != "" {
+		lowerdir = "/run/delta:/run/lower" // the first is on top
+		steps = append(steps,
+			func() error { return sys.MkdirAll("/run/delta", 0o755) },
+			func() error { return mountTree(sys, cfg.DeltaBind, cfg.DeltaTag, "/run/delta") },
+		)
+	}
+	steps = append(steps,
 		func() error {
 			return sys.Mount("overlay", "/workspace", "overlay", nosuid|nodev,
-				"lowerdir=/run/lower,upperdir=/run/upper/data,workdir=/run/upper/work"+overlay)
+				"lowerdir="+lowerdir+",upperdir=/run/upper/data,workdir=/run/upper/work"+overlay)
 		},
 		func() error {
 			return sys.Mount("overlay", cfg.Home, "overlay", nosuid|nodev,
@@ -182,6 +190,19 @@ func Boot(sys Sys, cfg BootConfig) error {
 		}
 	}
 	return nil
+}
+
+// mountTree mounts the folder bind, or without one the virtiofs tree tag,
+// read-only at target.
+func mountTree(sys Sys, bind, tag, target string) error {
+	if bind != "" {
+		if err := sys.Mount(bind, target, "", syscall.MS_BIND|syscall.MS_REC, ""); err != nil {
+			return err
+		}
+		// MS_REC: a mount below the folder becomes read-only too.
+		return sys.Mount("", target, "", syscall.MS_BIND|syscall.MS_REC|syscall.MS_REMOUNT|syscall.MS_RDONLY, "")
+	}
+	return sys.Mount(tag, target, "virtiofs", syscall.MS_RDONLY|syscall.MS_NOSUID|syscall.MS_NODEV, "")
 }
 
 // RealSys is the Sys of the running kernel.

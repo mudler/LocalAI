@@ -36,7 +36,10 @@ const (
 )
 
 // The sync of a tree by path is the one of the chats.
-type SyncResult = coresandbox.SyncResult
+type (
+	SyncResult = coresandbox.SyncResult
+	Syncer     = coresandbox.Syncer
+)
 
 var (
 	// ErrFullSync means the changes cannot be applied by path; read the whole
@@ -49,6 +52,8 @@ var (
 	// in its context. A sync that ran out of it returns ErrSyncBudget.
 	SyncLowerBudget = coresandbox.SyncLowerBudget
 	ErrSyncBudget   = coresandbox.ErrSyncBudget
+	// UnderSyncBudget puts another kind of sync under the same time limit.
+	UnderSyncBudget = coresandbox.UnderSyncBudget
 )
 
 // CheckPorts reports a port outside 1 to 65535, the reserved AgentPort or a

@@ -1,0 +1,105 @@
+//go:build linux
+
+package gvisor
+
+import (
+	"context"
+	"path/filepath"
+	"strings"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/core/services/studio/sandbox/sbtest"
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
+)
+
+var _ = Describe("sandboxes on a shared tree", func() {
+	ctx := context.Background()
+
+	It("see the changes made elsewhere and keep their own layer", func() {
+		b, sharing := sharingBackend()
+		DeferCleanup(func() { _ = b.Close() })
+		st := sbtest.OpenStore()
+		mkdir := func(p string) {
+			_, err := st.Mkdir(ctx, sbtest.Admin, p)
+			Expect(err).ToNot(HaveOccurred())
+		}
+		put := func(p, body string) {
+			_, err := st.Put(ctx, sbtest.Admin, p, strings.NewReader(body), workspace.PutOptions{Overwrite: true})
+			Expect(err).ToNot(HaveOccurred())
+		}
+		mkdir("/proj")
+		mkdir("/proj/dir")
+		mkdir("/proj/gone")
+		put("/proj/a.txt", "one")
+		put("/proj/dir/b.txt", "two")
+		put("/proj/gone/c.txt", "three")
+		v, err := st.View(ctx, sbtest.Admin, []workspace.MountRequest{{Path: "/proj", At: "proj", Mode: workspace.ModeWrite}})
+		Expect(err).ToNot(HaveOccurred())
+		create := func() *sbx {
+			sb, err := b.Create(ctx, sandbox.Spec{Env: sandbox.Env{Store: sbtest.Keyed(st), Actor: sbtest.Admin}, View: v, Memory: 1 << 30, Disk: 1 << 30})
+			Expect(err).ToNot(HaveOccurred())
+			DeferCleanup(func() { _ = sb.Destroy(ctx) })
+			return sb.(*sbx)
+		}
+		one := create()
+		base := one.st.Shared
+		Expect(base).ToNot(BeNil())
+		put("/proj/a.txt", "changed")
+		put("/proj/dir/new.txt", "new")
+		Expect(st.Delete(ctx, sbtest.Admin, "/proj/gone")).To(Succeed())
+		two := create()
+		Expect(two.st.Shared.Dir).To(Equal(base.Dir), "the second sandbox shares the first base")
+		list := `cd /workspace/proj && find . -type f -o -type d | sort | tr '\n' ' ' && cat a.txt`
+		now := ". ./a.txt ./dir ./dir/b.txt ./dir/new.txt changed"
+		Expect(sh(two, list)).To(Equal(now))
+		Expect(sh(one, list)).To(Equal(". ./a.txt ./dir ./dir/b.txt ./gone ./gone/c.txt one"))
+
+		sh(one, "echo mine > /workspace/proj/mine.txt; rm /workspace/proj/dir/b.txt")
+		Expect(one.Refresh(ctx)).To(Succeed())
+		Expect(sh(one, list)).To(Equal(". ./a.txt ./dir ./dir/new.txt ./mine.txt changed"))
+		Expect(sh(two, list)).To(Equal(now))
+		Expect(filepath.Join(base.Tree, "proj", "gone", "c.txt")).To(BeARegularFile(), "the base is never written")
+
+		// A folder swapped for another, a file for a folder.
+		Expect(st.Delete(ctx, sbtest.Admin, "/proj/dir")).To(Succeed())
+		Expect(st.Delete(ctx, sbtest.Admin, "/proj/a.txt")).To(Succeed())
+		mkdir("/proj/dir")
+		put("/proj/dir/other.txt", "o")
+		mkdir("/proj/a.txt")
+		Expect(one.Refresh(ctx)).To(Succeed())
+		Expect(sh(one, "cd /workspace/proj && find . | sort | tr '\\n' ' '")).To(Equal(". ./a.txt ./dir ./dir/other.txt ./mine.txt "))
+
+		// A large change moves the sandbox to a new base; the other one keeps its own.
+		put("/proj/big.bin", strings.Repeat("x", 33<<20))
+		Expect(one.Refresh(ctx)).To(Succeed())
+		Expect(one.st.Shared.Dir).ToNot(Equal(base.Dir))
+		Expect(sh(one, "wc -c < /workspace/proj/big.bin")).To(ContainSubstring("34603008"))
+		Expect(sh(two, list)).To(Equal(now))
+
+		// A suspended sandbox keeps its base.
+		sh(two, "echo kept > /workspace/proj/kept.txt")
+		ref, err := two.Suspend(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		b.bases.Collect()
+		Expect(base.Tree).To(BeADirectory())
+		sb, err := b.Resume(ctx, ref, sandbox.Env{Store: sbtest.Keyed(st), Actor: sbtest.Admin})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(sh(sb, "cat /workspace/proj/kept.txt /workspace/proj/dir/b.txt")).To(Equal("kept\ntwo"))
+		Expect(sb.Destroy(ctx)).To(Succeed())
+		Expect(base.Dir).ToNot(BeADirectory(), "no sandbox uses the first base")
+		Expect(sharing.Stats().Copied).To(BeZero(), sharing.Stats().Fallback)
+	})
+
+	It("copies the files when the host names no view", func() {
+		b, sharing := sharingBackend()
+		DeferCleanup(func() { _ = b.Close() })
+		sb, _ := fixture(b, sandbox.Spec{}) // a store without view keys
+		Expect(sb.(*sbx).st.Shared).To(BeNil())
+		Expect(sharing.Stats().Copied).To(Equal(1))
+		sh(sb, "echo x > /workspace/proj/x.txt")
+		Expect(sb.Refresh(ctx)).To(Succeed())
+	})
+})

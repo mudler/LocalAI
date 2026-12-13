@@ -52,6 +52,12 @@ const (
 // sandbox: the host sends it before gVisor saves the state (Server.Checkpoint).
 const TypeCheckpoint = "checkpoint"
 
+// CapDelta is the message of the ok that answers a health request of an agent
+// that stacked a delta layer above the lower tree. A host that asked for one
+// must see it: an older agent ignores the request and shows the lower tree
+// alone, which would be stale files.
+const CapDelta = "delta"
+
 // ErrFrameTooLarge means a frame body is larger than MaxFrame.
 var ErrFrameTooLarge = errors.New("guestagent: frame too large")
 

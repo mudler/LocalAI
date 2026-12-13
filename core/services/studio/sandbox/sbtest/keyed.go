@@ -36,3 +36,33 @@ func (s KeyedStore) Synced(rev int64) {
 		sy.Synced(rev)
 	}
 }
+
+// Sharing returns b with every store wrapped in Keyed, so that RunBackendSuite
+// runs the backend with shared trees. The backend must have sharing turned on.
+func Sharing(b sandbox.Backend) sandbox.Backend { return sharing{b} }
+
+type sharing struct{ sandbox.Backend }
+
+func (s sharing) Create(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbox, error) {
+	spec.Store = Keyed(spec.Store)
+	return s.Backend.Create(ctx, spec)
+}
+
+func (s sharing) Resume(ctx context.Context, ref sandbox.SnapshotRef, env sandbox.Env) (sandbox.Sandbox, error) {
+	env.Store = Keyed(env.Store)
+	return s.Backend.Resume(ctx, ref, env)
+}
+
+// Skips implements Skipper for a backend that does.
+func (s sharing) Skips(feature string) bool {
+	sk, ok := s.Backend.(Skipper)
+	return ok && sk.Skips(feature)
+}
+
+// Close closes a backend that can be closed.
+func (s sharing) Close() error {
+	if c, ok := s.Backend.(interface{ Close() error }); ok {
+		return c.Close()
+	}
+	return nil
+}

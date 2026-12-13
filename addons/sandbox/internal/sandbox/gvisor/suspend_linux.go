@@ -226,7 +226,7 @@ func (b *Backend) Resume(ctx context.Context, snap sandbox.SnapshotRef, env sand
 	// other crash recovery. The .old folders stay: after such a crash they may
 	// be the only copy of the previous layers. Refresh removes them when it
 	// starts.
-	for _, f := range []string{"lower.new", "upper.new", "stage"} {
+	for _, f := range []string{"lower.new", "upper.new", "delta.new", "delta.old", "stage"} {
 		if err := removeAll(filepath.Join(dir, f)); err != nil {
 			return nil, err
 		}
