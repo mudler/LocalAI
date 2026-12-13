@@ -1328,6 +1328,16 @@ cells (up to +23%) and lost others (up to -15%). At 4 streams `p_min` 0.6 lost
 8 to 28%, because the per-sequence `p_min` override of the many-stream path
 exists only for MTP. A model or a request can still set `spec_p_min`.
 
+The released build was checked again on Jetson Thor (the trial limited to the
+drafters above, median of 3, 64, 128 and 256 tokens): DFlash2 and MTP gained 1
+to 71% on edit and code, DFlash2 prose was within 1%, and MTP prose lost 7, 5
+and 4%. Draft model and n-gram cells did not move beyond the runs' spread.
+
+Decision (December 2026): carried, with the MTP short prose loss accepted,
+because edit and code gain far more. This is an exception to the rule that no
+cell may be worse than noise. Not re-measured on GB10 after the trial was
+limited to these drafters.
+
 ### Many streams (automatic mode, drafters that cannot catch up)
 
 MTP, EAGLE3 and the DFlash family read the target's hidden states, so a rest
@@ -3516,6 +3526,24 @@ median. Same binary, the pull request's path on and off.
 | ggml-org/llama.cpp#33976 | qwen4exp: a RAM cache of the hot per-layer embedding rows and an F32 upload | with the shard lazily read (31 GiB budget, cache active): decode 26.7 to 26.9, 29.8 to 29.8, 25.9 to 26.0 tok/s in pass 1, 28.9 to 28.8, 30.1 to 30.4, 26.1 to 26.4 in pass 2; first token within 2%; text identical in 21 of 21 | gain under 2% (about 1% at most); in the default fit the table is in device memory and the path does not run |
 | ggml-org/llama.cpp#34046 | qwen35 and qwen35moe: crop the output rows before `wo` of the last layer | Qwen3.8-27B Q4_K_M, prompt 4096 at ubatch 2048: 1024 to 1027 tok/s (+0.4%); prompt 512: +0.2% | one layer of the model; under the 2% bar. Exactness of the text was not checked |
 | ggml-org/llama.cpp#33856 | ngram-mod stores a check value and returns nothing for a slot of another n-gram | read only, not run | drafts only, the target verifies, so output is unchanged; the author's own table shows about one point fewer useful draft tokens, twice the table memory and slower table calls |
+
+### Drafting experiments on Qwen4-35B-A3B (not carried)
+
+- **DFlash2 acceptance at long context: no defect.** An apparent fall from 0.93
+  at 4K to 0.24 at 100K came from very small draft counts and a different
+  prompt in each cell. With the same text behind 3K to 100K tokens of filler,
+  acceptance varies more between prompts than between lengths (Thor and GB10).
+  A larger drafter window made it worse (0.10, 0.04, 0.03, 0.02 for 2048 to
+  16384 positions).
+- **MTP and DFlash2 together: not built.** The pin runs several `spec_type`
+  drafters in a fixed order and cannot load MTP with a separate drafter
+  (ggml-org/llama.cpp#27839). From measured cells, a chooser that always took
+  the better of the two would gain under 1% on GB10 and on Thor.
+- **Target and drafter in one GGUF: not carried.** Two files with `draft_model`
+  already work. A bundled file needs a loader patch and stock tools reject it.
+- **DFlash2 step time.** On GB10 the verify graph costs about the same as in an
+  engine written for this model; the difference is the time between graphs and
+  a shorter draft window on prose. Patch 0021 removed part of the first.
 
 ### ggml-org/llama.cpp#34348 (CUDA: MMVF for F32 matrices of few rows)
 
