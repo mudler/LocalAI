@@ -160,6 +160,7 @@ cp -r stream_peer_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_session.h llama.cpp/tools/grpc-server/
 cp -r realtime_session_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_chat_check.cpp llama.cpp/tools/grpc-server/
+cp -r prompt_cache_disk_check.cpp llama.cpp/tools/grpc-server/
 # Slot cache save/restore helpers (included by grpc-server.cpp) and their
 # unit test (compiled only when -DLLAMA_GRPC_BUILD_TESTS=ON).
 cp -r slot_cache.h llama.cpp/tools/grpc-server/
