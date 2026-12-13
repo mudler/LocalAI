@@ -12,6 +12,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/vz/vmm"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/sbtest"
@@ -86,6 +87,14 @@ var _ = Describe("sandboxes on clones of a shared base", func() {
 		Expect(lower(one, "a.txt")).To(Equal("changed"))
 		Expect(lower(one, "c.txt")).To(Equal("three"))
 		Expect(one.st.Cloned).To(BeTrue())
+	})
+
+	It("finishes a refresh that can not read the changes in time", func() {
+		s := fx.create()
+		put("/proj/a.txt", "changed")
+		Expect(s.Refresh(sandbox.WithSyncBudget(ctx, time.Nanosecond))).To(Succeed())
+		Expect(lower(s, "a.txt")).To(Equal("changed"))
+		Expect(s.st.Cloned).To(BeTrue())
 	})
 
 	It("takes a new base when the changes since the newest one are large", func() {

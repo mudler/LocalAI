@@ -51,7 +51,9 @@ var (
 	// SyncLowerBudget is SyncLower under the time limit the refresh carries
 	// in its context. A sync that ran out of it returns ErrSyncBudget.
 	SyncLowerBudget = coresandbox.SyncLowerBudget
-	ErrSyncBudget   = coresandbox.ErrSyncBudget
+	// WithSyncBudget sets that limit.
+	WithSyncBudget = coresandbox.WithSyncBudget
+	ErrSyncBudget  = coresandbox.ErrSyncBudget
 	// UnderSyncBudget puts another kind of sync under the same time limit.
 	UnderSyncBudget = coresandbox.UnderSyncBudget
 )

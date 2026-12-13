@@ -6,6 +6,7 @@ import (
 	"context"
 	"path/filepath"
 	"strings"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -99,6 +100,27 @@ var _ = Describe("sandboxes on a shared tree", func() {
 		Expect(sb.Destroy(ctx)).To(Succeed())
 		Expect(base.Dir).ToNot(BeADirectory(), "no sandbox uses the first base")
 		Expect(sharing.Stats().Copied).To(BeZero(), sharing.Stats().Fallback)
+	})
+
+	// A large delta that takes longer to read than a refresh is given would
+	// fail every refresh until another sandbox made a newer base.
+	It("finishes a refresh that can not read the delta in time", func() {
+		b, sharing := sharingBackend()
+		DeferCleanup(func() { _ = b.Close() })
+		st := sbtest.OpenStore()
+		_, err := st.Mkdir(ctx, sbtest.Admin, "/proj")
+		Expect(err).ToNot(HaveOccurred())
+		v, err := st.View(ctx, sbtest.Admin, []workspace.MountRequest{{Path: "/proj", At: "proj", Mode: workspace.ModeWrite}})
+		Expect(err).ToNot(HaveOccurred())
+		sb, err := b.Create(ctx, sandbox.Spec{Env: sandbox.Env{Store: sbtest.Keyed(st), Actor: sbtest.Admin}, View: v, Memory: 1 << 30, Disk: 1 << 30})
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(func() { _ = sb.Destroy(ctx) })
+		_, err = st.Put(ctx, sbtest.Admin, "/proj/late.txt", strings.NewReader("late"), workspace.PutOptions{})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(sb.Refresh(sandbox.WithSyncBudget(ctx, time.Nanosecond))).To(Succeed())
+		Expect(sh(sb.(*sbx), "cat /workspace/proj/late.txt")).To(Equal("late"))
+		Expect(sb.(*sbx).st.Shared).ToNot(BeNil())
+		Expect(sharing.Stats().Copied).To(BeZero())
 	})
 
 	It("copies the files when the host names no view", func() {

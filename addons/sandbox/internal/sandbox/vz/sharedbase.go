@@ -58,9 +58,11 @@ func (s *sbx) refreshInPlace(ctx context.Context, lower, upper, upperNew, upperO
 	res, serr := sandbox.SyncLowerBudget(ctx, s.env.Store, s.st.View, s.st.Base, lower, filepath.Join(s.dir, "scratch"))
 	switch {
 	case serr == nil:
-	case ctx.Err() != nil || errors.Is(serr, sandbox.ErrSyncBudget):
+	case ctx.Err() != nil:
 		return true, errors.Join(fmt.Errorf("vz: refresh: %w", serr), s.revive(ctx))
 	default:
+		// Out of time too: the changes are no smaller at the next refresh,
+		// while a new clone moves to a newer base.
 		if !errors.Is(serr, sandbox.ErrFullSync) {
 			log.Printf("vz: sandbox %s: reading the changed paths failed, reading the whole view: %v", s.id, serr)
 		}

@@ -122,8 +122,10 @@ func (s *sbx) refreshShared(ctx context.Context, upper, upperNew, upperOld strin
 		})
 	}
 	// A base is built outside the time limit of a refresh by path: it costs
-	// what the full copy does, which has none.
-	if errors.Is(serr, sharedbase.ErrNeedBase) {
+	// what the full copy does, which has none. So does one for a delta that
+	// could not be read in time: over the old base it would run out of time
+	// again at every refresh.
+	if errors.Is(serr, sharedbase.ErrNeedBase) || errors.Is(serr, sandbox.ErrSyncBudget) && ctx.Err() == nil {
 		l, serr = s.newDelta(ctx, deltaDir+".new", &cur, true)
 	}
 	// release lets go of a base that newDelta acquired and is not used.
@@ -134,7 +136,7 @@ func (s *sbx) refreshShared(ctx context.Context, upper, upperNew, upperOld strin
 	}
 	switch {
 	case serr == nil:
-	case ctx.Err() != nil || errors.Is(serr, sandbox.ErrSyncBudget):
+	case ctx.Err() != nil:
 		release()
 		_ = removeAll(deltaNew)
 		return true, errors.Join(fmt.Errorf("gvisor: refresh: %w", serr), s.revive(ctx))
