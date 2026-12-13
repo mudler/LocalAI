@@ -161,3 +161,18 @@ test('settings: the view draws the start limit field with its range', async () =
   assert.match(html, /From 1 to 25 minutes\. The default is 10\./)
   assert.match(html, /disabled=""[^>]*data-testid="sandbox-start-limit-save"|data-testid="sandbox-start-limit-save"[^>]*disabled/)
 })
+
+test('settings: the shared files are shown only for a backend that can share', async () => {
+  const settingsModel = await model()
+  assert.equal(settingsModel(status()).sharedBase, null)
+  assert.equal(settingsModel(status({ sharedBase: { supported: false, enabled: true } })).sharedBase, null)
+  const sharedBase = { supported: true, enabled: true, chosen: true, shared: 2, copied: 1, fallback: '<b>no room</b>' }
+  const m = settingsModel(status({ sharedBase }))
+  assert.deepEqual(m.sharedBase, { enabled: true, chosen: true, shared: 2, copied: 1, fallback: '<b>no room</b>' })
+  const { mod, sdk } = await load()
+  const View = (await mod.createAddon(sdk)).components.SandboxSettingsView
+  const html = renderToString(React.createElement(View, { model: m, draft: 'auto', phrase: '', busy: false, error: '', onDraft() {}, onPhrase() {}, onSave() {}, onShare() {} }))
+  assert.match(html, /data-testid="sandbox-share-toggle"/)
+  assert.match(html, /2 shared, 1 with their own copy/)
+  assert.ok(!html.includes('<b>no room'), html)
+})

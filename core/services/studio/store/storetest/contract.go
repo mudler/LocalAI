@@ -836,11 +836,14 @@ func Run(newStore New) {
 		}
 		Expect(s.AddPending(ctx(), "alice", "c1", "waits")).Error().NotTo(HaveOccurred())
 		Expect(s.AddPending(ctx(), "alice", "c3", "waits")).Error().NotTo(HaveOccurred())
-		Expect(s.Stranded(ctx())).To(BeEmpty(), "a running turn takes its messages itself")
+		Expect(s.Stranded(ctx(), true)).To(BeEmpty(), "a running turn takes its messages itself")
 		Expect(s.ReleaseTurn(ctx(), "alice", "c1", "run-c1", store.TurnInterrupted)).To(Succeed())
 		Expect(s.ReleaseTurn(ctx(), "alice", "c2", "run-c2", store.TurnInterrupted)).To(Succeed())
 		Expect(s.ReleaseTurn(ctx(), "alice", "c3", "run-c3", store.TurnDone)).To(Succeed())
-		Expect(s.Stranded(ctx())).To(Equal([]store.ReapedTurn{{Principal: "alice", ChatID: "c1"}}))
+		Expect(s.Stranded(ctx(), false)).To(Equal([]store.ReapedTurn{{Principal: "alice", ChatID: "c1"}}))
+		Expect(s.JoinWaitLine(ctx(), "alice", "c1", "a1", 0, time.Hour)).Error().NotTo(HaveOccurred())
+		Expect(s.Stranded(ctx(), false)).To(BeEmpty(), "the line of the agent starts what a chat in it holds")
+		Expect(s.Stranded(ctx(), true)).To(HaveLen(1))
 	})
 
 	It("edit and cancel work until the message is taken", func() {

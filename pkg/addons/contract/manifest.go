@@ -199,7 +199,10 @@ func (r VersionRange) isHostAPI() bool {
 // Level 34: p2p.relays.set, p2p.relays.credential.set,
 // p2p.relays.credential.delete and p2p.status. Not a manifest field, see
 // P2PRelaysFeatureLevel.
-const HostFeatureLevel uint64 = 34
+// Level 35: the key argument of workspace.materialize, which answers with the
+// key of the content of the view. Not a manifest field, see
+// ViewKeyFeatureLevel.
+const HostFeatureLevel uint64 = 35
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22

@@ -494,6 +494,24 @@
         "uiOnly": true
       },
       {
+        "name": "set-shared-base",
+        "description": "Set whether new sandboxes of a user share one copy of the files. Administrators only. The Settings page calls it; no model does.",
+        "kind": "read",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled"
+          ],
+          "additionalProperties": false
+        },
+        "uiOnly": true
+      },
+      {
         "name": "job",
         "description": "Background jobs of the chat: start, list, read, input, kill. The host's job tool calls it; no model does.",
         "kind": "action",
@@ -622,6 +640,7 @@
       "set-backend",
       "confirm-host",
       "set-start-limit",
+      "set-shared-base",
       "job",
       "prepare-profile",
       "tool-progress"

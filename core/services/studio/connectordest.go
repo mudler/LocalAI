@@ -251,29 +251,40 @@ func (c *Connectors) tellWaiting(ctx context.Context, p, chatID string, waiting 
 // them, and could not tell anybody before.
 func (c *Connectors) RecoverWaiting(ctx context.Context) {
 	s := c.svc
-	chats, err := s.d.Store.Stranded(ctx)
+	// With no leader to follow this process is the only one, and a line that
+	// it finds is from before it started: nobody waits for its answer.
+	chats, err := s.d.Store.Stranded(ctx, c.o.Lead == nil)
 	if err != nil {
 		c.log.Warn("studio: could not look for messages that no turn will answer", "error", err)
 		return
 	}
 	for _, r := range chats {
-		here, ok := s.chatDestination(ctx, r.Principal, r.ChatID)
-		if !ok {
-			continue
-		}
-		for {
-			taken, _, err := s.takeElsewhere(ctx, r.Principal, r.ChatID, here)
-			if err != nil || len(taken) == 0 {
-				break
-			}
-			ids := pendingIDs(taken)
-			s.access.drop(r.ChatID, ids)
-			s.confirm(r.Principal, r.ChatID, ids)
-			// The add-ons may still be starting.
-			go c.tellRestarted(ctx, r.Principal, r.ChatID, taken)
-		}
+		s.dropLost(ctx, r.Principal, r.ChatID)
 	}
 }
+
+// dropLost takes the messages of other places than that of the lost turn of
+// the chat out of its queue, and tells their senders in the background: the
+// add-on may not be up yet, and the message is gone from the queue.
+func (s *Service) dropLost(ctx context.Context, p, conv string) {
+	here, ok := s.chatDestination(ctx, p, conv)
+	if !ok {
+		return
+	}
+	for {
+		taken, _, err := s.takeElsewhere(ctx, p, conv, here)
+		if err != nil || len(taken) == 0 {
+			return
+		}
+		ids := pendingIDs(taken)
+		s.access.drop(conv, ids)
+		s.confirm(p, conv, ids)
+		go s.connectors.tellRestarted(ctx, p, conv, taken)
+	}
+}
+
+// retryTellEvery is the wait between two tries of the notice of a lost turn.
+var retryTellEvery = newWaitKnob(5 * time.Second)
 
 // tellRestarted is tellWaiting after a restart, tried again for a while.
 func (c *Connectors) tellRestarted(ctx context.Context, p, chatID string, waiting []store.Pending) {
@@ -286,7 +297,7 @@ func (c *Connectors) tellRestarted(ctx context.Context, p, chatID string, waitin
 			return
 		case <-c.done:
 			return
-		case <-time.After(5 * time.Second):
+		case <-time.After(retryTellEvery.get()):
 		}
 	}
 }
