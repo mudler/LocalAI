@@ -39,7 +39,7 @@ func mountPoint(root, guest string) (err error) {
 
 // newDelta fills an empty folder name in the session folder with the layer
 // that brings a base to the current view. See sharedbase.Cache.Layer.
-func (s *sbx) newDelta(ctx context.Context, name string, from *sharedbase.Base) (sharedbase.Layered, error) {
+func (s *sbx) newDelta(ctx context.Context, name string, from *sharedbase.Base, build bool) (sharedbase.Layered, error) {
 	delta := filepath.Join(s.dir, name)
 	if err := removeAll(delta); err != nil {
 		return sharedbase.Layered{}, err
@@ -51,7 +51,11 @@ func (s *sbx) newDelta(ctx context.Context, name string, from *sharedbase.Base) 
 	if err := os.Chmod(delta, 0o755); err != nil { // #nosec G302 -- as above
 		return sharedbase.Layered{}, err
 	}
-	return s.b.bases.Layer(ctx, s.env.Store, s.st.View, s.dir, delta, filepath.Join(s.dir, "scratch"), from)
+	scratch := filepath.Join(s.dir, "scratch")
+	if build {
+		return s.b.bases.Rebase(ctx, s.env.Store, s.st.View, s.dir, delta, scratch, *from)
+	}
+	return s.b.bases.Layer(ctx, s.env.Store, s.st.View, s.dir, delta, scratch, from)
 }
 
 // startShared boots a new sandbox on a shared base. On an error the caller
@@ -65,7 +69,7 @@ func (s *sbx) startShared(ctx context.Context) error {
 		return errNoDelta
 	}
 	started := time.Now()
-	l, err := s.newDelta(ctx, deltaDir, nil)
+	l, err := s.newDelta(ctx, deltaDir, nil, false)
 	if err != nil {
 		return err
 	}
@@ -113,9 +117,14 @@ func (s *sbx) refreshShared(ctx context.Context, upper, upperNew, upperOld strin
 	serr := errors.New("this backend has no folder for shared trees")
 	if s.b.bases != nil {
 		serr = sandbox.UnderSyncBudget(ctx, func(ctx context.Context) (err error) {
-			l, err = s.newDelta(ctx, deltaDir+".new", &cur)
+			l, err = s.newDelta(ctx, deltaDir+".new", &cur, false)
 			return err
 		})
+	}
+	// A base is built outside the time limit of a refresh by path: it costs
+	// what the full copy does, which has none.
+	if errors.Is(serr, sharedbase.ErrNeedBase) {
+		l, serr = s.newDelta(ctx, deltaDir+".new", &cur, true)
 	}
 	// release lets go of a base that newDelta acquired and is not used.
 	release := func() {

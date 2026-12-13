@@ -72,10 +72,18 @@ var _ = Describe("sandboxes on a shared tree", func() {
 		Expect(one.Refresh(ctx)).To(Succeed())
 		Expect(sh(one, "cd /workspace/proj && find . | sort | tr '\\n' ' '")).To(Equal(". ./a.txt ./dir ./dir/other.txt ./mine.txt "))
 
-		// A large change moves the sandbox to a new base; the other one keeps its own.
+		// A refresh builds no base: a large change stays in the delta. A new
+		// sandbox builds one, which the next refresh takes; the other sandbox
+		// keeps its own.
 		put("/proj/big.bin", strings.Repeat("x", 33<<20))
 		Expect(one.Refresh(ctx)).To(Succeed())
-		Expect(one.st.Shared.Dir).ToNot(Equal(base.Dir))
+		Expect(one.st.Shared.Dir).To(Equal(base.Dir))
+		Expect(sh(one, "wc -c < /workspace/proj/big.bin")).To(ContainSubstring("34603008"))
+		three := create()
+		Expect(three.st.Shared.Dir).ToNot(Equal(base.Dir))
+		put("/proj/late.txt", "late")
+		Expect(one.Refresh(ctx)).To(Succeed())
+		Expect(one.st.Shared.Dir).To(Equal(three.st.Shared.Dir))
 		Expect(sh(one, "wc -c < /workspace/proj/big.bin")).To(ContainSubstring("34603008"))
 		Expect(sh(two, list)).To(Equal(now))
 

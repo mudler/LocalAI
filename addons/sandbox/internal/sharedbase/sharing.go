@@ -98,21 +98,93 @@ type Layered struct {
 	Delta Delta
 }
 
-// Layer fills the empty folder delta for holder: over the base in from when
-// from is set, else over the newest base of the view. When the changes since
-// that base are too many, it takes a newer base, which it builds when there is
-// none. The base it returns is referenced by holder; a base it was given in
-// from stays referenced, and the caller releases it once the new one is in use.
-func (c *Cache) Layer(ctx context.Context, st workspace.Store, v workspace.View, holder, delta, scratch string, from *Base) (l Layered, err error) {
-	if from != nil {
-		l.Base = *from
-	} else if l.Base, err = c.Acquire(ctx, st, v, holder, -1); err != nil {
+// Layer fills the empty folder delta for holder.
+//
+// With from nil it takes the newest base of the view, which it builds when
+// there is none, or when the changes since it are too many.
+//
+// With from, the base that the sandbox of holder has, it builds no base, so
+// that it can run under the time limit of a refresh. It keeps from, or takes a
+// newer base that exists; a delta that has grown large stays over from. When
+// from can not serve (the files were purged, the access changed, or the
+// changes can not be listed) it returns ErrNeedBase, and Rebase builds one.
+//
+// The base it returns is referenced by holder; from stays referenced, and the
+// caller releases it once the new one is in use.
+func (c *Cache) Layer(ctx context.Context, st workspace.Store, v workspace.View, holder, delta, scratch string, from *Base) (Layered, error) {
+	if from == nil {
+		return c.layerNew(ctx, st, v, holder, delta, scratch, "", -1)
+	}
+	_, key, err := c.keyOf(ctx, st, v)
+	if err != nil {
+		return Layered{}, err
+	}
+	l := Layered{Base: *from}
+	current := from.Key() == key
+	full, newer := false, int64(-1)
+	if current {
+		newer = from.Rev
+		l.Delta, err = BuildDelta(ctx, st, v, from.Rev, from.Tree, delta, scratch)
+		full = errors.Is(err, sandbox.ErrFullSync)
+		if err != nil && !full {
+			return Layered{}, err
+		}
+		if !full && !TooLarge(l.Delta.Paths, l.Delta.Bytes, from.Bytes) {
+			return l, nil
+		}
+	}
+	next, ok, err := c.reuse(key, holder, newer)
+	if err != nil {
+		return Layered{}, err
+	}
+	if !ok {
+		if current && !full {
+			return l, nil // large, and right
+		}
+		return Layered{}, ErrNeedBase
+	}
+	drop := func() { c.Release(next.Dir, holder) }
+	if err := emptyDir(delta); err != nil {
+		drop()
+		return Layered{}, err
+	}
+	l.Base = next
+	l.Delta, err = BuildDelta(ctx, st, v, next.Rev, next.Tree, delta, scratch)
+	if errors.Is(err, sandbox.ErrFullSync) {
+		drop()
+		return Layered{}, ErrNeedBase
+	}
+	if err != nil {
+		drop()
+		return Layered{}, err
+	}
+	return l, nil
+}
+
+// Rebase fills the empty folder delta for holder over a base of the view that
+// is not from, which it builds when there is none. from stays referenced.
+func (c *Cache) Rebase(ctx context.Context, st workspace.Store, v workspace.View, holder, delta, scratch string, from Base) (Layered, error) {
+	_, key, err := c.keyOf(ctx, st, v)
+	if err != nil {
+		return Layered{}, err
+	}
+	newer := int64(-1)
+	if from.Key() == key {
+		newer = from.Rev
+	}
+	return c.layerNew(ctx, st, v, holder, delta, scratch, from.Dir, newer)
+}
+
+// layerNew is Layer over the newest base above newer, built when missing. The
+// reference of holder to the base in keep is never released.
+func (c *Cache) layerNew(ctx context.Context, st workspace.Store, v workspace.View, holder, delta, scratch, keep string, newer int64) (l Layered, err error) {
+	if l.Base, err = c.Acquire(ctx, st, v, holder, newer); err != nil {
 		return Layered{}, err
 	}
 	first := l.Base
 	// drop releases what this call acquired and does not return.
 	drop := func(b Base) {
-		if from == nil || b.Dir != from.Dir {
+		if b.Dir != keep {
 			c.Release(b.Dir, holder)
 		}
 	}
@@ -129,8 +201,9 @@ func (c *Cache) Layer(ctx context.Context, st workspace.Store, v workspace.View,
 		drop(first)
 		return Layered{}, err
 	}
-	next, err := c.Acquire(ctx, st, v, holder, first.Rev)
+	// Released first, so that it does not count against the bound.
 	drop(first)
+	next, err := c.Acquire(ctx, st, v, holder, first.Rev)
 	if err != nil {
 		return Layered{}, err
 	}
