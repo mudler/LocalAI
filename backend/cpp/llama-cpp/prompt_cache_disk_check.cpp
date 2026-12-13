@@ -177,6 +177,17 @@ int main(int argc, char ** argv) {
         CHECK(disk->likely_reused(st_long), "the shared prefix of a longer prompt is reused");
     }
 
+    // a server with a multimodal projector holds media placeholders: the reuse counter must not assert on it
+    {
+        auto disk = open_disk(dir, 2);
+        auto st = make_state(salt_a, true, 128);
+        st.prompt.tokens.has_mtmd = true;
+        disk->observe_prompt(st.prompt.tokens);
+        disk->observe_prompt(st.prompt.tokens);
+        CHECK(disk->likely_reused(st), "the reuse rule works with a multimodal projector loaded");
+        CHECK(disk->wants_write_behind(st.prompt.tokens), "and so does the background write");
+    }
+
     fs::remove_all(dir, ec);
 
     if (failures > 0) {

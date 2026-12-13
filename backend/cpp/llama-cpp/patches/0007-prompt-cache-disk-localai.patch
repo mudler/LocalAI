@@ -72,7 +72,7 @@ index 6ccf52007..e22752c40 100644
          size_t idx = it->first;
          const mtmd::input_chunk_ptr & chunk = it->second;
 diff --git a/tools/server/server-common.h b/tools/server/server-common.h
-index 714b66eb9..adbe527b3 100644
+index 714b66eb9..ff006a45a 100644
 --- a/tools/server/server-common.h
 +++ b/tools/server/server-common.h
 @@ -173,6 +173,13 @@ struct server_tokens {
@@ -89,7 +89,7 @@ index 714b66eb9..adbe527b3 100644
      // map a **start** index in tokens to the image chunk
      // note: the order need to be in-sync with tokens
      std::map<size_t, mtmd::input_chunk_ptr> map_idx_to_media;
-@@ -271,6 +278,20 @@ public:
+@@ -271,6 +278,23 @@ public:
      // hash of the text tokens and the media ids
      prompt_hash get_hash() const;
  
@@ -104,13 +104,16 @@ index 714b66eb9..adbe527b3 100644
 +    // marks tokens that any task can reuse (a restored slot file, a file of the disk cache), never persisted as they are
 +    void set_any_salt();
 +
++    // LocalAI: the tokens as they are (a media chunk is LLAMA_TOKEN_NULL on each of its positions), unlike get_tokens() also with media
++    const llama_tokens & get_tokens_raw() const { return tokens; }
++
 +    // LocalAI: {start index, n tokens, hash of the id} of every media chunk, for the reuse counter of the disk cache
 +    std::vector<std::array<uint64_t, 3>> get_media_marks() const;
 +
      // split the tokens into message spans, skipping over media chunks
      common_chat_msg_spans find_message_spans(const common_chat_msg_delimiters & delims) const;
  
-@@ -538,6 +559,15 @@ struct server_prompt_cache_disk_stats {
+@@ -538,6 +562,15 @@ struct server_prompt_cache_disk_stats {
      uint64_t t_save       = 0; // in microseconds
      uint64_t t_load       = 0; // in microseconds
  
@@ -265,7 +268,7 @@ index e285960fb..793f773ce 100644
                          if (slot.task->params.stream) {
                              if (slot.task->params.return_progress) {
 diff --git a/tools/server/server-slot-sched.cpp b/tools/server/server-slot-sched.cpp
-index 104ea83b5..60e89ac6d 100644
+index 104ea83b5..8f661a327 100644
 --- a/tools/server/server-slot-sched.cpp
 +++ b/tools/server/server-slot-sched.cpp
 @@ -67,12 +67,12 @@ server_prompt_reuse server_prompt::get_reuse(int32_t n_prefix, bool has_new_toke
@@ -308,7 +311,7 @@ index 104ea83b5..60e89ac6d 100644
 +
 +// the block hashes of the reuse counter, only computed when the disk tier is on
 +static std::vector<uint64_t> reuse_chain(const server_tokens & tokens) {
-+    const auto & t = tokens.get_tokens();
++    const auto & t = tokens.get_tokens_raw();
 +    return prompt_cache_policy::block_chain((const int32_t *) t.data(), t.size(), tokens.get_salt(),
 +            prompt_cache_policy::block_tokens, tokens.has_mtmd ? tokens.get_media_marks() : std::vector<std::array<uint64_t, 3>>());
  }
