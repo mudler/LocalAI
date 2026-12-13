@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 
 	"github.com/mudler/LocalAI/pkg/addons/sdk/atomicfile"
@@ -27,10 +28,10 @@ type state struct {
 	// Epoch counts the resumes of the folder. A handle owns the folder only
 	// while its own epoch is the one in state.json.
 	Epoch int64 `json:"epoch"`
-	// Delta adds a second share, the layer above a shared lower tree, to the
-	// machine. Nothing sets it: this backend does not share until the layer
-	// is checked on a host with KVM.
-	Delta bool `json:"delta,omitempty"`
+	// Shared is set for a sandbox whose lower tree is a base that it shares
+	// with others: the machine then has a second share, the layer above the
+	// base (dir/delta). The mode is chosen when the sandbox is made.
+	Shared *sharedbase.Base `json:"shared,omitempty"`
 }
 
 func (s state) save(dir string) error {

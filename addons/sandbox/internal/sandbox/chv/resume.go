@@ -65,7 +65,7 @@ func (b *Backend) Resume(ctx context.Context, snap sandbox.SnapshotRef, env sand
 	// other crash recovery. The .old files (lower.old, upper.old.ext4) stay:
 	// after such a crash they may be the only copy of the previous layers.
 	// Refresh removes them when it starts.
-	for _, f := range []string{"lower.new", "upper.new.ext4"} {
+	for _, f := range []string{"lower.new", deltaDir + ".new", "upper.new.ext4"} {
 		if err := os.RemoveAll(filepath.Join(dir, f)); err != nil {
 			return nil, err
 		}
@@ -86,11 +86,11 @@ func (b *Backend) Resume(ctx context.Context, snap sandbox.SnapshotRef, env sand
 	// Restore reopens and truncates the console file: keep the old one. One
 	// copy is kept; the next resume replaces it.
 	_ = os.Rename(filepath.Join(dir, "console.log"), filepath.Join(dir, "console.prev.log"))
-	vfsd, vfsdDone, err := b.startVirtiofsd(dir)
+	vfsd, err := b.startShares(dir, st)
 	if err != nil {
 		return fail(nil, err)
 	}
-	v := &vm{dir: dir, api: newAPI(filepath.Join(dir, "chv.sock")), vfsd: vfsd, vfsdDone: vfsdDone}
+	v := &vm{dir: dir, api: newAPI(filepath.Join(dir, "chv.sock")), vfsd: vfsd}
 	v.ch, v.done, err = start([]string{b.bins.CloudHypervisor, "--api-socket", "path=" + filepath.Join(dir, "chv.sock")}, filepath.Join(dir, "chv.log"))
 	if err != nil {
 		return fail(v, err)

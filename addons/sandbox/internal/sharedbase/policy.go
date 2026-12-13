@@ -15,13 +15,13 @@ type Support struct {
 // it cannot share.
 type Policy map[string]Support
 
-// Backends is the policy of this release. KVM (Cloud Hypervisor) is not
-// verified, and the host backend has no sandbox to give a layer to: neither is
-// listed. To make sharing the default of a backend, set ByDefault; a saved
+// Backends is the policy of this release. The host backend has no sandbox to
+// give a layer to, so it is not listed. To make sharing the default of a backend, set ByDefault; a saved
 // choice of an administrator, off too, stays in force.
 func Backends() Policy {
 	return Policy{
 		"gvisor": {Able: true},
+		"kvm":    {Able: true},
 		"vz":     {Able: true},
 	}
 }

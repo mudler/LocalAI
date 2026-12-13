@@ -19,14 +19,30 @@ import (
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/guestagent"
 )
 
-// vm is one Cloud Hypervisor process and its virtiofsd.
+// vm is one Cloud Hypervisor process and its virtiofsd processes, one for
+// each share.
 type vm struct {
-	dir      string
-	api      *api
-	ch       *exec.Cmd
-	done     chan struct{} // closed when cloud-hypervisor exited
-	vfsd     *exec.Cmd
-	vfsdDone chan struct{}
+	dir  string
+	api  *api
+	ch   *exec.Cmd
+	done chan struct{} // closed when cloud-hypervisor exited
+	vfsd []helper
+}
+
+// helper is a running helper program.
+type helper struct {
+	cmd  *exec.Cmd
+	done chan struct{}
+}
+
+func (p helper) stop() {
+	_ = p.cmd.Process.Signal(syscall.SIGTERM)
+	select {
+	case <-p.done:
+	case <-time.After(2 * time.Second):
+		_ = p.cmd.Process.Kill()
+		<-p.done
+	}
 }
 
 func (v *vm) exited() bool {
@@ -40,7 +56,7 @@ func (v *vm) exited() bool {
 
 func (v *vm) vsock() string { return filepath.Join(v.dir, "vsock.sock") }
 
-// stop ends cloud-hypervisor (API shutdown, then SIGKILL) and virtiofsd.
+// stop ends cloud-hypervisor (API shutdown, then SIGKILL) and every virtiofsd.
 func (v *vm) stop() {
 	if v.ch != nil && !v.exited() {
 		c, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -53,14 +69,8 @@ func (v *vm) stop() {
 			<-v.done
 		}
 	}
-	if v.vfsd != nil {
-		_ = v.vfsd.Process.Signal(syscall.SIGTERM)
-		select {
-		case <-v.vfsdDone:
-		case <-time.After(2 * time.Second):
-			_ = v.vfsd.Process.Kill()
-			<-v.vfsdDone
-		}
+	for _, p := range v.vfsd {
+		p.stop()
 	}
 }
 
@@ -147,32 +157,62 @@ func (b *Backend) virtiofsdArgv(shared, sockDir string) []string {
 	return append(argv, b.bins.Virtiofsd, "--socket-path="+sockArg, "--shared-dir="+shared, "--sandbox", "none", "--readonly", "--xattr")
 }
 
-// startVirtiofsd shares dir/lower read-only on the socket dir/vfs/virtiofs.sock.
-func (b *Backend) startVirtiofsd(dir string) (*exec.Cmd, chan struct{}, error) {
-	sockDir := filepath.Join(dir, lowerSockDir)
+// startShares starts a virtiofsd for each share of the machine: the lower
+// tree, which is dir/lower or the base that the sandbox shares, and with a
+// base the layer above it, dir/delta.
+func (b *Backend) startShares(dir string, st state) ([]helper, error) {
+	lower := filepath.Join(dir, "lower")
+	if st.Shared != nil {
+		lower = st.Shared.Tree
+		// A missing tree would make virtiofsd fail with a less clear message.
+		if _, err := os.Stat(lower); err != nil {
+			return nil, fmt.Errorf("chv: the shared base of the sandbox: %w", err)
+		}
+	}
+	p, err := b.startVirtiofsd(dir, lower, lowerSockDir, "virtiofsd.log")
+	if err != nil {
+		return nil, err
+	}
+	shares := []helper{p}
+	if st.Shared == nil {
+		return shares, nil
+	}
+	d, err := b.startVirtiofsd(dir, filepath.Join(dir, deltaDir), deltaSockDir, "virtiofsd-delta.log")
+	if err != nil {
+		p.stop()
+		return nil, err
+	}
+	return append(shares, d), nil
+}
+
+// startVirtiofsd shares the folder shared read-only on the socket
+// dir/<sockName>/virtiofs.sock.
+func (b *Backend) startVirtiofsd(dir, shared, sockDirName, logName string) (helper, error) {
+	sockDir := filepath.Join(dir, sockDirName)
 	if err := os.MkdirAll(sockDir, 0o700); err != nil {
-		return nil, nil, err
+		return helper{}, err
 	}
 	sock := filepath.Join(sockDir, sockName)
 	_ = os.Remove(sock)
-	argv := b.virtiofsdArgv(filepath.Join(dir, "lower"), sockDir)
-	cmd, done, err := start(argv, filepath.Join(dir, "virtiofsd.log"))
+	argv := b.virtiofsdArgv(shared, sockDir)
+	logPath := filepath.Join(dir, logName)
+	cmd, done, err := start(argv, logPath)
 	if err != nil {
-		return nil, nil, err
+		return helper{}, err
 	}
 	for range 200 {
 		if _, err := os.Stat(sock); err == nil {
-			return cmd, done, nil
+			return helper{cmd: cmd, done: done}, nil
 		}
 		select {
 		case <-done:
-			return nil, nil, fmt.Errorf("chv: virtiofsd exited: %s", tail(filepath.Join(dir, "virtiofsd.log"), 1024))
+			return helper{}, fmt.Errorf("chv: virtiofsd exited: %s", tail(logPath, 1024))
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
 	_ = cmd.Process.Kill()
 	<-done
-	return nil, nil, errors.New("chv: virtiofsd did not create its socket")
+	return helper{}, errors.New("chv: virtiofsd did not create its socket")
 }
 
 // debugfsArgv is the command line that reads dir/upper.ext4 and dumps files
@@ -222,7 +262,7 @@ func chArgs(dir string, img guestImage, st state) []string {
 	}
 	// --fs takes one value for each share.
 	fs := []string{"--fs", "tag=lower,socket=" + filepath.Join(dir, lowerSockDir, sockName)}
-	if st.Delta {
+	if st.Shared != nil {
 		fs = append(fs, "tag=delta,socket="+filepath.Join(dir, deltaSockDir, sockName))
 		// A parameter the kernel does not know reaches init as environment.
 		cmdline += " " + guestagent.EnvDelta + "=1"

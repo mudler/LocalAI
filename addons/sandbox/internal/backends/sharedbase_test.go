@@ -67,7 +67,7 @@ var _ = Describe("the choice to share files between sandboxes", func() {
 		s := openWith(nil)
 		Expect(s.Sharing(backends.GVisor).On()).To(BeTrue())
 		Expect(s.Sharing(backends.VZ).On()).To(BeTrue())
-		Expect(s.Sharing(backends.KVM).On()).To(BeFalse(), "KVM is not verified")
+		Expect(s.Sharing(backends.KVM).On()).To(BeTrue())
 		Expect(s.Sharing(backends.Host).On()).To(BeFalse(), "the host backend never shares")
 	})
 
