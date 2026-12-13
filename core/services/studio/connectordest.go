@@ -130,7 +130,7 @@ func (s *Service) startElsewhere(ctx context.Context, p, conv string, ended sess
 		}
 		taken, to, err := s.takeElsewhere(ctx, p, conv, ended)
 		if err != nil || len(taken) == 0 {
-			_ = s.d.Store.ReleaseTurn(ctx, p, conv, runID, last)
+			_ = s.giveBackTurn(ctx, p, conv, runID, last)
 			return
 		}
 		ids := pendingIDs(taken)

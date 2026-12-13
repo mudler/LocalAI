@@ -525,7 +525,7 @@ func (s *Service) claimHandoverTurn(ctx context.Context, p, conv, text string) (
 		given, err = s.saidAfter(ctx, conv, j.InputAfter)
 	}
 	if err != nil || given || j.State != handover.StateRunning || j.Input != text {
-		if rerr := s.d.Store.ReleaseTurn(ctx, p, conv, runID, last); rerr != nil {
+		if rerr := s.giveBackTurn(ctx, p, conv, runID, last); rerr != nil {
 			s.log.Warn("studio: could not give back the claim of a handover turn", "chat", conv, "error", rerr)
 		}
 		return "", err

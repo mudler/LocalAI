@@ -228,19 +228,37 @@ func (s *Service) StopWaiting(ctx context.Context, user, conv string) error {
 }
 
 // kickWaiters starts what can start from the line after a turn ended. One pass
-// runs at a time on this process.
+// runs at a time on this process. A turn that ends during a pass asks for one
+// more: the pass may have looked at the line before the place was free.
 func (s *Service) kickWaiters() {
-	if s.d.Agents == nil || s.isClosed() || !s.waitersBusy.CompareAndSwap(false, true) {
+	if s.d.Agents == nil || s.isClosed() {
+		return
+	}
+	s.waitersAsked.Store(true)
+	if !s.waitersBusy.CompareAndSwap(false, true) {
 		return
 	}
 	go func() {
-		defer s.waitersBusy.Store(false)
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		if _, err := s.SweepWaitLine(ctx); err != nil {
-			s.log.Warn("studio: could not start the runs that wait for an agent", "error", err)
+		for {
+			for s.waitersAsked.Swap(false) {
+				s.walkLine()
+			}
+			s.waitersBusy.Store(false)
+			// A kick between the last look and the store above saw a busy pass.
+			if !s.waitersAsked.Load() || !s.waitersBusy.CompareAndSwap(false, true) {
+				return
+			}
 		}
 	}()
+}
+
+// walkLine is one pass of kickWaiters.
+func (s *Service) walkLine() {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if _, err := s.SweepWaitLine(ctx); err != nil {
+		s.log.Warn("studio: could not start the runs that wait for an agent", "error", err)
+	}
 }
 
 // SweepWaitLine starts the chats in the lines of the agents, the oldest first,

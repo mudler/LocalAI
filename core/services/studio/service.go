@@ -472,8 +472,9 @@ type Service struct {
 	// deleting holds the keys of the chats that Delete is removing.
 	deleting sync.Map
 	takeMu   sync.Mutex
-	// waitersBusy is set while a pass over the lines of the agents runs here.
-	waitersBusy atomic.Bool
+	// waitersBusy is set while a pass over the lines of the agents runs here,
+	// and waitersAsked when a place may have freed up that no pass has seen.
+	waitersBusy, waitersAsked atomic.Bool
 	// scopeChecks, when set, is called each time chatProjectScopeOpen runs. Specs
 	// use it to count the checks; it is nil in production.
 	scopeChecks func()
@@ -927,7 +928,7 @@ func (s *Service) markCutTurns(ctx context.Context) int {
 	defer cancel()
 	n := 0
 	for _, c := range cuts {
-		err := s.d.Store.ReleaseTurn(ctx, c.p, c.conv, c.runID, store.TurnInterrupted)
+		err := s.giveBackTurn(ctx, c.p, c.conv, c.runID, store.TurnInterrupted)
 		if err != nil {
 			if !errors.Is(err, store.ErrNotClaimed) {
 				s.log.Warn("studio: could not mark a turn interrupted at close", "chat", c.conv, "error", err)
@@ -1541,7 +1542,7 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg session.Message) error {
 	taken, to, err := s.takeFor(ctx, p, conv, messageDestination(msg))
 	if err != nil {
-		_ = s.d.Store.ReleaseTurn(ctx, p, conv, runID, store.TurnFailed)
+		_ = s.giveBackTurn(ctx, p, conv, runID, store.TurnFailed)
 		return err
 	}
 	ids := make([]string, len(taken))
@@ -1778,7 +1779,7 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 	}
 	taken, to, err := s.takeFor(ctx, p, conv, nil)
 	if err != nil || len(taken) == 0 {
-		_ = s.d.Store.ReleaseTurn(ctx, p, conv, runID, last)
+		_ = s.giveBackTurn(ctx, p, conv, runID, last)
 		if err == nil {
 			// A message may have been queued on another frontend while this claim
 			// was held: it saw a running turn and did not start one. Look again
@@ -1819,13 +1820,13 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 	// the agent's sharing record: a lowering or a revocation stops it.
 	release, recheck, err := s.admitAgentTurn(ctx, p, conv)
 	if err != nil {
-		_ = s.d.Store.ReleaseTurn(ctx, p, conv, runID, store.TurnFailed)
+		_ = s.giveBackTurn(ctx, p, conv, runID, store.TurnFailed)
 		return err
 	}
 	chat, err := s.chat(ctx, p, conv)
 	if err != nil {
 		release()
-		_ = s.d.Store.ReleaseTurn(ctx, p, conv, runID, store.TurnFailed)
+		_ = s.giveBackTurn(ctx, p, conv, runID, store.TurnFailed)
 		return err
 	}
 	k := key(p, conv)
@@ -1872,7 +1873,7 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 		if cerr := chat.Close(); cerr != nil {
 			s.log.Warn("studio: could not close the chat after a failed start", "chat", conv, "error", cerr)
 		}
-		_ = s.d.Store.ReleaseTurn(ctx, p, conv, runID, store.TurnFailed)
+		_ = s.giveBackTurn(ctx, p, conv, runID, store.TurnFailed)
 		return err
 	}
 	started = true
@@ -2076,8 +2077,6 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 		status = store.TurnPaused
 	}
 	err := s.releaseTurn(ctx, p, conv, r.id, status)
-	// A free place: the runs that wait for an agent may start.
-	s.kickWaiters()
 	if err != nil {
 		s.log.Warn("studio: could not release the turn", "chat", conv, "error", err)
 		// The turn is over all the same, and a parent may wait for it. If the
@@ -2161,6 +2160,14 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 	}, status
 }
 
+// giveBackTurn releases a claim. Every claim holds a place of its agent, also
+// one that ran nothing, so each release offers the place to the runs in line.
+func (s *Service) giveBackTurn(ctx context.Context, p, conv, runID string, status store.TurnStatus) error {
+	err := s.d.Store.ReleaseTurn(ctx, p, conv, runID, status)
+	s.kickWaiters()
+	return err
+}
+
 // releaseTurn ends the claim. A store can fail for a moment (a locked SQLite
 // database), and a chat left claimed stays "running" until the reaper finds
 // it, so the release is tried a few times first.
@@ -2168,6 +2175,7 @@ func (s *Service) releaseTurn(ctx context.Context, p, conv, runID string, status
 	const attempts = 5
 	wait := 25 * time.Millisecond
 	var err error
+	defer s.kickWaiters()
 	for i := range attempts {
 		if err = s.d.Store.ReleaseTurn(ctx, p, conv, runID, status); err == nil || errors.Is(err, store.ErrNotClaimed) {
 			return err

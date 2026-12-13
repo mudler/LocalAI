@@ -3,6 +3,7 @@ package studio_test
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -10,9 +11,33 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
+
+// hookedStore lets a spec hold the line pass and the claims at a chosen point.
+type hookedStore struct {
+	store.Store
+	armed        atomic.Bool
+	beforeLine   func()
+	afterClaimOf func(chatID string, err error)
+}
+
+func (s *hookedStore) WaitLine(ctx context.Context, agent string) ([]store.Waiter, error) {
+	if s.armed.Load() && agent == "" && s.beforeLine != nil {
+		s.beforeLine()
+	}
+	return s.Store.WaitLine(ctx, agent)
+}
+
+func (s *hookedStore) ClaimTurnFor(ctx context.Context, p, chatID, runID string, l store.RunLimits) error {
+	err := s.Store.ClaimTurnFor(ctx, p, chatID, runID, l)
+	if s.armed.Load() && s.afterClaimOf != nil {
+		s.afterClaimOf(chatID, err)
+	}
+	return err
+}
 
 // An agent may run as many runs at once as its owner set (Runs at once) and the
 // server allows. A run over the limit waits in line, up to a number of runs and
@@ -73,6 +98,72 @@ var _ = Describe("the runs at once of an agent", func() {
 		for _, id := range []string{a, b, c} {
 			idle(x.svc, alice, id)
 		}
+	})
+
+	// hookedRig has an agent that runs one at a time, a running chat a whose
+	// turn ends when "first" is closed, and a chat b in line.
+	hookedRig := func() (x *limitRig, st *hookedStore, a, b string, endA func()) {
+		first := make(chan struct{})
+		st = &hookedStore{}
+		x = &limitRig{mcpConnRig: newMCPConnRigWith(func(_ workspace.Actor, text string) []studiotest.ToolStep {
+			if text == "first" {
+				return []studiotest.ToolStep{{Block: first}, {Say: "done"}}
+			}
+			return []studiotest.ToolStep{{Say: "done"}}
+		}, newFakeMCPConnectors(), func(d *studio.Deps) {
+			st.Store, d.Store = d.Store, st
+		}, lookupFn())}
+		ag := saveAgent(x, 1)
+		a, b = chatOf(x, ag), chatOf(x, ag)
+		sent(x.svc, alice, a, "first")
+		Expect(sent(x.svc, alice, b, "second").Waiting).To(BeTrue())
+		return x, st, a, b, func() { close(first) }
+	}
+
+	It("offers a place that frees up while the line is being walked", func() {
+		x, st, a, b, endA := hookedRig()
+		reached, release := make(chan struct{}), make(chan struct{})
+		var held atomic.Bool
+		st.afterClaimOf = func(chatID string, err error) {
+			if chatID == b && errors.Is(err, store.ErrAgentBusy) && held.CompareAndSwap(false, true) {
+				close(reached)
+				<-release
+			}
+		}
+		st.armed.Store(true)
+		// The end of a chat with no agent starts a pass over the line. The pass
+		// finds b still without a place and stops there.
+		sent(x.svc, alice, create(x.svc, alice), "other")
+		Eventually(reached, 10*time.Second).Should(BeClosed())
+		// The place frees up before that pass is over.
+		endA()
+		idle(x.svc, alice, a)
+		close(release)
+
+		idle(x.svc, alice, b)
+	})
+
+	It("offers the place again after a claim that found nothing to run", func() {
+		x, st, a, b, endA := hookedRig()
+		// When a turn ends, its chat claims once more to take late messages. Hold
+		// the pass until that claim has the place, and the claim until the pass
+		// has been refused.
+		claimed, refused := make(chan struct{}), make(chan struct{})
+		var holding, told atomic.Bool
+		st.beforeLine = func() { <-claimed }
+		st.afterClaimOf = func(chatID string, err error) {
+			switch {
+			case chatID == a && err == nil && holding.CompareAndSwap(false, true):
+				close(claimed)
+				<-refused
+			case chatID == b && errors.Is(err, store.ErrAgentBusy) && told.CompareAndSwap(false, true):
+				close(refused)
+			}
+		}
+		st.armed.Store(true)
+		endA()
+
+		idle(x.svc, alice, b)
 	})
 
 	It("lets the lower of the agent and the server limit decide", func() {

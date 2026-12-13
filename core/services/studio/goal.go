@@ -291,7 +291,7 @@ func (s *Service) continueGoal(ctx context.Context, p, conv string, prompt func(
 		return g, nil
 	})
 	if err != nil || pausedBy != "" {
-		if rerr := s.d.Store.ReleaseTurn(ctx, p, conv, runID, last); rerr != nil {
+		if rerr := s.giveBackTurn(ctx, p, conv, runID, last); rerr != nil {
 			s.log.Warn("studio: could not release the claim of a goal turn", "chat", conv, "error", rerr)
 		}
 		if pausedBy != "" {

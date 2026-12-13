@@ -260,7 +260,7 @@ func (s *Service) PostAddonConversation(ctx context.Context, owner string, in Ad
 	}
 	release := func() {
 		ctx := context.WithoutCancel(ctx)
-		if err := s.d.Store.ReleaseTurn(ctx, p, conv, runID, last); err != nil && !errors.Is(err, store.ErrNotClaimed) {
+		if err := s.giveBackTurn(ctx, p, conv, runID, last); err != nil && !errors.Is(err, store.ErrNotClaimed) {
 			s.log.Warn("studio: could not release a chat after a message of an add-on", "chat", conv, "error", err)
 		}
 	}
