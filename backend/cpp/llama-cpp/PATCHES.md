@@ -2057,6 +2057,27 @@ slower from 4 tokens up (8 tokens: 317 vs 281 us, 303 vs 272 us), but the
 2-token gain does not show end to end. On Thor few-row MMQ for `MUL_MAT_ID`
 starts at 6 tokens, as in the table above.
 
+Draft acceptance with the changed verify windows (NVIDIA Thor, switch off
+against on, `llama-server`, one stream, greedy, 8 requests of up to 384
+tokens, 3 runs; drafts below are the largest number per step):
+
+| Model and drafter | Accepted, off / on | Decode t/s, off / on |
+|---|---|---|
+| Qwen4-35B-A3B (mostly Q6_K and Q5_K), MTP, 6 drafts | 80.3% / 81.5% | 63.2 / 64.0 |
+| Same, MTP, 3 drafts | 70.5% / 68.6% | 60.5 / 60.1 |
+| Same, DFlash2, 7 drafts | 38.8% / 41.6% | 57.1 / 59.5 |
+| Qwen3-8B Q4_K_M, Qwen3-0.6B draft model, 1 draft | 82.3% / 81.7% | 51.0 / 54.8 (+7.5%) |
+| Same, 2 drafts | 74.6% / 75.0% | 53.7 / 63.2 (+17.6%) |
+
+No loss of acceptance was found: the differences have both signs, and on the
+requests whose text is the same with both settings the total accepted count
+differs by 3 tokens or less and the total rate by 1.3 points or less (one
+DFlash2 request alone went from 91% to 85%). The Qwen4 differences in t/s are not a gain of the patch,
+because the texts differ. Drafted greedy text differs from plain greedy text in
+3 to 5 of the 8 requests with the switch off as well as on, so verify batches
+are not exact either way. With no drafting, the switch changed the Qwen4 text
+in 5 of 8 requests and did not change the Qwen3 text.
+
 Drop or retune it when the pin changes `ggml_cuda_mmq_few_min_ncols` for
 these GPUs (probe: a Thor entry, or a GB10 start other than 2).
 
