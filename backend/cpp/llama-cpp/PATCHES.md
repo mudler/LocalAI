@@ -3634,6 +3634,74 @@ Measured and not carried, same runs:
   (the checkpoint 4 tokens before the end of the previous prompt is restored),
   although the spacing rule of `create_checkpoint` removed older checkpoints.
 
+## Vulkan checks on Strix Halo (December 2026)
+
+The patched `llama-server` at `d6affb538` ran Qwen3.5-0.8B Artemis
+Q4_K_M on a Radeon 8060S. All 25 layers ran on Vulkan. The tests used
+one slot, a 4,096-token context, batch 2,048, microbatch 512 and flash
+attention. Sampled runs used temperature 0.6 and seed 42. For each switch, the test
+compared each of six runs with the mean of its adjacent controls and
+took the median percentage change. The tests cover the standalone
+server on Vulkan. HIP and concurrent requests remain untested here.
+
+- **0093, automatic n-gram drafting.** On a 542-token copy prompt,
+  greedy decode rose from 237 to 804 tokens/s over 192 generated tokens.
+  Sampled decode rose from 234 to 592 tokens/s over 64 tokens. In each run, 0093
+  proposed 161 greedy and 50 sampled tokens. The target accepted all of them.
+  A 32-token prose prompt had no proposals and decode stayed within
+  0.2%. Each output matched across all 13 runs. These cases ignored EOS.
+- **0021, fast sampling.** Disabling it reduced greedy decode by 2.40%
+  after 128 input tokens and 2.20% after 1,024. Sampled decode after
+  128 tokens fell 2.14%. Token IDs matched. These tests and those for
+  0022 and 0101 disabled automatic n-gram drafting.
+- **0022, graph arenas.** Compared with mode 1, mode 0 changed prefill
+  by +1.75% at 128 tokens and −0.13% at 1,024. Mode 2 changed it by
+  −5.31% and +0.54%. The 128-token prompt always ran first after warmup.
+  Decode changed by at most 0.60%. Token IDs matched.
+- **0101, checkpoint forks.** Five requests alternated between two
+  1,024-token prompts with a 768-token shared prefix. Each generated
+  32 tokens. The first switch cost time (232 ms versus 224 ms with
+  forks off). Returning to a branch reused 1,020 tokens instead of
+  508. Median wall times for the three returns were 151, 151 and 146 ms
+  with forks and 217, 218 and 218 ms without. All token IDs matched.
+  This tested the RAM cache only.
+
+Two Vulkan changes did not qualify. Changing the submission limit from
+100 nodes to 32 or 512 gave no consistent prefill gain at both sizes.
+The 32-node setting gained 2.63% at 128 tokens but lost 0.55% at 1,024.
+The 512-node setting changed the same cases by +0.95% and −0.09%.
+
+Changing the reduction in the recurrent gated delta net shader changed
+greedy output after 1,024 input tokens. This affected all five variants
+tested on 128-row states (4, 16 or 32 lanes per column, 8 lanes with
+four packed rows, and 4 lanes with wave32). The four-lane variant
+repeated the mismatch in all three confirmation runs. The 128-token
+greedy and sampled outputs still matched.
+
+## Measured and not carried (MTP proposal strategies, December 2026)
+
+These trials used llama.cpp `87fc32a54` with the LocalAI patches and
+Qwen3.6-35B-A3B APEX MTP I-Nano. One stream processed a 4,096-token
+prompt. The table shows median changes in server decode tokens per
+second over three paired greedy runs. The output cap was 96 tokens on
+GB10 and 64 on Jetson AGX Thor. Prompt processing is excluded.
+
+| Trial | Device | Repeated code | Repeated JSON | Prose |
+| --- | --- | ---: | ---: | ---: |
+| Extend three MTP tokens with up to three history tokens | GB10 | +15.8% | +38.9% | -4.8% |
+| Same extension | Thor | +0.04% | +32.3% | -2.7% |
+| Estimate acceptance separately at each draft position | GB10 | -1.3% | -0.04% | +5.3% |
+| Same estimator | Thor | -0.8% | +1.1% | Output changed |
+
+The extension used fixed three-token MTP as its control. All greedy
+outputs matched. Prose had no matching continuations and slowed down
+on both devices. A match after a neural draft still pays for that draft.
+
+The estimator used adaptive MTP with a three-token ceiling as its
+control. On Thor, two of three prose runs changed greedy tokens. A
+48-token prose check at temperature 0.65 and seed 6631 also changed at
+token 24. The GB10 prose result did not extend to code or JSON.
+
 ## Measured and not carried (small upstream pull requests, December 2026)
 
 GB10, Qwen3.8 Flash-Next IQ3_XXS unless said, greedy, three alternating runs,
