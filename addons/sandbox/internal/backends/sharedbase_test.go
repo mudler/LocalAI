@@ -71,6 +71,32 @@ var _ = Describe("the choice to share files between sandboxes", func() {
 		Expect(s.Sharing(backends.Host).On()).To(BeFalse(), "the host backend never shares")
 	})
 
+	It("does not turn on KVM with an on that was saved before KVM could share", func() {
+		Expect(os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"backend":"auto","sharedBase":true}`), 0o600)).To(Succeed())
+		s := openWith(nil)
+		// Another setting does not make it a newer choice.
+		Expect(s.SetStartLimit(backends.MinStartLimit)).To(Succeed())
+		Expect(s.Set(backends.Auto)).To(Succeed())
+		s = openWith(nil)
+		Expect(s.Sharing(backends.GVisor).On()).To(BeTrue())
+		Expect(s.Sharing(backends.VZ).On()).To(BeTrue())
+		Expect(s.Sharing(backends.KVM).On()).To(BeFalse())
+		// Choosing again, now that KVM can share, includes it.
+		Expect(s.SetSharedBase(true)).To(Succeed())
+		Expect(openWith(nil).Sharing(backends.KVM).On()).To(BeTrue())
+		Expect(s.Set(backends.KVM)).To(Succeed())
+		Expect(openWith(nil).Sharing(backends.KVM).On()).To(BeTrue())
+	})
+
+	It("shows KVM as not chosen while only an earlier on is saved", func() {
+		Expect(os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"backend":"kvm","sharedBase":true}`), 0o600)).To(Succeed())
+		ok := func() (sandbox.Backend, error) { return &stub{name: "kvm"}, nil }
+		no := func() (sandbox.Backend, error) { return nil, sandbox.ErrUnsupported }
+		s, err := backends.Open(backends.Options{DataDir: dir, KVM: ok, GVisor: no, VZ: no, Host: no})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(s.Status().SharedBase).To(Equal(backends.SharedBaseStatus{Supported: true}))
+	})
+
 	It("applies to the next sandbox without a new backend", func() {
 		s := openWith(nil)
 		sharing := s.Sharing(backends.GVisor)
