@@ -105,7 +105,6 @@ func (s *Store) View(ctx context.Context, a workspace.Actor, reqs []workspace.Mo
 		return workspace.View{}, err
 	}
 	err := s.readLocked(ctx, func(d *data) error {
-		v.History = s.id + "/" + strconv.FormatInt(d.purged, 10)
 		seen := map[string]bool{}
 		for _, r := range reqs {
 			at, err := workspace.CleanName(r.At)
@@ -133,6 +132,7 @@ func (s *Store) View(ctx context.Context, a workspace.Actor, reqs []workspace.Mo
 			}
 			v.Mounts = append(v.Mounts, workspace.Mount{Path: d.pathOf(n.ID), At: at, Mode: min(r.Mode, m), NodeID: n.ID})
 		}
+		v.History = s.id + "/" + strconv.FormatInt(d.purgedRev(v), 10)
 		return nil
 	})
 	if err != nil {

@@ -30,6 +30,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -211,15 +212,18 @@ func (s *Store) isAdmin(a workspace.Actor) bool {
 
 // snapshot is the file index.json.
 type snapshot struct {
-	Version int          `json:"version"`
-	Seq     int64        `json:"seq"`
-	Rev     int64        `json:"rev"`
-	Purged  int64        `json:"purged_rev,omitempty"`
-	NextID  int64        `json:"next_id"`
-	Nodes   []nodeRow    `json:"nodes"`
-	Journal []journalRow `json:"journal"`
-	Sets    []changeRec  `json:"sets"`
-	Grants  []grantRec   `json:"grants"`
+	Version int   `json:"version"`
+	Seq     int64 `json:"seq"`
+	Rev     int64 `json:"rev"`
+	Purged  int64 `json:"purged_rev,omitempty"`
+	// PurgedAll and PurgedAt are what Store.PurgedRev answers from.
+	PurgedAll int64           `json:"purged_all_rev,omitempty"`
+	PurgedAt  map[int64]int64 `json:"purged_at,omitempty"`
+	NextID    int64           `json:"next_id"`
+	Nodes     []nodeRow       `json:"nodes"`
+	Journal   []journalRow    `json:"journal"`
+	Sets      []changeRec     `json:"sets"`
+	Grants    []grantRec      `json:"grants"`
 }
 
 // record is one line of index.log: what one commit or one grant change wrote.
@@ -338,6 +342,7 @@ func copyFile(src, dst string) error {
 // restore loads a snapshot into an empty data.
 func (d *data) restore(snap snapshot) {
 	d.rev, d.seq, d.purged = snap.Rev, snap.Seq, snap.Purged
+	d.purgedAll, d.purgedAt = snap.PurgedAll, maps.Clone(snap.PurgedAt)
 	d.nextID = max(d.nextID, snap.NextID)
 	for _, n := range snap.Nodes {
 		d.putLoaded(n)
@@ -509,7 +514,7 @@ func syncDir(dir string) error {
 }
 
 func (d *data) snapshot() snapshot {
-	snap := snapshot{Version: snapshotVersion, Seq: d.seq, Rev: d.rev, Purged: d.purged, NextID: d.nextID, Journal: d.journal}
+	snap := snapshot{Version: snapshotVersion, Seq: d.seq, Rev: d.rev, Purged: d.purged, PurgedAll: d.purgedAll, PurgedAt: maps.Clone(d.purgedAt), NextID: d.nextID, Journal: d.journal}
 	for _, n := range d.nodes {
 		snap.Nodes = append(snap.Nodes, *n)
 	}

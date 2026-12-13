@@ -13,9 +13,9 @@ import (
 // materialized tree may give a copy of it to a second holder whose view has
 // the same key.
 //
-// The first historyKeyLen characters name the history of the store alone
-// (View.History): when they change, no tree that was built before has a key
-// that can still be asked for, and its holder may remove it.
+// The key ends in historyKeyLen characters for the history of the view
+// (View.History); what is before them stays through a purge (ViewOfKey). A
+// tree of the same view and an older history is one that nobody asks for again.
 //
 // It covers who reads (the principal, its groups and its fence) and what is
 // read (each readable folder, where it appears, its mode and the Shown mark of
@@ -38,8 +38,7 @@ func ViewKey(v View) string {
 		Groups    []string
 		Fence     [][]FenceRoot
 		Mounts    []mount
-		History   string
-	}{Version: 2, History: v.History, Principal: v.Actor.Principal, Groups: slices.Clone(v.Actor.Groups), Fence: v.Actor.fence}
+	}{Version: 2, Principal: v.Actor.Principal, Groups: slices.Clone(v.Actor.Groups), Fence: v.Actor.fence}
 	slices.Sort(k.Groups)
 	for _, m := range v.Mounts {
 		if m.Mode < ModeRead {
@@ -53,11 +52,11 @@ func ViewKey(v View) string {
 		panic(err) // strings and integers only
 	}
 	history, sum := sha256.Sum256([]byte(v.History)), sha256.Sum256(b)
-	return hex.EncodeToString(history[:])[:historyKeyLen] + hex.EncodeToString(sum[:])[:sha256.Size*2-historyKeyLen]
+	return hex.EncodeToString(sum[:])[:sha256.Size*2-historyKeyLen] + hex.EncodeToString(history[:])[:historyKeyLen]
 }
 
-// historyKeyLen is how much of a ViewKey names the history alone.
+// historyKeyLen is how much of a ViewKey names the history.
 const historyKeyLen = 16
 
-// HistoryOfKey is the part of a ViewKey that names the history of the store.
-func HistoryOfKey(key string) string { return key[:min(len(key), historyKeyLen)] }
+// ViewOfKey is the part of a ViewKey that names the view without its history.
+func ViewOfKey(key string) string { return key[:max(len(key)-historyKeyLen, 0)] }

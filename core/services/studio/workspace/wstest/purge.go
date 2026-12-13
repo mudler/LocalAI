@@ -2,6 +2,7 @@ package wstest
 
 import (
 	"fmt"
+	"slices"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -96,6 +97,155 @@ func describePurge(newStore NewStore) {
 			d, err = ds.ViewDelta(Ctx(), view(), now, 100)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(d.Paths()).To(Equal([]string{"h/new.txt"}))
+		})
+
+		// A purge by one user must not make the holder of another tree read
+		// everything again, unless the purged files may have been in it.
+		Describe("which views it touches", func() {
+			var s workspace.Store
+			BeforeEach(func() { s = newStore() })
+			view := func(p string) workspace.View {
+				GinkgoHelper()
+				v, err := s.View(Ctx(), AdminActor, []workspace.MountRequest{{Path: p, At: "m", Mode: workspace.ModeRead}})
+				Expect(err).ToNot(HaveOccurred())
+				return v
+			}
+			mkdir := func(p string) {
+				GinkgoHelper()
+				_, err := s.Mkdir(Ctx(), AdminActor, p)
+				Expect(err).ToNot(HaveOccurred())
+			}
+			move := func(from, to string) {
+				GinkgoHelper()
+				_, err := s.Move(Ctx(), AdminActor, from, to)
+				Expect(err).ToNot(HaveOccurred())
+			}
+			type held struct {
+				key  string
+				base int64
+			}
+			// hold is what a holder of a tree of the view keeps.
+			hold := func(p string) held {
+				GinkgoHelper()
+				base, err := s.Materialize(Ctx(), view(p), GinkgoT().TempDir())
+				Expect(err).ToNot(HaveOccurred())
+				return held{workspace.ViewKey(view(p)), base}
+			}
+			purge := func(paths ...string) {
+				GinkgoHelper()
+				var revs []int64
+				for _, p := range paths {
+					revs = append(revs, deleteAt(s, AdminActor, p).Rev)
+				}
+				res, err := purger(s).Purge(Ctx(), AdminActor, "/", revs, false)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(res.Files + res.Dirs).To(BeNumerically(">", 0))
+			}
+			truncated := func(p string, h held) bool {
+				GinkgoHelper()
+				d, err := s.(workspace.DeltaStore).ViewDelta(Ctx(), view(p), h.base, 100)
+				Expect(err).ToNot(HaveOccurred())
+				return d.Truncated
+			}
+			touched := func(p string, h held) {
+				GinkgoHelper()
+				Expect(truncated(p, h)).To(BeTrue(), "the delta of %s is not complete", p)
+				Expect(workspace.ViewKey(view(p))).ToNot(Equal(h.key), "the key of %s", p)
+			}
+			untouched := func(p string, h held) {
+				GinkgoHelper()
+				Expect(truncated(p, h)).To(BeFalse(), "the delta of %s", p)
+				Expect(workspace.ViewKey(view(p))).To(Equal(h.key), "the key of %s", p)
+			}
+
+			It("leaves the views of other folders alone", func() {
+				MustPut(s, AdminActor, "/a/sub/secret.txt", "s")
+				MustPut(s, AdminActor, "/a/other/x.txt", "x")
+				MustPut(s, AdminActor, "/b/y.txt", "y")
+				all, a, sub, other, b := hold("/"), hold("/a"), hold("/a/sub"), hold("/a/other"), hold("/b")
+				purge("/a/sub/secret.txt")
+				touched("/", all)
+				touched("/a", a)
+				touched("/a/sub", sub)
+				untouched("/a/other", other)
+				untouched("/b", b)
+				// And a later purge elsewhere leaves a tree of after alone.
+				a = hold("/a")
+				purge("/b/y.txt")
+				untouched("/a", a)
+			})
+
+			It("touches the views of where a purged file was before a move", func() {
+				MustPut(s, AdminActor, "/a/x/f.txt", "f")
+				mkdir("/b")
+				mkdir("/c")
+				a, c := hold("/a"), hold("/c")
+				move("/a/x/f.txt", "/b/f.txt")
+				purge("/b/f.txt")
+				touched("/a", a)
+				untouched("/c", c)
+			})
+
+			It("touches the views of where a folder above a purged file was", func() {
+				MustPut(s, AdminActor, "/a/g/f.txt", "f")
+				mkdir("/b")
+				mkdir("/c")
+				a, c := hold("/a"), hold("/c")
+				move("/a/g", "/b/g")
+				purge("/b/g/f.txt")
+				touched("/a", a)
+				untouched("/c", c)
+			})
+
+			It("follows a file into a folder that is purged whole", func() {
+				MustPut(s, AdminActor, "/a/f.txt", "f")
+				mkdir("/b/d")
+				mkdir("/c")
+				a, c := hold("/a"), hold("/c")
+				move("/a/f.txt", "/b/d/f.txt")
+				purge("/b/d")
+				touched("/a", a)
+				untouched("/c", c)
+			})
+
+			It("remembers a folder purged before", func() {
+				MustPut(s, AdminActor, "/a/d/f.txt", "f")
+				mkdir("/b")
+				mkdir("/c")
+				move("/a/d/f.txt", "/b/f.txt")
+				purge("/a/d")
+				b, c := hold("/b"), hold("/c")
+				purge("/b/f.txt")
+				touched("/b", b)
+				untouched("/c", c)
+			})
+
+			// The tree held is of a folder that is gone from the mount: what
+			// it had must be removed, by name or by reading everything.
+			DescribeTable("shows that a folder of the mount was replaced and purged",
+				func(replace func()) {
+					MustPut(s, AdminActor, "/h/a/proj/secret.txt", "s")
+					MustPut(s, AdminActor, "/h/b/proj/new.txt", "n")
+					h := hold("/h/a/proj")
+					replace()
+					d, err := s.(workspace.DeltaStore).ViewDelta(Ctx(), view("/h/a/proj"), h.base, 100)
+					Expect(err).ToNot(HaveOccurred())
+					Expect(d.Truncated || slices.Contains(d.Paths(), "m")).To(BeTrue(), "delta: %v", d.Paths())
+					Expect(workspace.ViewKey(view("/h/a/proj"))).ToNot(Equal(h.key))
+				},
+				Entry("the folder itself", func() {
+					del := deleteAt(s, AdminActor, "/h/a/proj")
+					mkdir("/h/a/proj")
+					_, err := purger(s).Purge(Ctx(), AdminActor, "/", []int64{del.Rev}, false)
+					Expect(err).ToNot(HaveOccurred())
+				}),
+				Entry("a folder above it", func() {
+					del := deleteAt(s, AdminActor, "/h/a")
+					move("/h/b", "/h/a")
+					_, err := purger(s).Purge(Ctx(), AdminActor, "/", []int64{del.Rev}, false)
+					Expect(err).ToNot(HaveOccurred())
+				}),
+			)
 		})
 
 		It("gives two stores with the same content different keys", func() {

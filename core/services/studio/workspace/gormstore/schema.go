@@ -75,6 +75,9 @@ func ddl(d dialect) []string {
 		`CREATE INDEX IF NOT EXISTS studio_ws_trash_node ON studio_ws_trash(node_id)`,
 		`CREATE INDEX IF NOT EXISTS studio_ws_trash_journal ON studio_ws_trash(journal_id)`,
 		`INSERT INTO studio_ws_meta(key,value) VALUES ('trash_rev','0') ON CONFLICT(key) DO NOTHING`,
+		// For every node that a purged one was ever under, and for the purged
+		// ones, the revision of the last such purge. See Workspace.PurgedRev.
+		`CREATE TABLE IF NOT EXISTS studio_ws_purged (node_id BIGINT PRIMARY KEY, rev BIGINT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS studio_ws_grants (
 			principal TEXT NOT NULL,
 			node_id   BIGINT NOT NULL REFERENCES studio_ws_nodes(id),

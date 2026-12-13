@@ -96,6 +96,8 @@ func (s *Store) purgeLocked(ctx context.Context, a workspace.Actor, pick func(d 
 		return res, nil, nil
 	}
 
+	// Asked before the rows go: they say where the purged nodes have been.
+	scopes, placed := d.purgeScopes(gone)
 	snap := d.snapshot()
 	freed := map[string]struct{}{}
 	touched := map[int64]bool{}
@@ -142,6 +144,15 @@ func (s *Store) purgeLocked(ctx context.Context, a workspace.Actor, pick func(d 
 	// The purge takes a revision of its own: see workspace.ViewDeltaOf.
 	snap.Rev++
 	snap.Purged = snap.Rev
+	if !placed {
+		snap.PurgedAll = snap.Rev
+	}
+	if snap.PurgedAt == nil {
+		snap.PurgedAt = map[int64]int64{}
+	}
+	for _, id := range scopes {
+		snap.PurgedAt[id] = snap.Rev
+	}
 
 	if s.dir != "" {
 		if err := s.writeSnapshot(snap); err != nil {
@@ -155,6 +166,50 @@ func (s *Store) purgeLocked(ctx context.Context, a workspace.Actor, pick func(d 
 
 	delete(freed, "")
 	return res, slices.Collect(maps.Keys(freed)), nil
+}
+
+// purgeScopes returns the purged nodes and every node that one of them has been
+// under: its folders now and before each move, and theirs, and so on. See
+// Store.PurgedRev. placed is false when the journal does not say where some
+// node has been, so that the purge counts for every view.
+func (d *data) purgeScopes(purged map[int64]bool) (scopes []int64, placed bool) {
+	placed = true
+	seen := map[int64]bool{}
+	next := slices.Collect(maps.Keys(purged))
+	for len(next) > 0 {
+		id := next[len(next)-1]
+		next = next[:len(next)-1]
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		scopes = append(scopes, id)
+		n, ok := d.nodes[id]
+		if !ok {
+			// Gone already: the purge that removed it counted the views it
+			// was in, and nothing was in it since.
+			placed = placed && d.purgedAt[id] != 0
+			continue
+		}
+		if id == rootID {
+			continue
+		}
+		rows := d.byNode[id]
+		placed = placed && n.Parent != 0 && len(rows) > 0
+		if n.Parent != 0 {
+			next = append(next, n.Parent)
+		}
+		for _, ji := range rows {
+			r := d.journal[ji]
+			placed = placed && (r.Old.Parent != 0 || r.New.Parent != 0)
+			for _, p := range []int64{r.Old.Parent, r.New.Parent} {
+				if p != 0 {
+					next = append(next, p)
+				}
+			}
+		}
+	}
+	return scopes, placed
 }
 
 // measurePurge is shared by the committed preview and the locked mutation.

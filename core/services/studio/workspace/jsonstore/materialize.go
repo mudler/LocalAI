@@ -100,13 +100,28 @@ func (s *Store) ViewDelta(ctx context.Context, v workspace.View, since int64, li
 	return workspace.ViewDeltaOf(ctx, s, v, since, limit)
 }
 
-// PurgedRev is the revision that the last purge took, or 0.
-func (s *Store) PurgedRev(ctx context.Context) (rev int64, err error) {
+// PurgedRev is the revision of the last purge that may have removed something
+// that was in a mount of v, or 0.
+func (s *Store) PurgedRev(ctx context.Context, v workspace.View) (rev int64, err error) {
 	err = s.readLocked(ctx, func(d *data) error {
-		rev = d.purged
+		rev = d.purgedRev(v)
 		return nil
 	})
 	return rev, err
+}
+
+func (d *data) purgedRev(v workspace.View) int64 {
+	if len(v.Mounts) == 0 {
+		return d.purged // no telling what such a view held
+	}
+	rev := d.purgedAll
+	for _, m := range v.Mounts {
+		if m.NodeID == 0 {
+			return d.purged
+		}
+		rev = max(rev, d.purgedAt[m.NodeID])
+	}
+	return rev
 }
 
 // MaterializePaths builds only the given paths of v in the folder dir, which

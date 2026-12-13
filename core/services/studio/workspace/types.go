@@ -383,7 +383,7 @@ type View struct {
 	// this view for this turn. They grant nothing.
 	Notes []string
 	// History names the history that the revisions of the view count in: the
-	// identity of the store and the last purge. It is opaque, and the store
+	// identity of the store and the last purge that may have touched the view. It is opaque, and the store
 	// that made the view fills it in. See ViewKey.
 	History string
 }

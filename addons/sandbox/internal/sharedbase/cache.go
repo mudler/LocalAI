@@ -77,9 +77,10 @@ type Cache struct {
 
 	mu    sync.Mutex // guards the folders of the bases and what follows
 	build map[string]chan struct{}
-	// history is that of the last key asked for. A base of another history
-	// can not be asked for again, and may hold purged files.
-	history string
+	// latest is, by workspace.ViewOfKey, the last key asked for of a view.
+	// A base of another history of it can not be asked for again, and may
+	// hold purged files.
+	latest map[string]string
 	// big holds the sizes of the bases that did not fit the bound, so that
 	// they are not built again in vain.
 	big map[string]int64
@@ -140,7 +141,7 @@ func Open(dir string, o Options) (*Cache, error) {
 	if o.SweepEvery <= 0 {
 		o.SweepEvery = DefaultSweepEvery
 	}
-	c := &Cache{dir: dir, o: o, build: map[string]chan struct{}{}, big: map[string]int64{}, stop: make(chan struct{})}
+	c := &Cache{dir: dir, o: o, build: map[string]chan struct{}{}, big: map[string]int64{}, latest: map[string]string{}, stop: make(chan struct{})}
 	c.collect(true)
 	c.swept.Go(c.sweep)
 	return c, nil
@@ -184,16 +185,17 @@ func (c *Cache) keyOf(ctx context.Context, st workspace.Store, v workspace.View)
 	if !keyShape.MatchString(key) {
 		return nil, "", fmt.Errorf("%w: the key is not valid", ErrNotShareable)
 	}
-	// A new history, as after a purge: remove what was built before it.
+	// A new history of the view, as after a purge: remove what was built of
+	// it before.
 	c.mu.Lock()
-	h := workspace.HistoryOfKey(key)
-	changed := h != c.history
-	c.history = h
-	if changed {
-		clear(c.big)
+	view := workspace.ViewOfKey(key)
+	old := c.latest[view]
+	c.latest[view] = key
+	if old != key {
+		delete(c.big, old)
 	}
 	c.mu.Unlock()
-	if changed {
+	if old != key {
 		c.collect(false)
 	}
 	return k, key, nil
@@ -410,7 +412,8 @@ func (c *Cache) collect(start bool) {
 		if e.refs > 0 {
 			continue
 		}
-		stale := c.history != "" && workspace.HistoryOfKey(e.key) != c.history
+		latest := c.latest[workspace.ViewOfKey(e.key)]
+		stale := latest != "" && e.key != latest
 		if !start && !stale && e.Rev == newest[e.key] && now.Sub(e.used) < c.o.MaxIdle && total <= c.o.MaxBytes {
 			continue
 		}

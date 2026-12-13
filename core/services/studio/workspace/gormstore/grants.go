@@ -154,7 +154,7 @@ func (s *Workspace) View(ctx context.Context, a Actor, reqs []MountRequest) (Vie
 	}
 	// Read after the mounts: a purge meanwhile gives the newer history.
 	var err error
-	if v.History, err = s.history(ctx); err != nil {
+	if v.History, err = s.history(ctx, v); err != nil {
 		return View{}, err
 	}
 	return v, nil
