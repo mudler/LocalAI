@@ -335,7 +335,7 @@ export const FIELDS = [
     desc: 'The most text kept for one document, from 65536 to 16777216 bytes. Text past it is not searched; reading the document in a chat still reads past it.',
     default: 2097152, fallback: 2097152, emptyIsDefault: true, min: 65536, max: 16777216, unit: 'bytes', apply: 'live' },
   { key: 'blob_cache_size_mib', group: 'tools', was: 'chats', kind: 'int', label: 'Local file cache (MiB)',
-    desc: 'Most local disk of this server for copies of file contents, so a sandbox does not read a network disk again. Used only when the files are on a network disk, not with S3. 0 is automatic: the smaller of 10 GiB and a tenth of the free disk. -1 is off.',
+    desc: 'Most local disk of this server for copies of file contents, so an add-on that copies your files again does not read them from the network disk. Used only when the files are on a network disk, not with S3. 0 is automatic: the smaller of 10 GiB and a tenth of the free disk. -1 is off.',
     placeholder: '0', default: 0, fallback: 0, emptyIsDefault: true, min: -1, apply: 'live' },
   { key: 'chats_extract_max_bytes', group: 'tools', was: 'chats', kind: 'int', label: 'Extract: most bytes per archive',
     desc: 'The most data one archive may expand to when a user chooses Extract here on the Files page, counted on the bytes that are really read. From 1048576 to 68719476736 bytes. An archive over the limit is refused and nothing is written.',
