@@ -49,6 +49,7 @@ core/http/auth/usage.go web # the usage source of a web UI session
 core/http/react-ui/src/utils/traffic.js web # the usage source of a web UI session
 core/http/react-ui/src/utils/chatApps.js web # the web platform of a chat app
 core/services/studio/builtins/builtins.go web # the built-in web tool group
+core/services/studio/handoverapproval.go web # the kind of a held-write request and notice that waits for the web UI, kept as stored; it is not the Web add-on
 core/services/studio/datareach/datareach.go web # the built-in web tool group
 core/http/react-ui/src/hooks/useToolGroups.js web # the built-in web tool group
 core/http/react-ui/src/utils/agentPresets.js web # the built-in web tool group
