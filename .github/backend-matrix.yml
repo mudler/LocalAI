@@ -1834,6 +1834,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-stablediffusion-ggml'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -1847,6 +1848,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-trellis2cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -1912,6 +1914,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-sam3-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -1925,6 +1928,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-rfdetr-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -1938,6 +1942,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-locate-anything-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -1951,6 +1956,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-depth-anything-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -2029,6 +2035,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-whisper'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -2042,6 +2049,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-crispasr'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -2055,6 +2063,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-parakeet-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -2073,6 +2082,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-nemo-speech-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -2086,6 +2096,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-moss-transcribe-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -2190,6 +2201,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-acestep-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -2203,6 +2215,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-qwen3-tts-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -2216,6 +2229,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-moss-tts-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -2242,6 +2256,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-magpie-tts-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -2255,6 +2270,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-omnivoice-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -2268,6 +2284,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-vibevoice-cpp'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -4792,6 +4809,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-ced'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -4940,6 +4958,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-voice-detect'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'
@@ -5088,6 +5107,7 @@ include:
     skip-drivers: 'false'
     tag-latest: 'auto'
     tag-suffix: '-nvidia-l4t-cuda-13-arm64-face-detect'
+    cuda-docker-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
     base-image: "ubuntu:24.04"
     ubuntu-version: '2404'
     runs-on: 'ubuntu-24.04-arm'

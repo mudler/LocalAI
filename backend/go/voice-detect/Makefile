@@ -42,6 +42,12 @@ endif
 # options instead. (openblas is not gated, so -DGGML_BLAS passes through.)
 ifeq ($(BUILD_TYPE),cublas)
 	CMAKE_ARGS+=-DVOICEDETECT_GGML_CUDA=ON
+  # CUDA_DOCKER_ARCH comes from the image build (cuda-docker-arch in the backend
+  # matrix). Empty keeps ggml's default list. The semicolons are escaped for
+  # the shell that runs cmake.
+  ifneq ($(CUDA_DOCKER_ARCH),)
+	CMAKE_ARGS+=-DCMAKE_CUDA_ARCHITECTURES=$(subst ;,\;,$(CUDA_DOCKER_ARCH))
+  endif
 	# Opt-in cuDNN implicit-GEMM conv path (kills im2col on GPU, reaches
 	# torch-cuDNN parity). Only the arm64 + CUDA 13 image (GB10/Jetson/L4T)
 	# ships libcudnn9 + the -dev headers, so gate cuDNN to that variant.
