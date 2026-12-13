@@ -9,7 +9,7 @@ LocalAI builds the `llama-cpp` backend from [llama.cpp commit `87fc32a540247fdf7
 
 ## Applied patches in build order
 
-All 49 patches apply at build time. “Optional” describes a performance or tuning choice at runtime, including paths selected automatically by hardware or workload. “Required” refers to the feature named in that row. Each number links to the diff. [PATCHES.md](https://github.com/mudler/LocalAI/blob/master/backend/cpp/llama-cpp/PATCHES.md) records upstream sources, runtime switches, measurements and removal criteria. A number prefixed with # refers to a llama.cpp pull request unless marked LocalAI.
+All 49 patches apply at build time. None of them implements peer-to-peer (P2P) or federation routing. “Optional” describes a performance or tuning choice at runtime, including paths selected automatically by hardware or workload. “Required” refers to the feature named in that row. Each number links to the diff. [PATCHES.md](https://github.com/mudler/LocalAI/blob/master/backend/cpp/llama-cpp/PATCHES.md) records upstream sources, runtime switches, measurements and removal criteria. A number prefixed with # refers to a llama.cpp pull request unless marked LocalAI.
 
 | Patch | Area | Change | Why carry it at this pin? |
 |---|---|---|---|
@@ -77,7 +77,7 @@ At a fixed 4,096-token microbatch on that machine, automatic read-ahead raised m
 
 ## Reviewing a pin bump
 
-1. Update `LLAMA_VERSION` in the backend Makefile. Compare the new upstream code with each patch and its dependencies. Retire a backport when the pin provides equivalent behavior. Keep any LocalAI-specific controls still needed, as with 0010.
+1. Update `LLAMA_VERSION` in the backend Makefile. Before applying any patches, run [upstream-watch.sh](https://github.com/mudler/LocalAI/blob/master/backend/cpp/llama-cpp/upstream-watch.sh) from the backend directory against the pristine llama.cpp checkout. Treat each `LANDED` result as a prompt to inspect the code. For example, the probe for #32921 detects the column order but cannot tell whether upstream has the runtime switch in 0010. Compare the new upstream code with each patch and its dependencies. Retire a backport when the pin provides equivalent behavior.
 2. Run `prepare.sh` on a clean checkout of the new pin. For each failed hunk, recheck the hook against upstream and regenerate the diff with all earlier patches applied. Replay the entire series from a clean tree.
 3. Follow the [re-porting checks](https://github.com/mudler/LocalAI/blob/master/backend/cpp/llama-cpp/PATCHES.md#re-porting-after-a-bump). Run `bash backend/cpp/run-unit-tests.sh`, compare greedy output with switches off against stock at the new pin, and test affected features with switches on. For paged serving, check overcommit, preemption and decode gaps. Repeat relevant benchmarks and record results and any output differences in the bump PR.
 4. Refresh this inventory and the backend patch notes together. Check the order against the shell glob, including 0093 before 0094.
