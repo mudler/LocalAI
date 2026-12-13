@@ -660,6 +660,14 @@ func (m *Manager) freshen(ctx context.Context, e *entry, pp *prep, a workspace.A
 		// wait for the same budget again.
 		e.tail = OutOfDateNote
 	default:
+		// The refresh ends before the whole wait does, so that the command
+		// still runs on the old files. A wake, or the wait for a sandbox that
+		// an earlier call started, may have spent that time already.
+		left := time.Until(pp.start.Add(pp.budget - pp.budget/8))
+		if left <= 0 {
+			e.tail = OutOfDateNote
+			return nil
+		}
 		pp.enter(stageSyncing)
 		var rerr error
 		var spent bool // the refresh ran into the end of its own budget
@@ -667,11 +675,7 @@ func (m *Manager) freshen(ctx context.Context, e *entry, pp *prep, a workspace.A
 			// The refresh may read the whole view, which takes longer than
 			// a sync of the changed paths: the backend bounds the sync by
 			// RefreshBudget, and the whole refresh ends at FullRefreshBudget.
-			// It ends before the whole wait does, whatever the limit
-			// is, so that the command still runs on the old files.
-			// The budget counts from the start of the wait: a wake before
-			// this has spent part of it.
-			rctx, cancel := context.WithTimeout(ctx, min(m.o.FullRefreshBudget, time.Until(pp.start.Add(pp.budget-pp.budget/8))))
+			rctx, cancel := context.WithTimeout(ctx, min(m.o.FullRefreshBudget, left))
 			defer cancel()
 			var err error
 			m.keepConflicts(e, func() {
@@ -689,7 +693,11 @@ func (m *Manager) freshen(ctx context.Context, e *entry, pp *prep, a workspace.A
 			// itself is not this: it is a failure, with its cause. A refresh that ends early leaves the sandbox as
 			// it was (a sync that was past its read has finished by itself),
 			// so the command runs on what it has, and the user is told.
-			e.noRefreshUntil = m.o.Now().Add(m.o.RefreshBackoff)
+			// A refresh that had little time says nothing about the next one,
+			// which may have its whole budget, so it sets no backoff.
+			if left >= min(m.o.RefreshBudget, pp.budget/8) {
+				e.noRefreshUntil = m.o.Now().Add(m.o.RefreshBackoff)
+			}
 			e.tail = OutOfDateNote
 			xlog.Warn("sandbox: a refresh ran out of time, running the call on the older files", "user", e.user, "conversation", e.conv,
 				"sync_budget", m.o.RefreshBudget, "full_budget", m.o.FullRefreshBudget, "retry_after", e.noRefreshUntil, "error", rerr)

@@ -194,6 +194,28 @@ var _ = Describe("a sandbox that takes longer to make than a call waits", func()
 		Expect(be.refreshes.Load()).To(BeEquivalentTo(1))
 	})
 
+	It("does not hold back the next refresh when a creation left no time for one", func() {
+		late := newGate()
+		be.create, be.created = nil, late.wait
+		g = late
+		m := newManager()
+		_, err := run(m, "true")
+		stillPreparing(err)
+		put("/users/alice/Proj/in.txt", "newer\n")
+		// The creation ends in the last eighth of this call's limit, which a
+		// refresh leaves to the command.
+		budget.Store(int64(4 * time.Second))
+		time.AfterFunc(3700*time.Millisecond, late.open)
+		out, err := run(m, "cat in.txt")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(ContainSubstring(runner.OutOfDateNote))
+		long()
+		out, err = run(m, "cat in.txt")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(ContainSubstring("newer"))
+		Expect(out).NotTo(ContainSubstring(runner.OutOfDateNote))
+	})
+
 	It("does not send progress to a call that has returned", func() {
 		var mu sync.Mutex
 		var first []string
