@@ -174,7 +174,7 @@ func copyProxyResponseHeaders(dst, src http.Header) {
 		dst.Set("Content-Type", "application/octet-stream")
 	}
 	dst.Set("Content-Disposition", "attachment")
-	dst.Set("Content-Security-Policy", "sandbox")
+	dst.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	dst.Set("X-Content-Type-Options", "nosniff")
 }
 

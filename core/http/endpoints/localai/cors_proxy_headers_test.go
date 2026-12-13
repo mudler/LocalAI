@@ -33,7 +33,7 @@ func TestProxyResponseHeaders(t *testing.T) {
 		if got := dst.Get("Content-Type"); got != tc.want {
 			t.Errorf("content type %q: got %q, want %q", tc.in, got, tc.want)
 		}
-		if dst.Get("Content-Disposition") != "attachment" || dst.Get("Content-Security-Policy") != "sandbox" ||
+		if dst.Get("Content-Disposition") != "attachment" || dst.Get("Content-Security-Policy") != "default-src 'none'; sandbox" ||
 			dst.Get("X-Content-Type-Options") != "nosniff" {
 			t.Errorf("content type %q: pinned headers missing: %v", tc.in, dst)
 		}
