@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
+
+	"github.com/mudler/xlog"
 
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -234,7 +237,9 @@ func (r *Recovery) upgrade(ctx context.Context, addonID string, staged Candidate
 		return packages.PackageReceipt{}, err
 	}
 	quiesced = true
+	started := time.Now()
 	br, err := r.writeBackup(ctx, addonID, info, ReasonUpgrade)
+	xlog.Debug("Addon lifecycle timing", "phase", "backup", "elapsed", time.Since(started))
 	if err != nil {
 		return packages.PackageReceipt{}, err
 	}

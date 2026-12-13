@@ -140,6 +140,14 @@ func (r *Recovery) SetPolicy(p PolicyPort) { r.cfg.Policy = p }
 // SetAccount sets the account directory.
 func (r *Recovery) SetAccount(f func(context.Context, string) error) { r.cfg.Account = f }
 
+// Busy reports whether recovery reserved this add-on. The lifecycle
+// owner checks it while holding the same state lock that protects Info.
+func (r *Recovery) Busy(addonID string) bool {
+	r.locks.mu.Lock()
+	defer r.locks.mu.Unlock()
+	return r.locks.busy[addonID]
+}
+
 func (r *Recovery) lock(addonID string) (func(), error) {
 	r.locks.mu.Lock()
 	defer r.locks.mu.Unlock()

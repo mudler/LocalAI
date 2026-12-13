@@ -150,9 +150,13 @@ type Manager struct {
 	upgradeCancel                 context.CancelFunc
 	upgradeWG                     sync.WaitGroup
 	upgradeActive, upgradeClosing bool
-	// opMu serializes Submit and Reconcile as whole operations, so mu can be
-	// released around a slow fetch without letting another operation in.
+	// opMu serializes lifecycle execution, runtime changes and shutdown.
+	// Take it before mu. Queue acceptance and reads use only mu, so they
+	// can proceed during package I/O, recovery and process startup.
 	opMu sync.Mutex
+	// executing is guarded by mu. It covers the runtime transition even
+	// after the operation is durable and before its process is ready.
+	executing string
 	// stageMu keeps Reconcile from cleaning the stage folder while a host
 	// access preview stages a package. A preview holds it for reading and
 	// never opMu, so a slow preview download does not hold back an install.
@@ -422,6 +426,8 @@ func (m *Manager) Close() error {
 	m.upgradeCancel()
 	m.upgradeMu.Unlock()
 	m.upgradeWG.Wait()
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	if m.publisherStore != nil {
 		if err := m.publisherStore.Close(); err != nil {
 			return err
@@ -472,8 +478,46 @@ type idMatcher struct{}
 
 func (idMatcher) MatchString(s string) bool { return contract.ValidAddonID(s) }
 
-func (m *Manager) Status(ctx context.Context, id string) (Status, error) {
+// lockState measures only contention on the live state, excluding the
+// operation queue. Phase names are fixed and carry no request data.
+func (m *Manager) lockState() {
+	start := time.Now()
 	m.mu.Lock()
+	xlog.Debug("Addon lifecycle timing", "phase", "manager-lock", "elapsed", time.Since(start))
+}
+
+// outsideState keeps opMu held. The caller must pass stable inputs and
+// leave journal and instance updates until mu has been reacquired.
+func (m *Manager) outsideState(phase string, work func()) {
+	m.mu.Unlock()
+	defer m.lockState()
+	start := time.Now()
+	work()
+	xlog.Debug("Addon lifecycle timing", "phase", phase, "elapsed", time.Since(start))
+}
+
+// The active journal entry reserves this add-on. Other queue entries may
+// have changed or a concurrent journal write may have failed during I/O.
+func (m *Manager) checkOperation(op journalOperation, generation uint64) error {
+	if m.closed || m.release == nil {
+		return ErrNotOwner
+	}
+	if m.uncertain || m.runtimeRecoveryRequired {
+		return ErrRecoveryRequired
+	}
+	cmd := op.Command
+	current, ok := m.journal.Operations[cmd.OperationID]
+	if m.executing != cmd.AddonID || !ok || !current.Command.same(cmd) || current.Actor != op.Actor || current.Status.Phase != op.Status.Phase {
+		return ErrConflict
+	}
+	if m.journal.Addons[cmd.AddonID].Generation != generation {
+		return ErrStaleGeneration
+	}
+	return nil
+}
+
+func (m *Manager) Status(ctx context.Context, id string) (Status, error) {
+	m.lockState()
 	defer m.mu.Unlock()
 	if e := m.check(ctx); e != nil {
 		return Status{}, e
@@ -600,7 +644,16 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			}
 		}
 	}
+	// Standalone recovery takes its per-add-on lock before reading Info.
+	// Refuse a transition if it already has a snapshot, and prevent it
+	// from observing an intermediate generation if we got here first.
+	if m.quiesced[cmd.AddonID] || (m.recovery != nil && m.recovery.Busy(cmd.AddonID)) {
+		return OperationStatus{}, ErrConflict
+	}
+	m.executing = cmd.AddonID
+	defer func() { m.executing = "" }()
 	next := copyStatus(m.journal.Addons[cmd.AddonID])
+	baseGeneration := next.Generation
 	// release is the candidate an explicit upgrade resolved at execution.
 	var release *catalog.Release
 	switch cmd.Action {
@@ -684,6 +737,9 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	// the administrator, and so does a package that failed verification; the
 	// returned error still matches ErrOperationFailed.
 	fail := func(cause ...error) (OperationStatus, error) {
+		if err := m.checkOperation(op, baseGeneration); err != nil {
+			return op.Status, err
+		}
 		// The client gets a typed cause or the generic error; the operator
 		// gets the underlying error here, which would otherwise be lost.
 		xlog.Warn("Addon operation failed", "action", cmd.Action, "addonId", cmd.AddonID, "operationId", cmd.OperationID, "causes", describeCauses(cause))
@@ -822,34 +878,34 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			}
 			report := installProgressFrom(ctx)
 			report(InstallProgress{Phase: InstallPhaseResolving, Cancellable: true})
-			m.mu.Unlock()
 			fromFile := cmd.SourceID == zipformat.SourceID
 			var staged packages.StagedPackage
 			var stageErr error
-			if manual != nil {
-				var path string
-				path, _, stageErr = m.uploadStore().Open(manual.review.file, manual.review.owner)
-				if stageErr == nil {
-					staged, stageErr = m.installer.StageManualReview(ctx, path, manual.review.Digest)
-				}
-			} else if seeded, ok := seedFrom(ctx); ok {
-				// Already staged and verified from the bundle file.
-				staged = seeded
-			} else if fromFile {
-				// A local file has no library entry: the staged file is the
-				// release, and the same Stage checks apply to its contents.
-				staged, stageErr = m.stageUpload(ctx, actor, cmd.Version)
-			} else {
-				if release != nil {
-					r = *release
+			m.outsideState("stage", func() {
+				if manual != nil {
+					var path string
+					path, _, stageErr = m.uploadStore().Open(manual.review.file, manual.review.owner)
+					if stageErr == nil {
+						staged, stageErr = m.installer.StageManualReview(ctx, path, manual.review.Digest)
+					}
+				} else if seeded, ok := seedFrom(ctx); ok {
+					// Already staged and verified from the bundle file.
+					staged = seeded
+				} else if fromFile {
+					// A local file has no library entry: the staged file is the
+					// release, and the same Stage checks apply to its contents.
+					staged, stageErr = m.stageUpload(ctx, actor, cmd.Version)
 				} else {
-					r, resolveErr = m.resolveRelease(ctx, cmd)
+					if release != nil {
+						r = *release
+					} else {
+						r, resolveErr = m.resolveRelease(ctx, cmd)
+					}
+					if resolveErr == nil {
+						staged, stageErr = m.installer.Stage(ctx, r, stageProgress(report))
+					}
 				}
-				if resolveErr == nil {
-					staged, stageErr = m.installer.Stage(ctx, r, stageProgress(report))
-				}
-			}
-			m.mu.Lock()
+			})
 			if resolveErr != nil {
 				return fail(resolveErr, &FailureCause{Code: resolveCauseCode(resolveErr), detail: resolveErr})
 			}
@@ -888,8 +944,9 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 					return fail(packages.ErrPackage)
 				}
 			}
-			if m.uncertain || m.runtimeRecoveryRequired {
-				return op.Status, ErrRecoveryRequired
+			if err := m.checkOperation(op, baseGeneration); err != nil {
+				_ = m.installer.Discard(staged)
+				return op.Status, err
 			}
 			if seeded, ok := seedFrom(ctx); ok {
 				// Checked here too, under the lock, against what is recorded now.
@@ -1035,7 +1092,10 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 					_ = m.installer.Discard(staged)
 					return fail(e)
 				}
-				receipt, publisherRelease, e = m.installer.CommitForPublication(ctx, staged)
+				installer := m.installer
+				m.outsideState("commit", func() {
+					receipt, publisherRelease, e = installer.CommitForPublication(ctx, staged)
+				})
 			}
 			if e != nil {
 				if errors.Is(e, packages.ErrPublisherPolicy) {
@@ -1046,8 +1106,18 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 			}
 			// Installer publication alone is not a power-loss durability promise. Flush
 			// every immutable file and directory before journaling its generation.
-			if e = syncPackage(receipt.Directory); e != nil {
+			if releaseSources != nil {
+				// Manual review holds the source policy lock until prepared.
+				// Keep the lock order mu -> sources for concurrent pin checks.
+				e = syncPackage(receipt.Directory)
+			} else {
+				m.outsideState("sync-package", func() { e = syncPackage(receipt.Directory) })
+			}
+			if e != nil {
 				return fail(&FailureCause{Code: CauseInstallStorage, detail: fmt.Errorf("sync package: %w", e)})
+			}
+			if err := m.checkOperation(op, baseGeneration); err != nil {
+				return op.Status, err
 			}
 			if m.boundary != nil {
 				if e = m.boundary("published"); e != nil {
@@ -1114,6 +1184,9 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	}
 	if e := os.MkdirAll(filepath.Dir(next.GrantsPath), 0700); e != nil {
 		return fail(&FailureCause{Code: CauseInstallStorage, detail: fmt.Errorf("create the grants folder: %w", e)})
+	}
+	if err := m.checkOperation(op, baseGeneration); err != nil {
+		return op.Status, err
 	}
 	op.Next = &next
 	op.Status.Generation = next.Generation
@@ -1483,6 +1556,8 @@ func syncPackage(root string) error {
 
 // AttachRuntime is owner-only. Durable reconciliation precedes process execution.
 func (m *Manager) AttachRuntime(ctx context.Context, s *addonruntime.Supervisor) error {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if e := m.check(ctx); e != nil {
@@ -1522,6 +1597,20 @@ func (m *Manager) StartFailure(id string) string {
 	return ""
 }
 
+func (m *Manager) startProcess(ctx context.Context, receipt packages.PackageReceipt, number uint64) (instance addonruntime.Instance, err error) {
+	supervisor := m.runtime
+	m.outsideState("startup", func() {
+		instance, err = supervisor.Start(ctx, receipt, number)
+	})
+	return instance, err
+}
+
+func (m *Manager) stopProcess(ctx context.Context, instance addonruntime.Instance) (err error) {
+	supervisor := m.runtime
+	m.outsideState("stop", func() { err = supervisor.Stop(ctx, instance) })
+	return err
+}
+
 // startCandidate stops the running generation of an enabled add-on and starts
 // the one that an upgrade published. If the candidate does not become ready,
 // the previous generation is started again, so a failed upgrade never leaves
@@ -1546,11 +1635,11 @@ func (m *Manager) startCandidate(ctx context.Context, id string, prev Status, re
 	// old and the new process never run at once.
 	detached, release := m.detached(ctx)
 	defer release()
-	if e := m.runtime.Stop(detached, instance); e != nil {
+	if e := m.stopProcess(detached, instance); e != nil {
 		return e
 	}
 	delete(m.instances, id)
-	started, e := m.runtime.Start(ctx, receipt, number)
+	started, e := m.startProcess(ctx, receipt, number)
 	if e == nil {
 		m.instances[id] = started
 		delete(m.startFailed, id)
@@ -1560,7 +1649,7 @@ func (m *Manager) startCandidate(ctx context.Context, id string, prev Status, re
 		if g.Number != prev.Generation {
 			continue
 		}
-		back, be := m.runtime.Start(detached, g.Receipt, g.Number)
+		back, be := m.startProcess(detached, g.Receipt, g.Number)
 		if be == nil {
 			m.instances[id] = back
 			delete(m.startFailed, id)
@@ -1603,7 +1692,7 @@ func (m *Manager) syncRuntime(ctx context.Context, target string) error {
 		// An add-on that lost an operation it requires stops, as one that
 		// is disabled does. Its running calls finish; the next one is refused.
 		if !state.Installed || !state.DesiredEnabled || state.Generation != instance.Generation || m.admission(id) != nil {
-			if e := m.runtime.Stop(ctx, instance); e != nil {
+			if e := m.stopProcess(ctx, instance); e != nil {
 				return e
 			}
 			delete(m.instances, id)
@@ -1647,17 +1736,23 @@ func (m *Manager) syncRuntime(ctx context.Context, target string) error {
 	// the journal, by this goroutine alone: the workers touch nothing of the
 	// manager.
 	slices.SortFunc(launches, func(a, b *launch) int { return strings.Compare(a.id, b.id) })
-	slots := make(chan struct{}, startConcurrency)
-	var wg sync.WaitGroup
-	for _, l := range launches {
-		wg.Add(1)
-		slots <- struct{}{}
-		go func() {
-			defer func() { <-slots; wg.Done() }()
-			l.instance, l.err = m.runtime.Start(ctx, l.generation.Receipt, l.generation.Number)
-		}()
+	if len(launches) == 0 {
+		return nil
 	}
-	wg.Wait()
+	supervisor := m.runtime
+	m.outsideState("startup", func() {
+		slots := make(chan struct{}, startConcurrency)
+		var wg sync.WaitGroup
+		for _, l := range launches {
+			wg.Add(1)
+			slots <- struct{}{}
+			go func() {
+				defer func() { <-slots; wg.Done() }()
+				l.instance, l.err = supervisor.Start(ctx, l.generation.Receipt, l.generation.Number)
+			}()
+		}
+		wg.Wait()
+	})
 	var cancelled error
 	for _, l := range launches {
 		if l.err != nil {
@@ -1682,7 +1777,7 @@ const startConcurrency = 4
 // retained in instances. Authorization and operation replay decisions remain the
 // caller's responsibility; this accessor never dispatches or retries an operation.
 func (m *Manager) Runtime(ctx context.Context, id string) (addonruntime.Instance, error) {
-	m.mu.Lock()
+	m.lockState()
 	defer m.mu.Unlock()
 	if e := m.check(ctx); e != nil {
 		return addonruntime.Instance{}, e
@@ -1691,7 +1786,7 @@ func (m *Manager) Runtime(ctx context.Context, id string) (addonruntime.Instance
 	if m.admission(id) != nil {
 		return addonruntime.Instance{}, addonruntime.ErrRuntime
 	}
-	if m.uncertain || m.runtimeRecoveryRequired || m.runtime == nil || !state.Installed || !state.DesiredEnabled {
+	if m.uncertain || m.runtimeRecoveryRequired || m.quiesced[id] || m.runtime == nil || !state.Installed || !state.DesiredEnabled {
 		return addonruntime.Instance{}, addonruntime.ErrRuntime
 	}
 	return m.runtime.Current(ctx, id, state.Generation)
@@ -2167,7 +2262,7 @@ type toolDeclaration struct {
 // manager is closed (ErrNotOwner) or the context is done (its error), which
 // are unavailable conditions.
 func (m *Manager) DeclaredTools(ctx context.Context, id string, generation uint64) ([]string, error) {
-	m.mu.Lock()
+	m.lockState()
 	defer m.mu.Unlock()
 	if e := m.check(ctx); e != nil {
 		return nil, e
@@ -2203,7 +2298,7 @@ func (m *Manager) DeclaredTools(ctx context.Context, id string, generation uint6
 // generation is a denial, an uncertain journal is unavailable. The UI-only
 // resource management endpoints are its only reader of the admin tools.
 func (m *Manager) DeclaredCapabilities(ctx context.Context, id string, generation uint64) (contract.Capabilities, error) {
-	m.mu.Lock()
+	m.lockState()
 	defer m.mu.Unlock()
 	if e := m.check(ctx); e != nil {
 		return contract.Capabilities{}, e
