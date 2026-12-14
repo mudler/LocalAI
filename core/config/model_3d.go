@@ -15,6 +15,16 @@ func (c *ModelConfig) ThreeDOperations() []schema.ThreeDOperation {
 		return c.chainThreeDOperations()
 	}
 	switch c.Backend {
+	case "meshremesh":
+		if !c.HasUsecases(FLAG_3D) {
+			return nil
+		}
+		// The existing HTTP endpoint exposes print wrapping. The pipeline passes
+		// the full remesher parameter contract directly to the backend.
+		return []schema.ThreeDOperation{{ID: "remesh", Label: "Wrap mesh", Endpoint: "/3d/remesh", Output: "mesh",
+			Inputs:     []schema.ThreeDInput{{Name: "mesh", Type: "mesh", Label: "Source mesh", Required: true}},
+			Parameters: []schema.ThreeDParameter{{Name: "detail", Label: "Detail (%)", Type: "number", Default: "0.5", Min: 0.35, Max: 2.5}},
+		}}
 	case "skintokenscpp":
 		if !c.HasUsecases(FLAG_3D_ANIMATION) {
 			return nil
