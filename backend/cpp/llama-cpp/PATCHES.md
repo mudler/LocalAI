@@ -78,6 +78,7 @@ description. `patch` ignores all of it.
 | `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
 | `0108-greedy-rows.patch` | On a single SM120 CUDA GPU, copy only the winning token IDs for eligible greedy decode batches. Shares the switch for 0021. Set `LLAMA_LOCALAI_FAST_SAMPLE=0` or `localai_fast_sample:false` to disable both. |
 | `0109-cuda-ssm-conv-prefill.patch` | CUDA prompt processing for state space models. Read the input and convolution state in one kernel. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to use the upstream path. |
+| `0110-resident-experts.patch` | With automatic memory fitting, keep Qwen4 Q8_0 experts in RAM when the mapped embedding table would otherwise trigger disk streaming. See "Rules for 0110" for GPU, memory and context limits. |
 
 ## Runtime switches
 
@@ -1597,6 +1598,9 @@ result struct or out-parameter of `common_fit_params()` or
 `common_fit_apply()`), and read that instead.
 
 ## Rules for 0061 (fit_stream)
+
+See also 0110 for the host memory estimate when the loader maps the
+per-layer embedding table and caches complete expert layers on the GPU.
 
 Upstream's fit (`common/fit.cpp`) compares the model with the free memory of
 the GPUs only and treats host memory as unlimited. It never sets the MoE
@@ -4924,3 +4928,69 @@ build `test-backend-ops` with Metal and run `-o MUL_MAT_ID` and
 the pad buffer order: a change there builds fine but gives wrong results, so
 run these tests after every bump that touches `ggml-metal-ops.cpp`.
 
+
+## Rules for 0110 (Q8 experts in host memory)
+
+The fit can count the entire per-layer embedding table against RAM even
+when the loader maps it from the file and reads rows on demand. On Qwen4
+35B Q8_0 this adds 20,752 MiB to the estimate. When this would trigger
+disk streaming, 0110 checks whether the routed experts fit in host memory
+with the GPU cache that 0061 reserved.
+
+The automatic path requires all of the following.
+
+- Linux with a readable cgroup v2 hierarchy, one discrete CUDA SM120 GPU
+  with pinned host buffers, and a CPU backend that can map the table.
+- A Qwen4 experimental backbone with 40 routed layers and one inactive
+  NextN layer. Each active layer has 256 Q8_0 experts, selects eight and
+  uses 2048 input and 512 intermediate channels. The first file must
+  contain all the active gate, up and down expert tensors.
+- Automatic placement, cache sizing, loading, lazy mapping and
+  `fit_stream`. The fitted context must equal the requested context
+  (1 to 32,768 tokens), with one to eight sequences, FP16 keys and
+  values, and batch and microbatch sizes up to 2048.
+- No draft model or MTP context, adapters, metadata overrides, embedding
+  requests or multimodal projector. If LocalAI detects an embedded MTP
+  head and enables drafting, the existing draft placement still applies.
+
+The fit must have placed a contiguous suffix of expert layers on the CPU.
+The first layer of that suffix can be partial. In that case the trial
+moves only its routed experts to the CPU, so the GPU cache can serve
+the entire layer. A trial load estimate must confirm the same mapped
+byte count as the GGUF metadata. The host estimate then excludes that
+mapping and reserves 3 GiB for the OS and mapped pages. It observes
+`LLAMA_LOCALAI_RAM_MIB`, cgroup memory limits and available RAM.
+The device estimate must leave the configured fit target plus 512 MiB.
+If necessary the fit reduces the cache by 256 MiB and measures again,
+up to three times. If any check fails, the original fit still applies.
+
+Check `memory_fit.stream_reasons` for the mapped table size and the
+final cache budget. The report shows `load_mode: none` for the resident
+weights, `streaming: false`, and the selected `moe_cache_mib`. The
+embedding table still uses its own lazy mapping. The host layer count
+includes the inactive NextN layer. GPU cache statistics count only
+active layers.
+
+To force streaming, set `fit_stream:on`. To disable automatic cache
+sizing and streaming, use `fit_stream:off` (the load can then fail for
+lack of RAM). Explicit offload, cache and mapping settings, including
+a zero cache size, bypass 0110 and retain the existing fit rules.
+
+**Measurement.** With Qwen4-35B-A3B Q8_0 on an RTX 5090 (32 GiB VRAM,
+24 GiB host RAM), the earlier automatic fit streamed expert weights
+from disk. Both runs used llama.cpp `d6affb538`, a 32,768-token context,
+automatic memory placement and drafting off. Each request used a
+512-token prompt and generated 128 tokens greedily. The table shows
+medians of three warm bursts per launch. Throughput includes prefill
+and decode across all requests. TTFT is time to first token per request.
+
+| Streams | Cache (MiB) | Aggregate tokens/s, before → after | TTFT (ms), before → after |
+|---|---:|---:|---:|
+| 1 | 4096 | 20.5 → 79.3 | 3974 → 804 |
+| 8 | 3840 | 90.8 → 253.1 | 5315 → 1679 |
+
+A trial that only subtracted the mapped bytes left a partial expert
+layer on the CPU. At eight streams, median decode fell from 19.9 to
+13.8 tokens/s per stream. The complete-layer policy reached 53.8 and
+kept over 1 GiB of VRAM free in these runs. These results depend on RAM
+pressure, disk throughput and the experts each prompt selects.

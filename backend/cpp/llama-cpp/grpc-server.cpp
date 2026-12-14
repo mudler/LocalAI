@@ -894,6 +894,9 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // A model config without gpu_layers sends kUnsetGPULayers; llama.cpp's
     // memory fit places layers and MoE experts only from -1 (auto).
     params.n_gpu_layers = llama_grpc::gpu_layers_from_request(request->ngpulayers());
+#if LOCALAI_HAS_RESIDENT_EXPERTS
+    params.localai_placement_explicit = request->ngpulayers() != llama_grpc::kUnsetGPULayers || !request->tensorsplit().empty();
+#endif
     params.n_batch = request->nbatch();
     //params.verbosity = INT_MAX;
     // Enable all debug logs by setting verbosity threshold to maximum
@@ -1060,6 +1063,13 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         char *optval = strtok(NULL, ":");
         std::string optval_str = (optval == NULL) ? "true" : optval;
 
+#if LOCALAI_HAS_RESIDENT_EXPERTS
+        if (!strcmp(optname, "split_mode") || !strcmp(optname, "sm") ||
+            !strcmp(optname, "cpu_moe") || !strcmp(optname, "n_cpu_moe") || !strcmp(optname, "n_cpu_ffn") ||
+            !strcmp(optname, "moe_cache_mib") || !strcmp(optname, "moe_cache_host_mib") || !strcmp(optname, "moe_cache_cpu_share")) {
+            params.localai_placement_explicit = true;
+        }
+#endif
         if (!strcmp(optname, "context_shift")) {
             if (optval_str == "true" || optval_str == "1" || optval_str == "yes" || optval_str == "on" || optval_str == "enabled") {
                 params.ctx_shift = true;
