@@ -193,6 +193,11 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0106-mmq-group.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
 		Doc: "Process the last rows of a prompt with smaller tiles for eligible experts. Auto selects supported shapes on integrated NVIDIA GPUs with compute capability 11.0 or later. On also tries other compatible NVIDIA GPUs and shapes.",
 	},
+	{
+		Option: "localai_gdn_mma", Env: "LLAMA_LOCALAI_GDN_MMA",
+		Patch: "0107-gdn-mma.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Auto also permits the tensor core kernel on Jetson AGX Orin and Thor. Off disables this kernel even where upstream uses it. Results can differ even with greedy decoding.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

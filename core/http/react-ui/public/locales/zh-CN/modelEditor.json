@@ -197,6 +197,7 @@
       "options_localai_fa_q4_0_rows": "NVIDIA 上用 q4_0 缓存更快解码长上下文",
             "options_localai_mtp_lookup": "在 MTP 中复用重复文本",
             "options_localai_mmq_group": "为专家使用更小的分块",
+            "options_localai_gdn_mma": "为 GDN 使用张量核心",
       "options_localai_ngram_auto": "没有草稿模型时从文本本身起草",
       "options_spec_adaptive": "自适应草稿长度（旧选项）",
       "options_spec_mode": "草稿长度"
@@ -686,6 +687,7 @@
       "options_localai_fa_q4_0_rows": "对长上下文中只读取部分单元的模型(Qwen4 的稀疏注意力层),在使用 q4_0 K/V 缓存解码时:只把需要的单元转换为 f16 并运行稀疏 MMA 内核,而此前稠密内核会读取每个单元。这是 llama.cpp 一个未合并拉取请求的回移。在 GB10 上,Qwen3.8 Flash-Next IQ3_XXS 在 32K 上下文中解码快 10%,在 64K 中快 21%;短上下文没有变化。它与稠密内核不是同一个内核,所以较长的贪心回答可能在几十个词之后出现差异。关闭则运行上游路径。",
             "options_localai_mtp_lookup": "使用单个槽位和自动 MTP 时，模型会验证复制的后续词元。若未节省时间，则恢复使用 MTP。",
             "options_localai_mmq_group": "自动模式为计算能力 11.0 及以上的集成 NVIDIA GPU 选择合适的形状。开启后还会尝试其他兼容的形状和 NVIDIA GPU。",
+            "options_localai_gdn_mma": "自动模式还支持 Jetson AGX Orin 和 Thor。关闭后，所有 NVIDIA GPU 均不使用此内核。",
       "options_localai_ngram_auto": "没有草稿模型也没有 MTP 时，服务器直接从文本本身提出候选词元：它复制当前词语上一次出现之后的内容，模型会校验每个候选词元，因此输出不变。它会测量起草的代价，并在不划算的地方停止，所以部分从磁盘运行的模型不会受损。在 GB10 上用 Qwen3-8B、1 路并发时，重复输入内容的回答（代码修改、引用）快了 2.7 到 5.4 倍；其他文本与不开启时的速度相差在 1% 以内。设置了 spec_type: none 的模型永远不会得到这种起草，即使此开关打开。关闭则保持 llama.cpp 的行为：没有草稿模型就不起草。"
     },
     "fieldHints": {
@@ -713,6 +715,7 @@
       "options_localai_fa_q4_0_rows": "使用 q4_0 K/V 缓存时,长上下文在 NVIDIA 显卡上解码快 10% 到 20%。在非常接近的情况下,所选的词可能不同。",
             "options_localai_mtp_lookup": "可加快长段落的复制。",
             "options_localai_mmq_group": "可加快提示词处理。",
+            "options_localai_gdn_mma": "即使采用贪心解码，文本也可能变化。",
       "options_localai_ngram_auto": "重复提示词内容的回答（如代码修改和引用）出得更快；其他回答不会变慢。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"
     },

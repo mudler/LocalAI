@@ -59,6 +59,7 @@ int main() {
         { "localai_ngram_auto",           "LLAMA_LOCALAI_NGRAM_AUTO",           "0093" },
         { "localai_mtp_lookup",           "LLAMA_LOCALAI_MTP_LOOKUP",           "0102" },
         { "localai_mmq_group",            "LLAMA_LOCALAI_MMQ_GROUP",            "0106" },
+        { "localai_gdn_mma",            "LLAMA_LOCALAI_GDN_MMA",            "0107" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

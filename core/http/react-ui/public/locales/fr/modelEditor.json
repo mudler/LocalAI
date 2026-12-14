@@ -161,6 +161,7 @@
             "options_localai_fa_q4_0_rows": "Décodage plus rapide des longs contextes avec un cache q4_0 sur NVIDIA",
             "options_localai_mtp_lookup": "Réutiliser le texte répété avec MTP",
             "options_localai_mmq_group": "Petits blocs pour les experts",
+            "options_localai_gdn_mma": "Cœurs Tensor pour GDN",
             "options_localai_ngram_auto": "Proposer à partir du texte quand il n'y a pas de modèle brouillon",
             "options_spec_adaptive": "Longueur adaptative (ancienne option)",
             "options_spec_mode": "Longueur du brouillon"
@@ -650,6 +651,7 @@
             "options_localai_fa_q4_0_rows": "Décodage des modèles qui ne lisent que certaines cellules d'un long contexte (les couches d'attention parcimonieuse de Qwen4) avec un cache K/V q4_0 : seules les cellules nécessaires sont converties en f16 et le noyau MMA parcimonieux s'exécute, là où le noyau dense lisait chaque cellule. Rétroportage d'une pull request ouverte de llama.cpp. Sur GB10, Qwen3.8 Flash-Next IQ3_XXS a décodé 10 % plus vite avec un contexte de 32K et 21 % plus vite à 64K ; les contextes courts n'ont pas changé. C'est un noyau différent du noyau dense, donc une longue réponse gloutonne peut diverger après quelques dizaines de mots. Désactivé exécute le chemin upstream.",
             "options_localai_mtp_lookup": "Avec un seul emplacement et MTP automatique, le modèle vérifie les suites copiées. Il revient à MTP sans gain de temps.",
             "options_localai_mmq_group": "Auto sélectionne les formes adaptées aux GPU NVIDIA intégrés de capacité de calcul 11.0 ou supérieure. Activé essaie aussi les autres formes et GPU NVIDIA compatibles.",
+            "options_localai_gdn_mma": "Le mode automatique inclut les Jetson AGX Orin et Thor. La désactivation exclut ce noyau sur tous les GPU NVIDIA.",
             "options_localai_ngram_auto": "Sans modèle brouillon ni MTP, le serveur propose des tokens à partir du texte lui-même : il copie ce qui a suivi la dernière apparition des mots actuels, et le modèle vérifie chaque token proposé, donc la sortie est identique. Il mesure ce que coûte la proposition et l'arrête là où elle ne rapporte pas, si bien que les modèles exécutés en partie depuis le disque ne perdent rien. Sur GB10 avec Qwen3-8B à 1 flux, les réponses qui répètent leur entrée (modifications de code, citations) ont été de 2,7 à 5,4 fois plus rapides ; les autres textes sont restés à moins de 1 % de la vitesse sans. Un modèle avec spec_type: none ne reçoit jamais ces propositions, même avec cet interrupteur activé. Désactivé garde le comportement de llama.cpp : pas de proposition sans modèle brouillon."
         },
         "fieldHints": {
@@ -677,6 +679,7 @@
             "options_localai_fa_q4_0_rows": "Avec un cache K/V q4_0, les longs contextes se décodent de 10 % à 20 % plus vite sur les cartes NVIDIA. Dans un cas très serré, les mots choisis peuvent différer.",
             "options_localai_mtp_lookup": "Peut accélérer la copie de longs passages.",
             "options_localai_mmq_group": "Peut accélérer la lecture du prompt.",
+            "options_localai_gdn_mma": "Le texte peut changer même en mode glouton.",
             "options_localai_ngram_auto": "Les réponses qui répètent du texte du prompt, comme les modifications de code et les citations, arrivent plus vite ; les autres ne sont pas plus lentes.",
             "options_fit_stream": "Que faire quand le modèle ne tient pas dans la mémoire système. Automatique lit les experts depuis le SSD seulement quand le modèle ne tient pas en mémoire. Activé les lit toujours depuis le SSD. Désactivé refuse de charger un tel modèle, avec une erreur claire, au lieu de lire depuis le SSD. La valeur par défaut de toute l'instance est la variable d'environnement LOCALAI_FIT_STREAM, et ce réglage l'emporte sur elle. Le streaming lit seulement depuis le SSD et n'écrit jamais."
         },

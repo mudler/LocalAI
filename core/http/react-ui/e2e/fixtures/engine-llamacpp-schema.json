@@ -2217,6 +2217,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MMQ_GROUP",
       "hardware": "NVIDIA CUDA"
+    },
+    {
+      "key": "localai_gdn_mma",
+      "target": "option",
+      "path": "options",
+      "option": "localai_gdn_mma",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Auto also permits the tensor core kernel on Jetson AGX Orin and Thor. Off disables this kernel even where upstream uses it. Results can differ even with greedy decoding.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_GDN_MMA",
+      "hardware": "NVIDIA CUDA"
     }
   ],
   "groups": [
@@ -2596,6 +2609,7 @@
         "localai_fa_ncols2": null,
         "localai_fa_q4_0_rows": null,
         "localai_fast_sample": null,
+        "localai_gdn_mma": null,
         "localai_graph_arenas": null,
         "localai_hc_norm": null,
         "localai_li_small_tile": null,
@@ -2631,6 +2645,7 @@
         "localai_fa_ncols2": false,
         "localai_fa_q4_0_rows": false,
         "localai_fast_sample": false,
+        "localai_gdn_mma": false,
         "localai_graph_arenas": false,
         "localai_hc_norm": false,
         "localai_li_small_tile": false,

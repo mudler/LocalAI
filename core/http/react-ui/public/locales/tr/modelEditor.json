@@ -197,6 +197,7 @@
             "options_localai_fa_q4_0_rows": "NVIDIA'da q4_0 önbellekle daha hızlı uzun bağlam çözme",
             "options_localai_mtp_lookup": "MTP ile yinelenen metni kullan",
             "options_localai_mmq_group": "Uzmanlar için küçük bloklar",
+            "options_localai_gdn_mma": "GDN için Tensor çekirdekleri",
             "options_localai_ngram_auto": "Taslak model yokken metinden öner",
             "options_spec_adaptive": "Uyarlanabilir uzunluk (eski seçenek)",
             "options_spec_mode": "Taslak uzunluğu"
@@ -686,6 +687,7 @@
             "options_localai_fa_q4_0_rows": "Uzun bir bağlamda yalnızca bazı hücreleri okuyan modellerin (Qwen4'ün seyrek dikkat katmanları) q4_0 K/V önbelleğiyle çözülmesi: yalnızca gereken hücreler f16'ya çevrilir ve yoğun çekirdeğin her hücreyi okuduğu yerde seyrek MMA çekirdeği çalışır. llama.cpp'nin açık bir çekme isteğinin geri taşınmasıdır. GB10'da Qwen3.8 Flash-Next IQ3_XXS 32K bağlamda %10, 64K'da %21 daha hızlı çözdü; kısa bağlamlar değişmedi. Yoğun çekirdekten farklı bir çekirdek olduğu için uzun bir greedy yanıt birkaç düzine kelimeden sonra ayrışabilir. Kapalı, upstream yolunu çalıştırır.",
             "options_localai_mtp_lookup": "Tek yuva ve otomatik MTP ile model, kopyalanan devamları doğrular. Zaman kazandırmazsa MTP’ye döner.",
             "options_localai_mmq_group": "Otomatik, hesaplama yeteneği 11.0 ve üstü tümleşik NVIDIA GPU’larda uygun şekilleri seçer. Açık, diğer uyumlu şekilleri ve NVIDIA GPU’ları da dener.",
+            "options_localai_gdn_mma": "Otomatik mod Jetson AGX Orin ve Thor’u da kapsar. Kapalı mod tüm NVIDIA GPU’larda bu çekirdeği devre dışı bırakır.",
             "options_localai_ngram_auto": "Taslak model ve MTP yokken sunucu belirteçleri metnin kendisinden önerir: şu anki sözcüklerin son görüldüğü yerden sonra gelenleri kopyalar ve model önerilen her belirteci doğrular, bu yüzden çıktı aynı kalır. Önermenin maliyetini ölçer ve karşılığını vermediği yerde durdurur; bu yüzden kısmen diskten çalışan modeller kaybetmez. GB10'da Qwen3-8B ile 1 akışta girdisini tekrarlayan yanıtlar (kod düzenlemeleri, alıntılar) 2,7 ila 5,4 kat hızlı çalıştı; diğer metinler onsuz hızın %1'i içinde kaldı. spec_type: none olan bir model, bu anahtar açık olsa da bu önerileri hiç almaz. Kapalı, llama.cpp davranışını korur: taslak model yoksa öneri yapılmaz."
         },
         "fieldHints": {
@@ -713,6 +715,7 @@
             "options_localai_fa_q4_0_rows": "q4_0 K/V önbelleğiyle uzun bağlamlar NVIDIA ekran kartlarında %10 ile %20 daha hızlı çözülür. Çok yakın bir seçimde seçilen kelimeler değişebilir.",
             "options_localai_mtp_lookup": "Uzun metinleri kopyalamayı hızlandırabilir.",
             "options_localai_mmq_group": "İstem işlemeyi hızlandırabilir.",
+            "options_localai_gdn_mma": "Açgözlü çözümlemede bile metin değişebilir.",
             "options_localai_ngram_auto": "İstemdeki metni tekrarlayan yanıtlar, örneğin kod düzenlemeleri ve alıntılar, daha hızlı gelir; diğer yanıtlar yavaşlamaz.",
             "options_fit_stream": "Model sistem belleğine sığmadığında ne yapılacağı. Otomatik, uzmanları yalnızca model belleğe sığmadığında SSD'den okur. Açık, uzmanları her zaman SSD'den okur. Kapalı, böyle bir modeli SSD'den okumak yerine açık bir hata vererek yüklemeyi reddeder. Tüm örneğin varsayılanı LOCALAI_FIT_STREAM ortam değişkenidir ve bu ayar onun önüne geçer. Akış yalnızca SSD'den okur, hiçbir zaman yazmaz."
         },

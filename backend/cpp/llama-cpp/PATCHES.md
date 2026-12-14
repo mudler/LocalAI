@@ -75,6 +75,7 @@ description. `patch` ignores all of it.
 | `0101-checkpoint-fork.patch` | RAM prompt cache, models that restore from context checkpoints (hybrid, recurrent, SWA): a request that leaves a cached conversation before its last checkpoint (another conversation with the same system prompt) saves or keeps that conversation instead of overwriting it. Switch: `LLAMA_LOCALAI_CKPT_FORK=0`. See "Rules for 0101" below. |
 | `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
 | `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
+| `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
 
 ## Runtime switches
 
@@ -94,6 +95,8 @@ are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
 0024, 0025, 0026, 0096 and 0097 are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible integrated GPUs and prompt shapes.
+0107 automatically includes integrated SM87 and SM110 GPUs. Set
+`false` to use the autoregressive kernel on all NVIDIA GPUs.
 0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
@@ -3867,6 +3870,66 @@ for 4K code, +0.89% for 4K JSON and +0.52% for 32K prose. With ten
 layers of experts in host memory and a 512 MiB GPU expert cache, the
 changes over three pairs were −0.47%, −1.33% and −0.58% respectively.
 All generated IDs and top-three log probabilities matched between modes.
+
+## Rules for 0107 (CUDA GDN prompt processing)
+
+Upstream limits the chunked tensor core kernel to architectures on which
+the authors measured its speed. The switch changes the architecture check
+in `select_gdn_mma_path`. It keeps all upstream checks for shape, number of
+tokens, MMA support and shared memory. It leaves HIP and MUSA unchanged.
+
+The default and `LLAMA_LOCALAI_GDN_MMA=1` also admit integrated NVIDIA
+GPUs with compute capability 8.7 or 11.0. Set it to `0` to select the
+autoregressive CUDA path even on GPUs where upstream uses the chunked kernel. The CUDA report
+shows whether the hardware qualifies. It cannot predict which batches a
+model will send.
+
+The two kernels accumulate in different orders. Small logit differences
+can change the next token. Run `test-backend-ops test -b CUDA0 -o
+GATED_DELTA_NET` in both modes and compare reference-token likelihoods
+on fixed inputs. Revisit this patch when upstream changes the architecture
+list or the kernel schedule.
+
+### Speed and output checks
+
+We compared the two kernels at llama.cpp `d6affb538` on
+Qwen3.6-35B-A3B APEX MTP I-Nano. One slot used a 2048-token batch and
+microbatch, all layers on the GPU and drafting off. We disabled 0106 in
+both arms to isolate the change. On Thor, the median paired change in
+prompt throughput over three pairs was +5.13% at 128 tokens, +29.01%
+for 4K code, +29.33% for 4K JSON and +26.29% for 32K prose.
+
+The 4K code replies differed with greedy decoding. The 4K JSON replies
+also differed at temperature 0.7 with seed 1. Both differences repeated
+in all three pairs. The 128-token and 32K cases matched.
+
+On 8192 fixed positions in technical prose and C code, perplexity on Thor
+changed from 2.998241 to 3.000645 (+0.080%, paired 95% block bootstrap
+interval −0.132% to +0.291%). The highest-scoring token changed at 194
+positions. It matched the reference at 6087 positions before the change
+and 6070 after it. Both kernels retrieved all six keys from prompts up
+to 32K tokens. These samples do not establish equal quality.
+
+On Jetson AGX Orin, the same comparison gained 19.61% on 4K code,
+18.53% on 4K JSON and 17.32% on 32K prose. Greedy and sampled replies
+also changed. On the same 8192 reference positions, perplexity rose
+from 2.995331 to 2.998909 (+0.119%, paired 95% block bootstrap interval
+−0.170% to +0.406%). The highest-scoring token changed at 197 positions.
+It matched the reference at 6071 positions before and 6073 after.
+Both modes retrieved all six keys.
+
+We also ran both 0106 and 0107 at their automatic settings on Thor.
+Against both disabled, three pairs gave median prompt throughput gains
+of 33.47% for 4K code, 32.46% for 4K JSON and 29.12% for 32K prose.
+All 768 generated IDs and top-three log probabilities on Automatic
+matched the separate run with only the GDN change enabled. The fixed
+reference scores also matched that run.
+
+The upstream kernel already runs on GB10 for compatible shapes. On
+the same pin, we turned it off in an upstream build with a switch for
+this experiment. Prompt throughput fell about 10% on the three long
+cases. The JSON and prose replies changed. Keep the kernel choice
+fixed when comparing generated text across builds.
 
 ## Vulkan checks on Strix Halo (December 2026)
 

@@ -76,6 +76,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_ngram_auto":           "LLAMA_LOCALAI_NGRAM_AUTO",
 			"localai_mtp_lookup":           "LLAMA_LOCALAI_MTP_LOOKUP",
 			"localai_mmq_group":            "LLAMA_LOCALAI_MMQ_GROUP",
+			"localai_gdn_mma":            "LLAMA_LOCALAI_GDN_MMA",
 		}))
 	})
 
@@ -134,7 +135,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				auto = append(auto, s.Option)
 			}
 		}
-		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group"}))
+		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma"}))
 		// The editor shows a default that is on or off, or Auto.
 		for _, f := range engine.Schema().Flags {
 			if f.Group == lc.GroupPatches {

@@ -161,6 +161,7 @@
             "options_localai_fa_q4_0_rows": "Decodifica più rapida con contesti lunghi e cache q4_0 su NVIDIA",
             "options_localai_mtp_lookup": "Riusa il testo ripetuto con MTP",
             "options_localai_mmq_group": "Blocchi ridotti per gli esperti",
+            "options_localai_gdn_mma": "Tensor core per GDN",
             "options_localai_ngram_auto": "Proponi dal testo quando non c'è un modello bozza",
             "options_spec_adaptive": "Lunghezza adattiva (opzione precedente)",
             "options_spec_mode": "Lunghezza delle bozze"
@@ -650,6 +651,7 @@
             "options_localai_fa_q4_0_rows": "Decodifica dei modelli che leggono solo alcune celle di un contesto lungo (gli strati di attenzione sparsa di Qwen4) con una cache K/V q4_0: solo le celle necessarie vengono convertite in f16 e gira il kernel MMA sparso, dove il kernel denso leggeva ogni cella. Backport di una pull request aperta di llama.cpp. Su GB10, Qwen3.8 Flash-Next IQ3_XXS ha decodificato il 10% più in fretta con un contesto di 32K e il 21% più in fretta a 64K; i contesti brevi non sono cambiati. È un kernel diverso da quello denso, quindi una risposta greedy lunga può divergere dopo qualche decina di parole. Disattivato esegue il percorso upstream.",
             "options_localai_mtp_lookup": "Con un solo slot e MTP automatico, il modello verifica le continuazioni copiate. Se non conviene, torna a MTP.",
             "options_localai_mmq_group": "Auto seleziona forme compatibili sulle GPU NVIDIA integrate con capacità di calcolo 11.0 o superiore. Attivo prova anche altre forme e GPU NVIDIA compatibili.",
+            "options_localai_gdn_mma": "La modalità automatica include Jetson AGX Orin e Thor. Disattivando questa opzione si esclude il kernel su tutte le GPU NVIDIA.",
             "options_localai_ngram_auto": "Senza modello bozza e senza MTP, il server propone token dal testo stesso: copia ciò che seguiva l'ultima volta che sono comparse le parole attuali, e il modello verifica ogni token proposto, quindi l'output è identico. Misura quanto costa proporre e smette dove non conviene, così i modelli eseguiti in parte da disco non perdono nulla. Su GB10 con Qwen3-8B a 1 flusso, le risposte che ripetono il proprio input (modifiche di codice, citazioni) sono state da 2,7 a 5,4 volte più veloci; il resto del testo è rimasto entro l'1% della velocità senza. Un modello con spec_type: none non riceve mai queste proposte, anche con questo interruttore attivo. Disattivo mantiene il comportamento di llama.cpp: senza modello bozza non si propone nulla."
         },
         "fieldHints": {
@@ -677,6 +679,7 @@
             "options_localai_fa_q4_0_rows": "Con una cache K/V q4_0, i contesti lunghi si decodificano dal 10% al 20% più in fretta sulle schede NVIDIA. In una scelta molto incerta le parole scelte possono differire.",
             "options_localai_mtp_lookup": "Può velocizzare la copia di testi lunghi.",
             "options_localai_mmq_group": "Può ridurre il tempo di lettura del prompt.",
+            "options_localai_gdn_mma": "Il testo può cambiare anche in modalità greedy.",
             "options_localai_ngram_auto": "Le risposte che ripetono testo del prompt, come modifiche di codice e citazioni, arrivano prima; le altre non rallentano.",
             "options_fit_stream": "Cosa fare quando il modello non entra nella memoria di sistema. Automatico legge gli esperti dall'SSD solo quando il modello non entra in memoria. Attivo li legge sempre dall'SSD. Disattivo rifiuta di caricare un modello simile, con un errore chiaro, invece di leggerlo dall'SSD. Il valore predefinito dell'intera istanza è la variabile d'ambiente LOCALAI_FIT_STREAM, e questa impostazione ha la precedenza. Lo streaming legge soltanto dall'SSD e non scrive mai."
         },

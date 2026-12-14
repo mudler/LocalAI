@@ -126,6 +126,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_ngram_auto",           report_rule::every_backend  }, // 0093
         { "localai_mtp_lookup",           report_rule::every_backend  }, // 0102
         { "localai_mmq_group",            report_rule::cuda           }, // 0106
+        { "localai_gdn_mma",            report_rule::cuda           }, // 0107
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;
