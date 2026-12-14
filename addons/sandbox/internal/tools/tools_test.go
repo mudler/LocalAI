@@ -371,9 +371,13 @@ var _ = Describe("Sandbox tools", func() {
 		Expect(contract.EntitledControls(m, []string{"workspace.", "egress."})).To(Equal(m.Capabilities.UI.Controls))
 		// Selection preparation needs feature level 13, the UI glyph 14,
 		// data.cache (the folders a backup leaves out) 20, and profiles an
-		// administrator adds 22.
+		// administrator adds 22. The portable exclusion requires level 39
+		// because a file backup cannot move live guests and host mounts.
 		Expect(m.Capabilities.ExecutionProvider).To(Equal(tools.ExecutionProvider()))
-		Expect(m.RequiredFeatureLevel()).To(Equal(contract.CustomProfilesFeatureLevel))
+		Expect(m.Data).NotTo(BeNil())
+		Expect(m.Data.Portable).NotTo(BeNil())
+		Expect(m.Data.Portable.Unsupported).NotTo(BeEmpty())
+		Expect(m.RequiredFeatureLevel()).To(Equal(contract.PortableFeatureLevel))
 		Expect(tools.Execution().CustomProfiles).To(BeTrue())
 		want := tools.Definitions()
 		Expect(m.Capabilities.ToolDefinitions).To(HaveLen(len(want)))
