@@ -65,6 +65,7 @@ func registeredBuiltinOperations() []string {
 			panic("registration only")
 		}})).To(Succeed())
 	Expect(RegisterResources(b, &ResourceHost{Registry: nil})).To(Succeed())
+	Expect(RegisterPipeline(b, nil)).To(Succeed())
 	// Each registration error is checked above, so a duplicate cannot be hidden
 	// by the broker's map. Ops includes dynamic progress/stop and inbound specs.
 	return b.Ops()
