@@ -79,4 +79,12 @@ var _ = Describe("function_call_output tool messages", func() {
 		Expect(msgs[1].ToolCallID).To(Equal("call_s"))
 		Expect(msgs[1].Name).To(Equal("search"))
 	})
+
+	It("links a referenced function_call_output item by tool_call_id", func() {
+		msg, err := convertORItemToMessage(&schema.ORItemField{Type: "function_call_output", CallID: "call_r", Output: "ok"}, "resp_1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(msg.Role).To(Equal("tool"))
+		Expect(msg.ToolCallID).To(Equal("call_r"))
+		Expect(msg.Name).To(BeEmpty())
+	})
 })
