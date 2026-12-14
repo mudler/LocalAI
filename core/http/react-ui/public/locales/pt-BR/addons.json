@@ -1585,7 +1585,8 @@
     "ownSession": "Abra esta página na sua própria sessão do navegador para mudar suas escolhas.",
     "note": {
       "off": "Esta conexão está desligada: as mensagens esperam até você ligá-la.",
-      "noChat": "Esta conexão ainda não tem um chat para notificações: defina um antes que o complemento possa lhe escrever."
+      "unavailable": "Esta conexão não pode receber mensagens.",
+      "noChat": "Esta conexão não tem um chat de notificações para o envio padrão."
     }
   },
   "blocked": {
@@ -1765,9 +1766,17 @@
         "title": "{{name}} está desativada",
         "text": "As mensagens do complemento esperam até você ativar a conexão."
       },
+      "bindingUnavailable": {
+        "title": "{{name}} não pode receber mensagens",
+        "text": "Escolha uma conexão de mensagens."
+      },
+      "channelGone": {
+        "title": "Um canal de {{name}} está indisponível",
+        "text": "Remova o canal ou aprove-o novamente em Mensagens."
+      },
       "bindingNoChat": {
         "title": "{{name}} não tem um chat para notificações",
-        "text": "Defina um na conexão para o complemento poder lhe escrever."
+        "text": "Defina um chat de notificações para o envio padrão."
       },
       "roleEmpty": {
         "title": "Nenhum agente para {{role}}",
@@ -1894,6 +1903,17 @@
     "reconcile": "Recarregue antes de salvar."
   },
   "connections": {
+    "delivery": "Envio por {{name}}",
+    "useDefault": "Usar por padrão",
+    "defaultHelp": "Quando o complemento usar suas configurações padrão, todos os tipos de mensagem selecionados irão para o chat de notificações.",
+    "defaultChat": "Chat de notificações · {{chat}}",
+    "noDefault": "O envio padrão requer um chat de notificações. Você ainda pode autorizar canais individuais.",
+    "explicitOnly": "Somente quando selecionada",
+    "channels": "Canais que o complemento pode usar",
+    "channelsHelp": "Permita que o complemento envie os tipos de mensagem selecionados a estes canais sem alterar o chat de notificações.",
+    "noChannels": "Aprove canais em Mensagens para que apareçam aqui.",
+    "stale": "{{channel}} (indisponível)",
+    "missing": "Nenhuma conexão padrão pode receber {{purposes}}. As notificações do LocalAI estão desativadas.",
     "noteReminders": "Os lembretes vão para as conexões que você escolher aqui.",
     "everything": "Tudo",
     "note": "Escolha uma ou mais das suas conexões e para que serve cada uma. Ele não pode ler seus chats lá.",

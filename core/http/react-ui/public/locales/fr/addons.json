@@ -1589,7 +1589,8 @@
     "ownSession": "Ouvrez cette page dans votre propre session de navigateur pour changer vos choix.",
     "note": {
       "off": "Cette connexion est désactivée : les messages attendent que vous l'activiez.",
-      "noChat": "Cette connexion n'a pas encore de discussion pour les notifications : choisissez-en une avant que le module puisse vous écrire."
+      "unavailable": "Cette connexion ne peut pas recevoir de messages.",
+      "noChat": "Cette connexion n’a pas de discussion de notification pour l’envoi par défaut."
     }
   },
   "blocked": {
@@ -1770,9 +1771,17 @@
         "title": "{{name}} est désactivée",
         "text": "Les messages du module attendent que vous activiez la connexion."
       },
+      "bindingUnavailable": {
+        "title": "{{name}} ne peut pas recevoir de messages",
+        "text": "Choisissez une connexion de messagerie."
+      },
+      "channelGone": {
+        "title": "Un canal de {{name}} est indisponible",
+        "text": "Supprimez le canal ou approuvez-le à nouveau dans Messagerie."
+      },
       "bindingNoChat": {
         "title": "{{name}} n’a pas de discussion pour les notifications",
-        "text": "Définissez-en une sur la connexion pour que le module puisse vous écrire."
+        "text": "Choisissez une discussion de notification pour l’envoi par défaut."
       },
       "roleEmpty": {
         "title": "Aucun agent pour {{role}}",
@@ -1899,6 +1908,17 @@
     "reconcile": "Rechargez avant d’enregistrer."
   },
   "connections": {
+    "delivery": "Envoi via {{name}}",
+    "useDefault": "Utiliser par défaut",
+    "defaultHelp": "Lorsque le module utilise vos réglages par défaut, il envoie tous les types de messages sélectionnés à la discussion de notification.",
+    "defaultChat": "Discussion de notification · {{chat}}",
+    "noDefault": "L’envoi par défaut nécessite une discussion de notification. Vous pouvez toutefois autoriser des canaux individuels.",
+    "explicitOnly": "Uniquement sur sélection",
+    "channels": "Canaux accessibles au module",
+    "channelsHelp": "Autorisez le module à envoyer les types de messages sélectionnés à ces canaux sans modifier la discussion de notification.",
+    "noChannels": "Approuvez les canaux dans Messagerie pour les afficher ici.",
+    "stale": "{{channel}} (indisponible)",
+    "missing": "Aucune connexion par défaut ne peut recevoir {{purposes}}. Les notifications LocalAI sont désactivées.",
     "noteReminders": "Les rappels vont vers les connexions choisies ici.",
     "everything": "Tout",
     "note": "Choisissez une ou plusieurs de vos connexions, et à quoi sert chacune. Il ne peut pas y lire vos discussions.",

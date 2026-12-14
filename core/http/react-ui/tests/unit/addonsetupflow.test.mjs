@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { agentSetupRequest, asksForSomething, delegationRequest } from '../../src/addons/delegationCalls.js'
 import {
-  assignRole, attentionItems, choiceSignature, chosenSignature, connectionsCall, lacksPurpose, draftCall, draftChanges, draftOf, emptyRoles, keyWords, undoCall,
+  assignRole, attentionItems, destinationChoices, missingDefaults, choiceSignature, chosenSignature, connectionsCall, lacksPurpose, draftCall, draftChanges, draftOf, emptyRoles, keyWords, undoCall,
 } from '../../src/addons/delegationModel.js'
 import {
   agentChanges, agentDifference, changeOptions, confirmsOthers, initialTicks, panelDraft, previewChanges, stepsFor, toolTicks, undoChanges,
@@ -171,4 +171,56 @@ test('panel: an agent that may act on its own is not given the add-on by itself'
   assert.equal(options.addon.widens, true)
   assert.equal(initialTicks(options).addon, false)
   assert.equal(initialTicks(changeOptions(SETUP, AGENT), true).instructions, false)
+})
+
+test('destination grants survive purpose edits, unrelated saves and undo', () => {
+  const grant = { binding: 'b1', purposes: ['ask'], default: false, channels: ['group/a', 'group/b'] }
+  const stored = view({ asks: ['connector.notify'], notificationDestinations: true, connections: [grant] })
+  const draft = draftOf(stored, choices)
+  draft.model = 'other'
+  assert.equal(draftCall('notes', stored, draft, choices, asks).connections, undefined)
+  const send = () => delegationRequest(draftCall('notes', stored, draft, choices, asks)).body.connections
+  draft.connections[0].purposes = ['done']
+  assert.deepEqual(send(), [{ ...grant, purposes: ['done'] }])
+  draft.connections[0] = { ...grant, channels: [] }
+  assert.deepEqual(send(), [{ ...grant, channels: [] }])
+  assert.equal(draftChanges(stored, draft, choices)[0].kind, 'destinations')
+  const after = { ...stored, connections: send() }
+  assert.notEqual(chosenSignature(stored), chosenSignature(after))
+  assert.deepEqual(delegationRequest(undoCall('notes', stored, choices, after)).body.connections, [grant])
+  draft.connections[0] = { ...grant, default: true }
+  assert.equal(send()[0].default, true)
+  assert.notEqual(choiceSignature(stored), choiceSignature({ ...stored, connections: send() }))
+  const legacy = draftOf({ ...stored, connections: [] }, choices)
+  assert.equal(legacy.connections[0].default, true)
+  const reminders = draftOf({ ...stored, asks: [], reminders: true }, choices)
+  assert.equal(reminders.connections[0].default, undefined)
+})
+
+test('an explicit channel works without a global chat and a matching label never replaces a missing ID', () => {
+  const binding = { id: 'b1', enabled: true, channels: [{ id: 'other', label: 'lost' }] }
+  const grant = { binding: 'b1', purposes: ['ask'], default: false, channels: ['lost'] }
+  const stored = view({ asks: ['connector.notify'], notificationDestinations: true, bindings: [binding], connections: [grant] })
+  const kinds = () => attentionItems(stored, choices, asks).map(i => i.kind)
+  assert.ok(kinds().includes('channelGone'))
+  assert.ok(!kinds().includes('bindingNoChat'))
+  binding.channels.push({ id: 'lost', label: 'New name' })
+  assert.ok(!kinds().includes('channelGone'))
+  grant.default = true
+  assert.ok(kinds().includes('bindingNoChat'))
+})
+
+test('default coverage needs a working chat, while each duplicate channel label keeps its own ID', () => {
+  const grant = { binding: 'b1', purposes: ['ask'], default: true, channels: ['two'] }
+  const stored = view({ asks: ['connector.notify'], notificationDestinations: true, connections: [grant] })
+  stored.bindings[0].channels = [{ id: 'one', label: 'Garden' }, { id: 'two', label: 'Garden' }]
+  const rows = destinationChoices(stored.bindings[0], grant)
+  assert.notEqual(rows[0].label, rows[1].label)
+  assert.deepEqual(rows.filter(c => c.selected).map(c => c.id), ['two'])
+  assert.deepEqual(missingDefaults(stored, [grant]), [PURPOSES[1]])
+  grant.default = false
+  assert.deepEqual(missingDefaults(stored, [grant]), PURPOSES)
+  grant.default = true
+  stored.bindings[0].enabled = false
+  assert.deepEqual(missingDefaults(stored, [grant]), PURPOSES)
 })

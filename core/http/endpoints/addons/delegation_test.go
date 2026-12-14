@@ -85,7 +85,7 @@ var _ = Describe("the delegation routes", func() {
 				if o != owner {
 					return nil, nil
 				}
-				return []DelegationBindingOption{{ID: "mine", Kind: "telegram", Name: "Bot", Enabled: true, NotifyChat: true, Buttons: true},
+				return []DelegationBindingOption{{ID: "mine", Channels: []DelegationChannel{{ID: "one", Label: "First"}, {ID: "two", Label: "Second"}}, Kind: "telegram", Name: "Bot", Enabled: true, NotifyChat: true, Buttons: true},
 					{ID: "phone", Kind: "sms", Name: "Phone", Enabled: true, NotifyChat: true}}, nil
 			},
 			ModelAllowed: func(_ context.Context, _, m string) bool { return m == "m1" },
@@ -557,20 +557,54 @@ var _ = Describe("the delegation routes", func() {
 
 		code, out, body = req(http.MethodPut, "helper", `{"binding":"mine"}`)
 		Expect(code).To(Equal(200), body)
-		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}}))
-
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Default: new(false), Channels: []string{}, Binding: "mine", Purposes: []string{"questions", "results"}}}))
+		// A legacy stored binding, in contrast, keeps automatic delivery.
+		ctx := context.Background()
+		Expect(store.Delete(ctx, owner, "helper")).To(Succeed())
+		_, err := store.Put(ctx, owner, "helper", "mine", "", time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		code, out, body = req(http.MethodPut, "helper", `{"binding":"mine"}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Default: new(true), Channels: []string{}, Binding: "mine", Purposes: []string{}}}))
 		// An add-on without declarations shows none.
 		_, out, _ = req(http.MethodGet, "notes", "")
 		Expect(out.Purposes).To(BeEmpty())
 		Expect(out.Roles).To(BeEmpty())
 	})
 
+	It("keeps explicit-only grants and private channel choices on an older editor's save", func() {
+		code, out, body := req(http.MethodPut, "helper", `{"connections":[{"binding":"mine","default":false,"channels":["one","two"],"purposes":["results"]},{"binding":"phone","default":true,"purposes":["questions"]}]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.NotificationDestinations).To(BeTrue())
+		Expect(out.Binding).To(Equal("mine"))
+		for _, payload := range []string{`{"binding":"mine"}`, `{"binding":"mine","connections":[]}`, `{"connections":[{"binding":"mine","purposes":["results"]},{"binding":"phone","purposes":["questions"]}]}`} {
+			code, out, body = req(http.MethodPut, "helper", payload)
+			Expect(code).To(Equal(200), body)
+			Expect(out.Connections[0].Default).To(HaveValue(BeFalse()))
+			Expect(out.Connections[0].Channels).To(Equal([]string{"one", "two"}))
+			Expect(out.Connections[1].Default).To(HaveValue(BeTrue()))
+			d, _, err := store.Get(context.Background(), owner, "helper")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(d.Binding).To(Equal("phone"))
+			Expect(d.More.Connections).To(HaveLen(1))
+			Expect(d.More.Connections[0].Binding).To(Equal("phone"))
+		}
+		for _, ids := range []string{`["one","one"]`, `["First"]`, `["unapproved"]`} {
+			code, _, body = req(http.MethodPut, "helper", `{"connections":[{"binding":"mine","purposes":["results"],"channels":`+ids+`}]}`)
+			Expect(code).To(Equal(400), body)
+		}
+		code, out, body = req(http.MethodPut, "helper", `{"connections":[{"binding":"mine","purposes":["results"],"channels":[]}]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Connections[0].Channels).To(BeEmpty())
+		Expect(out.Connections[0].Default).To(HaveValue(BeFalse()))
+	})
+
 	It("stores several connections with their purposes, and agents with roles", func() {
 		code, out, body := req(http.MethodPut, "helper", `{"connections":[{"binding":"mine","purposes":["questions"]},{"binding":"phone","purposes":["questions","results"]}],`+
 			`"inbox":true,"delegatedAgents":[{"agent":"ag2","roles":["worker"]},{"agent":"ag1","agentActs":["act.spend"],"roles":["checker"]}]}`)
 		Expect(code).To(Equal(200), body)
-		Expect(out.Binding).To(Equal("mine"), "an older release sends to the first")
-		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{"questions"}}, {Binding: "phone", Purposes: []string{"questions", "results"}}}))
+		Expect(out.Binding).To(Equal("mine"), "setup shows the first grant even when automatic delivery is off")
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Default: new(false), Channels: []string{}, Binding: "mine", Purposes: []string{"questions"}}, {Default: new(false), Channels: []string{}, Binding: "phone", Purposes: []string{"questions", "results"}}}))
 		Expect(out.Inbox).To(BeTrue(), "the inbox takes what no connection carries")
 		Expect(out.DelegatedAgents[0].Roles).To(Equal([]string{"worker"}))
 		Expect(out.DelegatedAgents[1].Roles).To(Equal([]string{"checker"}))
@@ -579,12 +613,12 @@ var _ = Describe("the delegation routes", func() {
 		Expect(ok).To(BeTrue())
 		Expect(a.Agent).To(Equal("ag1"))
 
-		// A save with the binding alone, as an older page sends it, is one
-		// connection again.
-		code, out, body = req(http.MethodPut, "helper", `{"binding":"phone"}`)
-		Expect(code).To(Equal(200), body)
-		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "phone", Purposes: []string{}}}))
-		Expect(out.DelegatedAgents).To(BeEmpty())
+		// A binding-only editor cannot turn a non-default grant on.
+		code, _, body = req(http.MethodPut, "helper", `{"binding":"phone"}`)
+		Expect(code).To(Equal(400), body)
+		Expect(d.Binding).To(BeEmpty())
+		Expect(d.More.Connections).To(BeEmpty())
+		Expect(d.Connections()).To(HaveLen(2))
 	})
 
 	It("never reads a connection whose purposes a new version dropped as one for every purpose", func() {
@@ -599,7 +633,7 @@ var _ = Describe("the delegation routes", func() {
 		var d delegations.Delegation
 		d.Binding, d.More = "mine", &delegations.MoreAgents{At: d.UpdatedAt.UnixMicro(), Connections: stored}
 		Expect(connectionViews(d, []string{"results"})[0].Retired).To(BeTrue())
-		Expect(connectionViews(delegations.Delegation{Binding: "mine"}, []string{"results"})).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}}))
+		Expect(connectionViews(delegations.Delegation{Binding: "mine"}, []string{"results"})).To(Equal([]DelegationConnection{{Default: new(true), Channels: []string{}, Binding: "mine", Purposes: []string{}}}))
 		// Without purposes the add-on sends to the first only.
 		Expect(keptConnections(stored, nil)).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}}))
 	})
@@ -613,7 +647,7 @@ var _ = Describe("the delegation routes", func() {
 		// nor roles: both stay as they were.
 		code, out, body := req(http.MethodPut, "helper", `{"binding":"mine","delegatedAgents":[{"agent":"ag2"}]}`)
 		Expect(code).To(Equal(200), body)
-		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{"results"}}, {Binding: "phone", Purposes: []string{"questions"}}}))
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Default: new(false), Channels: []string{}, Binding: "mine", Purposes: []string{"results"}}, {Default: new(false), Channels: []string{}, Binding: "phone", Purposes: []string{"questions"}}}))
 		Expect(out.DelegatedAgents[0].Roles).To(Equal([]string{"worker"}))
 
 		// An empty list takes the roles away.
@@ -630,7 +664,7 @@ var _ = Describe("the delegation routes", func() {
 			code, _, b = req(http.MethodPut, addon, body)
 			Expect(code).To(Equal(400), b)
 			d, _, _ := store.Get(context.Background(), owner, "helper")
-			Expect(d.Connections()).To(Equal([]delegations.Connection{{Binding: "mine", Purposes: []string{"questions"}}}))
+			Expect(d.Connections()).To(Equal([]delegations.Connection{{Default: new(false), Binding: "mine", Purposes: []string{"questions"}}}))
 			Expect(d.Agents()).To(BeEmpty())
 		},
 		Entry("somebody else's connection", "helper", `{"connections":[{"binding":"theirs","purposes":["questions"]}]}`),

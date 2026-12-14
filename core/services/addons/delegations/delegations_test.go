@@ -22,6 +22,26 @@ func TestDelegations(t *testing.T) {
 
 // registerStoreContract runs the same specs against every store.
 func registerStoreContract(open func() delegations.Store) {
+	It("persists explicit grants and the route needed to recheck a reply, keeping the legacy automatic subset", func() {
+		ctx, s, now := context.Background(), open(), time.Now()
+		d, err := s.Put(ctx, "u1", "notes", "auto", "", now)
+		Expect(err).NotTo(HaveOccurred())
+		grants := []delegations.Connection{{Binding: "target", Default: new(false), Channels: []string{"one"}}, {Binding: "auto"}}
+		_, err = s.SetAgents(ctx, "u1", "notes", nil, now, delegations.WithConnections(grants))
+		Expect(err).NotTo(HaveOccurred())
+		saved, ok, err := s.ByID(ctx, d.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeTrue())
+		Expect(saved.Binding).To(Equal("auto"))
+		Expect(saved.More.Connections).To(Equal(grants[1:]))
+		Expect(saved.Connections()).To(Equal(grants))
+		a := delegations.Action{Token: "test", Notification: "n", Delegation: d.ID, UserID: "u1", AddonID: "notes", Binding: "target", Chat: "one", CreatedAt: now, ExpiresAt: now.Add(time.Hour), Route: &delegations.NotificationRoute{DestinationID: "opaque", ConnectionID: "another", ResourceID: "resource", Purpose: "inventory"}}
+		Expect(s.AddActions(ctx, []delegations.Action{a})).To(Succeed())
+		got, ok, err := s.ActionByToken(ctx, a.Token)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeTrue())
+		Expect(got.Route).To(Equal(a.Route))
+	})
 	It("gives one handle for a conversation, and takes the handles back with the delegation", func() {
 		ctx, s, now := context.Background(), open(), time.Now()
 		d, err := s.Put(ctx, "u1", "notes", "b1", "", now)

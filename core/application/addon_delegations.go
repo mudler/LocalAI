@@ -12,6 +12,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/addons/policy"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/files"
@@ -351,6 +352,13 @@ func (a *Application) RegisterAddonDelegated() error {
 			return addonFeatureCheck(a.authDB)(owner, feature)
 		},
 		Binding: a.delegatedBinding,
+		ResourceAllowed: func(owner, addonID, resourceID string) bool {
+			if a.addonPolicy == nil {
+				return false
+			}
+			role, ok, err := a.addonPolicy.StoredRole(owner, policy.ResourceKey{AddonID: addonID, ResourceID: resourceID})
+			return err == nil && ok && role != ""
+		},
 		DataDir: a.addonDataDir,
 		// The files service starts after the broker: it is looked up at each
 		// call.
@@ -427,7 +435,11 @@ func (a *Application) RegisterAddonDelegated() error {
 			h.ConversationsOff = errNoConversationsHere
 		}
 	}
-	return hostops.RegisterDelegated(a.addonHostOps.Broker, h)
+	if err := hostops.RegisterDelegated(a.addonHostOps.Broker, h); err != nil {
+		return err
+	}
+	a.addonNotifications.Store(h)
+	return nil
 }
 
 // addonFacts is the host's record of an enabled add-on: the name it is shown
@@ -486,5 +498,5 @@ func (a *Application) delegatedBinding(ctx context.Context, id string) (hostops.
 		return hostops.NotifyBinding{}, err
 	}
 	b := ab.Binding
-	return hostops.NotifyBinding{ID: b.ID, Owner: b.Owner, Kind: b.Kind, Name: b.Name, NotifyChat: ab.Notify.Chat, NotifySource: ab.Notify.Source, Enabled: b.Enabled && !b.CredentialsOnly(), Buttons: ab.Buttons, AgentID: b.AgentID}, nil
+	return hostops.NotifyBinding{ID: b.ID, Owner: b.Owner, Kind: b.Kind, Name: b.Name, NotifyChat: ab.Notify.Chat, NotifySource: ab.Notify.Source, Enabled: b.Enabled && ab.Available, Channels: ab.Channels, NotifyLabel: ab.NotifyLabel, Buttons: ab.Buttons, AgentID: b.AgentID}, nil
 }

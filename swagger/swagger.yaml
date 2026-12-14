@@ -317,6 +317,10 @@ definitions:
       buttons:
         description: Buttons says whether the platform shows actions as buttons.
         type: boolean
+      channels:
+        items:
+          $ref: '#/definitions/addons.DelegationChannel'
+        type: array
       enabled:
         description: |-
           Enabled and NotifyChat say whether a message can go now: the connection
@@ -333,18 +337,35 @@ definitions:
         type: string
       notifyChat:
         type: boolean
+      notifyLabel:
+        type: string
       notifyUsing:
         allOf:
         - $ref: '#/definitions/addons.DelegationNotifyUsing'
         description: |-
           NotifyUsing is set when the person set no chat and the host took one
           without a doubt: messages go there, and the page says so. Not stored.
+      unavailable:
+        type: boolean
+    type: object
+  addons.DelegationChannel:
+    properties:
+      id:
+        type: string
+      label:
+        type: string
     type: object
   addons.DelegationConnection:
     properties:
       binding:
         example: b-7f3a
         type: string
+      channels:
+        items:
+          type: string
+        type: array
+      default:
+        type: boolean
       purposes:
         items:
           type: string
@@ -555,6 +576,8 @@ definitions:
         type: boolean
       model:
         type: string
+      notificationDestinations:
+        type: boolean
       purposes:
         description: |-
           Purposes are what the add-on's messages are for, and Roles the roles

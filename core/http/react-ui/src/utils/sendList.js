@@ -2,12 +2,13 @@
 // send in automations. The list is stored on the agent (send_to); the
 // permission is the act.send act of the trigger and the grant of the same name
 // of the agent. No React, so a node test drives it.
+import { channelChoices } from './channelChoices.js'
 import { CONNECTOR_GRANTS, setGrant } from './chatAgents.js'
 
 export const ACT_SEND = 'act.send'
 
 const list = (x) => (Array.isArray(x) ? x : [])
-const same = (a, b) => a.connection === b.connection && a.channel === b.channel
+const approved = (b) => list(b?.channels).filter(c => c.approved)
 
 // Whether a connection can be a destination at all: its kind runs and takes
 // messages, and it has an agent. The server checks the same on save.
@@ -18,9 +19,9 @@ function receives(b, kinds) {
 
 /** The approved channels that can be added to the list. */
 export function sendChoices(sendTo, bindings, kinds) {
-  return list(bindings).filter((b) => receives(b, kinds)).flatMap((b) => list(b.channels)
-    .filter((c) => c.approved && !list(sendTo).some((d) => same(d, { connection: b.id, channel: c.id })))
-    .map((c) => ({ connection: b.id, channel: c.id, name: b.name, label: c.label || c.id })))
+  return list(bindings).filter((b) => receives(b, kinds)).flatMap((b) => channelChoices(approved(b), list(sendTo).filter(d => d.connection === b.id).map(d => d.channel))
+    .filter(c => !c.selected)
+    .map(c => ({ connection: b.id, channel: c.id, name: b.name, label: c.label })))
 }
 
 /**

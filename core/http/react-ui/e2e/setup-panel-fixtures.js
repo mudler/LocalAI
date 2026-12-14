@@ -71,7 +71,7 @@ export async function mockPlanner(page, options = {}) {
     const first = pick || kept[0]?.agent || ''
     return {
       asks: DELEGABLE, delegation: d ? 'dlg_aaaaaaaaaaaaaaaaaaaa' : '', binding: d?.connections?.[0]?.binding || '', model: '',
-      connections: d?.connections || [], roles, purposes, bindings: BINDINGS, severalAgents: true,
+      connections: d?.connections || [], roles, purposes, bindings: options.bindings || BINDINGS, notificationDestinations: options.notificationDestinations, severalAgents: true,
       agents: Object.values(state.agents).map(a => ({ id: a.id, name: a.name })),
       agent: first, toolChoices: toolsOf(first, query), toolActs: actsOf(first, query),
       toolCalls: Boolean(d?.toolCalls), conversations: Boolean(d?.conversations), inbox: Boolean(d?.inbox), toolNamesShown: Boolean(d),

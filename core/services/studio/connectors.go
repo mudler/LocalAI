@@ -132,6 +132,8 @@ type ConnectorOptions struct {
 	// a delegation (connector.notify). A tap or a reply word on one of them is
 	// handed to that add-on. Nil: such actions are answered as unknown.
 	AddonActions delegations.Store
+	// NotificationAllowed rechecks the grant of a stored notification action.
+	NotificationAllowed func(context.Context, delegations.Action) bool
 	// Reminders keeps the reminders of the things that add-ons report; the
 	// buttons of their messages are answered from it. Nil: they are answered
 	// as gone.

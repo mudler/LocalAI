@@ -25,7 +25,10 @@ const (
 
 // AddonBinding is a binding as the delegated operations of add-ons see it.
 type AddonBinding struct {
-	Binding connectors.Binding
+	Available   bool
+	Channels    []connectors.Channel
+	NotifyLabel string
+	Binding     connectors.Binding
 	// Buttons is set when the kind of the binding shows actions as buttons.
 	Buttons bool
 	// Notify is where a message for the owner goes: the chat the owner set, or
@@ -55,8 +58,21 @@ func (c *Connectors) AddonBindingOf(ctx context.Context, id string) (AddonBindin
 	if err != nil {
 		return AddonBinding{}, err
 	}
+	return c.addonBinding(ctx, b), nil
+}
+
+func (c *Connectors) addonBinding(ctx context.Context, b connectors.Binding) AddonBinding {
 	k := c.kindOf(ctx, b)
-	return AddonBinding{Binding: b, Buttons: k != nil && k.Actions, Notify: c.notifyTarget(ctx, b)}, nil
+	ab := AddonBinding{Binding: b, Buttons: k != nil && k.Actions, Notify: c.notifyTarget(ctx, b), Available: c.canReceiveReports(ctx, b)}
+	for _, ch := range b.Channels {
+		if ch.Approved {
+			ab.Channels = append(ab.Channels, ch)
+			if ch.ID == ab.Notify.Chat && ch.ID != ch.Label {
+				ab.NotifyLabel = ch.Label
+			}
+		}
+	}
+	return ab
 }
 
 // PostAddonMessage sends the message of an add-on to the notification chat of
@@ -111,7 +127,16 @@ func (c *Connectors) postOwner(ctx context.Context, p Post, files []connectors.O
 		return false, nil, ErrBindingOff
 	}
 	chat := c.notifyTarget(ctx, b).Chat
-	if chat == "" || (p.check != nil && chat != p.Chat) {
+	if p.check != nil && p.Chat != chat {
+		// A non-default destination requires both channel approval and a live
+		// grant. Post applies the grant check again to each file and delayed copy.
+		ch, ok := b.FindChannel(p.Chat)
+		if !ok || !ch.Approved || !c.canReceiveReports(ctx, b) {
+			return false, nil, ErrBindingOff
+		}
+		chat = p.Chat
+	}
+	if chat == "" {
 		return false, nil, ErrBindingOff
 	}
 	p.Chat = chat
@@ -193,6 +218,9 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 	// delegation: the answer stands while that connection is still one of
 	// them.
 	allowed := slices.ContainsFunc(d.Connections(), func(cn delegations.Connection) bool { return cn.Binding == b.ID })
+	if a.Route != nil {
+		allowed = allowed && c.o.NotificationAllowed != nil && c.o.NotificationAllowed(ctx, a)
+	}
 	if a.Conversation != "" {
 		allowed = d.ConversationsAllowed() && conversationStands(ctx, store, a)
 		// Check the stored origin even if the callback omits its group flag
@@ -231,8 +259,7 @@ func (c *Connectors) OwnerAddonBindings(ctx context.Context, owner string) ([]Ad
 		if b.CredentialsOnly() || b.Owner != owner {
 			continue
 		}
-		k := c.kindOf(ctx, b)
-		out = append(out, AddonBinding{Binding: b, Buttons: k != nil && k.Actions, Notify: c.notifyTarget(ctx, b)})
+		out = append(out, c.addonBinding(ctx, b))
 	}
 	return out, nil
 }

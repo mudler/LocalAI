@@ -10,6 +10,32 @@ import (
 )
 
 var _ = Describe("Delegated host operations", func() {
+	It("negotiates destination selectors and preserves an empty list on the wire", func() {
+		Expect(NotificationDestinationsFeatureLevel).To(Equal(uint64(38)))
+		m, err := ParseManifest(fixture())
+		Expect(err).NotTo(HaveOccurred())
+		m.FeatureLevel = NotificationDestinationsFeatureLevel
+		host := compatible()
+		Expect(ValidateManifest(m, host)).To(Succeed())
+		host.FeatureLevel = 37
+		Expect(ValidateManifest(m, host)).To(HaveOccurred())
+		var old DelegationView
+		Expect(json.Unmarshal([]byte(`{"connections":[{"name":"old"}]}`), &old)).To(Succeed())
+		Expect(old.NotificationDestinations).To(BeFalse())
+		Expect(old.Connections[0].Default).To(BeNil())
+		req := NotifyRequest{Text: "Hello", DefaultDestinationIDs: &[]string{}}
+		data, err := json.Marshal(req)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(data).To(MatchJSON(`{"text":"Hello","defaultDestinationIds":[]}`))
+		id := strings.Repeat("a", 32)
+		req.ConnectionID = id
+		Expect(req.Validate()).To(HaveOccurred())
+		req.DefaultDestinationIDs = nil
+		req.DestinationID = id
+		Expect(req.Validate()).To(Succeed())
+		req.ConnectionID = ""
+		Expect(req.Validate()).To(HaveOccurred())
+	})
 	It("checks the text, the actions and the expiry of a notify request", func() {
 		r := NotifyRequest{Text: "Build failed", Actions: []MessageAction{{ID: "retry", Label: "Retry"}, {ID: "ignore", Label: "Ignore"}}}
 		Expect(r.Validate()).To(Succeed())

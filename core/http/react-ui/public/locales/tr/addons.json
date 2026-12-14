@@ -1585,7 +1585,8 @@
     "ownSession": "Seçimlerinizi değiştirmek için bu sayfayı kendi tarayıcı oturumunuzda açın.",
     "note": {
       "off": "Bu bağlantı kapalı: mesajlar siz açana kadar bekler.",
-      "noChat": "Bu bağlantının henüz bildirim sohbeti yok: eklentinin size yazabilmesi için önce bir tane ayarlayın."
+      "unavailable": "Bu bağlantı ileti alamıyor.",
+      "noChat": "Bu bağlantının varsayılan gönderim için bildirim sohbeti yok."
     }
   },
   "blocked": {
@@ -1765,9 +1766,17 @@
         "title": "{{name}} kapalı",
         "text": "Bağlantıyı açana kadar eklentinin mesajları bekler."
       },
+      "bindingUnavailable": {
+        "title": "{{name}} ileti alamıyor",
+        "text": "Bir mesajlaşma bağlantısı seçin."
+      },
+      "channelGone": {
+        "title": "{{name}} bağlantısındaki bir kanal kullanılamıyor",
+        "text": "Kanalı kaldırın veya Mesajlaşma bölümünde yeniden onaylayın."
+      },
       "bindingNoChat": {
         "title": "{{name}} için bildirim sohbeti yok",
-        "text": "Eklentinin size yazabilmesi için bağlantıda bir sohbet belirleyin."
+        "text": "Varsayılan gönderim için bir bildirim sohbeti ayarlayın."
       },
       "roleEmpty": {
         "title": "{{role}} için ajan yok",
@@ -1894,6 +1903,17 @@
     "reconcile": "Kaydetmeden önce yeniden yükleyin."
   },
   "connections": {
+    "delivery": "{{name}} üzerinden gönderim",
+    "useDefault": "Varsayılan olarak kullan",
+    "defaultHelp": "Eklenti varsayılan ayarlarınızı kullandığında seçilen tüm ileti türlerini bildirim sohbetine gönderir.",
+    "defaultChat": "Bildirim sohbeti · {{chat}}",
+    "noDefault": "Varsayılan gönderim için bildirim sohbeti gerekir. Yine de aşağıdaki kanallara tek tek izin verebilirsiniz.",
+    "explicitOnly": "Yalnızca seçildiğinde",
+    "channels": "Eklentinin kullanabileceği kanallar",
+    "channelsHelp": "Eklentinin bildirim sohbetini değiştirmeden seçilen ileti türlerini bu kanallara göndermesine izin verin.",
+    "noChannels": "Kanalları burada görmek için Mesajlaşma bölümünde onaylayın.",
+    "stale": "{{channel}} (kullanılamıyor)",
+    "missing": "Hiçbir varsayılan bağlantı {{purposes}} alamıyor. LocalAI bildirimleri kapalı.",
     "noteReminders": "Hatırlatmalar burada seçtiğiniz bağlantılara gider.",
     "everything": "Her şey",
     "note": "Bağlantılarınızdan birini veya birkaçını ve her birinin ne için olduğunu seçin. Oradaki sohbetlerinizi okuyamaz.",

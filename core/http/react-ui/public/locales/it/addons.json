@@ -1585,7 +1585,8 @@
     "ownSession": "Apri questa pagina nella tua sessione del browser per cambiare le tue scelte.",
     "note": {
       "off": "Questa connessione è spenta: i messaggi aspettano finché non la accendi.",
-      "noChat": "Questa connessione non ha ancora una chat per le notifiche: impostane una prima che l'add-on possa scriverti."
+      "unavailable": "Questa connessione non può ricevere messaggi.",
+      "noChat": "Questa connessione non ha una chat delle notifiche per l’invio predefinito."
     }
   },
   "blocked": {
@@ -1765,9 +1766,17 @@
         "title": "{{name}} è disattivata",
         "text": "I messaggi del componente aggiuntivo attendono finché non attivi la connessione."
       },
+      "bindingUnavailable": {
+        "title": "{{name}} non può ricevere messaggi",
+        "text": "Scegli una connessione di messaggistica."
+      },
+      "channelGone": {
+        "title": "Un canale di {{name}} non è disponibile",
+        "text": "Rimuovi il canale o approvalo di nuovo in Messaggistica."
+      },
       "bindingNoChat": {
         "title": "{{name}} non ha una chat per le notifiche",
-        "text": "Impostane una sulla connessione prima che il componente aggiuntivo possa scriverti."
+        "text": "Imposta una chat delle notifiche per l’invio predefinito."
       },
       "roleEmpty": {
         "title": "Nessun agente per {{role}}",
@@ -1894,6 +1903,17 @@
     "reconcile": "Ricarica prima di salvare."
   },
   "connections": {
+    "delivery": "Invio tramite {{name}}",
+    "missing": "Nessuna connessione predefinita può ricevere {{purposes}}. Le notifiche di LocalAI sono disattivate.",
+    "useDefault": "Usa per impostazione predefinita",
+    "defaultHelp": "Invia tutti i tipi di messaggio selezionati alla chat delle notifiche quando l’add-on usa le impostazioni predefinite.",
+    "defaultChat": "Chat delle notifiche · {{chat}}",
+    "noDefault": "Per l’invio predefinito serve una chat delle notifiche. Puoi comunque autorizzare i singoli canali qui sotto.",
+    "explicitOnly": "Solo se selezionata",
+    "channels": "Canali che l’add-on può usare",
+    "channelsHelp": "Consenti all’add-on di inviare i tipi di messaggio selezionati a questi canali senza cambiare la chat delle notifiche.",
+    "noChannels": "Approva i canali in Messaggistica per visualizzarli qui.",
+    "stale": "{{channel}} (non disponibile)",
     "noteReminders": "I promemoria vanno alle connessioni che scegli qui.",
     "everything": "Tutto",
     "note": "Scegli una o più delle tue connessioni e a cosa serve ciascuna. Non può leggere le tue chat lì.",

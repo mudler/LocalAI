@@ -324,10 +324,11 @@ func (h *DelegatedHost) agentRun(ctx context.Context, c Call) (json.RawMessage, 
 	if !ok {
 		return nil, agentErr(ErrAgentGone)
 	}
+	var recipient NotifyBinding
 	if req.Post {
 		// Checked before the run starts, so a run is not wasted; checked
 		// again when the reply is ready.
-		if _, err := h.postable(ctx, d); err != nil {
+		if recipient, err = h.postable(ctx, d); err != nil {
 			return nil, err
 		}
 	}
@@ -339,7 +340,7 @@ func (h *DelegatedHost) agentRun(ctx context.Context, c Call) (json.RawMessage, 
 		return nil, err
 	}
 	if req.Post {
-		go h.watchRun(d.ID, d.UserID, c.AddonID, run)
+		go h.watchRun(d.ID, d.UserID, c.AddonID, run, recipient)
 	}
 	xlog.Info("add-on agent run started", "addon", c.AddonID, "run", run)
 	return h.runResult(ctx, d, name, run, req.WaitSeconds)
@@ -465,7 +466,7 @@ func (h *DelegatedHost) postable(ctx context.Context, d delegations.Delegation) 
 // the delegated connection. A read that fails is tried again: only a
 // definite end counts. The delegation is read again at the end, so a
 // delegation that was taken back or changed gets no message.
-func (h *DelegatedHost) watchRun(delegation, owner, addonID, run string) {
+func (h *DelegatedHost) watchRun(delegation, owner, addonID, run string, recipient NotifyBinding) {
 	ctx, cancel := context.WithTimeout(context.Background(), agentWatchLimit)
 	defer cancel()
 	var st AgentRunState
@@ -498,6 +499,9 @@ func (h *DelegatedHost) watchRun(delegation, owner, addonID, run string) {
 		xlog.Info("add-on agent run: the reply was not sent", "addon", addonID, "run", run, "reason", err.Error())
 		return
 	}
+	if b.ID != recipient.ID || b.NotifyChat != recipient.NotifyChat || b.AgentID != recipient.AgentID || b.Kind != recipient.Kind {
+		return
+	}
 	if !h.allow(d.ID, h.now()) {
 		xlog.Info("add-on agent run: the reply was not sent", "addon", addonID, "run", run, "reason", "message limit")
 		return
@@ -506,7 +510,9 @@ func (h *DelegatedHost) watchRun(delegation, owner, addonID, run string) {
 	if len(text) > contract.MaxNotifyText {
 		text = append(text[:contract.MaxNotifyText-1], '…')
 	}
-	if _, _, err := h.Post(ctx, NotifyPost{Binding: b, Text: string(text)}); err != nil {
+	if _, _, err := h.Post(ctx, NotifyPost{Binding: b, Text: string(text), Check: func(ctx context.Context) bool {
+		return h.NotificationAllowed(ctx, delegations.Action{Delegation: d.ID, AddonID: addonID, UserID: owner, Binding: b.ID, Chat: b.NotifyChat, Route: &delegations.NotificationRoute{Kind: b.Kind, AgentID: b.AgentID}})
+	}}); err != nil {
 		xlog.Warn("add-on agent run: could not send the reply", "addon", addonID, "run", run, "error", err)
 	}
 }

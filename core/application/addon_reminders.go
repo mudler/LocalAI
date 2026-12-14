@@ -290,7 +290,7 @@ func (h addonReminderHost) Consent(ctx context.Context, user, addonID, purpose s
 		}
 	}
 	for _, c := range d.Connections() {
-		if !c.Carries(purpose) {
+		if !c.Automatic() || !c.Carries(purpose) {
 			continue
 		}
 		b, err := h.a.delegatedBinding(ctx, c.Binding)

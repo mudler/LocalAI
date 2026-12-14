@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -35,6 +36,8 @@ type DelegationKeyView struct {
 // with the purposes it carries. No purpose means every purpose: a choice made
 // before purposes, or for an add-on that declares none.
 type DelegationConnection struct {
+	Default  *bool    `json:"default"`
+	Channels []string `json:"channels"`
 	Binding  string   `json:"binding" example:"b-7f3a"`
 	Purposes []string `json:"purposes"`
 	// Retired is true in an answer when every purpose of the connection was
@@ -85,6 +88,15 @@ func roleViews(d *contract.DelegationCapability) []DelegationKeyView {
 func connectionViews(d delegations.Delegation, declared []string) []DelegationConnection {
 	stored := d.Connections()
 	out := keptConnections(stored, declared)
+	for i := range out {
+		if out[i].Default == nil {
+			yes := true
+			out[i].Default = &yes
+		}
+		if out[i].Channels == nil {
+			out[i].Channels = []string{}
+		}
+	}
 	// Only the first can be kept with nothing (see keptConnections).
 	if len(declared) > 0 && len(out) > 0 && len(out[0].Purposes) == 0 && len(stored[0].Purposes) > 0 {
 		out[0].Retired = true
@@ -107,7 +119,7 @@ func keptConnections(stored []delegations.Connection, declared []string) []Deleg
 		stored = stored[:1]
 	}
 	for i, c := range stored {
-		v := DelegationConnection{Binding: c.Binding, Purposes: []string{}}
+		v := DelegationConnection{Default: c.Default, Channels: c.Channels, Binding: c.Binding, Purposes: []string{}}
 		for _, p := range c.Purposes {
 			if slices.Contains(declared, p) {
 				v.Purposes = append(v.Purposes, p)
@@ -145,7 +157,7 @@ func checkConnections(want []DelegationConnection, declared []string, list []Del
 			if len(w.Purposes) > 0 {
 				return nil, "This add-on declares no purposes for its messages"
 			}
-			out = append(out, delegations.Connection{Binding: w.Binding})
+			out = append(out, delegations.Connection{Default: w.Default, Channels: w.Channels, Binding: w.Binding})
 			continue
 		}
 		if len(w.Purposes) == 0 {
@@ -161,7 +173,7 @@ func checkConnections(want []DelegationConnection, declared []string, list []Del
 			}
 			purposes = append(purposes, p)
 		}
-		out = append(out, delegations.Connection{Binding: w.Binding, Purposes: purposes})
+		out = append(out, delegations.Connection{Default: w.Default, Channels: w.Channels, Binding: w.Binding, Purposes: purposes})
 	}
 	return out, ""
 }
@@ -182,6 +194,53 @@ func checkRoles(wanted []DelegationAgentChoice, declared []string) string {
 				return "A role is given to one agent only"
 			}
 			mine[r], held[r] = true, true
+		}
+	}
+	return ""
+}
+
+// Preserve fields that an older editor omits. A saved channel may have
+// disappeared. Keep it for repair, but never accept it as a new grant.
+func mergeDestinations(want []DelegationConnection, stored []delegations.Connection, list []DelegationBindingOption, defaults bool) string {
+	for i := range want {
+		w := &want[i]
+		var old delegations.Connection
+		for _, c := range stored {
+			if c.Binding == w.Binding {
+				old = c
+				break
+			}
+		}
+		if w.Default == nil {
+			w.Default = old.Default
+			if defaults && old.Binding == "" {
+				w.Default = new(bool)
+			}
+		}
+		if w.Channels == nil {
+			w.Channels = old.Channels
+		}
+		j := slices.IndexFunc(list, func(b DelegationBindingOption) bool { return b.ID == w.Binding })
+		if j < 0 {
+			return "That is not one of your connections"
+		}
+		b := list[j]
+		if b.Unavailable && old.Binding == "" {
+			return "This connection cannot receive messages"
+		}
+		if len(w.Channels) > connectors.MaxChannels {
+			return "Choose approved channels on this connection"
+		}
+		for n, id := range w.Channels {
+			if id == "" || slices.Contains(w.Channels[:n], id) {
+				return "Choose each approved channel once"
+			}
+			if slices.Contains(old.Channels, id) {
+				continue
+			}
+			if b.Unavailable || !b.Enabled || !slices.ContainsFunc(b.Channels, func(ch DelegationChannel) bool { return ch.ID == id }) {
+				return "Choose approved channels on this connection"
+			}
 		}
 	}
 	return ""

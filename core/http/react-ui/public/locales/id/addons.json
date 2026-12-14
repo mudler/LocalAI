@@ -1585,7 +1585,8 @@
     "ownSession": "Buka halaman ini di sesi browser Anda sendiri untuk mengubah pilihan.",
     "note": {
       "off": "Koneksi ini mati: pesan menunggu sampai Anda menyalakannya.",
-      "noChat": "Koneksi ini belum punya obrolan untuk notifikasi: atur satu sebelum add-on dapat mengirimi Anda pesan."
+      "unavailable": "Koneksi ini tidak dapat menerima pesan.",
+      "noChat": "Koneksi ini tidak memiliki obrolan notifikasi untuk pengiriman default."
     }
   },
   "blocked": {
@@ -1765,9 +1766,17 @@
         "title": "{{name}} nonaktif",
         "text": "Pesan dari add-on menunggu sampai Anda mengaktifkan koneksi."
       },
+      "bindingUnavailable": {
+        "title": "{{name}} tidak dapat menerima pesan",
+        "text": "Pilih koneksi pesan."
+      },
+      "channelGone": {
+        "title": "Salah satu saluran di {{name}} tidak tersedia",
+        "text": "Hapus saluran atau setujui lagi di Pesan."
+      },
       "bindingNoChat": {
         "title": "{{name}} tidak punya obrolan untuk notifikasi",
-        "text": "Atur satu pada koneksi sebelum add-on bisa mengirimi Anda pesan."
+        "text": "Atur obrolan notifikasi untuk pengiriman default."
       },
       "roleEmpty": {
         "title": "Belum ada agen untuk {{role}}",
@@ -1894,6 +1903,17 @@
     "reconcile": "Muat ulang sebelum menyimpan."
   },
   "connections": {
+    "delivery": "Pengiriman melalui {{name}}",
+    "useDefault": "Gunakan sebagai default",
+    "defaultHelp": "Saat add-on memakai pengaturan default, semua jenis pesan yang dipilih akan dikirim ke obrolan notifikasi.",
+    "defaultChat": "Obrolan notifikasi · {{chat}}",
+    "noDefault": "Pengiriman default memerlukan obrolan notifikasi. Anda tetap bisa mengizinkan masing-masing saluran.",
+    "explicitOnly": "Hanya jika dipilih",
+    "channels": "Saluran yang dapat digunakan add-on",
+    "channelsHelp": "Izinkan add-on mengirim jenis pesan yang dipilih ke saluran ini tanpa mengubah obrolan notifikasi.",
+    "noChannels": "Setujui saluran di Pesan agar muncul di sini.",
+    "stale": "{{channel}} (tidak tersedia)",
+    "missing": "Tidak ada koneksi default yang dapat menerima {{purposes}}. Notifikasi LocalAI nonaktif.",
     "noteReminders": "Pengingat dikirim ke koneksi yang Anda pilih di sini.",
     "everything": "Semua",
     "note": "Pilih satu atau beberapa koneksi Anda, dan untuk apa masing-masing. Ia tidak dapat membaca chat Anda di sana.",

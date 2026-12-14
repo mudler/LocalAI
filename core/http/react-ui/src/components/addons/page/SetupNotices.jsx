@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../../Icon'
 import { Button, Callout } from '../../ui'
 import { agentName } from '../../../addons/delegationModel'
+import { NEW_CONNECTION } from './ConnectionsSection'
 import NotifyChoice from './NotifyChoice'
 import { bindingOf, list, titleOf, toolTitle } from './words'
 
@@ -19,8 +20,8 @@ export default function Attention({ app, setup, items, onTools, onSection }) {
     const action = item.kind === 'toolsChanged' ? { label: t('setup.needs.reviewTools', { count: item.tools.length }), onClick: () => onTools(item.agent) }
       : item.kind === 'reconfirm' ? { label: t('card.review'), onClick: () => onTools(item.agent) }
         : item.kind === 'noGrant' || item.kind === 'unreadable' ? { label: t('setup.openAgent'), to: `/app/agents/${encodeURIComponent(item.agent)}/edit` }
-          : item.kind === 'bindingOff' ? { label: t('setup.connection.open'), to: '/app/chats/connectors' }
-            : { label: t('card.review'), onClick: () => onSection(item.kind === 'bindingGone' || item.kind === 'bindingRetired' ? 'connections' : 'agents') }
+          : item.kind === 'bindingOff' ? { label: t('setup.connection.open'), to: NEW_CONNECTION }
+            : { label: t('card.review'), onClick: () => onSection(item.kind.startsWith('binding') || item.kind === 'channelGone' ? 'connections' : 'agents') }
     return {
       key: `${item.kind}:${item.agent || item.role || item.id || ''}`,
       kind: item.kind,
