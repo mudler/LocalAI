@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 )
 
-// Local backup and upgrade callers need only PolicyPort. Portable recovery
+// PortablePolicy extends the local PolicyPort for portable recovery. It
 // also needs a non-destructive export hold and exact transactional rollback.
-type portablePolicy interface {
+type PortablePolicy interface {
 	PolicyPort
 	// HoldExport drains writers without invalidating proposals.
 	HoldExport(ctx context.Context, addonID string) (func(), error)

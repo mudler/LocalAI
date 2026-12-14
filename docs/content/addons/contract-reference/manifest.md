@@ -25,7 +25,8 @@ package versions. Registry channels are separate from package identity.
 Namespace IDs match `[a-z][a-z0-9-]{0,63}`. IDs are never paths. An add-on ID
 must not be one of the first path segments the host serves under `/api/addons/`:
 `apps`, `proposals`, `artifacts`, `resources`, `conversations`, `dispatch`, `relay`,
-`catalog`, `icon`, `assets`, `installed` and `sources`. Such a manifest is refused at
+`catalog`, `icon`, `assets`, `installed`, `sources`, `builtin`, `pins`, `host-grants`,
+`files`, `trusted-publishers` and `recovery`. Such a manifest is refused at
 parse, at install and when a catalog library is refreshed, because the asset URL
 `/api/addons/<id>/assets/...` would be answered by the host route of the same
 name. A test derives the registered segments from the real routes and fails when

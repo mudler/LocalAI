@@ -7636,7 +7636,8 @@
       "go: moves a database between owners through a forwarding frontend and preserves a later edit on retry",
       "export selected add-ons in one encrypted file",
       "require reviewed mappings, replacement consent and a separate handoff",
-      "discard consent when the passphrase changes and hide server error details"
+      "discard consent when the passphrase changes and hide server error details",
+      "go: lists installed packages through the application OAuth purge wrapper"
     ]
   },
   "packaging": {

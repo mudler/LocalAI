@@ -631,8 +631,8 @@ func (a *Application) startAddonGateway() error {
 	if a.addonManager != nil {
 		if rec := a.addonManager.DataRecovery(); rec != nil {
 			rec.SetPolicy(oauthPurgePort{
-				PolicyPort: &policy.RecoveryPort{Policy: p, Broker: broker},
-				store:      func() connectors.Store { return a.studioConnStore },
+				PortablePolicy: &policy.RecoveryPort{Policy: p, Broker: broker},
+				store:          func() connectors.Store { return a.studioConnStore },
 			})
 			if e = rec.Reconcile(a.applicationConfig.Context); e != nil {
 				xlog.Warn("addons: a data recovery journal could not be finished yet", "error", e)

@@ -16,7 +16,7 @@ import (
 )
 
 type forgetPort struct {
-	recovery.PolicyPort
+	recovery.PortablePolicy
 	forgotten []string
 	err       error
 }
@@ -42,7 +42,7 @@ var _ = Describe("the purge of the OAuth client of an add-on", func() {
 			Expect(store.PutOAuthClient(ctx, connectors.OAuthClient{AddonID: id, ClientID: "client-" + id})).To(Succeed())
 		}
 		inner = &forgetPort{}
-		port = oauthPurgePort{PolicyPort: inner, store: func() connectors.Store { return store }}
+		port = oauthPurgePort{PortablePolicy: inner, store: func() connectors.Store { return store }}
 	})
 
 	It("removes the approved client of the purged add-on and no other", func() {

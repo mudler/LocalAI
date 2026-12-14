@@ -215,7 +215,7 @@ func (r *Recovery) settleReserved(ctx context.Context, j portableJournal) error 
 				if e = r.hook("portable-before-rollback"); e != nil {
 					return e
 				}
-				policy, ok := r.cfg.Policy.(portablePolicy)
+				policy, ok := r.cfg.Policy.(PortablePolicy)
 				if !ok {
 					return ErrNeedsRecovery
 				}

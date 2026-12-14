@@ -106,7 +106,7 @@ func (r *Recovery) Portable(ctx context.Context, actor Actor, action string, q P
 		return out, ErrBusy
 	}
 	defer r.locks.portable.Unlock()
-	policy, ok := r.cfg.Policy.(portablePolicy)
+	policy, ok := r.cfg.Policy.(PortablePolicy)
 	if !ok {
 		return out, ErrUnavailable
 	}
@@ -257,7 +257,7 @@ func (r *Recovery) Portable(ctx context.Context, actor Actor, action string, q P
 	return out, err
 }
 
-func (r *Recovery) preparePortable(ctx context.Context, q PortableRequest, a portableArchive, infos map[string]Info, out PortableResult, apply portablePolicy) (PortableResult, error) {
+func (r *Recovery) preparePortable(ctx context.Context, q PortableRequest, a portableArchive, infos map[string]Info, out PortableResult, apply PortablePolicy) (PortableResult, error) {
 	if !uniqueTargets(q.Users) || !uniqueTargets(q.Agents) {
 		out.Blockers = append(out.Blockers, "Map each identity to a different destination.")
 	}

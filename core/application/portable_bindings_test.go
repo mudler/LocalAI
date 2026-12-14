@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/addons/policy"
+	"github.com/mudler/LocalAI/core/services/addons/recovery"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
@@ -53,7 +55,26 @@ func (t *portableTransport) Call(ctx context.Context, _ studio.ConnectorCallScop
 	return contract.ConnectorResponse{MessageID: "1"}, nil
 }
 
+type portableInventoryHost struct{ recovery.Host }
+
+func (portableInventoryHost) Info(_ context.Context, id string) (recovery.Info, error) {
+	info := recovery.Info{Installed: true}
+	info.Receipt.Manifest.ID = id
+	return info, nil
+}
+
 var _ = Describe("portable connector migration", func() {
+	It("lists installed packages through the application OAuth purge wrapper", func() {
+		rec, err := recovery.New(recovery.Config{Root: GinkgoT().TempDir(), Host: portableInventoryHost{}, Admin: func(context.Context, recovery.Actor) error { return nil }})
+		Expect(err).NotTo(HaveOccurred())
+		rec.SetPolicy(oauthPurgePort{PortablePolicy: &policy.RecoveryPort{}})
+		out, err := rec.Portable(context.Background(), recovery.Actor{}, "inventory", recovery.PortableRequest{IDs: []string{"fixture"}})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out.Blockers).To(BeEmpty())
+		Expect(out.Addons).To(HaveLen(1))
+		Expect(out.Addons[0].ID).To(Equal("fixture"))
+	})
+
 	It("lists renewed logins without copying OAuth state or another add-on's bindings", func() {
 		ctx := context.Background()
 		st, err := connectors.NewJSON("")
