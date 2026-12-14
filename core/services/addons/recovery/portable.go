@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"io/fs"
 	"os"
 	"reflect"
@@ -13,6 +12,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"golang.org/x/mod/semver"
 )
 
@@ -41,6 +41,8 @@ func (r *Recovery) inventory(ctx context.Context, ids []string, out *PortableRes
 		row := PortableAddon{ID: id, Version: m.Version, Format: strconv.FormatUint(m.DataFormat.Max, 10), Omissions: append([]string{"exports", "tmp"}, m.Data.CachePaths()...)}
 		if !info.Installed || m.ID != id {
 			row.Unsupported = "Install the matching package first."
+		} else if r.cfg.SplitConnectors && m.Capabilities.Connector != nil {
+			row.Unsupported = "Connector recovery requires a single LocalAI process."
 		} else if m.LibrarySources != nil {
 			row.Unsupported = "Instance activation and library credentials stay on the source."
 		} else if (m.Capabilities.OwnerData || m.Capabilities.Delegation != nil || m.Capabilities.ExecutionProvider != nil || slices.ContainsFunc(m.Capabilities.Events, func(d contract.EventDeclaration) bool { return d.Recipients != "" })) && (m.Data == nil || m.Data.Portable == nil) {

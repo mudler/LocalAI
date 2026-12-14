@@ -425,6 +425,7 @@ Remote service data, host workspaces, model files and deployment settings stay w
 | Sandbox | Unsupported. Guests, mounts and images need a separate migration. Choose the backend and approve host execution on the destination. |
 | Face, Talk, Voice, NostrFace Search, Ollama Search, PirateFace Search | No independent persistent store in these packages. They use host services or remote providers. |
 
+Connector export, restore and handoff require one LocalAI process. Distributed and dedicated owners cannot drain every listener.
 Connector owners need access to chats, connectors, the selected add-on and their own destination agent and model.
 Resolve duplicate bots and connection limits before handoff. Bindings with broad access may require manual setup.
 Add-on host grants and agent delegations require destination approval.

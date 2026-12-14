@@ -9,6 +9,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/addons/policy"
 	"github.com/mudler/LocalAI/core/services/addons/recovery"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -173,6 +174,18 @@ var _ = Describe("portable recovery", func() {
 		got, e := os.ReadFile(filepath.Join(dst.host.data, "settings.json"))
 		Expect(e).NotTo(HaveOccurred())
 		Expect(string(got)).To(Equal(settings))
+	})
+	It("blocks connector packages on split deployments before quiescing", func() {
+		src := newRig(policy.ModeNamedUser, "a")
+		src.host.info.Receipt.Manifest.Capabilities.Connector = &contract.ConnectorCapability{}
+		rec, e := recovery.New(recovery.Config{Root: src.root, Host: src.host, Admin: func(_ context.Context, a contract.Actor) error { return adminOnly(a) }, Policy: src.port, SplitConnectors: true})
+		Expect(e).NotTo(HaveOccurred())
+		out, e := rec.Portable(ctx, src.admin(), "inventory", request())
+		Expect(e).NotTo(HaveOccurred())
+		Expect(out.Blockers).NotTo(BeEmpty())
+		_, e = rec.Portable(ctx, src.admin(), "export", request())
+		Expect(e).To(HaveOccurred())
+		Expect(src.host.resumes).To(BeZero())
 	})
 	It("resumes the source even when capture fails", func() {
 		src := newRig(policy.ModeNamedUser, "alice")

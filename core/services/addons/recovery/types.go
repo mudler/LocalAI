@@ -188,9 +188,10 @@ type Actor = contract.Actor
 
 // Config makes a Recovery.
 type Config struct {
-	Bindings BindingHandler
-	Access   func(ctx context.Context, user, id string) error
-	Agent    func(ctx context.Context, user, agent string) error
+	Bindings        BindingHandler
+	SplitConnectors bool
+	Access          func(ctx context.Context, user, id string) error
+	Agent           func(ctx context.Context, user, agent string) error
 	// Root is the owner's storage root. Data is under Root/data/<addon>,
 	// backups under Root/backups/<addon> and recovery state under
 	// Root/recovery/<addon>.

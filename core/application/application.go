@@ -1481,7 +1481,8 @@ func (a *Application) startAddons() error {
 		}
 		rec, rerr := recovery.New(recovery.Config{
 			Root: c.Root, Host: m.RecoveryHost(), Admin: c.AdminCheck, Account: account,
-			Bindings: a.PortableBindings,
+			Bindings:        a.PortableBindings,
+			SplitConnectors: a.applicationConfig.Distributed.Enabled || c.DedicatedOwner,
 			Access: func(ctx context.Context, user, id string) error {
 				allow, e := auth.AddonFeatureAccessOf(ctx, a.authDB, user)
 				if e != nil {

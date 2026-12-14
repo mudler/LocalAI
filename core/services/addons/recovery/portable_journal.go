@@ -173,6 +173,7 @@ func (r *Recovery) settlePortable(ctx context.Context) error {
 	}
 	return r.settleReserved(ctx, j)
 }
+
 func (r *Recovery) settleReserved(ctx context.Context, j portableJournal) error {
 	id := j.Result.RestoreID
 	_, e := r.portableReceipt(id)
