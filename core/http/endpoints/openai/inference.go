@@ -120,6 +120,10 @@ func ComputeChoices(
 
 	for range n {
 		var prediction backend.LLMResponse
+		// Choices of the earlier completions of this request. A retry of
+		// this completion drops only what this completion appended.
+		choicesBefore := len(result)
+		var attemptUsage backend.TokenUsage
 
 		for attempt := 0; attempt <= maxRetries; attempt++ {
 			p, err := predFunc()
@@ -157,11 +161,9 @@ func ComputeChoices(
 				}
 			}
 
-			tokenUsage.Prompt = prediction.Usage.Prompt
-			tokenUsage.Completion = prediction.Usage.Completion
-			tokenUsage.CachedTokens = prediction.Usage.CachedTokens
-			tokenUsage.TimingPromptProcessing = prediction.Usage.TimingPromptProcessing
-			tokenUsage.TimingTokenGeneration = prediction.Usage.TimingTokenGeneration
+			// A retried attempt replaces the usage of the one before it; the
+			// completions of n add up below.
+			attemptUsage = prediction.Usage
 
 			allChatDeltas = prediction.ChatDeltas
 
@@ -187,12 +189,20 @@ func ComputeChoices(
 			}
 			if shouldRetryFn != nil && !skipCallerRetry && !budgetExhausted && shouldRetryFn(attempt) && attempt < maxRetries {
 				// Caller has already reset its state inside shouldRetry
-				result = result[:0]
+				result = result[:choicesBefore]
 				allChatDeltas = nil
 				continue
 			}
 			break
 		}
+
+		// The prompt is the same for every completion and counts once, as in
+		// the OpenAI usage; the generated tokens of the n completions add up.
+		tokenUsage.Prompt = attemptUsage.Prompt
+		tokenUsage.CachedTokens = attemptUsage.CachedTokens
+		tokenUsage.Completion += attemptUsage.Completion
+		tokenUsage.TimingPromptProcessing += attemptUsage.TimingPromptProcessing
+		tokenUsage.TimingTokenGeneration += attemptUsage.TimingTokenGeneration
 
 		// Add logprobs to the last choice if present
 		if prediction.Logprobs != nil && len(result) > 0 {
