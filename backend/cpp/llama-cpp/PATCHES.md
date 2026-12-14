@@ -3101,9 +3101,11 @@ CUDA or HIP switch comes from the patch's own code.
 | 0010 `localai_mmq_stream_k_order`, 0012 `localai_fa_ncols2` | `localai_mmq_stream_k_order_enabled(cc)` and `localai_fa_ncols2_enabled(cc)` on an NVIDIA GPU, the test of their hooks in `mmq.cuh` and `fattn.cu`; on Automatic they are on for GB10 and off elsewhere |
 | 0014 `localai_pdl_stage` | `localai_pdl_stage_mode()`; runs where ggml uses PDL: NVIDIA, Hopper or newer, `GGML_CUDA_USE_PDL` in the build and a Hopper or newer kernel compiled (`ggml_cuda_highest_compiled_arch`) |
 | 0015 `localai_mmq_few_start` | `localai_mmq_few_start_enabled()`, then `localai_mmq_few_start_min_ncols()` asked with the upstream starts 2 and 9 for Q4_K, Q8_0, Q4_0 and Q6_K: on when it changes one of them for this GPU |
-| 0016 `localai_moe_group_small` | `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
+| 0016 `localai_moe_group_small` | On CUDA and HIP, `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
 | 0024 `localai_split_gate`, 0025 `localai_small_k_inclusive` | their enable functions with the device index, on any GPU but RDNA (which does not take the `small_k` path); on Automatic they are on for Thor and off elsewhere |
+| 0026 `localai_mmvq_geom` | `localai_mmvq_geom_enabled()` on devices with a warp size of 32, as required by `localai_mmvq_geom_launch()` |
 | 0040, 0041 | their enable functions and `GGML_CUDA_CC_IS_RDNA3_5(cc)`, the test of their hooks in `mmq.cu` and `fattn.cu` |
+| 0097 `localai_hc_norm` | `localai_hc_norm_enabled()` on NVIDIA GPUs. The HIP and MUSA builds disable the matcher. |
 
 The report is built once per process, after the switches are set and the model
 is loaded. A change to the GPU test of one of these patches must change its line
@@ -3122,6 +3124,29 @@ the switches without a GPU test:
 
 A switch's variable set to `0` is `off`. A fork without 0090 sends no CUDA part,
 so those switches are left out and the editor shows the plain default.
+
+On a single gfx1151 GPU, start a fresh gRPC backend with the three switch
+variables unset. Install `grpcio` and `grpcio-tools` in your test environment.
+From `backend/cpp/llama-cpp`, generate the Python bindings and run the test.
+Use the absolute path to a small GGUF on the backend host for `MODEL`.
+
+```sh
+python3 -m grpc_tools.protoc -I../.. --python_out=tests --grpc_python_out=tests ../../backend.proto
+python3 tests/hip-patch-report.py "$MODEL" --mode on
+```
+
+Restart the backend and repeat with `--mode off`. The two mat-vec options
+must follow the model settings. The norm fusion must report `not_used`
+even when the model requests it.
+
+On Radeon 8060S (HIP, gfx1151), both overrides slowed greedy decode on
+llama.cpp `87fc32a54024`. With Granite 3.1 1B A400M Instruct (Q4_K and
+Q6_K experts), 0016 lost 13% at two requests and 20% at four. With Qwen3
+0.6B Q8_0, 0026 lost 2.3% at one request and 1.1% at two. Each figure is
+the median of six runs relative to the surrounding off runs, using 96
+tokens per request. The single-request responses matched. Concurrent
+responses sometimes differed even between off runs, so these tests do
+not establish output parity. Both switches stay off by default on this GPU.
 
 ## Rules for 0091 (MoE cache: fill at load)
 

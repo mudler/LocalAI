@@ -586,7 +586,7 @@ index f4a71ad5b..c660f392e 100644
  
 +            // 0097: the norm of the hyper-connection mix without the normalised stream; the automatic choice runs it on GB10 and Thor.
 +            localai_report_switch(out, first, "localai_hc_norm",
-+                localai_hc_norm_enabled(id) ? "on" : "off");
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_hc_norm_enabled(id) ? "on" : "off");
 +
              // 0024 and 0025: the short-row mat-vec kernel, CUDA and HIP except RDNA; their automatic choice runs
              // them on Thor only.

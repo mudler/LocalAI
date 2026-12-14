@@ -208,7 +208,7 @@ index 479508bc4..5f5b89222 100644
  #include "localai-mmq-few-start.cuh"  // 0015
 @@ -138,6 +139,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_mmvq_geom",
-                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
+                 info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
  
 +            // 0096: the small-batch tile of the 4-head lightning indexer; the automatic choice runs it on GB10 and Thor.
 +            localai_report_switch(out, first, "localai_li_small_tile",

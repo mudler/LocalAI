@@ -174,16 +174,16 @@ index 000000000..7f6bb8883
 +                char types[256] = {0};
 +                const int mode = localai_moe_group_small_types(cc, types, sizeof(types));
 +                const char * state = "not_used";
-+                if (GGML_CUDA_CC_IS_NVIDIA(cc)) {
++                if (GGML_CUDA_CC_IS_NVIDIA(cc) || GGML_CUDA_CC_IS_AMD(cc)) {
 +                    state = mode == 0 ? "off" : types[0] != '\0' ? "on" : "off";
 +                }
 +                localai_report_switch(out, first, "localai_moe_group_small", state, mode < 0 ? std::string(types) : "");
 +            }
 +
-+            // 0026: the launch geometry of the mat-vec kernel, NVIDIA only (it needs the kernel's warp size of 32);
-+            // the automatic choice runs it on Thor only.
++            // 0026: the launch geometry of the mat-vec kernel requires a warp size of 32.
++            // The automatic choice runs it on Thor only.
 +            localai_report_switch(out, first, "localai_mmvq_geom",
-+                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
++                info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
 +
 +            // 0024 and 0025: the short-row mat-vec kernel, CUDA and HIP except RDNA; their automatic choice runs
 +            // them on Thor only.
