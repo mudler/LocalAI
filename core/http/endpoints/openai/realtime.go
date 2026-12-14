@@ -3106,6 +3106,9 @@ func triggerResponseAtTurn(ctx context.Context, session *Session, conv *Conversa
 	conv.Lock.Lock()
 	conversationHistory = withMemory(conversationHistory, conv.Memory)
 	items := trimRealtimeItems(conv.Items, session.MaxHistoryItems)
+	// The function of each call, by call_id: a tool result carries only the
+	// call_id, and the templates name the result after the function.
+	callNames := map[string]string{}
 	for _, item := range items {
 		if item.User != nil {
 			msg := schema.Message{
@@ -3178,6 +3181,7 @@ func triggerResponseAtTurn(ctx context.Context, session *Session, conv *Conversa
 				})
 			}
 		} else if item.FunctionCall != nil {
+			callNames[item.FunctionCall.CallID] = item.FunctionCall.Name
 			conversationHistory = append(conversationHistory, schema.Message{
 				Role: string(types.MessageRoleAssistant),
 				ToolCalls: []schema.ToolCall{
@@ -3194,7 +3198,8 @@ func triggerResponseAtTurn(ctx context.Context, session *Session, conv *Conversa
 		} else if item.FunctionCallOutput != nil {
 			conversationHistory = append(conversationHistory, schema.Message{
 				Role:          "tool",
-				Name:          item.FunctionCallOutput.CallID,
+				Name:          callNames[item.FunctionCallOutput.CallID],
+				ToolCallID:    item.FunctionCallOutput.CallID,
 				Content:       item.FunctionCallOutput.Output,
 				StringContent: item.FunctionCallOutput.Output,
 			})
