@@ -173,6 +173,26 @@ func specs(open func() *gorm.DB) {
 		}
 	})
 
+	It("keeps live rates independent of stored history and the requested range", func() {
+		s := hub.StartLive("n", "m")
+		s.Observe(100, false)
+		c.t = c.t.Add(10 * time.Second)
+		s.Finish(100)
+		for _, window := range []time.Duration{time.Hour, 24 * time.Hour} {
+			h, err := read.History(ctx, "n", window)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(h.Live).To(HaveLen(60))
+			Expect(h.Live[59].OutputTPS).To(HaveValue(Equal(10.0)))
+			Expect(h.Summary.Requests).To(BeZero())
+		}
+		serve(hub, "n", 100)
+		c.t = c.t.Add(time.Minute)
+		h, err := read.History(ctx, "n", time.Hour)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(h.Summary.Requests).To(Equal(int64(1)))
+		Expect(h.Summary.Tokens).To(HaveValue(Equal(100.0)))
+	})
+
 	It("answers the last hour from memory with a summary", func() {
 		hub.Tick("n", nil)
 		serve(hub, "n", 30)

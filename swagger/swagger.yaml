@@ -5539,6 +5539,10 @@ definitions:
     properties:
       interval_seconds:
         type: integer
+      live:
+        items:
+          $ref: '#/definitions/hosttelemetry.LivePoint'
+        type: array
       points:
         items:
           $ref: '#/definitions/hosttelemetry.Point'
@@ -5566,6 +5570,28 @@ definitions:
         $ref: '#/definitions/hosttelemetry.Reading'
       vram_used_percent:
         $ref: '#/definitions/hosttelemetry.Reading'
+    type: object
+  hosttelemetry.LivePoint:
+    properties:
+      as_of:
+        type: string
+      coverage:
+        enum:
+        - complete
+        - warming
+        - partial
+        - unavailable
+        type: string
+      generating:
+        type: integer
+      in_flight:
+        type: integer
+      output_tps:
+        type: number
+      per_stream_tps:
+        type: number
+      window_seconds:
+        type: integer
     type: object
   hosttelemetry.Point:
     properties:
@@ -7360,6 +7386,10 @@ definitions:
         type: integer
       last_used:
         type: string
+      live:
+        allOf:
+        - $ref: '#/definitions/hosttelemetry.LivePoint'
+        description: Live covers all replicas of the same model on this node.
       loading_by:
         description: frontend ID that triggered loading
         type: string
@@ -22367,6 +22397,8 @@ definitions:
           only). Absent when the backend sent none.
       id:
         type: string
+      live:
+        $ref: '#/definitions/hosttelemetry.LivePoint'
       memory_fit:
         allOf:
         - $ref: '#/definitions/schema.MemoryFit'

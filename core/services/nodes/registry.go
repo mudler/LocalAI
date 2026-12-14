@@ -275,6 +275,8 @@ type NodeModel struct {
 	Address      string `gorm:"size:255" json:"address"`           // gRPC address for this replica's backend process
 	State        string `gorm:"size:32;default:idle" json:"state"` // staging, loading, loaded, unloading, idle
 	InFlight     int    `json:"in_flight"`                         // number of active requests on this replica
+	// Live covers all replicas of the same model on this node.
+	Live *hosttelemetry.LivePoint `gorm:"-" json:"live,omitempty"`
 	// TokensPerSecond is the generation rate of the model on this node over
 	// the last 10 s. It is not stored. Absent when the model did not generate.
 	TokensPerSecond *float64 `gorm:"-" json:"tokens_per_second,omitempty"`
@@ -474,7 +476,7 @@ type NodeWithExtras struct {
 	// memory only and is absent for a worker that has not reported yet.
 	LoadHistory []float64 `json:"load_history,omitempty"`
 	// Telemetry is the live throughput, latency and GPU reading of the node.
-	// Absent when nothing is known. It lives in memory of this frontend only.
+	// The frontend merges live counters in memory only.
 	Telemetry *hosttelemetry.Telemetry `json:"telemetry,omitempty"`
 	// RouteState says, for each route of the node (the heartbeat, NATS, the
 	// tunnel), if it is live: what the health monitor judges the node by. The
@@ -1775,7 +1777,7 @@ func (r *NodeRegistry) GetWithExtras(ctx context.Context, nodeID string) (*NodeW
 		InFlightCount:   inFlight.Total,
 		Labels:          labels,
 		LoadHistory:     r.loadHist.snapshot(nodeID),
-		Telemetry:       r.Telemetry().Telemetry(nodeID),
+		Telemetry:       r.Telemetry().LiveTelemetry(nodeID),
 		LeavingReplicas: leavingReplicas(node.Status, int(modelCount)),
 		MemoryEviction:  r.memoryEvictionOf(node),
 	}, nil
@@ -3406,7 +3408,7 @@ func (r *NodeRegistry) ListWithExtras(ctx context.Context) ([]NodeWithExtras, er
 			InFlightCount:   inFlightMap[n.ID],
 			Labels:          labelsMap[n.ID],
 			LoadHistory:     r.loadHist.snapshot(n.ID),
-			Telemetry:       r.Telemetry().Telemetry(n.ID),
+			Telemetry:       r.Telemetry().LiveTelemetry(n.ID),
 			LeavingReplicas: leavingReplicas(n.Status, countMap[n.ID]),
 			MemoryEviction:  r.memoryEvictionOf(&nodes[i]),
 		}

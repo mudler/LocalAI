@@ -93,7 +93,7 @@ var _ = Describe("Subject rules", func() {
 			messaging.SubjectFineTuneCancel(id), messaging.SubjectGalleryCancel(id),
 			messaging.SubjectResponseCancel(id),
 			messaging.SubjectCacheInvalidateCollection("c1"), messaging.SubjectSyncStateDelta("s1"),
-			messaging.SubjectNodeTelemetry,
+			messaging.SubjectNodeTelemetry, messaging.SubjectNodeLive,
 			messaging.SubjectNodeBackendInstall(id), messaging.SubjectNodeBackendUpgrade(id),
 			messaging.SubjectNodeBackendList(id), messaging.SubjectNodeBackendStop(id),
 			messaging.SubjectNodeModelStop(id), messaging.SubjectNodeModelOp(id), messaging.SubjectNodeBackendDelete(id),

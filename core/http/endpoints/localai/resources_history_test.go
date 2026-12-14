@@ -32,7 +32,14 @@ var _ = Describe("ResourcesHistoryEndpoint", func() {
 	It("is empty before any point", func() {
 		rec := get("")
 		Expect(rec.Code).To(Equal(http.StatusOK))
-		Expect(rec.Body.String()).To(MatchJSON(`{"interval_seconds":30,"points":[],"window_seconds":3600,"stored":false,"summary":{"observed_seconds":0,"requests":0}}`))
+		var out hosttelemetry.History
+		Expect(json.Unmarshal(rec.Body.Bytes(), &out)).To(Succeed())
+		Expect(out.Live).To(HaveLen(60))
+		Expect(out.Live[59].WindowSeconds).To(Equal(10))
+		out.Live = nil
+		legacy, err := json.Marshal(out)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(legacy).To(MatchJSON(`{"interval_seconds":30,"points":[],"window_seconds":3600,"stored":false,"summary":{"observed_seconds":0,"requests":0}}`))
 	})
 
 	It("has the shape of the node history", func() {

@@ -116,7 +116,7 @@ var _ = Describe("NodeRegistry telemetry", func() {
 		return *n
 	}
 
-	It("leaves a node unchanged when a heartbeat has no telemetry", func() {
+	It("keeps a plain heartbeat out of storage and reports live coverage separately", func() {
 		n := register("plain")
 		before, err := registry.Get(ctx, n.ID)
 		Expect(err).ToNot(HaveOccurred())
@@ -130,10 +130,10 @@ var _ = Describe("NodeRegistry telemetry", func() {
 		Expect(*after).To(Equal(*before))
 
 		ex := extras(n.ID)
-		Expect(ex.Telemetry).To(BeNil())
+		Expect(ex.Telemetry.Live.Coverage).To(Equal("warming"))
 		raw, err := json.Marshal(ex)
 		Expect(err).ToNot(HaveOccurred())
-		Expect(string(raw)).ToNot(ContainSubstring("telemetry"))
+		Expect(string(raw)).ToNot(ContainSubstring("tokens_per_second"))
 	})
 
 	It("shows the GPU reading of a heartbeat and keeps it out of the database", func() {
@@ -185,6 +185,21 @@ var _ = Describe("NodeRegistry telemetry", func() {
 		Expect(registry.Telemetry().History("ghost", time.Hour).Points).To(BeEmpty())
 	})
 
+	It("reports active streaming rates on node and model rows before completion", func() {
+		c := &telemetryClock{t: time.Now().Truncate(time.Second)}
+		registry.telemetryHub = hosttelemetry.NewWithClock(c.now)
+		n := register("active")
+		Expect(db.Create(&NodeModel{ID: "r", NodeID: n.ID, ModelName: "a", State: "loaded"}).Error).To(Succeed())
+		registry.Telemetry().StartLive(n.ID, "a").Observe(100, false)
+		registry.Telemetry().StartLive(n.ID, "b").Observe(200, false)
+		c.add(10 * time.Second)
+		models, err := registry.GetNodeModels(ctx, n.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(models).To(HaveLen(1))
+		Expect(models[0].Live.OutputTPS).To(HaveValue(Equal(10.0)))
+		Expect(extras(n.ID).Telemetry.Live.OutputTPS).To(HaveValue(Equal(30.0)))
+		Expect(extras(n.ID).Telemetry.TokensPerSecond).To(BeNil())
+	})
 	It("puts the generation rate on the loaded models of a node", func() {
 		n := register("models")
 		Expect(db.Create(&NodeModel{ID: "r1", NodeID: n.ID, ModelName: "llama", State: "loaded"}).Error).To(Succeed())

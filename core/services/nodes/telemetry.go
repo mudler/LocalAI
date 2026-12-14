@@ -111,6 +111,7 @@ type InferenceRecorder interface {
 func (r *NodeRegistry) fillModelRates(models []NodeModel) {
 	hub := r.Telemetry()
 	for i := range models {
+		models[i].Live = hub.Live(models[i].NodeID, models[i].ModelName)
 		models[i].TokensPerSecond = hub.ModelTokensPerSecond(models[i].NodeID, models[i].ModelName)
 		models[i].TTFTP50Ms = hub.ModelTTFTP50Ms(models[i].NodeID, models[i].ModelName)
 	}

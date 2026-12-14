@@ -43,6 +43,7 @@ const (
 // Telemetry is the live reading of one machine. A field that is nil is
 // omitted: there is no reading for it.
 type Telemetry struct {
+	Live *LivePoint `json:"live,omitempty"`
 	// TokensPerSecond is the total generation rate of the machine: the
 	// requests that run at once add up.
 	TokensPerSecond *float64 `json:"tokens_per_second,omitempty"`
@@ -80,8 +81,9 @@ type Point struct {
 
 // History is the answer of a history endpoint.
 type History struct {
-	IntervalSeconds int     `json:"interval_seconds"`
-	Points          []Point `json:"points"`
+	Live            []LivePoint `json:"live,omitempty"`
+	IntervalSeconds int         `json:"interval_seconds"`
+	Points          []Point     `json:"points"`
 	// WindowSeconds is the window the answer covers, which is shorter than
 	// the one asked when there is no stored history.
 	WindowSeconds int `json:"window_seconds,omitempty"`
@@ -461,6 +463,7 @@ func (e *entry) spread(s Sample, now time.Time) {
 // the caller. The zero value is not ready: use New. It is safe for concurrent
 // use.
 type Hub struct {
+	live    liveState
 	mu      sync.Mutex
 	now     func() time.Time
 	entries map[string]*entry
@@ -472,7 +475,9 @@ func New() *Hub { return NewWithClock(time.Now) }
 // NewWithClock returns an empty hub that reads the time from now. Tests use
 // it.
 func NewWithClock(now func() time.Time) *Hub {
-	return &Hub{now: now, entries: make(map[string]*entry)}
+	h := &Hub{now: now, entries: make(map[string]*entry)}
+	h.live.init(now())
+	return h
 }
 
 func (h *Hub) entry(id string) *entry {

@@ -2054,11 +2054,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			response["disk"] = diskInfo
 		}
 
-		// The live throughput, latency, power and GPU reading of this machine.
-		// Left out when no field has a value: a dash on the page, not a zero.
-		if t := hosttelemetry.Local().Telemetry(hosttelemetry.LocalID); t != nil {
-			response["telemetry"] = t
-		}
+		response["telemetry"] = hosttelemetry.Local().LiveTelemetry(hosttelemetry.LocalID)
 
 		// An additional field, never a rewrite of the local aggregate above:
 		// the resource monitor reports this controller's genuine own usage, and

@@ -55,12 +55,18 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 				remoteRate[nm.ModelName] += *nm.TokensPerSecond
 			}
 		}
+		// Replicas of a model on one worker share the same live counters.
+		remoteLive := map[string]map[string]*hosttelemetry.LivePoint{}
 		remoteFit := map[string][]byte{}
 		remoteDefaults := map[string][]byte{}
 		for _, nm := range remote {
 			if nm.State != "loaded" {
 				continue
 			}
+			if remoteLive[nm.ModelName] == nil {
+				remoteLive[nm.ModelName] = map[string]*hosttelemetry.LivePoint{}
+			}
+			remoteLive[nm.ModelName][nm.NodeID] = nm.Live
 			if _, ok := remoteFit[nm.ModelName]; !ok && len(nm.MemoryFit) > 0 {
 				remoteFit[nm.ModelName] = nm.MemoryFit
 			}
@@ -73,6 +79,10 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		live := map[int32]struct{}{}
 		for _, m := range loadedModels {
 			entry := schema.SysInfoModel{ID: m.ID}
+			entry.Live = hosttelemetry.Local().Live(hosttelemetry.LocalID, m.ID)
+			if workers := hosttelemetry.SumLive(remoteLive[m.ID]); workers != nil {
+				entry.Live = workers
+			}
 			entry.TokensPerSecond = hosttelemetry.Local().ModelTokensPerSecond(hosttelemetry.LocalID, m.ID)
 			entry.TTFTP50Ms = hosttelemetry.Local().ModelTTFTP50Ms(hosttelemetry.LocalID, m.ID)
 			if raw := m.MemoryFit(); len(raw) > 0 {
@@ -120,7 +130,7 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 					continue
 				}
 				seen[nm.ModelName] = struct{}{}
-				entry := schema.SysInfoModel{ID: nm.ModelName}
+				entry := schema.SysInfoModel{ID: nm.ModelName, Live: hosttelemetry.SumLive(remoteLive[nm.ModelName])}
 				if rate, ok := remoteRate[nm.ModelName]; ok {
 					entry.TokensPerSecond = &rate
 				}

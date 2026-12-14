@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	gopsutil "github.com/shirou/gopsutil/v3/process"
 )
 
@@ -208,7 +209,8 @@ type SysInfoModel struct {
 	// EngineDefaults says which devices the backend loaded the model on and
 	// what each switch of LocalAI's llama.cpp patches does there (llama.cpp
 	// only). Absent when the backend sent none.
-	EngineDefaults *EngineDefaults `json:"engine_defaults,omitempty"`
+	EngineDefaults *EngineDefaults          `json:"engine_defaults,omitempty"`
+	Live           *hosttelemetry.LivePoint `json:"live,omitempty"`
 	// TokensPerSecond is the generation rate of the model on this machine
 	// over the last 10 s. Absent when the model did not generate.
 	TokensPerSecond *float64 `json:"tokens_per_second,omitempty"`

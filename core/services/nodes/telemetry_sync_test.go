@@ -10,6 +10,7 @@ import (
 	. "github.com/onsi/gomega"
 	"gorm.io/gorm"
 
+	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/testutil"
@@ -35,6 +36,15 @@ type stuckBus struct {
 }
 
 func (b *stuckBus) Publish(string, any) error { <-b.release; return nil }
+
+type liveMembers []cluster.LiveInstance
+
+func (m liveMembers) ListLive(context.Context, time.Duration) ([]cluster.LiveInstance, error) {
+	if m == nil {
+		return nil, context.DeadlineExceeded
+	}
+	return m, nil
+}
 
 var _ = Describe("Node telemetry across frontends", func() {
 	var (
@@ -74,6 +84,33 @@ var _ = Describe("Node telemetry across frontends", func() {
 		Expect(a.Register(ctx, node, true)).To(Succeed())
 	})
 
+	It("merges live output from cluster members and treats a missing peer as unknown", func() {
+		members := liveMembers{{Instance: cluster.Instance{ID: "a"}}, {Instance: cluster.Instance{ID: "b"}}}
+		Expect(a.StartLiveSync(ctx, bus, "a", members)).To(Succeed())
+		Expect(b.StartLiveSync(ctx, bus, "b", members)).To(Succeed())
+		for _, r := range []*NodeRegistry{a, b} {
+			for range 2 {
+				r.Telemetry().StartLive(node.ID, "m").Observe(200, false)
+			}
+		}
+		for range 10 {
+			clock.add(time.Second)
+			for _, batch := range []hosttelemetry.LiveBatch{a.Telemetry().LiveBatch("a"), b.Telemetry().LiveBatch("b")} {
+				Expect(bus.Publish(messaging.SubjectNodeLive, batch)).To(Succeed())
+			}
+		}
+		for _, r := range []*NodeRegistry{a, b} {
+			Expect(r.Telemetry().Live(node.ID, "").OutputTPS).To(HaveValue(Equal(80.0)))
+		}
+		clock.add(3 * time.Second)
+		Expect(a.Telemetry().Live(node.ID, "").OutputTPS).To(BeNil())
+	})
+	It("publishes an idle heartbeat and fails closed if membership is unavailable", func() {
+		Expect(a.StartLiveSync(ctx, bus, "a", liveMembers(nil))).To(Succeed())
+		clock.add(11 * time.Second)
+		Eventually(func() int { return bus.PublishCount(messaging.SubjectNodeLive) }, 3*time.Second).Should(BeNumerically(">=", 1))
+		Expect(a.Telemetry().Live(node.ID, "").Coverage).To(Equal("partial"))
+	})
 	It("shows a heartbeat of one frontend on the other", func() {
 		total, free := uint64(1000), uint64(250)
 		Expect(a.Heartbeat(ctx, node.ID, &HeartbeatUpdate{
