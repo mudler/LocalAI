@@ -2223,7 +2223,12 @@
       "with a newer data format",
       "never moves past a file that was allowed once with an unverified publisher",
       "names the relay credential operation for an add-on that holds only that one",
-      "holds a release of an add-on that holds only the relay list operation, and names it"
+      "holds a release of an add-on that holds only the relay list operation, and names it",
+      "refuses a plain upgrade after a standalone backup has captured its generation",
+      "during verified backup and candidate startup",
+      "on startup failure and rollback",
+      "on failed backup",
+      "during startup without recovery"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -5747,7 +5752,12 @@
           "with a newer data format",
           "never moves past a file that was allowed once with an unverified publisher",
           "names the relay credential operation for an add-on that holds only that one",
-          "holds a release of an add-on that holds only the relay list operation, and names it"
+          "holds a release of an add-on that holds only the relay list operation, and names it",
+          "refuses a plain upgrade after a standalone backup has captured its generation",
+          "during verified backup and candidate startup",
+          "on startup failure and rollback",
+          "on failed backup",
+          "during startup without recovery"
         ]
       },
       {
@@ -8919,7 +8929,13 @@
       "a trailing dot",
       "dnsaddr",
       "no host at all",
-      "not an address"
+      "not an address",
+      "selects just the second connection and keeps its ID across reordering",
+      "checks the target again after a queue delay",
+      "refuses a deleted agent instead of treating it as unrestricted",
+      "rejects a selector from a revoked delegation even when the person chooses the same binding",
+      "never redirects a missing, invalid, stale or unauthorized target to another connection or the inbox",
+      "checks the selected agent's resource limit and refuses a failed lookup"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
