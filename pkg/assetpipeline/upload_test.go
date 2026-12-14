@@ -4,10 +4,12 @@ package assetpipeline_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/binary"
 	"image"
 	"image/png"
 	"io"
+	"path/filepath"
 	"time"
 
 	"github.com/google/uuid"
@@ -90,9 +92,41 @@ var _ = Describe("Durable image uploads", func() {
 		a, err := s.Upload(ctx, "resource", id, "asset.png", "image/png", split, data[split:], true)
 		Expect(err).NotTo(HaveOccurred())
 
+		db, err := sql.Open("sqlite3", filepath.Join(dir, "pipelines.sqlite"))
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(db.Close)
+
+		var staged int
+		Expect(db.QueryRow("SELECT length(body) FROM uploads WHERE id=?", id).Scan(&staged)).To(Succeed())
+		Expect(staged).To(BeZero())
+
+		_, err = s.Upload(ctx, "resource", id, "asset.png", MIMEPNG, split, []byte("different"), true)
+		Expect(err).To(MatchError(ErrConflict))
+		_, err = s.Upload(ctx, "resource", id, "asset.png", MIMEPNG, len(data), []byte("extra"), true)
+		Expect(err).To(MatchError(ErrConflict))
+
+		// Simulate a receipt written before completed bodies were compacted.
+		_, err = db.Exec("UPDATE uploads SET body=? WHERE id=?", data, id)
+		Expect(err).NotTo(HaveOccurred())
+		reopened, err := Open(dir)
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(reopened.Close)
+		Expect(db.QueryRow("SELECT length(body) FROM uploads WHERE id=?", id).Scan(&staged)).To(Succeed())
+		Expect(staged).To(BeZero())
+
+		early, err := reopened.Upload(ctx, "resource", id, "asset.png", MIMEPNG, 0, data[:split], false)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(early).To(Equal(a))
+
 		again, err := s.Upload(ctx, "resource", id, "asset.png", "image/png", split, data[split:], true)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(again).To(Equal(a))
+
+		bad := uuid.NewString()
+		_, err = s.Upload(ctx, "resource", bad, "invalid.png", MIMEPNG, 0, []byte("invalid"), true)
+		Expect(err).To(HaveOccurred())
+		Expect(db.QueryRow("SELECT count(*) FROM uploads WHERE id=?", bad).Scan(&staged)).To(Succeed())
+		Expect(staged).To(BeZero())
 
 		_, err = s.Artifact(ctx, "another-resource", a.ID)
 		Expect(err).To(MatchError(ErrNotFound))

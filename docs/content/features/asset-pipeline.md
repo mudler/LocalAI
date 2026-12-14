@@ -316,7 +316,9 @@ The user needs the 3D feature plus the stage's chat, image or detection permissi
 Uploads use resumable chunks, accept PNG/JPEG up to 20 MiB and 16 megapixels, and
 self-contained GLB 2.0 files up to 128 MiB. GLBs with external buffer or image
 references are rejected; backend-specific geometry validation happens when the
-stage runs. Upload storage has a 256 MiB quota per pipeline. Saved assets have a 512 MiB
+stage runs. In-progress uploads share a 256 MiB quota per pipeline. A successful
+upload or a file rejected during final validation releases its staging space.
+Retries of completed chunks are checked against the saved asset. Saved assets have a 512 MiB
 per-file bound and a 4 GiB per-pipeline quota. History is bounded at 64 MiB;
 create another pipeline before reaching this limit. The initial version does not
 automatically garbage-collect historical assets or abandoned uploads.
