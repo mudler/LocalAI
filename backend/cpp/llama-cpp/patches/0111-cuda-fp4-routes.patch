@@ -1,0 +1,196 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: reuse FP4 expert routes within one graph evaluation.
+
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -36,4 +36,5 @@
+ #include "ggml-cuda/mmf.cuh"
+ #include "ggml-cuda/mmq.cuh"
++#include "ggml-cuda/localai-fp4-routes.cuh" // LocalAI: 0111
+ #include "ggml-cuda/localai-hc-norm.cuh"
+ #include "ggml-cuda/mmq-few.cuh"
+@@ -3416,6 +3417,15 @@
+             }
+ 
++            // LocalAI: inspect fused outputs too before reusing a route (0111).
++            localai_fp4_routes routes(*cuda_ctx, should_launch_concurrent_events);
++            int checked = 0;
+             for (int i = 0; i < cgraph->n_nodes; i++) {
+                 ggml_tensor * node = cgraph->nodes[i];
++                if (routes.owner) {
++                    for (; checked < i; ++checked) {
++                        routes.check_write(cgraph->nodes[checked]);
++                    }
++                    routes.prepare(node);
++                }
+ #ifdef USE_CUDA_GRAPH
+                 // fused nodes are skipped together, so a cut never splits a fusion
+diff --git a/ggml/src/ggml-cuda/localai-fp4-routes.cuh b/ggml/src/ggml-cuda/localai-fp4-routes.cuh
+new file mode 100644
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-fp4-routes.cuh
+@@ -0,0 +1,93 @@
++#pragma once
++
++#include "common.cuh"
++#include "mmid.cuh"
++
++#include <cstdlib>
++#include <cstring>
++
++// LocalAI: one scratch slot for one graph evaluation. Allocate before node
++// dispatch so that per-op pool allocations still unwind in LIFO order.
++struct localai_fp4_routes {
++    ggml_cuda_pool_alloc<int32_t> rows;
++    ggml_cuda_pool_alloc<ggml_cuda_mm_id_tile_spec> tiles;
++    size_t row_capacity = 0;
++    size_t tile_capacity = 0;
++
++    ggml_backend_cuda_context * owner = nullptr;
++    cudaStream_t stream = nullptr;
++    const ggml_tensor * ids = nullptr;
++    const void * data = nullptr;
++    int64_t experts = 0, tokens = 0, used = 0;
++    size_t stride = 0;
++    int width = 0;
++
++    static localai_fp4_routes *& current() {
++        static thread_local localai_fp4_routes * active = nullptr;
++        return active;
++    }
++
++    localai_fp4_routes * previous = current();
++
++    localai_fp4_routes(ggml_backend_cuda_context & ctx, bool concurrent) {
++        static const bool enabled = [] {
++            const char * s = std::getenv("LLAMA_LOCALAI_FP4_ROUTES");
++            return s && !std::strcmp(s, "1");
++        }();
++        current() = nullptr;
++        if (enabled && !concurrent && ctx.curr_stream_no == 0) {
++            owner = &ctx;
++            stream = ctx.stream();
++        }
++    }
++
++    ~localai_fp4_routes() {
++        current() = previous;
++    }
++
++    void prepare(const ggml_tensor * node) {
++        if (!owner || rows.get() || node->op != GGML_OP_MUL_MAT_ID) {
++            return;
++        }
++        const ggml_tensor * w = node->src[0];
++        const ggml_tensor * x = node->src[1];
++        const ggml_tensor * routes = node->src[2];
++        if ((w->type != GGML_TYPE_MXFP4 && w->type != GGML_TYPE_NVFP4) ||
++                x->ne[1] != 1 || x->ne[2] < 32 || routes->ne[0] <= 1) {
++            return;
++        }
++        const size_t count = x->ne[2] * routes->ne[0];
++        row_capacity = count + 256;
++        tile_capacity = count + w->ne[2];
++        rows.alloc(owner->pool(), row_capacity);
++        tiles.alloc(owner->pool(), tile_capacity);
++        current() = this;
++    }
++
++    // Reject writes through aliases, including in-place ops between projections.
++    void check_write(const ggml_tensor * node) {
++        if (!ids || !node->data) {
++            return;
++        }
++        const uintptr_t a = reinterpret_cast<uintptr_t>(data);
++        const uintptr_t b = reinterpret_cast<uintptr_t>(node->data);
++        if (a < b + ggml_nbytes(node) && b < a + ggml_nbytes(ids)) {
++            ids = nullptr;
++        }
++    }
++
++    bool match(const ggml_tensor * route, int64_t n, int64_t t, int64_t k, int j) const {
++        return ids == route && data == route->data && stride == route->nb[1] &&
++               experts == n && tokens == t && used == k && width == j;
++    }
++
++    void remember(const ggml_tensor * route, int64_t n, int64_t t, int64_t k, int j) {
++        ids = route;
++        data = route->data;
++        stride = route->nb[1];
++        experts = n;
++        tokens = t;
++        used = k;
++        width = j;
++    }
++};
+diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
+--- a/ggml/src/ggml-cuda/mmq.cu
++++ b/ggml/src/ggml-cuda/mmq.cu
+@@ -5,4 +5,18 @@
+ #include "quantize.cuh"
+ #include "mmid.cuh"
++#include "localai-fp4-routes.cuh" // LocalAI: 0111
++
++// LocalAI: grouping normally also clears skipped slots. Preserve that side effect on hits.
++static __global__ void localai_fp4_zero_skipped(const int32_t * ids, int used, int stride, float * dst,
++                                              int64_t rows, int64_t s1, int64_t s2) {
++    const int token = blockIdx.x;
++    for (int k = 0; k < used; ++k) {
++        if (ids[token*stride + k] < 0) {
++            for (int64_t r = threadIdx.x; r < rows; r += blockDim.x) {
++                dst[token*s2 + k*s1 + r] = 0.0f;
++            }
++        }
++    }
++}
+ 
+ #include <cstdint>
+@@ -336,15 +350,38 @@
+     GGML_ASSERT(ne1 == n_expert_used);
+ 
+-    ggml_cuda_pool_alloc<int32_t> ids_src1(ctx.pool(), ne_get_rows);
+-    ggml_cuda_pool_alloc<int32_t> ids_dst(ctx.pool(), ne_get_rows + J_best-1); // Needs to be padded for unconditional memory access.
+-
+     const int ntj = (ne_get_rows + J_best - 1) / J_best + ne02;
+-    ggml_cuda_pool_alloc<ggml_cuda_mm_id_tile_spec> tile_spec(ctx.pool(), ntj);
+-
+-    // gate/up activations are broadcast across experts (ne11 == 1): quantize each token once and
+-    // scatter to its slots. ids_src1 then holds the inverse map (token slot -> compact row).
+     const bool dedup_bcast = ne11 == 1 && n_expert_used > 1;
+ 
+-    {
++    // LocalAI: ids_dst maps compact rows to token*used + slot. For a packed
++    // down input this is precisely the forward ids_src1 map (mmid.cu).
++    auto * routes = localai_fp4_routes::current();
++    const bool eligible = routes && routes->owner == &ctx && routes->stream == stream && use_native_fp4 &&
++            size_t(ne_get_rows + J_best - 1) <= routes->row_capacity && size_t(ntj) <= routes->tile_capacity;
++    const bool save = eligible && dedup_bcast;
++    const bool hit = eligible && ne11 == n_expert_used && nb12 / nb11 == size_t(n_expert_used) &&
++            routes->match(ids, ne02, ne12, n_expert_used, J_best);
++
++    ggml_cuda_pool_alloc<int32_t> src_tmp(ctx.pool()), dst_tmp(ctx.pool());
++    ggml_cuda_pool_alloc<ggml_cuda_mm_id_tile_spec> tile_tmp(ctx.pool());
++    auto & ids_src1 = hit ? routes->rows : src_tmp;
++    auto & ids_dst = save || hit ? routes->rows : dst_tmp;
++    auto & tile_spec = save || hit ? routes->tiles : tile_tmp;
++    if (hit) {
++        routes->ids = nullptr;
++        localai_fp4_zero_skipped<<<ne12, 32, 0, stream>>>((const int32_t *) ids->data, n_expert_used,
++                ids->nb[1] / sizeof(int32_t), dst_d, ne0, s1, s2);
++        CUDA_CHECK(cudaGetLastError());
++        static const bool trace = std::getenv("LLAMA_LOCALAI_FP4_ROUTES_TRACE") != nullptr;
++        if (trace) {
++            GGML_LOG_INFO("LocalAI FP4 routes: hit, tokens=%d, used=%d, J=%d\n", int(ne12), int(n_expert_used), J_best);
++        }
++    } else {
++        src_tmp.alloc(ne_get_rows);
++        if (save) {
++            routes->remember(ids, ne02, ne12, n_expert_used, J_best);
++        } else {
++            dst_tmp.alloc(ne_get_rows + J_best - 1);
++            tile_tmp.alloc(ntj);
++        }
+         GGML_ASSERT(ids->nb[0] == ggml_element_size(ids));
+         const int si1  = ids->nb[1] / ggml_element_size(ids);

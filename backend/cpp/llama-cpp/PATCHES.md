@@ -3871,6 +3871,37 @@ layers of experts in host memory and a 512 MiB GPU expert cache, the
 changes over three pairs were −0.47%, −1.33% and −0.58% respectively.
 All generated IDs and top-three log probabilities matched between modes.
 
+### Experimental FP4 route reuse (0111)
+
+`0111-cuda-fp4-routes.patch` is off by default. Set
+`LLAMA_LOCALAI_FP4_ROUTES=1` for a backend comparison. The first broadcast
+FP4 expert operation with at least 32 tokens reserves pool space for
+the destination map and tile list. Their lifetime ends with graph dispatch.
+A CUDA graph replay runs the recorded grouping kernel again with fresh IDs.
+
+For packed down inputs, the forward source index equals the destination
+index from the broadcast projection. Both are `token * used + slot`.
+Reuse requires the same ID tensor, storage, stride, expert count, token
+count, slot count, tile width and stream. A write that overlaps the IDs
+invalidates the entry. Concurrent graphs and other layouts use normal
+grouping. A separate kernel clears skipped rows on a hit.
+
+After a pin change, check the map equations in `mmid.cu`. Apply
+`patches/tests/0111-fp4-routes-tests.diff` to the patched llama.cpp tree.
+Build `test-fp4-routes` with CUDA and tests enabled. Run these commands
+from the directory that contains the binary on Blackwell.
+
+```sh
+LLAMA_LOCALAI_FP4_ROUTES=0 ./test-fp4-routes > off.bin
+LLAMA_LOCALAI_FP4_ROUTES=1 LLAMA_LOCALAI_FP4_ROUTES_TRACE=1 ./test-fp4-routes > on.bin 2> trace.log
+grep 'LocalAI FP4 routes: hit' trace.log
+cmp off.bin on.bin
+```
+
+Check for at least one hit and identical output. The test changes IDs
+on every evaluation, poisons skipped rows and includes a second ID tensor
+to exercise the fallback.
+
 ## Rules for 0107 (CUDA GDN prompt processing)
 
 Upstream limits the chunked tensor core kernel to architectures on which

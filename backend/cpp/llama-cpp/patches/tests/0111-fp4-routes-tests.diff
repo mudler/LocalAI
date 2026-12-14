@@ -1,0 +1,89 @@
+--- /dev/null
++++ b/tests/test-fp4-routes.cpp
+@@ -0,0 +1,77 @@
++// LocalAI 0111: compare raw down outputs from two processes, with and without route reuse.
++#include "ggml-alloc.h"
++#include "ggml-backend.h"
++
++#include <cmath>
++#include <cstdio>
++#include <random>
++#include <vector>
++
++static void check_routes(ggml_backend_t backend, bool shared) {
++    constexpr int experts = 64, used = 8, tokens = 513, width = 512;
++    auto ctx = ggml_init({ 4*1024*1024, nullptr, true });
++    GGML_ASSERT(ctx);
++    auto w = ggml_new_tensor_3d(ctx, GGML_TYPE_NVFP4, width, width, experts);
++    auto scale = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, experts);
++    auto x = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, width, 1, tokens);
++    auto ids = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, used, tokens);
++    auto other = shared ? ids : ggml_dup_tensor(ctx, ids);
++    auto up = ggml_mul_mat_id_ext(ctx, w, x, ids, scale, nullptr);
++    auto down = ggml_mul_mat_id_ext(ctx, w, up, other, scale, nullptr);
++    auto graph = ggml_new_graph(ctx);
++    ggml_build_forward_expand(graph, down);
++    auto buffer = ggml_backend_alloc_ctx_tensors(ctx, backend);
++    GGML_ASSERT(buffer);
++
++    std::mt19937 rng(111);
++    std::vector<uint8_t> weights(ggml_nbytes(w));
++    for (auto & b : weights) {
++        b = 0x28 + rng() % 24; // finite E4M3 block scales
++    }
++    ggml_backend_tensor_set(w, weights.data(), 0, ggml_nbytes(w));
++    std::vector<float> scales(experts, 0.125f);
++    ggml_backend_tensor_set(scale, scales.data(), 0, ggml_nbytes(scale));
++    std::vector<float> input(ggml_nelements(x));
++    for (auto & v : input) {
++        v = (int(rng() % 1024) - 512) / 512.0f;
++    }
++    ggml_backend_tensor_set(x, input.data(), 0, ggml_nbytes(x));
++    std::vector<int32_t> routes(ggml_nelements(ids));
++    std::vector<float> result(ggml_nelements(down));
++    for (int pass = 0; pass < 4; ++pass) {
++        for (int i = 0; i < tokens*used; ++i) {
++            routes[i] = (i + pass) % 29 == 0 ? -1 : (i + pass*13) % experts;
++        }
++        ggml_backend_tensor_set(ids, routes.data(), 0, ggml_nbytes(ids));
++        if (!shared) {
++            for (auto & r : routes) {
++                if (r >= 0) {
++                    r = (r + 5) % experts;
++                }
++            }
++            ggml_backend_tensor_set(other, routes.data(), 0, ggml_nbytes(other));
++        }
++        ggml_backend_tensor_memset(down, 0xff, 0, ggml_nbytes(down));
++        GGML_ASSERT(ggml_backend_graph_compute(backend, graph) == GGML_STATUS_SUCCESS);
++        ggml_backend_tensor_get(down, result.data(), 0, ggml_nbytes(down));
++        bool nonzero = false;
++        for (size_t i = 0; i < result.size(); ++i) {
++            GGML_ASSERT(std::isfinite(result[i]));
++            GGML_ASSERT(routes[i / width] >= 0 || result[i] == 0.0f);
++            nonzero |= result[i] != 0;
++        }
++        GGML_ASSERT(nonzero);
++        GGML_ASSERT(std::fwrite(result.data(), sizeof(float), result.size(), stdout) == result.size());
++    }
++    ggml_backend_buffer_free(buffer);
++    ggml_free(ctx);
++}
++
++int main() {
++    ggml_backend_load_all();
++    auto backend = ggml_backend_init_by_name("CUDA0", nullptr);
++    GGML_ASSERT(backend);
++    check_routes(backend, true);
++    check_routes(backend, false);
++    ggml_backend_free(backend);
++}
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1,3 +1,6 @@
++add_executable(test-fp4-routes EXCLUDE_FROM_ALL test-fp4-routes.cpp)
++target_link_libraries(test-fp4-routes PRIVATE ggml)
++
+ find_package(Threads REQUIRED)
+
+ llama_add_compile_flags()

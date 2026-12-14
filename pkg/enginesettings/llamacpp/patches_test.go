@@ -27,6 +27,8 @@ func readBackendFile(name string) string {
 // editor control. Each entry explains why the variable is omitted.
 var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_CKPT_FORK":                "backend-only A/B switch for checkpoint forks in the RAM prompt cache (0101 has no model option)",
+	"LLAMA_LOCALAI_FP4_ROUTES":               "backend-only A/B switch for CUDA FP4 route reuse (0111)",
+	"LLAMA_LOCALAI_FP4_ROUTES_TRACE":         "trace route hits during CUDA graph dispatch (0111)",
 	"LLAMA_LOCALAI_FIT_STREAM":               "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
 	"LLAMA_LOCALAI_DFLASH_TAP":               "which tensor of a Qwen4 layer a DFlash2 drafter reads (mix: the attention pre-mix, the default; mean: the stream mean as upstream), for A/B tests and to go back",
 	"LLAMA_LOCALAI_RAM_MIB":                  "overrides the RAM budget of disk streaming, to test a model that does not fit",

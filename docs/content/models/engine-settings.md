@@ -658,6 +658,17 @@ patterns contain no comma, because `llama-server` splits the value on commas.
 When you open a model, the editor shows the picker for a pattern that LocalAI
 generated. Any other pattern is shown as raw text.
 
+### Experimental CUDA FP4 route reuse
+
+Set `LLAMA_LOCALAI_FP4_ROUTES=1` before starting the llama.cpp backend to
+test route reuse during prompt processing. This experiment is off by default.
+It applies to native FP4 expert layers on Blackwell GPUs. If the down
+projection uses the same expert assignments and a compatible layout, it
+can reuse the row order and tiles from the gate or up projection.
+
+Set `LLAMA_LOCALAI_FP4_ROUTES_TRACE=1` to log each reuse during graph
+construction or direct execution. Unset the trace variable before timing.
+
 ## API
 
 These routes need an administrator. The LocalAI Assistant has the same
