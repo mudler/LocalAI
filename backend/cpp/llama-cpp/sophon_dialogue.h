@@ -54,6 +54,8 @@ class Dialogue {
         std::string exchanges;
         std::string answer;
         int calls = 0;
+        size_t samples = 0;
+        bool started = false;
     };
 
     std::deque<Turn> history;
@@ -226,34 +228,59 @@ value_1
         }
     }
 
+    // Realtime can queue several messages before response.create. Keep
+    // their boundaries, including adjacent recordings, in the same turn.
+    void append_user(const std::string & text, size_t samples = 0) {
+        if (current.started) {
+            discard_pending();
+        }
+        const std::string separator = current.user.text.empty() ? "" : "<|im_end|>\n<|im_start|>user\n";
+        if (current.user.text.size() + separator.size() + text.size() > 128 * 1024 ||
+            current.samples + samples > 120 * 16000) {
+            throw std::invalid_argument("Sophon pending input exceeds 128 KiB of text or 120 seconds of audio");
+        }
+        current.user.text += separator + text;
+        current.samples += samples;
+    }
+
 public:
     std::string instructions, tools;
     int max_tokens = 1024;
 
-    void reset() {
-        history.clear();
+    void discard_pending() {
         current = {};
         pending_id.clear();
     }
 
+    void reset() {
+        history.clear();
+        discard_pending();
+    }
+
     void hear(std::vector<float> audio) {
-        current = {};
-        pending_id.clear();
+        if (audio.empty()) {
+            return;
+        }
         // The audio projector encodes independent eight-second windows.
         // Align each window to a whole number of 160 ms encoder steps.
         constexpr size_t window = 8 * 16000, step = 2560;
+        std::string markers;
+        for (size_t i = 0; i < audio.size(); i += window) {
+            markers += "<|audio|>";
+        }
+        append_user(markers, (audio.size() + step - 1) / step * step);
         for (size_t i = 0; i < audio.size(); i += window) {
             auto n = std::min(window, audio.size() - i);
             current.user.audio.emplace_back(audio.begin() + i, audio.begin() + i + n);
             current.user.audio.back().resize((n + step - 1) / step * step);
-            current.user.text += "<|audio|>";
         }
     }
 
     void type(std::string text) {
-        current = {};
-        pending_id.clear();
-        current.user.text = literal(std::move(text));
+        text = literal(std::move(text));
+        if (!text.empty()) {
+            append_user(text);
+        }
     }
 
     bool tool_result(const std::string & id, const std::string & output) {
@@ -266,10 +293,12 @@ public:
         return true;
     }
 
-    bool reply(const Generate & generate, const Speak & speak, const EmitTool & tool, const Cancelled & cancelled) {
+    bool reply(const Generate & generate, const Speak & speak, const EmitTool & tool, const Cancelled & cancelled,
+               const std::function<bool()> & drain = {}) {
         if (cancelled() || !pending_id.empty() || current.user.text.empty()) {
             return false;
         }
+        current.started = true;
         auto funcs = functions(tools);
         std::string system = instructions.empty()
             ? "You are Sophon, a voice assistant. Answer naturally in the user's language. "
@@ -396,6 +425,9 @@ public:
         stop = true;
         if (worker.valid()) {
             worker.get();
+        }
+        if (drain && (cancelled() || !drain())) {
+            return false;
         }
         if (cancelled()) {
             return false;

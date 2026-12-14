@@ -120,5 +120,41 @@ int main() {
     };
     check(!d.reply(interrupted, speak, no_tool, [&] { return cancel.load(); }), "interrupted");
     check(spoken == "Hello, world!Sunny.", "cancelled speech");
+    d.reset();
+    d.type("one");
+    d.type("two");
+    d.hear({0.25f});
+    d.hear({0.75f});
+    auto batch = [](const Request & r, auto) -> Completion {
+        auto & p = r.prompt;
+        check(p.text.find("<|im_start|>user\none<|im_end|>\n<|im_start|>user\ntwo<|im_end|>\n"
+                          "<|im_start|>user\n<|audio|><|im_end|>\n<|im_start|>user\n<|audio|>") != p.text.npos,
+              "consecutive inputs retain order");
+        check(p.audio.size() == 2 && p.audio[0][0] == 0.25f && p.audio[1][0] == 0.75f, "ordered inputs");
+        return {r.slot ? "thought</think>" : "batch", true};
+    };
+    check(!d.reply(batch, speak, no_tool, active, [] { return false; }), "voice delivery failed");
+    d.type("after");
+    check(d.reply([](const Request & r, auto) -> Completion {
+        check(r.prompt.audio.empty() && r.prompt.text.find("batch") == std::string::npos, "failed delivery omitted");
+        return {r.slot ? "thought</think>" : "ok", true};
+    }, speak, no_tool, active), "subsequent response");
+    bool bounded = false;
+    try {
+        for (int i = 0; i < 256; ++i) {
+            d.type(std::string(4096, 'z'));
+        }
+    } catch (const std::invalid_argument &) {
+        bounded = true;
+    }
+    check(bounded, "pending input bound");
+    d.discard_pending();
+    check(!d.reply(batch, speak, no_tool, active), "discard pending input");
+    d.type("new");
+    check(d.reply([](const Request & r, auto) -> Completion {
+        check(r.prompt.text.find("after") != std::string::npos && r.prompt.text.find("zzzz") == std::string::npos,
+              "discard preserves completed turns");
+        return {r.slot ? "thought</think>" : "ok", true};
+    }, speak, no_tool, active), "recovery after rejected batch");
     std::cout << "Sophon dialogue tests passed\n";
 }
