@@ -167,7 +167,10 @@ type s2sSession struct {
 
 	mu        sync.Mutex
 	sentItems map[string]struct{}
-	last      s2sSentConfig
+	// Only backends requesting return_call_id need the original ID. Keep
+	// backend IDs private, even for calls handled by the server.
+	callIDs map[string]string
+	last    s2sSentConfig
 
 	onError func(errType, message string)
 	// onDead is called when the stream ends outside a response and the
@@ -562,6 +565,12 @@ func (s *s2sSession) claim(id string) bool {
 	return true
 }
 
+func (s *s2sSession) rememberCallID(public, backend string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.callIDs[public] = backend
+}
+
 // forwardToolResult queues one tool result unless a user turn is open or the
 // result was already sent. It reports whether the result was queued.
 func (s *s2sSession) forwardToolResult(out *types.MessageItemFunctionCallOutput, id string, audioLock sync.Locker) bool {
@@ -573,9 +582,22 @@ func (s *s2sSession) forwardToolResult(out *types.MessageItemFunctionCallOutput,
 	if !s.claim(id) {
 		return false
 	}
+	callID := out.CallID
+	s.mu.Lock()
+	if s.callIDs != nil {
+		// Once the backend opts in, only an outstanding public call ID
+		// can supply a result. A new item ID cannot replay a result.
+		callID = s.callIDs[out.CallID]
+		delete(s.callIDs, out.CallID)
+		if callID == "" {
+			s.mu.Unlock()
+			return false
+		}
+	}
+	s.mu.Unlock()
 	payload, err := json.Marshal(map[string]any{
 		"type":    "function_call_output",
-		"call_id": out.CallID,
+		"call_id": callID,
 		"output":  out.Output,
 	})
 	if err != nil {
@@ -1153,10 +1175,12 @@ type s2sTurn struct {
 	hasTools bool
 	funcCfg  functions.FunctionsConfig
 
-	item      *types.MessageItemUnion
-	text      strings.Builder
-	audio     []byte
-	toolCalls []functions.FuncCallResults
+	item       *types.MessageItemUnion
+	text       strings.Builder
+	audio      []byte
+	toolCalls  []functions.FuncCallResults
+	returnIDs  map[string]bool
+	invalidIDs bool
 	// stopped is true once the response is cancelled: nothing more reaches the
 	// client except the closing events.
 	stopped bool
@@ -1441,17 +1465,34 @@ func (tn *s2sTurn) handle(ev *proto.AudioToAudioResponse, toolTurn int) bool {
 		tn.onText(m.Delta)
 	case "response.function_call_arguments.done":
 		var m struct {
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"`
+			Name         string          `json:"name"`
+			Arguments    json.RawMessage `json:"arguments"`
+			CallID       string          `json:"call_id"`
+			ReturnCallID bool            `json:"return_call_id"`
 		}
-		_ = json.Unmarshal(ev.GetMeta(), &m)
+		err := json.Unmarshal(ev.GetMeta(), &m)
 		args := string(m.Arguments)
 		var asString string
 		if json.Unmarshal(m.Arguments, &asString) == nil {
 			args = asString
 		}
 		if m.Name != "" && !tn.stopped {
-			tn.toolCalls = append(tn.toolCalls, functions.FuncCallResults{Name: m.Name, Arguments: args})
+			call := functions.FuncCallResults{Name: m.Name, Arguments: args}
+			if m.ReturnCallID {
+				// Drain malformed responses through response.done. No call
+				// in an ambiguous or oversized batch may reach a tool.
+				if err != nil || strings.TrimSpace(m.CallID) == "" || len(m.CallID) > 256 ||
+					tn.returnIDs[m.CallID] || len(tn.returnIDs) >= 128 {
+					tn.invalidIDs = true
+					return false
+				}
+				if tn.returnIDs == nil {
+					tn.returnIDs = make(map[string]bool)
+				}
+				tn.returnIDs[m.CallID] = true
+				call.ID = m.CallID
+			}
+			tn.toolCalls = append(tn.toolCalls, call)
 		}
 	case "error":
 		typ, msg, scoped := s2sErrorMeta(ev.GetMeta())
@@ -1482,9 +1523,21 @@ func (tn *s2sTurn) handle(ev *proto.AudioToAudioResponse, toolTurn int) bool {
 		_ = json.Unmarshal(ev.GetMeta(), &m)
 		tn.r.addUsage(backend.TokenUsage{Completion: m.Usage.OutputTokens})
 		cancelled := tn.stopped || m.Status == "cancelled"
+		if !cancelled && (tn.invalidIDs || (tn.returnIDs != nil && len(tn.returnIDs) != len(tn.toolCalls))) {
+			tn.closeItem("", nil, true)
+			sendError(tn.t, "inference_failed", "Invalid backend tool call IDs", "", "")
+			tn.r.outcome = outcomeFailed
+			return true
+		}
 		var override *string
 		if !cancelled {
 			calls, content, contentKnown, fromText := s2sResponseToolCalls(tn.toolCalls, m.RawText, tn.hasTools, tn.funcCfg)
+			if fromText {
+				// Text from the model cannot opt in to ID remapping.
+				for i := range calls {
+					calls[i].ID = ""
+				}
+			}
 			tn.toolCalls = calls
 			if fromText && contentKnown {
 				override = &content
@@ -1498,6 +1551,12 @@ func (tn *s2sTurn) handle(ev *proto.AudioToAudioResponse, toolTurn int) bool {
 		if len(tn.toolCalls) > 0 {
 			hasContent := tn.item != nil
 			tn.after = func() {
+				if tn.returnIDs != nil {
+					// Only the latest batch may receive results.
+					tn.st.mu.Lock()
+					tn.st.callIDs = make(map[string]string, len(tn.returnIDs))
+					tn.st.mu.Unlock()
+				}
 				emitToolCallItems(tn.ctx, tn.session, tn.conv, tn.t, tn.r, tn.toolCalls, hasContent, toolTurn)
 			}
 		}

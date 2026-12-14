@@ -3601,6 +3601,9 @@ func emitToolCallItems(ctx context.Context, session *Session, conv *Conversation
 	for i, tc := range toolCalls {
 		toolCallID := generateItemID()
 		callID := "call_" + generateUniqueID() // OpenAI uses call_xyz
+		if session.s2s != nil && tc.ID != "" {
+			session.s2s.rememberCallID(callID, tc.ID)
+		}
 
 		// Create FunctionCall Item
 		fcItem := types.MessageItemUnion{

@@ -383,7 +383,7 @@ var _ = Describe("realtime speech-to-speech", func() {
 		Expect(tr.countEvents(types.ServerEventTypeResponseOutputAudioTranscriptDone)).To(Equal(1))
 	})
 
-	It("round-trips a tool call and its output", func() {
+	DescribeTable("round-trips a tool call and its output", func(returnID bool) {
 		stream := newFakeS2SStream()
 		creates := 0
 		stream.script = func(f *fakeS2SStream, req *proto.AudioToAudioRequest) {
@@ -392,7 +392,7 @@ var _ = Describe("realtime speech-to-speech", func() {
 			}
 			creates++
 			if creates == 1 {
-				f.push("response.function_call_arguments.done", nil, map[string]any{"call_id": "x", "name": "get_weather", "arguments": `{"city":"Paris"}`})
+				f.push("response.function_call_arguments.done", nil, map[string]any{"call_id": "x", "return_call_id": returnID, "name": "get_weather", "arguments": `{"city":"Paris"}`})
 				f.push("response.done", nil, map[string]any{"status": "completed"})
 				return
 			}
@@ -419,7 +419,12 @@ var _ = Describe("realtime speech-to-speech", func() {
 				callID = d.CallID
 			}
 		}
-		Expect(callID).ToNot(BeEmpty())
+		Expect(callID).To(HavePrefix("call_"))
+		if returnID {
+			Expect(session.s2s.forwardToolResult(&types.MessageItemFunctionCallOutput{
+				CallID: "x", Output: "spoofed",
+			}, generateItemID(), &session.AudioBufferLock)).To(BeFalse())
+		}
 
 		// What the item.create handler does for the client's tool result.
 		conv.Lock.Lock()
@@ -442,10 +447,46 @@ var _ = Describe("realtime speech-to-speech", func() {
 		var payload map[string]string
 		Expect(json.Unmarshal(outputCtl.GetPayload(), &payload)).To(Succeed())
 		Expect(payload).To(HaveKeyWithValue("type", "function_call_output"))
-		Expect(payload).To(HaveKeyWithValue("call_id", callID))
+		if returnID {
+			Expect(payload).To(HaveKeyWithValue("call_id", "x"))
+			Expect(session.s2s.forwardToolResult(&types.MessageItemFunctionCallOutput{
+				CallID: callID, Output: "duplicate",
+			}, generateItemID(), &session.AudioBufferLock)).To(BeFalse())
+		} else {
+			Expect(payload).To(HaveKeyWithValue("call_id", callID))
+		}
 		Expect(tr.countEvents(types.ServerEventTypeResponseDone)).To(Equal(2))
 		Expect(tr.countEvents(types.ServerEventTypeResponseOutputAudioDelta)).To(Equal(2))
-	})
+	},
+		Entry("using the public ID by default", false),
+		Entry("returning the backend ID only when requested", true),
+	)
+
+	DescribeTable("rejects invalid backend call IDs before executing tools", func(id string, count int) {
+		stream := newFakeS2SStream()
+		stream.script = func(f *fakeS2SStream, req *proto.AudioToAudioRequest) {
+			if isControl(req, "response.create") {
+				for range count {
+					value := id
+					if count > 1 {
+						value = generateUniqueID()
+					}
+					f.push("response.function_call_arguments.done", nil, map[string]any{
+						"name": "get_weather", "arguments": "{}", "call_id": value, "return_call_id": true,
+					})
+				}
+				f.push("response.done", nil, map[string]any{"status": "completed"})
+			}
+		}
+		session, tr, conv := newHarness(stream, baseModel())
+		session.issueClientResponse(types.ResponseCreateParams{}, conv, tr)
+		session.respSink.wait()
+		Expect(eventTypeNames(tr.events())).To(ContainElement("error"))
+		Expect(eventTypeNames(tr.events())).NotTo(ContainElement("response.function_call_arguments.done"))
+	},
+		Entry("empty ID", "", 1),
+		Entry("oversized batch", "x", 129),
+	)
 
 	It("finishes a response whose tool call runs on the server", func() {
 		stream := newFakeS2SStream()
@@ -456,7 +497,7 @@ var _ = Describe("realtime speech-to-speech", func() {
 			}
 			creates++
 			if creates == 1 {
-				f.push("response.function_call_arguments.done", nil, map[string]any{"name": "list_models", "arguments": `{}`})
+				f.push("response.function_call_arguments.done", nil, map[string]any{"name": "list_models", "arguments": `{}`, "return_call_id": true, "call_id": "backend-id"})
 				f.push("response.done", nil, map[string]any{"status": "completed"})
 				return
 			}
@@ -472,6 +513,13 @@ var _ = Describe("realtime speech-to-speech", func() {
 		session.respSink.wait()
 
 		Expect(creates).To(Equal(2))
+		var result map[string]string
+		for _, req := range stream.requests() {
+			if isControl(req, "conversation.item.create") {
+				Expect(json.Unmarshal(req.GetControl().GetPayload(), &result)).To(Succeed())
+			}
+		}
+		Expect(result).To(HaveKeyWithValue("call_id", "backend-id"))
 		Expect(tr.countEvents(types.ServerEventTypeResponseCreated)).To(Equal(1))
 		Expect(tr.countEvents(types.ServerEventTypeResponseOutputAudioTranscriptDone)).To(Equal(1))
 		names := eventTypeNames(tr.events())
