@@ -170,6 +170,7 @@ func (m *measure) abandon() {
 	if s, ok := m.obs.Abandon(time.Now()); ok {
 		m.rec.RecordInference(m.nodeID, m.modelName, s)
 	}
+	m.obs = nil
 }
 
 // done records the request. Call it only for a request that succeeded.
@@ -180,4 +181,5 @@ func (m *measure) done() {
 	if s, ok := m.obs.Finish(time.Now()); ok {
 		m.rec.RecordInference(m.nodeID, m.modelName, s)
 	}
+	m.obs = nil
 }

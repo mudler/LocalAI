@@ -131,17 +131,25 @@ func (c *InFlightTrackingClient) reconcile(err error) error {
 // --- Tracked inference methods ---
 
 // measure starts the measurement of one request for the telemetry of the node.
-func (c *InFlightTrackingClient) measure() *measure {
+func (c *InFlightTrackingClient) measure(streamed bool) *measure {
 	rec, ok := c.registry.(InferenceRecorder)
 	if !ok {
 		return &measure{}
 	}
-	return &measure{rec: rec, nodeID: c.nodeID, modelName: c.modelName, obs: hosttelemetry.NewObserver(time.Now())}
+	start := time.Now()
+	var obs *hosttelemetry.Observer
+	if provider, ok := c.registry.(interface{ Telemetry() *hosttelemetry.Hub }); ok {
+		obs = provider.Telemetry().ObserveRequest(c.nodeID, c.modelName, start, streamed)
+	} else {
+		obs = hosttelemetry.NewObserver(start)
+	}
+	return &measure{rec: rec, nodeID: c.nodeID, modelName: c.modelName, obs: obs}
 }
 
 func (c *InFlightTrackingClient) Predict(ctx context.Context, in *pb.PredictOptions, opts ...ggrpc.CallOption) (*pb.Reply, error) {
 	defer c.track(ctx)()
-	m := c.measure()
+	m := c.measure(false)
+	defer m.abandon()
 	reply, err := c.inner.Predict(ctx, in, opts...)
 	if err == nil {
 		m.reply(reply, false)
@@ -152,15 +160,16 @@ func (c *InFlightTrackingClient) Predict(ctx context.Context, in *pb.PredictOpti
 
 func (c *InFlightTrackingClient) PredictStream(ctx context.Context, in *pb.PredictOptions, f func(reply *pb.Reply), opts ...ggrpc.CallOption) error {
 	defer c.track(ctx)()
-	m := c.measure()
+	m := c.measure(true)
+	defer m.abandon()
 	err := c.inner.PredictStream(ctx, in, func(reply *pb.Reply) {
 		m.reply(reply, true)
-		f(reply)
+		if !reply.GetProgressOnly() {
+			f(reply)
+		}
 	}, opts...)
 	if err == nil {
 		m.done()
-	} else {
-		m.abandon()
 	}
 	return c.reconcile(err)
 }

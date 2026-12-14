@@ -17,35 +17,41 @@ type localMeasure struct {
 	obs   *hosttelemetry.Observer
 }
 
-func startLocalMeasure(b grpc.Backend, modelID string) *localMeasure {
+func startLocalMeasure(b grpc.Backend, modelID string, streamed bool) *localMeasure {
 	if grpc.IsRemoteNode(b) {
 		return nil
 	}
-	return &localMeasure{model: modelID, obs: hosttelemetry.NewObserver(time.Now())}
+	obs := hosttelemetry.Local().ObserveRequest(hosttelemetry.LocalID, modelID, time.Now(), streamed)
+	return &localMeasure{model: modelID, obs: obs}
 }
 
-func (m *localMeasure) reply(r *proto.Reply, streamed bool) {
-	if m != nil {
+// reply returns false for progress-only frames. Even an empty callback can
+// change client usage or flush a parser that is still buffering text.
+func (m *localMeasure) reply(r *proto.Reply, streamed bool) bool {
+	if m != nil && m.obs != nil {
 		m.obs.Reply(r, streamed, time.Now())
 	}
+	return !r.GetProgressOnly()
 }
 
 // abandon records that a request that failed had produced output.
 func (m *localMeasure) abandon() {
-	if m == nil {
+	if m == nil || m.obs == nil {
 		return
 	}
 	if s, ok := m.obs.Abandon(time.Now()); ok {
 		hosttelemetry.Local().Record(hosttelemetry.LocalID, m.model, s)
 	}
+	m.obs = nil
 }
 
 // done records the request. Call it only for a request that succeeded.
 func (m *localMeasure) done() {
-	if m == nil {
+	if m == nil || m.obs == nil {
 		return
 	}
 	if s, ok := m.obs.Finish(time.Now()); ok {
 		hosttelemetry.Local().Record(hosttelemetry.LocalID, m.model, s)
 	}
+	m.obs = nil
 }

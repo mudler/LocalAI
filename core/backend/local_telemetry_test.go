@@ -21,7 +21,7 @@ func (w wrapperStub) Unwrap() grpc.Backend { return w.Backend }
 
 func TestLocalMeasureRecordsLocalRequests(t *testing.T) {
 	const model = "local-measure-model-a"
-	m := startLocalMeasure(localBackendStub{}, model)
+	m := startLocalMeasure(localBackendStub{}, model, false)
 	if m == nil {
 		t.Fatal("a local backend must be measured")
 	}
@@ -43,7 +43,7 @@ func TestLocalMeasureSkipsRemoteNodes(t *testing.T) {
 		"direct":  remoteBackendStub{},
 		"wrapped": wrapperStub{Backend: remoteBackendStub{}},
 	} {
-		m := startLocalMeasure(b, model)
+		m := startLocalMeasure(b, model, false)
 		if m != nil {
 			t.Fatalf("%s: a worker node request must not be measured here", name)
 		}
@@ -58,7 +58,7 @@ func TestLocalMeasureSkipsRemoteNodes(t *testing.T) {
 
 func TestLocalMeasureWithoutTimingRecordsNothing(t *testing.T) {
 	const model = "local-measure-model-c"
-	m := startLocalMeasure(localBackendStub{}, model)
+	m := startLocalMeasure(localBackendStub{}, model, false)
 	m.reply(&proto.Reply{Message: []byte("x")}, false)
 	m.done()
 	if hosttelemetry.Local().ModelTokensPerSecond(hosttelemetry.LocalID, model) != nil {
