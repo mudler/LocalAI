@@ -78,7 +78,7 @@ var allowed = []entry{
 	{"core/http/routes/features.go", "quantization", "the quantization API feature"},
 	{"core/http/endpoints/localai/api_instructions.go", "quantization", "the quantization API capability area"},
 	{"core/http/endpoints/localai/api_instructions.go", "fine-tuning", "the fine-tuning API capability area"},
-	{"core/http/endpoints/localai/finetune.go", "quantization", "the quantization API feature"},
+	{"core/http/endpoints/localai/finetune.go", "fine-tuning", "the fine-tuning API feature"},
 	{"core/http/endpoints/localai/quantization.go", "quantization", "the quantization API feature"},
 	{"core/http/endpoints/localai/remote_models.go", "quantization", "the quantization API feature"},
 	{"core/services/quantization/service.go", "quantization", "the quantization service of the host"},
@@ -123,8 +123,8 @@ var allowed = []entry{
 // Each entry says what removes it. The list may only shrink: a fixed entry
 // fails until it is deleted, and maxAddonReferences falls with the list.
 var knownDebt = []debt{
-	{"core/http/endpoints/studio/triggerhook.go", "github", "the GitHub signature scheme names the sender", "the webhook start moves the sender name to the trigger"},
-	{"core/services/studio/convert/run.go", "telegram", "the import of a bot from another tool makes a binding of this connector kind", "a later step of the conversion drops the add-on specific of the connector import"},
+	{entry{"core/http/endpoints/studio/triggerhook.go", "github", "the GitHub signature scheme names the sender"}, "the webhook start moves the sender name to the trigger"},
+	{entry{"core/services/studio/convert/run.go", "telegram", "the import of a bot from another tool makes a binding of this connector kind"}, "a later step of the conversion drops the add-on specific of the connector import"},
 }
 
 // addonNames reads the IDs and the declared event types of every add-on of
@@ -273,7 +273,7 @@ func excuse(found map[string]bool) (unexcused []string, usedAllowed, usedDebt []
 			}
 		}
 		for i, d := range knownDebt {
-			if covers(d, key) {
+			if covers(d.entry, key) {
 				usedDebt[i], excused = true, true
 			}
 		}
