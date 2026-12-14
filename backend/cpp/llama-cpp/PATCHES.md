@@ -4785,6 +4785,34 @@ build `test-backend-ops` with Metal and run `-o MUL_MAT_ID` and
 the pad buffer order: a change there builds fine but gives wrong results, so
 run these tests after every bump that touches `ggml-metal-ops.cpp`.
 
+## Qwen4 FP4 expert tests on GB10 (0112)
+
+Gathering by token improved single-stream prefill on GB10. The
+[Qwen4 routed expert tests](https://github.com/mudler/qwen4-benchmarks/blob/main/reports/experts.md)
+used NVFP4 gate and up weights with the original Q5_K down weights.
+The [six paired starts](https://github.com/mudler/qwen4-benchmarks/blob/main/data/extended/experts/gb10/gather/contrasts.csv)
+compared gathering with the same binary running all three experiments
+disabled. The table shows median paired changes.
+
+| Prompt tokens | Prefill | Total throughput |
+|---:|---:|---:|
+| 512 | +2.88% | −0.09% |
+| 4,096 | +4.26% | +1.35% |
+| 16,384 | +4.45% | +3.23% |
+
+All 54 single-stream responses matched both the disabled binary and
+the public build. The results include a decode slowdown of about 24%
+in round three. It did not recur. A separate trace recorded zero FP4
+scatter launches for a one-token prompt and 78 for 4,096 tokens.
+
+With concurrent requests, each configuration ran once with 512-token
+prompts. Total throughput rose 0.26% at four slots and 1.51% at eight
+slots compared with the disabled binary. Gathering matched the disabled
+binary on 5 of 12 and 4 of 24 responses, respectively. The two controls
+matched each other on only 3 of 12 and 2 of 24 responses. These runs
+cannot establish output equivalence or a repeatable gain under load.
+Gathering remains off by default.
+
 ## Qwen4 FP4 expert tests on RTX 5090 (0111–0113)
 
 All three experiments remain off by default. The largest paired prefill
