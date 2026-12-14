@@ -77,6 +77,9 @@ description. `patch` ignores all of it.
 | `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
 | `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
 | `0108-greedy-rows.patch` | On a single SM120 CUDA GPU, copy only the winning token IDs for eligible greedy decode batches. Shares the switch for 0021. Set `LLAMA_LOCALAI_FAST_SAMPLE=0` or `localai_fast_sample:false` to disable both. |
+| `0109-cuda-ssm-conv-prefill.patch` | CUDA prompt processing for state space models. Read the input and convolution state in one kernel. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to use the upstream path. |
+| `0110-resident-experts.patch` | With automatic memory fitting, keep Qwen4 Q8_0 experts in RAM when the mapped embedding table would otherwise trigger disk streaming. See "Rules for 0110" for GPU, memory and context limits. |
+| `0111-auto-mtp-fit.patch` | When LocalAI detects an embedded MTP head at load time, prefer the placement from 0110 if it fits. Explicit drafting settings take priority. |
 
 ## Runtime switches
 
@@ -98,6 +101,7 @@ switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible integrated GPUs and prompt shapes.
 0107 automatically includes integrated SM87 and SM110 GPUs. Set
 `false` to use the autoregressive kernel on all NVIDIA GPUs.
+0109 is on for eligible shapes on SM120, SM121 and integrated SM110 GPUs.
 0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
@@ -1596,6 +1600,9 @@ result struct or out-parameter of `common_fit_params()` or
 `common_fit_apply()`), and read that instead.
 
 ## Rules for 0061 (fit_stream)
+
+See also 0110 for the host memory estimate when the loader maps the
+per-layer embedding table and caches complete expert layers on the GPU.
 
 Upstream's fit (`common/fit.cpp`) compares the model with the free memory of
 the GPUs only and treats host memory as unlimited. It never sets the MoE
@@ -3325,10 +3332,11 @@ batch of 512 tokens, T s` gives the result.
 
 - No new read: the batch reads its experts in any case (0082), so the fill
   costs the batch and the device copies.
-- The same share of slots for each layer keeps the fill from evicting the
-  experts it just put in another layer.
-- The experts of the warmup run (one or two tokens, through the slots) stay
-  unless the fill needs their slots.
+- The fill can reuse slots occupied by the initial one- or two-token
+  warmup. Each successful plan marks the host state as newer so the next
+  in-graph lookup uploads the updated slot map and LRU. Otherwise a warmup
+  expert can point to a slot that now holds a different expert. Run
+  `bash tests/moe-cache-preload.sh` after `prepare.sh` to check this on CPU.
 - Batches of 32 tokens or less go through the slots, not the copy callback,
   so a preload size of 32 or less skips the fill.
 - Skipped with an encoder, and when the model has no decoder.
@@ -4010,6 +4018,66 @@ the same pin, we turned it off in an upstream build with a switch for
 this experiment. Prompt throughput fell about 10% on the three long
 cases. The JSON and prose replies changed. Keep the kernel choice
 fixed when comparing generated text across builds.
+
+## Rules for 0109 (CUDA convolution during prefill)
+
+Qwen4 concatenates three columns of recurrent state with the transposed
+projection before each four-tap convolution. At 2,048 tokens and 8,192
+channels, each concatenation writes over 64 MiB. Patch 0109 reads the
+projection directly and applies SiLU in the same kernel. It runs on
+NVIDIA SM120 and SM121 GPUs and on integrated SM110 GPUs. The switch
+cannot enable it on other devices.
+
+- The CUDA graph must match `ggml_cuda_try_fuse_ssm_conv_state`.
+  Preserve the upstream checks for other consumers, memory overlap,
+  and the tail copy. The input state and its destination must coincide.
+  Rollback history and replay use their original paths.
+- Each sequence must contain 512 to 2,048 tokens. The kernel accepts
+  one to four sequences, 8,192 channels, and a stride of 8,192 or
+  12,288 floats per token. The four weights per channel must occupy
+  16 consecutive bytes on a 16-byte boundary. All tensors use float32.
+- One thread processes one channel for up to 16 tokens. Only the first
+  tile reads and replaces the state for that channel. Every later tile
+  reads the preceding three columns from the projection. Keep the
+  projection live through SiLU in `ggml_cuda_gather_ssm_conv_state`.
+- On a pin update, compare the tap order and bias addition with
+  `ssm_conv_long_token_f32`. Check the state layout in
+  `build_conv_state_at` and `build_conv_state_store`. The decode
+  kernel still handles batches of up to 32 tokens per sequence.
+
+After `prepare.sh`, apply the extra cases from the backend directory.
+
+```sh
+patch -d llama.cpp -p1 < patches/tests/0109-ssm-conv-prefill.diff
+```
+
+Build `test-backend-ops` with CUDA. Run `test-backend-ops test -b CUDA0
+-o SSM_CONV_STATE` with `LLAMA_LOCALAI_SSM_CONV_PREFILL` set to
+`0` and then `1`. The cases compare both the output and the updated
+state. Check the kernel trace for the 2,044-token tail and the
+four-sequence case. A second consumer of the concatenation must
+prevent the fusion. The switch report shows device eligibility only.
+
+### Prefill measurements for 0109
+
+The tests use Qwen4 APEX I-Balanced v2, one slot, 2,048-token
+microbatches, and 128 greedy output tokens. Each pair uses fresh
+processes with the same binary and the same prompts. The table shows
+the median paired change in prompt tokens per second. It excludes
+one warmup per length and process.
+
+| GPU | Server | Launch pairs × repetitions | 4,096 tokens | 16,384 tokens |
+| --- | --- | --- | ---: | ---: |
+| GB10 | Patched llama-server with dispatch logging | 6 × 2 | +4.09% | +4.15% |
+| Thor | Patched llama-server with dispatch logging | 6 × 2 | +2.23% | +2.19% |
+| RTX 5090 | LocalAI with dispatch logging | 3 × 3 | +3.19% | +3.24% |
+| RTX 5090 | LocalAI with the final patch, default versus disabled | 3 × 3 | +2.58% | +3.13% |
+
+The generated text matched in every pair. On the RTX 5090, the
+final patch reduced median time to first token from 1,310 to 1,274 ms
+at 16,384 tokens. The 512-token control split into 508 and 4 tokens.
+Neither microbatch qualified. Median paired decode rates on both
+long prompts changed by less than 1% on each device.
 
 ## Vulkan checks on Strix Halo (December 2026)
 
@@ -4862,3 +4930,110 @@ build `test-backend-ops` with Metal and run `-o MUL_MAT_ID` and
 the pad buffer order: a change there builds fine but gives wrong results, so
 run these tests after every bump that touches `ggml-metal-ops.cpp`.
 
+
+## Rules for 0110 (Q8 experts in host memory)
+
+The fit can count the entire per-layer embedding table against RAM even
+when the loader maps it from the file and reads rows on demand. On Qwen4
+35B Q8_0 this adds 20,752 MiB to the estimate. When this would trigger
+disk streaming, 0110 checks whether the routed experts fit in host memory
+with the GPU cache that 0061 reserved.
+
+The automatic path requires all of the following.
+
+- Linux with a readable cgroup v2 hierarchy, one discrete CUDA SM120 GPU
+  with pinned host buffers, and a CPU backend that can map the table.
+- A Qwen4 experimental backbone with 40 routed layers and one inactive
+  NextN layer. Each active layer has 256 Q8_0 experts, selects eight and
+  uses 2048 input and 512 intermediate channels. The first file must
+  contain all the active gate, up and down expert tensors.
+- Automatic placement, cache sizing, loading, lazy mapping and
+  `fit_stream`. The fitted context must equal the requested context
+  (1 to 32,768 tokens), with one to eight sequences, FP16 keys and
+  values, and batch and microbatch sizes up to 2048.
+- No draft model or MTP context, adapters, metadata overrides, embedding
+  requests or multimodal projector. If LocalAI detects an embedded MTP
+  head and enables drafting, the existing draft placement still applies.
+
+The fit must have placed a contiguous suffix of expert layers on the CPU.
+The first layer of that suffix can be partial. In that case the trial
+moves only its routed experts to the CPU, so the GPU cache can serve
+the entire layer. A trial load estimate must confirm the same mapped
+byte count as the GGUF metadata. The host estimate then excludes that
+mapping and reserves 3 GiB for the OS and mapped pages. It observes
+`LLAMA_LOCALAI_RAM_MIB`, cgroup memory limits and available RAM.
+The device estimate must leave the configured fit target plus 512 MiB.
+If necessary the fit reduces the cache by 256 MiB and measures again,
+up to three times. If any check fails, the original fit still applies.
+
+Check `memory_fit.stream_reasons` for the mapped table size and the
+final cache budget. The report shows `load_mode: none` for the resident
+weights, `streaming: false`, and the selected `moe_cache_mib`. The
+embedding table still uses its own lazy mapping. The host layer count
+includes the inactive NextN layer. GPU cache statistics count only
+active layers.
+
+To force streaming, set `fit_stream:on`. To disable automatic cache
+sizing and streaming, use `fit_stream:off` (the load can then fail for
+lack of RAM). Explicit offload, cache and mapping settings, including
+a zero cache size, bypass 0110 and retain the existing fit rules.
+
+**Measurement.** With Qwen4-35B-A3B Q8_0 on an RTX 5090 (32 GiB VRAM,
+24 GiB host RAM), the earlier automatic fit streamed expert weights
+from disk. Both runs used llama.cpp `d6affb538`, a 32,768-token context,
+automatic memory placement and drafting off. Each request used a
+512-token prompt and generated 128 tokens greedily. The table shows
+medians of three warm bursts per launch. Throughput includes prefill
+and decode across all requests. TTFT is time to first token per request.
+
+| Streams | Cache (MiB) | Aggregate tokens/s, before → after | TTFT (ms), before → after |
+|---|---:|---:|---:|
+| 1 | 4096 | 20.5 → 79.3 | 3974 → 804 |
+| 8 | 3840 | 90.8 → 253.1 | 5315 → 1679 |
+
+A trial that only subtracted the mapped bytes left a partial expert
+layer on the CPU. At eight streams, median decode fell from 19.9 to
+13.8 tokens/s per stream. The complete-layer policy reached 53.8 and
+kept over 1 GiB of VRAM free in these runs. These results depend on RAM
+pressure, disk throughput and the experts each prompt selects.
+
+## Rules for 0111 (automatic MTP and expert placement)
+
+When LocalAI reads an embedded MTP head from the GGUF metadata during a
+load, it marks that choice in the request to the backend. A saved
+`spec_type:draft-mtp` is an explicit choice, even if an earlier importer
+wrote it. Existing configurations and older clients without the marker
+keep their draft settings. To require the embedded head, set
+`spec_type:draft-mtp`. To disable drafting, use `spec_type:none`.
+
+Only a head detected at load time can trigger a trial without drafting.
+The gRPC backend first checks the model geometry and device. It then
+fits a copy of the parameters with the output limits for plain decoding.
+The trial cannot select a streaming tier or change disk read-ahead.
+If 0110 confirms that all the routed expert weights fit with the cache,
+the backend uses that placement and skips both MTP and automatic n-gram
+drafting. See `memory_fit.stream_reasons` and the drafting report. The
+original MTP request remains in effect if the trial fails.
+
+This policy can change generated text. In particular, speculative
+verification and plain decoding use different batch shapes. Check the
+model on your workload before relying on reproducible answers.
+
+On the same RTX 5090 and Q8_0 model as 0110, a 32,768-token context
+with no placement or draft options used the resident cache. The prior
+backend selected the embedded MTP head. Using the same LocalAI frontend,
+512 input tokens and 128 generated tokens per request, median warm
+throughput changed from 42.2 to 80.5 tokens/s with one stream and
+from 44.4 to 246.7 tokens/s in aggregate with eight streams.
+Each figure is the median of three bursts after a separate cold burst.
+The first response took longer. With one stream, time to first token
+including model load rose from 30.8–30.9 s to 36.6–37.7 s across two
+launches per backend. The test did not flush the OS file cache.
+
+A separate check replayed three 128-token continuations with the
+same prompts and a 508 + 4 token prefill split. With the same routed
+layers, the in-graph cache and uncached CUDA agreed on all 384 top
+tokens. Some logits differed after the four-token tail. Assigning the
+first 13 routed layers to the CPU instead of the last 13 changed one
+top token in the uncached comparison. Treat a different placement as
+a change that can affect generated text.

@@ -2230,6 +2230,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_GDN_MMA",
       "hardware": "NVIDIA CUDA"
+    },
+    {
+      "key": "localai_ssm_conv_prefill",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ssm_conv_prefill",
+      "type": "bool",
+      "default": "on",
+      "doc": "Read the prompt and convolution state in one pass for eligible state space models. This applies to batches of 512 to 2,048 tokens per sequence on SM120, SM121 and integrated SM110 GPUs. Off keeps the upstream implementation.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_SSM_CONV_PREFILL",
+      "hardware": "NVIDIA CUDA, SM120, SM121 and integrated SM110"
     }
   ],
   "groups": [
@@ -2630,7 +2643,8 @@
         "localai_rdna35_fa_wmma_nogqa": null,
         "localai_rdna35_q6k_mmq": null,
         "localai_small_k_inclusive": null,
-        "localai_split_gate": null
+        "localai_split_gate": null,
+        "localai_ssm_conv_prefill": null
       },
       "profile": true,
       "set": "patches",
@@ -2666,7 +2680,8 @@
         "localai_rdna35_fa_wmma_nogqa": false,
         "localai_rdna35_q6k_mmq": false,
         "localai_small_k_inclusive": false,
-        "localai_split_gate": false
+        "localai_split_gate": false,
+        "localai_ssm_conv_prefill": false
       },
       "profile": true,
       "set": "patches",

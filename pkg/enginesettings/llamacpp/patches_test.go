@@ -76,7 +76,8 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_ngram_auto":           "LLAMA_LOCALAI_NGRAM_AUTO",
 			"localai_mtp_lookup":           "LLAMA_LOCALAI_MTP_LOOKUP",
 			"localai_mmq_group":            "LLAMA_LOCALAI_MMQ_GROUP",
-			"localai_gdn_mma":            "LLAMA_LOCALAI_GDN_MMA",
+			"localai_gdn_mma":              "LLAMA_LOCALAI_GDN_MMA",
+			"localai_ssm_conv_prefill":     "LLAMA_LOCALAI_SSM_CONV_PREFILL",
 		}))
 	})
 

@@ -198,6 +198,7 @@
             "options_localai_mtp_lookup": "Gunakan kembali teks berulang dengan MTP",
             "options_localai_mmq_group": "Blok lebih kecil untuk pakar",
             "options_localai_gdn_mma": "Inti Tensor untuk GDN",
+            "options_localai_ssm_conv_prefill": "Hitung konvolusi SSM dalam satu langkah",
             "options_localai_ngram_auto": "Usulkan dari teks saat tidak ada model draf",
             "options_spec_adaptive": "Panjang adaptif (opsi lama)",
             "options_spec_mode": "Panjang draf"
@@ -688,6 +689,7 @@
             "options_localai_mtp_lookup": "Dengan satu slot dan MTP otomatis, model memeriksa lanjutan yang disalin. Model kembali ke MTP jika tidak menghemat waktu.",
             "options_localai_mmq_group": "Otomatis memilih bentuk yang sesuai pada GPU NVIDIA terintegrasi dengan kemampuan komputasi 11.0 atau lebih baru. Aktif juga mencoba bentuk dan GPU NVIDIA lain yang kompatibel.",
             "options_localai_gdn_mma": "Mode otomatis juga mencakup Jetson AGX Orin dan Thor. Jika dimatikan, kernel ini tidak digunakan pada semua GPU NVIDIA.",
+            "options_localai_ssm_conv_prefill": "Baca masukan dan status konvolusi sekaligus untuk model ruang keadaan yang kompatibel. Berlaku untuk batch berisi 512 hingga 2.048 token per urutan pada SM120, SM121, dan SM110 terintegrasi. Nonaktif mempertahankan implementasi asli.",
             "options_localai_ngram_auto": "Tanpa model draf dan tanpa MTP, server mengusulkan token dari teks itu sendiri: ia menyalin apa yang mengikuti kemunculan terakhir kata-kata saat ini, dan model memeriksa setiap token usulan, jadi hasilnya sama. Server mengukur biaya pengusulan dan menghentikannya di tempat yang tidak menguntungkan, sehingga model yang sebagian berjalan dari disk tidak rugi. Di GB10 dengan Qwen3-8B pada 1 aliran, jawaban yang mengulang masukannya (suntingan kode, kutipan) berjalan 2,7 hingga 5,4 kali lebih cepat; teks lain berada dalam 1% dari kecepatan tanpa fitur ini. Model dengan spec_type: none tidak pernah mendapat pengusulan ini, juga saat sakelar ini menyala. Mati mempertahankan perilaku llama.cpp: tanpa model draf tidak ada pengusulan."
         },
         "fieldHints": {
@@ -716,6 +718,7 @@
             "options_localai_mtp_lookup": "Dapat mempercepat penyalinan teks panjang.",
             "options_localai_mmq_group": "Dapat mempercepat pemrosesan masukan.",
             "options_localai_gdn_mma": "Teks dapat berubah bahkan dengan dekode greedy.",
+            "options_localai_ssm_conv_prefill": "Dapat mempercepat pemrosesan masukan pada model yang kompatibel.",
             "options_localai_ngram_auto": "Jawaban yang mengulang teks dari prompt, seperti suntingan kode dan kutipan, datang lebih cepat; jawaban lain tidak melambat.",
             "options_fit_stream": "Apa yang dilakukan saat model tidak muat di memori sistem. Otomatis membaca expert dari SSD hanya saat model tidak muat di memori. Aktif selalu membacanya dari SSD. Nonaktif menolak memuat model seperti itu, dengan galat yang jelas, alih-alih membaca dari SSD. Nilai bawaan seluruh instans adalah variabel lingkungan LOCALAI_FIT_STREAM, dan pengaturan ini lebih diutamakan. Streaming hanya membaca dari SSD dan tidak pernah menulis."
         },
