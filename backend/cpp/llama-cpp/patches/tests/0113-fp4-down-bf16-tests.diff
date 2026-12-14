@@ -1,0 +1,12 @@
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -14626,2 +14626,9 @@
+     test_cases.emplace_back(new test_mul_mat_id_w4a8(GGML_TYPE_MXFP4, GGML_TYPE_F32, 8, 2, false, 32, 32, 256));
++    // LocalAI 0113: odd lengths, uneven expert loads and a partially filled final tile.
++    for (ggml_type fp4 : {GGML_TYPE_MXFP4, GGML_TYPE_NVFP4}) {
++        test_cases.emplace_back(new test_mul_mat_id_w4a4(fp4, GGML_TYPE_F32, 16, 8, false, 128, 129, 1024));
++        test_cases.emplace_back(new test_mul_mat_id_w4a4(fp4, GGML_TYPE_F32,  8, 4, false,  96, 257,  768));
++        test_cases.emplace_back(new test_mul_mat_id_w4a4(fp4, GGML_TYPE_F32,  8, 3, false,  64,  65,  512));
++        test_cases.emplace_back(new test_mul_mat_id_w4a4(fp4, GGML_TYPE_BF16, 8, 2, false, 128,  97,  512));
++    }
+     test_cases.emplace_back(new test_mul_mat_id_w4a4(GGML_TYPE_MXFP4, GGML_TYPE_F32, 8, 2, false, 32, 32, 256));

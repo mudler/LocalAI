@@ -45,6 +45,7 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_MOE_PREFETCH_THREADS":     "the number of read-ahead threads of MoE streaming, for tuning",
 	"LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS": "the size of the batch that fills the MoE cache at load (512), for tuning",
 	"LLAMA_LOCALAI_FP4_GATHER":               "backend-only experiment to gather broadcast FP4 rows (0112)",
+	"LLAMA_LOCALAI_FP4_DOWN_BF16":            "backend-only experiment to round routed inputs before FP4 packing (0113)",
 }
 
 var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {

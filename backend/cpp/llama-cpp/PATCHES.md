@@ -77,6 +77,7 @@ description. `patch` ignores all of it.
 | `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
 | `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
 | `0112-cuda-fp4-token-gather.patch` | Research only. Set `LLAMA_LOCALAI_FP4_GATHER=1` to gather broadcast FP4 rows. Off by default. |
+| `0113-cuda-fp4-down-bf16.patch` | Research only. Set `LLAMA_LOCALAI_FP4_DOWN_BF16=1` to round routed inputs before FP4 packing. Off by default. |
 
 ## Runtime switches
 
@@ -4834,5 +4835,26 @@ Check stderr for the first eligible call and its token and expert counts.
 ```sh
 for mode in 0 1; do
     LLAMA_LOCALAI_FP4_GATHER=$mode test-backend-ops test -b CUDA0 -o MUL_MAT_ID_W4A4
+done
+```
+
+## Round routed activations to BF16 (0113)
+
+The native CUDA FP4 path rounds each routed FP32 activation to BF16
+in registers before selecting a scale. NVFP4 also rounds the row maximum.
+This tests precision only. The intermediate tensor still uses FP32 storage.
+Generated text can change, even with greedy sampling.
+
+The input must have one row per selected expert, with multiple tokens
+and multiple experts per token. Fused gate and up operations bypass
+this experiment. Compare logits and generated text against the default.
+
+Apply `patches/tests/0113-fp4-down-bf16-tests.diff` to the patched tree.
+Rebuild `test-backend-ops` and run each mode in a new process on Blackwell.
+Check stderr for the first eligible call and its token and expert counts.
+
+```sh
+for mode in 0 1; do
+    LLAMA_LOCALAI_FP4_DOWN_BF16=$mode test-backend-ops test -b CUDA0 -o MUL_MAT_ID_W4A4
 done
 ```

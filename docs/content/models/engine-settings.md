@@ -541,6 +541,10 @@ LocalAI wins over the option.
 shares packed activations across experts that receive the same input token.
 This backend variable defaults to off and has no model option.
 
+**CUDA FP4 experiment 0113.** On Blackwell, `LLAMA_LOCALAI_FP4_DOWN_BF16=1`
+rounds routed FP32 activations to BF16 before FP4 packing. This can change generated text.
+This backend variable defaults to off and has no model option.
+
 The default of **Quicker reading of long prompts** and
 **Quicker prompt reading for some model designs** is **Auto**:
 LocalAI enables both changes on GB10 (DGX Spark). On an RTX 5090,
