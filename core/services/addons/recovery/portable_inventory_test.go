@@ -3,11 +3,13 @@ package recovery_test
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"strings"
+	"runtime"
+	"time"
 
 	"github.com/mudler/LocalAI/core/services/addons/policy"
 	"github.com/mudler/LocalAI/core/services/addons/recovery"
@@ -40,8 +42,20 @@ var _ = Describe("portable package inventory", func() {
 		hosts := installedSet{}
 		q := recovery.PortableRequest{Passphrase: "a long test passphrase"}
 		var blocked []string
-		var dbs []string
-		files := map[string]string{}
+		// Real add-ons load their own SQLite driver in another process.
+		tool := filepath.Join(GinkgoT().TempDir(), "stores")
+		if runtime.GOOS == "windows" {
+			tool += ".exe"
+		}
+		run := func(command *exec.Cmd) {
+			command.Env = append(os.Environ(), "CGO_ENABLED=0")
+			log, err := command.CombinedOutput()
+			Expect(err).NotTo(HaveOccurred(), "%s", log)
+		}
+		run(exec.Command("go", "build", "-p", "2", "-o", tool, "../../../../addons/internal/testdata/portable"))
+		run(exec.Command(tool, "write", filepath.Join(src.root, "data")))
+		const threadFile = "threads-1234567890abcdef.json"
+		threads := fmt.Sprintf(`{"threads":[{"channel":"channel","thread":"thread","at":%d}]}`, time.Now().Unix())
 		for _, file := range manifests {
 			raw, e := os.ReadFile(file)
 			Expect(e).NotTo(HaveOccurred())
@@ -56,42 +70,16 @@ var _ = Describe("portable package inventory", func() {
 			}
 			q.IDs = append(q.IDs, m.ID)
 			root := filepath.Join(src.root, "data", m.ID)
-			put := func(name string) {
+			put := func(name, contents string) {
 				p := filepath.Join(root, name)
 				Expect(os.MkdirAll(filepath.Dir(p), 0700)).To(Succeed())
-				Expect(os.WriteFile(p, []byte(m.ID), 0600)).To(Succeed())
+				Expect(os.WriteFile(p, []byte(contents), 0600)).To(Succeed())
 			}
-			name := "journal.json"
-			switch m.ID {
-			case "discord", "slack":
-				name = "threads-1234567890abcdef.json"
-			case "home-assistant", "kubernetes":
-				name = "policy.json"
-			case "web", "pikvm":
-				name = "settings.json"
+			if m.ID == "discord" || m.ID == "slack" {
+				put(threadFile, threads)
 			}
-			put(name)
-			files[m.ID] = name
 			for _, c := range m.Data.CachePaths() {
-				put(filepath.Join(c, "skip"))
-			}
-			if m.Data != nil && m.Data.Portable != nil {
-				for _, ref := range m.Data.Portable.References {
-					if ref.Kind != "user" || ref.Table == "" {
-						continue
-					}
-					p := filepath.Join(m.ID, ref.File)
-					dbs = append(dbs, p+"|"+ref.Table)
-					target := filepath.Join(src.root, "data", p)
-					Expect(os.MkdirAll(filepath.Dir(target), 0700)).To(Succeed())
-					db, e := sql.Open(recovery.SQLiteDriver, target)
-					Expect(e).NotTo(HaveOccurred())
-					_, e = db.Exec("CREATE TABLE " + ref.Table + "(owner TEXT PRIMARY KEY)")
-					Expect(e).NotTo(HaveOccurred())
-					_, e = db.Exec("INSERT INTO " + ref.Table + " VALUES ('a')")
-					Expect(e).NotTo(HaveOccurred())
-					Expect(db.Close()).To(Succeed())
-				}
+				put(filepath.Join(c, "skip"), "skip")
 			}
 		}
 		src.rec = src.rec.With(hosts)
@@ -110,23 +98,20 @@ var _ = Describe("portable package inventory", func() {
 		q.RestoreID = preview.RestoreID
 		_, e = dst.rec.Portable(ctx, dst.admin(), "restore", q)
 		Expect(e).NotTo(HaveOccurred())
-		for id, name := range files {
+		dst.newRecovery()
+		dst.rec = dst.rec.With(hosts)
+		Expect(dst.rec.Reconcile(ctx)).To(Succeed())
+		run(exec.Command(tool, "read", filepath.Join(dst.root, "data")))
+		for _, id := range q.IDs {
 			root := filepath.Join(dst.root, "data", id)
-			b, e := os.ReadFile(filepath.Join(root, name))
-			Expect(e).NotTo(HaveOccurred())
-			Expect(string(b)).To(Equal(id))
+			if id == "discord" || id == "slack" {
+				b, e := os.ReadFile(filepath.Join(root, threadFile))
+				Expect(e).NotTo(HaveOccurred())
+				Expect(b).To(MatchJSON(threads))
+			}
 			for _, c := range hosts[id].info.Receipt.Manifest.Data.CachePaths() {
 				Expect(filepath.Join(root, c, "skip")).NotTo(BeAnExistingFile())
 			}
-		}
-		for _, part := range dbs {
-			p, table, _ := strings.Cut(part, "|")
-			db, e := sql.Open(recovery.SQLiteDriver, filepath.Join(dst.root, "data", p))
-			Expect(e).NotTo(HaveOccurred())
-			var owner string
-			Expect(db.QueryRow("SELECT owner FROM " + table).Scan(&owner)).To(Succeed())
-			Expect(owner).To(Equal("b"))
-			Expect(db.Close()).To(Succeed())
 		}
 	})
 })
