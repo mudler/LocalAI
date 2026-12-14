@@ -668,6 +668,30 @@ var _ = Describe("JSON schema collection and string bounds", func() {
 	)
 })
 
+var _ = Describe("JSON schema non-object subschemas", func() {
+	// Boolean schemas are valid JSON Schema, and a client can send any JSON
+	// value where a subschema belongs. The converters used to panic on the type
+	// assertion; they now return an error for the request.
+	DescribeTable("returns an error instead of panicking",
+		func(schema, message string) {
+			var err error
+			Expect(func() {
+				_, err = NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+			}).ToNot(Panic())
+			Expect(err).To(MatchError(ContainSubstring(message)))
+
+			Expect(func() {
+				_, err = NewLLama31SchemaConverter("function").GrammarFromBytes([]byte(schema))
+			}).ToNot(Panic())
+			Expect(err).To(MatchError(ContainSubstring(message)))
+		},
+		Entry("boolean property schema", `{"type":"object","properties":{"a":true}}`, "unsupported boolean schema at properties.a"),
+		Entry("string property schema", `{"type":"object","properties":{"a":"string"}}`, "invalid schema at properties.a: expected an object, got string"),
+		Entry("boolean anyOf alternative", `{"anyOf":[{"type":"string"},true]}`, "unsupported boolean schema at anyOf[1]"),
+		Entry("null oneOf alternative", `{"oneOf":[null]}`, "invalid schema at oneOf[0]: expected an object, got <nil>"),
+	)
+})
+
 var _ = Describe("JSON schema grammar cyclic $ref handling", func() {
 	// A client-supplied grammar_json_functions schema with a cyclic $ref used to
 	// recurse until the goroutine stack overflowed, crashing the whole process
