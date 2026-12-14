@@ -519,16 +519,28 @@ template:
 
 ### Sophon Realtime v2
 
-Install the voice activity detector with `local-ai models install silero-vad-ggml`.
-The example uses it to detect pauses automatically.
+Install **sophon** from the model gallery or run `local-ai models install sophon`.
+In the Talk add-on, select `sophon` and use **Done speaking** to end each turn.
+API clients can connect to `/v1/realtime?model=sophon`.
 
-Download the four GGUF files listed below from the
+For automatic turn detection, install the voice activity detector and **sophon-vad** together.
+
+```bash
+local-ai models install silero-vad-ggml sophon-vad
+```
+
+Select `sophon-vad` in Talk or connect to `/v1/realtime?model=sophon-vad`.
+If you use the gallery UI, install `silero-vad-ggml` separately before starting a session.
+
+Both entries use the same four GGUF files (21.8 GB total) from the
 [Sophon release](https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/tree/1e638bc95868c1a267dda6e6da1fc9edfb650420).
-Put them in the models directory alongside this configuration in `sophon.yaml`.
-LocalAI loads both models in one llama.cpp process. You do not need Python or separate HTTP servers.
+Use a LocalAI llama.cpp backend with Sophon support. It loads both models in one process.
+You do not need Python or separate HTTP servers.
+
+For a manual installation, put the four files in your models directory alongside `sophon-vad.yaml`.
 
 ```yaml
-name: sophon
+name: sophon-vad
 backend: llama-cpp
 context_size: 32768
 mmproj: mmproj-DuplexJev-27B-audio-F16.gguf
@@ -545,8 +557,7 @@ pipeline:
   vad: silero-vad-ggml
 ```
 
-Open the Talk add-on and select `sophon`, or connect to
-`/v1/realtime?model=sophon`. The two brain slots serve one conversation
+The two brain slots serve one conversation
 at a time. Choose `chelsie` (default) or `brand` for English, or
 `chelsie_zh` or `brand_zh` for Chinese. This configuration uses built-in
 voices only. A pending turn can contain up to 128 KiB of text and 120 seconds
@@ -554,7 +565,7 @@ of audio. Each recording rounds up to the next 160 ms. If audio is malformed
 or too long, the backend rejects the turn. Submit a new input before you
 request another response.
 
-For manual turns, omit `pipeline.vad` and select **Done speaking** in Talk.
+The `sophon` gallery entry omits `pipeline.vad` for manual turns.
 An API client sends `input_audio_buffer.commit` and then `response.create`.
 Both modes use LocalAI's turn boundaries and skip Sophon's separate turn judge. Use `response.cancel` to
 interrupt speech. The backend continues to receive audio while replying.

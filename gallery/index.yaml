@@ -36139,6 +36139,102 @@
     parameters:
       model: LFM2-VL-1.6B-F16.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: sophon
+  description: |
+    Sophon Realtime v2 (29B) accepts speech or text and streams spoken replies over /v1/realtime.
+    It uses DuplexJev-27B Q4_K_M and Sophon-TTS-Flash BF16 with two F16 audio projectors.
+    The four files total 21.8 GB. Requires a LocalAI llama.cpp backend with Sophon support.
+    Select Done speaking in Talk to end each turn. For automatic turn detection, use sophon-vad.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B
+    - https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF
+  tags:
+    - gguf
+    - audio
+    - speech
+    - realtime
+    - any-to-any
+    - cpu
+    - gpu
+  files:
+    - filename: DuplexJev-27B-Q4_K_M.gguf
+      sha256: f1baaeed171fcb7a1b1d9333254e48c92c7cfc993958e73e554780db78d2e3fc
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/DuplexJev-27B-Q4_K_M.gguf
+    - filename: mmproj-DuplexJev-27B-audio-F16.gguf
+      sha256: e561c463e3b7d869ef8f44cfcf10ea4f9cf2bec311fb5fafde95a426225c78b0
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/mmproj-DuplexJev-27B-audio-F16.gguf
+    - filename: Sophon-TTS-Flash-BF16.gguf
+      sha256: 832b6db41fdf60a111e65d2233aab14caefd514166f61e23017e67c401b51c18
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/Sophon-TTS-Flash-BF16.gguf
+    - filename: mmproj-Sophon-TTS-Flash-F16.gguf
+      sha256: bc83154e3d43e76adb2bedb6d07e2f5a19b35e211d9115544de168b519b9d90d
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/mmproj-Sophon-TTS-Flash-F16.gguf
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - realtime_audio
+    mmproj: mmproj-DuplexJev-27B-audio-F16.gguf
+    options:
+      - parallel:2
+      - n_ctx_checkpoints:64
+      - sophon_talker:Sophon-TTS-Flash-BF16.gguf
+      - sophon_talker_mmproj:mmproj-Sophon-TTS-Flash-F16.gguf
+    parameters:
+      model: DuplexJev-27B-Q4_K_M.gguf
+    pipeline:
+      any_to_any: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: sophon-vad
+  description: |
+    Sophon Realtime v2 (29B) accepts speech or text and streams spoken replies over /v1/realtime.
+    It uses DuplexJev-27B Q4_K_M and Sophon-TTS-Flash BF16 with two F16 audio projectors.
+    The four files total 21.8 GB. Requires a LocalAI llama.cpp backend with Sophon support.
+    Install silero-vad-ggml first for automatic turn detection in Talk.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B
+    - https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF
+  tags:
+    - gguf
+    - audio
+    - speech
+    - realtime
+    - any-to-any
+    - vad
+    - cpu
+    - gpu
+  files:
+    - filename: DuplexJev-27B-Q4_K_M.gguf
+      sha256: f1baaeed171fcb7a1b1d9333254e48c92c7cfc993958e73e554780db78d2e3fc
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/DuplexJev-27B-Q4_K_M.gguf
+    - filename: mmproj-DuplexJev-27B-audio-F16.gguf
+      sha256: e561c463e3b7d869ef8f44cfcf10ea4f9cf2bec311fb5fafde95a426225c78b0
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/mmproj-DuplexJev-27B-audio-F16.gguf
+    - filename: Sophon-TTS-Flash-BF16.gguf
+      sha256: 832b6db41fdf60a111e65d2233aab14caefd514166f61e23017e67c401b51c18
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/Sophon-TTS-Flash-BF16.gguf
+    - filename: mmproj-Sophon-TTS-Flash-F16.gguf
+      sha256: bc83154e3d43e76adb2bedb6d07e2f5a19b35e211d9115544de168b519b9d90d
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/mmproj-Sophon-TTS-Flash-F16.gguf
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - realtime_audio
+    mmproj: mmproj-DuplexJev-27B-audio-F16.gguf
+    options:
+      - parallel:2
+      - n_ctx_checkpoints:64
+      - sophon_talker:Sophon-TTS-Flash-BF16.gguf
+      - sophon_talker_mmproj:mmproj-Sophon-TTS-Flash-F16.gguf
+    parameters:
+      model: DuplexJev-27B-Q4_K_M.gguf
+    pipeline:
+      any_to_any: true
+      vad: silero-vad-ggml
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: lfm3-audio-2b
   description: |
     LiquidAI LFM3-Audio-2B in GGUF (Q4_K_M weights with the Q8_0 audio projector). An any-to-any model: one llama.cpp session takes speech or text
