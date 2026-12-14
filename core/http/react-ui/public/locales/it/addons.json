@@ -512,6 +512,27 @@
     "downloadDenied": "Questo file non può più essere scaricato. Il tuo accesso all'origine è cambiato o il file è scaduto.",
     "downloadFailed": "Il download non è terminato. Riprova."
   },
+  "portable": {
+    "title": "Backup portatili",
+    "export": "Esporta archivio",
+    "import": "Importa archivio",
+    "scope": "Esporta file persistenti, impostazioni e dati associati. I componenti selezionati si fermano durante l’esportazione.",
+    "requires": "Richiede",
+    "omitted": "Esclusioni",
+    "password": "Passphrase (almeno 12 caratteri)",
+    "download": "Scarica archivio",
+    "file": "File di archivio",
+    "limit": "Dimensione massima di 64 MiB.",
+    "preview": "Anteprima ripristino",
+    "users": "ID utente di destinazione per",
+    "agents": "ID agente di destinazione per",
+    "agentImport": "Importa agente",
+    "replace": "Sostituisci i dati esistenti",
+    "restore": "Ripristina archivio",
+    "paused": "Connettori in pausa",
+    "stopped": "Ho interrotto i servizi in ascolto sull’istanza di origine",
+    "resume": "Riattiva connettori"
+  },
   "recovery": {
     "title": "Ripristino dei dati",
     "loading": "Lettura dello stato di ripristino",

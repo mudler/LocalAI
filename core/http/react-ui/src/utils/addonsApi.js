@@ -153,6 +153,12 @@ export function createAddonsApi({ fetch: fetchImpl, base = p => p } = {}) {
     // action: the operation ID is also the confirmation header, which only a
     // same-origin fetch of the host's own page can set.
     recovery: {
+      portable(action, body, signal) {
+        return call(`/api/addons/recovery/portable/${action}`, {
+          method: 'POST', body, signal, classify: classifyRecovery,
+          headers: { 'X-LocalAI-Confirm': body.operationId },
+        })
+      },
       status(id, signal) {
         return call(`/api/addons/${encodeURIComponent(id)}/recovery`, { signal, classify: classifyRecovery })
       },

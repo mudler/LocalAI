@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
@@ -141,6 +142,9 @@ func (r *Recovery) saveState(addonID string, s State) error {
 // Blocked reports whether the add-on must not be started because its data is
 // being changed or cannot be trusted.
 func (r *Recovery) Blocked(addonID string) bool {
+	if r.portablePending(addonID) {
+		return true
+	}
 	if validID(addonID) != nil {
 		return false
 	}
@@ -344,4 +348,9 @@ func PendingUpgrades(root string) (map[string][]string, error) {
 		out[e.Name()] = append(out[e.Name()], j.Digest)
 	}
 	return out, nil
+}
+
+func (r *Recovery) portablePending(id string) bool {
+	j, e := readPortableJournal(r.pendingFile())
+	return (e != nil && !errors.Is(e, fs.ErrNotExist)) || slices.Contains(j.IDs, id)
 }

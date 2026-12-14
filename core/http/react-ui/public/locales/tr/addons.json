@@ -512,6 +512,27 @@
     "downloadDenied": "Bu dosya artık indirilemiyor. Kaynağına erişimin değişti veya dosyanın süresi doldu.",
     "downloadFailed": "İndirme tamamlanmadı. Yeniden dene."
   },
+  "portable": {
+    "title": "Taşınabilir yedekler",
+    "export": "Arşivi dışa aktar",
+    "import": "Arşivi içe aktar",
+    "scope": "Kalıcı dosyaları, ayarları ve ilgili kayıtları dışa aktarır. Seçilen eklentiler işlem sırasında duraklatılır.",
+    "requires": "Gereksinimler",
+    "omitted": "Hariç tutulanlar",
+    "password": "Parola (en az 12 karakter)",
+    "download": "Arşivi indir",
+    "file": "Arşiv dosyası",
+    "limit": "En fazla 64 MiB.",
+    "preview": "Geri yüklemeyi önizle",
+    "users": "Hedef kullanıcı kimliği, kaynak",
+    "agents": "Hedef aracı kimliği, kaynak",
+    "agentImport": "Aracı içe aktar",
+    "replace": "Mevcut verileri değiştir",
+    "restore": "Arşivi geri yükle",
+    "paused": "Duraklatılan bağlayıcılar",
+    "stopped": "Kaynaktaki dinleyicileri durdurdum",
+    "resume": "Bağlayıcıları sürdür"
+  },
   "recovery": {
     "title": "Veri kurtarma",
     "loading": "Kurtarma durumu okunuyor",

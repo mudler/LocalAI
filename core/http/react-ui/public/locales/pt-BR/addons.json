@@ -512,6 +512,27 @@
     "downloadDenied": "Este arquivo não pode mais ser baixado. Seu acesso à origem mudou ou o arquivo expirou.",
     "downloadFailed": "O download não foi concluído. Tente novamente."
   },
+  "portable": {
+    "title": "Backups portáteis",
+    "export": "Exportar arquivo",
+    "import": "Importar arquivo",
+    "scope": "Exporta arquivos persistentes, configurações e registros associados. Os complementos selecionados ficam em pausa durante a exportação.",
+    "requires": "Requer",
+    "omitted": "Exclusões",
+    "password": "Frase secreta (mínimo de 12 caracteres)",
+    "download": "Baixar arquivo",
+    "file": "Arquivo de backup",
+    "limit": "Tamanho máximo de 64 MiB.",
+    "preview": "Prévia da restauração",
+    "users": "ID do usuário de destino para",
+    "agents": "ID do agente de destino para",
+    "agentImport": "Importar agente",
+    "replace": "Substituir dados existentes",
+    "restore": "Restaurar arquivo",
+    "paused": "Conectores em pausa",
+    "stopped": "Interrompi os serviços de escuta na origem",
+    "resume": "Retomar conectores"
+  },
   "recovery": {
     "title": "Recuperação de dados",
     "loading": "Lendo o estado de recuperação",

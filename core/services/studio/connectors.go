@@ -185,9 +185,12 @@ type Connectors struct {
 	loginMu sync.Mutex
 	logins  map[string]loginWindow
 
-	mu    sync.Mutex // guards loops and shut, and orders wg.Add before Close's Wait
-	loops map[string]context.CancelFunc
-	shut  bool // Close has begun: no goroutine may be added to wg
+	mu        sync.Mutex // guards loops and shut, and orders wg.Add before Close's Wait
+	loops     map[string]bindingPoll
+	held      []string
+	heldKinds []ConnectorKind
+	inbound   map[string]int // push calls that passed admission before a hold
+	shut      bool           // Close has begun: no goroutine may be added to wg
 
 	smu     sync.Mutex
 	senders map[string]*senderState
@@ -267,7 +270,7 @@ func NewConnectors(svc *Service, o ConnectorOptions) (*Connectors, error) {
 	if o.InstanceID == "" {
 		o.InstanceID = newID()
 	}
-	return &Connectors{svc: svc, o: o, log: o.Logger, instance: o.InstanceID, defaultToken: oauthtoken.New(), logins: map[string]loginWindow{}, loops: map[string]context.CancelFunc{}, senders: map[string]*senderState{}, nextEdit: map[string]time.Time{},
+	return &Connectors{svc: svc, o: o, log: o.Logger, instance: o.InstanceID, defaultToken: oauthtoken.New(), logins: map[string]loginWindow{}, loops: map[string]bindingPoll{}, senders: map[string]*senderState{}, nextEdit: map[string]time.Time{},
 		wake: make(chan struct{}, 1), done: make(chan struct{}), gates: []CapabilitySwitch{agentGrantSwitch(svc), toolsSwitch(svc), knowledgeSwitch(svc), resourcesSwitch(svc)}}, nil
 }
 
@@ -339,9 +342,8 @@ func (c *Connectors) closed() bool {
 
 func (c *Connectors) stopAll() {
 	c.mu.Lock()
-	for id, cancel := range c.loops {
-		cancel()
-		delete(c.loops, id)
+	for _, loop := range c.loops {
+		loop.cancel()
 	}
 	c.mu.Unlock()
 }
@@ -379,30 +381,27 @@ func (c *Connectors) Sync(ctx context.Context) {
 		}
 	}
 	c.mu.Lock()
-	for id, cancel := range c.loops {
+	for id, loop := range c.loops {
 		if _, ok := want[id]; !ok {
-			cancel()
-			delete(c.loops, id)
+			loop.cancel()
 		}
 	}
 	for id, b := range want {
-		if _, ok := c.loops[id]; ok {
+		if _, ok := c.loops[id]; ok || slices.Contains(c.held, b.AddonID) {
 			continue
 		}
 		lctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
 		started := c.goLocked(func() {
+			defer close(done)
+			defer cancel()
 			c.poll(lctx, b.ID)
-			// A loop that ended by itself (not stopped) leaves no entry, so
-			// Sync can start it again.
 			c.mu.Lock()
-			if cur, ok := c.loops[b.ID]; ok && lctx.Err() == nil {
-				_ = cur
-				delete(c.loops, b.ID)
-			}
+			delete(c.loops, b.ID)
 			c.mu.Unlock()
 		})
 		if started {
-			c.loops[id] = cancel
+			c.loops[id] = bindingPoll{b.AddonID, cancel, done}
 		} else {
 			cancel()
 		}
@@ -686,6 +685,24 @@ func (c *Connectors) send(ctx context.Context, b connectors.Binding, req contrac
 // because it is run as the owner of the binding, and it cannot skip the
 // allowlist or the sender log.
 func (c *Connectors) Ingest(ctx context.Context, addonID string, in contract.ConnectorInbound) error {
+	c.mu.Lock()
+	if slices.Contains(c.held, addonID) {
+		c.mu.Unlock()
+		return connectors.ErrRecoveryHeld
+	}
+	if c.inbound == nil {
+		c.inbound = make(map[string]int)
+	}
+	c.inbound[addonID]++
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		c.inbound[addonID]--
+		if c.inbound[addonID] == 0 {
+			delete(c.inbound, addonID)
+		}
+		c.mu.Unlock()
+	}()
 	b, err := c.o.Store.GetBinding(ctx, in.BindingID)
 	if err != nil && !errors.Is(err, connectors.ErrNotFound) {
 		// A store that fails is an outage, not a refusal: the caller may retry.

@@ -85,6 +85,8 @@ func bodyLimitSkipper(cfg *config.ApplicationConfig) func(echo.Context) bool {
 		switch {
 		case r.Method == http.MethodPut && c.Path() == "/api/chats/files/content":
 			return true
+		case r.Method == http.MethodPost && (c.Path() == "/api/addons/recovery/portable/restore" || c.Path() == "/api/addons/recovery/portable/preview"):
+			return true
 		case r.Method == http.MethodPost && c.Path() == "/api/addons/files":
 			// An add-on zip streams to the owner in chunks, which enforces
 			// the add-on size limit while it receives.

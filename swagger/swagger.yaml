@@ -9567,6 +9567,104 @@ definitions:
       version:
         type: string
     type: object
+  recovery.Handoff:
+    properties:
+      paused:
+        items:
+          type: string
+        type: array
+      restore_id:
+        type: string
+    type: object
+  recovery.PortableAddon:
+    properties:
+      dependencies:
+        items:
+          type: string
+        type: array
+      format:
+        type: string
+      id:
+        type: string
+      omissions:
+        items:
+          type: string
+        type: array
+      unsupported:
+        type: string
+      version:
+        type: string
+    type: object
+  recovery.PortableRequest:
+    properties:
+      agents:
+        additionalProperties:
+          type: string
+        type: object
+      archive:
+        items:
+          type: integer
+        type: array
+      ids:
+        items:
+          type: string
+        type: array
+      operationId:
+        type: string
+      passphrase:
+        type: string
+      replace:
+        type: boolean
+      restore_id:
+        type: string
+      source_stopped:
+        type: boolean
+      users:
+        additionalProperties:
+          type: string
+        type: object
+    type: object
+  recovery.PortableResult:
+    properties:
+      addons:
+        items:
+          $ref: '#/definitions/recovery.PortableAddon'
+        type: array
+      agents:
+        items:
+          type: string
+        type: array
+      archive:
+        items:
+          type: integer
+        type: array
+      blockers:
+        items:
+          type: string
+        type: array
+      conflicts:
+        items:
+          type: string
+        type: array
+      handoffs:
+        items:
+          $ref: '#/definitions/recovery.Handoff'
+        type: array
+      omissions:
+        items:
+          type: string
+        type: array
+      paused:
+        items:
+          type: string
+        type: array
+      restore_id:
+        type: string
+      users:
+        items:
+          type: string
+        type: array
+    type: object
   recovery.PurgeReceipt:
     properties:
       addonId:
@@ -26472,6 +26570,206 @@ paths:
           schema:
             $ref: '#/definitions/addons.AddonErrorResponse'
       summary: Abandon an unresolved addon proposal outcome as the resource owner
+      tags:
+      - Addons
+  /api/addons/recovery/portable/export:
+    post:
+      consumes:
+      - application/json
+      description: Browser session only. Send X-LocalAI-Confirm equal to operationId.
+        Recheck mappings with preview before restore. Only confirm handoff after stopping
+        source listeners.
+      parameters:
+      - description: Portable backup request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recovery.PortableRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/recovery.PortableResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Move add-on data between instances
+      tags:
+      - Addons
+  /api/addons/recovery/portable/handoff:
+    post:
+      consumes:
+      - application/json
+      description: Browser session only. Send X-LocalAI-Confirm equal to operationId.
+        Recheck mappings with preview before restore. Only confirm handoff after stopping
+        source listeners.
+      parameters:
+      - description: Portable backup request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recovery.PortableRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/recovery.PortableResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Move add-on data between instances
+      tags:
+      - Addons
+  /api/addons/recovery/portable/inventory:
+    post:
+      consumes:
+      - application/json
+      description: Browser session only. Send X-LocalAI-Confirm equal to operationId.
+        Recheck mappings with preview before restore. Only confirm handoff after stopping
+        source listeners.
+      parameters:
+      - description: Portable backup request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recovery.PortableRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/recovery.PortableResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Move add-on data between instances
+      tags:
+      - Addons
+  /api/addons/recovery/portable/preview:
+    post:
+      consumes:
+      - application/json
+      description: Browser session only. Send X-LocalAI-Confirm equal to operationId.
+        Recheck mappings with preview before restore. Only confirm handoff after stopping
+        source listeners.
+      parameters:
+      - description: Portable backup request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recovery.PortableRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/recovery.PortableResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Move add-on data between instances
+      tags:
+      - Addons
+  /api/addons/recovery/portable/restore:
+    post:
+      consumes:
+      - application/json
+      description: Browser session only. Send X-LocalAI-Confirm equal to operationId.
+        Recheck mappings with preview before restore. Only confirm handoff after stopping
+        source listeners.
+      parameters:
+      - description: Portable backup request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/recovery.PortableRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/recovery.PortableResult'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: Move add-on data between instances
       tags:
       - Addons
   /api/addons/relay:

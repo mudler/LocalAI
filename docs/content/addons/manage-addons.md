@@ -376,6 +376,65 @@ that recoverable. It is administrator-only, it is never a tool, and the owner de
 every step. Replacing a package alone never restores data: the previous package is
 kept, but it does not make the data it could not read readable again.
 
+### Portable backups
+
+Use **Add-ons → Details → Data recovery → Portable backups** to move selected add-ons to another instance.
+Use a trusted browser and an administrator session on each instance. Keep the passphrase separate from the download.
+LocalAI cannot recover a lost passphrase. Anyone with both the file and passphrase can read the credentials inside.
+
+1. Install compatible packages on the destination. Match the source, channel, publisher and data format.
+   Packages without a verified publisher identity must match the package digest.
+2. On the source, select the add-ons. Review dependencies and exclusions. Enter a passphrase of at least 12 characters.
+   Export briefly stops the selected add-ons, snapshots SQLite databases and regular files, and resumes the add-ons.
+   Pending proposals and instance keys stay on the source.
+3. On the destination, open the file, enter its passphrase and preview the restore.
+   Map every required account and agent to a distinct destination ID, even when the IDs match.
+   For an installation without accounts, use `local-owner`. Import missing agents first, then preview again.
+   The owner checks account access and grant revocations. Missing required references block the restore.
+4. Review the conflicts. Confirm replacement only if you want to replace the listed data and resource access rules.
+   The owner stages and verifies the files before it swaps directories. It retains the previous directories under
+   `recovery/<id>/previous-<operation>` and records the restore under `portable`. Retrying the same encrypted file
+   returns the recorded result. To migrate later edits, export a new file.
+5. Check each restored add-on. Keep the connector packages running for validation. Stop listeners on the source,
+   then confirm handoff on the destination. A disabled bot stays disabled. Send a test message and check for one reply.
+   If the connector rejects a token, the entire batch stays paused. Renew the credentials on the source
+   and export a new file. Renew OAuth authorizations and re-enter registry or relay credentials when prompted.
+
+The encrypted archive can contain up to 64 MiB, including metadata and base64 encoding of files.
+The request can use up to 96 MiB. Check the proxy body limit and any explicit `--upload-limit`.
+LocalAI processes one archive at a time in memory. The file uses Argon2id and AES-256-GCM.
+Only restore files from a trusted source. The passphrase authenticates the file contents, and anyone
+who knows it can create another archive.
+
+#### What moves
+
+All supported packages include their regular data files and active resource records. Backups exclude
+`tmp`, `exports`, declared caches, pending proposals, chat history and conversation selections.
+Symbolic links and special files outside the excluded directories block export.
+Remote service data, host workspaces, model files and deployment settings stay where they are.
+
+| Add-on | Local data and external requirements |
+| --- | --- |
+| Tables | Databases, schemas, retained undo history, operation ledger and mapped resource grants |
+| Calendar, Contacts, Studio | SQLite calendars, address books and generation history. Install packages with owner reference declarations. |
+| Slack, Discord, Telegram | Bot bindings, credentials and offsets. Slack and Discord also keep followed threads. Chat history, connector shares, sender logs and pending pairing codes stay behind. |
+| Google Drive, Gmail, GitHub, Mail, Jellyfin, SSH | Local journals and supported bindings. Reconnect external services and renew OAuth credentials. |
+| Home Assistant, Kubernetes, PiKVM | Local journals and policies or settings. Check the remote endpoints before use. |
+| Fine-tuning, Quantization | Job journals. Stop jobs before export. Models, training inputs and compute resources require separate provisioning. |
+| Web | Search settings and provider keys. Check provider access. |
+| Office | Generated documents in host workspaces require a separate transfer. |
+| Sandbox | Unsupported. Guests, mounts and images need a separate migration. Choose the backend and approve host execution on the destination. |
+| Face, Talk, Voice, NostrFace Search, Ollama Search, PirateFace Search | No independent persistent store in these packages. They use host services or remote providers. |
+
+Connector export, restore and handoff require one LocalAI process. Distributed and dedicated owners cannot drain every listener.
+Connector owners need access to chats, connectors, the selected add-on and their own destination agent and model.
+Resolve duplicate bots and connection limits before handoff. Bindings with broad access may require manual setup.
+Add-on host grants and agent delegations require destination approval.
+
+The UI uses `POST /api/addons/recovery/portable/` with the suffixes `inventory`, `export`, `preview`, `restore` and `handoff`.
+Each request requires the administrator's own browser session and `X-LocalAI-Confirm` equal to `operationId`.
+These routes have no MCP tools.
+
 ### Backups
 
 `POST /api/addons/{id}/recovery/backup` makes one backup. The owner blocks new admission

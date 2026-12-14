@@ -205,7 +205,8 @@ func (r VersionRange) isHostAPI() bool {
 // Level 36: connectionId on delegation.get connections and connector.notify.
 // Level 37: explicit group destinations on connector messages and actions.
 // Level 38: opt-in notification defaults and scoped destinations.
-const HostFeatureLevel uint64 = 38
+// Level 39: portable data dependencies and reference selectors.
+const HostFeatureLevel uint64 = 39
 
 // NotificationDestinationsFeatureLevel lets an add-on target an approved
 // destination within one delegated connection.
@@ -260,6 +261,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if m.Data != nil && m.Data.Portable != nil {
+		return PortableFeatureLevel
+	}
 	if r := m.Capabilities.Resources; r != nil && r.AgentDefault != "" {
 		return AgentScopeFeatureLevel
 	}
@@ -714,7 +718,7 @@ var assetPath = regexp.MustCompile(`^[a-zA-Z0-9_./-]+$`)
 // so an add-on with one of these IDs would have its asset URLs captured by the
 // host route of the same name. A test derives the registered segments from the
 // real routes and requires each to be listed here.
-var reservedAddonIDs = []string{"apps", "proposals", "artifacts", "resources", "conversations", "dispatch", "relay", "catalog", "icon", "assets", "installed", "sources", "builtin", "pins", "host-grants", "files", "trusted-publishers"}
+var reservedAddonIDs = []string{"apps", "proposals", "artifacts", "resources", "conversations", "dispatch", "relay", "catalog", "icon", "assets", "installed", "sources", "builtin", "pins", "host-grants", "files", "trusted-publishers", "recovery"}
 
 // ReservedAddonIDs returns a copy of the reserved add-on IDs.
 func ReservedAddonIDs() []string { return append([]string(nil), reservedAddonIDs...) }

@@ -223,7 +223,7 @@ func (g *Gateway) dispatchLocal(ctx context.Context, actor contract.Actor, reque
 		return g.management(ctx, actor, request)
 	case ActionUpdateStatus, ActionUpdateCheck, ActionUpdateUpgrade, ActionUpdateQueue, ActionUpdateRunQueued, ActionUpdateDropQueued:
 		return g.updateAction(ctx, actor, request)
-	case ActionRecoveryStatus, ActionRecoveryBackup, ActionRecoveryVerify, ActionRecoveryRestore, ActionRecoveryDeleteBackup, ActionRecoveryPrune, ActionRecoveryPurge:
+	case ActionPortable, ActionRecoveryStatus, ActionRecoveryBackup, ActionRecoveryVerify, ActionRecoveryRestore, ActionRecoveryDeleteBackup, ActionRecoveryPrune, ActionRecoveryPurge:
 		return g.recoveryAction(ctx, actor, request)
 	case "install", "upgrade", "enable", "disable", "uninstall":
 		var args struct {

@@ -31,7 +31,7 @@ done
 # The server embeds the UI build: a build made before the last change would
 # test the old host code.
 [ "$root/tests/e2e-ui/ui-test-server" -nt "$ui/dist/index.html" ] || { echo 'ui-test-server is older than the UI build; run scripts/addons/prepare.sh --integration' >&2; exit 1; }
-for src in "$ui/src/components/addons/RecoveryPanel.jsx" "$ui/src/components/addons/recoveryState.js" "$ui/src/utils/addonsApi.js"; do
+for src in "$ui/src/components/addons/PortableRecovery.jsx" "$ui/src/components/addons/RecoveryPanel.jsx" "$ui/src/components/addons/recoveryState.js" "$ui/src/utils/addonsApi.js"; do
     [ "$ui/dist/index.html" -nt "$src" ] || { echo "the UI build is older than $src; run scripts/addons/prepare.sh --integration" >&2; exit 1; }
 done
 [ "$root/tests/e2e-ui/ui-test-server" -nt "$root/core/services/addons/recovery/backup.go" ] || { echo 'ui-test-server is older than the recovery package; run scripts/addons/prepare.sh --integration' >&2; exit 1; }
@@ -65,6 +65,8 @@ run_go() {
 run_go package ./core/services/addons/recovery
 run_go policy ./core/services/addons/policy -ginkgo.focus='Addon recovery state of the policy'
 run_go store ./addons/tables/internal/store -ginkgo.focus='Format migration'
+run_go bindings ./core/application -ginkgo.focus='portable connector migration'
+run_go connectors ./core/services/studio/connectors -ginkgo.focus='portable bindings'
 run_go owner ./tests/addons/recovery
 
 # 3. The real owner, the real Tables executable, the built package.

@@ -1125,7 +1125,8 @@
           "is level 32, and the host has it",
           "are level 34 and the host has it",
           "let credential hosts stand on the relay credential operation alone",
-          "bind the relay list to the credential hosts too"
+          "bind the relay list to the credential hosts too",
+          "gates new declarations and rejects unknown requirements or unsafe selectors"
         ]
       },
       {
@@ -3819,7 +3820,8 @@
       "the note fails and the write stays made",
       "does not note a held plain write in a chat when a chat turn confirms it",
       "is listed for its owner, repeats as one record, and is gone after a release and can be registered again",
-      "is refused with a quota error when the person has the most records"
+      "is refused with a quota error when the person has the most records",
+      "holds a portable export without cancelling a pending proposal"
     ],
     "report": ".cache/addons/logs/policy.json"
   },
@@ -4195,7 +4197,8 @@
           "noted",
           "the note fails and the write stays made",
           "is listed for its owner, repeats as one record, and is gone after a release and can be registered again",
-          "is refused with a quota error when the person has the most records"
+          "is refused with a quota error when the person has the most records",
+          "holds a portable export without cancelling a pending proposal"
         ]
       },
       {
@@ -7614,7 +7617,27 @@
       "recovery: the restore dialog warns, asks for the typed ID and a restore does not give back a revoked share",
       "recovery: a second backup, the sole recovery copy is kept and the keyboard reaches every action",
       "recovery: the page shows a needs-recovery banner with restore and purge as the actions (status mocked)",
-      "recovery: a purge needs a scope, the typed ID and a stopped add-on, and removes the data and its shares"
+      "recovery: a purge needs a scope, the typed ID and a stopped add-on, and removes the data and its shares",
+      "go: moves all supported data directories together, remaps their SQLite owners and excludes declared work directories",
+      "go: updates a frozen row and its nested undo record only on the staged copy and preserves its trigger",
+      "go: transfers WAL rows, files and ownership to a fresh owner exactly once",
+      "go: rejects bad archives, revoked mappings and incompatible packages before writes and rolls back an interrupted swap",
+      "go: fences an interrupted rollback and recovers the exact owner after restart during an account outage",
+      "go: never stages plaintext provider settings on export or preview",
+      "go: blocks connector packages on split deployments before quiescing",
+      "go: resumes the source even when capture fails",
+      "go: holds a portable export without cancelling a pending proposal",
+      "go: rechecks the destination owner's permissions and agent before handoff",
+      "go: lists renewed logins without copying OAuth state or another add-on's bindings",
+      "go: pull",
+      "go: socket",
+      "go: JSON",
+      "go: SQLite",
+      "go: moves a database between owners through a forwarding frontend and preserves a later edit on retry",
+      "export selected add-ons in one encrypted file",
+      "require reviewed mappings, replacement consent and a separate handoff",
+      "discard consent when the passphrase changes and hide server error details",
+      "go: lists installed packages through the application OAuth purge wrapper"
     ]
   },
   "packaging": {

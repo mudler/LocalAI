@@ -512,6 +512,27 @@
     "downloadDenied": "This file can no longer be downloaded. Your access to its source changed or the file expired.",
     "downloadFailed": "The download did not finish. Try again."
   },
+  "portable": {
+    "title": "Portable backups",
+    "export": "Export archive",
+    "import": "Import archive",
+    "scope": "Export persistent files, settings and related records. Selected add-ons pause during export.",
+    "requires": "Requires",
+    "omitted": "Excluded",
+    "password": "Passphrase (12 or more characters)",
+    "download": "Download archive",
+    "file": "Archive file",
+    "limit": "Maximum size is 64 MiB.",
+    "preview": "Preview restore",
+    "users": "Destination user ID for",
+    "agents": "Destination agent ID for",
+    "agentImport": "Import agent",
+    "replace": "Replace existing data",
+    "restore": "Restore archive",
+    "paused": "Paused connectors",
+    "stopped": "I stopped the source listeners",
+    "resume": "Resume connectors"
+  },
   "recovery": {
     "title": "Data recovery",
     "loading": "Reading the recovery state",

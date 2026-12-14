@@ -512,6 +512,27 @@
     "downloadDenied": "此文件无法再下载。你对其来源的访问已变更,或文件已过期。",
     "downloadFailed": "下载未完成。请重试。"
   },
+  "portable": {
+    "title": "便携备份",
+    "export": "导出归档",
+    "import": "导入归档",
+    "scope": "导出持久化文件、设置和关联记录。导出期间，所选插件将暂停运行。",
+    "requires": "依赖项",
+    "omitted": "排除项",
+    "password": "口令（至少 12 个字符）",
+    "download": "下载归档",
+    "file": "归档文件",
+    "limit": "最大为 64 MiB。",
+    "preview": "预览恢复",
+    "users": "目标用户 ID，源用户",
+    "agents": "目标智能体 ID，源智能体",
+    "agentImport": "导入智能体",
+    "replace": "替换现有数据",
+    "restore": "恢复归档",
+    "paused": "已暂停的连接器",
+    "stopped": "我已停止源实例上的监听器",
+    "resume": "恢复连接器运行"
+  },
   "recovery": {
     "title": "数据恢复",
     "loading": "正在读取恢复状态",

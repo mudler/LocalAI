@@ -216,6 +216,13 @@ func (r *Recovery) runPurge(ctx context.Context, addonID string, j journalRecord
 // swap; without one that restore stays blocked and is finished by a later
 // call. It never starts an add-on.
 func (r *Recovery) Reconcile(ctx context.Context) error {
+	if !r.locks.portable.TryLock() {
+		return ErrBusy
+	}
+	defer r.locks.portable.Unlock()
+	if err := r.settlePortable(ctx); err != nil {
+		return err
+	}
 	entries, err := os.ReadDir(filepath.Join(r.cfg.Root, "recovery"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil

@@ -512,6 +512,27 @@
     "downloadDenied": "File ini tidak dapat diunduh lagi. Akses Anda ke sumbernya berubah atau file telah kedaluwarsa.",
     "downloadFailed": "Pengunduhan tidak selesai. Coba lagi."
   },
+  "portable": {
+    "title": "Cadangan portabel",
+    "export": "Ekspor arsip",
+    "import": "Impor arsip",
+    "scope": "Ekspor berkas persisten, pengaturan, dan catatan terkait. Add-on yang dipilih dijeda selama ekspor.",
+    "requires": "Memerlukan",
+    "omitted": "Dikecualikan",
+    "password": "Frasa sandi (minimal 12 karakter)",
+    "download": "Unduh arsip",
+    "file": "Berkas arsip",
+    "limit": "Ukuran maksimal 64 MiB.",
+    "preview": "Pratinjau pemulihan",
+    "users": "ID pengguna tujuan untuk",
+    "agents": "ID agen tujuan untuk",
+    "agentImport": "Impor agen",
+    "replace": "Ganti data yang ada",
+    "restore": "Pulihkan arsip",
+    "paused": "Konektor dijeda",
+    "stopped": "Saya telah menghentikan pendengar di sumber",
+    "resume": "Lanjutkan konektor"
+  },
   "recovery": {
     "title": "Pemulihan data",
     "loading": "Membaca status pemulihan",

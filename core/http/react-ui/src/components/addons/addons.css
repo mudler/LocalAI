@@ -621,3 +621,21 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 .ao-waiting__addon { font-weight: 600; color: var(--dk-text); }
 .ao-waiting__facts { color: var(--dk-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
 .ao-waiting__action { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.ao-portable {
+  width: min(100%, var(--page-max-narrow));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.ao-portable input[type="file"] { max-width: 100%; }
+.ao-portable .ao-recovery__scope { gap: var(--sp-2); }
+.ao-portable .ao-recovery__scope label { flex-wrap: wrap; }
+
+@media (min-width: 640px) {
+  .ao-portable > .dk-btn { align-self: flex-start; }
+}

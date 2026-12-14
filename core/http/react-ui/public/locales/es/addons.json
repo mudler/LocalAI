@@ -512,6 +512,27 @@
     "downloadDenied": "Este archivo ya no se puede descargar. Tu acceso al origen cambió o el archivo caducó.",
     "downloadFailed": "La descarga no terminó. Inténtalo de nuevo."
   },
+  "portable": {
+    "title": "Copias portátiles",
+    "export": "Exportar archivo",
+    "import": "Importar archivo",
+    "scope": "Exporta archivos persistentes, ajustes y registros relacionados. Los complementos seleccionados se pausan durante la exportación.",
+    "requires": "Requiere",
+    "omitted": "Exclusiones",
+    "password": "Frase de contraseña (mínimo 12 caracteres)",
+    "download": "Descargar archivo",
+    "file": "Archivo de copia",
+    "limit": "Tamaño máximo de 64 MiB.",
+    "preview": "Vista previa de la restauración",
+    "users": "ID de usuario de destino para",
+    "agents": "ID de agente de destino para",
+    "agentImport": "Importar agente",
+    "replace": "Reemplazar datos existentes",
+    "restore": "Restaurar archivo",
+    "paused": "Conectores en pausa",
+    "stopped": "He detenido los servicios de escucha en el origen",
+    "resume": "Reanudar conectores"
+  },
   "recovery": {
     "title": "Recuperación de datos",
     "loading": "Leyendo el estado de recuperación",
