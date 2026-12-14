@@ -76,6 +76,7 @@ description. `patch` ignores all of it.
 | `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
 | `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
 | `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
+| `0112-cuda-fp4-token-gather.patch` | Research only. Set `LLAMA_LOCALAI_FP4_GATHER=1` to gather broadcast FP4 rows. Off by default. |
 
 ## Runtime switches
 
@@ -4813,3 +4814,25 @@ build `test-backend-ops` with Metal and run `-o MUL_MAT_ID` and
 the pad buffer order: a change there builds fine but gives wrong results, so
 run these tests after every bump that touches `ggml-metal-ops.cpp`.
 
+
+## Gather broadcast FP4 rows (0112)
+
+The native CUDA FP4 path usually packs one row per token and writes
+a copy for each expert. The experiment keeps a single row. MMQ uses
+the destination slot to find the token, even in Stream-K fixup tiles.
+Only the NVFP4 scale array still uses one entry per route.
+
+Each token must broadcast to multiple experts. The number of experts
+per token must be a power of two. Single-token and oversized inputs keep the original layout.
+Check that the destination ID still equals token times fanout plus slot
+after a pin update. Compare raw outputs with the switch off and on.
+
+Apply `patches/tests/0112-fp4-token-gather-tests.diff` to the patched tree.
+Rebuild `test-backend-ops` and run each mode in a new process on Blackwell.
+Check stderr for the first eligible call and its token and expert counts.
+
+```sh
+for mode in 0 1; do
+    LLAMA_LOCALAI_FP4_GATHER=$mode test-backend-ops test -b CUDA0 -o MUL_MAT_ID_W4A4
+done
+```

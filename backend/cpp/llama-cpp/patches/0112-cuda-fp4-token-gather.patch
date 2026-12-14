@@ -1,0 +1,136 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: gather packed FP4 rows by token in broadcast expert products.
+
+diff --git a/ggml/src/ggml-cuda/localai-fp4-gather.cuh b/ggml/src/ggml-cuda/localai-fp4-gather.cuh
+new file mode 100644
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-fp4-gather.cuh
+@@ -0,0 +1,18 @@
++#pragma once
++
++#include <climits>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++
++static inline bool localai_fp4_gather(int64_t tokens, int64_t used) {
++    static const bool enabled = [tokens, used] {
++        const char * value = std::getenv("LLAMA_LOCALAI_FP4_GATHER");
++        if (value && std::strcmp(value, "1") == 0) {
++            std::fprintf(stderr, "LocalAI FP4 gather enabled, tokens=%d, used=%d\n", int(tokens), int(used));
++            return true;
++        }
++        return false;
++    }();
++    return enabled;
++}
+diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
+--- a/ggml/src/ggml-cuda/mmq.cu
++++ b/ggml/src/ggml-cuda/mmq.cu
+@@ -95,2 +95,3 @@
+ // LocalAI: narrow expert tails (0106), after the type dispatcher.
++#include "localai-fp4-gather.cuh"
+ #include "localai-mmq-group-policy.cuh"
+@@ -357,3 +358,9 @@
+ 
+-    const size_t nbytes_src1_q8_1 = ne12*n_expert_used*ne10_padded * y_block_size/y_values_per_block + src1_q8_1_padding;
++    // LocalAI: pack a broadcast row once. Keep the destination and scale arrays in route order.
++    constexpr int words = sizeof(block_fp4_mmq) / sizeof(int);
++    const bool gather = use_native_fp4 && dedup_bcast && ne12 > 1 &&
++                        ne_get_rows <= INT_MAX / words && ne10_padded > 0 && ne12 <= INT_MAX / words * int64_t(QK_FP4_MMQ) / ne10_padded &&
++                        (n_expert_used & (n_expert_used - 1)) == 0 && localai_fp4_gather(ne12, n_expert_used);
++    const int64_t packed_rows = gather ? ne12 : ne_get_rows;
++    const size_t nbytes_src1_q8_1 = packed_rows*ne10_padded * y_block_size/y_values_per_block + src1_q8_1_padding;
+     ggml_cuda_pool_alloc<char> src1_q8_1(ctx.pool(), nbytes_src1_q8_1);
+@@ -378,3 +385,3 @@
+                 quantize_scatter_mmq_fp4_cuda(src1->data, src1->type, ids_src1.get(), src1_q8_1.get(), src1_scale.ptr, src0->type, use_aligned_float8, ne10,
+-                                        /*stride_token=*/s12, ne10_padded, ne12, ne11_flat, n_expert_used, stream);
++                                        /*stride_token=*/s12, ne10_padded, ne12, packed_rows, n_expert_used, stream);
+             } else {
+@@ -402,3 +409,3 @@
+         src1_scale.ptr,
+-        ne00, ne01, ne_get_rows, s01, ne_get_rows, s1,
++        ne00, ne01, ne_get_rows, s01, packed_rows, s1,
+         ne02,    1, s02, s12, s2,
+diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
+--- a/ggml/src/ggml-cuda/mmq.cuh
++++ b/ggml/src/ggml-cuda/mmq.cuh
+@@ -945,3 +945,4 @@
+         const int stride_row_x, const int ncols_y, const int stride_col_dst,
+-        const int tile_x_i_max, const int tile_y_j_sup, const int kb0_start, const int kb0_stop) {
++        const int tile_x_i_max, const int tile_y_j_sup, const int kb0_start, const int kb0_stop,
++        const int * route_ids, const int token_shift) {
+     static_assert(!(fixup && has_fusion), "the fused gate/up path does not split K");
+@@ -977,2 +978,17 @@
+ 
++    // LocalAI: compute the packed word offsets once per tile. The fixup path
++    // writes to contiguous columns, so its shared output IDs cannot index y.
++    constexpr int lanes = nwarps * warp_size;
++    int offsets[(J * MMQ_TILE_Y_K + lanes - 1) / lanes];
++    if constexpr (prec_src1 == GGML_PREC_Q4) {
++        static_assert(sz == MMQ_TILE_Y_K, "one packed block per column");
++#pragma unroll
++        for (int l0 = 0; l0 < J * MMQ_TILE_Y_K; l0 += lanes) {
++            const int l = l0 + threadIdx.y * warp_size + threadIdx.x;
++            const int j = l / sz;
++            offsets[l0 / lanes] = token_shift ?
++                (j < tile_y_j_sup ? (route_ids[j] >> token_shift) * sz + l % sz : 0) : l;
++        }
++    }
++
+     for (int kb0 = kb0_start; kb0 < kb0_stop; kb0 += blocks_per_iter) {
+@@ -985,3 +1001,3 @@
+ 
+-                tile_y[l] = by0[l];
++                tile_y[l] = by0[prec_src1 == GGML_PREC_Q4 ? offsets[l0 / lanes] : l];
+             }
+@@ -1001,3 +1017,3 @@
+ 
+-                tile_y[l] = by0[l];
++                tile_y[l] = by0[prec_src1 == GGML_PREC_Q4 ? offsets[l0 / lanes] : l];
+             }
+@@ -1087,2 +1103,6 @@
+ 
++    // LocalAI: for shared FP4 rows, ncols_dst = ncols_y * power-of-two fanout.
++    const int token_shift = prec_src1 == GGML_PREC_Q4 && ids_dst && ncols_y < ncols_dst ?
++                            __ffs(ncols_dst) - __ffs(ncols_y) : 0;
++
+     // Initialize the ids for writing back data with just the index.
+@@ -1171,5 +1191,5 @@
+         mul_mat_q_process_tile<type, J, fallback, fixup, prec_src1, has_fusion>
+-            (x, x_gate, offset_x, y + offset_y, ids_dst_shared, dst + offset_dst, tmp_fixup, y_scale_tile,
++            (x, x_gate, offset_x, token_shift ? y : y + offset_y, ids_dst_shared, dst + offset_dst, tmp_fixup, y_scale_tile,
+              glu_op, glu_limit, x_scale_tile, gate_scale_tile, stride_row_x, ncols_y, stride_col_dst,
+-             tile_x_i_max, col_high - col_low, 0, blocks_per_ne00.z);
++             tile_x_i_max, col_high - col_low, 0, blocks_per_ne00.z, token_shift ? ids_dst + col_low : nullptr, token_shift);
+         return;
+@@ -1249,5 +1269,5 @@
+         mul_mat_q_process_tile<type, J, fallback, fixup, prec_src1, false>
+-            (x, x_gate, offset_x, y + offset_y, ids_dst_shared, dst + offset_dst, tmp_fixup, y_scale_tile,
++            (x, x_gate, offset_x, token_shift ? y : y + offset_y, ids_dst_shared, dst + offset_dst, tmp_fixup, y_scale_tile,
+              glu_op, glu_limit, x_scale_tile, gate_scale, stride_row_x, ncols_y, stride_col_dst,
+-             tile_x_i_max, col_high - col_low, kb0_start, kb0_stop);
++             tile_x_i_max, col_high - col_low, kb0_start, kb0_stop, token_shift ? ids_dst + col_low : nullptr, token_shift);
+ 
+@@ -1317,5 +1337,5 @@
+     mul_mat_q_process_tile<type, J, fallback, fixup, prec_src1, false>
+-        (x, x_gate, offset_x, y + offset_y, ids_dst_shared, dst + offset_dst, tmp_fixup, y_scale_tile,
++        (x, x_gate, offset_x, token_shift ? y : y + offset_y, ids_dst_shared, dst + offset_dst, tmp_fixup, y_scale_tile,
+          glu_op, glu_limit, x_scale_tile, gate_scale, stride_row_x, ncols_y, stride_col_dst,
+-         tile_x_i_max, col_high - col_low, kb0_start, kb0_stop);
++         tile_x_i_max, col_high - col_low, kb0_start, kb0_stop, token_shift ? ids_dst + col_low : nullptr, token_shift);
+ }
+diff --git a/ggml/src/ggml-cuda/quantize.cu b/ggml/src/ggml-cuda/quantize.cu
+--- a/ggml/src/ggml-cuda/quantize.cu
++++ b/ggml/src/ggml-cuda/quantize.cu
+@@ -392,3 +392,3 @@
+ 
+-        if constexpr (scatter) {
++        if (scatter && ne1 != gridDim.x) { // LocalAI: one packed row per token when ne1 == gridDim.x
+ #pragma unroll
+@@ -511,3 +511,3 @@
+     block_fp4_mmq * y = (block_fp4_mmq *) vy;
+-    if constexpr (scatter) {
++    if (scatter && ne1 != gridDim.x) { // LocalAI: one packed row per token when ne1 == gridDim.x
+ #pragma unroll

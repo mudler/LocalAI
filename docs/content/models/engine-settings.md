@@ -537,6 +537,10 @@ variable from the option before it loads the model. A change applies the next
 time the model loads. A variable that is already set in the environment of
 LocalAI wins over the option.
 
+**CUDA FP4 experiment 0112.** On Blackwell, `LLAMA_LOCALAI_FP4_GATHER=1`
+shares packed activations across experts that receive the same input token.
+This backend variable defaults to off and has no model option.
+
 The default of **Quicker reading of long prompts** and
 **Quicker prompt reading for some model designs** is **Auto**:
 LocalAI enables both changes on GB10 (DGX Spark). On an RTX 5090,
