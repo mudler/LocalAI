@@ -519,6 +519,9 @@ template:
 
 ### Sophon Realtime v2
 
+Install the voice activity detector with `local-ai models install silero-vad-ggml`.
+The example uses it to detect pauses automatically.
+
 Download the four GGUF files listed below from the
 [Sophon release](https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/tree/1e638bc95868c1a267dda6e6da1fc9edfb650420).
 Put them in the models directory alongside this configuration in `sophon.yaml`.
@@ -539,9 +542,10 @@ options:
 known_usecases: [realtime_audio]
 pipeline:
   any_to_any: true
+  vad: silero-vad-ggml
 ```
 
-Open Realtime in the web UI and select `sophon`, or connect to
+Open the Talk add-on and select `sophon`, or connect to
 `/v1/realtime?model=sophon`. The two brain slots serve one conversation
 at a time. Choose `chelsie` (default) or `brand` for English, or
 `chelsie_zh` or `brand_zh` for Chinese. This configuration uses built-in
@@ -550,10 +554,9 @@ of audio. Each recording rounds up to the next 160 ms. If audio is malformed
 or too long, the backend rejects the turn. Submit a new input before you
 request another response.
 
-For manual turns, send `input_audio_buffer.commit` and then `response.create`.
-For automatic turns, install `silero-vad-ggml` and set `pipeline.vad` to
-`silero-vad-ggml`. LocalAI decides when to commit in both cases. This
-integration skips Sophon's separate turn judge. Use `response.cancel` to
+For manual turns, omit `pipeline.vad` and select **Done speaking** in Talk.
+An API client sends `input_audio_buffer.commit` and then `response.create`.
+Both modes use LocalAI's turn boundaries and skip Sophon's separate turn judge. Use `response.cancel` to
 interrupt speech. The backend continues to receive audio while replying.
 The model can prepare the next clause while the current clause plays.
 The transcript includes each clause after the talker finishes it.
