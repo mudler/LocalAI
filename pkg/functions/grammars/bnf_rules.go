@@ -26,12 +26,18 @@ var (
 		"null": `"null" space`,
 	}
 
-	INVALID_RULE_CHARS_RE     = regexp.MustCompile(`[^a-zA-Z0-9-]+`)
-	GRAMMAR_LITERAL_ESCAPE_RE = regexp.MustCompile(`[\r\n"]`)
+	INVALID_RULE_CHARS_RE = regexp.MustCompile(`[^a-zA-Z0-9-]+`)
+	// A literal holds the JSON encoding of a value, whose backslashes (\" \\
+	// \n \uXXXX) must reach the output as written. GBNF reads a backslash in
+	// a literal as the start of its own escape, so it must be escaped too:
+	// otherwise \" ends the literal and \n, \t, \u0001 turn into raw control
+	// characters, which is not valid JSON.
+	GRAMMAR_LITERAL_ESCAPE_RE = regexp.MustCompile(`[\r\n"\\]`)
 	GRAMMAR_LITERAL_ESCAPES   = map[string]string{
 		"\r": `\r`,
 		"\n": `\n`,
 		`"`:  `\"`,
+		`\`:  `\\`,
 	}
 )
 
