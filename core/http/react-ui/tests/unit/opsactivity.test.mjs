@@ -127,6 +127,7 @@ test('ops activity: an add-on upgrade shows its versions and stage', async () =>
   const t = await translator('en')
   assert.equal(detailOf({ isAddon: true, fromVersion: '1.0', toVersion: '1.1', stage: 'backing-up' }, t), '1.0 to 1.1 · Creating and verifying backup')
   assert.equal(detailOf({ isAddon: true, message: 'ignored' }, t), '')
+  assert.equal(detailOf({ isAddon: true, stage: 'future-stage', message: 'ignored' }, t), '')
 })
 
 test('ops activity: Cancel is for work that can be called off, not for a failure or a cancel already waiting', () => {
