@@ -75,6 +75,9 @@ function Handoff({ pending, resume, t }) {
   return (
     <div className="ao-recovery__scope">
       <strong className="ao-wrap">{t('portable.paused')} {pending.paused.join(', ')}</strong>
+      {pending.blockers?.map((message, i) => (
+        <div key={i} className="ao-entry__note ao-wrap" data-tone="error" role="alert">{message}</div>
+      ))}
       <label><input className="dk-check" type="checkbox" checked={stopped} onChange={e => setStopped(e.target.checked)} />{t('portable.stopped')}</label>
       <Button size="sm" disabled={!stopped} onClick={() => resume(pending.restore_id)}>{t('portable.resume')}</Button>
     </div>
@@ -151,7 +154,14 @@ export default function PortableRecovery({ api, addonId, refresh }) {
 
   function resume(restore_id) {
     run('handoff', async send => {
-      await send({ restore_id, source_stopped: true })
+      const { paused, blockers } = await send({ restore_id, source_stopped: true })
+      // A token that needs renewed authorization leaves this handoff pending.
+      if (paused?.length || blockers?.length) {
+        setPending(current => current.map(item => item.restore_id === restore_id
+          ? { ...item, paused: paused?.length ? paused : item.paused, blockers }
+          : item))
+        return
+      }
       setPending(current => current.filter(p => p.restore_id !== restore_id))
       refresh()
     })

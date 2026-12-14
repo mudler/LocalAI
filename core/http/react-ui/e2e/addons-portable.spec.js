@@ -94,8 +94,16 @@ test('require reviewed mappings, replacement consent and a separate handoff', as
   const resume = page.getByRole('button', { name: 'Resume connectors' })
   await expect(resume).toBeDisabled()
   await page.getByLabel('I stopped the source listeners').check()
+  const reason = 'Reauthorize the connector on the source and export a new backup before handoff.'
+  await page.route('**/api/addons/recovery/portable/handoff', r => r.fulfill({
+    json: { restore_id: 'restore-1', paused: ['slack'], blockers: [reason] },
+  }), { times: 1 })
+  await resume.click()
+  await expect(page.locator('.ao-portable').getByRole('alert')).toHaveText(reason)
+  await expect(page.getByText('Paused connectors slack')).toBeVisible()
   await resume.click()
   await expect(resume).toHaveCount(0)
+  await expect(page.getByText(reason)).toHaveCount(0)
   expect(calls.at(-1)).toMatchObject({ action: 'handoff', restore_id: 'restore-1', source_stopped: true })
 })
 
