@@ -33,6 +33,8 @@ type ringEntry struct {
 // by count and by bytes, oldest out. dropped is the number of the newest event
 // that was evicted: a client that has seen less than that cannot be served.
 type eventRing struct {
+	// to is where the run answers, set before the run emits.
+	to       *session.Destination
 	mu       sync.Mutex
 	run      string
 	last     int

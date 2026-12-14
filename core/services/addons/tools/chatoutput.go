@@ -79,3 +79,25 @@ func HeldOutputResult(addon, tool, id, resource string, payload json.RawMessage)
 	}
 	return r.JSON()
 }
+
+// ConfirmedNote opens the note of a change the person confirmed in the web UI
+// after the chat had left it waiting.
+const ConfirmedNote = "The person confirmed this change in the web UI. "
+
+// AppliedOutputResult is the entry a chat gets when the person confirmed, in
+// the browser, a plain write the chat had left waiting: the "applied" document
+// a change made at once gives, with its undo, without the add-on's result. It
+// keeps the operation ID of the held change, so the card draws the operation
+// once, as applied. It fits the 2 KiB a chat keeps of a tool's output.
+func AppliedOutputResult(addon, tool, id, resource string, payload json.RawMessage) string {
+	r := ToolResult{Kind: ResultApplied, Tool: ToolName(addon, tool), Applied: &AppliedRef{ID: id, ResourceID: resource, AddonID: addon, Action: "write", Count: 1}}
+	r.Note = ConfirmedNote + applyUndoNote(r.Applied, payload)
+	for len(r.JSON()) > 2048 && len(r.Applied.Undo) > 0 {
+		u := []rune(r.Applied.Undo)
+		r.Applied.Undo = string(u[:len(u)/2])
+	}
+	if len(r.JSON()) > 2048 {
+		r.Note, r.Applied.Reason = "", ""
+	}
+	return r.JSON()
+}

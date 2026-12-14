@@ -52,6 +52,19 @@ const (
 // sandbox: the host sends it before gVisor saves the state (Server.Checkpoint).
 const TypeCheckpoint = "checkpoint"
 
+// CapDelta is the message of the ok that answers a health request of an agent
+// that stacked a delta layer above the lower tree and hid both from the other
+// processes of the guest. A host that asked for one must see it: an older
+// agent ignores the request and shows the lower tree alone, which would be
+// stale files. The value "delta" is that of agents that left the tree
+// readable, with the files that were deleted since; a host must not share
+// with them, so it is not used again.
+const CapDelta = "delta-hidden"
+
+// EnvDelta is "1" in the environment of the agent when the host offers a delta
+// layer (see BootConfig.DeltaBind and DeltaTag).
+const EnvDelta = "SANDBOX_AGENT_DELTA"
+
 // ErrFrameTooLarge means a frame body is larger than MaxFrame.
 var ErrFrameTooLarge = errors.New("guestagent: frame too large")
 

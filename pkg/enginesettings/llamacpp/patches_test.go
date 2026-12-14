@@ -23,21 +23,25 @@ func readBackendFile(name string) string {
 	return string(b)
 }
 
-// notSwitches are LLAMA_LOCALAI variables a patch reads that do not turn the
-// patch on or off, with the reason. They have no switch in the editor.
+// notSwitches are LLAMA_LOCALAI variables that have no model option or
+// editor control. Each entry explains why the variable is omitted.
 var notSwitches = map[string]string{
-	"LLAMA_LOCALAI_FIT_STREAM":             "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
-	"LLAMA_LOCALAI_RAM_MIB":                "overrides the RAM budget of disk streaming, to test a model that does not fit",
-	"LLAMA_LOCALAI_STREAM_MADV":            "turns off the mapping advice of disk streaming, for A/B tests",
-	"LLAMA_LOCALAI_EXPERT_READAHEAD":       "turns off the expert read-ahead of disk streaming, for A/B tests",
-	"LLAMA_LOCALAI_MOE_STREAM_DIRECT":      "chooses direct I/O for the expert reads of MoE streaming (auto, on, off), for A/B tests",
-	"LLAMA_LOCALAI_MOE_STREAM_IO_THREADS":  "the number of reader threads of MoE streaming, for tuning",
-	"LLAMA_LOCALAI_MOE_STREAM_STAGING_MIB": "the size of the pinned staging buffers of MoE streaming, for tuning",
-	"LLAMA_LOCALAI_MOE_STREAM_PIECE_KIB":   "the largest single read of MoE streaming, for tuning",
-	"LLAMA_LOCALAI_MOE_STREAM_LOG":         "logs one line per expert upload of MoE streaming, for debugging",
-	"LLAMA_LOCALAI_MOE_STREAM_UBATCH":      "the prompt ubatch fit_stream sets for MoE streaming (0 keeps the configured one), for A/B tests",
-	"LLAMA_LOCALAI_MOE_PREFETCH_MIB":       "the memory of the read-ahead slots of MoE streaming, which fit_stream takes from the device tier, for tuning",
-	"LLAMA_LOCALAI_MOE_PREFETCH_THREADS":   "the number of read-ahead threads of MoE streaming, for tuning",
+	"LLAMA_LOCALAI_CKPT_FORK":                "backend-only A/B switch for checkpoint forks in the RAM prompt cache (0101 has no model option)",
+	"LLAMA_LOCALAI_FIT_STREAM":               "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
+	"LLAMA_LOCALAI_DFLASH_TAP":               "which tensor of a Qwen4 layer a DFlash2 drafter reads (mix: the attention pre-mix, the default; mean: the stream mean as upstream), for A/B tests and to go back",
+	"LLAMA_LOCALAI_RAM_MIB":                  "overrides the RAM budget of disk streaming, to test a model that does not fit",
+	"LLAMA_LOCALAI_STREAM_MADV":              "turns off the mapping advice of disk streaming, for A/B tests",
+	"LLAMA_LOCALAI_EXPERT_READAHEAD":         "turns off the expert read-ahead of disk streaming, for A/B tests",
+	"LLAMA_LOCALAI_MOE_STREAM_DIRECT":        "chooses direct I/O or the page cache for the expert reads of MoE streaming (auto, on, off); auto uses the page cache when the free memory holds the model file",
+	"LLAMA_LOCALAI_MOE_STREAM_IO_THREADS":    "the number of reader threads of MoE streaming, for tuning",
+	"LLAMA_LOCALAI_MOE_STREAM_STAGING_MIB":   "the size of the pinned staging buffers of MoE streaming, for tuning",
+	"LLAMA_LOCALAI_MOE_STREAM_PIECE_KIB":     "the largest single read of MoE streaming, for tuning",
+	"LLAMA_LOCALAI_MOE_STREAM_LOG":           "logs one line per expert upload of MoE streaming, for debugging",
+	"LLAMA_LOCALAI_MOE_STREAM_UBATCH":        "the prompt ubatch fit_stream sets for MoE streaming (0 keeps the configured one), for A/B tests",
+	"LLAMA_LOCALAI_MOE_STREAM_UBATCH_FIRST":  "whether fit_stream lets the prompt ubatch take up to 1 GiB of the device tier before it lowers the ubatch (auto: on Apple silicon), for A/B tests",
+	"LLAMA_LOCALAI_MOE_PREFETCH_MIB":         "the memory of the read-ahead slots of MoE streaming, which fit_stream takes from the device tier, for tuning",
+	"LLAMA_LOCALAI_MOE_PREFETCH_THREADS":     "the number of read-ahead threads of MoE streaming, for tuning",
+	"LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS": "the size of the batch that fills the MoE cache at load (512), for tuning",
 }
 
 var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
@@ -57,12 +61,22 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_graph_arenas":         "LLAMA_LOCALAI_GRAPH_ARENAS",
 			"localai_split_gate":           "LLAMA_LOCALAI_SPLIT_GATE",
 			"localai_small_k_inclusive":    "LLAMA_LOCALAI_SMALL_K_INCLUSIVE",
+			"localai_mmvq_geom":            "LLAMA_LOCALAI_MMVQ_GEOM",
+			"localai_li_small_tile":        "LLAMA_LOCALAI_LI_SMALL_TILE",
+			"localai_hc_norm":              "LLAMA_LOCALAI_HC_NORM",
 			"localai_rdna35_q6k_mmq":       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
 			"localai_rdna35_fa_wmma_nogqa": "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA",
 			"localai_metal_moe_fewrow":     "LLAMA_LOCALAI_METAL_MOE_FEWROW",
 			"localai_metal_fa_gqa":         "LLAMA_LOCALAI_METAL_FA_GQA",
 			"localai_moe_stream":           "LLAMA_LOCALAI_MOE_STREAM",
 			"localai_moe_prefetch":         "LLAMA_LOCALAI_MOE_PREFETCH",
+			"localai_moe_cache_preload":    "LLAMA_LOCALAI_MOE_CACHE_PRELOAD",
+			"localai_mmq_fused_iq":         "LLAMA_LOCALAI_MMQ_FUSED_IQ",
+			"localai_fa_q4_0_rows":         "LLAMA_LOCALAI_FA_Q4_0_ROWS",
+			"localai_ngram_auto":           "LLAMA_LOCALAI_NGRAM_AUTO",
+			"localai_mtp_lookup":           "LLAMA_LOCALAI_MTP_LOOKUP",
+			"localai_mmq_group":            "LLAMA_LOCALAI_MMQ_GROUP",
+			"localai_gdn_mma":            "LLAMA_LOCALAI_GDN_MMA",
 		}))
 	})
 
@@ -121,7 +135,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				auto = append(auto, s.Option)
 			}
 		}
-		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_moe_prefetch"}))
+		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma"}))
 		// The editor shows a default that is on or off, or Auto.
 		for _, f := range engine.Schema().Flags {
 			if f.Group == lc.GroupPatches {
@@ -134,7 +148,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		doc := readBackendFile("PATCHES.md")
 		rows := map[string]string{}
 		for _, line := range strings.Split(doc, "\n") {
-			if strings.HasPrefix(line, "| `00") {
+			if strings.HasPrefix(line, "| `0") {
 				rows[strings.SplitN(line, "`", 3)[1]] = line
 			}
 		}

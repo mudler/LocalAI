@@ -494,6 +494,35 @@ func (c *RegistrationClient) drainForShutdown(ctx context.Context, nodeID string
 	return c.postDrain(ctx, nodeID, map[string]bool{"shutdown": true, "loads_ended": loadsEnded})
 }
 
+// StagedModels asks the frontend about the models staged to this node
+// (POST /api/node/{id}/staged-models). An error means no answer, and the
+// storage reclaim of the node then deletes nothing.
+func (c *RegistrationClient) StagedModels(ctx context.Context, nodeID string, q workerctl.StagedModelsQuery) (*workerctl.StagedModelsAnswer, error) {
+	body, err := json.Marshal(q)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL()+"/api/node/"+nodeID+"/staged-models", bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("creating staged models query: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	c.setAuth(req)
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("staged models query refused with status %d", resp.StatusCode)
+	}
+	var out workerctl.StagedModelsAnswer
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&out); err != nil {
+		return nil, fmt.Errorf("reading the staged models answer: %w", err)
+	}
+	return &out, nil
+}
+
 // SplitSync sends the split report of a node and returns the model-split
 // workers attached to it (POST /api/node/{id}/split). An error leaves the
 // caller with its last answer: the frontend may be down, or may not share

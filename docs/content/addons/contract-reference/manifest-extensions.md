@@ -401,6 +401,10 @@ own record of the grants.
 - `agentScoped: true` (feature level 2) lets a saved agent name the resources it may
   use. It needs a `list`, because the host builds the choices from it. See
   [Resource listing for agents]({{% relref "/addons/contract-reference/owner-forwarding#resource-listing-for-agents" %}}).
+- `agentDefault: "all"` (feature level 33) says that a saved agent that lists no
+  resource may use every resource of the add-on. Without it, no list means no
+  resource. It needs `agentScoped`. See
+  [Resources of an agent]({{% relref "/addons/contract-reference/owner-forwarding#resources-of-an-agent-feature-level-33" %}}).
 - The manifest `api` range must reach 2. A manifest that declares a listing with
   `api.max` 1 is refused.
 - The tool is a read tool that takes exactly `{}`. The result lists at most 100
@@ -857,3 +861,21 @@ read). The name alone does not opt in. The read receives the provider's invocati
 ID and returns `{"progress":{"message":"Indexing documents","percent":40}}`;
 omit `percent` when unknown and return `{"progress":null}` to clear. The SDK's
 `progress.Store` scopes these snapshots to the authenticated actor and invocation.
+
+### Reminder sources (feature level 30)
+
+An entry of `capabilities.events` can name the people to remind of the time of a
+thing, with `recipients`, `detail` and `overdue`. A manifest that uses one of
+these fields, or a `{a.dot.path}` placeholder in `link`, declares
+`featureLevel: 30`. The rules are in
+[Reminders]({{% relref "/addons/contract-reference/reminders#manifest-fields" %}}).
+
+An add-on with such an event may declare `delegation.notifyPurposes` without the
+`connector.notify` host operation: the person chooses where the messages go, and
+the add-on gets no way to write one.
+
+### Home widgets (feature level 31)
+
+`capabilities.ui.widgets` declares tiles a person may add to Home. A manifest that
+has the field declares `featureLevel: 31`. The rules are in
+[Home widgets]({{% relref "/addons/contract-reference/apps-and-pages#home-widgets-feature-level-31" %}}).

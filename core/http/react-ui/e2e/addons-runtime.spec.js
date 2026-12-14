@@ -184,14 +184,17 @@ test.describe('Add-on UI runtime', () => {
     await context.close()
   })
 
-  test('esm: deep links, the bare add-on address and a proxy path prefix reach the same declared page', async ({ browser }) => {
+  test('esm: deep links, the bare add-on address and a proxy path prefix reach the declared page', async ({ browser }) => {
     const { context: direct, page: deep } = await browserAs(browser, 'member')
     await deep.goto('/app/addons/uifixture/dialog/opened/two?from=deep')
     await expect(deep.getByTestId('fx-where')).toHaveText('page=dialog path=opened/two', { timeout: 20_000 })
     await deep.reload()
     await expect(deep.getByTestId('fx-where')).toHaveText('page=dialog path=opened/two', { timeout: 20_000 })
-    // The address of the add-on alone is its main page.
+    // The address of the add-on alone is the host's page about it, which leads
+    // to its main page.
     await deep.goto('/app/addons/uifixture')
+    await expect(deep.getByTestId('addon-detail')).toBeVisible({ timeout: 20_000 })
+    await deep.getByTestId('addon-open').click()
     await expect(deep).toHaveURL(/\/app\/addons\/uifixture\/home$/)
     await expect(deep.getByTestId('fx-title')).toBeVisible({ timeout: 20_000 })
     // A page the add-on did not declare is a missing page, never its code.

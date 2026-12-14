@@ -25,17 +25,17 @@ var _ PromptCacheControl = (*nodeControl)(nil)
 
 // PromptCacheSync sends promptcache.sync over the link of the carrier.
 func (a *nodeControl) PromptCacheSync(ctx context.Context, nodeID string, req workerctl.PromptCacheSyncRequest, timeout time.Duration) (*workerctl.PromptCacheSyncReply, error) {
-	return promptCacheCall[workerctl.PromptCacheSyncRequest, workerctl.PromptCacheSyncReply](ctx, a.link, nodeID, workerctl.VerbPromptCacheSync, req, timeout)
+	return boundedCall[workerctl.PromptCacheSyncRequest, workerctl.PromptCacheSyncReply](ctx, a.link, nodeID, workerctl.VerbPromptCacheSync, req, timeout)
 }
 
 // PromptCacheUsage sends promptcache.usage over the link of the carrier.
 func (a *nodeControl) PromptCacheUsage(ctx context.Context, nodeID string, timeout time.Duration) (*workerctl.PromptCacheUsageReply, error) {
-	return promptCacheCall[workerctl.PromptCacheUsageRequest, workerctl.PromptCacheUsageReply](ctx, a.link, nodeID, workerctl.VerbPromptCacheUsage, workerctl.PromptCacheUsageRequest{}, timeout)
+	return boundedCall[workerctl.PromptCacheUsageRequest, workerctl.PromptCacheUsageReply](ctx, a.link, nodeID, workerctl.VerbPromptCacheUsage, workerctl.PromptCacheUsageRequest{}, timeout)
 }
 
-// promptCacheCall bounds the call by the deadline of ctx and maps a worker
+// boundedCall bounds the call by the deadline of ctx and maps a worker
 // that does not serve the verb onto ErrNoRoute.
-func promptCacheCall[Req, Reply any](ctx context.Context, link controlLink, nodeID, verb string, req Req, timeout time.Duration) (*Reply, error) {
+func boundedCall[Req, Reply any](ctx context.Context, link controlLink, nodeID, verb string, req Req, timeout time.Duration) (*Reply, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

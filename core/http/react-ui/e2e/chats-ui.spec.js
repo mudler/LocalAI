@@ -102,6 +102,28 @@ test.describe('Chats page with a stubbed API', () => {
     expect(api.state.calls.find(c => c.method === 'PATCH')).toMatchObject({ body: { text: 'add delivery time in days' } })
   })
 
+  // Unchanged text shows Resend and still re-runs from that line: skipping the
+  // post made the button look dead on an unanswered last message.
+  test('Resend posts when the message text is unchanged', async ({ page }) => {
+    const api = newChatsApi(page, { pending: [], running: false })
+    await api.install()
+    await page.route('**/api/chats/c1/messages/*/edit', async route => {
+      api.state.calls.push({ method: 'POST', url: new URL(route.request().url()).pathname, body: route.request().postDataJSON() })
+      return route.fulfill({ json: { started: true } })
+    })
+    await page.goto('/app/chats/c1')
+
+    const mine = page.locator('[data-testid="chat-message"][data-role="user"]').first()
+    await mine.hover()
+    await mine.getByRole('button', { name: 'Edit message' }).click()
+    await expect(page.getByRole('button', { name: 'Resend' })).toBeVisible()
+    await page.getByRole('button', { name: 'Resend' }).click()
+
+    await expect.poll(() => api.state.calls.find(c => c.url.endsWith('/messages/1/edit'))).toMatchObject({
+      body: { text: 'compare the quotes' },
+    })
+  })
+
   test('cancels a waiting message', async ({ page }) => {
     const api = newChatsApi(page)
     await api.install()

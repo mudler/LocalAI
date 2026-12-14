@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -37,20 +38,20 @@ const (
 // declares the ability; no binding setting turns it off. A failure never
 // blocks the answer: it is logged and the turn goes on without context. The
 // caller calls it once, when the chat of the thread has just been made. It
-// returns the block and the counts; the caller stores the block, as given to
-// the model, for the owner to read.
-func (c *Connectors) threadDirective(ctx context.Context, b connectors.Binding, token string, m contract.ConnectorMessage) (string, threadStats) {
+// returns the block, the counts and who wrote the lines of the block; the
+// caller stores the block, as given to the model, for the owner to read.
+func (c *Connectors) threadDirective(ctx context.Context, b connectors.Binding, token string, m contract.ConnectorMessage) (string, threadStats, carried) {
 	if m.Thread == "" {
-		return "", threadStats{}
+		return "", threadStats{}, carried{}
 	}
 	kinds, err := c.o.Transport.Kinds(ctx)
 	if err != nil {
-		return "", threadStats{}
+		return "", threadStats{}, carried{}
 	}
 	k, ok := kindFor(kinds, b)
 	if !ok || !k.ServesThreadHistory() {
 		c.log.Info("studio: thread history not read", "binding", b.ID, "kind", b.Kind, "reason", "kind serves no thread history")
-		return "", threadStats{}
+		return "", threadStats{}, carried{}
 	}
 	ctx, cancel := context.WithTimeout(ctx, threadContextTimeout)
 	defer cancel()
@@ -63,11 +64,11 @@ func (c *Connectors) threadDirective(ctx context.Context, b connectors.Binding, 
 	}
 	if err != nil {
 		c.log.Warn("studio: could not read the earlier messages of a thread", "binding", b.ID, "kind", b.Kind, "error", err)
-		return "", threadStats{}
+		return "", threadStats{}, carried{}
 	}
-	block, st := renderThread(resp.Messages, m.MessageID, threadAsker{ID: m.SenderID, Username: m.SenderUsername}, limit, threadContextBytes, resp.Truncated)
+	block, st, from := renderThread(resp.Messages, m.MessageID, threadAsker{ID: m.SenderID, Username: m.SenderUsername}, limit, threadContextBytes, resp.Truncated)
 	c.log.Info("studio: thread history read", st.fields(b.ID, b.Kind)...)
-	return block, st
+	return block, st, from
 }
 
 // threadStats counts what one thread read gave. It holds numbers only: the
@@ -95,24 +96,26 @@ func (st threadStats) fields(binding, kind string) []any {
 // no line breaks) and the angle brackets that could close the block are
 // replaced. File names are shown, the bytes of a file never are.
 func threadBlock(msgs []contract.ConnectorHistoryMessage, skipID string, asker threadAsker, limit, maxBytes int, truncated bool) string {
-	b, _ := renderThread(msgs, skipID, asker, limit, maxBytes, truncated)
+	b, _, _ := renderThread(msgs, skipID, asker, limit, maxBytes, truncated)
 	return b
 }
 
-// renderThread is threadBlock plus the counts for the log.
-func renderThread(msgs []contract.ConnectorHistoryMessage, skipID string, asker threadAsker, limit, maxBytes int, truncated bool) (string, threadStats) {
+// renderThread is threadBlock plus the counts for the log and the authors of
+// the lines in the block. The bot's own lines have no author to count.
+func renderThread(msgs []contract.ConnectorHistoryMessage, skipID string, asker threadAsker, limit, maxBytes int, truncated bool) (string, threadStats, carried) {
 	st := threadStats{Returned: len(msgs)}
 	var lines []string
+	var shown []contract.ConnectorHistoryMessage // the message of each line
 	for _, m := range msgs {
 		if skipID != "" && m.MessageID == skipID {
 			continue
 		}
 		if l := threadLine(m, asker); l != "" {
-			lines = append(lines, l)
+			lines, shown = append(lines, l), append(shown, m)
 		}
 	}
 	if limit > 0 && len(lines) > limit {
-		lines, truncated = lines[len(lines)-limit:], true
+		lines, shown, truncated = lines[len(lines)-limit:], shown[len(shown)-limit:], true
 	}
 	used, from := 0, len(lines)
 	for from > 0 {
@@ -131,10 +134,16 @@ func renderThread(msgs []contract.ConnectorHistoryMessage, skipID string, asker 
 	if from > 0 {
 		truncated = true
 	}
-	lines = lines[from:]
+	lines, shown = lines[from:], shown[from:]
 	if len(lines) == 0 {
 		st.Truncated = truncated
-		return "", st
+		return "", st, carried{}
+	}
+	var by carried
+	for _, m := range shown {
+		if !m.Own {
+			by.add(&session.Sender{ID: m.SenderID})
+		}
 	}
 	var sb strings.Builder
 	sb.WriteString(threadHeading + "\n<thread-messages>\n")
@@ -147,7 +156,7 @@ func renderThread(msgs []contract.ConnectorHistoryMessage, skipID string, asker 
 		sb.WriteString("\nOlder messages of the thread are not shown.")
 	}
 	st.Lines, st.Bytes, st.Truncated = len(lines), sb.Len(), truncated
-	return sb.String(), st
+	return sb.String(), st, by
 }
 
 // threadAsker identifies the sender of the message being answered, so that

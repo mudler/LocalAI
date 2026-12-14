@@ -486,6 +486,10 @@ func New(opts ...config.AppOption) (*Application, error) {
 		}
 	}
 
+	// Storage reclaim deletes through the gallery service, whose model manager
+	// the distributed wiring above may have replaced.
+	application.startStorageReclaim()
+
 	// The notification center needs the cluster message bus for its fan-out, so
 	// it starts after distributed wiring. It does not depend on the chats.
 	application.initNotifications()
@@ -524,18 +528,6 @@ func New(opts ...config.AppOption) (*Application, error) {
 
 	if err := application.ModelConfigLoader().LoadModelConfigsFromPath(options.SystemState.Model.ModelsPath, configLoaderOpts...); err != nil {
 		xlog.Error("error loading config files", "error", err)
-	}
-
-	// Bring the controller's stored revisions back in line with the
-	// configuration just loaded. An inference request may only establish a
-	// revision, never replace one, so a model whose stored value has drifted
-	// stays unroutable until something republishes it. This has to run after
-	// the load above: the loader is empty until then, and a resync against an
-	// empty loader silently reconciles nothing.
-	if revisionStore != nil {
-		if err := modeladmin.ResyncModelConfigRevisions(options.Context, application.ModelConfigLoader(), options, revisionStore); err != nil {
-			xlog.Warn("Failed to resync model config revisions", "error", err)
-		}
 	}
 
 	if err := gallery.RegisterBackends(options.SystemState, application.ModelLoader()); err != nil {
@@ -613,6 +605,15 @@ func New(opts ...config.AppOption) (*Application, error) {
 		xlog.Error("error downloading models", "error", err)
 	}
 
+	// Reconcile stored revisions after both config sources are loaded and
+	// preloading has finalized artifact bindings. Inference can establish a
+	// revision but cannot replace one that is stale after an offline edit.
+	if revisionStore != nil {
+		if err := modeladmin.ResyncModelConfigRevisions(options.Context, application.ModelConfigLoader(), options, revisionStore); err != nil {
+			xlog.Warn("Failed to resync model config revisions", "error", err)
+		}
+	}
+
 	// Catch up on model config changes whose invalidation this frontend
 	// missed. NATS keeps no history, so a change published while this
 	// frontend was disconnected is otherwise never applied here. Every
@@ -659,6 +660,8 @@ func New(opts ...config.AppOption) (*Application, error) {
 
 	application.ModelLoader().SetBackendLoggingEnabled(options.EnableBackendLogging)
 	application.startPromptCache(options)
+	application.startLocalTelemetry(options)
+	application.startWorkerHistory()
 
 	// Safety-net cleanup if the application context is cancelled without
 	// the caller invoking Shutdown directly. This is fire-and-forget — it
@@ -991,6 +994,7 @@ func workspaceStartupCleanup(ctx context.Context, options *config.ApplicationCon
 			// path, opened before the later steps that can still fail. Left
 			// open, Windows cannot remove it.
 			a.stopUpgradeRuns()
+			a.stopWorkerHistory()
 		}
 	}
 	ctx, cancel := context.WithCancel(ctx)

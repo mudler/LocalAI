@@ -1,9 +1,9 @@
 Upstream-Author: Xuan-Son Nguyen (@ngxson)
 Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/32303
-Adapted-by: Ettore Di Giacinto <mudler@localai.io> (rebased on the pin (server_prompt::lora instead of lora_changed; the startup lora config is server_prompt_cache::lora_disk); the tests, README and Python test of the pull request are left out)
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (backport of the head 69c8ff295 of the pull request, which is still open: the files are named by the SHA-256 of the whole prompt and the prompts are matched by comparing tokens; the tests, the README and the Python test of the pull request are left out)
 
 diff --git a/common/arg.cpp b/common/arg.cpp
-index 7b9db4263..ceaf9bdc4 100644
+index 84c413878..d265f4b9e 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
 @@ -1712,6 +1712,26 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
@@ -34,10 +34,10 @@ index 7b9db4263..ceaf9bdc4 100644
          {"-kvu", "--kv-unified"},
          {"-no-kvu", "--no-kv-unified"},
 diff --git a/common/common.h b/common/common.h
-index 14f3b2076..80af1672c 100644
+index 18ae336a3..0483a96cb 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -677,6 +677,8 @@ struct common_params {
+@@ -682,6 +682,8 @@ struct common_params {
      int32_t checkpoint_min_step = 8192;  // minimum spacing between context checkpoints
      int32_t cache_ram_mib       = 8192;  // -1 = no limit, 0 - disable, 1 = 1 MiB, etc.
      bool    cache_ram_explicit  = false; // set by --cache-ram, decision models disable the cache otherwise
@@ -47,115 +47,77 @@ index 14f3b2076..80af1672c 100644
      // llama-connect params
      bool        server_connect      = false;
 diff --git a/tools/server/server-common.cpp b/tools/server/server-common.cpp
-index af3ecd6cd..6167e9a9b 100644
+index 70af684ce..6ccf52007 100644
 --- a/tools/server/server-common.cpp
 +++ b/tools/server/server-common.cpp
-@@ -835,6 +835,7 @@ void server_tokens::keep_first(size_t n) {
-     }
-     tokens.resize(n);
-     hashes.resize(std::min(hashes.size(), n / hash_block_size));
-+    update_hashes();
- }
+@@ -7,6 +7,7 @@
+ #include "mtmd-helper.h"
+ #include "chat.h"
+ #include "base64.hpp"
++#include "hash/hash.h"
  
- std::string server_tokens::detokenize(const llama_context * ctx, bool special) const {
-@@ -901,37 +902,53 @@ size_t server_tokens::get_common_prefix(const server_tokens & b) const {
+ #include "server-common.h"
+ 
+@@ -892,6 +893,27 @@ size_t server_tokens::get_common_prefix(const server_tokens & b) const {
      return max_idx; // all tokens are equal
  }
  
--void server_tokens::update_hashes() {
--    const size_t n_blocks = tokens.size() / hash_block_size;
--
-+server_tokens::prefix_hash server_tokens::hash_range(const prefix_hash & prev, size_t i_begin, size_t i_end) const {
-     std::string buf;
-     const auto append = [&buf](const void * data, size_t len) {
-         buf.append((const char *) data, len);
-     };
- 
--    for (size_t k = hashes.size(); k < n_blocks; k++) {
--        const size_t i_begin = k * hash_block_size;
--        const size_t i_end   = i_begin + hash_block_size;
-+    append(prev.data(), prev.size());
-+    append(tokens.data() + i_begin, (i_end - i_begin) * sizeof(llama_token));
- 
--        // the previous hash comes first, zeros for the first block
--        const prefix_hash prev = k > 0 ? hashes[k - 1] : prefix_hash{};
-+    // a media chunk is hashed at its first token, it can span over many blocks
-+    for (auto it = map_idx_to_media.lower_bound(i_begin); it != map_idx_to_media.end() && it->first < i_end; ++it) {
-+        const std::string_view id = mtmd_input_chunk_get_id(it->second.get());
-+        const uint64_t fields[]   = { it->first, mtmd_input_chunk_get_n_tokens(it->second.get()), id.size() };
++server_tokens::prompt_hash server_tokens::get_hash() const {
++    std::string buf;
++    const auto append = [&buf](const void * data, size_t len) {
++        buf.append((const char *) data, len);
++    };
++
++    // the size first, so the media fields cannot pass for tokens
++    const uint64_t n_tokens = tokens.size();
++    append(&n_tokens, sizeof(n_tokens));
++    append(tokens.data(), tokens.size() * sizeof(llama_token));
++
++    for (const auto & [idx, chunk] : map_idx_to_media) {
++        const std::string_view id = mtmd_input_chunk_get_id(chunk.get());
++        const uint64_t fields[]   = { idx, mtmd_input_chunk_get_n_tokens(chunk.get()), id.size() };
 +        append(fields, sizeof(fields));
 +        append(id.data(), id.size());
 +    }
- 
--        buf.clear();
--        append(prev.data(), prev.size());
--        append(tokens.data() + i_begin, hash_block_size * sizeof(llama_token));
-+    return hash_sha256(buf.data(), buf.size());
-+}
- 
--        // a media chunk is hashed in the block of its first token, it can span over many blocks
--        for (auto it = map_idx_to_media.lower_bound(i_begin); it != map_idx_to_media.end() && it->first < i_end; ++it) {
--            const std::string_view id = mtmd_input_chunk_get_id(it->second.get());
--            const uint64_t fields[]   = { it->first, mtmd_input_chunk_get_n_tokens(it->second.get()), id.size() };
--            append(fields, sizeof(fields));
--            append(id.data(), id.size());
--        }
-+void server_tokens::update_hashes() {
-+    const size_t n_blocks = tokens.size() / hash_block_size;
- 
--        hashes.push_back(hash_sha256(buf.data(), buf.size()));
-+    for (size_t k = hashes.size(); k < n_blocks; k++) {
-+        // zeros for the first block
-+        const prefix_hash prev = k > 0 ? hashes[k - 1] : prefix_hash{};
-+
-+        hashes.push_back(hash_range(prev, k * hash_block_size, (k + 1) * hash_block_size));
-     }
- }
- 
-+server_tokens::prefix_hash server_tokens::get_hash(size_t n) const {
-+    const size_t n_blocks = n / hash_block_size;
-+    GGML_ASSERT(n <= tokens.size() && n_blocks <= hashes.size());
-+
-+    const prefix_hash prev = n_blocks > 0 ? hashes[n_blocks - 1] : prefix_hash{};
-+
-+    // the tokens after the last full block and the length, so it never equals a chain entry
-+    const prefix_hash tail = hash_range(prev, n_blocks * hash_block_size, n);
-+
-+    std::string buf((const char *) tail.data(), tail.size());
-+    const uint64_t n_tokens = n;
-+    buf.append((const char *) &n_tokens, sizeof(n_tokens));
 +
 +    return hash_sha256(buf.data(), buf.size());
 +}
 +
- size_t server_tokens::get_common_prefix_lower(const std::vector<prefix_hash> & b_hashes) const {
-     const auto & a_hashes = hashes;
- 
+ common_chat_msg_spans server_tokens::find_message_spans(const common_chat_msg_delimiters & delims) const {
+     std::map<size_t, size_t> skips;
+     for (const auto & it : map_idx_to_media) {
 diff --git a/tools/server/server-common.h b/tools/server/server-common.h
-index 3d5b3f5ef..ada7c2389 100644
+index d3b61dcd5..714b66eb9 100644
 --- a/tools/server/server-common.h
 +++ b/tools/server/server-common.h
-@@ -197,6 +197,9 @@ private: // disallow accessing these members directly, risking out-of-sync
+@@ -10,6 +10,7 @@
  
-     void update_hashes();
+ #include "json.h"
  
-+    // hash of the tokens in [i_begin, i_end), chained after prev
-+    prefix_hash hash_range(const prefix_hash & prev, size_t i_begin, size_t i_end) const;
++#include <array>
+ #include <atomic>
+ #include <chrono>
+ #include <condition_variable>
+@@ -168,6 +169,8 @@ std::vector<size_t> lora_get_enabled_ids(const std::vector<common_adapter_lora_i
+ struct server_tokens {
+     bool has_mtmd = false;
+ 
++    using prompt_hash = std::array<uint8_t, 32>; // SHA-256
 +
- public:
-     server_tokens() = default;
-     ~server_tokens() = default;
-@@ -276,6 +279,9 @@ public:
+ private: // disallow accessing these members directly, risking out-of-sync
  
-     const std::vector<prefix_hash> & get_prefix_hashes() const { return hashes; }
+     // map a **start** index in tokens to the image chunk
+@@ -265,6 +268,9 @@ public:
  
-+    // hash of the first n tokens, n does not need to be at a block boundary
-+    prefix_hash get_hash(size_t n) const;
+     size_t get_common_prefix(const server_tokens & b) const;
+ 
++    // hash of the text tokens and the media ids
++    prompt_hash get_hash() const;
 +
-     // lower bound of get_common_prefix(), b is known only by its prefix hashes
-     // the result is less than one block plus one media chunk below the exact value
-     size_t get_common_prefix_lower(const std::vector<prefix_hash> & b_hashes) const;
-@@ -524,6 +530,21 @@ struct server_slot_stats {
+     // split the tokens into message spans, skipping over media chunks
+     common_chat_msg_spans find_message_spans(const common_chat_msg_delimiters & delims) const;
+ 
+@@ -522,6 +528,21 @@ struct server_slot_stats {
      json to_json() const;
  };
  
@@ -178,7 +140,7 @@ index 3d5b3f5ef..ada7c2389 100644
  // unlike server_slot_stats, server_metrics is server-global and cumulative, not tied to a slot
  struct server_metrics {
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 3c76db0f8..6481f724f 100644
+index d7a59fd84..e285960fb 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -436,7 +436,7 @@ struct server_slot {
@@ -190,7 +152,7 @@ index 3c76db0f8..6481f724f 100644
          if (!res) {
              SLT_WRN(*this, "%s", "failed to load prompt from cache\n");
          }
-@@ -1246,7 +1246,24 @@ private:
+@@ -1250,7 +1250,24 @@ private:
  
      int64_t t_last_load_progress_ms = 0;
  
@@ -215,7 +177,7 @@ index 3c76db0f8..6481f724f 100644
          spec.reset();
          spec_init.reset();
  
-@@ -1739,8 +1756,23 @@ private:
+@@ -1747,8 +1764,23 @@ private:
              SRV_TRC("%s", "use `--cache-ram 0` to disable the prompt cache\n");
  
              prompt_cache = std::make_unique<server_prompt_cache>(params_base.cache_ram_mib, n_ctx);
@@ -239,7 +201,7 @@ index 3c76db0f8..6481f724f 100644
          }
          SRV_TRC("%s", "for more info see https://github.com/ggml-org/llama.cpp/pull/16391\n");
  
-@@ -3968,6 +4000,10 @@ private:
+@@ -3988,6 +4020,10 @@ private:
                      res->n_tasks_deferred    = queue_tasks.queue_tasks_deferred_size();
                      res->metrics             = metrics;
  
@@ -251,10 +213,10 @@ index 3c76db0f8..6481f724f 100644
                          metrics.reset_bucket();
                      }
 diff --git a/tools/server/server-slot-sched.cpp b/tools/server/server-slot-sched.cpp
-index 526a144c3..c3c0c623c 100644
+index 526a144c3..104ea83b5 100644
 --- a/tools/server/server-slot-sched.cpp
 +++ b/tools/server/server-slot-sched.cpp
-@@ -1,10 +1,13 @@
+@@ -1,10 +1,14 @@
  #include "server-slot-sched.h"
  
  #include "common.h"
@@ -263,12 +225,13 @@ index 526a144c3..c3c0c623c 100644
  #include "log.h"
  
  #include <algorithm>
++#include <cstring>
 +#include <fstream>
 +#include <regex>
  
  //
  // server_prompt
-@@ -57,6 +60,531 @@ server_prompt_reuse server_prompt::get_reuse(int32_t n_prefix, bool has_new_toke
+@@ -57,6 +61,512 @@ server_prompt_reuse server_prompt::get_reuse(int32_t n_prefix, bool has_new_toke
      return res;
  }
  
@@ -305,10 +268,9 @@ index 526a144c3..c3c0c623c 100644
 +
 +struct server_cache_disk_header {
 +    uint32_t magic   = 0x48434143; // "CACH"
-+    uint32_t version = 1; // to be increased when the file format changes
++    uint32_t version = 2; // to be increased when the file format changes
 +
 +    uint64_t n_tokens      = 0;
-+    uint64_t n_hashes      = 0;
 +    uint64_t n_checkpoints = 0;
 +
 +    // in bytes
@@ -316,10 +278,8 @@ index 526a144c3..c3c0c623c 100644
 +    uint64_t size_main        = 0;
 +    uint64_t size_drft        = 0;
 +    uint64_t size_checkpoints = 0; // headers included
-+
-+    server_tokens::prefix_hash hash = {};
 +};
-+static_assert(sizeof(server_cache_disk_header) == 96, "unexpected header size");
++static_assert(sizeof(server_cache_disk_header) == 56, "unexpected header size");
 +
 +struct server_cache_disk_checkpoint {
 +    int64_t n_tokens = 0;
@@ -333,7 +293,7 @@ index 526a144c3..c3c0c623c 100644
 +};
 +static_assert(sizeof(server_cache_disk_checkpoint) == 40, "unexpected checkpoint header size");
 +
-+static std::string make_name(const std::string & compat, const server_tokens::prefix_hash & hash) {
++static std::string make_name(const std::string & compat, const server_tokens::prompt_hash & hash) {
 +    static const char hex[] = "0123456789abcdef";
 +
 +    // half of the hash is enough for a file name
@@ -356,8 +316,8 @@ index 526a144c3..c3c0c623c 100644
 +    out.write((const char *) data, size);
 +}
 +
-+// reads the header and the hash chain, the stream is left at the start of the tokens
-+static server_cache_disk_header read_header(std::ifstream & in, const std::string & compat, server_prompt_cache_disk_entry & entry) {
++// reads the header and the tokens, the stream is left at the start of the state
++static server_cache_disk_header read_header(std::ifstream & in, const std::string & compat, bool has_mtmd, server_prompt_cache_disk_entry & entry) {
 +    server_cache_disk_header header;
 +    read_bytes(in, &header, sizeof(header));
 +
@@ -365,21 +325,19 @@ index 526a144c3..c3c0c623c 100644
 +        throw std::runtime_error("unsupported file version");
 +    }
 +
-+    const uint64_t size_hashes = header.n_hashes * sizeof(server_tokens::prefix_hash);
-+    const uint64_t size_file   = sizeof(header) + size_hashes + header.size_tokens + header.size_main + header.size_drft + header.size_checkpoints;
++    const uint64_t size_file = sizeof(header) + header.size_tokens + header.size_main + header.size_drft + header.size_checkpoints;
 +
-+    if (header.n_hashes != header.n_tokens / server_tokens::hash_block_size ||
-+            header.size_tokens % sizeof(llama_token) != 0 ||
-+            size_file != entry.size ||
-+            make_name(compat, header.hash) != entry.name) {
++    if (header.size_tokens % sizeof(llama_token) != 0 || size_file != entry.size) {
 +        throw std::runtime_error("invalid header");
 +    }
 +
-+    entry.n_tokens = header.n_tokens;
-+    entry.hash     = header.hash;
-+    entry.hashes.resize(header.n_hashes);
-+    if (size_hashes > 0) {
-+        read_bytes(in, entry.hashes.data(), size_hashes);
++    llama_tokens tokens_data(header.size_tokens / sizeof(llama_token));
++    read_bytes(in, tokens_data.data(), header.size_tokens);
++
++    entry.tokens = server_tokens::deserialize(tokens_data, has_mtmd);
++
++    if (entry.tokens.size() != header.n_tokens || make_name(compat, entry.tokens.get_hash()) != entry.name) {
++        throw std::runtime_error("the tokens do not match the file name");
 +    }
 +
 +    return header;
@@ -391,7 +349,7 @@ index 526a144c3..c3c0c623c 100644
 +    refresh();
 +
 +    const size_t n_usable = std::count_if(entries.begin(), entries.end(), [](const auto & entry) {
-+        return entry.n_tokens > 0;
++        return !entry.tokens.empty();
 +    });
 +
 +    SRV_INF("disk prompt cache '%s': %zu prompts, %zu files of other models, %.3f MiB (limit: %.3f MiB)\n",
@@ -432,14 +390,12 @@ index 526a144c3..c3c0c623c 100644
 +
 +            if (it != known.end()) {
 +                // the header of a known file is not read again
-+                entry.n_tokens = it->n_tokens;
-+                entry.hash     = it->hash;
-+                entry.hashes   = std::move(it->hashes);
++                entry.tokens = std::move(it->tokens);
 +                known.erase(it);
 +            } else {
 +                try {
 +                    std::ifstream in(file.path(), std::ios::binary);
-+                    read_header(in, compat, entry);
++                    read_header(in, compat, has_mtmd, entry);
 +                } catch (const std::exception & e) {
 +                    SRV_WRN("removing '%s': %s\n", name.c_str(), e.what());
 +                    fs::remove(file.path(), ec);
@@ -491,15 +447,11 @@ index 526a144c3..c3c0c623c 100644
 +bool server_prompt_cache_disk::save(const server_prompt_cache_state & state) {
 +    const auto & tokens = state.prompt.tokens;
 +
-+    // a prompt without a full hash block can never be found
-+    if (tokens.size() < server_tokens::hash_block_size || state.data.main.empty()) {
++    if (tokens.empty() || state.data.main.empty()) {
 +        return false;
 +    }
 +
-+    server_cache_disk_header header;
-+    header.hash = tokens.get_hash(tokens.size());
-+
-+    const std::string name = make_name(compat, header.hash);
++    const std::string name = make_name(compat, tokens.get_hash());
 +
 +    std::vector<char> tokens_data;
 +    try {
@@ -509,10 +461,8 @@ index 526a144c3..c3c0c623c 100644
 +        return false;
 +    }
 +
-+    const auto & hashes = tokens.get_prefix_hashes();
-+
++    server_cache_disk_header header;
 +    header.n_tokens      = tokens.size();
-+    header.n_hashes      = hashes.size();
 +    header.n_checkpoints = state.prompt.checkpoints.size();
 +    header.size_tokens   = tokens_data.size();
 +    header.size_main     = state.data.main.size();
@@ -522,8 +472,7 @@ index 526a144c3..c3c0c623c 100644
 +        header.size_checkpoints += sizeof(server_cache_disk_checkpoint) + ckpt->data_tgt.size() + ckpt->data_dft.size() + ckpt->data_spec.size();
 +    }
 +
-+    const size_t size_hashes = hashes.size() * sizeof(server_tokens::prefix_hash);
-+    const size_t size_file   = sizeof(header) + size_hashes + header.size_tokens + header.size_main + header.size_drft + header.size_checkpoints;
++    const size_t size_file = sizeof(header) + header.size_tokens + header.size_main + header.size_drft + header.size_checkpoints;
 +
 +    if (limit_size > 0 && size_file > limit_size) {
 +        SRV_WRN(" - prompt size %.3f MiB exceeds disk cache size limit %.3f MiB, skipping\n",
@@ -541,8 +490,9 @@ index 526a144c3..c3c0c623c 100644
 +            return true;
 +        }
 +
-+        if (0 < it->n_tokens && it->n_tokens < tokens.size() && tokens.get_hash(it->n_tokens) == it->hash) {
-+            SRV_TRC(" - removing obsolete prompt with length %zu from disk, '%s'\n", it->n_tokens, it->name.c_str());
++        const size_t n_cur = it->tokens.size();
++        if (0 < n_cur && n_cur < tokens.size() && tokens.get_common_prefix(it->tokens) == n_cur) {
++            SRV_TRC(" - removing obsolete prompt with length %zu from disk, '%s'\n", n_cur, it->name.c_str());
 +            it = remove(it);
 +        } else {
 +            ++it;
@@ -568,7 +518,6 @@ index 526a144c3..c3c0c623c 100644
 +        std::ofstream out(path_tmp, std::ios::binary | std::ios::trunc);
 +
 +        write_bytes(out, &header, sizeof(header));
-+        write_bytes(out, hashes.data(), size_hashes);
 +        write_bytes(out, tokens_data.data(), tokens_data.size());
 +        write_bytes(out, state.data.main.data(), state.data.main.size());
 +        write_bytes(out, state.data.drft.data(), state.data.drft.size());
@@ -606,12 +555,15 @@ index 526a144c3..c3c0c623c 100644
 +    }
 +
 +    server_prompt_cache_disk_entry entry;
-+    entry.name     = name;
-+    entry.size     = size_file;
-+    entry.t_used   = fs::last_write_time(path, ec);
-+    entry.n_tokens = tokens.size();
-+    entry.hash     = header.hash;
-+    entry.hashes   = hashes;
++    entry.name   = name;
++    entry.size   = size_file;
++    entry.t_used = fs::last_write_time(path, ec);
++
++    // same as what refresh() reads from the file, a clone would also copy the media data
++    llama_tokens packed(tokens_data.size() / sizeof(llama_token));
++    memcpy(packed.data(), tokens_data.data(), tokens_data.size());
++    entry.tokens = server_tokens::deserialize(packed, has_mtmd);
++
 +    entries.push_back(std::move(entry));
 +
 +    stats.n_saves++;
@@ -628,15 +580,15 @@ index 526a144c3..c3c0c623c 100644
 +    size_t n_prefix_best = n_prefix_min;
 +
 +    for (auto it = entries.begin(); it != entries.end(); ++it) {
-+        if (it->n_tokens == 0 || it->n_tokens > n_tokens_max) {
++        const size_t n_cur = it->tokens.size();
++        if (n_cur == 0 || n_cur > n_tokens_max) {
 +            continue;
 +        }
 +
-+        // only the hashes are known here, so this is a lower bound
-+        const size_t n_prefix_cur = tokens.get_common_prefix_lower(it->hashes);
++        const size_t n_prefix_cur = tokens.get_common_prefix(it->tokens);
 +
 +        // don't trash large prompts
-+        if (n_prefix_cur < 0.25f * it->n_tokens) {
++        if (n_prefix_cur < 0.25f * n_cur) {
 +            continue;
 +        }
 +
@@ -663,7 +615,7 @@ index 526a144c3..c3c0c623c 100644
 +        return false;
 +    }
 +
-+    SRV_TRC(" - found better prompt on disk with length %zu\n", it->n_tokens);
++    SRV_TRC(" - found better prompt on disk with length %zu\n", it->tokens.size());
 +
 +    return read(it, state);
 +}
@@ -679,16 +631,9 @@ index 526a144c3..c3c0c623c 100644
 +        server_prompt_cache_disk_entry cur;
 +        cur.name = it->name;
 +        cur.size = it->size;
-+        const auto header = read_header(in, compat, cur);
++        const auto header = read_header(in, compat, has_mtmd, cur);
 +
-+        llama_tokens tokens_data(header.size_tokens / sizeof(llama_token));
-+        read_bytes(in, tokens_data.data(), header.size_tokens);
-+
-+        res.prompt.tokens = server_tokens::deserialize(tokens_data, has_mtmd);
-+
-+        if (res.prompt.tokens.size() != it->n_tokens || res.prompt.tokens.get_hash(it->n_tokens) != it->hash) {
-+            throw std::runtime_error("the tokens do not match the hash");
-+        }
++        res.prompt.tokens = std::move(cur.tokens);
 +
 +        res.data.main.resize(header.size_main);
 +        res.data.drft.resize(header.size_drft);
@@ -727,7 +672,7 @@ index 526a144c3..c3c0c623c 100644
 +        return false;
 +    }
 +
-+    SRV_INF("loaded prompt with %zu tokens from disk, %.3f MiB, '%s'\n", it->n_tokens, it->size / (1024.0 * 1024.0), it->name.c_str());
++    SRV_INF("loaded prompt with %zu tokens from disk, %.3f MiB, '%s'\n", it->tokens.size(), it->size / (1024.0 * 1024.0), it->name.c_str());
 +
 +    stats.n_loads++;
 +    stats.size_loaded += it->size;
@@ -763,7 +708,6 @@ index 526a144c3..c3c0c623c 100644
 +    std::string buf;
 +
 +    compat_add(buf, (uint32_t) LLAMA_STATE_SEQ_VERSION);
-+    compat_add(buf, (uint64_t) server_tokens::hash_block_size);
 +
 +    compat_add_file(buf, params.model.path);
 +    compat_add_file(buf, params.mmproj.path);
@@ -800,7 +744,7 @@ index 526a144c3..c3c0c623c 100644
  //
  // server_prompt_cache
  //
-@@ -126,7 +654,7 @@ server_prompt_cache_state * server_prompt_cache::alloc(const server_prompt & pro
+@@ -126,7 +636,7 @@ server_prompt_cache_state * server_prompt_cache::alloc(const server_prompt & pro
              SRV_WRN(" - making room for prompt cache entry, removing oldest entry (size = %.3f MiB)\n",
                      states.front().size() / (1024.0 * 1024.0));
  
@@ -809,13 +753,12 @@ index 526a144c3..c3c0c623c 100644
          }
      }
  
-@@ -218,7 +746,48 @@ bool server_prompt_cache::has_better(const server_prompt & prompt, const server_
-     return find_better(prompt, tokens_new, lora_new, lcp) != states.cend();
+@@ -164,6 +674,47 @@ server_prompt_cache_state * server_prompt_cache::alloc(const server_prompt & pro
+     return &states.back();
  }
  
--bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot) {
 +void server_prompt_cache::save_to_disk(const server_prompt_cache_state & state) {
-+    // the lora config is not a part of the prompt hash, so only the startup config is saved
++    // the lora config is not a part of the prompt hash, the disk only holds the states made with the one at startup
 +    if (!disk || !are_lora_equal(state.prompt.lora, lora_disk)) {
 +        return;
 +    }
@@ -835,13 +778,17 @@ index 526a144c3..c3c0c623c 100644
 +}
 +
 +void server_prompt_cache::load_from_disk(const server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, int32_t n_ctx_slot) {
-+    // the files hold states made with the startup lora config only
 +    if (lora_should_clear_cache(lora_disk, lora_new)) {
 +        return;
 +    }
 +
-+    int lcp_best = 0;
-+    find_better(prompt, tokens_new, lora_new, lcp_best);
++    size_t lcp_best = lora_should_clear_cache(prompt.lora, lora_new) ? 0 : prompt.tokens.get_common_prefix(tokens_new);
++
++    for (const auto & state : states) {
++        if (!lora_should_clear_cache(state.prompt.lora, lora_new)) {
++            lcp_best = std::max(lcp_best, state.prompt.tokens.get_common_prefix(tokens_new));
++        }
++    }
 +
 +    server_prompt_cache_state state;
 +    if (disk->load(tokens_new, lcp_best, n_ctx_slot, state)) {
@@ -851,6 +798,14 @@ index 526a144c3..c3c0c623c 100644
 +    }
 +}
 +
+ std::list<server_prompt_cache_state>::const_iterator server_prompt_cache::find_better(const server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, int & lcp) const {
+     // a prompt made with another lora config is cleared before the new one starts, so it counts as empty
+     const bool is_empty = prompt.tokens.empty() || lora_should_clear_cache(prompt.lora, lora_new);
+@@ -218,7 +769,11 @@ bool server_prompt_cache::has_better(const server_prompt & prompt, const server_
+     return find_better(prompt, tokens_new, lora_new, lcp) != states.cend();
+ }
+ 
+-bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot) {
 +bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot, int32_t n_ctx_slot) {
 +    if (disk) {
 +        load_from_disk(prompt, tokens_new, lora_new, n_ctx_slot);
@@ -859,7 +814,7 @@ index 526a144c3..c3c0c623c 100644
      int lcp_best = 0;
  
      const auto it_found = find_better(prompt, tokens_new, lora_new, lcp_best);
-@@ -279,7 +848,7 @@ void server_prompt_cache::update() {
+@@ -279,7 +834,7 @@ void server_prompt_cache::update() {
          while (!states.empty() && size() > limit_size) {
              SRV_WRN(" - cache size limit reached, removing oldest entry (size = %.3f MiB)\n", states.front().size() / (1024.0 * 1024.0));
  
@@ -868,7 +823,7 @@ index 526a144c3..c3c0c623c 100644
          }
      }
  
-@@ -294,7 +863,7 @@ void server_prompt_cache::update() {
+@@ -294,7 +849,7 @@ void server_prompt_cache::update() {
              SRV_WRN(" - cache token limit (%zu, est: %zu) reached, removing oldest entry (size = %.3f MiB)\n",
                      limit_tokens, limit_tokens_cur, states.front().size() / (1024.0 * 1024.0));
  
@@ -878,7 +833,7 @@ index 526a144c3..c3c0c623c 100644
      }
  
 diff --git a/tools/server/server-slot-sched.h b/tools/server/server-slot-sched.h
-index f1be0fe2f..c70305279 100644
+index f1be0fe2f..b8e1b01dd 100644
 --- a/tools/server/server-slot-sched.h
 +++ b/tools/server/server-slot-sched.h
 @@ -3,8 +3,12 @@
@@ -894,12 +849,12 @@ index f1be0fe2f..c70305279 100644
  #include <vector>
  
  // which prompt goes to which slot: slot prompt state, prompt cache and slot selection
-@@ -77,6 +81,76 @@ struct server_prompt_cache_state {
+@@ -77,6 +81,73 @@ struct server_prompt_cache_state {
      }
  };
  
 +// prompt cache on disk, one file per prompt in a flat directory: {compat}-{prompt hash}.cache
-+// file: header | hash chain | tokens | state | draft state | checkpoints
++// file: header | tokens | state | draft state | checkpoints
 +// the directory can be shared by many servers, every operation holds a lock on it
 +
 +struct server_prompt_cache_disk_entry {
@@ -908,11 +863,8 @@ index f1be0fe2f..c70305279 100644
 +    size_t size = 0; // in bytes
 +    std::filesystem::file_time_type t_used;
 +
-+    // the fields below are not set for the files of another compat id, such files only count in the size limit
-+    size_t n_tokens = 0;
-+
-+    server_tokens::prefix_hash hash = {}; // of the whole prompt
-+    std::vector<server_tokens::prefix_hash> hashes;
++    // empty for the files of another compat id, such files only count in the size limit
++    server_tokens tokens;
 +};
 +
 +struct server_prompt_cache_disk {
@@ -941,7 +893,7 @@ index f1be0fe2f..c70305279 100644
 +    // reads the directory again, the lock must be held
 +    void refresh();
 +
-+    // the prompts are compared by their hashes, no file is read
++    // the prompts are compared by their tokens in RAM, no file is read
 +    entry_list::iterator find(const server_tokens & tokens, size_t n_prefix_min, size_t n_tokens_max);
 +
 +    // a file that cannot be read is removed
@@ -971,17 +923,20 @@ index f1be0fe2f..c70305279 100644
  struct server_prompt_cache {
      server_prompt_cache(int32_t limit_size_mib, size_t limit_tokens) {
          this->limit_size   = 1024ull*1024ull*(limit_size_mib < 0 ? 0 : limit_size_mib);
-@@ -85,6 +159,9 @@ struct server_prompt_cache {
+@@ -85,6 +156,12 @@ struct server_prompt_cache {
  
      std::list<server_prompt_cache_state> states;
  
 +    // optional, the states that are dropped from the RAM are saved there
 +    std::unique_ptr<server_prompt_cache_disk> disk;
 +
++    // the lora config at startup, the disk only holds the states made with it
++    std::vector<common_adapter_lora_info> lora_disk;
++
      // in bytes, 0 = no limit
      size_t limit_size = 0;
  
-@@ -105,9 +182,24 @@ struct server_prompt_cache {
+@@ -105,9 +182,21 @@ struct server_prompt_cache {
      bool has_better(const server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new) const;
  
      // restore the result of find_better into the slot `id_slot`
@@ -990,9 +945,6 @@ index f1be0fe2f..c70305279 100644
 +    bool load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot, int32_t n_ctx_slot);
  
      void update();
-+
-+    // the lora config that the disk prompt cache is valid for
-+    std::vector<common_adapter_lora_info> lora_disk;
 +
 +    // saves all the states to disk, they stay in the RAM
 +    void flush_to_disk();
@@ -1008,7 +960,7 @@ index f1be0fe2f..c70305279 100644
  
  // what the scheduler needs to know about a slot
 diff --git a/tools/server/server-task.cpp b/tools/server/server-task.cpp
-index 54c4ae5f6..897619802 100644
+index 34963a62c..e8fb9c468 100644
 --- a/tools/server/server-task.cpp
 +++ b/tools/server/server-task.cpp
 @@ -10,6 +10,7 @@
@@ -1019,7 +971,7 @@ index 54c4ae5f6..897619802 100644
  #include <sstream>
  
  //
-@@ -1578,6 +1579,17 @@ json server_task_result_metrics::to_json() {
+@@ -1658,6 +1659,17 @@ json server_task_result_metrics::to_json() {
      return json{};
  }
  
@@ -1037,7 +989,7 @@ index 54c4ae5f6..897619802 100644
  // metrics definition: https://prometheus.io/docs/practices/naming/#metric-names
  std::string server_task_result_metrics::to_metrics() {
      const std::vector<metric_item> counters = {
-@@ -1621,6 +1633,34 @@ std::string server_task_result_metrics::to_metrics() {
+@@ -1701,6 +1713,34 @@ std::string server_task_result_metrics::to_metrics() {
              "spec_decode_num_drafts_total",
              "Speculative: Total speculative decoding verification steps",
              (double) metrics.n_draft_verif_steps
@@ -1072,7 +1024,7 @@ index 54c4ae5f6..897619802 100644
          },
      };
  
-@@ -1645,6 +1685,14 @@ std::string server_task_result_metrics::to_metrics() {
+@@ -1725,6 +1765,14 @@ std::string server_task_result_metrics::to_metrics() {
              "n_busy_slots_per_decode",
              "Average number of busy slots per llama_decode() call",
              (double) metrics.n_busy_slots / std::max((double) metrics.n_decode, 1.0)
@@ -1087,7 +1039,7 @@ index 54c4ae5f6..897619802 100644
          },
      };
  
-@@ -1654,7 +1702,7 @@ std::string server_task_result_metrics::to_metrics() {
+@@ -1734,7 +1782,7 @@ std::string server_task_result_metrics::to_metrics() {
          for (const auto & item : items) {
              prometheus << "# HELP llamacpp:" << item.name << " " << item.description << "\n"
                         << "# TYPE llamacpp:" << item.name << " " << type             << "\n"
@@ -1097,10 +1049,10 @@ index 54c4ae5f6..897619802 100644
      };
  
 diff --git a/tools/server/server-task.h b/tools/server/server-task.h
-index 0b67d38d7..6b6629764 100644
+index 6d35dc4be..8e3c5de62 100644
 --- a/tools/server/server-task.h
 +++ b/tools/server/server-task.h
-@@ -677,6 +677,9 @@ struct server_task_result_metrics : server_task_result {
+@@ -684,6 +684,9 @@ struct server_task_result_metrics : server_task_result {
  
      server_metrics metrics;
  

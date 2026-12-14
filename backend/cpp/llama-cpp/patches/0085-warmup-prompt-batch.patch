@@ -13,9 +13,11 @@ The existing warmup switch (--no-warmup, model option warmup:false) turns it
 off with the rest of the warmup. It is skipped for encoder-decoder models, on
 CPU only, and with a MoE cache or streamed weights.
 
+diff --git a/common/common.cpp b/common/common.cpp
+index 40469397e..2f17bc48d 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
-@@ -1554,6 +1554,23 @@
+@@ -1556,6 +1556,23 @@ common_init_result_ptr common_init_from_params(common_params & params, bool mode
              common_batch_set_zero_state(batch, model, zeros);
              llama_process(lctx, LLAMA_PROCESS_TYPE_DECODE, batch.get());
          }

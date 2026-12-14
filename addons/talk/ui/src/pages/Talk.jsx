@@ -754,7 +754,7 @@ export default function Talk() {
   }
 
   return (
-    <div className="talk-page" data-view={view}>
+    <div className="page page--medium talk-page" data-view={view}>
       <header className="talk-hd">
         <h1 className="page-title talk-hd__title">{t('title')}</h1>
         <span className="talk-hd__sub">{t('subtitle')}</span>

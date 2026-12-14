@@ -117,6 +117,7 @@
     "editMessage": "Edit message",
     "editHelp": "Sending the edit removes everything after this message and runs the chat again.",
     "editSend": "Send edit",
+    "editResend": "Resend",
     "editCancel": "Cancel",
     "branch": "Branch from here"
   },
@@ -607,6 +608,7 @@
       "write": "Saved",
       "create": "Created",
       "change": "Changed",
+      "proposed": "Proposed",
       "move": "Moved",
       "delete": "Deleted",
       "search": "Searched",
@@ -987,6 +989,7 @@
       "hold_cancelled": "Cancelled in the chat",
       "hold_expired": "Not confirmed in time",
       "hold_failed": "Could not be done",
+      "handover": "Handed-over work ended",
       "other": "Note",
       "why": "Why"
     }
@@ -1009,16 +1012,10 @@
     "noneOff": "Default tools",
     "toolsOff_one": "{{count}} switch off",
     "toolsOff_other": "{{count}} switches off",
-    "effort": "Effort {{level}}",
     "saveAs": "Save current setup as…",
     "manage": "Manage setups",
     "agentReason": "A saved agent decides the model and tools of this chat.",
     "modelMissing": "The model “{{model}}” of this setup is not installed. The current model stays.",
-    "line": {
-      "noTools": "No tools",
-      "toolCount_one": "{{count}} tool",
-      "toolCount_other": "{{count}} tools"
-    },
     "update": "Update “{{name}}”",
     "saveNew": "Save as new…",
     "reset": "Reset",
@@ -1233,5 +1230,21 @@
       "noToolsDetail": "Web search, add-ons and MCP servers are off.",
       "other": "Another reason"
     }
+  },
+  "addonMessage": {
+    "from": "From the add-on {{name}}",
+    "answered": "You chose: {{label}}",
+    "closed": "These actions have ended.",
+    "gone": "This action is no longer available.",
+    "failed": "The choice could not be saved."
+  },
+  "wait": {
+    "agent": "<b>Waiting:</b> {{going}} of {{limit}} runs of this agent are active. Yours starts when one ends.",
+    "server": "<b>Waiting:</b> {{going}} of {{limit}} agent runs on this server are active. Yours starts when one ends.",
+    "next": "Next in line. Waiting since {{since}}.",
+    "place": "Place {{place}} in line. Waiting since {{since}}.",
+    "stop": "Stop waiting",
+    "placeholder": "Your message is in line. You can still write; it is sent after this one.",
+    "lapsed": "Not started: it waited {{minutes}} minutes for a free run of this agent and gave up. Your message is kept."
   }
 }

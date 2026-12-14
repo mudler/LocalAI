@@ -117,6 +117,7 @@
     "editMessage": "Mesajı düzenle",
     "editHelp": "Düzenlemeyi göndermek, bu mesajdan sonrasını kaldırır ve sohbeti yeniden çalıştırır.",
     "editSend": "Düzenlemeyi gönder",
+    "editResend": "Yeniden gönder",
     "editCancel": "İptal",
     "branch": "Buradan dallandır"
   },
@@ -607,6 +608,7 @@
       "write": "Kaydedildi",
       "create": "Oluşturuldu",
       "change": "Değiştirildi",
+      "proposed": "Önerildi",
       "move": "Taşındı",
       "delete": "Silindi",
       "search": "Arandı",
@@ -987,6 +989,7 @@
       "hold_cancelled": "Sohbette iptal edildi",
       "hold_expired": "Zamanında onaylanmadı",
       "hold_failed": "Yapılamadı",
+      "handover": "Devredilen iş bitti",
       "other": "Not",
       "why": "Neden"
     }
@@ -1009,16 +1012,10 @@
     "noneOff": "Varsayılan araçlar",
     "toolsOff_one": "{{count}} anahtar kapalı",
     "toolsOff_other": "{{count}} anahtar kapalı",
-    "effort": "Efor: {{level}}",
     "saveAs": "Geçerli ön ayarı şu adla kaydet…",
     "manage": "Ön ayarları yönet",
     "agentReason": "Kayıtlı bir ajan bu sohbetin modeline ve araçlarına karar verir.",
     "modelMissing": "Bu ön ayarın “{{model}}” modeli kurulu değil. Geçerli model kalır.",
-    "line": {
-      "noTools": "Araç yok",
-      "toolCount_one": "{{count}} araç",
-      "toolCount_other": "{{count}} araç"
-    },
     "update": "“{{name}}” ön ayarını güncelle",
     "saveNew": "Yeni olarak kaydet…",
     "reset": "Sıfırla",
@@ -1233,5 +1230,12 @@
       "noToolsDetail": "Web araması, eklentiler ve MCP sunucuları kapalı.",
       "other": "Başka bir neden"
     }
+  },
+  "addonMessage": {
+    "from": "{{name}} eklentisinden",
+    "answered": "Seçiminiz: {{label}}",
+    "closed": "Bu eylemler sona erdi.",
+    "gone": "Bu eylem artık kullanılamıyor.",
+    "failed": "Seçim kaydedilemedi."
   }
 }

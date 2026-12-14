@@ -109,6 +109,8 @@ uname -m
 
 To use a program that is not on `PATH`, set `LOCALAI_FFMPEG_PATH` to its full path, for example `LOCALAI_FFMPEG_PATH=C:\tools\ffmpeg\bin\ffmpeg.exe`.
 
+Chat audio input (`input_audio`, `audio_url`) in Ogg, WebM, MP4/M4A or AAC also needs `ffmpeg`: LocalAI converts it to WAV, up to 10 minutes of audio per request.
+
 ## Model Loading Problems
 
 ### Model Not Found

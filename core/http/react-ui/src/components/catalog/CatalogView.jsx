@@ -22,6 +22,7 @@ import './catalog.css'
 //   orderEntries      optional (entries) => entries, the order of one page as drawn
 //   filterEntries     optional (entries) => entries, narrows one page before it is drawn
 //   toolbar           optional node drawn beside the search field (a category filter)
+//   countExtra        optional node drawn on the line of the result count (a quiet note)
 //   listClassName     optional class of the list, for a grid of cards
 //   describeError     (error) => string for a failed search
 //
@@ -29,7 +30,7 @@ import './catalog.css'
 // entries of the others are listed and a notice names each failed one.
 //
 // Every search is cancelled when the query changes or the view unmounts.
-export default function CatalogView({ adapter, query, onQueryChange, renderEntry, reloadToken = 0, orderEntries, filterEntries, toolbar, listClassName = '', describeError, emptyTitle, emptyText, searchLabel, pageSize = adapter.pageSize || PAGE_SIZE }) {
+export default function CatalogView({ adapter, query, onQueryChange, renderEntry, reloadToken = 0, orderEntries, filterEntries, toolbar, countExtra, listClassName = '', describeError, emptyTitle, emptyText, searchLabel, pageSize = adapter.pageSize || PAGE_SIZE }) {
   const { t } = useTranslation('addons')
   const normalized = useMemo(() => normalizeQuery(query), [query])
   const key = queryKey(normalized)
@@ -94,9 +95,12 @@ export default function CatalogView({ adapter, query, onQueryChange, renderEntry
         )}
       </div>
 
-      <p className="cat-count" role="status" aria-live="polite">
-        {state.status === 'ready' ? t('catalog.count', { count: state.total }) : ''}
-      </p>
+      <div className="cat-countbar">
+        <p className="cat-count" role="status" aria-live="polite">
+          {state.status === 'ready' ? t('catalog.count', { count: state.total }) : ''}
+        </p>
+        {countExtra}
+      </div>
 
       {state.status === 'ready' && state.failed.length > 0 && (
         <Callout tone="warn" title={t('catalog.failedTitle', { count: state.failed.length })} testId="failed-libraries">

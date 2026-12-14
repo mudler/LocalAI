@@ -30,7 +30,10 @@ constexpr int64_t tier_step = 256 * MiB;
 // what fit_stream knows when it decides
 struct model_facts {
     bool    gpu           = false; // a GPU backend runs the model (the MoE cache needs one)
-    bool    unified       = false; // the GPU allocates from the host RAM (integrated GPU, Apple silicon, Jetson, GB10)
+    bool    unified       = false; // the GPU allocates from the host RAM (Apple silicon, Jetson, GB10, an integrated GPU that
+                                   // really shares it: see igpu_shares_system_ram). An integrated GPU with a memory of its
+                                   // own (a large BIOS carve-out) is not unified: it is handled like a discrete GPU.
+    bool    apple         = false; // Metal on Apple silicon
     bool    igpu          = false; // a device reports itself as an integrated GPU (CUDA on Jetson and GB10, Vulkan iGPUs)
     bool    rpc           = false; // an RPC device is in use
     bool    spec          = false; // a draft model or an MTP context
@@ -62,6 +65,38 @@ inline int64_t min_host_tier(const model_facts & f) {
 // the device tier must hold the experts of one token of every MoE layer to be useful
 inline int64_t min_device_tier(const model_facts & f) {
     return round_up(f.n_expert_used * f.n_moe_layers * f.expert_bytes, tier_step);
+}
+
+// Whether an integrated GPU takes its memory out of the system RAM.
+//
+// ggml gives no flag for it. A Vulkan integrated GPU reports the sum of all
+// the heaps of the device (the dedicated part, from a BIOS carve-out, plus the
+// GTT window onto system RAM), CUDA on Jetson and GB10 reports the system
+// RAM, Metal reports the recommended working set. When the memory comes out of
+// the system pool, what the device reports cannot be more than the RAM the
+// operating system sees: the OS only sees what is left after a carve-out.
+// A device that reports clearly more than that holds memory of its own, and
+// its weights do not take RAM. The slack (a quarter) covers a small
+// dedicated heap next to a GTT window that spans the whole RAM, and the few
+// MiB of difference between the CUDA and the kernel's count on GB10.
+//
+// A carve-out smaller than about a third of the RAM the OS sees stays under
+// the line and counts as shared: the model is judged against the RAM, as
+// before. Unknown sizes (no /proc/meminfo: Windows, macOS) count as shared.
+inline bool igpu_shares_system_ram(int64_t device_total, int64_t system_total) {
+    if (device_total <= 0 || system_total <= 0) {
+        return true;
+    }
+    return device_total <= system_total + system_total / 4;
+}
+
+// The RAM of the machine from the two sources LocalAI reads: MemTotal of
+// /proc/meminfo and sysinfo(2). Tools such as lxcfs show the limit of a
+// container in /proc/meminfo and leave sysinfo alone; a limited MemTotal would
+// make a device that shares the RAM report "more than the RAM" and look like
+// a carve-out. So the larger value wins; -1 means unknown.
+inline int64_t system_ram_total(int64_t meminfo_total, int64_t sysinfo_total) {
+    return std::max(meminfo_total, sysinfo_total);
 }
 
 struct host_tier_choice {
@@ -181,6 +216,62 @@ inline batch_choice choose_batch(uint32_t n_batch, uint32_t n_ubatch, uint32_t n
         b.changed = true;
     }
     return b;
+}
+
+// How much of the device tier the prompt ubatch may take (patches/0089). When
+// the compute buffer of the large ubatch does not fit, fit_stream makes the
+// device tier smaller, down to a floor, and lowers the ubatch only below it.
+// The floor is the tier the fit reserved before streaming (and at least the
+// experts of one token per layer). On Apple silicon the free RAM that macOS
+// reports at load moves by a few hundred MiB from run to run, and with that
+// floor the ubatch moved between 512 and 2048 tokens: 512 read prompts 1.7x
+// slower, while a device tier 1 GiB smaller costs decode a few percent. So
+// with ubatch_first the tier may give up to ubatch_first_tier of the reserved
+// tier before the ubatch is lowered.
+constexpr int64_t ubatch_first_tier = 1024 * MiB;
+
+// auto: on Apple silicon only, where it was measured; on GB10 and Jetson Thor
+// the fit already kept the 4096-token ubatch
+inline bool ubatch_first_on(bool on, bool automatic, const model_facts & f) {
+    return automatic ? f.apple : on;
+}
+
+inline int64_t ubatch_tier_floor(const model_facts & f, int64_t reserved_tier, bool ubatch_first) {
+    const int64_t keep = ubatch_first ? reserved_tier - ubatch_first_tier : reserved_tier;
+    return std::max(min_device_tier(f), keep);
+}
+
+// A smaller device tier pays only for a prompt ubatch above the configured
+// one: when the fit with ubatch first still ends at the configured ubatch
+// (little RAM), it runs again with the reserved tier as the floor. On the
+// 16 GB M4 with a 9 GiB budget the smaller tier kept ubatch 512 and made
+// decode 6% slower.
+inline bool ubatch_first_pays(uint32_t n_ubatch, uint32_t cfg_ubatch) {
+    return n_ubatch > cfg_ubatch;
+}
+
+// One step of the fit loop when the device tier and the compute buffer of the
+// ubatch are `over` bytes too large: a smaller device tier while it stays at
+// the floor or above, else half the ubatch (not below the configured one) and
+// half of the excess from the tier, else the floor.
+struct over_step {
+    int64_t      dev_tier = 0;
+    batch_choice batch;
+};
+
+inline over_step shrink_for_over(int64_t dev_tier, int64_t over, int64_t floor, const batch_choice & cur,
+                                 uint32_t cfg_batch, uint32_t cfg_ubatch, uint32_t n_ctx) {
+    over_step s{ dev_tier, cur };
+    const int64_t shrunk = round_down(dev_tier - over, tier_step);
+    if (shrunk >= floor) {
+        s.dev_tier = shrunk;
+    } else if (cur.n_ubatch > cfg_ubatch) {
+        s.batch    = choose_batch(cfg_batch, cfg_ubatch, n_ctx, std::max<uint32_t>(cfg_ubatch, cur.n_ubatch / 2));
+        s.dev_tier = std::max<int64_t>(floor, round_down(dev_tier - over / 2, tier_step));
+    } else {
+        s.dev_tier = floor;
+    }
+    return s;
 }
 
 } // namespace localai_moe_stream

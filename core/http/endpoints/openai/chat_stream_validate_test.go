@@ -14,11 +14,12 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// A tool call that does not fit the request's tools must not reach the
-// client, whether Go-side parsing found it in the text or the C++ autoparser
-// returned it. The case that prompted this: a model called a bash tool whose
-// schema has "script" with {"command": ...}; the call went out unchecked and
-// the client's tool server rejected every one.
+// A call to a declared tool is returned to the client even when its
+// arguments do not fit the schema, so the client refuses it and tells the
+// model; a call to an undeclared tool is dropped. Both hold whether Go-side
+// parsing found the call in the text or the C++ autoparser returned it. The
+// case that prompted this: a model called a bash tool whose schema has
+// "script" with {"command": ...}.
 var _ = Describe("streaming tool calls are validated", func() {
 	var origInference modelInferenceFunc
 	appCfg := config.NewApplicationConfig()
@@ -66,6 +67,25 @@ var _ = Describe("streaming tool calls are validated", func() {
 		return req
 	}
 
+	// namedCalls lists the names of the calls the stream opened: a call is
+	// sent as a chunk with its name, then chunks with its arguments.
+	namedCalls := func(calls []schema.ToolCall) []string {
+		var names []string
+		for _, c := range calls {
+			if c.FunctionCall.Name != "" {
+				names = append(names, c.FunctionCall.Name)
+			}
+		}
+		return names
+	}
+	joinedArgs := func(calls []schema.ToolCall) string {
+		var b strings.Builder
+		for _, c := range calls {
+			b.WriteString(c.FunctionCall.Arguments)
+		}
+		return b.String()
+	}
+
 	run := func(cfg *config.ModelConfig) (toolCalls []schema.ToolCall, content string) {
 		responses := make(chan schema.OpenAIResponse)
 		collected := make(chan []schema.OpenAIResponse)
@@ -94,11 +114,19 @@ var _ = Describe("streaming tool calls are validated", func() {
 		return toolCalls, b.String()
 	}
 
-	It("does not emit a call with an argument the schema does not list", func() {
+	It("emits a call with an argument the schema does not list, once", func() {
 		streamText(`{"name": "bash", "arguments": {"command": "ls"}}`)
+		calls, _ := run(&config.ModelConfig{})
+		Expect(calls).ToNot(BeEmpty())
+		Expect(namedCalls(calls)).To(Equal([]string{"bash"}), "the call is not emitted twice")
+		Expect(joinedArgs(calls)).To(ContainSubstring(`"command"`), "arguments are unchanged")
+	})
+
+	It("answers with a sentence for a call to an undeclared tool parsed from text", func() {
+		streamText(`{"name": "python", "arguments": {"script": "ls"}}`)
 		calls, content := run(&config.ModelConfig{})
 		Expect(calls).To(BeEmpty())
-		Expect(content).To(ContainSubstring(`"command"`), "the model's text is returned as content")
+		Expect(content).ToNot(BeEmpty(), "the reply is not empty")
 	})
 
 	It("emits a call that fits the schema", func() {
@@ -120,11 +148,36 @@ var _ = Describe("streaming tool calls are validated", func() {
 		Expect(calls).ToNot(BeEmpty())
 	})
 
-	It("does not emit an autoparser call with an argument the schema does not list", func() {
+	It("emits an autoparser call with an argument the schema does not list", func() {
 		streamWith("", []*pb.ChatDelta{{ToolCalls: []*pb.ToolCallDelta{{Name: "bash", Arguments: `{"command":"ls"}`}}}})
 		calls, content := run(&config.ModelConfig{})
+		Expect(namedCalls(calls)).To(Equal([]string{"bash"}))
+		Expect(joinedArgs(calls)).To(Equal(`{"command":"ls"}`))
+		Expect(content).To(BeEmpty(), "the call is not rendered as text")
+	})
+
+	It("emits an autoparser call whose arguments are not JSON as they are", func() {
+		streamWith("", []*pb.ChatDelta{{ToolCalls: []*pb.ToolCallDelta{{Name: "bash", Arguments: `ls -la`}}}})
+		calls, _ := run(&config.ModelConfig{})
+		Expect(namedCalls(calls)).To(Equal([]string{"bash"}))
+		Expect(joinedArgs(calls)).To(Equal(`ls -la`))
+	})
+
+	It("says the tool is not available for an autoparser call to an undeclared tool", func() {
+		streamWith("", []*pb.ChatDelta{{ToolCalls: []*pb.ToolCallDelta{{Name: "python", Arguments: `{"script":"ls"}`}}}})
+		calls, content := run(&config.ModelConfig{})
 		Expect(calls).To(BeEmpty())
-		Expect(content).To(ContainSubstring(`"command"`), "the dropped call is answered as text")
+		Expect(content).To(Equal("I tried to use a tool that is not available (python). Please try again."))
+	})
+
+	It("drops only the undeclared call of a mixed set", func() {
+		streamWith("", []*pb.ChatDelta{{ToolCalls: []*pb.ToolCallDelta{
+			{Name: "python", Arguments: `{}`},
+			{Index: 1, Name: "bash", Arguments: `{"command":"ls"}`},
+		}}})
+		calls, content := run(&config.ModelConfig{})
+		Expect(namedCalls(calls)).To(Equal([]string{"bash"}))
+		Expect(content).To(BeEmpty())
 	})
 
 	It("emits an autoparser call that fits", func() {

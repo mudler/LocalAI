@@ -162,6 +162,9 @@ type wireRequest struct {
 	// AccessRemoved marks the revocation of a user's add-ons (see
 	// Gateway.AccessRemoved). Such a call is never a typed dispatch.
 	AccessRemoved *AccessRemovedCall `json:"accessRemoved,omitempty"`
+	// ReminderTest marks a test reminder, which only the owner can send. Such
+	// a call is never a typed dispatch.
+	ReminderTest *ReminderTestCall `json:"reminderTest,omitempty"`
 }
 
 // exclusive reports whether exactly one routing payload is set. Each branch of
@@ -170,7 +173,7 @@ type wireRequest struct {
 // claims.
 func (w wireRequest) exclusive() bool {
 	set := 0
-	for _, present := range []bool{w.Publishers != nil, w.ExecutionBinding != nil, w.Observation != nil, w.Relay != nil, w.Proposal != nil, w.Artifact != nil, w.Apps != nil, w.Resource != nil, w.Library != nil, w.HostGrants != nil, w.OAuth != nil, w.AccessRemoved != nil} {
+	for _, present := range []bool{w.Publishers != nil, w.ExecutionBinding != nil, w.Observation != nil, w.Relay != nil, w.Proposal != nil, w.Artifact != nil, w.Apps != nil, w.Resource != nil, w.Library != nil, w.HostGrants != nil, w.OAuth != nil, w.AccessRemoved != nil, w.ReminderTest != nil} {
 		if present {
 			set++
 		}
@@ -197,7 +200,7 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 	if c.config.InstanceID != c.config.OwnerID || g == nil {
 		return nil, ErrForbidden
 	}
-	v, e := NewForwardVerifier(VerifierConfig{Keys: c.config.VerificationKeys, Revalidate: g.Revalidate, Account: g.revalidateAccount, PublisherAdmin: g.PublisherAdmin})
+	v, e := NewForwardVerifier(VerifierConfig{Keys: c.config.VerificationKeys, Revalidate: g.Revalidate, Account: g.revalidateAccount, ReminderPerson: g.ReminderPerson, PublisherAdmin: g.PublisherAdmin})
 	if e != nil {
 		return nil, e
 	}
@@ -260,6 +263,10 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(p)
+			return
+		}
+		if r.Method == "GET" && r.URL.Path == brandingPath {
+			g.brandingLocal(w, r.URL.Query().Get("known"))
 			return
 		}
 		if r.Method == "GET" && r.URL.Path == "/addons/library/snapshot" {
@@ -325,6 +332,10 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 		// So is the privacy level; Verify refused an unknown one.
 		if level, err := privacy.ParseLevel(m.Privacy); err == nil {
 			r = r.WithContext(privacy.WithLevel(r.Context(), level))
+		}
+		// And the resource limit of the agent of the call.
+		if m.AgentLimit != nil {
+			r = r.WithContext(contract.WithAgentLimit(r.Context(), m.AgentLimit))
 		}
 		var wire wireRequest
 		if decode(bytes.NewReader(m.Body), &wire) != nil || wire.Request.OperationID != m.OperationID || (wire.Relay != nil && wire.Relay.Request.OperationID != m.OperationID) {
@@ -420,6 +431,16 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 				return
 			}
 			g.accessRemovedLocalReply(r.Context(), w, actor, call)
+			return
+		}
+		if wire.ReminderTest != nil {
+			call := *wire.ReminderTest
+			// The owner classifies by the call, not by the action the peer wrote.
+			if !wire.exclusive() || !call.valid() || wire.Request.Action != callReminderTest {
+				http.Error(w, "invalid binding", 400)
+				return
+			}
+			g.reminderTestReply(r.Context(), w, actor, call)
 			return
 		}
 		if wire.Library != nil {
@@ -905,6 +926,14 @@ func (c *Carrier) sendCtx(ctx context.Context, a contract.Actor, wire wireReques
 	}
 	if level := privacy.FromContext(ctx); level.Incognito() {
 		m.Privacy = level.String()
+	}
+	if l, ok := contract.AgentLimitFrom(ctx); ok && l != nil {
+		// Never forward a limit the owner would refuse as unsigned input, and
+		// never drop one: a request with no limit has none.
+		if !contract.ValidAgentLimit(l) {
+			return nil, ErrForbidden
+		}
+		m.AgentLimit = l
 	}
 	m.Sign(c.config.SigningKey)
 	b, _ := json.Marshal(m)

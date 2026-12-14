@@ -109,6 +109,8 @@ test('autofit: streaming says the model needs more than is available, with the e
   assert.equal(fit.hostMiB, 48128)
   assert.equal(fit.ramMiB, 22630)
   assert.equal(fit.cacheMiB, 6144)
+  assert.equal(fit.cacheAuto, false)
+  assert.equal(streamed({ moe_cache_auto: true }).cacheAuto, true)
   assert.deepEqual(streamingWords(fit), {
     lead: { key: 'placement.streaming.noFit', values: { need: '47.0 GiB', avail: '22.1 GiB' } },
     cache: { key: 'placement.streaming.cache', values: { size: '6.0 GiB' } },

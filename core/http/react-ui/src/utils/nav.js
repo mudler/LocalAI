@@ -10,10 +10,16 @@
 // New chat, Chats, the settings entries and the search are not items: the file
 // has no way to move or hide them.
 
-import { navBuiltins } from './navigationModel.js'
+import { SIDEBAR_BOTTOM_IDS, navBuiltins, sidebarGroups } from './navigationModel.js'
 import { pageLinkTarget } from './pageLinks.js'
 
-export const NAV_BUILTIN_IDS = Object.freeze(navBuiltins.map(b => b.id))
+// The built-in ids in the order of the sidebar without a nav.json, as the
+// server lists them (NavBuiltinIDs in Go).
+export const NAV_BUILTIN_IDS = Object.freeze(['home', ...sidebarGroups.flatMap(g => g.ids), ...SIDEBAR_BOTTOM_IDS])
+// The order in which a file's missing built-in entries are added after its
+// last item. It stays as it was, so a written nav.json keeps its sidebar.
+const APPEND_ORDER = Object.freeze(navBuiltins.map(b => b.id))
+const GROUP_TITLES = Object.freeze({ workspace: 'Workspace', build: 'Build' })
 // Home is where a chat starts; it can be moved and renamed but not hidden.
 export const NAV_ALWAYS_SHOWN = Object.freeze(['home'])
 export const NAV_LIMITS = Object.freeze({ items: 60, groups: 12, links: 30, label: 40 })
@@ -119,7 +125,7 @@ export function entryLabel(id, navLabel, text = () => '') {
 export function sections(items, { available, linkStatus = () => 'ok' }) {
   const ordered = items.filter(isKnown)
   const listed = new Set(ordered.filter(i => itemKind(i) === 'builtin').map(i => i.id))
-  for (const id of NAV_BUILTIN_IDS) if (!listed.has(id)) ordered.push({ id })
+  for (const id of items.length ? APPEND_ORDER : NAV_BUILTIN_IDS) if (!listed.has(id)) ordered.push({ id })
 
   const out = []
   let cur = { key: 'top', group: null, entries: [] }
@@ -143,26 +149,32 @@ export function sections(items, { available, linkStatus = () => 'ok' }) {
 
 // ---- The editor ----
 
-// editorRows are the rows of the Navigation editor: every known item of the
-// file in order, then the built-in entries it does not list, so each one can
+// editorRows are the rows of the Navigation editor. With no list they are the
+// default sidebar with its groups. Else every known item of the file in order,
+// then the built-in entries it does not list, so each one can
 // be moved and hidden. extras are the items this version does not know; they
 // are kept, after the rows, when the rows are saved.
-export function editorRows(items) {
+export function editorRows(items, titles = GROUP_TITLES) {
+  if (items.length === 0) return { rows: defaultRows(titles), extras: [] }
   const rows = items.filter(isKnown)
   const extras = items.filter(i => !isKnown(i))
   const listed = new Set(rows.filter(i => itemKind(i) === 'builtin').map(i => i.id))
-  for (const id of NAV_BUILTIN_IDS) if (!listed.has(id)) rows.push({ id })
+  for (const id of APPEND_ORDER) if (!listed.has(id)) rows.push({ id })
   return { rows, extras }
 }
 
-// defaultRows is the sidebar without a nav.json: the built-in entries in
-// their default order.
-export const defaultRows = () => NAV_BUILTIN_IDS.map(id => ({ id }))
+// defaultRows is the sidebar without a nav.json: Home, then each group with
+// its title and entries, then Models. titles names the groups.
+export const defaultRows = (titles = GROUP_TITLES) => [
+  { id: 'home' },
+  ...sidebarGroups.flatMap(g => [{ group: titles[g.id] }, ...g.ids.map(id => ({ id }))]),
+  ...SIDEBAR_BOTTOM_IDS.map(id => ({ id })),
+]
 
 // cleanRows shapes the rows for the file: keys that hold nothing are left out.
 // Rows that are the default order with nothing changed save as an empty list,
 // which is the sidebar's default and keeps new built-in entries in place.
-export function cleanRows(rows, extras = [], collapse = true) {
+export function cleanRows(rows, extras = [], collapse = true, titles = GROUP_TITLES) {
   const out = []
   const seen = new Set()
   for (const raw of [...rows, ...extras]) {
@@ -177,12 +189,12 @@ export function cleanRows(rows, extras = [], collapse = true) {
     if (!it.icon) delete it.icon
     out.push(it)
   }
-  return collapse ? collapseDefault(out, extras) : out
+  return collapse ? collapseDefault(out, extras, titles) : out
 }
 
 // collapseDefault turns the default order, untouched, into an empty list.
-export function collapseDefault(list, extras = []) {
-  return extras.length === 0 && same(list, defaultRows()) ? [] : list
+export function collapseDefault(list, extras = [], titles = GROUP_TITLES) {
+  return extras.length === 0 && same(list, defaultRows(titles)) ? [] : list
 }
 
 // counts says how many groups and links a list has, for the limits.
@@ -328,11 +340,11 @@ export function mergeItems(base, mine, theirs) {
 // file (as the editor loaded it, and as it is now), mine the rows and extras
 // being saved. All three are written in full (every built-in entry listed), so
 // an entry the file leaves out does not look like a removal.
-export function mergeNav(baseData, mineRows, mineExtras, theirData) {
+export function mergeNav(baseData, mineRows, mineExtras, theirData, titles = GROUP_TITLES) {
   const full = (items) => {
-    const { rows, extras } = editorRows(items)
+    const { rows, extras } = editorRows(items, titles)
     return cleanRows(rows, extras, false)
   }
   const merged = mergeItems(full(readItems(baseData)), cleanRows(mineRows, mineExtras, false), full(readItems(theirData)))
-  return collapseDefault(merged, merged.filter(i => !isKnown(i)))
+  return collapseDefault(merged, merged.filter(i => !isKnown(i)), titles)
 }

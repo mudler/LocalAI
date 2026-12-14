@@ -1,7 +1,24 @@
 /* ---- Tabs ----------------------------------------------------------------- */
 /* The look is the vendored kit's .dk-tabs / .dk-tab (underline) and
-   .dk-segmented / .dk-seg (pill). This adds the icon and count of a tab and
-   the vertical list. */
+   .dk-segmented / .dk-seg (pill). This adds the icon and count of a tab, the
+   vertical list, and the scrolling of a strip that overflows. */
+/* A strip whose tabs do not fit scrolls sideways: the vendor file hides the
+   scrollbar, which leaves no hint that there is more to reach. Show a thin
+   one instead, and keep the strip's overscroll from scrolling the page. */
+.ui-tabs { overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--dk-control-edge) transparent; }
+.ui-tabs::-webkit-scrollbar { height: 8px; }
+.ui-tabs::-webkit-scrollbar-track { background: transparent; }
+.ui-tabs::-webkit-scrollbar-thumb { background: var(--dk-control-edge); border-radius: var(--dk-radius-pill); }
+/* A strip is a scroll container: overflow-x makes overflow-y auto too, so
+   nothing in it may reach outside its box. The vendor file puts the underline
+   1px below a tab, which draws a vertical scrollbar, and the focus ring
+   outside it, which the strip then clips. Keep both inside. */
+.dk-tabs > .dk-tab::after { bottom: 0; }
+.dk-tabs > .dk-tab:focus-visible { outline-offset: -2px; }
+/* The pill tray and the hub tab bar scroll too, with 3px of padding: a 2px
+   ring fits with a 1px offset. */
+.dk-segmented > .dk-seg:focus-visible,
+.dk-hubtabs > .dk-hubtab:focus-visible { outline-offset: 1px; }
 .ui-tabs__icon { width: 16px; height: 16px; flex: none; }
 .ui-tabs__count { flex: none; }
 .ui-tabs[aria-orientation="vertical"] { flex-direction: column; align-items: stretch; border-bottom: 0; }

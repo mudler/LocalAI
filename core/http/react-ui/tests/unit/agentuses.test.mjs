@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filterMcp, mcpRows, mcpUnknown, accountsAfter, addonNow, addonSkillRows, addonSkillState, addonSwitch, grantedSkills, memorySkillsState, pickedResources, resourcesAfter, resourcesPayload, switchableSkills } from '../../src/utils/agentUses.js'
+import { filterMcp, mcpRows, mcpUnknown, accountsAfter, addonNow, addonSkillRows, addonSkillState, addonSwitch, grantedSkills, memorySkillsState, MAX_RESOURCES_PER_ADDON, pickedResources, resourcesAfter, resourcesPayload, switchableSkills } from '../../src/utils/agentUses.js'
 import { agentAddons } from '../../src/utils/agentTools.js'
 import { agentPayload, emptyAgent } from '../../src/utils/chatAgents.js'
 import { effectiveLines, flatRows } from '../../src/utils/agentEffective.js'
@@ -60,6 +60,19 @@ test('right now: an add-on with resources per agent and an empty list can use no
   const n = addonNow(row(scoped(), { addons: ['res'] }))
   assert.deepEqual([n.tone, n.key, n.code], ['warn', 'resourcesNone', 'agent_resources_none'])
   assert.equal(n.vars.noun, 'thing')
+})
+
+const everyThing = (over = {}) => scoped({ resources: { noun: 'thing', noun_plural: 'things', agent_default: 'all' }, ...over })
+
+test('right now: an add-on that defaults to every resource gives an agent with no list all of them', () => {
+  const n = addonNow(row(everyThing(), { addons: ['res'] }))
+  assert.deepEqual([n.tone, n.key, n.code], ['ok', 'resourcesAll', undefined])
+  assert.deepEqual([n.vars.noun, n.vars.plural], ['thing', 'things'])
+  // A list still limits, and a read only list still cannot change data.
+  const some = addonNow(row(everyThing(), { addons: ['res'], resources: { res: [{ id: 'r1', mode: 'write' }] } }))
+  assert.equal(some.key, 'resources')
+  const ro = addonNow(row(everyThing(), { addons: ['res'], resources: { res: [{ id: 'r1', mode: 'read' }] } }))
+  assert.deepEqual([ro.key, ro.code], ['resourcesRead', 'agent_resources_read_only'])
 })
 
 test('right now: resources that are all read only cannot run a tool that changes data', () => {
@@ -204,6 +217,12 @@ test('effective: resources with no entry are blocked, all read only is a note wi
   assert.deepEqual([ro.state, ro.code], ['info', 'agent_resources_read_only'])
 })
 
+test('effective: an add-on that defaults to every resource is allowed with no list', () => {
+  const l = line(eff({ addons: ['res'] }, [everyThing()]), 'addon-resources-res')
+  assert.deepEqual([l.state, l.text, l.code], ['allowed', 'addons.resourcesAll', undefined])
+  assert.equal(line(eff({ addons: ['res'] }, [everyThing()]), 'addon-res'), undefined)
+})
+
 test('effective: an add-on that is off adds no line, and a skill of one that is off is blocked', () => {
   const rows = [{ layer: 'addon', addon: 'cred', name: 'cred-skill', addon_title: 'Cred' }]
   const lines = eff({ addons: [], skills: ['cred-skill'] }, [credentialed([WORK])], { skillRows: rows })
@@ -267,4 +286,15 @@ test('effective: an MCP name that nothing defined matches is blocked as ignored,
   const l = lines.find((x) => x.id === 'mcp-gone')
   assert.deepEqual([l.state, l.code, l.text, l.vars.name], ['blocked', 'mcp_not_defined', 'mcp.ignored', 'gone'])
   assert.deepEqual(l.fix, { kind: 'section', section: 'capabilities' })
+})
+
+test('resources: the list stops at the bound the server enforces, and a listed entry can still change or go', () => {
+  let form = { resources: {} }
+  for (let i = 0; i < MAX_RESOURCES_PER_ADDON + 5; i++) form = { resources: resourcesAfter(form, 'res', `r${i}`, 'read') }
+  assert.equal(pickedResources(form, 'res').length, MAX_RESOURCES_PER_ADDON)
+  assert.equal(MAX_RESOURCES_PER_ADDON, 100)
+  form = { resources: resourcesAfter(form, 'res', 'r0', 'write') }
+  assert.equal(pickedResources(form, 'res').find((e) => e.id === 'r0').mode, 'write')
+  form = { resources: resourcesAfter(form, 'res', 'r1', null) }
+  assert.equal(pickedResources(form, 'res').length, MAX_RESOURCES_PER_ADDON - 1)
 })

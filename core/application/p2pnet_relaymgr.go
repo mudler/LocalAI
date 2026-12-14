@@ -17,6 +17,7 @@ func newRelayManager(c relayManagerConfig) (relayManager, error) {
 	m, err := p2prelaymgr.New(p2prelaymgr.Config{
 		Host:        c.Host,
 		Store:       settingsRelayStore{load: c.LoadRelays, save: c.SaveRelays},
+		Credentials: c.Credentials,
 		PairedPeers: c.PairedPeers,
 		NodePeers:   c.NodePeers,
 	})

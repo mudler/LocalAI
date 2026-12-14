@@ -103,7 +103,8 @@
       "model-split": "découpage de modèle"
     },
     "reason": "Attention requise pour",
-    "anyReason": "Toute raison"
+    "anyReason": "Toute raison",
+    "more": "Autres actions"
   },
   "pill": {
     "frontends_one": "{{count}} frontend",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "Worker",
-    "state": "État",
-    "connections": "Connexions",
-    "load": "Charge",
-    "seen": "Vu",
     "splitMark": "Découpage de modèle",
     "splitGroup": "Workers de découpage de modèle",
-    "attachedTo": "rattaché à {{node}}",
-    "lends": "prête {{memory}}"
+    "status": "État",
+    "throughput": "Débit · 1 h",
+    "lendsTo": "prête de la mémoire à"
   },
   "conn": {
     "label": "Connexions",
@@ -165,8 +163,6 @@
     "limitedHint": "Le relais limite les données ou la durée de cette connexion. Les fichiers de modèle ne passent pas par lui."
   },
   "inspector": {
-    "kicker": "Worker",
-    "splitKicker": "Worker de découpage de modèle",
     "connections": "Connexions",
     "noConnections": "Ce worker n'a encore signalé aucune connexion.",
     "weight": "Poids {{weight}}",
@@ -319,5 +315,148 @@
       "another": "Ajouter un autre worker",
       "done": "Terminé"
     }
+  },
+  "telemetry": {
+    "label": "Mesures en direct",
+    "throughput": "Débit",
+    "power": "Puissance GPU",
+    "ownReading": "Mesure propre du worker",
+    "ownReadingHost": "Mesure propre de cette machine",
+    "wattsPerTps": "{{value}} W par tok/s",
+    "lastHourTps": "Tokens générés par seconde",
+    "generatedWindow": "générés, 10 dernières s",
+    "perRequest": "{{value}} tok/s par requête",
+    "hot": "Chaud",
+    "nearlyFull": "Presque pleine",
+    "lastHourTpsOf": "Tokens générés par seconde de {{name}}, dernière heure",
+    "fromMachines": "de {{reporting}} machines sur {{total}}",
+    "median": "médiane, 5 dernières min",
+    "p95": "p95 {{value}} s · 5 dernières min"
+  },
+  "age": {
+    "underMinute": "il y a <1 min",
+    "minutes": "il y a {{n}} min",
+    "hours": "il y a {{n}} h",
+    "now": "maintenant"
+  },
+  "reading": {
+    "offline": "hors ligne",
+    "quiet": "rien depuis 1 h",
+    "unreported": "non communiqué",
+    "idle": "inactif, mesuré {{age}}",
+    "idleWord": "inactif",
+    "noneInFive": "rien depuis 5 min",
+    "noneNow": "aucune génération",
+    "working": "en cours",
+    "rateWhenDone": "débit à la fin",
+    "used": "utilisé {{age}}"
+  },
+  "status": {
+    "seen": "vu {{age}}",
+    "pending": "En attente",
+    "needsApproval": "à approuver",
+    "replicasLeft_one": "{{count}} réplique restante",
+    "replicasLeft_other": "{{count}} répliques restantes",
+    "degraded": "Dégradé",
+    "retrying": "{{connection}} : nouvel essai",
+    "down": "{{connection}} coupé",
+    "split": {
+      "online": "Sain",
+      "offline": "Hors ligne",
+      "slow": "Lent",
+      "notUsed": "Inutilisé",
+      "refused": "Refusé",
+      "throughRelay": "via un relais",
+      "publicRelay": "relais public",
+      "nodeOffline": "nœud hors ligne"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "{{count}} cœur",
+    "cores_other": "{{count}} cœurs"
+  },
+  "tag": {
+    "keeps": "conserve",
+    "unloads": "décharge",
+    "split": "partagé"
+  },
+  "chart": {
+    "hourAgo": "il y a 60 min",
+    "noReading": "aucune mesure",
+    "alt": "{{name}}, dernière heure, de {{min}} à {{max}}",
+    "altEmpty": "{{name}}, aucune mesure sur la dernière heure",
+    "vram": "VRAM",
+    "ram": "RAM",
+    "ago": {
+      "6h": "il y a 6 h",
+      "24h": "il y a 24 h",
+      "7d": "il y a 7 jours"
+    },
+    "altIn": "{{name}}, {{window}}, de {{min}} à {{max}}",
+    "altEmptyIn": "{{name}}, {{window}}, aucune mesure"
+  },
+  "figure": {
+    "firstToken": "Premier token",
+    "prompt": "Prompt",
+    "energy": "Énergie par 1k tokens",
+    "of": "sur {{total}}",
+    "loaded": "Modèles chargés"
+  },
+  "window": {
+    "label": "Période",
+    "hourOnly": "Ce serveur ne conserve que la dernière heure.",
+    "6h": "6 dernières heures",
+    "24h": "24 dernières heures",
+    "7d": "7 derniers jours",
+    "short": {
+      "1h": "1h",
+      "6h": "6h",
+      "24h": "24h",
+      "7d": "7j"
+    }
+  },
+  "stat": {
+    "average": "Moyenne",
+    "peak": "Pic",
+    "beaten": "95 % des requêtes au-dessus",
+    "tokens": "Tokens",
+    "firstToken": "Premier token, médiane",
+    "energy": "Énergie"
+  },
+  "history": {
+    "tab": "Historique",
+    "now": "Maintenant",
+    "tabs": "Vues de cette machine",
+    "range": "Jours affichés",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "week": "7 derniers jours",
+    "tokens": "Tokens générés",
+    "speed": "Vitesse moyenne en génération",
+    "firstToken": "Premier token, médiane",
+    "energy": "Énergie GPU",
+    "tokensPerDay": "Tokens par jour",
+    "clusterTokens": "Tokens du cluster par jour",
+    "charts": "Historique quotidien",
+    "day": "Jour",
+    "table": "Afficher en tableau",
+    "perWorker": "Par worker",
+    "removed": "supprimé",
+    "daysWithData_one": "{{count}} jour avec données",
+    "daysWithData_other": "{{count}} jours avec données",
+    "noData": "aucune donnée",
+    "partial": "partie de la journée",
+    "noPrevious": "Rien à comparer sur les 7 jours précédents",
+    "change": "{{change}} par rapport aux 7 jours précédents ({{before}})",
+    "coverage": "Jours avec données : {{last}} des 7 derniers, {{previous}} des 7 précédents. Les jours sont en UTC.",
+    "empty": "Rien n’est encore enregistré. Le décompte commence au premier démarrage de ce serveur avec l’historique.",
+    "legend": "Une barre plus claire est une partie d’une journée. Un jour sans données n’a pas de barre.",
+    "loadFailed": "Impossible de charger l’historique.",
+    "notStored": "Ce serveur ne conserve aucun historique au-delà de la dernière heure.",
+    "alt": "{{name}}, une barre par jour, {{n}} jours sur {{total}} avec données",
+    "altEmpty": "{{name}}, aucune donnée sur cette période",
+    "speedShort": "Vitesse moyenne"
   }
 }

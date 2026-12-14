@@ -29,6 +29,21 @@ func testLifecycle(newBackend NewBackend) {
 		got, _ = f.read("/proj/mine.txt")
 		Expect(got).To(Equal("mine\nagain\n"))
 	})
+	// A purge removes the change sets that told of the deletion, so a backend
+	// that reads only what changed would keep the file.
+	It("refresh removes a file that was purged, and it does not come back", func() {
+		f := setup(newBackend, nil)
+		Expect(f.mustRun("cat proj/old.txt")).To(Equal("old\n"))
+		Expect(f.store.Delete(ctx(), Admin, "/proj/old.txt")).To(Succeed())
+		_, err := f.store.(workspace.Purger).PurgeAll(ctx(), Admin, "/proj", false)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(f.sb.Refresh(ctx())).To(Succeed())
+		f.mustRun("test ! -e proj/old.txt && cat proj/notes.txt")
+		_, c := f.checkpoint("after a purge")
+		Expect(c).To(BeEmpty())
+		_, ok := f.read("/proj/old.txt")
+		Expect(ok).To(BeFalse())
+	})
 	It("suspend and resume keep a running process and its open files", func() {
 		f := setup(newBackend, nil)
 		need(f.b, "suspend-processes")
@@ -48,6 +63,19 @@ func testLifecycle(newBackend NewBackend) {
 		Expect(c).To(BeEmpty())
 		got, _ := f.read("/proj/tick.txt")
 		Expect(got).To(HavePrefix("tick\n"))
+	})
+	It("refresh works in a resumed sandbox", func() {
+		f := setup(newBackend, nil)
+		f.mustRun("echo mine > proj/mine.txt")
+		ref, err := f.sb.Suspend(ctx())
+		Expect(err).NotTo(HaveOccurred())
+		_, err = f.store.Put(ctx(), Admin, "/proj/fresh.txt", strings.NewReader("fresh\n"), workspace.PutOptions{})
+		Expect(err).NotTo(HaveOccurred())
+		sb, err := f.b.Resume(ctx(), ref, sandbox.Env{Store: f.store, Actor: Agent})
+		Expect(err).NotTo(HaveOccurred())
+		f.sb = sb
+		Expect(f.sb.Refresh(ctx())).To(Succeed())
+		Expect(f.mustRun("cat proj/fresh.txt proj/mine.txt")).To(Equal("fresh\nmine\n"))
 	})
 	It("destroy keeps committed changes", func() {
 		f := setup(newBackend, nil)

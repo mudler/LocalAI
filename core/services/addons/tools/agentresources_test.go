@@ -161,3 +161,54 @@ var _ = Describe("The resource list of a saved agent", func() {
 		})
 	})
 })
+
+var _ = Describe("The effective limit of resource layers", func() {
+	open := tools.ResourceLimit{"tables": {tools.AllResources: "write"}}
+	entries := func(l *contract.AgentLimit) []string {
+		GinkgoHelper()
+		Expect(l).NotTo(BeNil())
+		out := []string{}
+		for _, e := range l.Resources {
+			out = append(out, e.ResourceID+"/"+e.Mode)
+		}
+		return out
+	}
+
+	It("is nil with no layer and with only open layers", func() {
+		Expect(tools.ResourceLimits{}.Effective("tables")).To(BeNil())
+		Expect(tools.ResourceLimits{Layers: []tools.ResourceLimit{open, open}}.Effective("tables")).To(BeNil())
+	})
+	It("lets an open layer allow any resource", func() {
+		l := tools.ResourceLimits{Layers: []tools.ResourceLimit{open}}
+		Expect(l.Allows("tables", "anything", true)).To(BeTrue())
+		Expect(l.Allows("other", "anything", false)).To(BeFalse(), "an add-on the layer does not name has no resource")
+	})
+	It("gives the list of a single listed layer", func() {
+		l := tools.ResourceLimits{Layers: []tools.ResourceLimit{{"tables": {"r1": "write"}}}}
+		Expect(entries(l.Effective("tables"))).To(Equal([]string{"r1/write"}))
+	})
+	It("intersects layers and takes the lowest mode", func() {
+		l := tools.ResourceLimits{Layers: []tools.ResourceLimit{
+			{"tables": {"r1": "write", "r2": "read"}},
+			{"tables": {"r2": "write"}},
+		}}
+		Expect(entries(l.Effective("tables"))).To(Equal([]string{"r2/read"}))
+	})
+	It("gives the child list under an open parent and the parent list under an open child", func() {
+		list := tools.ResourceLimit{"tables": {"r1": "read"}}
+		Expect(entries(tools.ResourceLimits{Layers: []tools.ResourceLimit{open, list}}.Effective("tables"))).To(Equal([]string{"r1/read"}))
+		Expect(entries(tools.ResourceLimits{Layers: []tools.ResourceLimit{list, open}}.Effective("tables"))).To(Equal([]string{"r1/read"}))
+	})
+	It("is a limit to nothing when the layers share no resource", func() {
+		l := tools.ResourceLimits{Layers: []tools.ResourceLimit{{"tables": {"r1": "write"}}, {"tables": {"r2": "write"}}}}
+		got := l.Effective("tables")
+		Expect(got).NotTo(BeNil())
+		Expect(got.Resources).To(BeEmpty())
+	})
+	It("does not list the reserved key and ignores an open layer when it lists allowed resources", func() {
+		a := tools.ResourceLimits{Layers: []tools.ResourceLimit{open, {"tables": {"r1": "write"}}}}
+		_, why := a.Check("tables", "r9", false)
+		Expect(why).NotTo(BeEmpty())
+		Expect(a.Allows("tables", "r1", true)).To(BeTrue())
+	})
+})

@@ -685,7 +685,7 @@
       "rowOff": "Aus: Der Administrator hat keinen Netzwerkzugriff erlaubt.",
       "runner": "dem Add-on, das die Befehle ausführt"
     },
-    "allowedHostsOff": "Sie gelten, wenn das Netzwerk eingeschaltet ist.",
+    "allowedHostsOff": "Sie sind ohne Rückfrage erlaubt, es sei denn, Sie schalten das Netzwerk für diesen Chat auf Aus.",
     "allowedHostsNote": "Von Ihrem Administrator hinzugefügte Domains: {{count}}.",
     "customDomains": "Benutzerdefiniert erreicht die Paket-Registries und diese Domains, die Ihr Administrator festlegt:",
     "denyDestination": "{{host}} in diesem Chat sperren",
@@ -745,7 +745,8 @@
     "source": {
       "trigger": "Trigger",
       "connector": "Connector",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Add-on: {{name}}"
     },
     "itemUnread": "{{title}}, ungelesen",
     "arrived": "Neue Benachrichtigung: {{title}}",
@@ -1629,7 +1630,21 @@
   },
   "subAgents": {
     "waiting": "Wartet auf: {{what}}",
-    "looping": "In Schleife"
+    "looping": "In Schleife",
+    "waitingForYou": "Wartet auf dich",
+    "question": "Frage #{{code}}",
+    "change": "Änderung zur Freigabe #{{code}}",
+    "answerLabel": "Deine Antwort",
+    "send": "Antworten",
+    "approve": "Freigeben",
+    "deny": "Ablehnen",
+    "summaryOnly": "Dies ist eine Zusammenfassung. Die ganze Änderung steht auf der Seite „Add-ons“.",
+    "connection": "Verbindung: {{name}}",
+    "ended": {
+      "stopped": "Gestoppt",
+      "failed": "Fehlgeschlagen",
+      "expired": "Abgelaufen"
+    }
   },
   "connectionsTabs": {
     "label": "Bereiche von Verbindungen",
@@ -1962,6 +1977,8 @@
       "exit": "Exit-Code {{code}}",
       "notApplied": "Nicht angewendet",
       "previewStart": "Der Anfang der Datei.",
+      "pageNoDownload": "Eine Webseite wird nicht zum Herunterladen angeboten.",
+"pageSealed": "Diese Datei kann weder heruntergeladen noch in der Vorschau angezeigt werden.",
       "downloadButton": "Herunterladen",
       "downloadFile": "{{name}} herunterladen",
       "review": "Prüfen und bestätigen",

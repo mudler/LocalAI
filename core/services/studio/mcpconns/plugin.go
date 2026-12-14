@@ -29,6 +29,12 @@ type PluginServer struct {
 	Name    string
 	URL     string
 	Headers map[string]string
+	// Revision changes with the person's settings of the plugin: a new one
+	// makes the connector again.
+	Revision string
+	// Redact are secret values inside the headers, kept out of errors, logs
+	// and tool results.
+	Redact []string
 }
 
 // PluginConnectorName is the name of the connector of a plugin's server:
@@ -44,8 +50,9 @@ func PluginConnectorName(plugin, server string) string {
 // SyncPlugin makes the connectors that the install installID owns for user
 // match servers: one connector per server, made from the package digest. A
 // connector of a server the plugin no longer has goes. A connector already
-// made from the same digest is left as it is, so a call per turn writes
-// nothing. A server whose address is refused is skipped and logged. A user
+// made from the same digest, revision and address is left as it is, so a call
+// per turn writes nothing. A server whose address is refused is skipped and
+// logged, and its old connector goes. A user
 // who may not use MCP gets no connector.
 func (s *Service) SyncPlugin(ctx context.Context, user, installID, plugin, digest string, servers []PluginServer) error {
 	if installID == "" {
@@ -72,12 +79,16 @@ func (s *Service) SyncPlugin(ctx context.Context, user, installID, plugin, diges
 	for _, srv := range servers {
 		want[srv.Name] = true
 		old, ok := have[srv.Name]
-		if ok && old.PluginDigest == digest && old.Enabled {
+		if ok && old.Enabled && old.PluginDigest == digest && old.PluginRevision == srv.Revision && old.URL == strings.TrimSpace(srv.URL) {
 			continue
 		}
 		if err := s.putPlugin(ctx, own, old, ok, installID, plugin, digest, srv); err != nil {
 			xlog.Warn("mcpconns: plugin connector skipped", "install", installID, "server", srv.Name, "error", err)
 			errs = append(errs, err)
+			// The old connector holds the previous values.
+			if ok {
+				want[srv.Name] = false
+			}
 		}
 	}
 	for name, c := range have {
@@ -101,10 +112,11 @@ func (s *Service) putPlugin(ctx context.Context, own string, old Connector, exis
 	c.Name, c.Transport, c.Enabled = PluginConnectorName(plugin, srv.Name), TransportHTTP, true
 	c.URL = strings.TrimSpace(srv.URL)
 	c.PluginInstallID, c.PluginServer, c.PluginDigest = installID, srv.Name, digest
+	c.PluginRevision = srv.Revision
 	if err := Validate(c, s.o.AllowPrivate()); err != nil {
 		return err
 	}
-	sec := Secrets{Headers: srv.Headers}
+	sec := Secrets{Headers: srv.Headers, Redact: srv.Redact}
 	if err := ValidateSecrets(sec); err != nil {
 		return err
 	}
@@ -152,8 +164,9 @@ func (s *Service) DropPlugin(ctx context.Context, user, installID string, all bo
 }
 
 // ResyncPlugin runs SyncPlugin for every user who has connectors of the
-// install, after the install changed package.
-func (s *Service) ResyncPlugin(ctx context.Context, installID, plugin, digest string, servers []PluginServer) error {
+// install, after the install changed package. serversFor gets the owner of
+// the connectors, since each user has their own settings.
+func (s *Service) ResyncPlugin(ctx context.Context, installID, plugin, digest string, serversFor func(ctx context.Context, owner string) ([]PluginServer, error)) error {
 	list, err := s.o.Store.ListPlugin(ctx, installID)
 	if err != nil {
 		return err
@@ -165,6 +178,11 @@ func (s *Service) ResyncPlugin(ctx context.Context, installID, plugin, digest st
 			continue
 		}
 		seen[c.Owner] = true
+		servers, err := serversFor(ctx, c.Owner)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
 		user := c.Owner
 		if user == AnonymousOwner {
 			user = ""

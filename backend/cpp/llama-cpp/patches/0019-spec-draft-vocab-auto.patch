@@ -45,7 +45,7 @@ index a1ee65184..fff7f2932 100644
      ).set_spec().set_examples({LLAMA_EXAMPLE_SPECULATIVE, LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}).set_env("LLAMA_ARG_SPEC_DRAFT_VOCAB"));
      add_opt(common_arg(
 diff --git a/common/common.h b/common/common.h
-index 3746218dd..9bfe097c4 100644
+index 5efa6cca2..79e360875 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -351,6 +351,8 @@ struct common_params_speculative_draft {
@@ -139,7 +139,7 @@ index 941024d0f..12d5746f0 100644
          if (ctx_dft == nullptr) {
              LOG_ERR("%s: failed to create MTP context\n", __func__);
 diff --git a/include/llama.h b/include/llama.h
-index 81cddf28f..707fe0780 100644
+index e6436f98b..c64d38fbe 100644
 --- a/include/llama.h
 +++ b/include/llama.h
 @@ -1131,6 +1131,9 @@ extern "C" {
@@ -153,10 +153,10 @@ index 81cddf28f..707fe0780 100644
      // If set to true, the model will only attend to the past tokens
      LLAMA_API void llama_set_causal_attn(struct llama_context * ctx, bool causal_attn);
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 84df23121..c3318af0b 100644
+index cca10c48e..bcddb5961 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -3138,7 +3138,7 @@ llm_graph_params llama_context::graph_params(
+@@ -3146,7 +3146,7 @@ llm_graph_params llama_context::graph_params(
          /*.n_outputs   =*/ n_outputs,
          /*.cb          =*/ graph_get_cb(),
          /*.res         =*/ res,
@@ -165,7 +165,7 @@ index 84df23121..c3318af0b 100644
      };
  }
  
-@@ -3161,6 +3161,14 @@ void llama_context::sched_graph_realloc(ggml_backend_sched_t sched, ggml_cgraph
+@@ -3169,6 +3169,14 @@ void llama_context::sched_graph_realloc(ggml_backend_sched_t sched, ggml_cgraph
              lctx->n_reallocs_same, lctx->n_reallocs_diff);
  }
  
@@ -180,7 +180,7 @@ index 84df23121..c3318af0b 100644
  // reduced draft LM head: the listed ids get exact logits from a copy of their rows of the head, every other id gets -inf
  void llama_context::vocab_subset_init(const llama_token * list, size_t n_list) {
      // the list holds target ids, which need not match the head rows of a draft that maps its own vocabulary with d2t
-@@ -5026,6 +5034,10 @@ struct ggml_cgraph * llama_graph_reserve(
+@@ -5038,6 +5046,10 @@ struct ggml_cgraph * llama_graph_reserve(
  
  // llama adapter API
  
@@ -224,7 +224,7 @@ index f5f9b4894..853f6cfd4 100644
              cvec  == other.cvec  &&
              loras == other.loras &&
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 252b14847..0526fb531 100644
+index 7ce4e86a5..986b1eb3a 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1,6 +1,7 @@
@@ -235,7 +235,7 @@ index 252b14847..0526fb531 100644
  #include <atomic>
  #include <thread>
  #include "base64.hpp"
-@@ -1503,6 +1504,7 @@ private:
+@@ -1504,6 +1505,7 @@ private:
                      return false;
                  }
  
@@ -243,7 +243,7 @@ index 252b14847..0526fb531 100644
                  params_base.speculative.draft.ctx_tgt = ctx_tgt;
                  params_base.speculative.draft.ctx_dft = ctx_dft;
              }
-@@ -2192,6 +2194,9 @@ private:
+@@ -2189,6 +2191,9 @@ private:
      bool    spec_paused_now = false; // LocalAI: drafting paused by spec_max_streams
      draft_policy::policy spec_policy;  // LocalAI: spec_adaptive draft lengths
      int32_t spec_n_decode = 0;         // LocalAI: decode tokens of this step's batch (spec_adaptive)

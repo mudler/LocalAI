@@ -227,7 +227,11 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 		}
 		return nil
 	}
-	return backends.Open(backends.Options{
+	var sel *backends.Selector
+	// bases is where a backend keeps the trees its sandboxes share. It is in
+	// the data directory, since the host writes them.
+	bases := func(kind backends.Setting) string { return filepath.Join(dataDir, "run", "base", string(kind)) }
+	sel, err := backends.Open(backends.Options{
 		DataDir: dataDir,
 		KVM: func() (sandbox.Backend, error) {
 			if runtime.GOOS != "linux" {
@@ -241,6 +245,8 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 				return nil, err
 			}
 			return chv.New(chv.Options{
+				BaseDir:      bases(backends.KVM),
+				Sharing:      sel.Sharing(backends.KVM),
 				StateDir:     filepath.Join(dataDir, "run", "kvm"),
 				CacheDir:     filepath.Join(dataDir, imagesDir, "kvm"),
 				DefaultImage: guestImage,
@@ -259,7 +265,10 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 			if err != nil {
 				return nil, err
 			}
-			return gvisor.New(gvisor.Options{StateDir: filepath.Join(dataDir, "run", "gvisor"), CacheDir: filepath.Join(dataDir, imagesDir, "gvisor"), UnpackDir: filepath.Join(dataDir, unpackedDir, "gvisor"), Runsc: runsc, DefaultImage: guestImage})
+			return gvisor.New(gvisor.Options{
+				BaseDir:  bases(backends.GVisor),
+				Sharing:  sel.Sharing(backends.GVisor),
+				StateDir: filepath.Join(dataDir, "run", "gvisor"), CacheDir: filepath.Join(dataDir, imagesDir, "gvisor"), UnpackDir: filepath.Join(dataDir, unpackedDir, "gvisor"), Runsc: runsc, DefaultImage: guestImage})
 		},
 		VZ: func() (sandbox.Backend, error) {
 			if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
@@ -268,7 +277,9 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 			if err := noImage(); err != nil {
 				return nil, err
 			}
-			return vz.New(vz.Options{StateDir: filepath.Join(dataDir, "run", "vz"), CacheDir: filepath.Join(dataDir, imagesDir, "vz"), DefaultImage: guestImage})
+			return vz.New(vz.Options{
+				BaseDir: bases(backends.VZ), Sharing: sel.Sharing(backends.VZ),
+				StateDir: filepath.Join(dataDir, "run", "vz"), CacheDir: filepath.Join(dataDir, imagesDir, "vz"), DefaultImage: guestImage})
 		},
 		Host: func() (sandbox.Backend, error) {
 			if ownerInWSL() {
@@ -280,6 +291,7 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 			}})
 		},
 	})
+	return sel, err
 }
 
 // settingsAdapter is what the settings tools act on: the choice, and the
@@ -332,6 +344,15 @@ func (s settingsAdapter) CurrentImage(profile string) string {
 }
 
 func (s settingsAdapter) Reset() { s.m.Reset(context.Background()) }
+
+// Close ends the image pulls, preparations and sweeps at shutdown, so that
+// none of them writes to the data directory after the add-on has closed.
+func (s settingsAdapter) Close(ctx context.Context) error {
+	if s.d == nil {
+		return nil
+	}
+	return s.d.Close(ctx)
+}
 
 var (
 	_ tools.ProfilePreparer = settingsAdapter{}

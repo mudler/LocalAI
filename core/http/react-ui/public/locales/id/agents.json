@@ -192,7 +192,9 @@
       "unnamed": "Agen tanpa nama",
       "modeEdit": "Ubah agen",
       "modeCreate": "Agen baru",
-      "summary": "Ringkasan agen ini"
+      "summary": "Ringkasan agen ini",
+      "files": "File",
+      "filesTitle": "Buka file dan folder agen ini"
     },
     "status": {
       "clean": "Tidak ada perubahan yang belum disimpan",
@@ -333,7 +335,8 @@
         "resourcesNone": "{{name}} aktif tetapi tidak bisa bekerja sekarang: tidak ada {{noun}} yang dicentang.",
         "account": "{{name}} memakai {{names}}.",
         "resources": "{{name}} boleh memakai {{n}} {{plural}} dan mengubah {{w}}.",
-        "resourcesRead": "{{name}} boleh membaca {{n}} {{plural}} dan tidak mengubah satu pun."
+        "resourcesRead": "{{name}} boleh membaca {{n}} {{plural}} dan tidak mengubah satu pun.",
+        "resourcesAll": "{{name}} boleh memakai semua item ({{plural}})."
       },
       "mcp": {
         "ignored": "{{name}} ada di server MCP agen, tetapi tidak ada yang bernama itu, sehingga diabaikan. Hapus."
@@ -425,7 +428,8 @@
         "stale": "Aktif, tetapi akun yang disimpan sudah tidak ada, sehingga tidak ada alatnya yang ditawarkan. Pilih akun. Centang akun di atas.",
         "resourcesNone": "Aktif, tetapi tidak ada {{noun}} yang dicentang, sehingga tidak bisa memakai satu pun. Centang satu di atas.",
         "resourcesRead": "Aktif. Ditawarkan: {{tools}}, pada {{n}} {{plural}} yang dicentang, hanya baca. Alat yang mengubah data tidak bisa berjalan.",
-        "resources": "Aktif. Ditawarkan: {{tools}}, pada {{n}} {{plural}} yang dicentang; boleh mengubah {{w}}."
+        "resources": "Aktif. Ditawarkan: {{tools}}, pada {{n}} {{plural}} yang dicentang; boleh mengubah {{w}}.",
+        "resourcesAll": "Aktif. Tersedia: {{tools}}, pada semua item ({{plural}}). Centang beberapa untuk membatasinya."
       },
       "res": {
         "heading": "<n>{{plural}}</n> mana yang boleh dipakai",
@@ -434,12 +438,14 @@
         "error": "Daftar tidak bisa dibaca.",
         "empty": "Anda belum punya <n>{{plural}}</n> untuk diberikan.",
         "truncated": "Daftar dipotong.",
+        "full": "Maksimal {{max}} yang bisa didaftarkan untuk satu add-on. Hapus centang satu untuk menambah yang lain.",
         "gone": "tidak tersedia",
         "access": "Akses ke {{name}}",
         "read": "Baca",
         "write": "Baca dan ubah",
         "none": "Tidak ada yang dicentang: tidak bisa memakai <n>{{noun}}</n> apa pun.",
-        "some": "Hanya yang dicentang. Anda tetap perlu akses sendiri ke masing-masing."
+        "some": "Hanya yang dicentang. Anda tetap perlu akses sendiri ke masing-masing.",
+        "noneAll": "Tidak ada yang dicentang: ia dapat memakai semua item (<n>{{plural}}</n>). Centang beberapa untuk membatasinya."
       },
       "skills": {
         "summaryOff_one": "{{count}} skill ikut aktif bersamanya",
@@ -1025,7 +1031,8 @@
       "mcp": "Server MCP",
       "builtin": "Izin bawaan",
       "network": "Jaringan",
-      "tool-group": "Grup alat"
+      "tool-group": "Grup alat",
+      "destinations": "Tujuan"
     },
     "ownAccess": "Mereka perlu akses sendiri",
     "refsApplied_one": "Juga dibagikan {{count}} hal yang dipakainya.",
@@ -1053,7 +1060,10 @@
     "noticeLink": "Lihat yang dibutuhkan",
     "asksTitle_one": "Agen ini meminta {{count}} hal yang tidak ada saat chat Anda dimulai:",
     "asksTitle_other": "Agen ini meminta {{count}} hal yang tidak ada saat chat Anda dimulai:",
-    "asksHelp": "Agen berjalan sebagai Anda. Nyalakan di chat hanya jika Anda memercayai agen dan orang yang membagikannya."
+    "asksHelp": "Agen berjalan sebagai Anda. Nyalakan di chat hanya jika Anda memercayai agen dan orang yang membagikannya.",
+    "label": {
+      "destinations": "Hanya tujuan milik pemilik: obrolan Anda dengannya tidak mengirim apa pun"
+    }
   },
   "project": {
     "chip": "Proyek: {{name}}",
@@ -1868,5 +1878,31 @@
     "deleteAsk_one": "Otomatisasi ini memakai agen tersebut. Eksekusi berikutnya gagal sampai Anda memilih agen lain di dalamnya:",
     "deleteAsk_other": "{{count}} otomatisasi ini memakai agen tersebut. Eksekusi berikutnya gagal sampai Anda memilih agen lain di dalamnya:",
     "deleteAnyway": "Tetap hapus"
+  },
+  "sendTo": {
+    "title": "Dapat mengirim ke",
+    "empty": "Tanpa daftar: agen mengikuti izin biasa dari koneksi Anda.",
+    "listed": "Agen hanya mengirim ke tujuan ini, di obrolan dan otomatisasinya. Bot aplikasi perpesanan tetap memakai pengaturannya sendiri.",
+    "add": "Tambah tujuan",
+    "noChoices": "Tidak ada lagi kanal yang disetujui untuk ditambahkan. Setujui kanal di halaman koneksi perpesanan.",
+    "destination": "{{connection}}: {{channel}}",
+    "unknown": "Kanal {{channel}} dari koneksi yang sudah tidak ada",
+    "unchosen": "Tujuan belum dipilih",
+    "remove": "Hapus",
+    "removeFor": "Hapus {{name}}",
+    "state": {
+      "unchosen": "Agen tidak mengirim ke mana pun sampai Anda memilih tujuan.",
+      "gone": "Koneksi sudah tidak ada.",
+      "no_channel": "Kanal dihapus atau tidak disetujui.",
+      "off": "Koneksi dimatikan.",
+      "unavailable": "Koneksi ini sekarang tidak dapat menerima pesan."
+    },
+    "may": "Boleh mengirim saat otomatisasi",
+    "mayHelp": "Eksekusi yang membaca email atau halaman web bisa dikelabui untuk mengirim data Anda.",
+    "blockedTitle": "{{agent}} tidak mengizinkannya.",
+    "blocked": "Otomatisasi tidak bisa mengirim sampai agennya diizinkan.",
+    "blockedShared": "Pemiliknya belum mengizinkan, jadi otomatisasi tidak bisa mengirim.",
+    "allowAgent": "Izinkan untuk agen ini",
+    "allowFailed": "Agen tidak diubah: {{message}}"
   }
 }

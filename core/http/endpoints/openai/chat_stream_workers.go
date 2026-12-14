@@ -284,7 +284,9 @@ func processStreamWithTools(
 	// autoparser's already are, and Go-side calls found while streaming are
 	// held back. detectedCalls counts the Go-side calls seen so far, so
 	// content still stops streaming as soon as one appears; streamedContent
-	// is the content already sent, so a dropped call's text can follow it.
+	// is the content already sent, so the reply that replaces a dropped call
+	// can follow it. A call to a declared tool is emitted even when its
+	// arguments do not fit; only a call to an undeclared tool is dropped.
 	declared := functions.DeclaredFunctions(req.Functions, req.Tools)
 	validateCalls := functions.ValidatesToolCalls(cfg.Grammar, cfg.FunctionsConfig, declared)
 	detectedCalls := 0
@@ -525,19 +527,29 @@ func processStreamWithTools(
 		}
 	}
 
-	// answer is the text to reply with when every call was dropped and no
-	// content has been streamed yet.
+	// answer is the text to reply with when every call was dropped (the tool
+	// is not declared) and no content has been streamed yet.
 	answer := ""
 	if validateCalls && len(functionResults) > 0 {
-		valid, dropped := functions.SplitFuncCalls(functionResults, declared, noAction, serverSide)
+		source := functions.DropSourceText
+		if fromDeltas {
+			source = functions.DropSourceAutoparser
+		}
+		dc := functions.DropContext{Model: cfg.Name, Source: source, Ended: functions.DropEnded(finalUsage.Completion, cfg.Maxtokens)}
+		valid, dropped := functions.SplitFuncCallsFor(dc, functionResults, declared, noAction, serverSide)
 		functionResults = valid
 		if len(dropped) > 0 && !hasRealCall(valid, noAction) {
 			*textContentToReturn = ""
-			// Calls parsed from text are in the extractor's content; the
-			// autoparser's source text is not, so they are rendered as text.
+			// Calls parsed from text are in the extractor's content. The
+			// autoparser's calls are not rendered as text: the reply is its
+			// content, or a sentence saying the tool is not available when
+			// there is none and nothing was streamed.
 			text := extractor.CleanedContent()
 			if fromDeltas {
-				text = functions.AnswerText(functions.ContentFromChatDeltas(chatDeltas), dropped, true)
+				text = functions.ContentFromChatDeltas(chatDeltas)
+			}
+			if strings.TrimSpace(text) == "" && strings.TrimSpace(streamedContent.String()) == "" {
+				text = functions.UnavailableToolText(dropped)
 			}
 			if sentInitialRole {
 				// Part of the text already went out as content; send the rest.

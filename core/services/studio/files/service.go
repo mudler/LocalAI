@@ -16,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/textindex"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/core/services/studio/workspace/blob"
 )
 
 // AdminPrincipal is the principal the service uses to create homes and grant
@@ -45,6 +46,8 @@ type Service struct {
 	sharedReady bool // the folders of shared and built-in skills exist
 
 	blobs BlobOpener // nil: earlier versions cannot be read
+
+	spool blob.Spool // nil: no file can be staged
 
 	maxFileSize int64 // the largest upload the server takes, in bytes; 0: no limit known
 

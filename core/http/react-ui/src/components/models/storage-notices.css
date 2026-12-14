@@ -1,0 +1,5 @@
+/* The words of storage reclaim before and after an install. The surface is the
+   kit's Callout and Dialog; only the line breaks are here. */
+.reclaim-line, .reclaim-facts, .reclaim-facts > span { display: block; }
+.reclaim-names { overflow-wrap: anywhere; }
+.reclaim-dialog { font-size: var(--dk-text-13); line-height: 1.5; color: var(--dk-text); }

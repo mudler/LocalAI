@@ -14,7 +14,10 @@
 //   staging bytes (one pinned staging buffer, uploaded with one or a few
 //   copies).
 // - direct_span_for(): the aligned superset of a read for O_DIRECT.
-// - parse_mode() and choose_direct(): the auto|on|off switches.
+// - parse_mode(), choose_direct() and parse_mem_available(): the auto|on|off
+//   switch of direct I/O and the free memory it reads.
+// - preload_slots_per_layer() and preload_pick(): which experts patches/0091
+//   puts in the MoE cache at load.
 #pragma once
 
 #include <algorithm>
@@ -146,18 +149,153 @@ inline mode parse_mode(const std::string & value) {
     return mode::invalid;
 }
 
+// room left in the page cache beyond the model files read through it, for
+// the other mapped files of the model and the rest of the system
+inline constexpr uint64_t page_cache_margin = 4ull << 30;
+
+enum class direct_reason {
+    forced_on,         // LLAMA_LOCALAI_MOE_STREAM_DIRECT=on
+    forced_off,        // LLAMA_LOCALAI_MOE_STREAM_DIRECT=off
+    fits,              // not streaming, the file fits in half of the memory
+    too_big,           // not streaming, the file is larger than half of the memory
+    spare_ram,         // streaming, the available memory holds the files and the margin
+    tight,             // streaming, it does not
+    memory_unknown,    // streaming, the available memory is not known (not Linux)
+};
+
+struct direct_choice {
+    bool          direct;
+    direct_reason why;
+};
+
 // direct reads (O_DIRECT, F_NOCACHE) skip the page cache. They pay off when
 // the page cache cannot hold the expert bytes anyway: then a buffered read
-// evicts other pages and copies twice. auto: direct when the host weights
-// were found not to fit (streaming) or the file is larger than half of the
-// memory; a file that fits is read through the page cache, which is faster
-// on the second read.
-inline bool choose_direct(mode m, bool streaming, uint64_t file_bytes, uint64_t mem_bytes) {
+// evicts other pages and copies twice. A file the page cache can hold is
+// better read through it: the next prompt finds the experts in RAM.
+//
+// auto, not streaming: direct when the file is larger than half of the
+// memory. auto, streaming (the host weights did not fit the memory budget of
+// the fit): through the page cache only when the memory that is free now
+// holds the file, the files already read through the page cache and a
+// margin; direct when it does not, or when it is not known. The budget of the
+// fit does not change: the page cache is memory the kernel takes back.
+//
+// avail_bytes: MemAvailable when the file is first read, after the model, its
+// caches and buffers are allocated (so on a GPU that shares the memory, after
+// the device allocations too); 0 when not known. cached_bytes: the model files
+// this engine already reads through the page cache.
+inline direct_choice choose_direct(mode m, bool streaming, uint64_t file_bytes, uint64_t mem_bytes,
+                                   uint64_t avail_bytes, uint64_t cached_bytes) {
     switch (m) {
-        case mode::on:  return true;
-        case mode::off: return false;
-        default:        return streaming || (mem_bytes > 0 && file_bytes > mem_bytes / 2);
+        case mode::on:  return { true, direct_reason::forced_on };
+        case mode::off: return { false, direct_reason::forced_off };
+        default:        break;
     }
+    if (!streaming) {
+        return mem_bytes > 0 && file_bytes > mem_bytes / 2 ? direct_choice{ true, direct_reason::too_big }
+                                                           : direct_choice{ false, direct_reason::fits };
+    }
+    if (avail_bytes == 0) {
+        return { true, direct_reason::memory_unknown };
+    }
+    return avail_bytes >= cached_bytes + file_bytes + page_cache_margin ? direct_choice{ false, direct_reason::spare_ram }
+                                                                         : direct_choice{ true, direct_reason::tight };
+}
+
+inline const char * direct_reason_text(direct_reason r) {
+    switch (r) {
+        case direct_reason::forced_on:      return "forced on";
+        case direct_reason::forced_off:     return "forced off";
+        case direct_reason::fits:           return "the file fits in half of the memory";
+        case direct_reason::too_big:        return "the file is larger than half of the memory";
+        case direct_reason::spare_ram:      return "streaming, the free memory holds the model files and the margin";
+        case direct_reason::tight:          return "streaming, the free memory does not hold the model files and the margin";
+        case direct_reason::memory_unknown: return "streaming, the free memory is not known";
+    }
+    return "";
+}
+
+// the MemAvailable line of /proc/meminfo in bytes, 0 when it is missing
+inline uint64_t parse_mem_available(const std::string & meminfo) {
+    const std::string key = "MemAvailable:";
+    size_t p = meminfo.find(key);
+    if (p == std::string::npos || (p > 0 && meminfo[p - 1] != '\n')) {
+        return 0;
+    }
+    p += key.size();
+    while (p < meminfo.size() && (meminfo[p] == ' ' || meminfo[p] == '\t')) {
+        p++;
+    }
+    uint64_t kib = 0;
+    bool digits = false;
+    while (p < meminfo.size() && meminfo[p] >= '0' && meminfo[p] <= '9') {
+        kib = kib * 10 + (uint64_t) (meminfo[p] - '0');
+        digits = true;
+        p++;
+    }
+    return digits ? kib * 1024 : 0;
+}
+
+// a cgroup v2 memory file (memory.max, memory.current): the number of bytes,
+// 0 for "max" (no limit) or when it is not a number
+inline uint64_t parse_cgroup_bytes(const std::string & text) {
+    uint64_t v = 0;
+    bool digits = false;
+    for (char c : text) {
+        if (c < '0' || c > '9') {
+            break;
+        }
+        v = v * 10 + (uint64_t) (c - '0');
+        digits = true;
+    }
+    return digits ? v : 0;
+}
+
+// the memory a buffered read can use: MemAvailable, and in a cgroup with a
+// memory limit no more than the limit less what the cgroup uses now (its use
+// counts its page cache, so this is the smaller estimate). 0 when not known.
+inline uint64_t usable_memory(uint64_t mem_available, uint64_t cgroup_max, uint64_t cgroup_current) {
+    if (cgroup_max == 0) {
+        return mem_available;
+    }
+    const uint64_t room = cgroup_max > cgroup_current ? cgroup_max - cgroup_current : 0;
+    if (room == 0) {
+        return 1; // known, and no room: not 0, which means not known
+    }
+    return mem_available == 0 ? room : std::min(mem_available, room);
+}
+
+// patches/0091: the MoE cache starts empty, so the first prompts read every
+// expert they use from the model file. At load a preload batch counts how often
+// each layer selects each expert, and the cache is filled with the most used
+// ones. Each layer of a group of the cache gets the same share of its slots,
+// so that no layer evicts another's experts during the fill.
+inline int32_t preload_slots_per_layer(int32_t n_slots, int32_t n_layers) {
+    if (n_layers <= 0 || n_slots <= 0) {
+        return 0;
+    }
+    return n_slots / n_layers;
+}
+
+// the experts to preload in a layer: the at most `budget` experts with the most
+// uses (count > 0), ties to the lower index, returned in index order so that
+// experts next to each other in the file are read together
+inline std::vector<int32_t> preload_pick(const std::vector<uint32_t> & counts, int32_t budget) {
+    std::vector<int32_t> used;
+    for (size_t e = 0; e < counts.size(); ++e) {
+        if (counts[e] > 0) {
+            used.push_back((int32_t) e);
+        }
+    }
+    if (budget <= 0) {
+        return {};
+    }
+    if ((int32_t) used.size() > budget) {
+        std::stable_sort(used.begin(), used.end(), [&](int32_t a, int32_t b) { return counts[a] > counts[b]; });
+        used.resize(budget);
+        std::sort(used.begin(), used.end());
+    }
+    return used;
 }
 
 } // namespace localai_moe_stream

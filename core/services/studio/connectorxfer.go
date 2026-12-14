@@ -1,14 +1,20 @@
 package studio
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
+
+	"golang.org/x/text/encoding/unicode"
+	"golang.org/x/text/transform"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
@@ -26,9 +32,10 @@ import (
 //     workspace, and answers with the hash and the size from its own record.
 //     The chat upload reads the blob from that store, so in a cluster the
 //     frontend and the add-on node share objects, not a disk.
-//   - Outbound (op send_file). The frontend checks the chat's access to the
-//     file, and gives the process that runs the add-on the hash and the size
-//     of the content, next to the handle. The add-on pulls chunks.
+//   - Outbound (op send_file). The frontend checks the access to the file,
+//     and gives the process that runs the add-on the content (the hash of a
+//     blob, or the key of a staged copy) and its size, next to the handle.
+//     The add-on pulls chunks.
 
 // fileTurnFactor bounds the bytes of one message: this many times the limit.
 const fileTurnFactor = 3
@@ -126,6 +133,94 @@ func (c *Connectors) auditFile(b connectors.Binding, dir string, size int64, res
 	c.log.Info("studio: connector file audit", "binding", b.ID, "kind", b.Kind, "direction", dir, "bytes", size, "result", result, "layer", string(l.Layer), "duration", took.Round(time.Millisecond))
 }
 
+// pageHead is how much of a document, after what comes before it, is searched
+// for the marks of a page.
+const pageHead = 4096
+
+// pageStart is an element that a page starts with.
+var pageStart = regexp.MustCompile(`^<(!doctype\s*(html|svg)|(html|head|body|meta|img|script|iframe|svg|style|link|a|div|form)([\s/>]|$))`)
+
+// isPage reports whether the bytes of r are a page that a client could run,
+// which goes under no name. A client reads past a byte order mark, spaces and
+// comments, and takes more for a page than the sniffed type says. Only content
+// that starts with markup is judged by that, so a log that quotes markup goes.
+func isPage(r io.Reader) bool {
+	raw := bufio.NewReader(r)
+	first, _ := raw.Peek(sniffBytes)
+	if strings.HasPrefix(http.DetectContentType(first), "text/html") {
+		return true
+	}
+	// BOMOverride drops a UTF-8 mark and decodes UTF-16.
+	text := bufio.NewReaderSize(transform.NewReader(raw, unicode.BOMOverride(transform.Nop)), pageHead)
+	for {
+		c, err := text.ReadByte()
+		if err != nil {
+			return false
+		}
+		if strings.IndexByte(" \t\r\n\f", c) >= 0 {
+			continue
+		}
+		if c != '<' {
+			return false
+		}
+		_ = text.UnreadByte()
+		next, _ := text.Peek(4)
+		switch {
+		case string(next) == "<!--":
+			_, _ = text.Discard(4)
+			// A comment that does not end hides what it is.
+			if !skipComment(text) {
+				return true
+			}
+		case bytes.HasPrefix(next, []byte("<?")):
+			if _, err := text.ReadSlice('>'); err != nil {
+				return true
+			}
+		default:
+			head, _ := text.Peek(pageHead)
+			head = bytes.ToLower(head)
+			return pageStart.Match(head) || bytes.Contains(head, []byte("<html")) ||
+				bytes.Contains(head, []byte("<script")) || bytes.Contains(head, []byte("http://www.w3.org/1999/xhtml"))
+		}
+	}
+}
+
+// skipComment reads to the end of a comment of which "<!--" is read, ending it
+// where an HTML parser does: at "-->" or "--!>", and at once for "<!-->".
+func skipComment(r *bufio.Reader) bool {
+	// dashes counts those before this byte, own those that are not of "<!--".
+	dashes, own, bang := 2, 0, false
+	for {
+		c, err := r.ReadByte()
+		switch {
+		case err != nil:
+			return false
+		case c == '>' && (dashes >= 2 || bang):
+			return true
+		case c == '-':
+			dashes, own, bang = dashes+1, own+1, false
+		default:
+			dashes, own, bang = 0, 0, c == '!' && own >= 2
+		}
+	}
+}
+
+// sendBlob has the add-on of a binding send stored content to a chat. The
+// caller has checked that it may go there.
+func (c *Connectors) sendBlob(ctx context.Context, b connectors.Binding, token, chat, thread, name, mimeType string, content connectors.TransferContent) error {
+	scope := BindingConnectorScope(b)
+	scope.Content = &content
+	req := contract.ConnectorRequest{Op: contract.ConnectorOpSendFile, Kind: b.Kind, Token: token, Chat: chat, Thread: thread,
+		Transfer: &contract.ConnectorTransfer{Handle: newHandle(), Name: name, MIME: mimeType, Size: content.Size}}
+	ctx, cancel := context.WithTimeout(ctx, contract.ConnectorTransferTimeout)
+	defer cancel()
+	resp, err := c.o.Transport.Call(ctx, scope, req)
+	if err == nil && resp.Error != nil {
+		err = resp.Error
+	}
+	return err
+}
+
 // sendHandled sends one file of a chat by handle.
 // It returns the sentence for the sender when the file cannot go, and ""
 // when it went or is not named (gone, empty). sent counts the bytes of the
@@ -150,25 +245,13 @@ func (c *Connectors) sendHandled(ctx context.Context, v hostmsg.Voice, b connect
 		return v.T("file.stays", "name", f.name)
 	}
 	if head, err := c.svc.d.Files.OpenBlob(ctx, n.Blob); err == nil {
-		buf := make([]byte, sniffBytes)
-		k, _ := io.ReadFull(head, buf)
+		page := isPage(head)
 		_ = head.Close()
-		// A page that a client could run goes under no name.
-		if strings.HasPrefix(http.DetectContentType(buf[:k]), "text/html") {
+		if page {
 			return v.T("file.type_not_sent", "name", f.name)
 		}
 	}
-	scope := BindingConnectorScope(b)
-	scope.Content = &connectors.TransferContent{SHA: n.Blob, Size: n.Size}
-	req := contract.ConnectorRequest{Op: contract.ConnectorOpSendFile, Kind: b.Kind, Token: token, Chat: m.Chat, Thread: m.Thread,
-		Transfer: &contract.ConnectorTransfer{Handle: newHandle(), Name: f.name, MIME: mimeType, Size: n.Size}}
-	cctx, cancel := context.WithTimeout(ctx, contract.ConnectorTransferTimeout)
-	defer cancel()
-	resp, err := c.o.Transport.Call(cctx, scope, req)
-	if err == nil && resp.Error != nil {
-		err = resp.Error
-	}
-	if err != nil {
+	if err := c.sendBlob(ctx, b, token, m.Chat, m.Thread, f.name, mimeType, connectors.TransferContent{SHA: n.Blob, Size: n.Size}); err != nil {
 		c.auditFile(b, "out", n.Size, "failed", l.Send, time.Since(start))
 		c.log.Warn("studio: could not send a file to a connector", "binding", b.ID, "kind", b.Kind, "error", err)
 		return v.T("file.send_fail", "name", f.name, "reason", sendReason(err))

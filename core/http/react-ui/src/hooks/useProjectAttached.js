@@ -7,14 +7,21 @@ import { attachedOf, hasAttached } from '../utils/projectAttached'
 // the menus show no project mark and the server still applies the attachment.
 // Returns null until there is something attached.
 export function useProjectAttached(projectId) {
-  const [attached, setAttached] = useState(null)
+  return useProjectAttachedRead(projectId).attached
+}
+
+// The same read for a caller that must not guess: known is true once the
+// answer for this project is here, failed when it could not be read.
+export function useProjectAttachedRead(projectId) {
+  const [state, setState] = useState({ id: '', attached: null, failed: false })
   useEffect(() => {
-    if (!projectId) { setAttached(null); return undefined }
+    if (!projectId) { setState({ id: '', attached: null, failed: false }); return undefined }
     let live = true
     chatProjectsApi.get(projectId)
-      .then((p) => { if (live) { const a = attachedOf(p); setAttached(hasAttached(a) ? a : null) } })
-      .catch(() => { if (live) setAttached(null) })
+      .then((p) => { if (live) { const a = attachedOf(p); setState({ id: projectId, attached: hasAttached(a) ? a : null, failed: false }) } })
+      .catch(() => { if (live) setState({ id: projectId, attached: null, failed: true }) })
     return () => { live = false }
   }, [projectId])
-  return attached
+  const mine = Boolean(projectId) && state.id === projectId
+  return { attached: mine ? state.attached : null, known: !projectId || (mine && !state.failed), failed: mine && state.failed }
 }

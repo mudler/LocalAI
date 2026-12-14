@@ -43,7 +43,12 @@ func Write(w io.Writer, v any) error {
 
 // Read reads one framed message into v. It reads no byte past the message,
 // so a stream can carry more data after it.
-func Read(r io.Reader, v any) error {
+func Read(r io.Reader, v any) error { return ReadMax(r, v, MaxMessageSize) }
+
+// ReadMax is Read for a message of at most limit bytes. A longer declared
+// length is refused before the body is read or allocated, so a peer that is
+// not trusted yet cannot make the reader hold more than limit bytes.
+func ReadMax(r io.Reader, v any, limit int) error {
 	br, ok := r.(io.ByteReader)
 	if !ok {
 		br = &byteReader{r: r}
@@ -52,7 +57,7 @@ func Read(r io.Reader, v any) error {
 	if err != nil {
 		return fmt.Errorf("relayproto: read length: %w", err)
 	}
-	if n > MaxMessageSize {
+	if n > uint64(min(limit, MaxMessageSize)) {
 		return ErrTooLarge
 	}
 	b := make([]byte, n)
@@ -85,11 +90,13 @@ func (b *byteReader) ReadByte() (byte, error) {
 // error that carries its Err text.
 func Call(ctx context.Context, h host.Host, relay peer.ID, req Request) (Response, error) {
 	var resp Response
-	req.V = Version
+	// Send the oldest version: a version 1 relay refuses any other value and
+	// nothing in Request needs version 2.
+	req.V = MinVersion
 	if err := roundTrip(ctx, h, relay, AdminID, req, &resp); err != nil {
 		return resp, err
 	}
-	if resp.V != Version {
+	if !Supported(resp.V) {
 		return resp, fmt.Errorf("relayproto: unsupported response version %d", resp.V)
 	}
 	if !resp.OK {
@@ -103,7 +110,7 @@ func Call(ctx context.Context, h host.Host, relay peer.ID, req Request) (Respons
 // carries the same error, whatever the reason.
 func UsePass(ctx context.Context, h host.Host, relay peer.ID, code string) (time.Duration, error) {
 	var resp PassResponse
-	if err := roundTrip(ctx, h, relay, PassID, PassRequest{V: Version, Code: code}, &resp); err != nil {
+	if err := roundTrip(ctx, h, relay, PassID, PassRequest{V: MinVersion, Code: code}, &resp); err != nil {
 		return 0, err
 	}
 	if !resp.OK {

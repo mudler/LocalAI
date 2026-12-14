@@ -36,6 +36,21 @@ var _ = Describe("backend compatibility on a Windows host", func() {
 		Expect(meta.IsCompatibleWith(&system.SystemState{})).To(BeTrue())
 	})
 
+	It("shows the localai-proxy meta backend and resolves it to its Windows build", func() {
+		meta := &gallery.GalleryBackend{Metadata: gallery.Metadata{Name: "localai-proxy"}, CapabilitiesMap: map[string]string{
+			"default": "cpu-localai-proxy", "metal": "metal-localai-proxy", "windows": "windows-localai-proxy",
+		}}
+		all := gallery.GalleryElements[*gallery.GalleryBackend]{
+			&gallery.GalleryBackend{Metadata: gallery.Metadata{Name: "cpu-localai-proxy"}, URI: "quay.io/x:latest-cpu-localai-proxy"},
+			&gallery.GalleryBackend{Metadata: gallery.Metadata{Name: "windows-localai-proxy"}, URI: "quay.io/x:latest-windows-amd64-localai-proxy"},
+		}
+		state := &system.SystemState{}
+		Expect(meta.IsCompatibleWith(state)).To(BeTrue())
+		best := meta.FindBestBackendFromMeta(state, all)
+		Expect(best).NotTo(BeNil())
+		Expect(best.Name).To(Equal("windows-localai-proxy"))
+	})
+
 	It("does not resolve a meta backend without a Windows target to a Linux build", func() {
 		meta := &gallery.GalleryBackend{Metadata: gallery.Metadata{Name: "whisper"}, CapabilitiesMap: map[string]string{
 			"default": "cpu-whisper",

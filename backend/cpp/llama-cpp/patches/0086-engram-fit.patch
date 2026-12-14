@@ -1,6 +1,8 @@
+diff --git a/common/arg.cpp b/common/arg.cpp
+index 5ace748c8..3044b7a57 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
-@@ -2727,6 +2727,7 @@
+@@ -2727,6 +2727,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
              else if (value == "auto") { params.lazy_mode = LLAMA_LAZY_MODE_AUTO; }
              else if (value == "off")  { params.lazy_mode = LLAMA_LAZY_MODE_OFF;  }
              else { throw std::invalid_argument("invalid value"); }
@@ -8,11 +10,13 @@
          }
      ).set_env("LLAMA_ARG_LAZY_MODE"));
      add_opt(common_arg(
+diff --git a/common/common.cpp b/common/common.cpp
+index 2f17bc48d..40bc30ac4 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
-@@ -1268,6 +1268,12 @@
+@@ -1268,6 +1268,12 @@ void common_fit_apply(common_params & params, llama_model_params & mparams, llam
      };
-
+ 
      localai_fit_report_begin(params.localai_fit, mparams, cparams); // LocalAI: record the fit
 +    const int stream_mode = localai_resolve_fit_stream(params);
 +    if (localai_try_engram(params, mparams, cparams, stream_mode)) { // LocalAI: patches/0086
@@ -23,56 +27,64 @@
      const int localai_fit_status = common_fit_params(params.model.get_paths(), &mparams, &cparams, // LocalAI: keep the status
          params.tensor_split,
          params.tensor_buft_overrides.data(),
-@@ -1276,7 +1282,7 @@
+@@ -1276,7 +1282,7 @@ void common_fit_apply(common_params & params, llama_model_params & mparams, llam
          has_draft || spec_mtp ? &extra : nullptr,
          params.verbosity >= LOG_LEVEL_DEBUG ? GGML_LOG_LEVEL_DEBUG : GGML_LOG_LEVEL_ERROR);
      localai_fit_report_end(params.localai_fit, localai_fit_status, mparams, cparams, params.tensor_split, params.tensor_buft_overrides.data()); // LocalAI: record the fit
 -    localai_fit_auto_apply(params, mparams, cparams); // LocalAI: fit_stream (patches/0061)
 +    localai_fit_auto_apply(params, mparams, cparams, stream_mode); // LocalAI: fit_stream (patches/0061)
  }
-
+ 
  common_init_result::common_init_result(common_params & params, bool model_only) :
+diff --git a/common/common.h b/common/common.h
+index 953c90fa3..de4e3b318 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -518,6 +518,7 @@
+@@ -518,6 +518,7 @@ struct common_params {
      // margin per device in bytes for fitting parameters to free memory:
      std::vector<size_t> fit_params_target = std::vector<size_t>(llama_max_devices(), 1024 * 1024*1024);
      localai_fit_report localai_fit; // LocalAI: what the fit decided, filled by common_fit_apply
 +    bool localai_lazy_explicit = false; // includes explicit AUTO (patches/0086)
      int32_t localai_fit_stream = -1; // LocalAI: fit_stream 0 off, 1 auto, 2 on, -1 unset (patches/0061, localai-fit-auto.h)
-
+ 
      enum llama_split_mode split_mode = LLAMA_SPLIT_MODE_LAYER; // how to split the model across GPUs
+diff --git a/common/fit.cpp b/common/fit.cpp
+index 230c37c8a..24ef097ef 100644
 --- a/common/fit.cpp
 +++ b/common/fit.cpp
-@@ -172,7 +172,7 @@
+@@ -172,7 +172,7 @@ std::vector<common_memory_breakdown_row> common_fit_measure(
          const llama_context_params * cparams,
          uint32_t * n_ctx_train,
          uint32_t * n_ctx,
 -        ggml_log_level log_level) {
 +        ggml_log_level log_level, size_t * mapped_ple_bytes) {
      common_fit_log_scope log_scope(log_level);
-
+ 
      llama_model_params mparams_copy = *mparams;
-@@ -196,6 +196,7 @@
+@@ -196,6 +196,7 @@ std::vector<common_memory_breakdown_row> common_fit_measure(
          *n_ctx = llama_n_ctx(ctx.get());
      }
-
+ 
 +    if (mapped_ple_bytes) *mapped_ple_bytes = llama_fit_mapped_ple_bytes(model.get());
      return common_memory_breakdown_rows(ctx.get());
  }
-
+ 
+diff --git a/common/fit.h b/common/fit.h
+index 431c41836..d1e5bd9f6 100644
 --- a/common/fit.h
 +++ b/common/fit.h
-@@ -80,7 +80,8 @@
+@@ -80,7 +80,8 @@ std::vector<common_memory_breakdown_row> common_fit_measure(
           const llama_context_params * cparams,
                             uint32_t * n_ctx_train,
                             uint32_t * n_ctx,
 -                     ggml_log_level   log_level);
 +                     ggml_log_level   log_level,
 +                             size_t * mapped_ple_bytes = nullptr);
-
+ 
  struct common_params;
-
+ 
+diff --git a/common/localai-fit-auto.cpp b/common/localai-fit-auto.cpp
+index 0c439bee0..9e801b6a9 100644
 --- a/common/localai-fit-auto.cpp
 +++ b/common/localai-fit-auto.cpp
 @@ -7,6 +7,7 @@
@@ -80,13 +92,13 @@
  #include "log.h"
  #include "gguf.h"
 +#include "engram_placement.h"
-
+ 
  #include "../src/localai-stream.h"
-
-@@ -188,11 +189,7 @@
+ 
+@@ -188,11 +189,7 @@ static bool localai_has_gpu(const llama_model_params & mparams) {
      return false;
  }
-
+ 
 -void localai_fit_auto_apply(common_params & params, llama_model_params & mparams, llama_context_params & cparams) {
 -    auto & r = params.localai_fit;
 -    localai_stream_set_active(false);
@@ -96,11 +108,10 @@
      // the field wins; unset (-1), the environment variable gives the default, then auto
      int mode = params.localai_fit_stream;
      if (mode < 0) {
-@@ -206,6 +203,30 @@
-             }
+@@ -207,6 +204,30 @@ void localai_fit_auto_apply(common_params & params, llama_model_params & mparams
          }
      }
-+
+ 
 +    return mode;
 +}
 +
@@ -124,14 +135,17 @@
 +    auto & r = params.localai_fit;
 +    localai_stream_set_active(false);
 +    localai_moe_stream_fit_reset(); // LocalAI: patches/0083
-
++
      auto record = [&]() {
          r.fit_stream    = localai_fit_stream_name(mode);
+         r.moe_cache_mib = int64_t(cparams.moe_cache_size) / LOCALAI_MIB;
+diff --git a/common/localai-fit-auto.h b/common/localai-fit-auto.h
+index 675f381b6..ce0ee7e5f 100644
 --- a/common/localai-fit-auto.h
 +++ b/common/localai-fit-auto.h
-@@ -40,4 +40,9 @@
+@@ -40,4 +40,9 @@ enum localai_fit_stream_mode {
  int localai_fit_stream_from_str(const std::string & value);
-
+ 
  // runs after common_fit_params() in common_fit_apply()
 -void localai_fit_auto_apply(common_params & params, llama_model_params & mparams, llama_context_params & cparams);
 +void localai_fit_auto_apply(common_params & params, llama_model_params & mparams, llama_context_params & cparams, int mode);
@@ -140,24 +154,28 @@
 +bool localai_try_engram(common_params & params, llama_model_params & mparams, llama_context_params & cparams, int mode);
 +
 +int localai_resolve_fit_stream(const common_params & params);
+diff --git a/src/llama-ext.h b/src/llama-ext.h
+index 2dbe9fa2d..276547095 100644
 --- a/src/llama-ext.h
 +++ b/src/llama-ext.h
-@@ -15,6 +15,9 @@
- //
+@@ -16,6 +16,9 @@
  // llama architecture queries
  //
-+
+ 
 +// Stored bytes of the architecture-marked PLE in the no_alloc lazy CPU buffer.
 +LLAMA_API size_t llama_fit_mapped_ple_bytes(const llama_model * model);
-
++
  // all the LLM architectures known to the library
  LLAMA_API std::vector<llm_arch> llama_arch_all();
+ 
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+index 837c73ea6..3fb7e98b7 100644
 --- a/src/llama-model-loader.cpp
 +++ b/src/llama-model-loader.cpp
-@@ -1218,6 +1218,13 @@
+@@ -1218,6 +1218,13 @@ struct ggml_tensor * llama_model_loader::create_tensor(
      // set below, before buft_for_tensor() runs
      bool is_lazy = false;
-
+ 
 +    auto find_override = [&]() -> const llama_model_tensor_buft_override * {
 +        for (auto * o = tensor_buft_overrides; o && o->pattern; ++o) {
 +            if (std::regex_search(tn.str(), std::regex(o->pattern))) return o;
@@ -167,11 +185,11 @@
 +
      auto ctx_for_buft = [&](ggml_backend_buffer_type_t buft) -> ggml_context * {
          const ctx_key key { buft, is_lazy };
-
-@@ -1387,32 +1394,24 @@
-
+ 
+@@ -1387,32 +1394,24 @@ struct ggml_tensor * llama_model_loader::create_tensor(
+ 
          ggml_backend_buffer_type_t buft = nullptr;
-
+ 
 -        // check overrides
 -        if (tensor_buft_overrides) {
 -            std::string tensor_name = tn.str();
@@ -206,20 +224,19 @@
 +                        LLAMA_LOG_WARN("llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance\n");
 +                    });
                  }
--            }
 +            } else {
 +                buft = override->buft;
-+            }
+             }
 +
 +            LLAMA_LOG_DEBUG("tensor %s (%zu MiB %s) buffer type overridden to %s\n",
 +                    tn.str().c_str(),
 +                    ggml_nbytes(t_meta) / 1024 / 1024, ggml_type_name(t_meta->type),
 +                    buft ? ggml_backend_buft_name(buft) : "none");
          }
-
+ 
          if (!buft) {
-@@ -1501,7 +1500,14 @@
-
+@@ -1501,7 +1500,14 @@ struct ggml_tensor * llama_model_loader::create_tensor(
+ 
      if (flags & (TENSOR_READ_LAZY | TENSOR_READ_LAZY_FORCE)) {
          // the decision must not depend on the load mode, or the memory-fit pass (no_alloc, no mmap)
 -        is_lazy = lazy.add(tn.str(), cur, no_alloc ? nullptr : &require_weight(tn.str().c_str()), flags & TENSOR_READ_LAZY_FORCE);
@@ -232,36 +249,40 @@
 +        }
 +        if (no_alloc && is_lazy && (flags & TENSOR_READ_LAZY)) fit_lazy.insert(tn.str());
      }
-
+ 
      ggml_tensor t_meta = *cur;
+diff --git a/src/llama-model-loader.h b/src/llama-model-loader.h
+index d2e825555..118da32d3 100644
 --- a/src/llama-model-loader.h
 +++ b/src/llama-model-loader.h
-@@ -83,6 +83,8 @@
-     bool check_tensors;
+@@ -84,6 +84,8 @@ struct llama_model_loader {
      bool no_alloc;
      bool load_mtp;
-+
+ 
 +    std::set<std::string> fit_lazy; // tensors placed in the lazy CPU buffer during no_alloc
-
++
      // handle TENSOR_READ_LAZY
      // use case: keep PLE / engrams embd tensors on disk, read them on demand
+     struct lazy_read {
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index 14e856251..d727dfb49 100644
 --- a/src/llama-model.cpp
 +++ b/src/llama-model.cpp
-@@ -1991,6 +1991,10 @@
-
+@@ -2012,6 +2012,10 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
+ 
      ml.done_getting_tensors();
-
+ 
 +    if (per_layer_tok_embd && ml.fit_lazy.count(per_layer_tok_embd->name)) {
 +        fit_mapped_ple_bytes = ggml_nbytes(per_layer_tok_embd);
 +    }
 +
      if (per_layer_tok_embd && ml.lazy.has(per_layer_tok_embd)) {
          LLAMA_LOG_INFO("%s: enabling prefetch for '%s'\n", __func__, per_layer_tok_embd->name);
-
-@@ -4133,6 +4137,10 @@
+ 
+@@ -4167,6 +4171,10 @@ llama_ftype llama_model_ftype(const llama_model * model) {
      return model->ftype();
  }
-
+ 
 +size_t llama_fit_mapped_ple_bytes(const llama_model * model) {
 +    return model->fit_mapped_ple_bytes;
 +}
@@ -269,9 +290,11 @@
  uint64_t llama_model_size(const llama_model * model) {
      return model->size();
  }
+diff --git a/src/llama-model.h b/src/llama-model.h
+index a2e13b2af..b9d1e3304 100644
 --- a/src/llama-model.h
 +++ b/src/llama-model.h
-@@ -917,6 +917,7 @@
+@@ -917,6 +917,7 @@ struct llama_model {
      // gemma3n altup
      struct ggml_tensor * altup_proj           = nullptr;
      struct ggml_tensor * altup_unembd_proj    = nullptr;

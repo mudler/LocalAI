@@ -106,6 +106,8 @@
       "exit": "Çıkış kodu {{code}}",
       "notApplied": "Uygulanmadı",
       "previewStart": "Dosyanın ilk kısmı.",
+      "pageNoDownload": "İnternet sayfaları indirmeye sunulmaz.",
+"pageSealed": "Bu dosya indirilemez ve önizlenemez.",
       "downloadButton": "İndir",
       "downloadFile": "{{name}} dosyasını indir",
       "review": "İncele ve onayla",
@@ -337,7 +339,8 @@
     "source": {
       "trigger": "Tetikleyici",
       "connector": "Bağlayıcı",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Eklenti: {{name}}"
     },
     "itemUnread": "{{title}}, okunmamış",
     "arrived": "Yeni bildirim: {{title}}",
@@ -1243,7 +1246,21 @@
     "task": "Görev",
     "answer": "Yanıt",
     "waiting": "Bekleniyor: {{what}}",
-    "looping": "Döngüde"
+    "looping": "Döngüde",
+    "waitingForYou": "Sizi bekliyor",
+    "question": "Soru #{{code}}",
+    "change": "Onaylanacak değişiklik #{{code}}",
+    "answerLabel": "Yanıtınız",
+    "send": "Yanıtla",
+    "approve": "Onayla",
+    "deny": "Reddet",
+    "summaryOnly": "Bu bir özettir. Değişikliğin tamamı için Eklentiler sayfasına bakın.",
+    "connection": "Bağlantı: {{name}}",
+    "ended": {
+      "stopped": "Durduruldu",
+      "failed": "Başarısız",
+      "expired": "Süresi doldu"
+    }
   },
   "vision": {
     "describedBy": "Bu model görsellere bakamaz. Başka bir model seç, yoksa görseli {{model}} betimler.",
@@ -1307,7 +1324,7 @@
       "rowOff": "Kapalı: yönetici ağ erişimine izin vermedi.",
       "runner": "komutları çalıştıran eklenti"
     },
-    "allowedHostsOff": "Ağ açıkken geçerlidir.",
+    "allowedHostsOff": "Bu sohbet için ağı Kapalı yapmadığın sürece sormadan izin verilirler.",
     "allowedHostsNote": "Yöneticinin eklediği özel alan adları: {{count}}.",
     "customDomains": "Özel seçeneği, paket kayıt sistemlerine ve yöneticinin belirlediği şu alan adlarına erişir:",
     "denyDestination": "Bu sohbette {{host}} adresini engelle",

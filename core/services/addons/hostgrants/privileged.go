@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // Privileged reports whether op controls the instance itself. Such an
@@ -54,10 +55,8 @@ func (g AddonGrants) withPreviousCredentials() AddonGrants {
 	return g
 }
 
-const credentialSetOp = "credentials.set"
-
 // CredentialScope says for which hosts the package of c may set registry
-// credentials. A deployment that lists hosts for the add-on decides them for
+// credentials, or the token of a relay (contract.CredentialSetOps). A deployment that lists hosts for the add-on decides them for
 // the package it binds. Otherwise they are those a person approved for this
 // package that its manifest still asks for, and none under a locked UI.
 func (f Floor) CredentialScope(doc Snapshot, c Context, addonID string) hostops.CredentialScope {
@@ -65,8 +64,12 @@ func (f Floor) CredentialScope(doc Snapshot, c Context, addonID string) hostops.
 		return hostops.CredentialScope{}
 	}
 	out := hostops.CredentialScope{Key: c.Key}
-	denied, _ := f.Denied(doc, addonID, credentialSetOp)
-	if !denied && f.floorGrants(addonID, credentialSetOp) && f.bound(c, addonID) {
+	// A deployment that grants any of the operations names the hosts of it.
+	granted := slices.ContainsFunc(contract.CredentialSetOps, func(op string) bool {
+		denied, _ := f.Denied(doc, addonID, op)
+		return !denied && f.floorGrants(addonID, op)
+	})
+	if granted && f.bound(c, addonID) {
 		out.Deployment = true
 		if hosts := f.CredentialHosts[addonID]; len(hosts) > 0 {
 			out.Hosts = slices.Clone(hosts)

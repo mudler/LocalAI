@@ -1,7 +1,7 @@
 Author: Ettore Di Giacinto <mudler@localai.io>
 
 diff --git a/common/common.cpp b/common/common.cpp
-index 9ea6b51ee..a19d13f86 100644
+index 89361c9f6..e7c27401c 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
 @@ -1746,8 +1746,10 @@ struct llama_context_params common_context_params_to_llama(const common_params &
@@ -18,7 +18,7 @@ index 9ea6b51ee..a19d13f86 100644
      cparams.n_outputs_max_per_seq = std::max(params.n_outputs_max_per_seq, 0);
      cparams.n_batch           = params.n_batch;
 diff --git a/common/common.h b/common/common.h
-index e5f4fb2af..96f5a55c7 100644
+index 7e2741c91..bc850ffc0 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -482,6 +482,9 @@ struct common_params {
@@ -32,7 +32,7 @@ index e5f4fb2af..96f5a55c7 100644
      int32_t n_outputs_max         =     0; // max outputs in a batch (0 = n_batch)
      int32_t n_outputs_max_per_seq =     1; // max outputs per sequence
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index d6be6561b..2ba23bbca 100644
+index 78d385ef7..18711b37d 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -64,6 +64,13 @@ static common_speculative_output_limits server_output_limits(const common_params
@@ -87,7 +87,7 @@ index d6be6561b..2ba23bbca 100644
          json_schema = json();
  
          task_prev = std::move(task);
-@@ -2631,6 +2662,227 @@ private:
+@@ -2628,6 +2659,227 @@ private:
          queue_results.send(std::move(res));
      }
  
@@ -315,7 +315,7 @@ index d6be6561b..2ba23bbca 100644
      //
      // Functions to process the task
      //
-@@ -3013,6 +3265,7 @@ private:
+@@ -3010,6 +3262,7 @@ private:
              case SERVER_TASK_TYPE_RERANK:
              case SERVER_TASK_TYPE_TTS:
              case SERVER_TASK_TYPE_DECISION:

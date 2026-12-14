@@ -14,7 +14,7 @@ Drop when the pin has an equivalent (watch ggml-org/llama.cpp#30047).
 See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-metal/CMakeLists.txt b/ggml/src/ggml-metal/CMakeLists.txt
-index 0ecc07c45..f89d06a7b 100644
+index 587ff569c..f898674db 100644
 --- a/ggml/src/ggml-metal/CMakeLists.txt
 +++ b/ggml/src/ggml-metal/CMakeLists.txt
 @@ -13,6 +13,7 @@ ggml_add_backend_library(ggml-metal
@@ -25,7 +25,7 @@ index 0ecc07c45..f89d06a7b 100644
                          )
  
  target_link_libraries(ggml-metal PRIVATE
-@@ -74,6 +75,7 @@ set(METALLIB_KERNEL_SOURCES
+@@ -76,6 +77,7 @@ set(METALLIB_KERNEL_SOURCES
      kernels/argsort.metal
      kernels/pool.metal
      kernels/misc.metal
@@ -34,10 +34,10 @@ index 0ecc07c45..f89d06a7b 100644
  
  if (GGML_METAL_EMBED_LIBRARY)
 diff --git a/ggml/src/ggml-metal/ggml-metal-device.m b/ggml/src/ggml-metal/ggml-metal-device.m
-index 3db087e4a..4273f5b71 100644
+index fcec73f83..8bdb59ffd 100644
 --- a/ggml/src/ggml-metal/ggml-metal-device.m
 +++ b/ggml/src/ggml-metal/ggml-metal-device.m
-@@ -149,6 +149,7 @@ int ggml_metal_pipeline_max_theads_per_threadgroup(struct ggml_metal_pipeline_wi
+@@ -151,6 +151,7 @@ int ggml_metal_pipeline_max_theads_per_threadgroup(struct ggml_metal_pipeline_wi
      X(UPSCALE,         upscale)        \
      X(ARGSORT,         argsort)        \
      X(POOL,            pool)           \
@@ -190,10 +190,10 @@ index 000000000..ac6d81a28
 +    return true;
 +}
 diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-index ed4a52f9b..f33f78608 100644
+index 1cac80f15..97c541627 100644
 --- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
 +++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-@@ -3054,6 +3054,9 @@ size_t ggml_metal_op_mul_mat_id_extra_ids(const ggml_tensor * op) {
+@@ -3056,6 +3056,9 @@ size_t ggml_metal_op_mul_mat_id_extra_ids(const ggml_tensor * op) {
      return ggml_type_size(GGML_TYPE_I32)*(ne20*ne21 + ne02);
  }
  
@@ -203,7 +203,7 @@ index ed4a52f9b..f33f78608 100644
  static int ggml_metal_op_mul_mat_id_impl(ggml_metal_op_t ctx, int idx) {
      ggml_tensor * op = ctx->node(idx);
  
-@@ -3196,6 +3199,8 @@ static int ggml_metal_op_mul_mat_id_impl(ggml_metal_op_t ctx, int idx) {
+@@ -3198,6 +3201,8 @@ static int ggml_metal_op_mul_mat_id_impl(ggml_metal_op_t ctx, int idx) {
  
              ggml_metal_encoder_dispatch_threadgroups(enc, max_tiles, (ne01 + 63)/64, 1, 128, 1, 1);
          }

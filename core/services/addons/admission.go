@@ -21,6 +21,9 @@ type HostRequirementsRefusal struct {
 	// CredentialHosts are registry hosts the package asks to set credentials
 	// for that no approval covers.
 	CredentialHosts []string
+	// CredentialOp is the credential operation the package holds, which names
+	// what the held approval is for. Empty means credentials.set.
+	CredentialOp string
 	// Unacknowledged says that nothing signs the package, it asks for control
 	// of the instance and no person has confirmed that they trust it.
 	Unacknowledged bool

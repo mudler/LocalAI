@@ -4,20 +4,22 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { nodesApi, settingsApi } from '../utils/api'
 import { DRAINABLE_STATUSES, paginateNodes, runBounded, sortNodes } from '../utils/nodeFleet'
-import { DISTRIBUTED_COMMAND, attentionOf, memoryOf, updateTargets, updateTargetsForNode } from '../utils/swarm'
+import { DISTRIBUTED_COMMAND, attentionOf, isDown, memoryOf, updateTargets } from '../utils/swarm'
 import { chipCounts, isSplit, matchesChip, matchesQuery, rosterSummary, splitAsRow } from '../utils/workerRoster'
 import { useNodeList, usePhone, useReplicas } from '../hooks/useSwarm'
+import { useFleetHistory } from '../hooks/useTelemetryHistory'
+import { fleetTelemetry } from '../utils/nodeTelemetry'
+import { brokenConnections } from '../utils/workerStatus'
 import { useClusterSettings } from '../hooks/useClusterSettings'
 import { useSplitManagement } from '../hooks/useSplitManagement'
-import { useAuth } from '../context/AuthContext'
 import { useOperateSummary } from '../contexts/OperateSummaryContext'
-import { clusterEviction, evictionCounts, canEditEviction } from '../components/nodes/nodeEviction'
+import { clusterEviction, evictionCounts } from '../components/nodes/nodeEviction'
 import { useUpdates } from '../contexts/UpdatesContext'
 import { entriesFromPairs } from '../utils/nodeUpdates'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
 import { Button, Callout, EmptyState, Segmented, SkeletonRows } from '../components/ui'
 import ConfirmDialog from '../components/ConfirmDialog'
-import SideSheet from '../components/SideSheet'
+import ActionMenu from '../components/ActionMenu'
 import AdminPage from '../components/admin/AdminPage'
 import AdminFilterBar from '../components/admin/AdminFilterBar'
 import LocalMachineView from '../components/nodes/LocalMachineView'
@@ -27,40 +29,35 @@ import ConnectivityPill from '../components/swarm/ConnectivityPill'
 import FleetStrip from '../components/swarm/FleetStrip'
 import NodeMap from '../components/swarm/NodeMap'
 import RunningModels from '../components/swarm/RunningModels'
-import WorkerInspector, { SplitInspector } from '../components/swarm/WorkerInspector'
+import DaysHistory from '../components/swarm/DaysHistory'
 import WorkerRoster from '../components/swarm/WorkerRoster'
 import SplitWorkers from '../components/swarm/SplitWorkers'
 import { SplitCallout, SplitDialogs } from '../components/swarm/SplitParts'
 import Icon from '../components/Icon'
 import './swarm.css'
-import './swarm-nodes.css'
+import './workers.css'
 
 const CHIPS = ['all', 'healthy', 'attention', 'offline', 'pending']
 const SORTS = [['name', 'table.node'], ['status', 'table.state'], ['_memory', 'table.memory'], ['model_count', 'table.models'], ['_seen', 'table.lastSeen'], ['version', 'table.version']]
-const ATTENTION_FILTERS = ['pending', 'down', 'lowVram', 'lowRam', 'lowDisk']
+const ATTENTION_FILTERS = ['pending', 'down', 'connection', 'lowVram', 'lowRam', 'lowDisk']
 const TYPES = ['backend', 'agent', 'model-split']
 
 // The workers of the cluster as one roster: every machine, whatever way it
-// connects, with the connections it holds and their state, and the inspector of
-// the chosen one beside it. A header with the connectivity of the frontends and
-// two buttons: the cluster settings (a side sheet) and Add worker. The roster
-// is also drawn as a map of the workers, or as the models running across them.
-// A single install never reaches the cluster view: it shows the machine
-// instead, with the way to add more.
+// connects, each row a link to the page of that worker. A header with the
+// connectivity of the frontends, the cluster settings (a side sheet) and Add
+// worker. The roster is also drawn as a map of the workers, or as the models
+// running across them. A single install never reaches the cluster view: it
+// shows the machine instead, with the way to add more.
 export default function Nodes() {
   const { addToast } = useOutletContext()
   const { t } = useTranslation('swarm')
   const { t: tc } = useTranslation('cluster')
   const summary = useOperateSummary()
-  const { nodes, status: loadStatus, refetch } = useNodeList()
+  const { nodes, aggregates, status: loadStatus, refetch } = useNodeList()
   const replicas = useReplicas()
   const cluster = useClusterSettings({ enabled: loadStatus === 'ready' })
   const m = useSplitManagement({ addToast, nodes: loadStatus === 'ready' ? nodes : undefined, enabled: loadStatus === 'ready' })
   const phone = usePhone()
-  const { isAdmin } = useAuth()
-  const canEdit = canEditEviction(isAdmin)
-  // Below this width the inspector is a sheet that a chosen row opens, not a column.
-  const stacked = usePhone('(max-width: 1199px)')
 
   const [view, setView] = useState('list')
   const [query, setQuery] = useState('')
@@ -75,10 +72,6 @@ export default function Nodes() {
   const [bulkRunning, setBulkRunning] = useState(false)
   const bulkRef = useRef(false)
   const [busyId, setBusyId] = useState(null)
-  const [activeId, setActiveId] = useState(null)
-  const [sheetOpen, setSheetOpen] = useState(false)
-  const [confirmNode, setConfirmNode] = useState(null)
-  const [oneBusy, setOneBusy] = useState(false)
   const [clusterOpen, setClusterOpen] = useState(false)
   // The Settings switch that nodes follow, read once and again after a change
   // of the nodes (it is not part of the node list).
@@ -94,8 +87,16 @@ export default function Nodes() {
   const shownView = phone && view === 'map' ? 'list' : view
 
   const loadReplicas = replicas.load
-  // The roster names the models each node runs, so it reads the replicas too.
+  // The roster names the models each node runs, so it reads the replicas too,
+  // and again when a node says that its number of models changed.
   useEffect(() => { void loadReplicas() }, [loadReplicas])
+  const loadedCounts = loadStatus === 'ready' ? nodes.map(node => `${node.id}:${node.model_count || 0}`).sort().join(' ') : null
+  const readCounts = useRef(null)
+  useEffect(() => {
+    if (loadedCounts === null) return
+    if (readCounts.current !== null && readCounts.current !== loadedCounts) void loadReplicas(true)
+    readCounts.current = loadedCounts
+  }, [loadedCounts, loadReplicas])
 
   // A selection never outlives its node.
   useEffect(() => {
@@ -107,7 +108,14 @@ export default function Nodes() {
     })
   }, [nodes, loadStatus])
 
-  const reasons = useMemo(() => attentionOf(nodes), [nodes])
+  // What needs a look: the reasons of the cluster, and a connection that fails.
+  const reasons = useMemo(() => {
+    const map = attentionOf(nodes)
+    for (const node of nodes) {
+      if (!isDown(node) && node.status !== 'pending' && brokenConnections(node).length > 0) map.set(node.id, [...(map.get(node.id) || []), 'connection'])
+    }
+    return map
+  }, [nodes])
   const nodeNames = useMemo(() => new Map(nodes.map(node => [node.id, node.name])), [nodes])
   // Every machine of the cluster: the nodes and the model-split workers.
   const allRows = useMemo(() => [...nodes, ...m.split.workers.map(worker => splitAsRow(worker, nodeNames))], [nodes, m.split.workers, nodeNames])
@@ -121,6 +129,10 @@ export default function Nodes() {
     return map
   }, [replicas.rows, replicas.state])
   const strip = useMemo(() => rosterSummary(allRows, reasons, modelsByNode), [allRows, reasons, modelsByNode])
+  // The readings of now for the totals of the strip, and the last hour of every
+  // worker in one request for the graphs.
+  const fleet = useMemo(() => fleetTelemetry(nodes, aggregates, { isDown }), [nodes, aggregates])
+  const batch = useFleetHistory({ enabled: loadStatus === 'ready' })
   const runningCount = useMemo(() => {
     if (replicas.state !== 'loaded') return nodes.reduce((sum, node) => sum + (node.model_count || 0), 0)
     return new Set(replicas.rows.filter(row => !row.state || row.state === 'loaded').map(row => row.model_name)).size
@@ -143,25 +155,6 @@ export default function Nodes() {
 
   useEffect(() => { if (pagination.page !== page) setPage(pagination.page) }, [page, pagination.page])
   useEffect(() => { setPage(1) }, [query, chip, type, reason, groupBy])
-
-  // The wide layout always shows a worker: the one chosen, else the first.
-  const inspected = ordered.find(row => row.id === activeId) || (stacked ? null : pagination.items[0] || null)
-  const inspect = id => { setActiveId(id); if (stacked) setSheetOpen(true) }
-
-  const runOne = async (node, action, toastKey) => {
-    setOneBusy(true)
-    try {
-      await nodesApi[action](node.id)
-      addToast(t(toastKey), 'success')
-      setConfirmNode(null)
-      setSheetOpen(false)
-      await refetch()
-    } catch (error) {
-      addToast(error.message, 'error')
-    } finally {
-      setOneBusy(false)
-    }
-  }
 
   const approve = async id => {
     setBusyId(id)
@@ -217,27 +210,30 @@ export default function Nodes() {
     upgrades: summary?.upgrades,
   }))
   const updateBackends = () => { if (targets.pairs.length > 0) planFor(targets.pairs) }
-  const inspectedNodeTargets = useMemo(
-    () => (inspected && !isSplit(inspected) ? updateTargetsForNode({ upgrades: summary?.upgrades, nodes, nodeId: inspected.id }) : null),
-    [inspected, summary?.upgrades, nodes],
-  )
 
   const cta = (
     <>
       <Button icon="settings" onClick={() => setClusterOpen(true)} data-testid="cluster-settings-open">{tc('sheet.title')}</Button>
       <Button variant="primary" icon="plus" to="/app/nodes/add" data-testid="add-worker">{tc('page.add')}</Button>
+      {m.split.distributed && (
+        <ActionMenu
+          buttonIconOnly buttonIcon="more-vertical" align="end" buttonTestId="workers-more"
+          triggerLabel={tc('page.more')} ariaLabel={tc('page.more')}
+          items={[{ key: 'split-server', icon: 'settings', label: t('splitServer.open'), onClick: m.openSetup, testId: 'workers-split-setup' }]}
+        />
+      )}
     </>
   )
   const clusterSheet = clusterOpen ? <ClusterSheet onClose={() => setClusterOpen(false)} /> : null
 
-  if (loadStatus === 'loading') return <div className="page page--wide sw-page"><SkeletonRows /></div>
+  if (loadStatus === 'loading') return <div className="page sw-page"><SkeletonRows /></div>
   if (loadStatus === 'single') {
     return <LocalMachineView addToast={addToast} scaleOut={<ScaleOut addToast={addToast} />} extra={<SplitWorkers addToast={addToast} />} />
   }
   if (loadStatus === 'ready' && allRows.length === 0) {
     return (
       <AdminPage
-        title={t('nodes.title')} width="full" action={cta} sheet={clusterSheet} data-testid="swarm-first-run"
+        title={t('nodes.title')} action={cta} sheet={clusterSheet} data-testid="swarm-first-run"
         supporting={<ConnectivitySupporting text={tc('page.supportingEmpty')} settings={cluster.data} />}
       >
         <EmptyState
@@ -250,28 +246,7 @@ export default function Nodes() {
 
   const evictionCluster = clusterEviction(clusterSettings, nodes)
   const evictionTotals = evictionCounts(nodes)
-  const inspector = inspected && (isSplit(inspected)
-    ? <SplitInspector worker={inspected._split} m={m} />
-    : (
-      <WorkerInspector
-        node={inspected}
-        nodes={nodes}
-        onChanged={refetch}
-        addToast={addToast}
-        rows={replicas.rows.filter(row => row.node_id === inspected.id)}
-        reasons={reasons.get(inspected.id)}
-        weights={cluster.data}
-        cluster={evictionCluster}
-        canEdit={canEdit}
-        busy={oneBusy}
-        updates={inspectedNodeTargets?.pairs.length || 0}
-        onUpdate={() => planFor(inspectedNodeTargets.pairs)}
-        onApprove={() => runOne(inspected, 'approve', 'toast.approvedOne')}
-        onDrain={() => setConfirmNode({ node: inspected, action: 'drain' })}
-        onResume={() => runOne(inspected, 'resume', 'toast.resumed')}
-        onRemove={() => setConfirmNode({ node: inspected, action: 'delete' })}
-      />
-    ))
+  const now = Date.now()
 
   const updateLabel = targets.backends.length === 1
     ? t('update.named', { backend: targets.backends[0], count: targets.nodeIds.length })
@@ -287,83 +262,79 @@ export default function Nodes() {
   return (
     <AdminPage
       title={t('nodes.title')}
-      width="full"
       className="wk-page"
       data-testid="swarm-nodes"
       action={cta}
       sheet={clusterSheet}
       supporting={<ConnectivitySupporting text={tc('page.supporting', { online: strip.online, total: strip.total })} settings={cluster.data} />}
-      summary={<FleetStrip summary={strip} />}
+      summary={<FleetStrip summary={strip} telemetry={fleet} batch={batch} now={now} />}
     >
       {loadStatus === 'error' && (
         <Callout tone="error" role="alert" title={t('nodes.stale')} actions={<Button size="sm" icon="refresh" onClick={refetch}>{t('nodes.retry')}</Button>} />
       )}
       <SplitCallout m={m} />
-      <p className="wk-evict-line" data-testid="eviction-line">
-        <Icon name="swap" />
-        <span>
-          {t('eviction.lineLead')}{' '}
-          {evictionCluster !== null && <strong>{evictionCluster ? t('eviction.clusterOn') : t('eviction.clusterOff')}</strong>}{' '}
-          {evictionTotals.override > 0 ? t('eviction.overrides', { count: evictionTotals.override }) : t('eviction.overridesNone')}
-        </span>
-        <Link className="dk-link" to="/app/settings?group=memory#settings-field-distributed_memory_eviction">{t('eviction.change')}</Link>
-      </p>
 
-      <AdminFilterBar
-        search={{ value: query, onChange: setQuery, label: tc('page.search'), placeholder: tc('page.searchPlaceholder') }}
-        chips={{
-          label: t('nodes.filter'), value: chip, onChange: setChip,
-          options: CHIPS.map(id => ({ id, label: tc(`page.chip.${id}`), count: counts[id] })),
-        }}
-        filters={{
-          count: filterCount,
-          children: (
-            <>
-              {select(t('nodes.filterType'), type, setType, (
-                <>
-                  <option value="">{t('nodes.anyType')}</option>
-                  {TYPES.map(value => <option key={value} value={value}>{tc(`page.type.${value}`)}</option>)}
-                </>
-              ))}
-              {select(t('nodes.group'), groupBy, setGroupBy, (
-                <>
-                  <option value="none">{t('nodes.noGroup')}</option>
-                  <option value="node_type">{t('nodes.groupType')}</option>
-                  {labelKeys.map(key => <option key={key} value={`label:${key}`}>{t('nodes.groupLabel', { key })}</option>)}
-                </>
-              ))}
-              {select(tc('page.reason'), reason, setReason, (
-                <>
-                  <option value="">{tc('page.anyReason')}</option>
-                  {ATTENTION_FILTERS.filter(key => reasonCounts[key] > 0 || reason === key).map(key => <option key={key} value={key}>{t(`attention.${key}Filter`)} ({reasonCounts[key]})</option>)}
-                </>
-              ))}
-            </>
-          ),
-        }}
-        sort={{
-          value: sort.key, onChange: key => setSort({ key, direction: 'asc' }),
-          options: SORTS.map(([key, label]) => ({ id: key, label: t(label) })),
-        }}
-        extra={(
-          <>
+      {/* The view switch has a row of its own, so it stays in place when a view
+          has no list to search, filter or sort. */}
+      <div className="wk-viewbar" data-testid="view-bar">
+        <Segmented
+          mode="radio" label={t('nodes.view')} value={shownView} onChange={setView}
+          options={[
+            { id: 'list', label: t('nodes.list') },
+            ...(phone ? [] : [{ id: 'map', label: t('nodes.map') }]),
+            { id: 'models', label: t('nodes.running'), count: runningCount },
+            { id: 'history', label: tc('history.tab') },
+          ]}
+        />
+        {targets.pairs.length > 0 && <Button size="sm" icon="arrow-up" onClick={updateBackends} data-testid="bulk-update">{updateLabel}</Button>}
+      </div>
+
+      {shownView !== 'history' && (
+        <AdminFilterBar
+          search={{ value: query, onChange: setQuery, label: tc('page.search'), placeholder: tc('page.searchPlaceholder') }}
+          chips={{
+            label: t('nodes.filter'), value: chip, onChange: setChip,
+            options: CHIPS.map(id => ({ id, label: tc(`page.chip.${id}`), count: counts[id] })),
+          }}
+          filters={{
+            count: filterCount,
+            children: (
+              <>
+                {select(t('nodes.filterType'), type, setType, (
+                  <>
+                    <option value="">{t('nodes.anyType')}</option>
+                    {TYPES.map(value => <option key={value} value={value}>{tc(`page.type.${value}`)}</option>)}
+                  </>
+                ))}
+                {select(t('nodes.group'), groupBy, setGroupBy, (
+                  <>
+                    <option value="none">{t('nodes.noGroup')}</option>
+                    <option value="node_type">{t('nodes.groupType')}</option>
+                    {labelKeys.map(key => <option key={key} value={`label:${key}`}>{t('nodes.groupLabel', { key })}</option>)}
+                  </>
+                ))}
+                {select(tc('page.reason'), reason, setReason, (
+                  <>
+                    <option value="">{tc('page.anyReason')}</option>
+                    {ATTENTION_FILTERS.filter(key => reasonCounts[key] > 0 || reason === key).map(key => <option key={key} value={key}>{t(`attention.${key}Filter`)} ({reasonCounts[key]})</option>)}
+                  </>
+                ))}
+              </>
+            ),
+          }}
+          sort={{
+            value: sort.key, onChange: key => setSort({ key, direction: 'asc' }),
+            options: SORTS.map(([key, label]) => ({ id: key, label: t(label) })),
+          }}
+          extra={(
             <Button
               size="sm" icon="arrow-up" aria-label={t('nodes.sortDirection')} aria-pressed={sort.direction === 'desc'}
               className="wk-sortdir" data-dir={sort.direction}
               onClick={() => setSort(current => ({ ...current, direction: current.direction === 'asc' ? 'desc' : 'asc' }))}
             />
-            {targets.pairs.length > 0 && <Button size="sm" icon="arrow-up" onClick={updateBackends} data-testid="bulk-update">{updateLabel}</Button>}
-            <Segmented
-              mode="radio" label={t('nodes.view')} value={shownView} onChange={setView}
-              options={[
-                { id: 'list', label: t('nodes.list') },
-                ...(phone ? [] : [{ id: 'map', label: t('nodes.map') }]),
-                { id: 'models', label: t('nodes.running'), count: runningCount },
-              ]}
-            />
-          </>
-        )}
-      />
+          )}
+        />
+      )}
 
       {shownView === 'list' && (
         <>
@@ -378,37 +349,36 @@ export default function Nodes() {
             </div>
           )}
 
-          <div className="sw-split">
-            <div className="dk-card sw-roster">
-              <WorkerRoster
-                rows={pagination.items}
-                reasons={reasons}
-                selectedIds={selectedIds}
-                onSelectionChange={setSelectedIds}
-                groupBy={groupBy}
-                onApprove={approve}
-                busyId={busyId}
-                activeId={inspected?.id}
-                onInspect={inspect}
-                modelsByNode={modelsByNode}
-              />
-              <div className="sw-pager">
-                <span>{t('pager.page', { page: pagination.page, total: pagination.totalPages })}</span>
-                <Button size="sm" aria-label={t('pager.previousAria')} disabled={pagination.page === 1} onClick={() => setPage(value => value - 1)}>{t('pager.previous')}</Button>
-                <Button size="sm" aria-label={t('pager.nextAria')} disabled={pagination.page === pagination.totalPages} onClick={() => setPage(value => value + 1)}>{t('pager.next')}</Button>
-              </div>
-            </div>
-            {!stacked && (
-              <aside className="dk-card sw-inspector" aria-label={t('inspector.label')}>
-                {inspector || <p className="wk-insp__empty">{t('inspector.empty')}</p>}
-              </aside>
-            )}
+          <div className="wk-roster">
+            <WorkerRoster
+              rows={pagination.items}
+              reasons={reasons}
+              selectedIds={selectedIds}
+              onSelectionChange={setSelectedIds}
+              groupBy={groupBy}
+              onApprove={approve}
+              busyId={busyId}
+              modelsByNode={modelsByNode}
+              batch={batch}
+              cluster={evictionCluster}
+              now={now}
+            />
           </div>
-          {stacked && sheetOpen && inspector && (
-            <SideSheet title={t('inspector.label')} onClose={() => setSheetOpen(false)} closeLabel={t('inspector.close')} testId="node-sheet" labelId="node-sheet-title">
-              {inspector}
-            </SideSheet>
-          )}
+          <div className="sw-pager">
+            <span>{t('pager.page', { page: pagination.page, total: pagination.totalPages })}</span>
+            <Button size="sm" aria-label={t('pager.previousAria')} disabled={pagination.page === 1} onClick={() => setPage(value => value - 1)}>{t('pager.previous')}</Button>
+            <Button size="sm" aria-label={t('pager.nextAria')} disabled={pagination.page === pagination.totalPages} onClick={() => setPage(value => value + 1)}>{t('pager.next')}</Button>
+          </div>
+          <p className="wk-evict-line" data-testid="eviction-line">
+            <Icon name="swap" />
+            <span>
+              {t('eviction.lineLead')}{' '}
+              {evictionCluster !== null && <strong>{evictionCluster ? t('eviction.clusterOn') : t('eviction.clusterOff')}</strong>}{' '}
+              {evictionTotals.override > 0 ? t('eviction.overrides', { count: evictionTotals.override }) : t('eviction.overridesNone')}
+              {' '}
+              <Link className="dk-link" to="/app/settings?group=memory#settings-field-distributed_memory_eviction">{t('eviction.change')}</Link>
+            </span>
+          </p>
         </>
       )}
 
@@ -421,6 +391,8 @@ export default function Nodes() {
 
       {shownView === 'models' && <RunningModels nodes={nodes} replicas={replicas} addToast={addToast} />}
 
+      {shownView === 'history' && <DaysHistory source="cluster" />}
+
       <SplitDialogs m={m} addToast={addToast} />
       <ConfirmDialog
         open={confirmRemove}
@@ -432,17 +404,6 @@ export default function Nodes() {
         danger
         onConfirm={() => runBulk('delete')}
         onCancel={() => setConfirmRemove(false)}
-      />
-      <ConfirmDialog
-        open={Boolean(confirmNode)}
-        title={confirmNode?.action === 'drain' ? t('drain.title', { name: confirmNode.node.name }) : t('remove.title', { name: confirmNode?.node.name })}
-        message={confirmNode?.action === 'drain' ? `${t('drain.desc')} ${t('drain.undo')}` : t('remove.desc')}
-        confirmLabel={confirmNode?.action === 'drain' ? t('drain.confirm') : t('remove.confirm')}
-        pendingLabel={confirmNode?.action === 'drain' ? t('drain.pending') : t('remove.pending')}
-        pending={oneBusy}
-        danger={confirmNode?.action === 'delete'}
-        onConfirm={() => runOne(confirmNode.node, confirmNode.action, confirmNode.action === 'drain' ? 'toast.draining' : 'toast.removed')}
-        onCancel={() => setConfirmNode(null)}
       />
       {updatePlan && (
         <NodeUpdateDialog

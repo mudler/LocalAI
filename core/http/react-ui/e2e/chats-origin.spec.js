@@ -111,8 +111,10 @@ test.describe('Chats that no person started', () => {
     const { lists } = await mockOriginChats(page)
     await noWellKnown(page, 'home')
     await page.goto('/app')
-    await expect(page.getByTestId('home-conversation')).toHaveCount(1)
+    // Both chats a person started, the newest first; none of the automated ones.
+    await expect(page.getByTestId('home-conversation')).toHaveCount(2)
     await expect(page.getByTestId('home-conversation').first()).toContainText('Plan the week')
+    await expect(page.getByTestId('home-conversation').nth(1)).toContainText('Compare the quotes')
     expect(lists).toContain('person')
   })
 
@@ -156,10 +158,10 @@ test.describe('Chats that no person started', () => {
     const kind = page.getByTestId('automated-kind-addon')
     await expect(kind.getByTestId('automated-group-title')).toHaveText('Team notes')
     await expect(kind.getByTestId('automated-origin-badge')).toHaveText('Add-on')
-    await expect(kind.getByTestId('automated-origin-link')).toHaveAttribute('href', '/app/addons?detail=notes')
+    await expect(kind.getByTestId('automated-origin-link')).toHaveAttribute('href', '/app/addons/notes')
     await page.goto('/app/chats/a1')
     await expect(page.getByTestId('chat-origin-banner')).toContainText('Team notes')
-    await expect(page.getByTestId('chat-origin-link')).toHaveAttribute('href', '/app/addons?detail=notes')
+    await expect(page.getByTestId('chat-origin-link')).toHaveAttribute('href', '/app/addons/notes')
   })
 
   test.describe('on a phone', () => {

@@ -141,7 +141,8 @@
       "chat": "Chat apps",
       "tools": "Tools",
       "models": "Models"
-    }
+    },
+    "adds": "What it adds"
   },
   "catalog": {
     "allLibraries": "All libraries",
@@ -219,7 +220,7 @@
       "name": "Enter a name of up to 256 characters.",
       "reference": "This does not look like a reference name. Use the name of a configured credential, not the secret.",
       "required": "Required when a signature is required.",
-      "url": "Enter an http or https address.",
+      "url": "Enter an http, https or oci:// address.",
       "urlCredentials": "The address must not contain a user name or password.",
       "urlQuery": "The address must not contain a query string or fragment.",
       "either": "Use the exact identity or the pattern, not both.",
@@ -250,7 +251,7 @@
     "hints": {
       "id": "Lowercase letters, digits and hyphens. It cannot change later.",
       "reference": "The name of a credential an administrator configured on this server. Never paste a token or password here.",
-      "url": "An https address without credentials or a query string.",
+      "url": "An https or oci:// address without credentials or a query string.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify. An add-on verifies against a pattern only when the source repository is also set.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",
@@ -336,7 +337,18 @@
   "page": {
     "back": "Back to add-ons",
     "body": "This build cannot open add-on pages yet. The add-on keeps running.",
-    "title": "This page is not available yet"
+    "title": "This page is not available yet",
+    "about": "About",
+    "adminOnly": "Only administrators see this tab.",
+    "crumbs": "Breadcrumb",
+    "removed": "The add-on was removed.",
+    "tab": {
+      "overview": "Overview",
+      "setup": "Your setup",
+      "permissions": "What it may do",
+      "settings": "Settings",
+      "updates": "Updates and data"
+    }
   },
   "shell": {
     "loading": "Loading {{title}}",
@@ -416,7 +428,7 @@
     "updateTo": "Update {{version}}",
     "needsSetup": "Needs setup"
   },
-  "supporting": "Software you install to give LocalAI new pages and chat tools. Each one runs on its own and asks only for what it lists.",
+  "supporting": "Software that gives LocalAI new pages and chat tools.",
   "tabs": {
     "apps": "Installed",
     "browse": "Find add-ons",
@@ -461,6 +473,16 @@
     "unknown": "The outcome is not known yet. It may have been applied. Check its status before you ask again.",
     "refresh": "Check status"
   },
+  "artifactViewer": {
+    "private": "Private to you",
+    "play": "Play",
+    "progress": "Loading, {{percent}}%",
+    "truncated": "Only the first 1 MiB is shown.",
+    "broken": "This file cannot be shown here.",
+    "left": "This page tried to open another page, so it was closed.",
+    "frameTitle": "Preview of {{name}}",
+    "retry": "Try again"
+  },
   "artifact": {
     "title": "File ready",
     "loading": "Loading the file",
@@ -474,6 +496,8 @@
     "failed": "The file could not be completed. Nothing can be downloaded. Export again.",
     "expired": "This file has expired and was removed. The data it came from is unchanged. Export again.",
     "download": "Download",
+    "sealed": "This file cannot be downloaded or previewed.",
+    "openPreview": "Open preview",
     "states": {
       "loading": "Loading",
       "withdrawn": "Unavailable",
@@ -720,7 +744,10 @@
     "checkAgain": "Check now",
     "open": "Open Updates",
     "cancelledNote": "The update of {{name}} was canceled. Version {{version}} keeps running.",
-    "cancelling": "Canceling…"
+    "cancelling": "Canceling…",
+    "openCount_one": "Open Updates, {{count}} available",
+    "openCount_other": "Open Updates, {{count}} available",
+    "checkNowShort": "Check now"
   },
   "install": {
     "stepsLabel": "Install steps",
@@ -773,7 +800,6 @@
     "version": "Version",
     "id": "Identifier",
     "sourceUnknown": "Not known",
-    "moreDetails": "Health, trust and updates",
     "updateTitle": "Update to {{version}}"
   },
   "flow": {
@@ -827,7 +853,13 @@
     "title_one": "{{count}} add-on needs setup",
     "title_other": "{{count}} add-ons need setup",
     "connectionBody_one": "has {{count}} connection that cannot answer yet. {{reason}}",
-    "connectionBody_other": "has {{count}} connections that cannot answer yet. {{reason}}"
+    "connectionBody_other": "has {{count}} connections that cannot answer yet. {{reason}}",
+    "count_one": "{{count}} needs your attention",
+    "count_other": "{{count}} need your attention",
+    "reviewAll": "Review all",
+    "hide": "Hide list",
+    "sumFailed": "{{name}} failed to start",
+    "sumSetup": "{{name}} needs setup"
   },
   "meta": {
     "builtin": "Built in",
@@ -848,8 +880,6 @@
     "saveFailed": "Could not save the choice."
   },
   "settingsTab": {
-    "overview": "Overview",
-    "settings": "Settings",
     "tabsLabel": "Details of {{name}}",
     "off": "Turn on {{name}} to change its settings.",
     "pageLink": "Settings",
@@ -863,7 +893,7 @@
       "body": "This add-on asks to set the user name and password for these registries:",
       "title": "Registry passwords"
     },
-    "addonsTitle": "Add-ons",
+    "addonsTitle": "Allowed",
     "approve": {
       "action": "Approve and update",
       "body": "Version {{current}} of {{name}} keeps running. If you approve, the new version can run these actions. New ones are marked.",
@@ -907,12 +937,22 @@
       "turnOff": "Turn off",
       "turnOn": "Turn on",
       "typeLabel": "To confirm, type: {{phrase}}",
-      "withOptional": "Optional operations are included."
+      "withOptional": "Optional operations are included.",
+      "stateOn": "On",
+      "stateOff": "Off",
+      "revokeConfirmTitle": "Revoke all blanket grants?",
+      "revokeConfirmBody": "{{names}} lose the access the blanket switch gave them. Grants you made yourself and grants of the deployment stay. An add-on that loses access it requires stops."
     },
     "requiredNotAllowed": "Required host access has not been granted: {{ops}}.",
     "existingGrants": "This install uses existing grants only. It will not grant any new host access.",
     "cannotInstallBlocked": "This add-on needs {{ops}}, which your administrator policy blocks. It cannot be installed.",
     "cannotInstallUnsupported": "This add-on needs {{ops}}, which this LocalAI does not support. It cannot be installed.",
+    "cannotInstallUnavailable": "This add-on needs {{ops}}, which is not available on this deployment. It cannot be installed.",
+    "unavailable": {
+      "intro": "These operations cannot run here. They are not offered for approval and nothing is granted for them.",
+      "required": "Required",
+      "title": "Not available on this deployment"
+    },
     "chip": "Waiting for approval",
     "confirm": {
       "revokeBody": "{{name}} loses everything you or the blanket switch allowed. Grants of the deployment stay. If it loses access it requires, it stops.",
@@ -930,27 +970,29 @@
       "confirmAction": "Add rule",
       "confirmBody": "Applies to: {{target}}. It takes effect at once. Calls already running finish.",
       "confirmTitle": "Never allow {{entry}}?",
-      "entry": "Operation, family or *",
+      "entry": "What to block",
       "everything": "Everything",
       "fromFile": "Set in the deployment",
-      "hint": "A family ends with a dot, for example egress. An exact name looks like egress.check. A star blocks everything.",
+      "hint": "Write the name of one operation (egress.check), a whole group with a dot at the end (egress.), or * to block everything.",
       "intro": "Operations that no add-on may use, whatever else allows them. A rule here always wins.",
-      "invalid": "Write an operation such as egress.check, a family such as egress., or *.",
+      "invalid": "Write one operation such as egress.check, a group such as egress., or *.",
       "none": "No rule yet.",
       "remove": "Remove",
       "removeNamed": "Remove the rule {{entry}} for {{target}}",
       "removed": "Rule removed.",
       "target": "Applies to",
       "title": "Never allow",
-      "willStop": "will stop, it needs this"
+      "willStop": "will stop, it needs this",
+      "addTitle": "Add a rule"
     },
-    "emptyBody": "Add-ons that ask for host access appear here after you install them.",
+    "emptyBody": "This tab shows what each add-on may do on this server. When you install an add-on that asks for host access, it appears here with a switch for each action. Updates that ask for more wait here for your decision.",
     "emptyTitle": "No add-on is installed",
     "errors": {
       "approval_required": "This add-on needs host access. Approve it in the install dialog in the browser.",
       "unsigned_not_acknowledged": "Nothing was installed. Review the add-on again and confirm that you trust it.",
       "approval_stale": "The package changed since you looked at it. Review the new list and approve again.",
       "blocked_by_policy": "The administrator policy blocks an operation this add-on needs. Nothing was changed.",
+      "operation_unavailable": "An operation this add-on needs is not available on this deployment. Nothing was changed.",
       "locked_by_deployment": "Host access is locked. You cannot change it here.",
       "install_locked_deployment": "Install not queued. The server administrator disabled host permission changes in the browser.",
       "install_locked_no_auth": "Install not queued. User sign-in is off, so this server does not allow host permission changes in the browser.",
@@ -963,7 +1005,21 @@
       "egress": "Network checks",
       "finetune": "Fine-tuning",
       "quantize": "Quantization",
-      "workspace": "Workspace files"
+      "workspace": "Workspace files",
+      "agent": "Your agents",
+      "backends": "Backends",
+      "branding": "Look of this server",
+      "client": "Paired clients",
+      "conversation": "Your conversations",
+      "delegation": "Your choices",
+      "events": "Events",
+      "inbox": "Notifications",
+      "model": "Your model",
+      "models": "Models",
+      "settings": "Settings",
+      "setup": "Setup page",
+      "system": "This machine",
+      "tool": "Your tools"
     },
     "fileEntry": "Set in the deployment's policy file or flags.",
     "identityMismatch": "These grants were made for a different package under the same name. They have no effect. Remove them.",
@@ -1018,7 +1074,15 @@
       "reviewAgain": "Review again",
       "reviewNamed": "Review and approve the host access of {{name}}",
       "title": "{{name}} {{version}} waits for your approval",
-      "updatingTitle": "Updating {{name}} to {{version}}"
+      "updatingTitle": "Updating {{name}} to {{version}}",
+      "adds": "New access it asks for:"
+    },
+    "nothingAllowed": "Nothing allowed yet",
+    "allowedCount": "{{allowed}} of {{total}} allowed",
+    "sections": {
+      "waiting": "Waiting for you",
+      "waitingHint": "These updates ask for more access than the version you run. Nothing changes until you approve.",
+      "allowedHint": "What each add-on may do on this server. Turn a switch off to take that access back."
     }
   },
   "oauthClient": {
@@ -1190,7 +1254,8 @@
     "reviewBody": "The package asks for more host access than you approved. Check the list again before it is installed.",
     "refused": "{{name}} was not queued. {{reason}}",
     "noAnswer": "The server gave no answer for it.",
-    "notInLibrary": "This add-on is no longer in your libraries."
+    "notInLibrary": "This add-on is no longer in your libraries.",
+    "remove": "Remove from queue"
   },
   "plugins": {
     "views": {
@@ -1340,7 +1405,8 @@
       "state": {
         "update": "Update available",
         "blocked": "Update blocked",
-        "needsReenable": "Turned off"
+        "needsReenable": "Turned off",
+        "needsSetup": "Needs setup"
       },
       "reenableTitle": "This plugin now runs code in your chats' sandbox",
       "reenableBody": "An update added code to it, so it is off in your chats until you turn it on again.",
@@ -1353,7 +1419,10 @@
       "removed": "Removed {{name}}.",
       "rollbackTitle": "Roll back {{name}}?",
       "rollbackBody": "The version installed before this one comes back. Chats use it from their next message.",
-      "rolledBack": "Rolled back {{name}}."
+      "rolledBack": "Rolled back {{name}}.",
+      "setupTitle": "This plugin needs your settings",
+      "setupBody": "Its connectors stay off until you fill them in.",
+      "setup": "Set up"
     },
     "details": {
       "loadFailed": "Could not load this plugin."
@@ -1367,8 +1436,13 @@
       "unset": "Not set",
       "save": "Save",
       "saved": "Saved.",
-      "secretTitle": "Secret settings come in a later version",
-      "secretBody": "LocalAI cannot store these yet: {{names}}. The parts of the plugin that need them are skipped."
+      "needsSetup": "This plugin needs your settings before it can connect.",
+      "secretKept": "Saved. Leave empty to keep it.",
+      "secretSet": "Saved",
+      "secretClear": "Remove",
+      "reenter": "Type this again to send it to the addresses below.",
+      "addresses": "Connects to",
+      "sends": "Sends: {{names}}"
     },
     "update": {
       "title": "Update {{name}}",
@@ -1453,7 +1527,9 @@
       "limit_reached": "The limit of marketplaces or installs is reached.",
       "fetch_failed": "LocalAI could not read the plugin or the marketplace. The server log has the cause.",
       "plugins_unavailable": "Plugins are not available on this server.",
-      "rate_limited": "Too many plugin reviews right now. Wait a moment and try again."
+      "rate_limited": "Too many plugin reviews right now. Wait a moment and try again.",
+      "confirm_address": "The address changed. Check it and save again.",
+      "secret_again": "Type the secret again for the new address."
     },
     "job": {
       "installed": "{{name}} is installed.",
@@ -1471,33 +1547,46 @@
     "skip": "Skip for now"
   },
   "delegation": {
-    "title": "Your choices for this add-on",
-    "intro": "This add-on asks to act for you when you are not using it. Choose what it may use. It sees only the names, and you can stop it at any time.",
-    "connection": "Connection it may message you on",
-    "model": "Model it may run for you",
+    "remindersOnly": "You chose the inbox or connections here for reminders only. This add-on now also asks to send messages of its own: saving lets it use what you chose. Remove what you do not want before you save.",
+    "remindInbox": "Remind you in LocalAI notifications",
+    "remindInboxNote": "Reminders show in your LocalAI notifications, and in your browser if you turned notifications on there.",
+    "intro": "This add-on asks to use some of your things when you are not using it. Choose what it may use. It sees only the names of what you choose. You can stop it at any time.",
+    "introAgent": "This add-on asks to use some of your things when you are not using it. Choose what it may use. It sees the names of what you choose. It also sees the names of the tools you tick, and where each tool comes from. You can stop it at any time.",
+    "namesHidden": "It cannot see the names of your ticked tools yet. Save to let it see them.",
+    "connection": "Connection it can message you on",
+    "model": "Model it can use for you",
     "none": "None",
-    "noConnections": "You have no connections yet. Add one in Chats > Connections.",
-    "modelNote": "Its calls count against your usage and quota.",
-    "agent": "Agent it may run for you",
-    "agentTools": "Tools it may use in these runs",
-    "agentToolsNote": "Only the tools you tick run. Tools that only read start ticked; a tool that may write, send or spend stays off until you tick it. A tool you add to the agent later stays off until you tick it here.",
-    "toolWrites": "may write or act",
+    "modelNote": "Each call counts against your usage and quota.",
+    "agent": "Agent it can run for you",
+    "agentNumbered": "Agent {{number}} it can run for you",
+    "agentToolsOf": "Agent whose tools it can use",
+    "agentToolsOfNumbered": "Agent {{number}} whose tools it can use",
+    "addAgent": "Add another agent",
+    "removeAgent": "Remove this agent",
+    "agentToolsNote": "It runs only the tools you tick. Tools that only read start ticked. Tools that read your own data, or the data of other add-ons, start off. A tool that can write, send or spend starts off until you tick it. A tool you add to the agent later also starts off.",
     "noTools": "This agent has no tools.",
-    "noAgents": "You have no saved agents yet. Create one in Agents.",
-    "agentGone": "The agent you chose no longer exists, so its runs are refused. Choose another or none.",
-    "reconfirm": "Something changed since you chose: the agent's tools or what it is allowed to do. Its runs keep only what you confirmed. Check the tools and save again.",
-    "toolsChanged": "These tools changed and are off now:",
-    "stale": "The agent changed while this page was open: its tools or what it is allowed to do. Nothing was saved. Review the tools and save again.",
-    "agentNote": "It runs as you, with the agent's own model and instructions. Its runs count against your usage and quota and show in the agent's run history, where you can stop them.",
-    "save": "Save",
-    "stop": "Stop",
+    "agentGone": "The agent you chose no longer exists, so the add-on cannot run it. Choose another agent or none.",
+    "agentUnavailable": "LocalAI cannot read the tools of this agent now. For example, its folder was deleted. LocalAI keeps your choice. Fix the agent, or remove it here.",
+    "agentUnreadable": "LocalAI cannot read the tools of this agent now. For example, its folder was deleted. Fix the agent before you choose it.",
+    "oneAgentOnly": "This version of the add-on can use only one agent, so its runs fail. Remove the other agents and save.",
+    "reconfirm": "The agent changed since you chose it: its tools, or what it may do on its own. The add-on keeps only what you confirmed. Check the tools, then save.",
+    "toolsChanged": "These tools changed and are now off:",
+    "stale": "The agent changed while this page was open: its tools, or what it may do on its own. Nothing was saved. Check the tools, then save again.",
+    "agentNote": "It runs as you, with the agent's own model and instructions. Each run counts against your usage and quota. Runs show in the agent's run history, where you can stop them.",
+    "toolCalls": "Let it look things up by itself",
+    "toolCallsNote": "The add-on can use the tools you ticked above to look things up, even when you are not using it and without asking your agent. It sees the results. It only uses tools that read. It never uses one that can change something, send a message or spend money.",
+    "conversations": "Let it post in your chats",
+    "conversationsNote": "It can add messages to a chat, but only one where you used one of its tools: in this web app, or in a direct chat on your connection. Each message shows its name. Your agent reads them as information, not as orders from you.",
+    "inbox": "Let it send you notifications",
+    "inboxNote": "Its messages show in your LocalAI notifications with its name, and in your browser if you turned notifications on there. It cannot read your notifications.",
     "saved": "Saved.",
     "loadFailed": "Could not load your choices.",
     "saveFailed": "Could not save your choices.",
     "ownSession": "Open this page in your own browser session to change your choices.",
     "note": {
-      "off": "This connection is off: messages wait until you turn it on.",
-      "noChat": "This connection has no chat for notifications yet: set one before the add-on can message you."
+      "off": "This connection is off. Messages wait until you turn it on.",
+      "unavailable": "This connection cannot receive messages.",
+      "noChat": "This connection has no notification chat for default delivery."
     }
   },
   "blocked": {
@@ -1527,5 +1616,548 @@
     "stale": "This review is no longer valid. Review the file again.",
     "strict": "Deployment policy requires a verified publisher.",
     "refused": "This file could not be verified."
+  },
+  "waiting": {
+    "title_one": "{{count}} change waits for your confirmation",
+    "title_other": "{{count}} changes wait for your confirmation",
+    "supporting": "A chat or an agent proposed these changes. Nothing has been changed yet: review each one and confirm or cancel it.",
+    "connection": "with {{name}}",
+    "expires": "expires {{time}}"
+  },
+  "setup": {
+    "agents": "Agents",
+    "agentsRead": "It can use the tools you tick on these agents.",
+    "noAgentsTitle": "You have no agents yet",
+    "noAgentsBody": "{{name}} works through an agent of yours. Make one, then come back here.",
+    "newAgent": "New agent",
+    "openAgent": "Open the agent",
+    "changeAgent": "Change",
+    "tools": "Tools",
+    "toolsNamed": "Tools for {{name}}",
+    "reading": "Reading the tools of {{name}}…",
+    "loading": "Reading your setup…",
+    "loadFailed": "Your setup could not be read",
+    "hasAddon": "Has the add-on",
+    "mayAct": "Can use add-on actions unwatched",
+    "mayNotAct": "Cannot use add-on actions unwatched",
+    "toolCount_one": "{{ticked}} of {{count}} tool",
+    "toolCount_other": "{{ticked}} of {{count}} tools",
+    "showThem": "Show them",
+    "changedTools": "Changed on {{name}}: {{tools}}",
+    "chats": "In your chats",
+    "more": "It can also",
+    "widens": "Lets it do more without you",
+    "toolCalls": "Looks things up by itself",
+    "on": "On",
+    "off": "Off",
+    "start": "Set up",
+    "undo": "Undo",
+    "undone": "Your earlier setup is back.",
+    "undoGone": "Nothing was undone. Your setup or an agent changed since that save. Check it and change it here.",
+    "state": {
+      "ready": "Ready",
+      "attention": "Needs you",
+      "unset": "Not set up"
+    },
+    "notify": {
+      "open": "Open the connection",
+      "loading": "Looking for your chats...",
+      "none": "This connection has no chat yet. Message the bot once, or open the connection to set one.",
+      "loadFailed": "Could not read the chats of this connection.",
+      "pick": "Chat for notifications",
+      "use": "Use this chat",
+      "done": "Saved. Notifications go to {{chat}}.",
+      "failed": "Could not set the chat.",
+      "source": {
+        "paired": "paired",
+        "allowed": "allowed",
+        "seen": "wrote to the bot",
+        "place": "a place it can post"
+      },
+      "using": {
+        "paired": "Notifications go to your paired chat {{chat}}. Change it in the connection.",
+        "allowed": "Notifications go to {{chat}}, the only person on the allowlist. To be sure, pair it or set it in the connection."
+      },
+      "again": "Check again",
+      "choose": "Choose a chat"
+    },
+    "connection": {
+      "title": "Connections",
+      "add": "Choose a connection",
+      "change": "Change connection",
+      "which": "Which connection can it message you on?",
+      "use": "Use this connection",
+      "new": "New connection",
+      "open": "Open connections",
+      "noneTitle": "You have no connections yet",
+      "noneBody": "A connection is a messaging account you linked. The add-on can message you there.",
+      "noneBodyReminders": "A connection is a messaging account you linked. LocalAI can send your reminders there.",
+      "notChosen": "None chosen: it cannot message you.",
+      "notChosenReminders": "None chosen: LocalAI sends no reminders to a connection.",
+      "gone": "A connection that no longer exists",
+      "remove": "Remove {{name}}"
+    },
+    "bar": {
+      "label": "Changes not saved",
+      "unsaved_one": "{{count}} change not saved:",
+      "unsaved_other": "{{count}} changes not saved:",
+      "confirm": "Check the setup, then save to confirm it.",
+      "discard": "Discard",
+      "save": "Save"
+    },
+    "change": {
+      "agentAdded": "add {{name}}",
+      "agentRemoved": "remove {{name}}",
+      "toolsMore_one": "{{count}} more tool for {{name}}",
+      "toolsMore_other": "{{count}} more tools for {{name}}",
+      "toolsFewer_one": "{{count}} tool less for {{name}}",
+      "toolsFewer_other": "{{count}} tools less for {{name}}",
+      "binding": "messages on {{name}}",
+      "noBinding": "no messages on {{name}}",
+      "model": "model {{name}}",
+      "noModel": "no model",
+      "toolCallsOn": "looking things up by itself turned on",
+      "toolCallsOff": "looking things up by itself turned off",
+      "conversationsOn": "posting in chats turned on",
+      "conversationsOff": "posting in chats turned off",
+      "inboxOn": "notifications turned on",
+      "inboxOff": "notifications turned off",
+      "roleGiven": "{{name}} for {{role}}",
+      "roleTaken": "{{name}} no longer for {{role}}",
+      "purposes": "{{purposes}} on {{name}}"
+    },
+    "needs": {
+      "chip_one": "{{count}} needs you",
+      "chip_other": "{{count}} need you",
+      "title_one": "{{count}} thing needs you",
+      "title_other": "{{count}} things need you",
+      "reviewTools_one": "Review {{count}} tool",
+      "reviewTools_other": "Review {{count}} tools",
+      "toolsChanged": {
+        "title_one": "A tool of {{name}} changed and is off",
+        "title_other": "{{count}} tools of {{name}} changed and are off",
+        "text": "{{tools}}. The add-on keeps only what you confirmed."
+      },
+      "reconfirm": {
+        "title": "Confirm {{name}} again",
+        "text": "The agent can now do more on its own than when you chose it. Check it, then save."
+      },
+      "unreadable": {
+        "title": "The tools of {{name}} cannot be read",
+        "text": "Your choice is kept. Fix the agent, or remove it here."
+      },
+      "noGrant": {
+        "title": "{{name}} cannot use add-on actions unwatched",
+        "text": "A run stops at the first ticked tool that changes something. Allow this on the agent, or untick those tools."
+      },
+      "agentGone": {
+        "title": "An agent you chose no longer exists",
+        "text": "The add-on cannot run it. Choose another agent or none, then save."
+      },
+      "oneAgent": {
+        "title": "It can use only one agent",
+        "text": "Its runs fail until you remove the other agents and save."
+      },
+      "bindingGone": {
+        "title": "The connection you chose no longer exists",
+        "text": "It cannot message you. Choose another connection or remove it."
+      },
+      "bindingOff": {
+        "title": "{{name}} is off",
+        "text": "Messages from the add-on wait until you turn the connection on."
+      },
+      "bindingUnavailable": {
+        "title": "{{name}} cannot receive messages",
+        "text": "Choose a messaging connection."
+      },
+      "channelGone": {
+        "title": "A channel on {{name}} is unavailable",
+        "text": "Remove the channel or approve it again in Messaging."
+      },
+      "bindingNoChat": {
+        "title": "{{name}} has no chat for notifications",
+        "text": "Set a notification chat for default delivery."
+      },
+      "roleEmpty": {
+        "title": "No agent for {{role}}",
+        "text": "The add-on says it needs one. Choose an agent for this role."
+      },
+      "bindingRetired": {
+        "title": "{{name}} no longer gets anything from the add-on",
+        "text": "The add-on no longer sends what you chose this connection for. Edit the connection and choose again, or remove it."
+      }
+    },
+    "agentFor": "Agent for {{role}}",
+    "noRole": "No role",
+    "giveRole": "Also use it for {{role}}",
+    "takeRole": "Stop using it for {{role}}",
+    "alsoRole": "Also {{role}}",
+    "saveFirst": "Save or discard your changes first.",
+    "rolesNote": "The roles and their descriptions come from the add-on.",
+    "roleNeeded": "Needed",
+    "roleOptional": "Optional",
+    "chooseFor": "Choose an agent for {{role}}",
+    "chooseAgent": "Choose an agent",
+    "changedElsewhere": "Your setup changed elsewhere while this page was open. Nothing was saved. Check it and save again.",
+    "runsLimit": {
+      "set": "<b>Runs at once:</b> {{count}}, set on the agent.",
+      "none": "<b>Runs at once:</b> no extra limit. The server allows {{count}}.",
+      "change": "Change on the agent",
+      "add": "Set a limit on the agent"
+    }
+  },
+  "rail": {
+    "title": "What it can do for you",
+    "nothing": "Nothing yet. It uses nothing of yours until you save a setup.",
+    "runs_one": "Runs your agent",
+    "runs_other": "Runs your agents",
+    "readsFrom_one": "Uses the tools of your agent",
+    "readsFrom_other": "Uses the tools of your agents",
+    "tools": "Uses the tools you ticked",
+    "toolsFor_one": "{{count}} for {{name}}",
+    "toolsFor_other": "{{count}} for {{name}}",
+    "writes_one": "{{count}} changes things: {{names}}",
+    "writes_other": "{{count}} change things: {{names}}",
+    "messages": "Messages you",
+    "reminders": "LocalAI sends you reminders",
+    "model": "Runs a model for you",
+    "toolCalls": "Uses your ticked tools that only read, also when you are away",
+    "conversations": "Writes in your chats",
+    "conversationsNote": "Only where you used one of its tools",
+    "inbox": "Sends you notifications",
+    "inboxReminders": "LocalAI sends reminders to your notifications",
+    "inboxNote": "In your LocalAI notifications",
+    "sees": "It sees the names of what you choose.",
+    "seesTools": "It sees the names of what you choose and of the tools you tick.",
+    "stop": "Stop everything",
+    "route": "{{purposes}} on {{name}}",
+    "remindersOnly": "Chosen for reminders only. Save your setup again to let the add-on use it."
+  },
+  "picker": {
+    "title": "Tools for {{name}}",
+    "back": "Back to your setup",
+    "notChosen": "This agent is not in your setup.",
+    "search": "Search tools",
+    "filterLabel": "Filter by what a tool does",
+    "filter": {
+      "all": "All",
+      "read": "Only read",
+      "write": "Change things"
+    },
+    "ticked": "Ticked: {{ticked}} of {{total}}",
+    "split": "· {{read}} only read, {{write}} change things",
+    "tickReads": "Tick everything that only reads",
+    "untickAll": "Untick all",
+    "copy": "Copy ticks from {{name}}",
+    "from": "From {{name}}",
+    "kind": {
+      "mine": "this add-on",
+      "addon": "add-on",
+      "mcp": "MCP server",
+      "builtin": "Built into LocalAI",
+      "other": "Other tools"
+    },
+    "fold": "Hide the tools of {{name}}",
+    "unfold": "Show the tools of {{name}}",
+    "tickGroup": "Tick all tools shown from {{name}}",
+    "groupCount": "{{ticked}} of {{count}}",
+    "tickGroupReads_one": "Tick the {{count}} that only reads",
+    "tickGroupReads_other": "Tick the {{count}} that only read",
+    "reads": "Only reads",
+    "writes": "Changes things",
+    "changed": "Changed",
+    "noMatch": "No tool matches “{{query}}”",
+    "noneInFilter": "No tool of this kind",
+    "noMatchBody": "Only the tools of the agent are listed. Add a tool to the agent to see it here.",
+    "private": "It reads your own files, documents or collections, so it starts off. If you tick it, a run of the agent may use it. An add-on never runs it by itself.",
+    "readsYours": "Reads your own data"
+  },
+  "permissions": {
+    "plain": "What is off here, the add-on cannot do.",
+    "you": "For you",
+    "youNote": "What you allow it to do in your name.",
+    "change": "Change your setup",
+    "allowed": "Allowed",
+    "remindersOnly": "Reminders only",
+    "runAgents": "Run your agents",
+    "useAgents": "Use the tools of your agents",
+    "message": "Message you",
+    "reminders": "LocalAI sends you reminders",
+    "server": "On this server",
+    "serverNote": "For administrators. A switch here applies at once, for everyone."
+  },
+  "prompt": {
+    "installed": "{{name}} is installed",
+    "on": "{{name}} is installed and on",
+    "agent": "It works through one of your agents and uses nothing of yours until you say so. Set it up now, or later from its page.",
+    "other": "It uses nothing of yours until you say so. Set it up now, or later from its page.",
+    "later": "Later"
+  },
+  "ownerPolicy": {
+    "reload": "Reload and keep my edits",
+    "retry": "Try the same change again",
+    "apply": "Apply",
+    "unavailable": "These settings cannot be read or saved right now.",
+    "uncertain": "It is not known whether the change was saved.",
+    "conflict": "Someone changed these settings. Reload, check your edits, then apply them.",
+    "reconcile": "Reload before you save."
+  },
+  "connections": {
+    "delivery": "Delivery via {{name}}",
+    "missing": "No default connection can receive {{purposes}}. LocalAI notifications are off.",
+    "useDefault": "Use by default",
+    "defaultHelp": "Send all selected message types to the notification chat wherever this add-on uses your defaults.",
+    "defaultChat": "Notification chat · {{chat}}",
+    "noDefault": "Default delivery needs a notification chat. You can still allow individual channels below.",
+    "explicitOnly": "Only when selected",
+    "channels": "Channels this add-on can use",
+    "channelsHelp": "Allow the add-on to send the selected message types to these channels without changing the notification chat.",
+    "noChannels": "Approve channels in Messaging to make them available here.",
+    "stale": "{{channel}} (unavailable)",
+    "noteReminders": "Reminders go to the connections you choose here.",
+    "everything": "Everything",
+    "note": "Choose one or more of your connections, and what each is for. It cannot read your chats there.",
+    "noteOne": "It may write to you on one of your connections. It cannot read your chats there.",
+    "add": "Add a connection",
+    "addIt": "Add connection",
+    "use": "Use this connection",
+    "edit": "Edit",
+    "editTitle": "Edit connection",
+    "editNamed": "Edit {{name}}",
+    "buttons": "{{kind}} · can show Approve and Deny buttons",
+    "whatFor": "What should this connection be used for?",
+    "fromAddon": "The names and descriptions above come from the add-on.",
+    "inbox": "Use LocalAI notifications as a backup",
+    "inboxNote": "If no connection can take a message, it goes to your LocalAI notifications.",
+    "nothing": "Takes nothing: choose a purpose"
+  },
+  "panel": {
+    "open": "Set up with an agent",
+    "title": "Set up {{name}} with an agent",
+    "titlePlain": "Set up {{name}}",
+    "partialTitle": "Setup not finished",
+    "undoneTitle": "Undo",
+    "allSet": "All set",
+    "drawnBy": "Drawn by LocalAI. Nothing changes until you press the button in the last step.",
+    "stepsLabel": "Steps",
+    "stepOf": "Step {{number}} of {{count}}: {{name}}",
+    "step": {
+      "agent": "Agent",
+      "changes": "Changes",
+      "tools": "Tools",
+      "reach": "Reaching you",
+      "review": "Review"
+    },
+    "next": {
+      "changes": "Next: changes",
+      "tools": "Next: tools",
+      "reach": "Next: reaching you",
+      "review": "Next: review"
+    },
+    "back": "Back",
+    "apply_one": "Apply {{count}} change",
+    "apply_other": "Apply {{count}} changes",
+    "confirm": "Confirm this setup",
+    "nothing": "Nothing to change",
+    "close": "Back to {{name}}",
+    "reviewAgain": "Review again",
+    "undoAgent": "Undo the agent changes",
+    "undoAll_one": "Undo {{count}} change",
+    "undoAll_other": "Undo all {{count}} changes",
+    "changesTicked_one": "{{count}} change ticked",
+    "changesTicked_other": "{{count}} changes ticked",
+    "role": "Role",
+    "roleNeeded": "{{role}} (needed)",
+    "roleOptional": "{{role}} (optional)",
+    "which": "Which agent should it work with?",
+    "noAgents": "You have no agents yet.",
+    "sharedBy": "Shared with you by {{owner}}. You cannot change it, so it cannot work for an add-on.",
+    "shared": "Shared with you. You cannot change it, so it cannot work for an add-on.",
+    "lacksAddon": "Does not have the add-on",
+    "hasSkill": "Has its skills",
+    "lacksSkill": "Lacks its skills",
+    "usedChats_one": "Used in {{count}} chat",
+    "usedChats_other": "Used in {{count}} chats",
+    "usedChatsMore_one": "Used in more than {{count}} chat",
+    "usedChatsMore_other": "Used in more than {{count}} chats",
+    "usedAutomations_one": "{{count}} automation",
+    "usedAutomations_other": "{{count}} automations",
+    "unused": "Not used yet",
+    "newName": "{{name}} helper",
+    "newAgent": "Make a new agent for this",
+    "newAgentNote": "Keeps your other agents as they are.",
+    "agentName": "Name",
+    "agentModel": "Model",
+    "createNote": "The agent is made now, with this name and model. What the add-on needs is added in the next steps, with your ticks.",
+    "create": "Create the agent",
+    "alreadyHas": "Already has it",
+    "chooseFirst": "Choose an agent first.",
+    "changesIntro": "These change {{name}} itself, in every place you use it. {{uses}}.",
+    "projectAgent": "It belongs to a project.",
+    "addAddon": "Add the {{name}} add-on",
+    "needed": "Needed",
+    "addAddonNote": "Gives the agent the tools of the add-on.",
+    "addSkill": "Add the skill {{skill}}",
+    "addSkillNote": "Instructions the agent can load for this job.",
+    "addInstructions": "Add to its instructions",
+    "suggested": "Text suggested by the add-on. Read it: your agent will follow it.",
+    "suggestedEdited": "Suggested by the add-on and edited by you.",
+    "editText": "Edit the text",
+    "doneEditing": "Done editing",
+    "addedAtEnd": "Added at the end, exactly as shown. Your instructions are not changed.",
+    "addonSays": "The add-on says: {{reason}}",
+    "act": {
+      "files": {
+        "title": "Write files on its own",
+        "text": "A run that nobody watches may write files in the agent's folders."
+      },
+      "addons": {
+        "title": "Use add-on actions on its own",
+        "text": "A run that nobody watches may call the actions of the add-ons the agent has."
+      },
+      "send": {
+        "title": "Send messages on its own",
+        "text": "A run that nobody watches may send messages beyond where it delivers."
+      },
+      "spend": {
+        "title": "Use paid or external tools on its own",
+        "text": "A run that nobody watches may use paid or external tools and the network."
+      }
+    },
+    "widensNote_one": "{{count}} change widens what {{name}} may do without you. It starts off: tick it only if you want that.",
+    "widensNote_other": "{{count}} changes widen what {{name}} may do without you. They start off: tick them only if you want that.",
+    "suggestionNote": "The add-on suggests these changes. You choose which ones are made.",
+    "retry": "Try again",
+    "reachTitle": "How may it reach you?",
+    "choosePurpose": "Choose what this connection is for.",
+    "checkAgain": "Check again",
+    "addText_one": "Add {{count}} character to its instructions",
+    "addText_other": "Add {{count}} characters to its instructions",
+    "changeNamed": "Change: {{name}}",
+    "willUseFor": "{{name}} will use your agent {{agent}} for {{role}}.",
+    "willUse": "{{name}} will use your agent {{agent}}.",
+    "dropped": "{{agent}} stops working for {{name}}.",
+    "reviewChanges": "Changes to {{name}}",
+    "noAgentChanges": "The agent is not changed.",
+    "notAllowed": "Not allowed: {{grants}}",
+    "onItsOwn": "On its own, {{name}} may: {{grants}}.",
+    "stopsTitle": "A run will stop at the first tool that changes something",
+    "allow": "Allow it",
+    "stopsText": "You ticked a tool of an add-on that changes things, and the agent may not do this: {{grant}}.",
+    "reviewTools": "Tools the add-on may use",
+    "toolsRead_one": "{{count}} tool that only reads",
+    "toolsRead_other": "{{count}} tools that only read",
+    "toolsWrite_one": "{{count}} tool changes things: {{names}}",
+    "toolsWrite_other": "{{count}} tools change things: {{names}}",
+    "toolsPrivate": "Reads your own data: {{names}}",
+    "reviewReach": "Reaching you",
+    "turnOnInbox": "Turn on notifications",
+    "uncovered": "No connection takes {{purposes}}, and LocalAI notifications are off: you will not get these.",
+    "delta": "What it may do for you changes: {{changes}}.",
+    "confirmsOther": "Saving also confirms {{agent}} as it is now. On its own it may: {{grants}}.",
+    "confirmOthers": "Yes, confirm these agents too",
+    "difference": {
+      "gone": "the agent no longer exists",
+      "addonAdded": "it now has the add-on",
+      "addonRemoved": "it no longer has the add-on",
+      "skillAdded": "the skill {{value}} was added",
+      "skillRemoved": "the skill {{value}} was removed",
+      "actAdded": "it may now: {{value}}",
+      "actRemoved": "it may no longer: {{value}}",
+      "textAdded": "its instructions now hold the suggested text",
+      "textRemoved": "the suggested text was removed from its instructions",
+      "other": "its definition was edited"
+    },
+    "agentChanged": "The agent changed while this panel was open. Nothing was applied, and your choices are kept. Check them and apply again.",
+    "setupChanged": "Your setup changed elsewhere while this panel was open. Nothing was applied. Check the steps and apply again.",
+    "partial": "{{agent}} was changed, but what {{name}} may do for you was not saved.",
+    "appliedToAgent": "Applied to {{agent}}",
+    "agentUndone": "The changes to {{agent}} were undone.",
+    "stopped": "{{name}} now uses nothing of yours.",
+    "left": {
+      "agent": "The changes to {{agent}} could not be undone. Open the agent to check it.",
+      "agentChanged": "{{agent}} changed since, so its changes were left as they are. Open the agent to check it.",
+      "setup": "Your earlier setup could not be put back exactly, so the new one stays. You can stop everything instead.",
+      "setupChanged": "Your setup changed since, so it was left as it is. You can stop everything instead."
+    },
+    "doneWith": "{{name}} now works with {{agent}}",
+    "donePlain": "{{name}} is set up",
+    "doneNote_one": "{{count}} change applied. You can change this any time on the page of the add-on.",
+    "doneNote_other": "{{count}} changes applied. You can change this any time on the page of the add-on.",
+    "addonTold": "The add-on is told that your setup changed. It reads only what you granted.",
+    "drawnByDone": "Drawn by LocalAI.",
+    "addAddonWidens": "{{name}} may already use add-on actions on its own. With the add-on it can use this one's actions while nobody watches, so it starts off."
+  },
+  "view": {
+    "label": "View",
+    "list": "List",
+    "table": "Table"
+  },
+  "table": {
+    "label": "Installed add-ons as a table",
+    "selectAll": "Select all add-ons",
+    "selectNamed": "Select {{name}}",
+    "openNamed": "Open the details of {{name}}",
+    "name": "Name",
+    "state": "State",
+    "adds": "Adds",
+    "version": "Version",
+    "source": "Source",
+    "actions": "Actions",
+    "page": "Page"
+  },
+  "bulk": {
+    "label": "Actions for the selected add-ons",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "update": "Update ({{count}})",
+    "turnOn": "Turn on ({{count}})",
+    "turnOff": "Turn off ({{count}})",
+    "remove": "Remove ({{count}})",
+    "clear": "Clear selection",
+    "progress": "Working: {{done}} of {{total}} done",
+    "ended_one": "{{count}} add-on done",
+    "ended_other": "{{count}} add-ons done",
+    "endedFailed": "{{done}} done, {{failed}} failed. The failed ones stay selected, with the reason on their row.",
+    "close": "Close",
+    "failedRow": "Failed",
+    "row": {
+      "queued": "Waiting",
+      "working": "Working",
+      "done": "Done"
+    },
+    "removeTitle_one": "Remove {{count}} add-on?",
+    "removeTitle_other": "Remove {{count}} add-ons?",
+    "removeBody_one": "It turns off and is removed from this server. Its data is kept, so installing it again picks it up. Nothing is deleted.",
+    "removeBody_other": "They turn off and are removed from this server. Their data is kept, so installing one again picks it up. Nothing is deleted.",
+    "removeConfirm": "Remove {{count}}"
+  },
+  "move": {
+    "noticeTitle": "{{library}} also offers this add-on",
+    "noticeBody": "This copy came from an uploaded file. You can move it, with its data, to {{library}} and get later versions from there.",
+    "action": "Move to this library",
+    "actionNamed": "Move {{name}} to {{library}}",
+    "title": "Move {{name}} to this library",
+    "from": "Now from",
+    "to": "Moves to",
+    "fromValue": "{{origin}}, version {{version}}",
+    "toValue": "{{library}}, version {{version}}",
+    "signer": "Signed by",
+    "warning": "The publisher of {{library}} gets all the data {{name}} holds. Move it only if you trust that publisher.",
+    "keeps": "A backup is taken first. Choices, connections, permissions and notices stay. If the new package does not start, the current version runs again.",
+    "oneWay": "The data cannot move back to an uploaded file.",
+    "confirm": "Give the publisher of {{library}} all the data of {{name}}",
+    "confirmAction": "Move",
+    "running": "Moving. A backup is taken, then the new package starts.",
+    "failed": "The move did not finish. The version you had stays installed, with its data.",
+    "reviewAgain": "Review again",
+    "done": "{{name}} now comes from {{library}}.",
+    "errors": {
+      "source": "Only the data of an add-on installed from an unsigned file can move to a library. Nothing was changed.",
+      "target": "The data can move only to a signed package of a library on this server. Nothing was changed.",
+      "addon": "The library package is another add-on. Nothing was changed.",
+      "older": "The library offers an older version than the one that wrote the data. Nothing was changed.",
+      "publisher": "Another publisher signed an earlier version of this add-on, so its data cannot move. Nothing was changed."
+    }
   }
 }

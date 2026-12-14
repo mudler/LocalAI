@@ -16,7 +16,6 @@ import (
 	"sort"
 	"strings"
 
-	_ "github.com/mattn/go-sqlite3" // the driver of the backup and the integrity check
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/atomicfile"
 )
@@ -103,13 +102,13 @@ func isSQLite(path string) bool {
 func sqliteDSN(path, mode string) string {
 	esc := url.PathEscape(path)
 	// PathEscape leaves ? and # escaped, which is what the URI form needs.
-	return "file:" + strings.ReplaceAll(esc, "%2F", "/") + "?mode=" + mode + "&_busy_timeout=5000"
+	return "file:" + strings.ReplaceAll(esc, "%2F", "/") + "?mode=" + mode + "&" + sqliteBusyTimeout
 }
 
 // vacuumInto writes a consistent standalone copy of the database at src. The
 // source is opened read-only, so a hot WAL is read and never rewritten.
 func vacuumInto(ctx context.Context, src, dst string) error {
-	db, err := sql.Open("sqlite3", sqliteDSN(src, "ro"))
+	db, err := sql.Open(sqliteDriver, sqliteDSN(src, "ro"))
 	if err != nil {
 		return err
 	}
@@ -125,7 +124,7 @@ func vacuumInto(ctx context.Context, src, dst string) error {
 // checkSQLite opens a database read-only and runs the integrity check. It
 // returns the schema version of the file.
 func checkSQLite(ctx context.Context, path string) (int64, error) {
-	db, err := sql.Open("sqlite3", sqliteDSN(path, "ro"))
+	db, err := sql.Open(sqliteDriver, sqliteDSN(path, "ro"))
 	if err != nil {
 		return 0, err
 	}

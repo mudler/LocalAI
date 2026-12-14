@@ -225,6 +225,11 @@ var _ = Describe("Engine.Validate", func() {
 				e.Drafting = toyDrafting()
 				e.Drafting.Modes[1].Set = map[string]any{"max_model_len": "x"}
 			},
+			"drafting unset no off kind": func(e *es.Engine) {
+				e.Drafting = toyDrafting()
+				e.Drafting.OffType = ""
+				e.Drafting.Modes[1] = es.DraftMode{ID: "auto", Label: "Automatic", Doc: "d", Unset: true}
+			},
 			"drafting auto no need": func(e *es.Engine) { e.Drafting = toyDrafting(); e.Drafting.Modes[1].Auto = true },
 			"drafting duplicate id": func(e *es.Engine) { e.Drafting = toyDrafting(); e.Drafting.Modes[1].ID = "off" },
 			"drafting streams in the table": func(e *es.Engine) {

@@ -132,6 +132,23 @@ export function slugify(text) {
   return /^[a-z]/.test(slug) ? slug : (slug ? `lib-${slug}`.slice(0, 64) : '')
 }
 
+// An add-on library is an http(s) index or an oci:// artifact. A registry
+// reference is not a URL (it may end in a tag or a digest), so it is checked
+// by its shape only and the server parses it.
+function libraryAddressError(address) {
+  const oci = /^oci:\/\/(.*)$/i.exec(address)
+  if (oci) {
+    if (!oci[1] || /[\s\u0000-\u001f\u007f]/.test(oci[1])) return 'url'
+    if (oci[1].split('/')[0].includes('@')) return 'urlCredentials'
+    return /[?#]/.test(oci[1]) ? 'urlQuery' : ''
+  }
+  let url = null
+  try { url = new URL(address) } catch { url = null }
+  if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) return 'url'
+  if (url.username || url.password) return 'urlCredentials'
+  return url.search || url.hash ? 'urlQuery' : ''
+}
+
 // What the editor can know before it asks the server. The server decides.
 // Returns a map from field to an error code; an empty map means "send it".
 export function validateSourceDraft(draft = {}) {
@@ -146,11 +163,8 @@ export function validateSourceDraft(draft = {}) {
     if (!mirrorsValid(draft.mirrors)) errors.mirrors = 'mirrors'
     return errors
   }
-  let url = null
-  try { url = new URL(String(draft.url || '').trim()) } catch { url = null }
-  if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) errors.url = 'url'
-  else if (url.username || url.password) errors.url = 'urlCredentials'
-  else if (url.search || url.hash) errors.url = 'urlQuery'
+  const urlError = libraryAddressError(String(draft.url || '').trim())
+  if (urlError) errors.url = urlError
   const ref = String(draft.authReference || '').trim()
   if (ref && !REFERENCE.test(ref)) errors.authReference = 'reference'
   if (draft.requireSignature) {

@@ -51,6 +51,7 @@ func folderIn(f *schema.ChatsAgentFolderWrite) *studiosvc.AgentFolderWrite {
 // agentFull is agentOut with the folder resolved for the user.
 func (h *Handlers) agentFull(c echo.Context, user string, a agents.Agent) schema.ChatsAgent {
 	out := agentOut(a)
+	out.ServerRunsAtOnce = h.svc.ServerRunsAtOnce()
 	h.addFolders(c, &out, user, a, h.svc.AgentFolderRows(c.Request().Context(), user, []agents.Agent{a})[a.ID])
 	return out
 }
@@ -78,8 +79,33 @@ func agentOut(a agents.Agent) schema.ChatsAgent {
 	}
 	return schema.ChatsAgent{ID: a.ID, Owner: a.Principal, Name: a.Name, Description: a.Description, Instructions: a.Instructions, Model: a.Model,
 		MCPServers: nz(a.MCPServers), Addons: nz(a.Addons), Collections: nz(a.Collections), Skills: nz(a.Skills), Plugins: nz(a.Plugins),
-		Network: networkOf(a.Network), SandboxProfile: a.SandboxProfile, Memory: a.Memory, MemorySave: a.MemorySave, ProjectID: a.ProjectID, BuiltinsOff: nz(a.BuiltinsOff), BuiltinsOn: nz(a.BuiltinsOn), Builtins: nz(a.Builtins), Connections: a.Connections, Resources: a.Resources, Created: a.Created, Updated: a.Updated,
+		Network: networkOf(a.Network), SandboxProfile: a.SandboxProfile, RunsAtOnce: a.RunsAtOnce, Memory: a.Memory, MemorySave: a.MemorySave, ProjectID: a.ProjectID, BuiltinsOff: nz(a.BuiltinsOff), BuiltinsOn: nz(a.BuiltinsOn), Builtins: nz(a.Builtins), Connections: a.Connections, SendTo: sendToOut(a.SendTo), Resources: a.Resources, Created: a.Created, Updated: a.Updated,
 		Takes: portsOut(a.Inputs), Gives: portsOut(a.Outputs)}
+}
+
+// sendToOut writes the destinations of an agent for the API.
+func sendToOut(l []agents.SendTarget) []schema.ChatsSendTarget {
+	if len(l) == 0 {
+		return nil
+	}
+	out := make([]schema.ChatsSendTarget, len(l))
+	for i, d := range l {
+		out[i] = schema.ChatsSendTarget(d)
+	}
+	return out
+}
+
+// sendToIn reads the destinations of an agent; nil stays nil (keep the stored
+// ones), an empty list stays empty (clear them).
+func sendToIn(l []schema.ChatsSendTarget) []agents.SendTarget {
+	if l == nil {
+		return nil
+	}
+	out := make([]agents.SendTarget, len(l))
+	for i, d := range l {
+		out[i] = agents.SendTarget(d)
+	}
+	return out
 }
 
 // portsOut writes the inputs or outputs of an agent for the API; never nil.
@@ -133,9 +159,13 @@ func (h *Handlers) agentIn(c echo.Context) (a agents.Agent, folders *[]studiosvc
 			return a, nil, false, failFor(c, err)
 		}
 	}
-	return agents.Agent{Name: req.Name, Description: req.Description, Instructions: req.Instructions, Model: req.Model,
+	runs := agents.KeepRunsAtOnce
+	if req.RunsAtOnce != nil {
+		runs = *req.RunsAtOnce
+	}
+	return agents.Agent{Name: req.Name, Description: req.Description, Instructions: req.Instructions, Model: req.Model, RunsAtOnce: runs,
 			MCPServers: req.MCPServers, Addons: req.Addons, Collections: req.Collections, Skills: req.Skills, Plugins: req.Plugins, Network: req.Network, SandboxProfile: req.SandboxProfile, Memory: req.Memory, MemorySave: req.MemorySave, ProjectID: req.ProjectID,
-			BuiltinsOff: req.BuiltinsOff, BuiltinsOn: req.BuiltinsOn, Builtins: req.Builtins, Connections: req.Connections, Resources: req.Resources,
+			BuiltinsOff: req.BuiltinsOff, BuiltinsOn: req.BuiltinsOn, Builtins: req.Builtins, Connections: req.Connections, SendTo: sendToIn(req.SendTo), Resources: req.Resources,
 			Inputs: portsIn(req.Takes), Outputs: portsIn(req.Gives)},
 		foldersIn(req), true, nil
 }
@@ -166,7 +196,7 @@ func (h *Handlers) accessOut(acc studiosvc.AgentAccess, a agents.Agent) *schema.
 // connections, resources, folders or sharing record: those name things of
 // the owner, and the caller runs the agent with their own.
 func (h *Handlers) sharedOut(a agents.Agent, acc studiosvc.AgentAccess) schema.ChatsAgent {
-	a.Connections, a.Resources, a.Folders, a.FolderID, a.FolderMode, a.ShareRef, a.ProjectID = nil, nil, nil, 0, "", "", ""
+	a.Connections, a.SendTo, a.Resources, a.Folders, a.FolderID, a.FolderMode, a.ShareRef, a.ProjectID = nil, nil, nil, nil, 0, "", "", ""
 	if acc.Role != studiosvc.AgentRoleView {
 		a = agents.Agent{ID: a.ID, Name: a.Name, Description: a.Description, Model: a.Model, Created: a.Created, Updated: a.Updated}
 	}
@@ -218,6 +248,7 @@ func (h *Handlers) ListAgents(c echo.Context) error {
 			continue
 		}
 		o := agentOut(e.Agent)
+		o.ServerRunsAtOnce = h.svc.ServerRunsAtOnce()
 		h.addFolders(c, &o, owner, e.Agent, rows[e.Agent.ID])
 		o.Access = h.accessOut(e.Access, e.Agent)
 		out.Agents = append(out.Agents, o)

@@ -70,7 +70,7 @@ var _ = Describe("request priority reaches the backend", func() {
 	embed := func(ctx context.Context) *pb.PredictOptions {
 		fn, err := backend.ModelEmbedding(ctx, "hi", nil, loader, cfg, appCfg)
 		Expect(err).ToNot(HaveOccurred())
-		_, err = fn()
+		_, _, err = fn()
 		Expect(err).ToNot(HaveOccurred())
 		Expect(rec.embeddings).ToNot(BeNil())
 		return rec.embeddings

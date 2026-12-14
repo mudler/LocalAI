@@ -44,6 +44,8 @@ import AgentPresets, { AppliedNotice } from '../components/agents/AgentPresets'
 // eslint-disable-next-line no-unused-vars
 import AgentConnected from '../components/agents/AgentConnected'
 // eslint-disable-next-line no-unused-vars
+import AgentSendTo from '../components/agents/AgentSendTo'
+// eslint-disable-next-line no-unused-vars
 import AgentUsesPanel from '../components/agents/AgentUsesPanel'
 // eslint-disable-next-line no-unused-vars
 import AgentFiles from '../components/agents/AgentFiles'
@@ -65,6 +67,8 @@ import AgentProjectField from '../components/agents/AgentProjectField'
 // eslint-disable-next-line no-unused-vars
 import AgentMoveDialog from '../components/agents/AgentMoveDialog'
 // eslint-disable-next-line no-unused-vars
+import AgentRuns from '../components/agents/AgentRuns'
+import { runsOverServer } from '../utils/agentRunsLimit'
 import AgentMemorySkills, { memorySkillFrom } from '../components/agents/AgentMemorySkills'
 // eslint-disable-next-line no-unused-vars
 import AgentEffective from '../components/agents/AgentEffective'
@@ -83,6 +87,7 @@ const GROUPS = [
   { id: 'identity', icon: 'info', parts: ['BasicInfo', 'ModelSettings', 'PromptsGoals', 'Connected'], bare: true },
   { id: 'capabilities', icon: 'plug', parts: ['Uses', 'Skills', 'Plugins', 'Files'] },
   { id: 'memory', icon: 'memory', parts: ['Notes', 'MemorySettings'] },
+  { id: 'runs', icon: 'clock', parts: ['Runs'], bare: true },
   { id: 'effective', icon: 'eye', parts: ['Effective'], bare: true },
   { id: 'automation', icon: 'git-branch', parts: ['Ports'], collapsible: true },
   { id: 'advanced', icon: 'server', parts: ['export'], collapsible: true },
@@ -380,7 +385,7 @@ function AgentEditor() {
 
   if (loading || loadError) {
     return (
-      <Page className="ag-page" data-testid="agent-edit">
+      <Page width="medium" className="ag-page" data-testid="agent-edit">
         <div className="ag-home">
           <button type="button" className="ag-back" onClick={() => navigate('/app/agents')}><Icon name="arrow-left" /> {t('agent.back')}</button>
           {loadError
@@ -446,7 +451,14 @@ function AgentEditor() {
       if (stuckAddons > 0) { summary = t('create.uses.needsSummary', { count: stuckAddons }); state = 'needs' }
     }
     else if (s.id === 'Files') { keys = ['folders']; ({ summary, state } = folderFold()) }
+    else if (s.id === 'Runs') {
+      keys = ['runs_at_once']
+      const n = form.runs_at_once > 0 ? form.runs_at_once : 0
+      summary = n ? t('create.runs.summarySet', { count: n }) : t('create.runs.summaryNone')
+      state = runsOverServer({ value: n, server: savedConfig?.server_runs_at_once || 0 }) ? 'needs' : 'ready'
+    }
     else if (s.id === 'Connected') {
+      keys = ['send_to']
       summary = tools.connections.length ? t('create.connections.summary', { count: tools.connections.length }) : t('create.noneYet')
       state = 'ready'
     }
@@ -624,6 +636,8 @@ function AgentEditor() {
             </div>
           </>
         )
+      case 'Runs':
+        return <AgentRuns value={form.runs_at_once} saved={savedConfig?.runs_at_once || 0} server={savedConfig?.server_runs_at_once || 0} onChange={(n) => updateField('runs_at_once', n)} />
       case 'Ports':
         return <AgentPorts form={form} updateField={updateField} />
       case 'Plugins':
@@ -631,7 +645,7 @@ function AgentEditor() {
       case 'Effective':
         return <AgentEffective lines={effective} dirty={dirty} isEdit={isEdit} hasConnections={access.length > 0} onGoTo={goTo} />
       case 'Connected':
-        return <AgentConnected bindings={tools.connections} />
+        return <div className="aed-conn"><AgentConnected bindings={tools.connections} /><AgentSendTo form={form} updateField={updateField} /></div>
       case 'Uses':
         return (
           <AgentUsesPanel
@@ -700,6 +714,17 @@ function AgentEditor() {
     setActiveSec(gid)
   }
 
+  // The Files chip of the header: how many folders the agent has, and a jump
+  // to them. The group is always open; the part scrolls clear of the bar.
+  const fileCount = (form.folders || []).filter(r => r.path).length
+  const goToFiles = () => {
+    const el = document.querySelector('[data-section="Files"]')
+    if (!el) return
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+    setActiveSec('capabilities')
+  }
+
   const status = dirty
     ? t('create.status.unsaved', { count: Math.max(diff.length, 1) })
     : t(isEdit ? 'create.status.clean' : 'create.status.new')
@@ -707,7 +732,7 @@ function AgentEditor() {
   const memoryInfo = foldInfo({ id: 'Notes' })
 
   return (
-    <Page className="ag-page aed-page" data-testid="agent-edit">
+    <Page width="medium" className="ag-page aed-page" data-testid="agent-edit">
       <UnsavedChangesGuard when={dirty && !saving} />
       <form ref={formRef} onSubmit={handleSubmit} noValidate className="ag-edit aed">
         <button type="button" className="ag-back" onClick={leave}><Icon name="arrow-left" /> {isEdit ? savedConfig?.name : t('agent.back')}</button>
@@ -718,9 +743,15 @@ function AgentEditor() {
               <h1 className="aed-bar__name" data-empty={headName ? undefined : ''}>{headName || t('create.header.unnamed')}</h1>
               <p className="aed-bar__sub">{isEdit ? t('create.header.modeEdit') : imported ? t('create.titleImport') : t('create.header.modeCreate')}</p>
               <p className="aed-bar__sub aed-bar__sub--status" aria-hidden="true" data-dirty={dirty || undefined}>{status}</p>
-              {projectAgent && (
-                <div className="ag-project-chip">
-                  <Chip to={`/app/projects/${encodeURIComponent(projectId)}`} icon="layers" testId="agent-project-chip">{t('project.chip', { name: project?.name || t('project.deleted') })}</Chip>
+              {(projectAgent || (isEdit && savedConfig)) && (
+                <div className="ag-project-chip ag-bar-chips">
+                  {projectAgent && <Chip to={`/app/projects/${encodeURIComponent(projectId)}`} icon="layers" testId="agent-project-chip">{t('project.chip', { name: project?.name || t('project.deleted') })}</Chip>}
+                  {isEdit && savedConfig && (
+                    <Tag as="button" type="button" icon="folder" title={t('create.header.filesTitle')} testId="agent-files-chip" onClick={goToFiles}>
+                      <span className="ag-chip__text">{t('create.header.files')}</span>
+                      {fileCount > 0 && <span className="ag-chip__count" data-testid="agent-files-count">{fileCount}</span>}
+                    </Tag>
+                  )}
                 </div>
               )}
             </div>

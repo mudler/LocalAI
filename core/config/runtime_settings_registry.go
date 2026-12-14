@@ -779,6 +779,18 @@ var runtimeSettingsFields = []fieldSpec{
 			o.ChatsIndexMaxTextBytes = *s.ChatsIndexMaxTextBytes
 			return true
 		}),
+	withApply(field("blob_cache_size_mib",
+		func(s *RuntimeSettings) **int { return &s.BlobCacheSizeMiB },
+		func(o *ApplicationConfig) int { return o.BlobCacheSizeMiB },
+		func(o *ApplicationConfig, v int) { o.BlobCacheSizeMiB = v }),
+		func(o *ApplicationConfig, s *RuntimeSettings) bool {
+			if v := *s.BlobCacheSizeMiB; v < -1 {
+				xlog.Warn("invalid blob_cache_size_mib in runtime settings", "value", v)
+				return false
+			}
+			o.BlobCacheSizeMiB = *s.BlobCacheSizeMiB
+			return true
+		}),
 	withApply(field("chats_extract_max_bytes",
 		func(s *RuntimeSettings) **int64 { return &s.ChatsExtractMaxBytes },
 		func(o *ApplicationConfig) int64 { return o.EffectiveChatsExtractMaxBytes() },
@@ -936,6 +948,31 @@ var runtimeSettingsFields = []fieldSpec{
 				return false
 			}
 			o.setChatsEgressAuditDays(*s.ChatsEgressAuditDays)
+			return true
+		}),
+
+	withApply(field("worker_history_retention_days",
+		func(s *RuntimeSettings) **int { return &s.WorkerHistoryRetentionDays },
+		func(o *ApplicationConfig) int { v, _ := o.EffectiveWorkerHistoryRetention(); return v },
+		func(o *ApplicationConfig, v int) { o.setWorkerHistoryRetentionDays(v) }),
+		func(o *ApplicationConfig, s *RuntimeSettings) bool {
+			if v := *s.WorkerHistoryRetentionDays; v < 1 || v > MaxWorkerHistoryDays {
+				xlog.Warn("invalid worker_history_retention_days in runtime settings", "value", v)
+				return false
+			}
+			o.setWorkerHistoryRetentionDays(*s.WorkerHistoryRetentionDays)
+			return true
+		}),
+	withApply(field("worker_history_daily_retention_days",
+		func(s *RuntimeSettings) **int { return &s.WorkerHistoryDailyRetentionDays },
+		func(o *ApplicationConfig) int { _, v := o.EffectiveWorkerHistoryRetention(); return v },
+		func(o *ApplicationConfig, v int) { o.setWorkerHistoryDailyRetentionDays(v) }),
+		func(o *ApplicationConfig, s *RuntimeSettings) bool {
+			if v := *s.WorkerHistoryDailyRetentionDays; v < 1 || v > MaxWorkerHistoryDays {
+				xlog.Warn("invalid worker_history_daily_retention_days in runtime settings", "value", v)
+				return false
+			}
+			o.setWorkerHistoryDailyRetentionDays(*s.WorkerHistoryDailyRetentionDays)
 			return true
 		}),
 
@@ -1099,6 +1136,74 @@ var runtimeSettingsFields = []fieldSpec{
 		func(o *ApplicationConfig, v int) {
 			o.chatsLimitsMu.Lock()
 			o.ChatsTriggerMaxDailyCap = v
+			o.chatsLimitsMu.Unlock()
+		}),
+
+	// The agent runs of add-ons: read at each start, so no restart.
+	loopIntField("chats_addon_runs_per_hour", MaxChatsAddonRunsPerHour,
+		func(s *RuntimeSettings) **int { return &s.ChatsAddonRunsPerHour },
+		(*ApplicationConfig).EffectiveChatsAddonRunsPerHour,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsAddonRunsPerHour = v
+			o.chatsLimitsMu.Unlock()
+		}),
+	loopIntField("chats_addon_runs_at_once", MaxChatsAddonRunsAtOnce,
+		func(s *RuntimeSettings) **int { return &s.ChatsAddonRunsAtOnce },
+		(*ApplicationConfig).EffectiveChatsAddonRunsAtOnce,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsAddonRunsAtOnce = v
+			o.chatsLimitsMu.Unlock()
+		}),
+	loopIntField("chats_agent_runs_at_once", MaxChatsAgentRunsAtOnce,
+		func(s *RuntimeSettings) **int { return &s.ChatsAgentRunsAtOnce },
+		(*ApplicationConfig).EffectiveChatsAgentRunsAtOnce,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsAgentRunsAtOnce = v
+			o.chatsLimitsMu.Unlock()
+		}),
+	loopIntField("chats_addon_tool_calls_per_hour", MaxChatsAddonToolCallsPerHour,
+		func(s *RuntimeSettings) **int { return &s.ChatsAddonToolCallsPerHour },
+		(*ApplicationConfig).EffectiveChatsAddonToolCallsPerHour,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsAddonToolCallsPerHour = v
+			o.chatsLimitsMu.Unlock()
+		}),
+	loopIntField("chats_addon_tool_calls_at_once", MaxChatsAddonToolCallsAtOnce,
+		func(s *RuntimeSettings) **int { return &s.ChatsAddonToolCallsAtOnce },
+		(*ApplicationConfig).EffectiveChatsAddonToolCallsAtOnce,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsAddonToolCallsAtOnce = v
+			o.chatsLimitsMu.Unlock()
+		}),
+
+	// The files of connector tools: read at each call, so no restart.
+	loopIntField("chats_mcp_result_max_files", MaxChatsMCPResultMaxFiles,
+		func(s *RuntimeSettings) **int { return &s.ChatsMCPResultMaxFiles },
+		(*ApplicationConfig).EffectiveChatsMCPResultMaxFiles,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsMCPResultMaxFiles = v
+			o.chatsLimitsMu.Unlock()
+		}),
+	loopIntField("chats_mcp_result_max_mb", MaxChatsMCPResultMaxMB,
+		func(s *RuntimeSettings) **int { return &s.ChatsMCPResultMaxMB },
+		(*ApplicationConfig).EffectiveChatsMCPResultMaxMB,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsMCPResultMaxMB = v
+			o.chatsLimitsMu.Unlock()
+		}),
+	loopIntField("chats_mcp_result_total_mb", MaxChatsMCPResultTotalMB,
+		func(s *RuntimeSettings) **int { return &s.ChatsMCPResultTotalMB },
+		(*ApplicationConfig).EffectiveChatsMCPResultTotalMB,
+		func(o *ApplicationConfig, v int) {
+			o.chatsLimitsMu.Lock()
+			o.ChatsMCPResultTotalMB = v
 			o.chatsLimitsMu.Unlock()
 		}),
 

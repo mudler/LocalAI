@@ -192,7 +192,9 @@
       "unnamed": "Agent sans nom",
       "modeEdit": "Modifier l'agent",
       "modeCreate": "Nouvel agent",
-      "summary": "Résumé de cet agent"
+      "summary": "Résumé de cet agent",
+      "files": "Fichiers",
+      "filesTitle": "Aller aux fichiers et dossiers de cet agent"
     },
     "status": {
       "clean": "Aucune modification non enregistrée",
@@ -333,7 +335,8 @@
         "resourcesNone": "{{name}} est activé mais ne peut pas fonctionner : aucun élément ({{noun}}) n'est coché.",
         "account": "{{name}} utilise {{names}}.",
         "resources": "{{name}} peut utiliser {{n}} ({{plural}}) et en modifier {{w}}.",
-        "resourcesRead": "{{name}} peut lire {{n}} ({{plural}}) et n'en modifier aucun."
+        "resourcesRead": "{{name}} peut lire {{n}} ({{plural}}) et n'en modifier aucun.",
+        "resourcesAll": "{{name}} peut utiliser tous les éléments ({{plural}})."
       },
       "mcp": {
         "ignored": "{{name}} figure dans les serveurs MCP de l'agent, mais rien ne porte ce nom : il est ignoré. Retirez-le."
@@ -425,7 +428,8 @@
         "stale": "Activé, mais les comptes enregistrés n'existent plus : aucun de ses outils n'est proposé. Choisissez un compte. Cochez un compte, ci-dessus.",
         "resourcesNone": "Activé, mais aucun élément ({{noun}}) n'est coché : il ne peut en utiliser aucun. Cochez-en un, ci-dessus.",
         "resourcesRead": "Activé. Proposé : {{tools}}, sur {{n}} éléments cochés ({{plural}}), lecture seule. Les outils qui modifient des données ne peuvent pas s'exécuter.",
-        "resources": "Activé. Proposé : {{tools}}, sur {{n}} éléments cochés ({{plural}}) ; il peut en modifier {{w}}."
+        "resources": "Activé. Proposé : {{tools}}, sur {{n}} éléments cochés ({{plural}}) ; il peut en modifier {{w}}.",
+        "resourcesAll": "Activé. Proposé : {{tools}}, sur tous les éléments ({{plural}}). Cochez-en quelques-uns pour le limiter."
       },
       "res": {
         "heading": "Quels <n>{{plural}}</n> il peut utiliser",
@@ -434,12 +438,14 @@
         "error": "La liste n'a pas pu être lue.",
         "empty": "Vous n'avez pas encore de <n>{{plural}}</n> à attribuer.",
         "truncated": "La liste est tronquée.",
+        "full": "Vous pouvez en lister {{max}} au plus par module. Décochez-en un pour en ajouter un autre.",
         "gone": "indisponible",
         "access": "Accès à {{name}}",
         "read": "Lecture",
         "write": "Lire et modifier",
         "none": "Aucun coché : il ne peut utiliser aucun élément (<n>{{noun}}</n>).",
-        "some": "Seulement ceux cochés. Vous devez toujours avoir votre propre accès à chacun."
+        "some": "Seulement ceux cochés. Vous devez toujours avoir votre propre accès à chacun.",
+        "noneAll": "Aucun coché : il peut utiliser tous les éléments (<n>{{plural}}</n>). Cochez-en quelques-uns pour le limiter."
       },
       "skills": {
         "summaryOff_one": "{{count}} compétence s'active avec lui",
@@ -1025,7 +1031,8 @@
       "mcp": "Serveur MCP",
       "builtin": "Autorisation intégrée",
       "network": "Réseau",
-      "tool-group": "Groupe d'outils"
+      "tool-group": "Groupe d'outils",
+      "destinations": "Destinations"
     },
     "ownAccess": "Ils ont besoin de leur propre accès",
     "refsApplied_one": "{{count}} élément qu'il utilise a aussi été partagé.",
@@ -1053,7 +1060,10 @@
     "noticeLink": "Voir ce dont il a besoin",
     "asksTitle_one": "Cet agent demande {{count}} élément que votre chat n'a pas au départ :",
     "asksTitle_other": "Cet agent demande {{count}} éléments que votre chat n'a pas au départ :",
-    "asksHelp": "Il s'exécute en votre nom. Activez-les dans le chat seulement si vous faites confiance à l'agent et à la personne qui l'a partagé."
+    "asksHelp": "Il s'exécute en votre nom. Activez-les dans le chat seulement si vous faites confiance à l'agent et à la personne qui l'a partagé.",
+    "label": {
+      "destinations": "Seulement les destinations du propriétaire : vos discussions avec lui n'envoient rien"
+    }
   },
   "project": {
     "chip": "Projet : {{name}}",
@@ -1868,5 +1878,31 @@
     "deleteAsk_one": "Cette automatisation utilise l’agent. Sa prochaine exécution échoue tant que vous n’y choisissez pas un autre agent :",
     "deleteAsk_other": "Ces {{count}} automatisations utilisent l’agent. Leurs prochaines exécutions échouent tant que vous n’y choisissez pas un autre agent :",
     "deleteAnyway": "Supprimer quand même"
+  },
+  "sendTo": {
+    "title": "Peut envoyer à",
+    "empty": "Aucune liste : l'agent suit les autorisations habituelles de vos connexions.",
+    "listed": "L'agent n'envoie qu'à ces destinations, dans ses discussions et automatisations. Un bot d'une application de messagerie garde ses propres réglages.",
+    "add": "Ajouter une destination",
+    "noChoices": "Aucun canal approuvé à ajouter. Approuvez des canaux sur la page d'une connexion de messagerie.",
+    "destination": "{{connection}} : {{channel}}",
+    "unknown": "Canal {{channel}} d'une connexion qui n'existe plus",
+    "unchosen": "Destination pas encore choisie",
+    "remove": "Retirer",
+    "removeFor": "Retirer {{name}}",
+    "state": {
+      "unchosen": "L'agent n'envoie nulle part tant que vous n'en choisissez pas une.",
+      "gone": "La connexion n'existe plus.",
+      "no_channel": "Le canal a été retiré ou n'est pas approuvé.",
+      "off": "La connexion est désactivée.",
+      "unavailable": "Cette connexion ne peut pas recevoir de messages pour le moment."
+    },
+    "may": "Peut envoyer pendant les automatisations",
+    "mayHelp": "Une exécution qui lit des e-mails ou des pages web pourrait être manipulée pour envoyer vos données.",
+    "blockedTitle": "{{agent}} ne le permet pas.",
+    "blocked": "L'automatisation ne peut rien envoyer tant que son agent n'y est pas autorisé.",
+    "blockedShared": "Son propriétaire ne l'a pas autorisé : l'automatisation ne peut pas envoyer.",
+    "allowAgent": "Autoriser pour cet agent",
+    "allowFailed": "L'agent n'a pas été modifié : {{message}}"
   }
 }

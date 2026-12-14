@@ -2,12 +2,14 @@
    shortcuts, then one grid (jump back in, the machine, the user's widgets) and
    the library line. Flat surfaces with neutral hairlines; colours are the kit
    roles (--dk-*). The command bar itself is in components/home/composer.css. */
+/* The anchor of the background layer: as wide as the content column, so the
+   art fills the whole screen. The width and the padding of the content are
+   the .page inside it (page--medium). */
 .home-page {
   display: flex;
   flex-direction: column;
   flex: 1;
   width: 100%;
-  padding: var(--sp-8) var(--sp-8) 96px;
 }
 .home-col {
   width: 100%;
@@ -118,7 +120,6 @@
 }
 
 @media (max-width: 640px) {
-  .home-page { padding: var(--sp-2) var(--sp-4) 64px; }
   .home-header { padding: var(--sp-3) 0 var(--sp-4); }
   .home-cmd { padding: 10px; }
   /* Home's bar has the chat chips (model, Tools, Skills, agent): on a phone
@@ -146,3 +147,13 @@
 /* The background of ui.json (homeBackground) is a layer under the page's
    content; its rules are in components/wellknown/wellKnown.css. */
 .home-page { position: relative; isolation: isolate; }
+
+/* The privacy shield of the next chat, beside the setup's status line. */
+.home-status { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.home-status__shield { display: flex; flex: none; align-items: center; min-width: 7.5rem; min-height: 24px; margin-top: var(--sp-2); }
+.home-status__shield .cx-privacy { margin: 0; font-size: var(--fs-small); }
+.home-status__line { flex: 1 1 auto; min-width: 0; }
+/* A phone gives the setup line the whole width, under the shield. */
+@media (max-width: 639px) {
+  .home-status { flex-direction: column; align-items: stretch; gap: 0; }
+}

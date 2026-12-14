@@ -15,7 +15,7 @@ function when(at) {
 // The settings changed from this browser, newest first. LocalAI keeps no
 // settings log of its own, so this is the browser's own list and it says so.
 // Revert puts the old value back as an edit; nothing applies until Apply.
-export default function HistorySheet({ entries, onRevert, onClear, onClose }) {
+export default function HistorySheet({ entries, onRevert, onClear, onClose, localize = f => f }) {
   return (
     <SideSheet
       title="Settings history"
@@ -41,7 +41,7 @@ export default function HistorySheet({ entries, onRevert, onClear, onClose }) {
             return (
               <li key={`${e.at}-${e.key}-${i}`} className="st-history__row" data-testid="history-row">
                 <div className="st-history__main">
-                  <span className="st-history__label">{field.label}</span>
+                  <span className="st-history__label">{localize(field).label}</span>
                   <span className="st-history__values dk-mono">
                     {field.sensitive ? 'changed' : <>{displayValue(field, e.from)} → {displayValue(field, e.to)}</>}
                   </span>

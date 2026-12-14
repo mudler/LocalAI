@@ -48,13 +48,13 @@ var _ = Describe("Gallery refresh throttling", func() {
 	It("does not bump the generation once per call", func() {
 		gallery.GalleryRefreshInterval = time.Hour
 
-		_, err := gallery.AvailableGalleryModelsCached(galleries, tmp)
+		_, _, err := gallery.AvailableGalleryModelsCached(galleries, tmp)
 		Expect(err).ToNot(HaveOccurred())
 		start := gallery.GalleryGeneration()
 
 		// Stands in for one page view: many callers in quick succession.
 		for i := 0; i < 30; i++ {
-			_, err := gallery.AvailableGalleryModelsCached(galleries, tmp)
+			_, _, err := gallery.AvailableGalleryModelsCached(galleries, tmp)
 			Expect(err).ToNot(HaveOccurred())
 		}
 		// Let any refresh that did start finish, so this cannot pass by racing.
@@ -65,11 +65,11 @@ var _ = Describe("Gallery refresh throttling", func() {
 	It("still refreshes once the interval has passed", func() {
 		gallery.GalleryRefreshInterval = time.Millisecond
 
-		_, err := gallery.AvailableGalleryModelsCached(galleries, tmp)
+		_, _, err := gallery.AvailableGalleryModelsCached(galleries, tmp)
 		Expect(err).ToNot(HaveOccurred())
 
 		time.Sleep(5 * time.Millisecond)
-		_, err = gallery.AvailableGalleryModelsCached(galleries, tmp)
+		_, _, err = gallery.AvailableGalleryModelsCached(galleries, tmp)
 		Expect(err).ToNot(HaveOccurred())
 
 		// An empty gallery refreshing to an empty gallery is unchanged, so the

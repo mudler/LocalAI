@@ -173,7 +173,8 @@ func NewRecommendedModelsService(appConfig *config.ApplicationConfig, hardware R
 		},
 		Memory: gallery.ReadGGUFMemoryModel,
 		Models: func() (gallery.GalleryElements[*gallery.GalleryModel], error) {
-			return gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
+			models, _, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
+			return models, err
 		},
 	})
 }

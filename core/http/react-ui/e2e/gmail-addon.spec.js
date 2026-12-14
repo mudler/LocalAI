@@ -160,7 +160,7 @@ test.describe('Gmail add-on', () => {
     await page.getByTestId('oauth-add-open').click()
     await page.getByTestId('oauth-add-submit').click()
     await expect(page.getByTestId('connection-login')).toHaveAttribute('data-approval', 'missing')
-    await expect(page.getByTestId('connection-login-settings')).toHaveAttribute('href', /\/app\/addons\?detail=gmail&view=settings/)
+    await expect(page.getByTestId('connection-login-settings')).toHaveAttribute('href', /\/app\/addons\/gmail\?tab=settings/)
     await expect(page.getByTestId('oauth-add-open')).toHaveCount(0)
   })
 

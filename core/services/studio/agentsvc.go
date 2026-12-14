@@ -55,6 +55,9 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 	p := principal(user)
 	keepOff, keepOn, keepGrants := a.BuiltinsOff == nil, a.BuiltinsOn == nil, a.Builtins == nil
 	keepConnections := a.Connections == nil
+	// The list of destinations too: a client that does not know it cannot
+	// widen the agent.
+	keepSendTo := a.SendTo == nil
 	// A write without Takes or Gives keeps them: an older client must not
 	// break the automations that use the agent.
 	keepInputs, keepOutputs := a.Inputs == nil, a.Outputs == nil
@@ -72,6 +75,12 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 		a.MemorySave = ""
 	}
 	keepProject := a.ProjectID == ""
+	// The limit of runs at once is kept the same way: a client that does not
+	// send it cannot drop it.
+	keepRuns := a.RunsAtOnce == agents.KeepRunsAtOnce
+	if keepRuns {
+		a.RunsAtOnce = 0
+	}
 	grants, err := cleanGrants(a.Builtins, false)
 	if err != nil {
 		return agents.Agent{}, fmt.Errorf("%w: %w", agents.ErrInvalid, err)
@@ -85,6 +94,9 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 		a.Folders, a.FolderID, a.FolderMode = list, 0, ""
 	}
 	if err := agents.Validate(a); err != nil {
+		return agents.Agent{}, err
+	}
+	if err := s.checkRunsAtOnce(a.RunsAtOnce); err != nil {
 		return agents.Agent{}, err
 	}
 	a.Resources = resourcesets.Normalize(a.Resources)
@@ -108,6 +120,7 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 		}
 	}
 	replacing := a.ID != ""
+	var stored []agents.SendTarget // the destinations the agent has now
 	now := time.Now().UTC()
 	a.Updated = now
 	if a.ID == "" {
@@ -123,6 +136,10 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 			a.ProjectID = old.ProjectID
 		} else if a.ProjectID != old.ProjectID {
 			return agents.Agent{}, fmt.Errorf("%w: the project of an agent cannot be changed", agents.ErrInvalid)
+		}
+		stored = old.SendTo
+		if keepSendTo {
+			a.SendTo = old.SendTo
 		}
 		// Only a move changes the time of the last move.
 		a.MovedAt = old.MovedAt
@@ -161,6 +178,12 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 		if keepMemorySave {
 			a.MemorySave = old.MemorySave
 		}
+		if keepRuns {
+			a.RunsAtOnce = old.RunsAtOnce
+		}
+	}
+	if err := s.checkSendTo(ctx, p, a.SendTo, stored); err != nil {
+		return agents.Agent{}, err
 	}
 	// A project agent is fenced to its project: the project must take agents
 	// now, and the folders it keeps are the project's files and memory folders.
@@ -193,6 +216,27 @@ func (s *Service) checkReferences(ctx context.Context, p string, a agents.Agent)
 		return err
 	}
 	return s.checkMCPServers(ctx, p, a)
+}
+
+// ServerRunsAtOnce is the most agent runs the server allows at once, zero when
+// it does not limit them.
+func (s *Service) ServerRunsAtOnce() int { return s.serverRunsAtOnce() }
+
+// serverRunsAtOnce is the most runs of saved agents that may go at once on
+// the server now; zero when the server sets none.
+func (s *Service) serverRunsAtOnce() int {
+	if s.d.AgentRunsAtOnce == nil {
+		return 0
+	}
+	return max(s.d.AgentRunsAtOnce(), 0)
+}
+
+// checkRunsAtOnce refuses a limit of one agent that passes the server's.
+func (s *Service) checkRunsAtOnce(n int) error {
+	if limit := s.serverRunsAtOnce(); limit > 0 && n > limit {
+		return fmt.Errorf("%w: the server allows up to %d agent runs at once; choose %d or fewer, or ask an administrator to raise the limit in Settings", agents.ErrInvalid, limit, limit)
+	}
+	return nil
 }
 
 // CheckImportedAgent runs the definition checks of a save on an agent that

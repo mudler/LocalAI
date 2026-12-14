@@ -205,6 +205,10 @@ func relayHint(state string) string {
 		return "this server is only a member; ask the relay's admin to add it or use another relay"
 	case "denied":
 		return "the relay does not list this server; start it with --admin <this server's peer ID> (see `local-ai p2p id`)"
+	case "unauthorised":
+		return "the relay refused this server's enrolment token; check the token with the relay's operator. The server tries again with a growing delay"
+	case "no_tokens":
+		return "this server has an enrolment token for the relay, but the relay does not take tokens; ask its operator to upgrade it or remove the token"
 	case "unreachable":
 		return "check the address and that 4001/tcp and 4001/udp are open in the firewall and in the cloud security group"
 	}

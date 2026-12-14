@@ -292,3 +292,30 @@ var _ = Describe("connector file transfer by handle", func() {
 		Expect(code).To(Equal(http.StatusBadRequest))
 	})
 })
+
+var _ = Describe("outbound handles over a staged copy", func() {
+	It("reads the copy of the spool, not a blob", func() {
+		f := newXferFixture()
+		spool := blob.NewFSSpool(filepath.Join(f.dir, "spool"))
+		f.t.UseSpool(spool)
+		key, size, err := spool.Put(context.Background(), bytes.NewReader([]byte("staged bytes")), 0)
+		Expect(err).NotTo(HaveOccurred())
+		end, err := f.t.Begin(TransferGrant{Handle: "h1", Direction: TransferOut, AddonID: "slack", Key: key, Size: size})
+		Expect(err).NotTo(HaveOccurred())
+		defer end()
+		code, r := f.call("slack", contract.ConnectorFileGetOp, contract.ConnectorFileGet{Handle: "h1", Length: 100})
+		Expect(code).To(Equal(http.StatusOK))
+		var got contract.ConnectorFileGetResult
+		Expect(json.Unmarshal(r.Result, &got)).To(Succeed())
+		Expect(string(got.Data)).To(Equal("staged bytes"))
+		Expect(got.EOF).To(BeTrue())
+	})
+
+	It("names one content only", func() {
+		f := newXferFixture()
+		_, err := f.t.Begin(TransferGrant{Handle: "h", Direction: TransferOut, AddonID: "slack", SHA: "a", Key: "b", Size: 1})
+		Expect(err).To(MatchError(ErrBadRequest))
+		_, err = f.t.Begin(TransferGrant{Handle: "h", Direction: TransferOut, AddonID: "slack", Key: "b", Size: 1})
+		Expect(err).To(HaveOccurred(), "no spool is set")
+	})
+})

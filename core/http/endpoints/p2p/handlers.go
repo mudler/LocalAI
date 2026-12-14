@@ -242,7 +242,7 @@ func RevokeDeviceEndpoint(svc Service) echo.HandlerFunc {
 // ListRelaysEndpoint lists the relays.
 //
 //	@Summary	List P2P relays
-//	@Description	Lists the relays this server knows, with their mode (gated, open, unclaimed) and state (in_sync, out_of_sync, open, unclaimed, not_admin, denied, unreachable, checking). Needs P2P mode share. Admin only.
+//	@Description	Lists the relays this server knows, with their mode (gated, open, unclaimed) and state (in_sync, out_of_sync, open, unclaimed, not_admin, denied, unauthorised, no_tokens, unreachable, checking). Needs P2P mode share. Admin only.
 //	@Tags		p2p
 //	@Produce	json
 //	@Success	200	{object}	RelayList

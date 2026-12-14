@@ -216,5 +216,8 @@
     "clear": "Hapus",
     "removeNamed": "Hapus {{name}}",
     "notInstalled": "Tidak terpasang"
+  },
+  "galleryWarnings": {
+    "unreadable": "Tidak dapat dibaca: {{source}}"
   }
 }

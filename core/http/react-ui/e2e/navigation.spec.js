@@ -1,4 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
+import { noWellKnown } from './home-fixtures.js'
 import { adminItem } from './admin-nav.js'
 import { stubAddonRoutes } from './addons-fixtures.js'
 
@@ -23,6 +24,8 @@ test.describe('Navigation', () => {
   })
 
   test('the sidebar has Files, Agents, Connections, Knowledge, Skills, Models and Add-ons, then the recent chats; no Chats entry, no Settings and no Create tier', async ({ page }) => {
+    // Other specs write the shared user's nav.json, which reorders the sidebar.
+    await noWellKnown(page, 'nav')
     await stubAddonRoutes(page)
     await page.goto('/app')
     await expect(page.locator('.sidebar-section-title', { hasText: 'Create' })).toHaveCount(0)

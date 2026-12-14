@@ -23,6 +23,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/artifacts"
 	"github.com/mudler/LocalAI/core/services/addons/backendlib"
+	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/modelsprobe"
@@ -36,6 +37,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/jsonorder"
 	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 	"github.com/mudler/xlog"
 	"gorm.io/gorm"
@@ -147,6 +149,8 @@ func (a *Application) newAddonHostOps(m *addons.Manager, limits contract.Limits)
 	broker.SetSystemAdminCheck(addonSystemAdminCheck(a.authDB, a.AddonOwnershipMode()))
 	broker.DisableSystem(addonSystemRefusal(a.applicationConfig))
 	broker.SetCandidate(m.CandidateGeneration)
+	// The install checks the verified manifest against what this deployment can run.
+	m.SetOperationRefusal(broker.OperationRefusal)
 	return &addonruntime.HostOps{Broker: broker, InFlight: in, Authority: a.addonAuthority()}
 }
 
@@ -206,6 +210,21 @@ func (a *Application) RegisterAddonEngineDatasets(ds hostops.DatasetStore) error
 	return hostops.RegisterEngineDatasets(a.addonHostOps.Broker, ds)
 }
 
+// addonDataDir is the data directory of an add-on as this process reaches it,
+// "" when no add-on runs here. An add-on in WSL 2 keeps its data in the file
+// system of its distribution; the supervisor knows the path this host reaches.
+func (a *Application) addonDataDir(id string) string {
+	if a.addonHostDataDir != nil {
+		if d := a.addonHostDataDir(id); d != "" {
+			return d
+		}
+	}
+	if a.addonDataRoot == "" {
+		return ""
+	}
+	return filepath.Join(a.addonDataRoot, id)
+}
+
 // RegisterAddonWorkspace registers the workspace operations over the files of
 // the chats. It registers nothing when this process has no host operation
 // channel, no add-on runs here, or the files are off.
@@ -213,20 +232,10 @@ func (a *Application) RegisterAddonWorkspace(f *files.Service) error {
 	if a.addonHostOps == nil || a.addonDataRoot == "" || !f.Available() {
 		return nil
 	}
-	root := a.addonDataRoot
 	return hostops.RegisterWorkspace(a.addonHostOps.Broker, &hostops.WorkspaceHost{
 		Store:     f.Store(),
 		Principal: func(actor contract.Actor) string { return addonWorkspacePrincipal(a.authDB != nil)(actor) },
-		// An add-on in WSL 2 keeps its data in the file system of its
-		// distribution; the supervisor knows the path this host reaches.
-		DataDir: func(id string) string {
-			if a.addonHostDataDir != nil {
-				if d := a.addonHostDataDir(id); d != "" {
-					return d
-				}
-			}
-			return filepath.Join(root, id)
-		},
+		DataDir:   a.addonDataDir,
 		// The chats service is built after the broker: it is looked up at
 		// each call. A chat's call gets the chat's access, so a chat whose
 		// agent has a folder reaches only that folder through an add-on;
@@ -295,15 +304,26 @@ func addonWorkspacePrincipal(hasAccounts bool) func(contract.Actor) string {
 // an account that is not active, the answer is no.
 func addonFeatureCheck(db *gorm.DB) func(userID, feature string) bool {
 	return func(userID, feature string) bool {
-		if db == nil || userID == "" {
-			return false
-		}
-		var u auth.User
-		if db.Where("id = ? AND status = ?", userID, auth.StatusActive).First(&u).Error != nil {
-			return false
-		}
-		return auth.HasFeatureAccess(db, &u, feature)
+		ok, err := addonFeatureAccess(db, userID, feature)
+		return err == nil && ok
 	}
+}
+
+// addonFeatureAccess is addonFeatureCheck for a caller that must tell a refusal
+// from a database that could not answer.
+func addonFeatureAccess(db *gorm.DB, userID, feature string) (bool, error) {
+	if db == nil || userID == "" {
+		return false, nil
+	}
+	var u auth.User
+	err := db.Where("id = ? AND status = ?", userID, auth.StatusActive).First(&u).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return auth.FeatureAccess(db, &u, feature)
 }
 
 // addonAdminCheck answers whether an actor is an administrator. With an account
@@ -347,7 +367,8 @@ func addonSystemAdminCheck(db *gorm.DB, mode string) func(actor contract.Actor) 
 	}
 }
 
-// addonSystemRefusal is why this deployment runs no System operation, or "".
+// addonSystemRefusal is why this deployment runs no node-bound System
+// operation, or "".
 // They change the one node they run on, as the preinstall file does.
 func addonSystemRefusal(c *config.ApplicationConfig) string {
 	if c.Distributed.Enabled || c.Addons.IsFrontend() || c.Addons.DedicatedOwner {
@@ -459,6 +480,10 @@ func (a *Application) startAddonGateway() error {
 	g.PublisherAdmin = func(ctx context.Context, actor contract.Actor) error {
 		return auth.ValidateAddonActor(ctx, a.authDB, actor, true)
 	}
+	if mode == auth.AddonModeLocalOwner && a.authDB != nil {
+		// Reminders are set by each account, so a test names its person.
+		g.ReminderPerson = auth.AddonRevalidate(a.authDB, auth.AddonModeNamedUser)
+	}
 	if cfg.InstanceID != cfg.OwnerID {
 		g.Forward = carrier
 		a.addonGateway = g
@@ -469,6 +494,10 @@ func (a *Application) startAddonGateway() error {
 			MaxBytes: cfg.BackendMaxBytes, RequireIntegrity: a.applicationConfig.RequireBackendIntegrity,
 		}
 		go a.runLibraryRefresh(a.applicationConfig.Context)
+		// A frontend shows the branding layer of the owner, from memory.
+		remote := brandlayer.NewRemote(a.fetchBranding)
+		a.applicationConfig.BrandingLayer = remote
+		go remote.Run(a.applicationConfig.Context)
 		go a.runModelsProbe(a.applicationConfig.Context)
 		return nil
 	}
@@ -477,6 +506,7 @@ func (a *Application) startAddonGateway() error {
 	// every frontend: a frontend forwards and never asks it.
 	access := auth.NewAddonAccess(a.authDB, mode)
 	g.Access = access
+	g.ReminderTester = addonReminderTester{a}
 	// A change of a user's add-ons, saved on any frontend, stops the user's
 	// work here, where it runs. Only named accounts have such a list.
 	if a.authDB != nil && mode == auth.AddonModeNamedUser {
@@ -487,6 +517,11 @@ func (a *Application) startAddonGateway() error {
 	}
 	g.HostSettings = a.addonHostSettings
 	g.Credentials = credentialSource{a}
+	// Frontends read the layer from the owner. A nil manager must not become
+	// a non-nil interface: the owner would then advertise a route it cannot serve.
+	if a.addonBranding != nil {
+		g.Branding = a.addonBranding
+	}
 	g.HostSettingsAdmin = func(ctx context.Context, actor contract.Actor) error {
 		if mode == auth.AddonModeLocalOwner {
 			return auth.ValidateLocalOwnerActor(actor)
@@ -527,6 +562,13 @@ func (a *Application) startAddonGateway() error {
 			return gateway.ErrForbidden
 		}
 		return svc.RecordOutputResult(ctx, b.Principal, b.ChatID, op, addontools.HeldOutputResult(addon, tool, op, resource, payload))
+	}
+	brokerOpts.NoteApplied = func(ctx context.Context, actor contract.Actor, b hostops.Binding, op, addon, tool, resource string, payload json.RawMessage) error {
+		svc := a.StudioService()
+		if svc == nil || !b.Valid() || addonWorkspacePrincipal(a.authDB != nil)(actor) != b.Principal {
+			return gateway.ErrForbidden
+		}
+		return svc.RecordOutputResult(ctx, b.Principal, b.ChatID, op, addontools.AppliedOutputResult(addon, tool, op, resource, payload))
 	}
 	brokerOpts.SaveOutput = func(ctx context.Context, actor contract.Actor, b hostops.Binding, o contract.OutputDescription, src io.Reader) (string, error) {
 		svc := a.StudioService()
@@ -653,6 +695,7 @@ func (a *Application) startAddonGateway() error {
 	manage := resources.New(resourceOpts)
 	g.Resources = manage
 	g.Sharing = manage
+	a.addonResources = manage
 	// The services of the frontends look up, create and run the resources
 	// of their kinds through the leases of the owner.
 	g.ShareAuthority = policy.NewShareHost(a.applicationConfig.Context, p)
@@ -1204,12 +1247,12 @@ func (s *studioAddons) ToolsScoped(ctx context.Context, user string, excluded fu
 	}
 	out := make([]studio.AddonTool, 0, len(defs))
 	for _, d := range defs {
-		raw, err := json.Marshal(d.Parameters)
+		raw, err := jsonorder.Marshal(d.Parameters, d.ParameterOrder)
 		if err != nil {
 			continue
 		}
 		out = append(out, studio.AddonTool{Name: d.Name, AddonID: d.AddonID, Description: d.Description, Schema: raw, Action: d.Kind != contract.ToolKindRead,
-			Shadows: d.Shadows, Execution: d.Execution, InstalledAt: d.InstalledAt, Permission: d.Permission, Credentialed: d.Credentialed, OwnerData: d.OwnerData, ApprovalOverridable: d.ApprovalOverridable, Tool: d.Tool, ResourceScoped: d.ResourceScoped, Deferred: d.Deferred, Effects: d.Effects, ChatFiles: d.ChatFiles})
+			Shadows: d.Shadows, Execution: d.Execution, InstalledAt: d.InstalledAt, Permission: d.Permission, Credentialed: d.Credentialed, OwnerData: d.OwnerData, ApprovalOverridable: d.ApprovalOverridable, Tool: d.Tool, ResourceScoped: d.ResourceScoped, ResourceDefaultAll: d.ResourceDefaultAll, Deferred: d.Deferred, Effects: d.Effects, ChatFiles: d.ChatFiles})
 	}
 	if !report.Truncated() {
 		return out, nil, nil
@@ -1328,7 +1371,7 @@ func (s *studioAddons) AddonListings(ctx context.Context, user string) ([]studio
 	for _, a := range list {
 		l := studio.AddonListing{AddonID: a.AddonID, Title: a.Title, Description: a.Description}
 		if r := a.Resources; r != nil {
-			l.Resources = &studio.ResourceLabel{Noun: r.Noun, NounPlural: r.NounPlural, Translations: r.Translations}
+			l.Resources = &studio.ResourceLabel{Noun: r.Noun, NounPlural: r.NounPlural, DefaultAll: r.DefaultAll, Translations: r.Translations}
 		}
 		out = append(out, l)
 	}
@@ -1429,16 +1472,34 @@ func (s *studioAddons) HeldState(ctx context.Context, user, id string) (studio.A
 	return studio.AddonHeld{State: string(p.State), Digest: p.Digest}, nil
 }
 
-// ConfirmHeld runs the stored proposal for a paired sender who confirmed it in
-// a messaging chat. The studio service checked the sender; the mark tells the
+// decider is who decides a held write: the person at a page when ctx names one
+// (studio.WithPersonConfirm), else the chat credential of the user. page says
+// which of the two.
+func (s *studioAddons) decider(ctx context.Context, user string) (a contract.Actor, page bool, err error) {
+	if a, page = studio.PersonConfirm(ctx); !page {
+		a, err = s.actor(user)
+		return a, false, err
+	}
+	if a.Mode != s.mode || s.mode == auth.AddonModeNamedUser && a.UserID != user {
+		return contract.Actor{}, true, gateway.ErrForbidden
+	}
+	return a, true, nil
+}
+
+// ConfirmHeld runs the stored proposal for whoever decided it. A person at a
+// page confirms it as on the Add-ons page. For a paired sender who confirmed it
+// in a messaging chat, the studio service checked the sender; the mark tells the
 // owner so, and it honors it only for a proposal that waits because the
 // connection asks first.
 func (s *studioAddons) ConfirmHeld(ctx context.Context, user, id, digest string) (studio.AddonHeldResult, error) {
-	actor, err := s.actor(user)
+	actor, page, err := s.decider(ctx, user)
 	if err != nil || s.gw == nil {
 		return studio.AddonHeldResult{}, &studio.AddonHoldFailure{Reason: "forbidden"}
 	}
-	p, err := s.gw.ConfirmProposal(gateway.WithChatConfirmed(ctx), actor, id, digest)
+	if !page {
+		ctx = gateway.WithChatConfirmed(ctx)
+	}
+	p, err := s.gw.ConfirmProposal(ctx, actor, id, digest)
 	if err != nil {
 		reason, status := addontools.FailureOf(err)
 		return studio.AddonHeldResult{}, &studio.AddonHoldFailure{Reason: reason, Status: status}
@@ -1459,7 +1520,7 @@ func (s *studioAddons) ConfirmHeld(ctx context.Context, user, id, digest string)
 
 // CancelHeld withdraws the stored proposal.
 func (s *studioAddons) CancelHeld(ctx context.Context, user, id string) error {
-	actor, err := s.actor(user)
+	actor, _, err := s.decider(ctx, user)
 	if err != nil || s.gw == nil {
 		return gateway.ErrForbidden
 	}
@@ -1521,8 +1582,13 @@ func (s *studioAddons) ImageErrorStatus(ctx context.Context, user, addon string)
 
 // studioAddonText is what the model reads for a result. A change the chat made
 // comes as an "applied" document whose note says what was done and whether the
-// person can undo it (undoable, changeId and a one-line undo, or a reason). A change that stays a proposal (the owner could not apply
-// it) is not applied, and the text says who can apply it.
+// person can undo it (undoable, changeId and a one-line undo, or a reason). A
+// change that stays a proposal (the connection asks first, or the tool always
+// asks) comes as a "proposal" document: the reference of the stored proposal,
+// and a note that says nothing changed and who can confirm it. The chat stores
+// this text under the tool line, and the web chat draws the card of the held
+// change from it, with the button that opens the host approval of exactly that
+// proposal; a sentence alone gave the card nothing to open.
 func studioAddonText(ctx context.Context, res addontools.ToolResult) string {
 	if res.Kind == addontools.ResultProposal && res.Proposal != nil {
 		// A change that runs with a credential names the connection it will be
@@ -1532,19 +1598,27 @@ func studioAddonText(ctx context.Context, res addontools.ToolResult) string {
 		if res.Proposal.Connection != "" {
 			with = " It will be made " + res.Proposal.Connection + "; say which connection in your message."
 		}
-		return fmt.Sprintf("The add-on %s proposed a change (%s, proposal %s).%s Nothing has been changed. %s Do not say the change was made.",
+		// The sample of the effects (up to 4 KiB) stays with the stored
+		// proposal: the approval card shows it, and the model wrote the call.
+		// Without it the document fits the chat's stored output (2 KiB), so it
+		// still parses there and the card finds the proposal ID.
+		ref := *res.Proposal
+		ref.Summary = nil
+		res.Proposal = &ref
+		res.Note = fmt.Sprintf("The add-on %s proposed a change (%s, proposal %s).%s Nothing has been changed. %s Do not say the change was made.",
 			res.Proposal.AddonID, res.Proposal.Action, res.Proposal.ID, with, heldSentence(addontools.SurfaceOf(ctx), res.Proposal.Hold))
 	}
 	return res.JSON()
 }
 
 // heldSentence says, for the model, why a change waits and who can confirm it.
-// A person at the web UI confirms it. This is the text for a change the host
-// did not ask for in a messaging chat: when the connection only asks first and
-// a paired sender can answer, the studio service asks in the chat and tells the
-// model so itself. What reaches this text in a messaging chat is a tool that
-// always asks, a chat nobody paired can answer in, or a chat with too many
-// waiting.
+// A person at the web UI confirms it: in the web chat that made the call, the
+// held change has a Review and confirm button. This is the text for a change
+// the host did not ask for in a messaging chat: when the connection only asks
+// first and a paired sender can answer, the studio service asks in the chat
+// and tells the model so itself. What reaches this text in a messaging chat is
+// a tool that always asks, a chat nobody paired can answer in, or a chat with
+// too many waiting.
 func heldSentence(surface, hold string) string {
 	why := ""
 	switch hold {
@@ -1554,11 +1628,11 @@ func heldSentence(surface, hold string) string {
 		why = " because this tool always asks first"
 	}
 	if surface == addontools.SurfaceMessaging {
-		return "It is waiting" + why + " for the owner, who can confirm or cancel it in the web UI on the Add-ons page; it cannot be confirmed from this chat; the host did not ask for it here. " +
+		return "It is waiting" + why + " for the owner, who can confirm or cancel it in the web UI, on the Add-ons page, which lists every change that waits; it cannot be confirmed from this chat; the host did not ask for it here. " +
 			"Tell the sender in one sentence that the change is waiting for the owner."
 	}
-	return "It is waiting" + why + " for the user to confirm: they can confirm or cancel it on the Add-ons page. " +
-		"Tell the user in one sentence that the change is waiting for them."
+	return "It is waiting" + why + " for the user to confirm: the change in this chat has a Review and confirm button that shows what will change, with Confirm and Cancel. " +
+		"Tell the user in one sentence that the change is waiting for them and that they can review and confirm it on the change in this chat."
 }
 
 // Resolve at call time: the connector service can start after the private gateway.

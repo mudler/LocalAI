@@ -212,7 +212,8 @@
       "Effective": "生效视图",
       "Uses": "可使用的内容",
       "Plugins": "插件",
-      "Ports": "接收与给出"
+      "Ports": "接收与给出",
+      "Runs": "同时运行数"
     },
     "grantsNoticeTitle": "部分消息功能将被关闭。",
     "grantsNotice": "此智能体原本没有权限列表，因此在消息连接中保留了这些权限：{{grants}}。在此勾选之前，这些功能将不可用。",
@@ -284,7 +285,8 @@
       "advanced": "高级",
       "connections": "连接",
       "effective": "生效视图",
-      "automation": "在自动化中"
+      "automation": "在自动化中",
+      "runs": "运行"
     },
     "lead": {
       "identity": "智能体是谁,以及它如何行事。",
@@ -293,13 +295,16 @@
       "advanced": "额外的服务器和导出。",
       "connections": "此代理可以使用哪些连接。",
       "effective": "这个智能体现在能做什么。",
-      "automation": "智能体作为自动化中的一个步骤时接收和给出的内容。"
+      "automation": "智能体作为自动化中的一个步骤时接收和给出的内容。",
+      "runs": "此智能体可以同时进行多少次运行。"
     },
     "header": {
       "unnamed": "未命名的智能体",
       "modeEdit": "编辑智能体",
       "modeCreate": "新智能体",
-      "summary": "此智能体的摘要"
+      "summary": "此智能体的摘要",
+      "files": "文件",
+      "filesTitle": "跳转到此智能体的文件和文件夹"
     },
     "status": {
       "clean": "没有未保存的更改",
@@ -440,7 +445,8 @@
         "resourcesNone": "{{name}} 已开启但目前无法工作：没有勾选任何{{noun}}。",
         "account": "{{name}} 使用 {{names}}。",
         "resources": "{{name}} 可使用 {{n}} 个{{plural}}，其中可修改 {{w}} 个。",
-        "resourcesRead": "{{name}} 可读取 {{n}} 个{{plural}}，但不能修改任何一个。"
+        "resourcesRead": "{{name}} 可读取 {{n}} 个{{plural}}，但不能修改任何一个。",
+        "resourcesAll": "{{name}} 可以使用所有项目（{{plural}}）。"
       },
       "mcp": {
         "ignored": "{{name}} 在代理的 MCP 服务器中，但不存在此名称的内容，因此被忽略。请移除它。"
@@ -532,7 +538,8 @@
         "stale": "已开启，但保存的账户已不存在，因此不提供它的任何工具。请选择一个账户。请在上方勾选一个账户。",
         "resourcesNone": "已开启，但没有勾选任何{{noun}}，因此无法使用任何一个。请在上方勾选一个。",
         "resourcesRead": "已开启。提供：{{tools}}，针对 {{n}} 个已勾选的{{plural}}，只读。修改数据的工具无法运行。",
-        "resources": "已开启。提供：{{tools}}，针对 {{n}} 个已勾选的{{plural}}；可修改其中 {{w}} 个。"
+        "resources": "已开启。提供：{{tools}}，针对 {{n}} 个已勾选的{{plural}}；可修改其中 {{w}} 个。",
+        "resourcesAll": "已开启。提供：{{tools}}，作用于所有项目（{{plural}}）。勾选部分项目即可限制。"
       },
       "res": {
         "heading": "可使用哪些<n>{{plural}}</n>",
@@ -541,12 +548,14 @@
         "error": "无法读取列表。",
         "empty": "你还没有可授予的<n>{{plural}}</n>。",
         "truncated": "列表已被截断。",
+        "full": "每个附加组件最多可列出 {{max}} 项。取消勾选一项后才能再添加。",
         "gone": "不可用",
         "access": "对 {{name}} 的权限",
         "read": "读取",
         "write": "读取和修改",
         "none": "未勾选：无法使用任何<n>{{noun}}</n>。",
-        "some": "仅限已勾选的。你仍需对每一项拥有自己的权限。"
+        "some": "仅限已勾选的。你仍需对每一项拥有自己的权限。",
+        "noneAll": "未勾选任何项目：可以使用所有项目（<n>{{plural}}</n>）。勾选部分项目即可限制。"
       },
       "skills": {
         "summaryOff_one": "{{count}} 个技能随之开启",
@@ -585,7 +594,28 @@
     "pluginsNone": "尚未安装插件。请在 Add-ons 页面的插件标签页中安装。",
     "pluginOffForYou": "{{plugin}}，你已关闭",
     "pluginGone": "此插件已不再安装。",
-    "pluginsLoadFailed": "无法加载插件。"
+    "pluginsLoadFailed": "无法加载插件。",
+    "runs": {
+      "label": "同时运行数",
+      "none": "无额外限制",
+      "max": "最多",
+      "unit": "个同时运行",
+      "fewer": "减少一个",
+      "more": "增加一个",
+      "help": "此智能体可以同时进行多少次运行。聊天、触发器和插件的运行都计算在内。",
+      "cap_one": "服务器最多允许 {{count}} 个智能体同时运行。",
+      "cap_other": "服务器最多允许 {{count}} 个智能体同时运行。",
+      "noneHelp": "此智能体可按服务器允许的数量同时运行：最多 {{count}} 个。",
+      "atMax": "{{count}} 是服务器允许的最大值。",
+      "over": "服务器最多允许 {{count}} 个。请选择不超过 {{count}} 的值，或请管理员在设置中提高限制。",
+      "loweredTitle": "服务器现在允许 {{count}} 个。",
+      "loweredBody": "此智能体设置为 {{saved}}，因此最多同时运行 {{count}} 个，直到管理员提高服务器限制或您降低此值。",
+      "setTo": "设为 {{count}}",
+      "waitHelp": "超出的运行会排队等待，有运行结束时开始。最多可有 {{count}} 个等待；超过后新的运行会被拒绝。",
+      "summaryNone": "无额外限制",
+      "summarySet_one": "最多同时 {{count}} 个",
+      "summarySet_other": "最多同时 {{count}} 个"
+    }
   },
   "status": {
     "title": "状态",
@@ -886,6 +916,12 @@
         "on_change": "仅在答案变化时",
         "on_problem": "仅在运行失败时"
       }
+    },
+    "wait": {
+      "agent": "等待中：此智能体有 {{going}}/{{limit}} 个运行在进行。有运行结束时开始您的运行。",
+      "server": "等待中：此服务器有 {{going}}/{{limit}} 个智能体运行在进行。有运行结束时开始您的运行。",
+      "next": "下一个。",
+      "place": "排队第 {{place}} 位。"
     }
   },
   "run": {
@@ -1258,7 +1294,8 @@
       "mcp": "MCP 服务器",
       "builtin": "内置权限",
       "network": "网络",
-      "tool-group": "工具组"
+      "tool-group": "工具组",
+      "destinations": "目标"
     },
     "ownAccess": "他们需要自己的访问权限",
     "refsApplied_one": "还共享了它使用的 {{count}} 项内容。",
@@ -1286,7 +1323,10 @@
     "noticeLink": "查看它需要的内容",
     "asksTitle_one": "此智能体请求 {{count}} 项你的聊天开始时没有的内容：",
     "asksTitle_other": "此智能体请求 {{count}} 项你的聊天开始时没有的内容：",
-    "asksHelp": "它以你的身份运行。只有在你信任此智能体和分享它的人时，才在聊天中打开它们。"
+    "asksHelp": "它以你的身份运行。只有在你信任此智能体和分享它的人时，才在聊天中打开它们。",
+    "label": {
+      "destinations": "仅限所有者的目标：你与它的聊天不会发送任何内容"
+    }
   },
   "project": {
     "chip": "项目：{{name}}",
@@ -1955,7 +1995,8 @@
         "done": "已完成",
         "failed": "失败",
         "skipped": "已跳过",
-        "stopped": "已停止"
+        "stopped": "已停止",
+        "inline": "等待中"
       }
     },
     "sender": {
@@ -2095,5 +2136,31 @@
     "deleteAsk_one": "此自动化使用了该智能体。在你为它选择其他智能体之前，它的下一次运行会失败：",
     "deleteAsk_other": "这 {{count}} 个自动化使用了该智能体。在你为它们选择其他智能体之前，它们的下一次运行会失败：",
     "deleteAnyway": "仍然删除"
+  },
+  "sendTo": {
+    "title": "可发送到",
+    "empty": "没有列表：智能体遵循你的连接的常规权限。",
+    "listed": "智能体在聊天和自动化中只向这些目标发送。即时通讯应用中的机器人保留自己的设置。",
+    "add": "添加目标",
+    "noChoices": "没有可添加的已批准频道。请在消息连接页面批准频道。",
+    "destination": "{{connection}}：{{channel}}",
+    "unknown": "已不存在的连接中的频道 {{channel}}",
+    "unchosen": "尚未选择目标",
+    "remove": "移除",
+    "removeFor": "移除 {{name}}",
+    "state": {
+      "unchosen": "选择目标之前，智能体不会向任何地方发送。",
+      "gone": "该连接已不存在。",
+      "no_channel": "该频道已移除或未获批准。",
+      "off": "该连接已关闭。",
+      "unavailable": "该连接目前无法接收消息。"
+    },
+    "may": "可在自动化运行期间发送",
+    "mayHelp": "读取邮件或网页的运行可能被诱导发送你的数据。",
+    "blockedTitle": "{{agent}} 不允许此操作。",
+    "blocked": "在智能体获得许可之前，自动化无法发送。",
+    "blockedShared": "其所有者未允许，因此自动化无法发送。",
+    "allowAgent": "为此智能体启用",
+    "allowFailed": "智能体未更改：{{message}}"
   }
 }

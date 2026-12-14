@@ -12,9 +12,12 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/studio/files"
+	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace/blob"
 	"github.com/mudler/LocalAI/core/services/studio/workspace/gormstore"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/sqlitedb"
+	"github.com/mudler/LocalAI/pkg/system"
 	"gorm.io/gorm"
 )
 
@@ -39,6 +42,44 @@ var _ = Describe("inproc.Client client tools", func() {
 		Expect(m).To(Equal("voice"))
 		m, _ = c.FirstModel(context.Background(), config.FLAG_RERANK)
 		Expect(m).To(BeEmpty())
+	})
+
+	It("prefers a loaded model to the first by name, and keeps the order when none is loaded", func() {
+		dir := GinkgoT().TempDir()
+		for _, n := range []string{"alpha", "zeta"} {
+			Expect(os.WriteFile(filepath.Join(dir, n+".yaml"), []byte("name: "+n+"\nbackend: stablediffusion\nknown_usecases: [image]\n"), 0o600)).To(Succeed())
+		}
+		cl := config.NewModelConfigLoader(dir)
+		Expect(cl.LoadModelConfigsFromPath(dir)).To(Succeed())
+
+		// No loader: the loaded state cannot be read, the order is by name.
+		m, err := (&Client{ConfigLoader: cl}).FirstModel(context.Background(), config.FLAG_IMAGE)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(m).To(Equal("alpha"))
+
+		st, err := system.GetSystemState(system.WithModelPath(dir))
+		Expect(err).ToNot(HaveOccurred())
+		ml := model.NewModelLoader(st)
+		c := &Client{ConfigLoader: cl, ModelLoader: ml}
+		m, _ = c.FirstModel(context.Background(), config.FLAG_IMAGE)
+		Expect(m).To(Equal("alpha"))
+
+		store := model.NewInMemoryModelStore()
+		store.Set("zeta", model.NewModel("zeta", "", nil))
+		ml.SetModelStore(store)
+		m, _ = c.FirstModel(context.Background(), config.FLAG_IMAGE)
+		Expect(m).To(Equal("zeta"))
+	})
+
+	It("tells the assistant to pick a loaded model when a model could not be loaded", func() {
+		for _, msg := range []string{
+			"the model could not be loaded " + session.MarkLoadFailed + ": out of memory",
+			"the model could not be loaded " + session.MarkBackendMissing + ": no backend",
+		} {
+			Expect(isModelLoadFailure(msg)).To(BeTrue(), msg)
+		}
+		Expect(isModelLoadFailure("the server is busy")).To(BeFalse())
+		Expect(loadFailureHint).To(And(ContainSubstring("list_models"), ContainSubstring("loaded"), ContainSubstring("ask the user")))
 	})
 
 	It("tells an installed model from a removed or disabled one, for the default of a tool", func() {

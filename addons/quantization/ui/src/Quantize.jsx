@@ -429,7 +429,7 @@ export function createQuantize(ctx, api, shared) {
     }, [selectedJob?.id, loadJobs])
 
     return (
-      <div className="page page--medium bt-page quantize-page" data-testid="quantize-page">
+      <div className="page page--narrow bt-page quantize-page" data-testid="quantize-page">
         <ui.PageHeader
           title={t('quantize.title')}
           supporting={<><span className="dk-badge dk-badge--warn bt-experimental">{t('landing.experimental')}</span> {t('quantize.lede')}</>}

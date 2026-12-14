@@ -338,6 +338,24 @@ struct mode_params {
                                   // of streams (started from its neighbour's choice) is timed
     int32_t wake         = 0;     // steps a resting drafter processes the batch before it drafts again;
                                   // 0: the drafter catches up by itself (a draft model, n-gram)
+    int32_t trial        = 8;     // one stream, a drafter that cannot catch up (wake > 0): steps at the ceiling
+                                  // with which a new request starts, so that the arm is chosen from its own
+                                  // acceptance (0: it keeps the last choice)
+    // Many streams, for a drafter that cannot catch up (wake > 0: MTP, EAGLE3, the DFlash family). The arms
+    // above cost 16 steps of timing each and a wake of 32 steps after every rest, which at several streams
+    // is most of a short request. From multi_streams streams one fixed short length is drafted instead and
+    // only its break-even is measured: drafts pay when the tokens a slot gains per step, (1 + accepted per
+    // slot) , exceed the ratio of the step time with drafts to the step time without them. A verify batch
+    // of streams x (1 + length) rows costs the experts of every stream, so on GB10 a draft of 2 or 3
+    // tokens won where one of 7 or 16 lost.
+    int32_t multi_streams = 2;    // 0 turns this off (the arms above at every number of streams)
+    int32_t multi_len     = 3;    // the fixed draft length (at most the ceiling); a length the user set wins
+    int32_t multi_window  = 16;   // steps with drafts measured before the verdict
+    int32_t multi_probe   = 8;    // steps without drafts measured for the plain step time
+    int32_t multi_backoff_min = 32;   // plain steps after a lost verdict, doubled each time
+    int32_t multi_backoff_max = 512;  // up to this many
+    int32_t multi_refresh = 1024; // drafting steps after which the plain step time is measured again
+    double  multi_margin  = 1.03; // drafts must beat plain decoding by this much
 };
 
 // The arms of automatic mode: 0 plain decoding, 1 drafts of the ceiling
@@ -399,6 +417,7 @@ public:
             }
         }
         if (!b.settled) {
+            trial_left = 0; // the arms are timed now, which shows the request's acceptance too
             // the ceiling first (a drafter was asked for), then plain, then half; one window each in turn
             static const int order[max_arms] = { 1, 0, 2 };
             int best = -1;
@@ -415,6 +434,11 @@ public:
             b.settled = true;
             b.chosen  = pick(b, n_streams, expected, -1);
             note(b, n_streams, expected, "chose");
+        }
+        if (trial_left > 0) {
+            trial_left--;
+            cur_arm = 1;
+            return rest_or_wake(b);
         }
         if (b.timing < 0) {
             // an arm whose step time is old gets one window, else the predicted best arm; an arm far
@@ -450,10 +474,31 @@ public:
         return rest_or_wake(b);
     }
 
+    // A new request at one stream, for a drafter that cannot catch up. It can have rested through the
+    // whole request before and would stay plain, or wait for a wake: when the drafter processed the new
+    // prompt (drafter_read) it needs no wake, so the request starts with drafts of the ceiling and the arm
+    // is chosen from what they show. Without that it keeps the last choice, as a trial would cost a wake.
+    // A drafter that catches up by itself keeps the last choice too: with a draft model the trial lost 16%
+    // on short prose that its drafts did not fit.
+    void new_request(bool drafter_read) {
+        trial_left = 0;
+        if (par.wake <= 0 || !drafter_read) {
+            return;
+        }
+        rested     = false;
+        wake_left  = 0;
+        trial_left = par.trial;
+    }
+
     // The last choose() was a plain step that drafts a sample.
     bool sample() const { return cur_sample; }
     // The last choose() was a plain step in which the drafter need not process the batch.
     bool resting() const { return cur_rest; }
+
+    // The drafter skipped batches since it last processed one (a rest), and the step that starts the
+    // wake: the many-stream path calls it before it drafts again.
+    bool rested_now() const { return rested; }
+    void woken() { rested = false; wake_left = 0; }
 
     // A step in which no stream may draft (drafting paused): the drafter rests, and a drafter that
     // cannot catch up wakes before it drafts again. Not a step of any number of streams.
@@ -685,6 +730,7 @@ private:
     bool     cur_wake   = false;
     bool     rested     = false; // the drafter skipped batches since it last processed one
     int32_t  wake_left  = 0;
+    int32_t  trial_left = 0;
     uint64_t n_switches = 0;
 };
 
@@ -710,6 +756,7 @@ public:
 
     // Draft length of each slot for this step, in the order of `in`.
     std::vector<int32_t> plan(const std::vector<slot_in> & in) {
+        mp.acc = last.accepted; // accepted draft tokens of the previous step, before its record is cleared
         last = {};
         last.valid  = true;
         last.n_base = (int32_t) in.size();
@@ -730,12 +777,21 @@ public:
             if (max_cap(in) <= 0) {
                 // no stream may draft (spec_max_streams paused drafting): the drafter rests, and
                 // wakes like after a plain step before it drafts again
+                mp.kind        = 0;
                 last.mode_free = true;
                 last.idle      = true;
                 stats.idle++;
                 modes.rest_paused();
                 return out;
             }
+            if (in.size() == 1 && new_task(in[0])) {
+                modes.new_request(!prompt_missed);
+                prompt_missed = false;
+            }
+            if (mode_par.wake > 0 && mode_par.multi_streams > 0 && (int32_t) in.size() >= mode_par.multi_streams) {
+                return plan_multi(in, out);
+            }
+            multi_fold();
             last.mode_step = true;
             for (const auto & s : in) {
                 slot(s.id, s.task); // a new task starts from the server-wide estimate
@@ -861,6 +917,160 @@ public:
         return out;
     }
 
+    // The many-stream path: per number of streams, the measured step times with and without drafts and the
+    // accepted tokens per slot and step, from which drafting is kept or dropped.
+    struct multi_state {
+        bool    drafting  = true;
+        int32_t hold      = 0;     // plain steps left after a lost verdict
+        int32_t backoff   = 0;
+        int32_t probe_left = 0;    // plain steps still to measure before the verdict
+        bool    probing   = false; // the plain steps are a probe that ends in a verdict
+        int32_t n = 0;             // the drafting window
+        double  us = 0.0, acc = 0.0, slotsteps = 0.0;
+        int32_t pn = 0;            // the plain window
+        double  pus = 0.0;
+        double  td = 0.0, tp = 0.0, a = 0.0;
+        bool    have_td = false, have_tp = false, have_a = false;
+        int64_t since_probe = 0;
+        double  ratio = 0.0;       // last verdict: tokens per second with drafts over without
+    };
+    // Many-stream path of automatic mode (see mode_params::multi_streams): a fixed short draft for every
+    // slot that may draft, kept while its measured break-even holds. The drafter keeps processing the
+    // batches in the plain steps (it never rests), so a switch back to drafting needs no wake.
+    std::vector<int32_t> plan_multi(const std::vector<slot_in> & in, std::vector<int32_t> & out) {
+        multi_fold();
+        for (const auto & s : in) {
+            slot(s.id, s.task);
+        }
+        ceiling_seen = std::max(ceiling_seen, max_cap(in));
+        if (modes.rested_now()) {
+            // the drafter skipped batches (a rest at one stream, or a pause): wake it before it drafts
+            modes.woken();
+            multi_wake_left = mode_par.wake;
+        }
+        const int32_t key_b = slot_bucket((int32_t) in.size());
+        multi_state & m = multi_[key_b];
+        last.multi_key = key_b;
+        if (multi_wake_left > 0) {
+            multi_wake_left--;
+            last.multi_kind = -1;
+            return out;
+        }
+        if (!m.drafting) {
+            if (m.probe_left > 0 || m.hold > 0) {
+                if (m.probe_left == 0) {
+                    m.hold--;
+                }
+                last.multi_kind = 2;
+                if (m.hold == 0 && m.probe_left == 0) {
+                    m.drafting = true;
+                    m.n = 0; m.us = m.acc = m.slotsteps = 0.0;
+                }
+                return out;
+            }
+            m.drafting = true;
+        }
+        if (m.probe_left > 0) {
+            last.multi_kind = 2; // the plain step time is measured before the first verdict
+            return out;
+        }
+        const int32_t len = std::max<int32_t>(1, std::min(mode_par.multi_len, ceiling_seen));
+        for (size_t i = 0; i < in.size(); ++i) {
+            out[i] = std::min(in[i].cap, len);
+            stats.slots += in[i].cap > 0 ? 1 : 0;
+            stats.tokens += std::max(out[i], 0);
+            last.kmax = std::max(last.kmax, out[i]);
+            last.planned += std::max(out[i], 0);
+        }
+        last.multi_kind = 1;
+        return out;
+    }
+
+    // Fold the step the many-stream path just ran (timed by observe_step, verified by observe_accept) into
+    // its window, and decide when a window is full.
+    void multi_fold() {
+        const int kind = mp.kind;
+        mp.kind = 0;
+        if (kind == 0 || kind == -1 || mp.us <= 0.0) {
+            return;
+        }
+        multi_state & m = multi_[mp.key];
+        if (kind == 1) {
+            m.n++;
+            m.us += mp.us;
+            m.acc += mp.acc;
+            m.slotsteps += (double) mp.slots;
+            m.since_probe++;
+            if (m.n >= mode_par.multi_window) {
+                const double t = m.us / m.n;
+                const double a = m.slotsteps > 0.0 ? m.acc / m.slotsteps : 0.0;
+                m.td = m.have_td ? m.td + 0.5 * (t - m.td) : t;
+                m.a  = m.have_a ? m.a + 0.5 * (a - m.a) : a;
+                m.have_td = m.have_a = true;
+                m.n = 0; m.us = m.acc = m.slotsteps = 0.0;
+                if (!m.have_tp || m.since_probe >= mode_par.multi_refresh) {
+                    // the plain step time is old or unknown: measure it before the verdict
+                    m.drafting = false;
+                    m.probe_left = mode_par.multi_probe;
+                    m.probing = true;
+                    m.pn = 0; m.pus = 0.0;
+                    m.hold = 0;
+                    m.since_probe = 0;
+                } else {
+                    multi_verdict(m, mp.key, mp.slots);
+                }
+            }
+        } else {
+            m.pn++;
+            m.pus += mp.us;
+            if (m.probe_left > 0) {
+                m.probe_left--;
+            }
+            if (m.pn >= mode_par.multi_probe) {
+                const double t = m.pus / m.pn;
+                m.tp = m.have_tp ? m.tp + 0.5 * (t - m.tp) : t;
+                m.have_tp = true;
+                m.pn = 0; m.pus = 0.0;
+                if (m.probing && m.probe_left == 0 && m.have_td) {
+                    m.probing = false;
+                    multi_verdict(m, mp.key, mp.slots);
+                }
+            }
+        }
+    }
+
+    void multi_verdict(multi_state & m, int32_t key_b, int32_t slots) {
+        if (m.td <= 0.0 || m.tp <= 0.0) {
+            return;
+        }
+        // tokens per step of the slots: 1 + accepted per slot with drafts, 1 without
+        m.ratio = (1.0 + m.a) * m.tp / m.td;
+        const bool pays = m.ratio >= mode_par.multi_margin;
+        char b[200];
+        if (pays) {
+            m.backoff = mode_par.multi_backoff_min;
+            m.drafting = true;
+            m.hold = 0;
+        } else {
+            m.backoff = m.backoff <= 0 ? mode_par.multi_backoff_min : std::min(m.backoff * 2, mode_par.multi_backoff_max);
+            m.drafting = false;
+            m.hold = m.backoff;
+            m.probe_left = 0;
+        }
+        if (pays != multi_last_pays || multi_events < 16) {
+            multi_events++;
+            std::snprintf(b, sizeof(b), "spec_auto: %s at %d decoding streams (drafts of %d: %.2f accepted a slot, step %.1f ms with drafts, %.1f ms without: %.2fx)\n",
+                          pays ? "drafting" : "plain decoding", (int) slots, (int) std::min(mode_par.multi_len, ceiling_seen),
+                          m.a, m.td / 1000.0, m.tp / 1000.0, m.ratio);
+            multi_event += b;
+            multi_last_pays = pays;
+        }
+        (void) key_b;
+    }
+
+    // The last plan drafts for several streams (the fixed short length).
+    bool many_streams() const { return last.multi_kind == 1; }
+
     // Wall time of the drafter for the last plan.
     void observe_draft(int64_t us) {
         if (us > 0) {
@@ -881,6 +1091,15 @@ public:
             return;
         }
         last.valid = false;
+        if (!clean && last.idle) {
+            prompt_missed = true; // prompt tokens went by while the drafter rested
+        }
+        if (last.multi_kind != 0) {
+            mp.kind = last.multi_kind;
+            mp.us   = clean && us > 0 ? last.mode_us + (double) us : 0.0;
+            mp.key  = last.multi_key;
+            mp.slots = last.n_base;
+        }
         if (last.mode_step) {
             modes.observe(last.mode_us + (double) us, clean, (double) last.drafted, (double) last.planned);
         }
@@ -983,6 +1202,8 @@ public:
     // One log line every `every` plans, else empty: what the policy chose since the last one.
     std::string report(uint64_t every = 4096) {
         std::string ev = modes.take_event();
+        ev += multi_event;
+        multi_event.clear();
         if (stats.plans < every) {
             return ev;
         }
@@ -1043,7 +1264,21 @@ private:
         int32_t drafted   = 0;     // draft tokens verified in this step
         int32_t planned   = 0;     // draft tokens the chosen arm allowed (automatic mode)
         double  mode_us   = 0.0;   // drafter time of this step
+        int     multi_kind = 0;    // many-stream path: 1 a step with drafts, 2 a step without, -1 a wake step
+        int32_t multi_key = 0;
     };
+
+    struct {
+        int     kind = 0;          // the last many-stream step: 1 with drafts, 2 without
+        double  us = 0.0, acc = 0.0;
+        int32_t key = 0, slots = 0;
+    } mp;
+    std::map<int32_t, multi_state> multi_;
+    int32_t multi_wake_left = 0;
+    std::string multi_event;
+    bool multi_last_pays = true;
+    bool prompt_missed = false; // automatic mode: a prompt was read while the drafter rested
+    int multi_events = 0;
 
     params par;
     bool automatic = false;
@@ -1105,6 +1340,10 @@ private:
 
     std::vector<double> global_conditional(int32_t n) const {
         return conditional(global, n, nullptr, par.prior, par.prior_weight);
+    }
+
+    bool new_task(const slot_in & s) const {
+        return s.id >= (int32_t) slots.size() || slots[s.id].task != s.task;
     }
 
     slot_state & slot(int32_t id, int64_t task) {

@@ -30,7 +30,7 @@ function document(text) {
 
 const str = (v) => (typeof v === 'string' ? v : '')
 
-// A file the add-on published to the chat: { id, name, size, preview,
+// A file the add-on published to the chat: { id, name, mediaType, size, preview,
 // previewTruncated }. Only the host's path shape is read, so an ID never
 // reaches a URL as anything else. size is -1 when the host did not say.
 const OUTPUT_PATH = /^\/workspace\/output\/([0-9a-f]{32})\/([a-zA-Z0-9][a-zA-Z0-9._-]{0,47})$/
@@ -42,6 +42,7 @@ function outputFiles(files) {
     return [{
       id: match[1],
       name: match[2],
+      ...(str(f.mediaType) && { mediaType: f.mediaType }),
       size: Number.isFinite(f.savedBytes) && f.savedBytes >= 0 ? f.savedBytes : -1,
       preview: str(f.preview),
       previewTruncated: f.previewTruncated === true,
@@ -128,11 +129,15 @@ const CONFIRMED = 'confirmed'
 // A call is one operation: the same operation stored twice (a held change and
 // its confirmed result, or a result stored again) is drawn once, as its
 // latest state. A file is drawn once, under the first call that has it.
-export function groupAddonChanges(entries) {
+export function groupAddonChanges(entries, settled = null) {
   const groups = new Map()
   for (const { text, duration = null } of entries || []) {
-    const c = addonChange(text)
+    let c = addonChange(text)
     if (!c) continue
+    // A held change confirmed later in the chat (settledChanges) is drawn as
+    // that result, with the words of the call it confirms.
+    const later = c.kind === 'proposed' && c.id && settled ? settled.get(c.id) : null
+    if (later) c = { ...later, summary: c.summary }
     let g = groups.get(c.addonId)
     if (!g) {
       g = { addonId: c.addonId, calls: [], byId: new Map() }
@@ -200,4 +205,16 @@ export function toolRefusal(text) {
 // Only call with files validated by addonChange; the chat is the current view.
 export function outputDownloadPath(chatId, file) {
   return `/api/chats/${encodeURIComponent(chatId)}/output/${file.id}/${encodeURIComponent(file.name)}`
+}
+
+// The held changes of a chat that were confirmed later, by operation ID: the
+// "confirmed" entries the host notes in the chat (see RecordOutputResult). texts
+// are the tool lines of the whole chat.
+export function settledChanges(texts) {
+  const out = new Map()
+  for (const text of texts || []) {
+    const c = addonChange(text)
+    if (c && c.kind === 'applied' && c.id && c.summary === CONFIRMED) out.set(c.id, c)
+  }
+  return out
 }

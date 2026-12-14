@@ -39,16 +39,16 @@ test.describe('Add-ons: installed', () => {
   test('one strip names what needs setup, and its button opens the details', async ({ page }) => {
     await addonsScene(page)
     await page.goto('/app/addons')
-    const strip = page.getByTestId('attention-setup')
+    const strip = page.getByTestId('addons-attention')
     await expect(strip).toHaveCount(1)
-    await expect(strip).toContainText('1 add-on needs setup')
+    await expect(strip).toContainText('Telegram needs setup')
     const line = strip.getByTestId('attention-connection')
     await expect(line).toHaveCount(1)
     await expect(line).toContainText('Telegram')
     await expect(tile(page, 'telegram').getByTestId('needs-setup-chip')).toBeVisible()
     await expect(tile(page, 'telegram').getByTestId('tile-fix')).toHaveText('Set up')
     await line.getByRole('button', { name: 'Set up Telegram' }).click()
-    await expect(page).toHaveURL(/detail=telegram/)
+    await expect(page).toHaveURL(/\/app\/addons\/telegram$/)
     await expect(page.getByTestId('addon-detail')).toBeVisible()
   })
 
@@ -56,11 +56,11 @@ test.describe('Add-ons: installed', () => {
     await addonsScene(page, { connections: false })
     await page.goto('/app/addons')
     await expect(page.getByTestId('addon-tile').first()).toBeVisible()
-    await expect(page.getByTestId('attention-setup')).toHaveCount(0)
+    await expect(page.getByTestId('addons-attention')).toHaveCount(0)
     await expect(page.getByTestId('needs-setup-chip')).toHaveCount(0)
   })
 
-  test('the details show the connections in words, and Remove comes last', async ({ page }) => {
+  test('the page shows the connections in words, and Remove comes last', async ({ page }) => {
     await addonsScene(page)
     await page.goto('/app/addons?detail=telegram')
     const pane = page.getByTestId('addon-detail')
@@ -75,10 +75,9 @@ test.describe('Add-ons: installed', () => {
     await expect(one).not.toContainText('telegram ·')
     await expect(conns.getByTestId('addon-connections-manage')).toHaveAttribute('href', '/app/addons/telegram/bots')
     await expect(pane.getByRole('heading', { name: 'What it can do' })).toBeVisible()
-    // Remove is the last thing in the body of the pane.
-    const last = await pane.locator('.ao-pane__body > *').last().getAttribute('class')
-    expect(last).toContain('ao-pane__danger')
-    await expect(pane.getByTestId('pane-remove')).toBeVisible()
+    // Remove is the last thing of Updates and data.
+    await pane.getByTestId('addon-detail-tab-updates').click()
+    await expect(pane.locator('.ao-updates > *').last().getByTestId('pane-remove')).toBeVisible()
   })
 
   test('an add-on without a connector kind shows no connections section', async ({ page }) => {

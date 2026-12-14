@@ -54,6 +54,9 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
   const listId = useId()
 
   const failed = Boolean(operation.error)
+  // What the server noted without failing the job, such as a GGUF scan finding:
+  // shown whatever the state, so a flagged file is not missed while it installs.
+  const warnings = Array.isArray(operation.warnings) ? operation.warnings : []
   const review = failed && isAddonInstallOp(operation) && needsApproval(operation)
   const name = operation.name || operation.id
   const kind = operation.isAddon ? t('activity.kind.addon') : operation.isBackend ? t('activity.kind.backend') : t('activity.kind.model')
@@ -155,6 +158,9 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
             {cancelling && <span>{t('activity.cancelling')}</span>}
             {review && <span className="operation-card__review" data-testid="operation-review-note">{t('activity.addonNeedsReview')}</span>}
             {failed && !review && <span className="operation-card__error" title={operation.error}>{operation.isAddon && operation.failureCode ? t(`activity.addonFailure.${operation.failureCode}`, { defaultValue: operation.error }) : operation.error}</span>}
+            {warnings.map((line) => (
+              <span key={line} className="operation-card__review" data-testid="operation-warning" role="status" title={line}>{line}</span>
+            ))}
             {!failed && phaseKey && <span>{t(phaseKey)}</span>}
             {/* Phases and byte counters exist only on the managed-artifact
                 path, so a legacy files: gallery model and every backend

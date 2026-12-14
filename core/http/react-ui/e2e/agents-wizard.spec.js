@@ -120,6 +120,48 @@ test.describe('New agent wizard', () => {
     await expect(page.getByTestId('agent-folder')).toBeVisible()
   })
 
+  test('a tool add-on chosen in step 3 is saved on the agent and shown on in the editor', async ({ page }) => {
+    const s = await installAgents(page)
+    await stubAddons(page)
+    await page.goto('/app/agents/new')
+    await fillPurpose(page)
+    await next(page); await next(page)
+    const office = page.getByTestId('wizard-app-tool:office')
+    await expect(office).toHaveAttribute('aria-checked', 'false')
+    await office.click()
+    await expect(office).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('wizard-rail-apps')).toContainText('Office')
+    await next(page)
+    await page.getByTestId('wizard-create').click()
+    await expect(page).toHaveURL(/\/app\/agents\/a3$/)
+    expect(created(s)).toHaveLength(1)
+    expect(created(s)[0].body.addons).toEqual(['office'])
+    // A switch needs no setup step: no card.
+    await expect(page.getByTestId('agent-setup')).toHaveCount(0)
+    // The editor reads it back, and a save that leaves it alone keeps it.
+    await page.goto('/app/agents/a3/edit')
+    await expect(page.getByTestId('agent-edit')).toBeVisible()
+    await expect(page.getByRole('switch', { name: 'Office' })).toBeChecked()
+    await page.getByLabel('Description').fill('Changed')
+    await page.getByRole('button', { name: 'Save changes' }).first().click()
+    await expect(page).toHaveURL(/\/app\/agents$/)
+    expect(s.calls.find(c => c.method === 'PUT').body.addons).toEqual(['office'])
+  })
+
+  test('switching a tool add-on off in step 3 takes it out of the create request', async ({ page }) => {
+    const s = await installAgents(page)
+    await stubAddons(page)
+    await page.goto('/app/agents/new')
+    await fillPurpose(page)
+    await next(page); await next(page)
+    await page.getByTestId('wizard-app-tool:office').click()
+    await page.getByTestId('wizard-app-tool:office').click()
+    await next(page)
+    await page.getByTestId('wizard-create').click()
+    await expect(page).toHaveURL(/\/app\/agents\/a3$/)
+    expect(created(s)[0].body.addons).toEqual([])
+  })
+
   test('a starting point fills the text only, and suggests its level without applying it', async ({ page }) => {
     await installAgents(page)
     await stubAddons(page)

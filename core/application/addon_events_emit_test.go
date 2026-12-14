@@ -22,9 +22,20 @@ type fakeEventAddons struct {
 	levels    []privacy.Level
 	attempts  int
 	deliver   func(context.Context) error
+	// decl replaces the declaration of every type; sources says that the
+	// add-on has a reminder source.
+	decl    *contract.EventDeclaration
+	sources bool
+}
+
+func (f *fakeEventAddons) HasReminderSources(context.Context, string) (bool, error) {
+	return f.sources, nil
 }
 
 func (f *fakeEventAddons) DeclaredEvent(_ context.Context, _, typ string) (contract.EventDeclaration, bool, error) {
+	if f.decl != nil {
+		return *f.decl, true, nil
+	}
 	return contract.EventDeclaration{Type: typ, Lifecycle: contract.EventOccurred}, true, nil
 }
 
@@ -77,10 +88,17 @@ func emitHarness(m *fakeEventAddons, t *fakeEventTriggers) addonEvents {
 	return addonEvents{
 		addons:   func() eventAddons { return m },
 		triggers: func() eventTriggers { return t },
+		chats:    func(string) bool { return true },
 		limiter:  &deliveryLimiter{},
 		base:     context.Background(),
 		runs:     &deliveryRuns{},
 	}
+}
+
+// emit hands over a call whose answer a spec does not look at.
+func emit(h addonEvents, c hostops.EmitCall) error {
+	_, err := h.Emit(context.Background(), c)
+	return err
 }
 
 func emitCall() hostops.EmitCall {
@@ -95,7 +113,7 @@ var _ = Describe("events.emit and the privacy of the call", func() {
 		m, t := &fakeEventAddons{}, &fakeEventTriggers{}
 		c := emitCall()
 		c.Privacy = privacy.ZeroRetention
-		Expect(emitHarness(m, t).Emit(context.Background(), c)).To(Succeed())
+		Expect(emit(emitHarness(m, t), c)).To(Succeed())
 		Consistently(m.count, 100*time.Millisecond).Should(BeZero())
 		Expect(t.levels).To(Equal([]privacy.Level{privacy.ZeroRetention}))
 	})
@@ -104,7 +122,7 @@ var _ = Describe("events.emit and the privacy of the call", func() {
 		m, t := &fakeEventAddons{}, &fakeEventTriggers{}
 		c := emitCall()
 		c.Privacy = privacy.MemoryOff
-		Expect(emitHarness(m, t).Emit(context.Background(), c)).To(Succeed())
+		Expect(emit(emitHarness(m, t), c)).To(Succeed())
 		Eventually(m.seenLevels).Should(Equal([]privacy.Level{privacy.MemoryOff}))
 	})
 
@@ -116,7 +134,7 @@ var _ = Describe("events.emit and the privacy of the call", func() {
 			asked = append(asked, user+"/"+addonID)
 			return false
 		}
-		Expect(h.Emit(context.Background(), emitCall())).To(Succeed())
+		Expect(emit(h, emitCall())).To(Succeed())
 		Consistently(m.count, 100*time.Millisecond).Should(BeZero())
 		Expect(asked).To(Equal([]string{"u1/notes"}))
 	})

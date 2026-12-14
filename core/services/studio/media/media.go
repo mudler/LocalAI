@@ -357,7 +357,7 @@ func (s *Service) Tools(f *files.Service, x session.Access, chatModel string) []
 				}
 				return s.describe(ctx, a.Principal, model, guess, scoped(), in.Path, in.Question)
 			}},
-		{Name: "read_document", Description: "Read the text of a PDF, Word, Excel, PowerPoint or EPUB file in the user's files. Long documents come in parts: pass offset to read on.",
+		{Name: "read_document", ReadOnly: true, Private: true, Description: "Read the text of a PDF, Word, Excel, PowerPoint or EPUB file in the user's files. Long documents come in parts: pass offset to read on.",
 			Schema: json.RawMessage(`{"type":"object","properties":{` + pathProp + `,"offset":{"type":"integer","description":"Character to start at. 0 is the start."},"limit":{"type":"integer","description":"Most characters to return (default 20000)."}},"required":["path"]}`),
 			Run: func(ctx context.Context, raw json.RawMessage) (string, error) {
 				in, err := session.DecodeArgs[struct {

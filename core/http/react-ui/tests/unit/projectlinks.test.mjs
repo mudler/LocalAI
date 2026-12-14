@@ -58,8 +58,8 @@ test('project links: connectTarget goes straight to the setup address with one a
 
 test('project links: connectionHref opens the page of the kind on the connection, else the gallery', () => {
   assert.equal(connectionHref(KINDS, { id: 'b1', kind: 'slack' }), '/app/addons/slack/connections?binding=b1')
-  assert.equal(connectionHref(KINDS, { id: 'b2', kind: 'matrix' }), '/app/addons?detail=matrix')
-  assert.equal(connectionHref(null, { id: 'b2', kind: 'matrix' }), '/app/addons?detail=matrix')
+  assert.equal(connectionHref(KINDS, { id: 'b2', kind: 'matrix' }), '/app/addons/matrix')
+  assert.equal(connectionHref(null, { id: 'b2', kind: 'matrix' }), '/app/addons/matrix')
 })
 
 test('project links: nextRunLabel is empty for a missing or bad time', () => {

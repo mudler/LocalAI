@@ -22,6 +22,14 @@ var _ = ginkgo.Describe("the credential scope", func() {
 			Bound:           map[string]string{privAddon: boundPkg},
 			CredentialHosts: map[string][]string{privAddon: {"entry.example"}},
 		}
+		relayOnly := deployment
+		relayOnly.Grants = map[string][]string{privAddon: {"p2p."}}
+		relayListOnly := deployment
+		relayListOnly.Grants = map[string][]string{privAddon: {"p2p.relays.set"}}
+		relayDenied := relayOnly
+		relayDenied.Deny = map[string][]string{privAddon: {"p2p.relays.credential.set"}}
+		relayAllDenied := relayOnly
+		relayAllDenied.Deny = map[string][]string{privAddon: {"p2p.relays.credential.set", "p2p.relays.set"}}
 		locked := Floor{UILocked: true}
 		denied := deployment
 		denied.Deny = map[string][]string{privAddon: {"credentials.set"}}
@@ -57,6 +65,10 @@ var _ = ginkgo.Describe("the credential scope", func() {
 			{"deployment entry under a locked UI", lockedDeployment, approved, base, []string{"entry.example"}, true},
 			{"deployment entry, another package", deployment, AddonGrants{}, with(func(c *Context) { c.Package = otherPkg }), nil, false},
 			{"deployment without hosts falls back to the approval", noHosts, approved, base, []string{scopeHost, scopeOther}, true},
+			{"deployment entry through the relay credential operation alone", relayOnly, AddonGrants{}, base, []string{"entry.example"}, true},
+			{"deployment entry through the relay list operation alone", relayListOnly, AddonGrants{}, base, []string{"entry.example"}, true},
+			{"relay credential operation denied, the relay list still granted", relayDenied, AddonGrants{}, base, []string{"entry.example"}, true},
+			{"every relay operation denied", relayAllDenied, AddonGrants{}, base, nil, false},
 			{"denied", denied, AddonGrants{}, base, nil, false},
 		} {
 			got := tc.floor.CredentialScope(Snapshot{Grants: map[string]AddonGrants{privAddon: tc.entry}}, tc.c, privAddon)

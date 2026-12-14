@@ -25,7 +25,7 @@ export default function UpdateBackend() {
 function Unavailable() {
   const { t } = useTranslation('updates')
   return (
-    <div className="page page--wide op-page nu-page" data-testid="update-backend-page">
+    <div className="page op-page nu-page" data-testid="update-backend-page">
       <PageHeader title={t('title')} supporting={t('supporting')} />
       <EmptyState variant="unavailable" title={t('adminOnly.title')} body={t('adminOnly.body')} />
     </div>
@@ -64,11 +64,11 @@ function Body({ updates, onPlan }) {
   )
 
   if (updates.loading) {
-    return <div className="page page--wide op-page nu-page" data-testid="update-backend-page">{crumbs}<SkeletonRows count={3} label={t('loading')} /></div>
+    return <div className="page op-page nu-page" data-testid="update-backend-page">{crumbs}<SkeletonRows count={3} label={t('loading')} /></div>
   }
   if (updates.loadError && !item) {
     return (
-      <div className="page page--wide op-page nu-page" data-testid="update-backend-page">
+      <div className="page op-page nu-page" data-testid="update-backend-page">
         {crumbs}
         <EmptyState variant="unavailable" title={t('loadError.title')} actions={<Button onClick={() => updates.refresh()}>{t('node.reload')}</Button>} />
       </div>
@@ -76,7 +76,7 @@ function Body({ updates, onPlan }) {
   }
   if (!item || view.nodes.length === 0) {
     return (
-      <div className="page page--wide op-page nu-page" data-testid="update-backend-page">
+      <div className="page op-page nu-page" data-testid="update-backend-page">
         {crumbs}
         <EmptyState
           title={t('node.noneTitle', { name })}
@@ -107,7 +107,7 @@ function Body({ updates, onPlan }) {
   }
 
   return (
-    <div className="page page--wide op-page nu-page" data-testid="update-backend-page">
+    <div className="page op-page nu-page" data-testid="update-backend-page">
       {crumbs}
       <PageHeader
         title={name}

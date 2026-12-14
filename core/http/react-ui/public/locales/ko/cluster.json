@@ -103,7 +103,8 @@
       "model-split": "모델 분할"
     },
     "reason": "확인이 필요한 이유",
-    "anyReason": "모든 이유"
+    "anyReason": "모든 이유",
+    "more": "추가 작업"
   },
   "pill": {
     "frontends_one": "프론트엔드 {{count}}개",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "워커",
-    "state": "상태",
-    "connections": "연결",
-    "load": "부하",
-    "seen": "마지막 확인",
     "splitMark": "모델 분할",
     "splitGroup": "모델 분할 워커",
-    "attachedTo": "{{node}}에 연결됨",
-    "lends": "{{memory}} 제공"
+    "status": "상태",
+    "throughput": "처리량 · 1시간",
+    "lendsTo": "메모리 제공 대상"
   },
   "conn": {
     "label": "연결",
@@ -165,8 +163,6 @@
     "limitedHint": "릴레이가 이 연결의 데이터양이나 시간을 제한합니다. 모델 파일은 릴레이를 거치지 않습니다."
   },
   "inspector": {
-    "kicker": "워커",
-    "splitKicker": "모델 분할 워커",
     "connections": "연결",
     "noConnections": "이 워커는 아직 연결을 보고하지 않았습니다.",
     "weight": "가중치 {{weight}}",
@@ -319,5 +315,148 @@
       "another": "워커 추가",
       "done": "완료"
     }
+  },
+  "telemetry": {
+    "label": "실시간 측정값",
+    "throughput": "처리량",
+    "power": "GPU 전력",
+    "ownReading": "워커가 직접 보고한 값",
+    "ownReadingHost": "이 머신이 직접 측정한 값",
+    "wattsPerTps": "tok/s당 {{value}} W",
+    "lastHourTps": "초당 생성 토큰 수",
+    "generatedWindow": "생성, 최근 10초",
+    "perRequest": "요청당 {{value}} tok/s",
+    "hot": "고온",
+    "nearlyFull": "거의 가득 참",
+    "lastHourTpsOf": "{{name}}의 초당 생성 토큰, 지난 1시간",
+    "fromMachines": "{{total}}대 중 {{reporting}}대 기준",
+    "median": "중앙값, 최근 5분",
+    "p95": "p95 {{value}}초 · 최근 5분"
+  },
+  "age": {
+    "underMinute": "1분 이내",
+    "minutes": "{{n}}분 전",
+    "hours": "{{n}}시간 전",
+    "now": "지금"
+  },
+  "reading": {
+    "offline": "오프라인",
+    "quiet": "1시간 동안 없음",
+    "unreported": "보고되지 않음",
+    "idle": "유휴, 마지막 측정 {{age}}",
+    "idleWord": "유휴",
+    "noneInFive": "5분 동안 없음",
+    "noneNow": "생성 중인 항목 없음",
+    "working": "작업 중",
+    "rateWhenDone": "끝나면 속도 표시",
+    "used": "{{age}} 사용"
+  },
+  "status": {
+    "seen": "{{age}} 확인",
+    "pending": "대기 중",
+    "needsApproval": "승인 필요",
+    "replicasLeft_one": "복제본 {{count}}개 남음",
+    "replicasLeft_other": "복제본 {{count}}개 남음",
+    "degraded": "성능 저하",
+    "retrying": "{{connection}} 재시도 중",
+    "down": "{{connection}} 끊김",
+    "split": {
+      "online": "정상",
+      "offline": "오프라인",
+      "slow": "느림",
+      "notUsed": "사용 안 함",
+      "refused": "거부됨",
+      "throughRelay": "릴레이 경유",
+      "publicRelay": "공용 릴레이",
+      "nodeOffline": "노드 오프라인"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "코어 {{count}}개",
+    "cores_other": "코어 {{count}}개"
+  },
+  "tag": {
+    "keeps": "유지",
+    "unloads": "내림",
+    "split": "분할"
+  },
+  "chart": {
+    "hourAgo": "60분 전",
+    "noReading": "측정값 없음",
+    "alt": "{{name}}, 지난 1시간, {{min}}~{{max}}",
+    "altEmpty": "{{name}}, 지난 1시간 측정값 없음",
+    "vram": "VRAM",
+    "ram": "RAM",
+    "ago": {
+      "6h": "6시간 전",
+      "24h": "24시간 전",
+      "7d": "7일 전"
+    },
+    "altIn": "{{name}}, {{window}}, {{min}}에서 {{max}}까지",
+    "altEmptyIn": "{{name}}, {{window}}, 측정값 없음"
+  },
+  "figure": {
+    "firstToken": "첫 토큰",
+    "prompt": "프롬프트",
+    "energy": "1k 토큰당 에너지",
+    "of": "/ {{total}}",
+    "loaded": "로드된 모델"
+  },
+  "window": {
+    "label": "기간",
+    "hourOnly": "이 서버는 최근 한 시간만 보관합니다.",
+    "6h": "최근 6시간",
+    "24h": "최근 24시간",
+    "7d": "최근 7일",
+    "short": {
+      "1h": "1시간",
+      "6h": "6시간",
+      "24h": "24시간",
+      "7d": "7일"
+    }
+  },
+  "stat": {
+    "average": "평균",
+    "peak": "최대",
+    "beaten": "요청의 95%가 이 이상",
+    "tokens": "토큰",
+    "firstToken": "첫 토큰, 중앙값",
+    "energy": "에너지"
+  },
+  "history": {
+    "tab": "기록",
+    "now": "현재",
+    "tabs": "이 머신의 보기",
+    "range": "표시할 일수",
+    "days_one": "{{count}}일",
+    "days_other": "{{count}}일",
+    "week": "최근 7일",
+    "tokens": "생성한 토큰",
+    "speed": "생성 중 평균 속도",
+    "firstToken": "첫 토큰, 중앙값",
+    "energy": "GPU 에너지",
+    "tokensPerDay": "일별 토큰",
+    "clusterTokens": "클러스터 일별 토큰",
+    "charts": "일별 기록",
+    "day": "날짜",
+    "table": "표로 보기",
+    "perWorker": "워커별",
+    "removed": "제거됨",
+    "daysWithData_one": "데이터 있는 날 {{count}}일",
+    "daysWithData_other": "데이터 있는 날 {{count}}일",
+    "noData": "데이터 없음",
+    "partial": "하루의 일부",
+    "noPrevious": "이전 7일에는 비교할 데이터가 없습니다",
+    "change": "이전 7일 대비 {{change}} ({{before}})",
+    "coverage": "데이터 있는 날: 최근 7일 중 {{last}}일, 이전 7일 중 {{previous}}일. 날짜는 UTC 기준입니다.",
+    "empty": "아직 기록이 없습니다. 이 서버가 기록 기능으로 처음 실행될 때부터 집계합니다.",
+    "legend": "옅은 막대는 하루의 일부입니다. 데이터가 없는 날에는 막대가 없습니다.",
+    "loadFailed": "기록을 불러오지 못했습니다.",
+    "notStored": "이 서버는 최근 한 시간보다 긴 기록을 보관하지 않습니다.",
+    "alt": "{{name}}, 하루에 막대 하나, {{total}}일 중 {{n}}일에 데이터 있음",
+    "altEmpty": "{{name}}, 이 기간에 데이터 없음",
+    "speedShort": "평균 속도"
   }
 }

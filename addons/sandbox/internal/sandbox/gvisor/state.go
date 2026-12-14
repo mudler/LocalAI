@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 
 	"github.com/mudler/LocalAI/pkg/addons/sdk/atomicfile"
@@ -27,6 +28,10 @@ type state struct {
 	// Epoch counts the resumes of the folder. A handle owns the folder only
 	// while its own epoch is the one in state.json.
 	Epoch int64 `json:"epoch"`
+	// Shared is the base below the delta folder, for a sandbox that shares its
+	// lower tree. nil is a sandbox with a copy of all its files. Base is the
+	// revision of base and delta together.
+	Shared *sharedbase.Base `json:"shared,omitempty"`
 }
 
 func (s state) save(dir string) error {

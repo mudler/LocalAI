@@ -72,8 +72,24 @@ func (r *fileRuntime) OpenOutput(_ context.Context, _ contract.Envelope, handle 
 
 type fileInstances struct{ rt *fileRuntime }
 
+func (i fileInstances) DeclaredTools(ctx context.Context, id string, gen uint64) ([]string, error) {
+	return exportTools{}.DeclaredTools(ctx, id, gen)
+}
+
 func (i fileInstances) Runtime(context.Context, string) (addonruntime.Instance, error) {
 	return addonruntime.Instance{Generation: 1, Incarnation: "current", Client: i.rt}, nil
+}
+
+// exportTools declares one read tool of the add-on that names no resource.
+type exportTools struct{}
+
+func (exportTools) DeclaredTools(context.Context, string, uint64) ([]string, error) {
+	return []string{"export"}, nil
+}
+
+func (exportTools) DeclaredCapabilities(context.Context, string, uint64) (contract.Capabilities, error) {
+	return contract.Capabilities{ToolDefinitions: []contract.ToolDefinition{{Name: "export", Kind: "read", Description: "x",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`)}}}, nil
 }
 
 // artifactStack is the owner stack with the private artifact store attached.
@@ -386,6 +402,31 @@ var _ = Describe("private artifact routes", Label("artifacts"), func() {
 		f2, _ := a.forwardingFrontends(bare)
 		Expect(send(f2, "GET", "/api/addons/artifacts/"+id+"/download", "", bearerOf(a.tokens["alice"])).code).To(Equal(403))
 		Expect(send(f2, "GET", "/api/addons/artifacts/"+id, "", bearerOf(a.tokens["alice"])).code).To(Equal(403))
+	})
+
+	It("gives the file of a read that names no resource to its requester only", func() {
+		a := newArtifactStack(auth.AddonModeNamedUser, true)
+		a.gateway.Tools = exportTools{}
+		e := a.frontend(a.gateway)
+		a.files.set(csv, "a,b\n1,2\n")
+		r := send(e, "POST", "/api/addons/dispatch",
+			`{"addonId":"sample","operationId":"export-1","generation":1,"action":"read","arguments":{"tool":"export"}}`, bearerOf(a.tokens["alice"]))
+		Expect(r.code).To(Equal(200))
+		raw, _ := json.Marshal(r.body)
+		var result contract.Result
+		Expect(json.Unmarshal(raw, &result)).To(Succeed())
+		Expect(result.Outputs).To(HaveLen(1))
+		id := result.Outputs[0].Handle
+		a.waitComplete(e, a.tokens["alice"], id)
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/addons/artifacts/"+id+"/download", nil)
+		bearerOf(a.tokens["alice"])(req)
+		e.ServeHTTP(w, req)
+		Expect(w.Code).To(Equal(200))
+		Expect(w.Body.String()).To(Equal("a,b\n1,2\n"))
+		for _, suffix := range []string{"", "/download"} {
+			Expect(send(e, "GET", "/api/addons/artifacts/"+id+suffix, "", bearerOf(a.tokens["bob"])).code).To(Equal(403))
+		}
 	})
 
 	It("keeps a file result of a read denied whole without an artifact store", func() {

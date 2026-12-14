@@ -74,6 +74,13 @@ func finishEmbeddingResult(res *proto.EmbeddingResult, modelConfig config.ModelC
 		embdNormalizeFromOptions(modelConfig.Options))
 }
 
+// finishEmbeddingResultWithUsage also returns the prompt tokens the backend
+// reported for the call. It is 0 when the backend does not report a count.
+func finishEmbeddingResultWithUsage(res *proto.EmbeddingResult, modelConfig config.ModelConfig) ([]float32, int, error) {
+	embeds, err := finishEmbeddingResult(res, modelConfig)
+	return embeds, int(res.GetPromptTokens()), err
+}
+
 // mapEmbeddingGRPCError turns a gRPC ResourceExhausted — the per-token
 // payload of a very long conversation exceeding the 50MB message cap —
 // into an actionable message; everything else passes through unchanged.
@@ -107,10 +114,13 @@ func (e *modelEmbedder) Embed(ctx context.Context, text string) ([]float32, erro
 	if err != nil {
 		return nil, err
 	}
-	return fn()
+	embeds, _, err := fn()
+	return embeds, err
 }
 
-func ModelEmbedding(ctx context.Context, s string, tokens []int, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (func() ([]float32, error), error) {
+// ModelEmbedding returns a function that computes the embedding and reports
+// the prompt tokens the backend evaluated. The count is 0 if it reports none.
+func ModelEmbedding(ctx context.Context, s string, tokens []int, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (func() ([]float32, int, error), error) {
 
 	// model.WithContext(ctx) overrides the app-context default set in
 	// ModelOptions so distributed routing decisions reach the request's
@@ -123,10 +133,10 @@ func ModelEmbedding(ctx context.Context, s string, tokens []int, loader *model.M
 		return nil, err
 	}
 
-	var fn func() ([]float32, error)
+	var fn func() ([]float32, int, error)
 	switch model := inferenceModel.(type) {
 	case grpc.Backend:
-		fn = func() ([]float32, error) {
+		fn = func() ([]float32, int, error) {
 			predictOptions := gRPCPredictOpts(modelConfig, loader.ModelPath)
 			withRequestPriority(ctx, predictOptions)
 			if len(tokens) > 0 {
@@ -139,34 +149,34 @@ func ModelEmbedding(ctx context.Context, s string, tokens []int, loader *model.M
 
 				res, err := model.Embeddings(appConfig.Context, predictOptions)
 				if err != nil {
-					return nil, mapEmbeddingGRPCError(err)
+					return nil, 0, mapEmbeddingGRPCError(err)
 				}
 
-				return finishEmbeddingResult(res, modelConfig)
+				return finishEmbeddingResultWithUsage(res, modelConfig)
 			}
 			predictOptions.Embeddings = s
 
 			res, err := model.Embeddings(appConfig.Context, predictOptions)
 			if err != nil {
-				return nil, mapEmbeddingGRPCError(err)
+				return nil, 0, mapEmbeddingGRPCError(err)
 			}
 
-			return finishEmbeddingResult(res, modelConfig)
+			return finishEmbeddingResultWithUsage(res, modelConfig)
 		}
 	default:
-		fn = func() ([]float32, error) {
-			return nil, fmt.Errorf("embeddings not supported by the backend")
+		fn = func() ([]float32, int, error) {
+			return nil, 0, fmt.Errorf("embeddings not supported by the backend")
 		}
 	}
 
-	wrappedFn := func() ([]float32, error) {
-		embeds, err := fn()
+	wrappedFn := func() ([]float32, int, error) {
+		embeds, promptTokens, err := fn()
 		if err != nil {
-			return embeds, err
+			return embeds, promptTokens, err
 		}
 		// Return embeddings as-is to preserve full dimensionality
 		// Trailing zeros may be valid values in some embedding models
-		return embeds, nil
+		return embeds, promptTokens, nil
 	}
 
 	if appConfig.EnableTracing {
@@ -187,11 +197,11 @@ func ModelEmbedding(ctx context.Context, s string, tokens []int, loader *model.M
 			summary = fmt.Sprintf("tokens[%d]", len(tokens))
 		}
 		originalFn := wrappedFn
-		wrappedFn = func() ([]float32, error) {
+		wrappedFn = func() ([]float32, int, error) {
 			startTime := time.Now()
 			traceID := trace.BeginBackendTraceFor(ctx, trace.BackendTrace{Timestamp: startTime, Type: trace.BackendTraceEmbedding, ModelName: modelConfig.Name, Backend: modelConfig.Backend, Summary: summary})
 			defer trace.CancelBackendTrace(traceID)
-			result, err := originalFn()
+			result, promptTokens, err := originalFn()
 			duration := time.Since(startTime)
 
 			traceData["embedding_dimensions"] = len(result)
@@ -213,14 +223,14 @@ func ModelEmbedding(ctx context.Context, s string, tokens []int, loader *model.M
 				Data:      traceData,
 			})
 
-			return result, err
+			return result, promptTokens, err
 		}
 	}
 	originalFn := wrappedFn
-	wrappedFn = func() ([]float32, error) {
+	wrappedFn = func() ([]float32, int, error) {
 		release, err := AcquireGlobalBackendSlot()
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		defer release()
 		return originalFn()

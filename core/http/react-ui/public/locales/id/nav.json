@@ -126,6 +126,8 @@
   "automatedRunning": "Obrolan otomatis yang berjalan: {{count}}",
   "inboxUnread_one": "Notifikasi, {{count}} belum dibaca",
   "inboxUnread_other": "Notifikasi, {{count}} belum dibaca",
+  "inboxWaiting_one": "{{count}} perubahan menunggu konfirmasi Anda",
+  "inboxWaiting_other": "{{count}} perubahan menunggu konfirmasi Anda",
   "inboxArrived": "Notifikasi baru: {{title}}",
   "inboxArrivedMany_one": "{{count}} notifikasi baru",
   "inboxArrivedMany_other": "{{count}} notifikasi baru",

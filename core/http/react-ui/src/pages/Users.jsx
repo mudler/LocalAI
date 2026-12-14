@@ -39,7 +39,6 @@ export default function Users() {
 
   return (
     <AdminPage
-      width="full"
       className="us-page"
       data-testid="users-page"
       title={t('users.title')}

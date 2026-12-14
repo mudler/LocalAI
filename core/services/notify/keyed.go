@@ -21,6 +21,16 @@ const (
 	// only read the list again, and the OnAdd hooks (browser push, Telegram)
 	// do not run. The end of the work is announced by a row of its own.
 	ModeSetQuiet
+	// ModeKeyed keeps one row for a key and edits it in place. A change of
+	// its kind or status brings it back as new.
+	ModeKeyed
+	// ModeKeyedRenew is ModeKeyed that always brings the row back as new.
+	ModeKeyedRenew
+	// ModeRemove removes the row of the key.
+	ModeRemove
+	// ModeKeyedEdit rewrites the row of the key in place and quietly. It never
+	// creates a row and never brings a deleted one back.
+	ModeKeyedEdit
 )
 
 // UpsertResult says what an Upsert did.
@@ -57,7 +67,34 @@ func (r UpsertResult) Announced() bool { return r == ResultCreated || r == Resul
 //   - otherwise (fewer ids, or other text): updated in place, quietly.
 //
 // ModeOnce: created when there is no row, else unchanged.
+//
+// ModeKeyed and ModeKeyedRenew: created when there is no row; revived when the
+// kind or the status differ, and always in ModeKeyedRenew; else updated in
+// place, or unchanged. ModeRemove: removed when there is a row. ModeKeyedEdit:
+// updated in place when there is a row with other text, else unchanged.
 func Decide(old *Notification, in Notification, mode UpsertMode) UpsertResult {
+	switch mode {
+	case ModeKeyed, ModeKeyedRenew:
+		switch {
+		case old == nil:
+			return ResultCreated
+		case mode == ModeKeyedRenew || old.Kind != in.Kind || old.Status != in.Status:
+			return ResultRevived
+		case sameText(*old, in):
+			return ResultUnchanged
+		}
+		return ResultUpdated
+	case ModeKeyedEdit:
+		if old == nil || sameText(*old, in) {
+			return ResultUnchanged
+		}
+		return ResultUpdated
+	case ModeRemove:
+		if old == nil {
+			return ResultUnchanged
+		}
+		return ResultRemoved
+	}
 	if mode == ModeOnce {
 		if old == nil {
 			return ResultCreated

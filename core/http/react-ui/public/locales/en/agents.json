@@ -212,7 +212,8 @@
       "Effective": "Effective view",
       "Uses": "What it can use",
       "Plugins": "Plugins",
-      "Ports": "Takes and gives"
+      "Ports": "Takes and gives",
+      "Runs": "Runs at once"
     },
     "grantsNoticeTitle": "Some messaging features will turn off.",
     "grantsNotice": "This agent had no permission list, so it kept these on its messaging connections: {{grants}}. They stop working until you tick them here.",
@@ -284,7 +285,8 @@
       "advanced": "Advanced",
       "connections": "Connections",
       "effective": "Effective view",
-      "automation": "In automations"
+      "automation": "In automations",
+      "runs": "Runs"
     },
     "lead": {
       "identity": "Who the agent is and how it behaves.",
@@ -293,13 +295,16 @@
       "advanced": "Extra servers and export.",
       "connections": "Which connections this agent may use.",
       "effective": "What this agent can do right now.",
-      "automation": "What the agent takes and gives when it is a step of an automation."
+      "automation": "What the agent takes and gives when it is a step of an automation.",
+      "runs": "How many runs of this agent may go at the same time."
     },
     "header": {
       "unnamed": "Unnamed agent",
       "modeEdit": "Edit agent",
       "modeCreate": "New agent",
-      "summary": "Summary of this agent"
+      "summary": "Summary of this agent",
+      "files": "Files",
+      "filesTitle": "Go to the files and folders of this agent"
     },
     "status": {
       "clean": "No unsaved changes",
@@ -440,7 +445,8 @@
         "resourcesNone": "{{name}} is on but cannot work now: no {{noun}} is ticked.",
         "account": "{{name}} uses {{names}}.",
         "resources": "{{name}} may use {{n}} {{plural}} and change {{w}}.",
-        "resourcesRead": "{{name}} may read {{n}} {{plural}} and change none."
+        "resourcesRead": "{{name}} may read {{n}} {{plural}} and change none.",
+        "resourcesAll": "{{name}} may use all {{plural}}."
       },
       "mcp": {
         "ignored": "{{name}} is in the agent's MCP servers, but nothing by that name is defined, so it is ignored. Remove it."
@@ -532,7 +538,8 @@
         "stale": "On, but the accounts saved for it are gone, so none of its tools are offered. Tick an account, above.",
         "resourcesNone": "On, but no {{noun}} is ticked, so it can use none. Tick one, above.",
         "resourcesRead": "On. Offered: {{tools}}, on {{n}} ticked {{plural}}, read only. Tools that change data cannot run.",
-        "resources": "On. Offered: {{tools}}, on {{n}} ticked {{plural}}; it may change {{w}}."
+        "resources": "On. Offered: {{tools}}, on {{n}} ticked {{plural}}; it may change {{w}}.",
+        "resourcesAll": "On. Offered: {{tools}}, on all {{plural}}. Tick some to limit it."
       },
       "res": {
         "heading": "Which <n>{{plural}}</n> it may use",
@@ -541,12 +548,14 @@
         "error": "The list could not be read.",
         "empty": "You have no <n>{{plural}}</n> to give yet.",
         "truncated": "The list is cut short.",
+        "full": "You can list at most {{max}} for one add-on. Untick one to add another.",
         "gone": "not available",
         "access": "Access to {{name}}",
         "read": "Read",
         "write": "Read and change",
         "none": "None ticked: it can use no <n>{{noun}}</n>.",
-        "some": "Only the ticked ones. You still need your own access to each."
+        "some": "Only the ticked ones. You still need your own access to each.",
+        "noneAll": "None ticked: it can use all <n>{{plural}}</n>. Tick some to limit it."
       },
       "skills": {
         "summaryOff_one": "{{count}} skill turns on with it",
@@ -585,7 +594,28 @@
     "pluginsNone": "No plugins are installed. Install one on the Plugins tab of the Add-ons page.",
     "pluginOffForYou": "{{plugin}}, off for you",
     "pluginGone": "This plugin is no longer installed.",
-    "pluginsLoadFailed": "Could not load the plugins."
+    "pluginsLoadFailed": "Could not load the plugins.",
+    "runs": {
+      "label": "Runs at once",
+      "none": "No extra limit",
+      "max": "At most",
+      "unit": "at the same time",
+      "fewer": "One fewer",
+      "more": "One more",
+      "help": "How many runs of this agent may go at the same time. It counts every run: chats, triggers and add-ons.",
+      "cap_one": "The server allows up to {{count}} agent run at once.",
+      "cap_other": "The server allows up to {{count}} agent runs at once.",
+      "noneHelp": "This agent runs as many at once as the server allows: up to {{count}}.",
+      "atMax": "{{count}} is the most the server allows.",
+      "over": "The server allows up to {{count}}. Choose {{count}} or fewer, or ask an administrator to raise the limit in Settings.",
+      "loweredTitle": "The server now allows {{count}}.",
+      "loweredBody": "This agent is set to {{saved}}, so it runs at most {{count}} at once until an administrator raises the server limit or you lower this.",
+      "setTo": "Set to {{count}}",
+      "waitHelp": "Extra runs wait their turn and start when one ends. Up to {{count}} can wait; after that a new run is refused.",
+      "summaryNone": "No extra limit",
+      "summarySet_one": "At most {{count}} at once",
+      "summarySet_other": "At most {{count}} at once"
+    }
   },
   "status": {
     "title": "Status",
@@ -886,6 +916,12 @@
         "on_change": "Only when the answer changes",
         "on_problem": "Only when a run fails"
       }
+    },
+    "wait": {
+      "agent": "Waiting: {{going}} of {{limit}} runs of this agent are active. Yours starts when one ends.",
+      "server": "Waiting: {{going}} of {{limit}} agent runs on this server are active. Yours starts when one ends.",
+      "next": "Next in line.",
+      "place": "Place {{place}} in line."
     }
   },
   "run": {
@@ -1258,7 +1294,8 @@
       "mcp": "MCP server",
       "builtin": "Built-in grant",
       "network": "Network",
-      "tool-group": "Tool group"
+      "tool-group": "Tool group",
+      "destinations": "Destinations"
     },
     "ownAccess": "They need access of their own",
     "refsApplied_one": "Also shared {{count}} thing it uses.",
@@ -1286,7 +1323,10 @@
     "noticeLink": "See what it needs",
     "asksTitle_one": "This agent asks for {{count}} thing your chat starts without:",
     "asksTitle_other": "This agent asks for {{count}} things your chat starts without:",
-    "asksHelp": "It runs as you. Turn them on in the chat only if you trust the agent and the person who shared it."
+    "asksHelp": "It runs as you. Turn them on in the chat only if you trust the agent and the person who shared it.",
+    "label": {
+      "destinations": "Only the owner's destinations: your chats with it send nothing"
+    }
   },
   "project": {
     "chip": "Project: {{name}}",
@@ -1955,7 +1995,8 @@
         "done": "Done",
         "failed": "Failed",
         "skipped": "Skipped",
-        "stopped": "Stopped"
+        "stopped": "Stopped",
+        "inline": "Waiting"
       }
     },
     "sender": {
@@ -2095,5 +2136,31 @@
     "deleteAsk_one": "This automation uses the agent. Its next run fails until you choose another agent in it:",
     "deleteAsk_other": "These {{count}} automations use the agent. Their next runs fail until you choose another agent in them:",
     "deleteAnyway": "Delete anyway"
+  },
+  "sendTo": {
+    "title": "Can send to",
+    "empty": "No list: the agent follows the usual permissions of your connections.",
+    "listed": "The agent sends only to these, in its chats and automations. A bot of a messaging app keeps its own settings.",
+    "add": "Add a destination",
+    "noChoices": "No approved channel is left to add. Approve channels on the page of a messaging connection.",
+    "destination": "{{connection}}: {{channel}}",
+    "unknown": "Channel {{channel}} of a connection that is gone",
+    "unchosen": "Destination not chosen yet",
+    "remove": "Remove",
+    "removeFor": "Remove {{name}}",
+    "state": {
+      "unchosen": "The agent sends nowhere until you choose one.",
+      "gone": "The connection is gone.",
+      "no_channel": "The channel was removed or is not approved.",
+      "off": "The connection is off.",
+      "unavailable": "This connection cannot receive messages now."
+    },
+    "may": "May send during automations",
+    "mayHelp": "A run that reads mail or web pages could be tricked into sending your data.",
+    "blockedTitle": "{{agent}} does not allow this.",
+    "blocked": "The automation cannot send until its agent may.",
+    "blockedShared": "Its owner has not allowed it, so the automation cannot send.",
+    "allowAgent": "Allow for this agent",
+    "allowFailed": "The agent was not changed: {{message}}"
   }
 }

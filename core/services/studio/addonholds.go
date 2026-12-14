@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -109,7 +110,11 @@ func (s *Service) addonHolds() AddonHolds {
 // holdRecords lists the records of held writes of the binding, newest first,
 // in every state.
 func (c *Connectors) holdRecords(ctx context.Context, owner, binding string) []contract.ChangeProposal {
-	ch := c.svc.changes
+	return c.svc.holdRecords(ctx, owner, binding)
+}
+
+func (s *Service) holdRecords(ctx context.Context, owner, binding string) []contract.ChangeProposal {
+	ch := s.changes
 	if ch == nil {
 		return nil
 	}
@@ -171,28 +176,40 @@ func holdSummary(h addontools.HeldProposal) string {
 	return cleanSummary(s)
 }
 
-// freshHoldID returns the ID of a new record whose code no waiting thing of
-// the binding has: another hold, a change proposal or a trigger.
-func (c *Connectors) freshHoldID(ctx context.Context, b connectors.Binding) string {
+// takenCodes are the codes that a waiting thing of the binding answers to in
+// its chats: a held write, a change proposal or a trigger. A chat worker has
+// no trigger host, so it does not see the codes of the triggers.
+func (s *Service) takenCodes(ctx context.Context, owner, binding string) map[string]bool {
 	used := map[string]bool{}
-	for _, p := range c.holdRecords(ctx, b.Owner, b.ID) {
+	for _, p := range s.holdRecords(ctx, owner, binding) {
 		used[ChangeCode(p.ID)] = true
 	}
-	if ch := c.svc.changes; ch != nil {
-		if all, err := ch.store.List(ctx, principal(b.Owner), contract.ProposalPending); err == nil {
+	if ch := s.changes; ch != nil {
+		if all, err := ch.store.List(ctx, principal(owner), contract.ProposalPending); err == nil {
 			for _, p := range all {
 				used[ChangeCode(p.ID)] = true
 			}
 		}
 	}
-	if t := c.svc.triggers; t != nil {
-		if all, err := t.o.Store.ListTriggers(ctx, principal(b.Owner)); err == nil {
+	if t := s.triggers; t != nil {
+		if all, err := t.o.Store.ListTriggers(ctx, principal(owner)); err == nil {
 			for _, tr := range all {
-				if tr.Route.Binding == b.ID {
+				if tr.Route.Binding == binding {
 					used[tr.Route.Code] = true
 				}
 			}
 		}
+	}
+	return used
+}
+
+// freshHoldID returns the ID of a new record whose code no waiting thing of
+// the binding has: another hold, a change proposal, a trigger or a handover
+// job.
+func (c *Connectors) freshHoldID(ctx context.Context, b connectors.Binding) string {
+	used := c.svc.takenCodes(ctx, b.Owner, b.ID)
+	if h := c.svc.handovers; h != nil {
+		maps.Copy(used, h.codes(ctx, principal(b.Owner), b.ID))
 	}
 	for {
 		id := uuid.NewString()
@@ -271,6 +288,7 @@ func (c *Connectors) holdInChat(ctx context.Context, rec session.ChatRecord, cha
 		_, _ = c.svc.changes.store.Settle(ctx, p.Owner, p.ID, contract.ProposalPending, contract.ProposalDismissed, now, 0)
 		return "", false
 	}
+	c.rememberPrompt(ctx, b.ID, p.ID, chat, thread)
 	c.holdAudit(ctx, proposals.ActionPropose, p, "asked in the chat; "+byAsker(asker))
 	c.noteHold(ctx, p, session.HostNoteHoldWaiting, v.T("hold.note_waiting", "title", holdTitle(h), "code", code))
 	return "Proposal " + h.ID + " stored: " + holdSummary(h) + ". Nothing has been changed. The host wrote the proposal in this chat, with what it will do, " +
@@ -317,10 +335,9 @@ func (c *Connectors) recordHoldEvent(p contract.ChangeProposal, outcome, reason 
 }
 
 // holdPlaceMatches says whether the record was asked in the place where m is
-// written now.
+// written.
 func (c *Connectors) holdPlaceMatches(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, p contract.ChangeProposal) bool {
-	chat, thread, ok := c.PlaceOf(ctx, b.ID, p.Source.Chat)
-	return ok && chat == m.Chat && thread == m.Thread
+	return c.askedAt(ctx, b.ID, m, p)
 }
 
 // mayAnswerHold says whether the sender may confirm or drop a held write: the

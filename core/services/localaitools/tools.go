@@ -30,6 +30,7 @@ const (
 	ToolPreviewEngineCommand      = "preview_engine_command"
 	ToolGetBranding               = "get_branding"
 	ToolGetUsageStats             = "get_usage_stats"
+	ToolGetWorkerHistory          = "get_worker_history"
 	ToolGetPIIEvents              = "get_pii_events"
 	ToolGetMiddlewareStatus       = "get_middleware_status"
 	ToolGetRouterDecisions        = "get_router_decisions"
@@ -42,10 +43,15 @@ const (
 	ToolGetChatEgress             = "get_chat_egress"
 	ToolListEgressEvents          = "list_egress_events"
 	ToolGetPromptCache            = "get_prompt_cache"
+	ToolStorageStatus             = "storage_status"
 
 	// Mutating tools — guarded by Options.DisableMutating and the
 	// LLM-side safety prompt (see prompts/10_safety.md).
 	ToolInstallModel             = "install_model"
+	ToolReclaimStorage           = "reclaim_storage"
+	ToolNodeStorageStatus        = "node_storage_status"
+	ToolSetNodeStorageLimits     = "set_node_storage_limits"
+	ToolReclaimNodeStorage       = "reclaim_node_storage"
 	ToolImportModelURI           = "import_model_uri"
 	ToolDeleteModel              = "delete_model"
 	ToolEditModelConfig          = "edit_model_config"
@@ -170,6 +176,9 @@ var mutatingToolNames = []string{
 	ToolSeedRouterCorpus,
 	ToolClearRouterCorpus,
 	ToolClearPromptCache,
+	ToolReclaimStorage,
+	ToolSetNodeStorageLimits,
+	ToolReclaimNodeStorage,
 	ToolCreateSharedFolder,
 	ToolRenameSharedFolder,
 	ToolDeleteSharedFolder,

@@ -75,9 +75,9 @@ func (s *Service) Prompts(ctx context.Context, user, id string) ([]Prompt, error
 	}
 	out := make([]Prompt, 0, len(res.Prompts))
 	for _, p := range res.Prompts {
-		pr := Prompt{Name: p.Name, Title: p.Title, Description: p.Description}
+		pr := Prompt{Name: p.Name, Title: scrub(p.Title, se.hidden), Description: scrub(p.Description, se.hidden)}
 		for _, a := range p.Arguments {
-			pr.Arguments = append(pr.Arguments, PromptArg{Name: a.Name, Description: a.Description, Required: a.Required})
+			pr.Arguments = append(pr.Arguments, PromptArg{Name: a.Name, Description: scrub(a.Description, se.hidden), Required: a.Required})
 		}
 		out = append(out, pr)
 	}
@@ -106,7 +106,8 @@ func (s *Service) GetPrompt(ctx context.Context, user, id, name string, args map
 			b.WriteString(tc.Text)
 		}
 	}
-	return capText(b.String()), nil
+	// Scrubbed before the cut, which could leave the start of a value.
+	return capText(scrub(b.String(), se.hidden)), nil
 }
 
 // Resources lists the resources of the user's connector.
@@ -123,7 +124,7 @@ func (s *Service) Resources(ctx context.Context, user, id string) ([]Resource, e
 	}
 	out := make([]Resource, 0, len(res.Resources))
 	for _, r := range res.Resources {
-		out = append(out, Resource{URI: r.URI, Name: r.Name, Description: r.Description, MIMEType: r.MIMEType})
+		out = append(out, Resource{URI: r.URI, Name: scrub(r.Name, se.hidden), Description: scrub(r.Description, se.hidden), MIMEType: r.MIMEType})
 	}
 	return out, nil
 }
@@ -147,7 +148,7 @@ func (s *Service) ReadText(ctx context.Context, user, id, uri string) (string, e
 			parts = append(parts, ct.Text)
 		}
 	}
-	return capText(strings.Join(parts, "\n")), nil
+	return capText(scrub(strings.Join(parts, "\n"), se.hidden)), nil
 }
 
 func capText(s string) string {

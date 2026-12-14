@@ -103,7 +103,7 @@ test('origin chats: an add-on run names its add-on and links to its details, not
   const o = resolveOrigin(chat('a', 'addon', 'dlg_1', 1, { originAddon: 'notes' }), withAddons)
   assert.equal(o.kind, 'addon')
   assert.equal(o.title, 'Team notes')
-  assert.equal(o.href, '/app/addons?detail=notes')
+  assert.equal(o.href, '/app/addons/notes')
   // The raw chat of the server carries origin_addon.
   assert.equal(resolveOrigin({ origin: 'addon', originId: 'dlg_1', origin_addon: 'notes' }, withAddons).title, 'Team notes')
   // An add-on that is not in the list is named by its id.

@@ -131,6 +131,35 @@ export function mintedToken(body = {}, index = 1) {
   }
 }
 
+// GET /api/nodes/history from the per-node answers of a spec: the points as
+// they are, the latest value of each reading (for the rate, the latest above
+// zero) and the sum of the rates by time.
+export function batchAnswer(history = {}) {
+  const lastOf = points => {
+    const last = {}
+    for (const point of points) {
+      for (const key of ['tokens_per_second', 'power_watts', 'gpu_utilization_percent', 'vram_used_percent', 'ram_used_percent']) {
+        const value = point[key]
+        if (value === null || value === undefined || (key === 'tokens_per_second' && value <= 0)) continue
+        last[key] = { ts: point.ts, value }
+      }
+    }
+    return last
+  }
+  const sums = new Map()
+  const nodes = {}
+  for (const [id, answer] of Object.entries(history)) {
+    nodes[id] = { points: answer.points, last: lastOf(answer.points) }
+    for (const point of answer.points) {
+      if (point.tokens_per_second === null || point.tokens_per_second === undefined) continue
+      const slot = Math.round(Date.parse(point.ts) / 30_000) * 30_000
+      sums.set(slot, (sums.get(slot) || 0) + point.tokens_per_second)
+    }
+  }
+  const total = [...sums].sort((a, b) => a[0] - b[0]).map(([ts, value]) => ({ ts: new Date(ts).toISOString(), tokens_per_second: value }))
+  return { interval_seconds: 90, nodes, total: { points: total, last: lastOf(total) } }
+}
+
 const json = body => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
 // Routes every call the Swarm pages make. Anything it does not know goes on to
@@ -143,12 +172,16 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
 //   features   the /api/features answer
 //   nodeModels / nodeBackends   per node id
 //   chains     failover chains
+//   summary    GET /api/nodes/summary (admin), or null for a server without it (404)
+//   history    last-hour answers by node id (GET /api/nodes/{id}/history); a node without one answers 404
+//   onHistory  called with the node id on every history read, to count the polls;
+//              the batch read of the list calls it with '*'
 //   log        an array that receives { method, path, body } for every write
 export async function mockSwarm(page, {
   nodes = clusterNodes(), replicas = clusterReplicas(), rules = clusterRules(), features = { distributed: true },
   nodeModels = {}, nodeBackends = {}, chains = CHAINS, aliases = [], log = [], onNodes,
   cluster = clusterSettingsFixture(), clusterStatus = 200, onMint,
-  role = 'admin', evictionCluster = null,
+  role = 'admin', evictionCluster = null, history = {}, onHistory, summary = null,
 } = {}) {
   let settings = { ...cluster }
   let minted = 0
@@ -237,12 +270,25 @@ export async function mockSwarm(page, {
       return route.fulfill(json({ message: 'removed' }))
     }
 
+    if (path === '/api/nodes/summary' && method === 'GET') {
+      return summary ? route.fulfill(json(summary)) : route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not found"}' })
+    }
+
+    if (path === '/api/nodes/history' && method === 'GET') {
+      onHistory?.('*')
+      return route.fulfill(json(batchAnswer(history)))
+    }
+
     const node = path.match(/^\/api\/nodes\/([^/]+)(?:\/(.+))?$/)
     if (node && nodes) {
       const [, id, rest] = node
       const found = nodes.find(n => n.id === id)
       if (!rest && method === 'GET') return found ? route.fulfill(json(found)) : route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"node not found"}' })
       if (!rest && method === 'DELETE') { record(); return route.fulfill(json({ message: 'removed' })) }
+      if (rest === 'history' && method === 'GET') {
+        onHistory?.(id)
+        return history[id] ? route.fulfill(json(history[id])) : route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no history"}' })
+      }
       if (rest === 'models' && method === 'GET') {
         const rows = nodeModels[id] ?? (replicas || []).filter(r => r.node_id === id)
         return route.fulfill(json(rows))

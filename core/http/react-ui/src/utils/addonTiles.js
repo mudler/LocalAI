@@ -7,7 +7,7 @@ import { localizedText } from '../components/addons/addonState.js'
 export const PIN_CAP = 8
 
 function detailPathFor(id) {
-  return `/app/addons?detail=${encodeURIComponent(id)}`
+  return `/app/addons/${encodeURIComponent(id)}`
 }
 
 // A tile for an installed add-on. A tile never opens the main page of an
@@ -106,7 +106,7 @@ export function movePin(ids, id, delta) {
 
 // The links shown under the Apps entry of the sidebar: the pinned tiles in pin
 // order, each with the page it opens. A pin without a tile (not installed, hidden)
-// is left out. A stopped add-on has no live main page, so it opens its detail view.
+// is left out. A stopped add-on has no live main page, so it opens its page in Add-ons.
 export function sidebarPinLinks(ids, tiles) {
   return resolvePins(ids, tiles).map(tile => ({
     id: tile.id,

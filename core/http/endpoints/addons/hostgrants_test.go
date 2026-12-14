@@ -39,6 +39,12 @@ func (m *hgManager) SubmitWithApproval(_ context.Context, _ contract.Actor, cmd 
 	return managerpkg.OperationStatus{OperationID: cmd.OperationID, AddonID: cmd.AddonID, Phase: "completed"}, nil
 }
 
+func (m *hgManager) PreviewMove(ctx context.Context, sourceID, addonID, version string) (gateway.ReleaseAccess, error) {
+	r, err := m.PreviewHostAccess(ctx, sourceID, addonID, version)
+	r.Move = &managerpkg.MovePreview{PreviousReceipt: "previous-1"}
+	return r, err
+}
+
 // registerHostGrants registers the routes as routes/addons.go does, over a
 // local owner (no accounts, so the synthetic local owner is the caller).
 func registerHostGrants(e *echo.Echo, gw *gateway.Gateway) {
@@ -238,6 +244,28 @@ var _ = Describe("host access routes", func() {
 		code, out = asHuman(req{"POST", "/api/addons/host-grants/install", strings.Replace(body, `"i1"`, `"i2"`, 1), "newone@sha256:aa"})
 		Expect(code).To(Equal(409), "the nonce is used up")
 		Expect(errType(out)).To(Equal("approval_stale"))
+	})
+
+	It("takes a move only from the person's tab, confirmed for both packages", func() {
+		code, prev := asHuman(req{"POST", "/api/addons/host-grants/preview", `{"sourceId":"team","addonId":"newone","version":"1.0.0","move":true}`, ""})
+		Expect(code).To(Equal(200))
+		Expect(prev["move"]).To(HaveKeyWithValue("previousReceipt", "previous-1"))
+		body := `{"operationId":"m1","action":"upgrade","sourceId":"team","addonId":"newone","version":"1.0.0","approve":{"digest":"sha256:aa","ops":["workspace.materialize"],"revision":0,"nonce":"` + prev["nonce"].(string) + `"},"move":{"previousReceipt":"previous-1","confirm":true}}`
+		q := req{"POST", "/api/addons/host-grants/install", body, "newone@sha256:aa@previous-1"}
+		// A key, a bearer token and a tool call name no browser tab.
+		code, out := do(q, func(r *http.Request) { browser(r, q.op); r.Header.Set("Authorization", "Bearer k") })
+		Expect(code).To(Equal(403))
+		Expect(errType(out)).To(Equal("not_human_surface"))
+		code, _ = do(q, func(r *http.Request) { r.Header.Set(ConfirmHeader, q.op) })
+		Expect(code).To(Equal(403))
+		// The confirmation of a plain install does not cover a move.
+		code, out = asHuman(req{q.method, q.path, q.body, "newone@sha256:aa"})
+		Expect(code).To(Equal(403))
+		Expect(errType(out)).To(Equal("not_human_surface"))
+		Expect(mgr.submitted).To(BeEmpty())
+		code, _ = asHuman(q)
+		Expect(code).To(Equal(200))
+		Expect(mgr.submitted).To(HaveLen(1))
 	})
 
 	It("needs the typed text for the blanket, and a human surface for a deny, but not for its dry run", func() {

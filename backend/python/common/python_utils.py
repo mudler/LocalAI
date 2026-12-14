@@ -114,3 +114,16 @@ def messages_to_dicts(proto_messages):
                 pass
         result.append(d)
     return result
+
+
+def wants_json_object(request):
+    """True when the request asked for response_format {"type": "json_object"}.
+
+    LocalAI also puts a generic GBNF JSON grammar in request.Grammar for that
+    case. Engines with their own JSON constraint should use it instead.
+    """
+    try:
+        rf = json.loads(request.Metadata.get("response_format", ""))
+        return rf.get("type") == "json_object"
+    except (ValueError, AttributeError):
+        return False

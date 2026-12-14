@@ -39,8 +39,10 @@ const maxAnswerBytes = 256 << 20
 
 // ModelChooser names the model a client tool uses when the caller names none.
 type ModelChooser interface {
-	// FirstModel returns the first installed model, by name, that has the use
-	// case, or "" when there is none.
+	// FirstModel returns the first installed model that has the use case, or ""
+	// when there is none. A model that is loaded comes before one that is not,
+	// since it answers at once (see FirstPreferLoaded); within a group the
+	// order is by name.
 	FirstModel(ctx context.Context, use config.ModelConfigUsecase) (string, error)
 }
 
@@ -1226,6 +1228,7 @@ func (i *Inference) ListModels(ctx context.Context, req ListModelsRequest) (*Mod
 			ID           string   `json:"id"`
 			Capabilities []string `json:"capabilities"`
 			Description  string   `json:"description"`
+			Loaded       bool     `json:"loaded"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(data, &in); err != nil {
@@ -1255,11 +1258,16 @@ func (i *Inference) ListModels(ctx context.Context, req ListModelsRequest) (*Mod
 		if len(desc) > maxModelDescription {
 			desc = strings.ToValidUTF8(desc[:maxModelDescription], "") + "..."
 		}
-		matched = append(matched, ModelInfo{Name: m.ID, Capabilities: m.Capabilities, Description: desc})
+		matched = append(matched, ModelInfo{Name: m.ID, Capabilities: m.Capabilities, Description: desc, Loaded: m.Loaded})
 	}
-	// Case-insensitive, so "Qwen-Image" and "qwen-image" sit together; the
-	// exact name breaks ties and keeps the order the same on every call.
+	// Loaded models come first: they answer at once, and the others may take
+	// minutes to start. Within a group the order is case-insensitive, so
+	// "Qwen-Image" and "qwen-image" sit together; the exact name breaks ties
+	// and keeps the order the same on every call.
 	sort.SliceStable(matched, func(a, b int) bool {
+		if matched[a].Loaded != matched[b].Loaded {
+			return matched[a].Loaded
+		}
 		la, lb := strings.ToLower(matched[a].Name), strings.ToLower(matched[b].Name)
 		if la != lb {
 			return la < lb

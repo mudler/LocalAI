@@ -216,5 +216,8 @@
     "clear": "Temizle",
     "removeNamed": "{{name}} öğesini kaldır",
     "notInstalled": "Yüklü değil"
+  },
+  "galleryWarnings": {
+    "unreadable": "Okunamadı: {{source}}"
   }
 }

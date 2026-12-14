@@ -1,6 +1,8 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NO_CHANGE_SET, groupAddonChanges, outputDownloadPath, toolRefusal } from '../../utils/addonChange'
+import { opensAsPage } from '../../addons/artifactViewerModel'
+import { SettledChangesContext } from './settledChangesContext'
 import { apiUrl } from '../../utils/basePath'
 import { addonsApi } from '../../utils/addonsClient'
 import { runUndo, undoMessageKey } from '../../utils/addonUndo'
@@ -10,6 +12,7 @@ import { newOperationId } from '../catalog/catalogState'
 import { useAddonGlyph, useAddonTitle } from '../../addons/useAddonRegistry'
 import { RegistryContext } from '../../addons/registryContext'
 import { usable } from '../../addons/registryState'
+import { announceProposalWaiting } from '../../utils/waitingChanges'
 // eslint-disable-next-line no-unused-vars -- used as JSX below
 import { AddonGlyph } from '../addons/AddonBits'
 // eslint-disable-next-line no-unused-vars -- used as JSX below
@@ -31,7 +34,8 @@ import './changeCard.css'
 export function AddonChanges({ items, durations = [], chatId }) {
   const { t } = useTranslation('chats')
   const tools = (items || []).map((item, idx) => ({ item, idx })).filter(({ item }) => item.role === 'tool')
-  const groups = groupAddonChanges(tools.map(({ item, idx }) => ({ text: item.text, duration: durations[idx] ?? null })))
+  const settled = useContext(SettledChangesContext)
+  const groups = groupAddonChanges(tools.map(({ item, idx }) => ({ text: item.text, duration: durations[idx] ?? null })), settled)
   const refused = tools.filter(({ item }) => toolRefusal(item.text))
   return (
     <>
@@ -88,7 +92,7 @@ function ChangeCard({ group, chatId }) {
   const single = group.undoable === 1 ? group.calls.find(c => c.change.undoable) : null
   // The same for one change that waits: its Review button stays in the header.
   const waiting = group.waiting === 1 ? group.calls.find(c => c.change.kind === 'proposed' && c.change.proposalId) : null
-  const truncated = group.calls.some(c => c.files.some(f => f.previewTruncated))
+  const truncated = group.calls.some(c => c.files.some(f => f.previewTruncated && !isPage(f)))
   return (
     <section className="cx-ccard" data-testid="addon-change-card" data-addon={group.addonId} data-open={open || undefined}>
       <div className="cx-ccard__head">
@@ -165,15 +169,22 @@ function Call({ call, chatId, withUndo, withReview }) {
   )
 }
 
+// A saved page opens with network access, so one is never offered for
+// download. The rule is the file viewer's.
+const isPage = (file) => opensAsPage(file.name, file.mediaType)
+
 // A file the call left in the chat. With the start of its text, the chip opens
 // it under the row (as text, never as markup) with a Download button; without
-// it, the chip downloads the file.
+// it, the chip downloads the file. A page has neither download, and says so;
+// without the start of its text there is nothing of it to see here either.
 // eslint-disable-next-line no-unused-vars -- used as JSX above
 function OutputFile({ file, chatId }) {
   const { t } = useTranslation('chats')
   const [open, setOpen] = useState(false)
   const previewId = useId()
-  const href = chatId ? apiUrl(outputDownloadPath(chatId, file)) : ''
+  const page = isPage(file)
+  const href = chatId && !page ? apiUrl(outputDownloadPath(chatId, file)) : ''
+  const note = page && <span className="cx-ccard__meta" data-testid="addon-change-nodownload">{t(file.preview ? 'tool.card.pageNoDownload' : 'tool.card.pageSealed')}</span>
   const size = file.size >= 0 ? fileSize(file.size) : ''
   const face = (
     <>
@@ -183,7 +194,7 @@ function OutputFile({ file, chatId }) {
     </>
   )
   if (!file.preview) {
-    if (!href) return <span className="cx-ccard__file" data-testid="addon-change-file">{face}</span>
+    if (!href) return <><span className="cx-ccard__file" data-testid="addon-change-file">{face}</span>{note}</>
     return (
       <a className="cx-ccard__file" data-testid="addon-change-file" href={href} download={file.name} aria-label={t('tool.card.downloadFile', { name: file.name })}>
         {face}<Icon name="download" className="cx-ccard__file-icon" />
@@ -203,6 +214,7 @@ function OutputFile({ file, chatId }) {
           <pre className="cx-ccard__preview-text">{file.preview}</pre>
           <div className="cx-ccard__preview-foot">
             {file.previewTruncated && <span className="cx-ccard__meta">{t('tool.card.previewStart')}</span>}
+            {note}
             {href && <Button size="sm" variant="ghost" icon="download" href={href} download={file.name} data-testid="addon-change-download">{t('tool.card.downloadButton')}</Button>}
           </div>
         </div>
@@ -258,7 +270,7 @@ function UndoChange({ change, t }) {
 // button is off and says why. The frame says the outcome; the card keeps its
 // row until the confirmed result is stored in the chat.
 // eslint-disable-next-line no-unused-vars -- used as JSX above
-function ReviewChange({ change, t }) {
+export function ReviewChange({ change, t }) {
   const registry = useContext(RegistryContext)
   const [state, setState] = useState('idle')
   const held = useRef(null)
@@ -268,6 +280,9 @@ function ReviewChange({ change, t }) {
   // knows whether the add-on can show its approval.
   useEffect(() => (acquire && allowed ? acquire() : undefined), [acquire, allowed])
   useEffect(() => () => { held.current?.release(); held.current = null }, [])
+  // A held change on screen: the inbox and the Add-ons page read their lists
+  // again at once when they do not know it yet, instead of on their next minute.
+  useEffect(() => { announceProposalWaiting(change.proposalId) }, [change.proposalId])
   const app = registry ? registry.apps.find(a => a.id === change.addonId) : null
   const instance = registry ? registry.instances.find(i => i.id === change.addonId) : null
   const ready = Boolean(app && instance && instance.status === 'ready' && instance.generation === app.generation)

@@ -125,7 +125,7 @@ var _ = Describe("The digest an install records", func() {
 		Expect(sc.Managed).To(ContainElement(HaveField("Path", "tiny-chat.tmpl")))
 
 		current := func() string {
-			models, err := gallery.AvailableGalleryModels(galleries, systemState)
+			models, _, err := gallery.AvailableGalleryModels(galleries, systemState)
 			Expect(err).ToNot(HaveOccurred())
 			parent, resolved, _ := gallery.InstalledEntry(models, sc.Origin.Gallery, sc.Origin.EntryName, sc.ResolvedVariant)
 			Expect(parent).ToNot(BeNil())
@@ -142,7 +142,7 @@ var _ = Describe("The digest an install records", func() {
 
 	It("reports an entry the gallery no longer lists", func() {
 		writeGallery(gallery.GalleryModel{Metadata: gallery.Metadata{Name: "other"}, Overrides: map[string]any{"backend": "x"}})
-		models, err := gallery.AvailableGalleryModels(galleries, systemState)
+		models, _, err := gallery.AvailableGalleryModels(galleries, systemState)
 		Expect(err).ToNot(HaveOccurred())
 		parent, _, _ := gallery.InstalledEntry(models, galleries[0].Name, "gone", "")
 		Expect(parent).To(BeNil())

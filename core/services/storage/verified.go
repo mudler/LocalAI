@@ -151,3 +151,12 @@ func (fm *FileManager) evictVerified(key, localPath string) {
 		_ = os.Remove(rec)
 	}
 }
+
+// ForgetCacheSHA256 drops the record of the sha256 of a cached file, for a
+// caller that removed the file.
+func ForgetCacheSHA256(cacheDir, key string) {
+	fm := &FileManager{cacheDir: cacheDir}
+	if rec, err := fm.recordPath(key); err == nil {
+		_ = os.Remove(rec)
+	}
+}

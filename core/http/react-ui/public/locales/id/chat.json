@@ -99,7 +99,7 @@
     "regenerate": "Hasilkan ulang",
     "jumpToLatest": "Lompat ke terbaru",
     "reuse": "Ubah dan kirim lagi",
-    "editMessage": "Edit pesan",
+    "editMessage": "Edit pesan",    "editResend": "Kirim ulang",
     "branch": "Cabangkan dari sini"
   },
   "streaming": {
@@ -466,6 +466,7 @@
       "write": "Menyimpan",
       "create": "Membuat",
       "change": "Mengubah",
+      "proposed": "Diusulkan",
       "move": "Memindahkan",
       "delete": "Menghapus",
       "search": "Mencari",
@@ -954,6 +955,7 @@
       "hold_cancelled": "Dibatalkan di obrolan",
       "hold_expired": "Tidak dikonfirmasi tepat waktu",
       "hold_failed": "Tidak dapat dilakukan",
+      "handover": "Pekerjaan yang diserahkan selesai",
       "other": "Catatan",
       "why": "Mengapa"
     }
@@ -976,16 +978,10 @@
     "noneOff": "Alat bawaan",
     "toolsOff_one": "{{count}} dimatikan",
     "toolsOff_other": "{{count}} dimatikan",
-    "effort": "Upaya {{level}}",
     "saveAs": "Simpan preset saat ini sebagai…",
     "manage": "Kelola preset",
     "agentReason": "Agen tersimpan menentukan model dan alat obrolan ini.",
     "modelMissing": "Model “{{model}}” milik preset ini belum terpasang. Model saat ini tetap dipakai.",
-    "line": {
-      "noTools": "Tanpa alat",
-      "toolCount_one": "{{count}} alat",
-      "toolCount_other": "{{count}} alat"
-    },
     "update": "Perbarui “{{name}}”",
     "saveNew": "Simpan sebagai baru…",
     "reset": "Reset",
@@ -1200,5 +1196,12 @@
       "noToolsDetail": "Pencarian web, add-on, dan server MCP mati.",
       "other": "Alasan lain"
     }
+  },
+  "addonMessage": {
+    "from": "Dari add-on {{name}}",
+    "answered": "Pilihan Anda: {{label}}",
+    "closed": "Tindakan ini sudah berakhir.",
+    "gone": "Tindakan ini tidak tersedia lagi.",
+    "failed": "Pilihan tidak dapat disimpan."
   }
 }

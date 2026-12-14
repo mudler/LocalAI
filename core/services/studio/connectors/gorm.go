@@ -93,6 +93,8 @@ type senderRow struct {
 	Chat     string `gorm:"size:128"`
 	ChatName string `gorm:"size:255"`
 	Reason   string `gorm:"size:32"`
+	// DirectChat is the chat of the last one-to-one message (see Sender).
+	DirectChat string `gorm:"size:128"`
 }
 
 func (senderRow) TableName() string { return "studio_connector_senders" }
@@ -263,8 +265,12 @@ func (s *gormStore) SetOffset(ctx context.Context, id string, offset int64) erro
 // NoteSender keeps the chat of the last message of a sender and the reason it
 // was ignored, on the row that RecordSender made.
 func (s *gormStore) NoteSender(ctx context.Context, binding, senderID string, n SenderNote) error {
+	upd := map[string]any{"chat": n.Chat, "chat_name": n.ChatName, "reason": n.Reason}
+	if n.Direct && n.Chat != "" {
+		upd["direct_chat"] = n.Chat
+	}
 	return s.db.WithContext(ctx).Model(&senderRow{}).Where("binding = ? AND id = ?", binding, senderID).
-		Updates(map[string]any{"chat": n.Chat, "chat_name": n.ChatName, "reason": n.Reason}).Error
+		Updates(upd).Error
 }
 
 func (s *gormStore) RecordSender(ctx context.Context, binding, senderID, name string, allowed bool, at time.Time) error {
@@ -306,7 +312,7 @@ func (s *gormStore) Senders(ctx context.Context, binding string, limit int) ([]S
 	out := make([]Sender, len(rows))
 	for i, r := range rows {
 		out[i] = Sender{Binding: r.Binding, ID: r.ID, Name: r.Name, Count: r.Count, First: r.First.UTC(), Last: r.Last.UTC(), Allowed: r.Allowed,
-			Chat: r.Chat, ChatName: r.ChatName, Reason: r.Reason}
+			Chat: r.Chat, ChatName: r.ChatName, Reason: r.Reason, DirectChat: r.DirectChat}
 	}
 	return out, nil
 }

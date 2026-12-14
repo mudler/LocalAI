@@ -94,6 +94,12 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	registerRemoteRoutes(router, app.Remotes, adminMiddleware)
 	registerFederationRoutes(router, app.Federation, adminMiddleware)
 
+	// Storage reclaim: what is on disk per category, and a plan or a run of the
+	// reclaim. Administrators only. The enforcer exists whatever the gallery
+	// setting is, so the routes stay outside the gallery block.
+	router.GET("/api/storage", localai.StorageStatusEndpoint(app.Reclaimer()), adminMiddleware)
+	router.POST("/api/storage/reclaim", localai.StorageReclaimEndpoint(app.Reclaimer()), adminMiddleware)
+
 	// LocalAI API endpoints
 	if !appConfig.DisableGalleryEndpoint {
 		// The old server-rendered import and edit pages are gone. Both URLs

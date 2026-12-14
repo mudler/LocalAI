@@ -2,9 +2,9 @@
 import { addonPageAddress } from '../addons/addresses.js'
 
 // The page where a kind is managed: the page its add-on declares, else the
-// add-on's entry in the gallery.
+// add-on's page.
 export function kindPageHref(k) {
-  return k.page ? addonPageAddress({ addon: k.addon, page: k.page }) : `/app/addons?detail=${encodeURIComponent(k.addon)}`
+  return k.page ? addonPageAddress({ addon: k.addon, page: k.page }) : `/app/addons/${encodeURIComponent(k.addon)}`
 }
 
 // An address opened on one binding.
@@ -92,7 +92,7 @@ export function bindingsOfAgent(agentId, kinds, items) {
       reason: c.active === false ? (c.reason || '') : '',
       // Without a running add-on there is no page to open; the gallery entry of
       // the add-on is the nearest place.
-      href: kind ? withBinding(kindPageHref(kind), c.id) : `/app/addons?detail=${encodeURIComponent(c.addon || c.kind)}`,
+      href: kind ? withBinding(kindPageHref(kind), c.id) : `/app/addons/${encodeURIComponent(c.addon || c.kind)}`,
     }
   })
 }

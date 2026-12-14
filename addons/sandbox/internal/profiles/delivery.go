@@ -121,7 +121,17 @@ type Delivery struct {
 	// forgetting holds the deletions that run now, closed when they end.
 	claims     map[string]int
 	forgetting map[string]chan struct{}
+
+	// The work in the background: pulls, sweeps and preparations. Close ends
+	// ctx and waits for bg. closed is guarded by mu; bg grows only under it.
+	ctx    context.Context
+	cancel context.CancelFunc
+	bg     sync.WaitGroup
+	closed bool
 }
+
+// errClosed says the add-on is stopping.
+var errClosed = errors.New("the add-on is stopping")
 
 // New reads the record in DataDir.
 func New(o Options) (*Delivery, error) {
@@ -139,6 +149,7 @@ func New(o Options) (*Delivery, error) {
 	}
 	d := &Delivery{o: o, path: filepath.Join(o.DataDir, "profiles-cache.json"), rec: map[string]record{}, pulls: map[string]*pull{},
 		claims: map[string]int{}, forgetting: map[string]chan struct{}{}}
+	d.ctx, d.cancel = context.WithCancel(context.Background())
 	raw, err := os.ReadFile(d.path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -151,6 +162,37 @@ func New(o Options) (*Delivery, error) {
 		}
 	}
 	return d, nil
+}
+
+// Close stops the pulls and preparations and waits for them and for the sweeps
+// in the background, so that nothing writes to the data directory after it
+// returns. A deletion that runs is not cancelled. It returns the error of ctx
+// when that ends first; the work goes on then. No new work starts after Close.
+func (d *Delivery) Close(ctx context.Context) error {
+	d.mu.Lock()
+	d.closed = true
+	d.mu.Unlock()
+	d.cancel()
+	done := make(chan struct{})
+	go func() { d.bg.Wait(); close(done) }()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// begin counts one piece of work that Close waits for. It is false after
+// Close. The caller calls d.bg.Done when it is true.
+func (d *Delivery) begin() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return false
+	}
+	d.bg.Add(1)
+	return true
 }
 
 func (d *Delivery) saveLocked() {
@@ -382,11 +424,16 @@ func (d *Delivery) startPull(cache sandbox.ImageCache, ref string) (*pull, error
 			return pl, nil
 		}
 	}
+	if d.closed {
+		return nil, errClosed
+	}
 	pl := &pull{progress: &ociimage.Progress{}, done: make(chan struct{})}
 	d.pulls[ref] = pl
+	d.bg.Add(1)
 	go func() {
+		defer d.bg.Done()
 		defer close(pl.done)
-		ctx, cancel := context.WithTimeout(ociimage.WithProgress(context.Background(), pl.progress), pullTimeout)
+		ctx, cancel := context.WithTimeout(ociimage.WithProgress(d.ctx, pl.progress), pullTimeout)
 		defer cancel()
 		if err := cache.PrepareImage(ctx, ref); err != nil {
 			xlog.Warn("sandbox: image pull failed", "image", ref, "error", err)
@@ -429,6 +476,13 @@ func (d *Delivery) noteCurrent(ctx context.Context, cache sandbox.ImageCache, id
 // Prepare warms one profile without creating a sandbox or falling back to base.
 // Call from a background worker; a command arriving meanwhile joins the pull.
 func (d *Delivery) Prepare(ctx context.Context, id string) {
+	if !d.begin() {
+		return
+	}
+	defer d.bg.Done()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(d.ctx, cancel)()
 	c, err := d.resolve(ctx, id, false, Caps{})
 	if err != nil {
 		xlog.Warn("sandbox: could not prepare the image ahead of use", "profile", id, "error", err)

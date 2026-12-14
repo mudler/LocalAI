@@ -235,3 +235,13 @@ export function settledQuotas(quotas, written, fresh, pending) {
     ...unsaved,
   ]
 }
+
+// What the Users header shows about the account limit: nothing without a
+// limit, otherwise the places used of the places allowed. `full` is true when
+// no place is free.
+export function userLimitView(limit) {
+  const max = Number(limit?.max)
+  if (!Number.isFinite(max) || max <= 0) return null
+  const used = Math.max(0, Number(limit?.used) || 0)
+  return { used, max, full: used >= max }
+}

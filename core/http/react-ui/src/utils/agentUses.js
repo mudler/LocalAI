@@ -12,6 +12,11 @@ const dedupe = (l) => l.filter((x, i) => l.indexOf(x) === i)
 
 export const RESOURCE_MODES = ['read', 'write']
 
+// The most resources one agent may list for one add-on. The server refuses a
+// longer list (core/services/studio/resourcesets MaxEntriesPerAddon), so the
+// form stops at it instead of failing at save.
+export const MAX_RESOURCES_PER_ADDON = 100
+
 // --- Right now ---
 //
 // One sentence per add-on row: what applies to a chat of this agent. It
@@ -29,7 +34,9 @@ export const RESOURCE_MODES = ['read', 'write']
 //   the agent names none, two or more       warn: a chat asks, a run gets none
 //
 // Then, for an add-on that scopes its resources per agent, the list decides:
-// empty is none (warn), only read entries cannot run a tool that changes data.
+// empty is none (warn) unless the add-on defaults to every resource
+// (resources.agent_default 'all'), only read entries cannot run a tool that
+// changes data.
 //
 // Returns { tone: off|ok|warn, key, vars, code? }. `key` names the sentence
 // (create.uses.now.<key>); `code` is the reason code of a warn.
@@ -55,7 +62,11 @@ export function addonNow(a, { total = null } = {}) {
     const picked = list(a.agent_resources)
     const noun = a.resources.noun || ''
     const plural = a.resources.noun_plural || noun
-    if (picked.length === 0) return { tone: 'warn', key: 'resourcesNone', vars: { ...vars, noun, plural }, code: 'agent_resources_none' }
+    if (picked.length === 0) {
+      // An add-on that defaults to every resource gives an agent with no list all of them.
+      if (a.resources.agent_default === 'all') return { tone: 'ok', key: 'resourcesAll', vars: { ...vars, noun, plural } }
+      return { tone: 'warn', key: 'resourcesNone', vars: { ...vars, noun, plural }, code: 'agent_resources_none' }
+    }
     const changes = picked.filter((r) => r.mode === 'write').length
     const rv = { ...vars, noun, plural, n: picked.length, total, w: changes }
     if (changes === 0 && writes > 0) return { tone: 'ok', key: 'resourcesRead', vars: rv, code: 'agent_resources_read_only' }
@@ -132,6 +143,8 @@ export const pickedResources = (form, addonId) => list(form.resources?.[addonId]
 export function resourcesAfter(form, addonId, resourceId, mode) {
   const rest = pickedResources(form, addonId).filter((e) => e.id !== resourceId)
   const had = pickedResources(form, addonId).find((e) => e.id === resourceId)
+  // A new entry past the bound is not added: the list would not save.
+  if (!had && RESOURCE_MODES.includes(mode) && rest.length >= MAX_RESOURCES_PER_ADDON) return form.resources || {}
   const next = { ...(form.resources || {}) }
   const entries = RESOURCE_MODES.includes(mode)
     ? (had ? pickedResources(form, addonId).map((e) => (e.id === resourceId ? { id: e.id, mode } : e)) : [...rest, { id: resourceId, mode }])

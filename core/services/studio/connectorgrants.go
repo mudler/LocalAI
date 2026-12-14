@@ -78,6 +78,10 @@ func agentGrantSwitch(s *Service) CapabilitySwitch {
 		if !GrantGatedCapability(capability) {
 			return Block{}
 		}
+		// The sending agent lists the destination (sendlist.go).
+		if listed, _ := ctx.Value(listedSendKey{}).(bool); listed && capability == contract.CapTalkbackChannels {
+			return Block{}
+		}
 		if b.AgentID == "" {
 			return Block{Code: CodeNoAgent, Reason: "this connection has no agent"}
 		}
@@ -193,6 +197,7 @@ func resourcesSwitch(s *Service) CapabilitySwitch {
 			return Block{}
 		}
 		scopedWriters := map[string]bool{}
+		defaultAll := map[string]bool{}
 		for _, d := range defs {
 			if !d.Action || !slices.Contains(ag.Addons, d.AddonID) {
 				continue
@@ -201,12 +206,18 @@ func resourcesSwitch(s *Service) CapabilitySwitch {
 				return Block{} // an add-on without a resource list can change things
 			}
 			scopedWriters[d.AddonID] = true
+			if d.ResourceDefaultAll {
+				defaultAll[d.AddonID] = true
+			}
 		}
 		if len(scopedWriters) == 0 {
 			return Block{}
 		}
 		listed := false
 		for addon := range scopedWriters {
+			if defaultAll[addon] && len(ag.Resources[addon]) == 0 {
+				return Block{} // no list on an add-on that defaults to all: no limit
+			}
 			for _, e := range ag.Resources[addon] {
 				listed = true
 				if e.Mode == resourcesets.ModeWrite {

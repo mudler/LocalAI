@@ -69,8 +69,8 @@ func JINARerankEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			})
 		}
 
-		response.Usage.TotalTokens = int(results.Usage.TotalTokens)
-		response.Usage.PromptTokens = int(results.Usage.PromptTokens)
+		response.Usage.TotalTokens = int(results.GetUsage().GetTotalTokens())
+		response.Usage.PromptTokens = int(results.GetUsage().GetPromptTokens())
 
 		return c.JSON(http.StatusOK, response)
 	}

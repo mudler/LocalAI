@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // cutMarker ends a payload text that was cut.
@@ -85,6 +86,66 @@ func (t Trigger) MatchesEvent(ev Event) bool {
 		}
 	}
 	return true
+}
+
+// MatchesRemoval is MatchesEvent without the type filter of a watch, for the
+// removal of a thing.
+func (t Trigger) MatchesRemoval(ev Event) bool {
+	if t.Watch != nil {
+		w := *t.Watch
+		w.Types = nil
+		t.Watch = &w
+	}
+	return t.MatchesEvent(ev)
+}
+
+// OneLine keeps the first line of a text from outside, with no control
+// characters, cut to max characters.
+func OneLine(s string, max int) string {
+	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, s)
+	return CutText(s, max)
+}
+
+// ReadAnchor reads the time of a thing from a decoded payload with the anchor
+// of its declaration. at is zero when the payload has no RFC 3339 time there,
+// zone is "" when it names no zone the host knows, and following are the later
+// occurrences, in order.
+func ReadAnchor(doc any, a *contract.EventAnchor) (at time.Time, zone string, allDay bool, following []time.Time) {
+	if v, ok := lookupPath(doc, a.Time); ok {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			at = t.UTC()
+		}
+	}
+	if a.Zone != "" {
+		if z, ok := lookupPath(doc, a.Zone); ok {
+			if _, err := time.LoadLocation(z); err == nil && z != "" && !strings.EqualFold(z, "local") {
+				zone = z
+			}
+		}
+	}
+	if a.AllDay != "" {
+		v, ok := lookupPath(doc, a.AllDay)
+		allDay = ok && v == "true"
+	}
+	if a.Following != "" && !at.IsZero() {
+		for _, t := range LookupTimes(doc, a.Following, contract.MaxAnchorFollowing) {
+			// Only later occurrences, in order: the list is the add-on's.
+			last := at
+			if n := len(following); n > 0 {
+				last = following[n-1]
+			}
+			if t.After(last) {
+				following = append(following, t)
+			}
+		}
+	}
+	return at, zone, allDay, following
 }
 
 // lookupPath follows a dot path through decoded JSON. An array is indexed by

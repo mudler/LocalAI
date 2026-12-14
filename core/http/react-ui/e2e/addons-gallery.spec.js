@@ -25,10 +25,9 @@ async function shoot(page, name) {
 // The section tabs of the page. The Plugins panel has tabs of its own (one of
 // them is also called Installed), so the lookup stays in the page's tab list.
 const tab = (page, name) => page.getByRole('tablist', { name: 'Add-ons sections' }).getByRole('tab', { name })
-// The start, stop and tool controls of an add-on live in its detail pane, the state
-// chip in the header of the pane. Both the title and the body of the pane carry
-// data-app, so the pane is found by the add-on it shows, not by that attribute.
-const detail = (page, id) => page.getByTestId('addon-detail').filter({ has: page.locator(`[data-app="${id}"]`) })
+// The start, stop and tool controls of an add-on live on its page, found by the
+// add-on it shows.
+const detail = (page, id) => page.locator(`[data-testid="addon-detail"][data-app="${id}"]`)
 
 test.describe('Add-ons: apps', () => {
   test('apps: lists enabled apps with state chips, the icon route and Open only for a main page', async ({ page }) => {
@@ -57,7 +56,7 @@ test.describe('Add-ons: apps', () => {
     await expect(card.getByTestId('app-tools')).toContainText('3 chat tools')
     await expect(card.getByTestId('app-tools')).toContainText('query, export, reindex')
     await expect(card.getByText('Runs in the background')).toBeVisible()
-    await expect(card.getByRole('link')).toHaveCount(0)
+    await expect(card.getByTestId('addon-open')).toHaveCount(0)
   })
 
   test('apps: a reader gets no start, stop, manage or management tabs', async ({ page }) => {
@@ -69,7 +68,7 @@ test.describe('Add-ons: apps', () => {
     await expect(page.getByRole('button', { name: /^Turn (on|off)$/ })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Manage' })).toHaveCount(0)
     await expect(page.getByText('Add a library')).toHaveCount(0)
-    // The preview pane offers the reader nothing to turn on, turn off or manage either.
+    // The page of an add-on offers the reader nothing to turn on, turn off or manage either.
     await page.goto('/app/addons?detail=notes')
     await expect(detail(page, 'notes')).toBeVisible()
     await expect(page.getByRole('button', { name: /^Turn (on|off)$/ })).toHaveCount(0)
@@ -401,11 +400,14 @@ test.describe('Add-ons: browse', () => {
     await expect(page.locator('.cat-item')).toHaveCount(24)
     await expect(page.getByText('31 results')).toBeVisible()
     const tables = page.locator('.cat-item', { hasText: 'Tables' }).first()
-    // Trust and platform facts are folded into the entry, behind Details.
-    await expect(tables.getByText('linux/amd64')).toBeHidden()
-    await tables.getByText('Details', { exact: true }).click()
-    await expect(tables.getByText('Signature required')).toBeVisible()
-    await expect(tables.getByText('linux/amd64')).toBeVisible()
+    // Trust and platform facts are in the details sheet of the entry, not on its tile.
+    await expect(tables.getByText('linux/amd64')).toHaveCount(0)
+    await tables.getByTestId('entry-details').click()
+    const sheet = page.getByTestId('entry-sheet')
+    await expect(sheet.getByText('Signature required')).toBeVisible()
+    await expect(sheet.getByText('linux/amd64')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
     await expect(page.getByRole('group', { name: 'Libraries' }).getByRole('button', { name: 'Team' })).toBeVisible()
     await page.getByRole('button', { name: 'Next page' }).click()
     await expect(page).toHaveURL(/page=2/)
@@ -445,9 +447,12 @@ test.describe('Add-ons: browse', () => {
     await page.goto('/app/addons?tab=browse')
     const row = page.locator('.cat-item', { hasText: 'Tables' })
     await expect(row).toContainText('Spreadsheets.')
-    await expect(row.getByTestId('entry-adds')).toHaveText('Adds a page')
-    // One button on the entry (and a checkbox for a batch), and Details is folded into it.
-    await expect(row.getByRole('button')).toHaveCount(1)
+    // What it adds is in the details sheet, which the title opens.
+    await row.getByTestId('entry-details').click()
+    await expect(page.getByTestId('entry-sheet').getByTestId('entry-adds')).toHaveText('Adds a page')
+    await page.keyboard.press('Escape')
+    // One control on the entry (and a checkbox for a batch); the title opens the details.
+    await expect(row.getByTestId('entry-control').getByRole('button')).toHaveCount(1)
     await row.getByRole('button', { name: /^Install / }).click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Install Tables?')
@@ -471,7 +476,7 @@ test.describe('Add-ons: browse', () => {
     const state = await mockAddons(page, { installed: [installedAddon({ id: 'tables', title: 'Tables', enabled: false, state: 'stopped', generation: 1, version: '1.0.0' })], releases: [release('tables', { name: 'Tables' })] })
     await page.goto('/app/addons?tab=browse')
     const row = page.locator('.cat-item', { hasText: 'Tables' })
-    await expect(row.getByRole('button')).toHaveCount(1)
+    await expect(row.getByTestId('entry-control').getByRole('button')).toHaveCount(1)
     await row.getByRole('button', { name: 'Turn on' }).click()
     await expect.poll(() => state.log.dispatch.filter(d => d.action === 'enable').length).toBe(1)
     expect(state.log.dispatch.filter(d => d.action === 'install')).toHaveLength(0)
@@ -550,7 +555,7 @@ test.describe('Add-ons: installed', () => {
   test('installed: removing warns that data is kept before anything is submitted', async ({ page }) => {
     await signIn(page, ADMIN)
     const state = await mockAddons(page, details('notes', {}, { title: 'Notes' }))
-    await page.goto('/app/addons?detail=notes')
+    await page.goto('/app/addons?manage=notes')
     await page.getByTestId('addon-detail').getByRole('button', { name: 'Remove' }).click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Remove Notes?')
@@ -563,14 +568,13 @@ test.describe('Add-ons: installed', () => {
     await expect.poll(() => state.log.dispatch.filter(d => d.action === 'uninstall').length).toBe(1)
   })
 
-  test('installed: Escape cancels the remove dialog only, then closes the pane, and focus returns to the card', async ({ page }) => {
+  test('installed: Escape cancels the remove dialog and nothing else, and the way back leads to the list', async ({ page }) => {
     await signIn(page, ADMIN)
     await mockAddons(page, details('notes', {}, { title: 'Notes' }))
     await page.goto('/app/addons')
-    const card = page.locator('[data-testid="addon-tile"][data-app="notes"] .ao-tile__open')
-    await card.click()
+    await page.locator('[data-testid="addon-tile"][data-app="notes"] .ao-tile__open').click()
     const pane = page.getByTestId('addon-detail')
-    await expect(pane).toBeVisible()
+    await pane.getByTestId('addon-detail-tab-updates').click()
     const remove = pane.getByRole('button', { name: 'Remove' })
     await remove.focus()
     await page.keyboard.press('Enter')
@@ -580,9 +584,8 @@ test.describe('Add-ons: installed', () => {
     await expect(dialog).toHaveCount(0)
     await expect(pane).toBeVisible()
     await expect(remove).toBeFocused()
-    await page.keyboard.press('Escape')
-    await expect(pane).toHaveCount(0)
-    await expect(card).toBeFocused()
+    await pane.locator('.ao-crumbs').getByRole('link', { name: 'Add-ons' }).click()
+    await expect(page.getByTestId('addon-tile')).toBeVisible()
   })
 
   test('installed: a headless add-on keeps its details, health and tools', async ({ page }) => {
@@ -596,7 +599,7 @@ test.describe('Add-ons: installed', () => {
     await expect(sheet.getByRole('link', { name: 'Open' })).toHaveCount(0)
   })
 
-  test('installed: a refusal of the installed list leaves the pane without Details', async ({ page }) => {
+  test('installed: a refusal of the installed list leaves the page without the management tab content', async ({ page }) => {
     await signIn(page, ADMIN)
     await mockAddons(page, { ...details('notes', {}, { title: 'Notes' }), dispatch: (body) => (body.action === 'addons-installed' ? fail(403, 'addon_error') : null) })
     await page.goto('/app/addons?detail=notes')
@@ -641,6 +644,23 @@ test.describe('Add-ons: libraries', () => {
     expect(saved[0].arguments).toEqual({ id: 'team-library', name: 'Team library', url: 'https://team.example/releases.json', enabled: true, policy: { requireSignature: false }, authReference: 'team-token' })
     expect(JSON.stringify(saved[0])).not.toMatch(/hunter2/i)
     await expect(page.locator('[data-source="team-library"]')).toContainText('Credential reference: team-token')
+  })
+
+  test('libraries: a signed library is added by its oci:// address', async ({ page }) => {
+    const state = await mockAddons(page)
+    await page.goto('/app/addons?tab=libraries')
+    await page.getByRole('button', { name: 'Add a library' }).click()
+    const sheet = page.getByTestId('source-editor')
+    await sheet.getByLabel('Name').fill('Signed library')
+    await sheet.getByLabel('Catalog URL').fill('oci://registry.example/libraries/sample:latest')
+    await sheet.getByLabel('Require a signature').check()
+    await sheet.getByLabel('Signer issuer').fill('https://issuer.example')
+    await sheet.getByLabel('Signer identity', { exact: true }).fill('signer@registry.example')
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await expect(page.locator('[data-source="signed-library"]')).toBeVisible()
+    const saved = state.log.dispatch.filter(d => d.action === 'catalog-source-save')
+    expect(saved).toHaveLength(1)
+    expect(saved[0].arguments.url).toBe('oci://registry.example/libraries/sample:latest')
   })
 
   test('libraries: removing a library says installed add-ons stay and leaves them installed', async ({ page }) => {
@@ -713,7 +733,7 @@ test.describe('Add-ons: access, keyboard, layout and language', () => {
     await expect(tab(page, 'Installed')).toHaveAttribute('aria-selected', 'true')
     // The selected tab is the only one in the tab order.
     await expect(tab(page, 'Find add-ons')).toHaveAttribute('tabindex', '-1')
-    // Stop is reachable and operable with the keyboard alone, in the detail sheet.
+    // Stop is reachable and operable with the keyboard alone, on the page of the add-on.
     await page.goto('/app/addons?detail=notes')
     const stop = detail(page, 'notes').getByRole('button', { name: 'Turn off' })
     await stop.focus()
@@ -747,7 +767,7 @@ test.describe('Add-ons: access, keyboard, layout and language', () => {
     await page.goto('/app/addons')
     await page.goto('/app/addons?detail=notes')
     const read = () => page.getByTestId('addon-detail').evaluate(el => {
-      const css = getComputedStyle(el)
+      const css = getComputedStyle(el.querySelector('.ao-box'))
       const chip = getComputedStyle(el.querySelector('.ao-state .ui-chip'))
       return { card: css.backgroundColor, chip: chip.color, chipBg: chip.backgroundColor }
     })
@@ -855,7 +875,7 @@ test.describe('Add-ons: translated titles and descriptions', () => {
     await signIn(page, ADMIN)
     await mockAddons(page, { installed: [], releases: library() })
     await page.goto('/app/addons?tab=browse')
-    await page.locator('[data-addon="tables"]').getByRole('button').first().click()
+    await page.locator('[data-addon="tables"]').getByTestId('entry-control').getByRole('button').first().click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Tabelle')
     await expect(dialog).not.toContainText('Tables?')

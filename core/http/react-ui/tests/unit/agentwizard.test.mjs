@@ -84,6 +84,6 @@ test('where: the words come from the add-on, with a generic line when it has no 
 
 test('where: the addresses carry the agent and the catalog entry', () => {
   assert.equal(kindSetupAddress({ addon: 'chatty', page: 'bots' }, 'a 1'), '/app/addons/chatty/bots?new=1&agent=a+1')
-  assert.equal(kindSetupAddress({ addon: 'chatty', page: '' }, 'a1'), '/app/addons?detail=chatty')
+  assert.equal(kindSetupAddress({ addon: 'chatty', page: '' }, 'a1'), '/app/addons/chatty')
   assert.equal(catalogAddress('newchat'), '/app/addons?tab=browse&q=newchat')
 })

@@ -24,7 +24,7 @@ export default function Placement({ view = 'rules' }) {
     ? <Button variant="primary" icon="plus" onClick={() => setNewRule(n => n + 1)} data-testid="placement-new-rule">{t('rules.new')}</Button>
     : null
   return (
-    <AdminPage title={t('placement.title')} supporting={t('placement.supporting')} action={action} width="full" data-testid="placement-page">
+    <AdminPage title={t('placement.title')} supporting={t('placement.supporting')} action={action} data-testid="placement-page">
       <nav className="dk-tabs placement-tabs" aria-label={t('placement.views.label')} data-testid="placement-views">
         {VIEWS.map(v => (
           <Link key={v.id} to={v.to} className="dk-tab" data-testid={`placement-view-${v.id}`} aria-current={v.id === view ? 'page' : undefined}>

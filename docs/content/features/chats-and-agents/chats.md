@@ -128,6 +128,9 @@ The chat page (`/app/chats/<id>`) shows one chat.
   again from it, **Regenerate** (the last answer) answers again, and
   **Branch** copies the chat up to that message into a new chat. The keys are
   `E`, `R` and `B` on a focused message.
+- **Times** show when each message of yours and each reply was written: under
+  your message, and at the end of the line above a reply. Hover the time for
+  the full date. A message that is still being sent shows no time.
 - **More** exports the chat as Markdown or JSON and imports a JSON export as a
   new chat.
 - **Under the message box** the foot shows the context meter and the speed of
@@ -250,6 +253,12 @@ The shield in the foot of a chat shows one of three levels. The server
 decides the level (`GET /api/chats/{id}/reach`, and
 `GET /api/chats/draft/reach` for a new chat) and reads it again when the
 model, the tools or the network of the chat change.
+
+Home shows the same shield under its message box, for the chat that your next
+message creates. For a new chat the page also counts two choices that the
+server does not know yet: a network that you picked for commands, and the
+tools that the project attaches. Dictation and Live send audio to their own
+models, which the shield does not rate.
 
 | Level | When |
 |---|---|

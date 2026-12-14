@@ -125,7 +125,7 @@ export function kindSetupAddress(item, agentId) {
   const search = `new=1&agent=${encodeURIComponent(agentId)}`
   return item.page
     ? addonPageAddress({ addon: item.addon, page: item.page, search })
-    : `/app/addons?detail=${encodeURIComponent(item.addon)}`
+    : `/app/addons/${encodeURIComponent(item.addon)}`
 }
 
 // What the apps do to the summary rail and the review.

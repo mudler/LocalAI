@@ -29,6 +29,10 @@ cp -r prompt_cache_policy.h llama.cpp/tools/server/
 ## Adaptive draft length policy (draft_policy.h). patches/0017 includes it from
 ## tools/server/server-context.cpp.
 cp -r draft_policy.h llama.cpp/tools/server/
+## n-gram drafting by default and its self-off rule (ngram_gate.h). patches/0093 includes it
+## from tools/server/server-context.cpp.
+cp -r ngram_gate.h llama.cpp/tools/server/
+cp -r mtp_lookup.h llama.cpp/tools/server/
 ## Draft vocabulary trim policy (draft_vocab_policy.h). patches/0019 includes it
 ## from common/speculative.cpp and tools/server/server-context.cpp (the server
 ## finds it through the include path of common); grpc-server.cpp parses the
@@ -157,6 +161,7 @@ cp -r stream_peer_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_session.h llama.cpp/tools/grpc-server/
 cp -r realtime_session_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_chat_check.cpp llama.cpp/tools/grpc-server/
+cp -r prompt_cache_disk_check.cpp llama.cpp/tools/grpc-server/
 # Slot cache save/restore helpers (included by grpc-server.cpp) and their
 # unit test (compiled only when -DLLAMA_GRPC_BUILD_TESTS=ON).
 cp -r slot_cache.h llama.cpp/tools/grpc-server/
@@ -166,6 +171,8 @@ cp -r serving_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r prompt_cache_policy_test.cpp llama.cpp/tools/grpc-server/
 # Adaptive draft length policy test (run-unit-tests.sh).
 cp -r draft_policy_test.cpp llama.cpp/tools/grpc-server/
+cp -r ngram_gate.h ngram_gate_test.cpp llama.cpp/tools/grpc-server/
+cp -r mtp_lookup.h mtp_lookup_test.cpp llama.cpp/tools/grpc-server/
 cp -r draft_vocab_policy.h draft_vocab_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r slot_cache_test.cpp llama.cpp/tools/grpc-server/
 # Load progress tracker of the LoadProgress RPC (included by grpc-server.cpp)
@@ -291,6 +298,13 @@ if grep -q "common_chat_session & out_session" llama.cpp/tools/server/server-com
 else
     HAS_CHAT_SESSION=0
 fi
+# Chat requests carry a media marker that is new for each request; only the
+# session knows it, so the media must be split with process_mtmd_chat_prompt.
+if grep -q "process_mtmd_chat_prompt" llama.cpp/tools/server/server-common.h; then
+    HAS_MTMD_CHAT_PROMPT=1
+else
+    HAS_MTMD_CHAT_PROMPT=0
+fi
 # Multimodal rerank (query_files/doc_files on format_prompt_rerank,
 # ggml-org/llama.cpp#29625). Forks that branched earlier keep the old signature.
 if grep -q "query_files" llama.cpp/tools/server/server-common.h; then
@@ -413,6 +427,13 @@ if grep -q "moe_cache_host_size" llama.cpp/common/common.h; then
 else
     HAS_MOE_CACHE_HOST=0
 fi
+# The no_host switch of common_params (keeps weights out of the pinned host
+# buffer). Forks that branched before it lack the field.
+if grep -Eq "bool[[:space:]]+no_host[[:space:]]*(=|;)" llama.cpp/common/common.h; then
+    HAS_NO_HOST=1
+else
+    HAS_NO_HOST=0
+fi
 # Devices a loaded model uses (src/llama-ext.h: llama_model_n_devices and
 # llama_model_get_device). Forks that branched earlier report no devices.
 if grep -q "llama_model_n_devices" llama.cpp/src/llama-ext.h 2>/dev/null; then
@@ -428,6 +449,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_LEGACY_LOAD_MODE ${LEGACY_LOAD_MODE}
 #define LOCALAI_HAS_LOAD_MODE_AUTO ${HAS_LOAD_MODE_AUTO}
 #define LOCALAI_HAS_CHAT_SESSION ${HAS_CHAT_SESSION}
+#define LOCALAI_HAS_MTMD_CHAT_PROMPT ${HAS_MTMD_CHAT_PROMPT}
 #define LOCALAI_HAS_SERVER_METRICS ${HAS_SERVER_METRICS}
 #define LOCALAI_HAS_MTMD_INIT_OPT ${HAS_MTMD_INIT_OPT}
 #define LOCALAI_HAS_N_CPU_FFN_HELPER ${HAS_N_CPU_FFN_HELPER}
@@ -463,6 +485,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_FIT_STREAM ${HAS_FIT_STREAM}
 #define LOCALAI_HAS_MOE_STREAM ${HAS_MOE_STREAM}
 #define LOCALAI_HAS_MOE_CACHE_HOST ${HAS_MOE_CACHE_HOST}
+#define LOCALAI_HAS_NO_HOST ${HAS_NO_HOST}
 #define LOCALAI_HAS_MODEL_DEVICES ${HAS_MODEL_DEVICES}
 EOF
 

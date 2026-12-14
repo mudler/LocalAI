@@ -18,7 +18,7 @@ ggml/src/ggml-cuda/localai-fa-ncols2.cuh; the hooks in fattn.cu carry
 backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/fattn.cu b/ggml/src/ggml-cuda/fattn.cu
-index f19ed6203..851c3f90e 100644
+index 9515082e7..dd8163e5b 100644
 --- a/ggml/src/ggml-cuda/fattn.cu
 +++ b/ggml/src/ggml-cuda/fattn.cu
 @@ -263,6 +263,8 @@ static void ggml_cuda_flash_attn_ext_mma_f16_switch_ncols1(ggml_backend_cuda_con

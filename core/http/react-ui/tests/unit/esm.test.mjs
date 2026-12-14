@@ -81,7 +81,7 @@ test('sdk: the object is a frozen allowlist that carries the host React and no h
   assert.equal(sdk.React, host.React)
   assert.equal(Object.isFrozen(sdk), true)
   assert.deepEqual(Object.keys(sdk).sort(), [
-    'Icon', 'React', 'addonId', 'api', 'approvals', 'core', 'files', 'generation', 'hooks', 'iconNames', 'isDirty', 'layers', 'locale', 'markDirty', 'navigation',
+    'Icon', 'React', 'addonId', 'api', 'approvals', 'core', 'delegation', 'files', 'generation', 'hooks', 'iconNames', 'isDirty', 'layers', 'locale', 'markDirty', 'navigation',
     'notify', 'onDispose', 'portal', 'reminders', 'resources', 'signal', 'theme', 'ui', 'userSettings', 'version', 'viewer',
   ])
   assert.deepEqual(Object.keys(sdk.api).sort(), ['propose', 'read'])

@@ -12,7 +12,7 @@ import { useSharedPages } from '../../hooks/useSharedPages'
 import { useNavigation } from '../../context/NavigationContext'
 import { useAuth } from '../../context/AuthContext'
 import { chatsApi } from '../../utils/api'
-import { navBuiltins, primaryDestinations, visiblePrimary } from '../../utils/navigationModel'
+import { SIDEBAR_BOTTOM_IDS, navBuiltins, primaryDestinations, visiblePrimary } from '../../utils/navigationModel'
 import {
   NAV_ALWAYS_SHOWN, NAV_LIMITS, canAdd, cleanRows, editorRows, defaultRows, itemKey, itemKind, mergeNav, rowKind, navUrlOk,
   readItems, rename, sections, setHidden, withGroup, withLink,
@@ -31,9 +31,12 @@ const MAX_TRIES = 3
 
 // The sidebar as the Navigation editor draws it: the same sections the real
 // sidebar draws, with the fixed entries around them.
-function Preview({ rows, available, links }) {
+function Preview({ rows, untouched, available, links }) {
   const { t } = useTranslation('nav')
-  const secs = sections(rows.filter(r => itemKind(r) !== ''), { available, linkStatus: links.status })
+  // Without a list of its own the sidebar keeps Models at the bottom.
+  const bottom = untouched ? SIDEBAR_BOTTOM_IDS.filter(id => available.has(id)) : []
+  const shown = rows.filter(r => itemKind(r) !== '' && !(untouched && SIDEBAR_BOTTOM_IDS.includes(r.id)))
+  const secs = sections(shown, { available: new Set([...available].filter(id => !bottom.includes(id))), linkStatus: links.status })
   const name = (e) => e.label || t(BUILTIN.get(e.id).labelKey)
   return (
     <aside className="nv-prev" aria-label={t('wellKnown.nav.preview', { ns: 'workspace' })} data-testid="nav-preview">
@@ -57,6 +60,7 @@ function Preview({ rows, available, links }) {
         </div>
       </div>
       <div className="nv-prev__foot">
+        {bottom.map(id => <div key={id} className="nv-prev__item" data-testid="nav-preview-item"><Icon name={BUILTIN.get(id).icon} /><span>{t(BUILTIN.get(id).labelKey)}</span></div>)}
         <div className="nv-prev__item"><Icon name="sliders" /><span>{t('sections.operate')}</span></div>
         <div className="nv-prev__item"><Icon name="user-settings" /><span>{t('yourSettings')}</span></div>
       </div>
@@ -149,6 +153,8 @@ function AddLink({ rows, onAdd, onClose, pagesOn }) {
 export default function NavigationEditor() {
   const { t } = useTranslation('workspace')
   const { t: tn } = useTranslation('nav')
+  // The titles the default groups get in the rows, in the person's language.
+  const titles = useMemo(() => ({ workspace: tn('groups.workspace'), build: tn('groups.build') }), [tn])
   const ctx = useOutletContext() || {}
   const featureMap = ctx.features
   const { isAdmin, hasFeature } = useAuth()
@@ -175,11 +181,11 @@ export default function NavigationEditor() {
   useEffect(() => {
     if (!doc || dirty) return
     base.current = { data: doc.data || {}, version: doc.version ?? 0 }
-    const e = editorRows(readItems(doc.data))
+    const e = editorRows(readItems(doc.data), titles)
     setRows(withUids(e.rows))
     setExtras(e.extras)
     setSource(sourceText(doc.data))
-  }, [doc, dirty])
+  }, [doc, dirty, titles])
 
   useEffect(() => {
     if (focusRow.current === null) return
@@ -212,13 +218,13 @@ export default function NavigationEditor() {
         if (parsed.error) { setProblem({ message: t(`wellKnown.source.${parsed.error}`), errors: parsed.detail ? [parsed.detail] : [] }); return }
         d = await wk.save(parsed.value, { replace: true, version: base.current.version })
       } else {
-        const mine = cleanRows(rows, extras)
+        const mine = cleanRows(rows, extras, true, titles)
         let version = base.current.version
         let theirs = null
         for (let i = 0; ; i++) {
           // After a conflict the edit goes on top of the newer file, item by
           // item. A reset is the person's answer for the whole list.
-          const items = theirs && !reset ? mergeNav(base.current.data, rows, extras, theirs.data) : mine
+          const items = theirs && !reset ? mergeNav(base.current.data, rows, extras, theirs.data, titles) : mine
           try {
             d = await wk.save({ items }, { version })
             break
@@ -234,7 +240,7 @@ export default function NavigationEditor() {
       setSavedAt(true)
       // The next read takes the file as saved.
       base.current = { data: d.data || {}, version: d.version ?? 0 }
-      const e = editorRows(readItems(d.data))
+      const e = editorRows(readItems(d.data), titles)
       setRows(withUids(e.rows))
       setExtras(e.extras)
       setSource(sourceText(d.data))
@@ -244,7 +250,7 @@ export default function NavigationEditor() {
   }
 
   const discard = () => { setDirty(false); setReset(false); setProblem(null); wk.reload() }
-  const resetToDefault = () => { setRows(withUids(defaultRows())); setExtras([]); setDirty(true); setReset(true); setProblem(null); setSavedAt(false) }
+  const resetToDefault = () => { setRows(withUids(defaultRows(titles))); setExtras([]); setDirty(true); setReset(true); setProblem(null); setSavedAt(false) }
   const revert = async () => {
     setBusy(true)
     try {
@@ -410,14 +416,14 @@ export default function NavigationEditor() {
 
         <div className="nv__side">
           <div className="nv__side-title"><Icon name="eye" /> {t('wellKnown.nav.preview')}</div>
-          <Preview rows={rows} available={available} links={links} />
+          <Preview rows={rows} untouched={cleanRows(rows, extras, true, titles).length === 0} available={available} links={links} />
         </div>
       </div>
 
       <FileFooter
         name="nav" file={WELL_KNOWN_FILES.nav} onRevert={revert} canRevert={!busy && !!doc?.exists}
         sourceLabel={mode === 'form' ? t('wellKnown.source.label') : t('wellKnown.form')}
-        onSource={() => { if (mode === 'form') { setSource(dirty ? sourceText({ ...base.current.data, items: cleanRows(rows, extras) }) : sourceText(base.current.data)); setMode('source') } else setMode('form') }}
+        onSource={() => { if (mode === 'form') { setSource(dirty ? sourceText({ ...base.current.data, items: cleanRows(rows, extras, true, titles) }) : sourceText(base.current.data)); setMode('source') } else setMode('form') }}
         extra={<button type="button" className="wk-linkbtn" onClick={resetToDefault} disabled={busy} data-testid="nav-reset">{t('wellKnown.nav.reset')}</button>}
       />
     </section>

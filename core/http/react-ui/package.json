@@ -14,6 +14,7 @@
     "lint:colours": "node scripts/colour-gate.mjs",
     "lint:colours:write": "node scripts/colour-gate.mjs --write",
     "lint:colours:report": "node scripts/colour-gate.mjs --report",
+    "lint:page-widths": "node scripts/page-width-gate.mjs",
     "lint:ui-kit": "node scripts/ui-kit-gate.mjs",
     "lint:ui-kit:write": "node scripts/ui-kit-gate.mjs --write",
     "lint:ui-kit:report": "node scripts/ui-kit-gate.mjs --report",

@@ -183,7 +183,8 @@
         "list": "Liste",
         "metric": "Metrik",
         "chats": "Son sohbetler",
-        "page": "Sayfa"
+        "page": "Sayfa",
+        "addon": "Eklenti"
       },
       "left": "{{count}} kaldı",
       "fromChats": "sohbetlerden",
@@ -305,6 +306,20 @@
         "nothingToRevert": "Dönülecek önceki bir sürüm yok.",
         "revertFailed": "Geri alma işe yaramadı.",
         "removeFailed": "Sayfa Ana sayfadan kaldırılamadı."
+      },
+      "addon": {
+        "from": "Eklentilerden",
+        "add": "Ekle",
+        "addNamed": "{{name}} ekle",
+        "loading": "Bileşen yükleniyor",
+        "failed": "Bu bileşen yüklenemedi",
+        "retry": "Tekrar dene",
+        "off": "{{name}} kapalı.",
+        "stopped": "{{name}} çalışmıyor.",
+        "removed": "{{name}} yüklü değil veya onu kullanamazsınız.",
+        "denied": "Eklentileri kullanamazsınız.",
+        "gone": "{{name}} artık bu bileşeni sunmuyor.",
+        "remove": "Bileşeni kaldır"
       }
     },
     "fields": {

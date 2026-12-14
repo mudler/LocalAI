@@ -25,7 +25,7 @@ var _ = Describe("the attempts of a delivery", func() {
 			&addonruntime.Refusal{Status: 400, Reason: "no"},
 		} {
 			m := &fakeEventAddons{deliver: func(context.Context) error { return fmt.Errorf("deliver: %w", permanent) }}
-			Expect(emitHarness(m, &fakeEventTriggers{}).Emit(context.Background(), emitCall())).To(Succeed())
+			Expect(emit(emitHarness(m, &fakeEventTriggers{}), emitCall())).To(Succeed())
 			Eventually(m.count).Should(Equal(1))
 			Consistently(m.count, 50*time.Millisecond).Should(Equal(1), "%v", permanent)
 		}
@@ -33,7 +33,7 @@ var _ = Describe("the attempts of a delivery", func() {
 
 	It("go on while the request was not sent", func() {
 		m := &fakeEventAddons{deliver: func(context.Context) error { return addonruntime.ErrNotSent }}
-		Expect(emitHarness(m, &fakeEventTriggers{}).Emit(context.Background(), emitCall())).To(Succeed())
+		Expect(emit(emitHarness(m, &fakeEventTriggers{}), emitCall())).To(Succeed())
 		Eventually(m.count).Should(Equal(4))
 	})
 
@@ -49,13 +49,13 @@ var _ = Describe("the attempts of a delivery", func() {
 			return ctx.Err()
 		}}
 		h := emitHarness(m, &fakeEventTriggers{})
-		Expect(h.Emit(context.Background(), emitCall())).To(Succeed())
+		Expect(emit(h, emitCall())).To(Succeed())
 		Eventually(running).Should(BeClosed())
 		stopped := make(chan struct{})
 		go func() { h.runs.stop(); close(stopped) }()
 		Eventually(stopped).Should(BeClosed())
 		Expect(ended).To(BeClosed(), "stop returned before the delivery ended")
-		Expect(h.Emit(context.Background(), emitCall())).To(Succeed())
+		Expect(emit(h, emitCall())).To(Succeed())
 		Consistently(m.count, 50*time.Millisecond).Should(Equal(1), "a delivery started after the stop")
 	})
 
@@ -65,7 +65,7 @@ var _ = Describe("the attempts of a delivery", func() {
 		m := &fakeEventAddons{deliver: func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }}
 		h := emitHarness(m, &fakeEventTriggers{})
 		h.base = base
-		Expect(h.Emit(context.Background(), emitCall())).To(Succeed())
+		Expect(emit(h, emitCall())).To(Succeed())
 		Eventually(m.count).Should(Equal(1))
 		cancel()
 		waited := make(chan struct{})

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -14,7 +15,7 @@ import (
 // reservedToolNames are the names the service owns. A tool from another source
 // cannot take one, so the model always gets the real thing.
 var reservedToolNames = map[string]bool{"spawn_agent": true, proposeTriggerName: true, listTriggersName: true, updateTriggerName: true, deleteTriggerName: true, listConnectionsName: true, startLoopName: true, waitForName: true, waitAgentsName: true,
-	webSearchName: true, webFetchName: true, listAgentsName: true,
+	webSearchName: true, webFetchName: true, listAgentsName: true, handoverJobsName: true,
 	toolSearchName: true, toolDescribeName: true, toolCallName: true}
 
 // hostTools returns the tools a conversation has besides the ones the service
@@ -135,8 +136,12 @@ func (s *Service) modelMCPTools(ctx context.Context, a workspace.Actor, rec sess
 		return nil, missing
 	}
 	src := s.modelMCPSource(ctx, a.Principal, rec.Model, only)
+	namer, _ := exec.(mcpendpoint.ServerNamer)
 	for i := range tools {
 		tools[i].Source = src
+		if namer != nil {
+			tools[i].Server = namer.ServerOf(tools[i].Name)
+		}
 	}
 	return tools, missing
 }

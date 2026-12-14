@@ -113,6 +113,9 @@ type ToolDefinition struct {
 	Kind        string         `json:"kind"`
 	Description string         `json:"description"`
 	Parameters  map[string]any `json:"parameters"`
+	// ParameterOrder is the schema of the manifest, for its key order (see
+	// jsonorder).
+	ParameterOrder json.RawMessage `json:"-"`
 	// Shadows is the built-in chat tool this tool replaces in a chat (see
 	// contract.ToolDefinition.Shadows), or empty. Only the chat consumer acts
 	// on it; every other consumer keeps the namespaced Name.
@@ -154,6 +157,9 @@ type ToolDefinition struct {
 	// (capabilities.resources.agentScoped). A chat of a saved agent then
 	// reaches only the resources on the list of the agent.
 	ResourceScoped bool `json:"-"`
+	// ResourceDefaultAll is true when the manifest says that an agent with no
+	// list may use every resource (capabilities.resources.agentDefault).
+	ResourceDefaultAll bool `json:"-"`
 	// Title and SummaryFields come from the tool definition of the add-on
 	// (see contract.ToolDefinition). They shape what a chat repeats of a
 	// call that waits for a confirmation; the model never sees them.
@@ -775,6 +781,9 @@ type AddonListing struct {
 // manifest declares it.
 type ResourceLabel struct {
 	Noun, NounPlural string
+	// DefaultAll is true when an agent with no list may use every resource
+	// (capabilities.resources.agentDefault).
+	DefaultAll bool
 	// Translations are the translated nouns by language tag.
 	Translations map[string]contract.ResourceText
 }
@@ -793,7 +802,7 @@ func (t *ToolAdapter) Listings(ctx context.Context, actor contract.Actor) ([]Add
 	for _, a := range list.Apps {
 		l := AddonListing{AddonID: a.ID, Title: a.Title, Description: a.Description}
 		if r := a.Resources; r != nil && r.AgentScoped {
-			l.Resources = &ResourceLabel{Noun: r.Noun, NounPlural: r.NounPlural, Translations: maps.Clone(a.ResourceTexts)}
+			l.Resources = &ResourceLabel{Noun: r.Noun, NounPlural: r.NounPlural, DefaultAll: r.AgentDefault == contract.AgentDefaultAll, Translations: maps.Clone(a.ResourceTexts)}
 		}
 		out = append(out, l)
 	}
@@ -861,8 +870,8 @@ func definition(a apps.App, d contract.ToolDefinition) (ToolDefinition, bool) {
 	if json.Unmarshal(d.InputSchema, &params) != nil {
 		return ToolDefinition{}, false
 	}
-	def := ToolDefinition{Name: name, AddonID: a.ID, Tool: d.Name, Kind: d.Kind, Description: d.Description, Parameters: params, InstalledAt: a.InstalledAt, OwnerData: a.OwnerData, Permission: contract.ToolPermission(a.Credentialed || a.OwnerData || (a.Resources != nil && a.Resources.AgentScoped), d), Credentialed: a.Credentialed, ApprovalOverridable: d.ApprovalOverridable && d.Approval == contract.ApprovalAlways,
-		ResourceArgument: a.ResourceArgument, ResourceLabel: a.ResourceLabel, ResourceScoped: a.Resources != nil && a.Resources.AgentScoped,
+	def := ToolDefinition{Name: name, AddonID: a.ID, Tool: d.Name, Kind: d.Kind, Description: d.Description, Parameters: params, ParameterOrder: slices.Clone(d.InputSchema), InstalledAt: a.InstalledAt, OwnerData: a.OwnerData, Permission: contract.ToolPermission(a.Credentialed || a.OwnerData || (a.Resources != nil && a.Resources.AgentScoped), d), Credentialed: a.Credentialed, ApprovalOverridable: d.ApprovalOverridable && d.Approval == contract.ApprovalAlways,
+		ResourceArgument: a.ResourceArgument, ResourceLabel: a.ResourceLabel, ResourceScoped: a.Resources != nil && a.Resources.AgentScoped, ResourceDefaultAll: a.Resources != nil && a.Resources.AgentScoped && a.Resources.AgentDefault == contract.AgentDefaultAll,
 		Title: d.Title, SummaryFields: slices.Clone(d.SummaryFields), Deferred: d.Deferred, Effects: slices.Clone(d.Effects), ChatFiles: d.ChatFiles && d.Kind == contract.ToolKindWrite}
 	// Checked again for the same reason as the schema: a manifest that names a
 	// tool outside the list, or a shadow of the wrong kind or schema, never
@@ -1213,6 +1222,22 @@ func (t *ToolAdapter) executeTool(ctx context.Context, actor contract.Actor, con
 	// It binds the resource the model named and the one the chat selected.
 	if res, refused := limitedResult(ctx, def, name, resource); refused {
 		return res, nil
+	}
+	// The same list, as the add-on sees it: for every tool of an add-on that
+	// opted in, also an action tool, whose resource is the chat and so cannot
+	// carry the limit. The runtime client writes it in the request, for an
+	// add-on that declares the level. Nil means no limit.
+	if scopedBy(def) {
+		var lim *contract.AgentLimit
+		if l, ok := resourceLimitsOf(ctx); ok {
+			lim = l.Effective(def.AddonID)
+		}
+		// A limit the add-on could not be sent is refused here, so the call
+		// does not go out without one.
+		if !contract.ValidAgentLimit(lim) {
+			return ToolResult{Kind: ResultError, Tool: name, Code: CodeAgentLimitInvalid, Note: AgentLimitInvalidNote}, nil
+		}
+		ctx = contract.WithAgentLimit(ctx, lim)
 	}
 	op, err := t.newID()
 	if err != nil {

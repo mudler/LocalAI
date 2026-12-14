@@ -16,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/addons/zipformat"
 	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 )
 
@@ -339,6 +340,30 @@ func (i *Installer) Discard(s StagedPackage) error {
 	}
 	st.used = true
 	return nil
+}
+
+// PlainUpload reports a package from an uploaded file that nothing signs. A
+// signed file, and a manual approval of one whose publisher could not be
+// verified, are not plain uploads: they name an author.
+func (r PackageReceipt) PlainUpload() bool {
+	return r.SourceID == zipformat.SourceID && r.Verification == zipformat.Verification && r.Publisher == nil &&
+		r.IndexPublisher == nil && r.ManualApproval == nil && r.Policy == nil && r.Signer == ""
+}
+
+// Signed reports a package whose signature was verified, by public trust or by
+// an enrolled publisher.
+func (r PackageReceipt) Signed() bool {
+	return r.Verification == "sha256+sigstore" || r.ScopedPublisher()
+}
+
+// VerifiedLibrary reports a signed package of a library entry: the signature
+// passed the policy of the library. A scoped publisher receipt counts only
+// when it is complete.
+func (r PackageReceipt) VerifiedLibrary() bool {
+	if r.SourceID == "" || r.SourceID == zipformat.SourceID || r.Policy == nil || !r.Policy.RequireSignature {
+		return false
+	}
+	return (r.Verification == "sha256+sigstore" && r.Publisher == nil) || r.PublisherPrincipal() != ""
 }
 
 // ScopedPublisher includes incomplete receipts so that missing fields cannot

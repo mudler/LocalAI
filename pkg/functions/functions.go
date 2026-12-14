@@ -3,6 +3,7 @@ package functions
 import (
 	"encoding/json"
 
+	"github.com/mudler/LocalAI/pkg/jsonorder"
 	"github.com/mudler/xlog"
 )
 
@@ -16,7 +17,36 @@ type Function struct {
 	Description string         `json:"description"`
 	Strict      bool           `json:"strict,omitempty"`
 	Parameters  map[string]any `json:"parameters"`
+	// ParameterOrder is the JSON the parameters were decoded from. Only its
+	// key order is used (see jsonorder), so changes to Parameters are kept.
+	ParameterOrder json.RawMessage `json:"-"`
 }
+
+func (f *Function) UnmarshalJSON(data []byte) error {
+	type plain Function
+	if err := json.Unmarshal(data, (*plain)(f)); err != nil {
+		return err
+	}
+	var raw struct {
+		Parameters json.RawMessage `json:"parameters"`
+	}
+	err := json.Unmarshal(data, &raw)
+	f.ParameterOrder = raw.Parameters
+	return err
+}
+
+func (f Function) MarshalJSON() ([]byte, error) {
+	type plain Function
+	parameters, err := jsonorder.Marshal(f.Parameters, f.ParameterOrder)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		plain
+		Parameters json.RawMessage `json:"parameters"`
+	}{plain(f), parameters})
+}
+
 type Functions []Function
 
 type FunctionName struct {

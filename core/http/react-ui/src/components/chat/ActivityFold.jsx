@@ -69,11 +69,17 @@ function summarise(items, t, lng) {
   }
   if (calls.length === 1 && !duration) {
     const { name, summary } = toolLine(calls[0].text)
-    return labelText(toolLabel(name, summary, ''), t)
+    return labelText(heldLabel(toolLabel(name, summary, ''), calls[0].text), t)
   }
   // The steps are the thoughts and the calls: what the list under the line shows.
   const count = t('steps.count', { count: calls.length + items.filter(i => i.role === 'reasoning').length })
   return duration ? `${t('steps.worked', { duration })} · ${count}` : count
+}
+
+// A change tool whose change waits for the person says "Proposed", never the
+// verb of its name ("Changed"): nothing was changed yet.
+function heldLabel(label, text) {
+  return addonChange(text)?.kind === 'proposed' ? { ...label, verb: 'proposed' } : label
 }
 
 // A label as plain text, for the fold line.
@@ -387,7 +393,7 @@ function ToolStep({ text, duration, card }) {
   const out = toolOutput(text)
   const refused = Boolean(toolRefusal(text))
   const shownOut = out && !addonChange(text) && !refused ? out : ''
-  const label = toolLabel(name, summary, refused ? '' : out)
+  const label = heldLabel(toolLabel(name, summary, refused ? '' : out), text)
   return (
     <Step
       state={refused ? 'failed' : 'done'}

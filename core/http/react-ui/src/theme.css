@@ -148,7 +148,6 @@
   --sp-10: 40px;
   --sp-14: 56px;
   --page-gutter: var(--sp-8);
-  --page-max-content: 1120px;
 
   --spacing-xs: var(--sp-1);
   --spacing-sm: var(--sp-2);
@@ -235,14 +234,16 @@
   --sidebar-width: 240px;
   --sidebar-width-collapsed: 64px;
 
-  /* Page-width archetypes — applied via .page / .page--narrow /
-     .page--medium / .page--wide. Default is wide-enough for ops/data
-     tables; medium suits two-column app pages (sticky nav + form);
-     narrow caps reading width. */
+  /* Page-width archetypes: the one source of every page width. A page is
+     .page plus at most one modifier (see "Page widths" in
+     src/components/ui/README.md): narrow for one record or a form, medium for
+     settings and editors, the bare default for lists and overviews, wide for
+     workbenches. The cap of wide is a number so a screen of 3440 px keeps
+     its text near the left edge of the eye. */
   --page-max-narrow: 760px;
   --page-max-medium: 1080px;
   --page-max-default: 1600px;
-  --page-max-wide: none;
+  --page-max-wide: 2000px;
 
   /* Responsive breakpoints — kept here so JS can read them via getComputedStyle. */
   --bp-mobile: 640px;

@@ -192,7 +192,9 @@
       "unnamed": "Unbenannter Agent",
       "modeEdit": "Agent bearbeiten",
       "modeCreate": "Neuer Agent",
-      "summary": "Übersicht dieses Agenten"
+      "summary": "Übersicht dieses Agenten",
+      "files": "Dateien",
+      "filesTitle": "Zu den Dateien und Ordnern dieses Agenten springen"
     },
     "status": {
       "clean": "Keine ungespeicherten Änderungen",
@@ -333,7 +335,8 @@
         "resourcesNone": "{{name}} ist an, kann aber jetzt nicht arbeiten: Es ist nichts angekreuzt ({{noun}}).",
         "account": "{{name}} nutzt {{names}}.",
         "resources": "{{name}} darf {{n}} nutzen ({{plural}}) und {{w}} ändern.",
-        "resourcesRead": "{{name}} darf {{n}} lesen ({{plural}}) und keines ändern."
+        "resourcesRead": "{{name}} darf {{n}} lesen ({{plural}}) und keines ändern.",
+        "resourcesAll": "{{name}} darf alle {{plural}} verwenden."
       },
       "mcp": {
         "ignored": "{{name}} steht bei den MCP-Servern des Agenten, aber unter diesem Namen ist nichts definiert, daher wird es ignoriert. Entferne es."
@@ -425,7 +428,8 @@
         "stale": "An, aber die gespeicherten Konten gibt es nicht mehr, daher wird keines seiner Werkzeuge angeboten. Wähle ein Konto. Hake oben ein Konto an.",
         "resourcesNone": "An, aber es ist nichts angekreuzt ({{noun}}), daher kann es keines verwenden. Hake oben eines an.",
         "resourcesRead": "An. Angeboten: {{tools}}, für {{n}} angekreuzte ({{plural}}), nur Lesen. Werkzeuge, die Daten ändern, laufen nicht.",
-        "resources": "An. Angeboten: {{tools}}, für {{n}} angekreuzte ({{plural}}); {{w}} darf es ändern."
+        "resources": "An. Angeboten: {{tools}}, für {{n}} angekreuzte ({{plural}}); {{w}} darf es ändern.",
+        "resourcesAll": "An. Angeboten: {{tools}}, für alle {{plural}}. Hake einige an, um es zu begrenzen."
       },
       "res": {
         "heading": "Welche <n>{{plural}}</n> es nutzen darf",
@@ -434,12 +438,14 @@
         "error": "Die Liste konnte nicht gelesen werden.",
         "empty": "Du hast noch keine <n>{{plural}}</n> zum Vergeben.",
         "truncated": "Die Liste ist gekürzt.",
+        "full": "Pro Add-on lassen sich höchstens {{max}} eintragen. Entfernen Sie einen Haken, um einen anderen zu wählen.",
         "gone": "nicht verfügbar",
         "access": "Zugriff auf {{name}}",
         "read": "Lesen",
         "write": "Lesen und ändern",
         "none": "Nichts angekreuzt: es kann kein Element nutzen (<n>{{noun}}</n>).",
-        "some": "Nur die angekreuzten. Du brauchst weiterhin deinen eigenen Zugriff auf jedes."
+        "some": "Nur die angekreuzten. Du brauchst weiterhin deinen eigenen Zugriff auf jedes.",
+        "noneAll": "Nichts angekreuzt: es kann alle <n>{{plural}}</n> nutzen. Hake einige an, um es zu begrenzen."
       },
       "skills": {
         "summaryOff_one": "{{count}} Skill wird mit ihm eingeschaltet",
@@ -1025,7 +1031,8 @@
       "mcp": "MCP-Server",
       "builtin": "Integrierte Berechtigung",
       "network": "Netzwerk",
-      "tool-group": "Werkzeuggruppe"
+      "tool-group": "Werkzeuggruppe",
+      "destinations": "Ziele"
     },
     "ownAccess": "Sie brauchen einen eigenen Zugang",
     "refsApplied_one": "Außerdem {{count}} Sache geteilt, die er nutzt.",
@@ -1053,7 +1060,10 @@
     "noticeLink": "Ansehen, was er braucht",
     "asksTitle_one": "Dieser Agent verlangt {{count}} Sache, ohne die Ihr Chat startet:",
     "asksTitle_other": "Dieser Agent verlangt {{count}} Sachen, ohne die Ihr Chat startet:",
-    "asksHelp": "Er läuft als Sie. Schalten Sie sie im Chat nur ein, wenn Sie dem Agenten und der Person vertrauen, die ihn geteilt hat."
+    "asksHelp": "Er läuft als Sie. Schalten Sie sie im Chat nur ein, wenn Sie dem Agenten und der Person vertrauen, die ihn geteilt hat.",
+    "label": {
+      "destinations": "Nur die Ziele des Besitzers: Deine Chats damit senden nichts"
+    }
   },
   "project": {
     "chip": "Projekt: {{name}}",
@@ -1868,5 +1878,31 @@
     "deleteAsk_one": "Diese Automatisierung nutzt den Agenten. Ihr nächster Lauf schlägt fehl, bis du darin einen anderen Agenten wählst:",
     "deleteAsk_other": "Diese {{count}} Automatisierungen nutzen den Agenten. Ihre nächsten Läufe schlagen fehl, bis du darin einen anderen Agenten wählst:",
     "deleteAnyway": "Trotzdem löschen"
+  },
+  "sendTo": {
+    "title": "Kann senden an",
+    "empty": "Keine Liste: Für den Agenten gelten die üblichen Berechtigungen deiner Verbindungen.",
+    "listed": "Der Agent sendet in Chats und Automatisierungen nur an diese Ziele. Ein Bot einer Messaging-App behält seine eigenen Einstellungen.",
+    "add": "Ziel hinzufügen",
+    "noChoices": "Kein freigegebener Kanal mehr zum Hinzufügen. Gib Kanäle auf der Seite einer Messaging-Verbindung frei.",
+    "destination": "{{connection}}: {{channel}}",
+    "unknown": "Kanal {{channel}} einer Verbindung, die nicht mehr existiert",
+    "unchosen": "Ziel noch nicht gewählt",
+    "remove": "Entfernen",
+    "removeFor": "{{name}} entfernen",
+    "state": {
+      "unchosen": "Der Agent sendet nirgendwohin, bis du ein Ziel wählst.",
+      "gone": "Die Verbindung existiert nicht mehr.",
+      "no_channel": "Der Kanal wurde entfernt oder ist nicht freigegeben.",
+      "off": "Die Verbindung ist ausgeschaltet.",
+      "unavailable": "Diese Verbindung kann derzeit keine Nachrichten empfangen."
+    },
+    "may": "Darf während Automatisierungen senden",
+    "mayHelp": "Ein Lauf, der E-Mails oder Webseiten liest, könnte dazu verleitet werden, deine Daten zu senden.",
+    "blockedTitle": "{{agent}} erlaubt das nicht.",
+    "blocked": "Die Automatisierung kann erst senden, wenn ihr Agent es darf.",
+    "blockedShared": "Der Besitzer hat es nicht erlaubt, daher kann die Automatisierung nicht senden.",
+    "allowAgent": "Für diesen Agenten erlauben",
+    "allowFailed": "Der Agent wurde nicht geändert: {{message}}"
   }
 }

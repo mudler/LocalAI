@@ -67,7 +67,7 @@ export default function TrafficModels() {
   })
 
   return (
-    <div className="page page--wide tf-page" data-testid="traffic-models">
+    <div className="page tf-page" data-testid="traffic-models">
       <header className="tf-head">
         <div className="tf-head__lead">
           <h1 className="tf-title">{t('models.title')}</h1>

@@ -7,11 +7,17 @@ import { LINK, PEER, mockSplit, ownRelayWorker, splitServerNodes, splitWorkers }
 // a group of their own; "Add a node" makes their invite. A worker that only a
 // relay reaches waits for "Use anyway".
 
-// A model-split worker is a row of the Workers roster, marked as such. Its
-// actions are in the inspector, which a click on the row opens.
+// A model-split worker is a row of the Workers roster, marked as such. The row
+// opens its page, where its actions are.
 const pick = async (page, id) => {
-  await page.getByTestId(`split-worker-${id}`).getByRole('button').first().click()
-  await expect(page.getByTestId('split-inspector')).toBeVisible()
+  const back = page.getByTestId('split-detail').getByRole('link', { name: 'All workers' })
+  if (await back.count()) await back.click()
+  await page.getByTestId(`split-worker-${id}`).getByRole('link').click()
+  await expect(page.getByTestId('split-detail')).toBeVisible()
+}
+const backToList = async page => {
+  await page.getByTestId('split-detail').getByRole('link', { name: 'All workers' }).click()
+  await expect(page.getByTestId('nodes-table')).toBeVisible()
 }
 
 test.describe('Model-split workers in the Workers roster', () => {
@@ -24,16 +30,22 @@ test.describe('Model-split workers in the Workers roster', () => {
     // No panel of their own: the workers are rows of the one roster.
     await expect(page.getByTestId('split-workers')).toHaveCount(0)
     await expect(page.getByTestId('nodes-table').getByTestId('split-worker-w-mac')).toBeVisible()
-    await expect(attic.getByTestId('split-mark')).toHaveText('Model-split')
+    await expect(attic.getByTestId('split-mark')).toHaveText('split')
     await expect(page.getByTestId('split-slow-callout')).toContainText('old-rig')
     await expect(attic).toContainText('attic-3090')
     await expect(attic).toContainText('llama.cpp RPC')
     await expect(attic).toContainText('24 GB')
-    await expect(attic.getByTestId('conn-chip')).toContainText('P2P direct')
-    await expect(page.getByTestId('split-worker-w-mac').getByTestId('conn-chip')).toContainText('hole-punched')
+    // A connection that works is not mentioned; a slow path is.
+    await expect(attic.getByTestId('row-status')).toHaveText('Healthy ')
     const old = page.getByTestId('split-worker-w-old')
-    await expect(old.getByTestId('conn-chip')).toContainText('relayed via home relay')
-    await expect(old).toContainText('Slow: through a relay')
+    await expect(old.getByTestId('row-status')).toContainText('Slow')
+    await expect(old.getByTestId('row-status')).toContainText('through a relay')
+    await pick(page, 'w-attic')
+    await expect(page.getByTestId('conn-chip')).toContainText('P2P direct')
+    await pick(page, 'w-mac')
+    await expect(page.getByTestId('conn-chip')).toContainText('hole-punched')
+    await pick(page, 'w-old')
+    await expect(page.getByTestId('conn-chip')).toContainText('relayed via home relay')
   })
 
   test('filters the roster to the model-split workers by type', async ({ page }) => {
@@ -54,7 +66,7 @@ test.describe('Model-split workers in the Workers roster', () => {
     await pick(page, 'w-old')
     await page.getByTestId('split-use-w-old').click()
     await expect.poll(() => log.find(e => e.method === 'PATCH')?.body).toEqual({ allow_slow_path: true })
-    await expect(page.getByTestId('split-worker-w-old')).toContainText('Online')
+    await expect(page.getByTestId('split-detail')).toContainText('Online')
     await page.getByTestId('split-stop-w-old').click()
     await expect.poll(() => log.filter(e => e.method === 'PATCH').at(-1)?.body).toEqual({ allow_slow_path: false })
   })
@@ -76,10 +88,10 @@ test.describe('Model-split workers in the Workers roster', () => {
     const log = await mockSplit(page, { workers: [...splitWorkers(), ownRelayWorker()] })
     await page.goto('/app/nodes')
     const row = page.getByTestId('split-worker-w-home')
-    await expect(row).toContainText('Slow: through a relay', { timeout: 15_000 })
+    await expect(row).toContainText('through a relay', { timeout: 15_000 })
     await expect(page.getByTestId('split-cut-callout')).toContainText('home-box goes through a relay of yours')
     await pick(page, 'w-home')
-    await expect(page.getByTestId('split-inspector')).toContainText('Cut after 1 GiB, 30 min')
+    await expect(page.getByTestId('split-detail')).toContainText('Cut after 1 GiB, 30 min')
     await expect(page.getByTestId('split-use-w-home')).toBeVisible()
     await page.getByTestId('split-limits-w-home').click()
     await expect(page.getByTestId('relay-limits-dialog')).toContainText('Limits for home relay')
@@ -91,7 +103,7 @@ test.describe('Model-split workers in the Workers roster', () => {
     await mockSwarm(page)
     await mockSplit(page, { workers: [pub] })
     await page.goto('/app/nodes')
-    await expect(page.getByTestId('split-worker-w-pub')).toContainText('Public relay: not used', { timeout: 15_000 })
+    await expect(page.getByTestId('split-worker-w-pub').getByTestId('row-status')).toContainText('Not usedpublic relay', { timeout: 15_000 })
     await expect(page.getByTestId('split-limited-callout')).toContainText('A public relay cannot carry model layers.')
     await pick(page, 'w-pub')
     await expect(page.getByTestId('split-use-w-pub')).toHaveCount(0)
@@ -103,16 +115,17 @@ test.describe('Model-split workers in the Workers roster', () => {
     await mockSwarm(page, { nodes: splitServerNodes() })
     const log = await mockSplit(page, { workers, distributed: true })
     await page.goto('/app/nodes')
-    await expect(page.getByTestId('split-worker-w-attic')).toContainText('attached to gpu-box-1', { timeout: 15_000 })
+    await expect(page.getByTestId('split-worker-w-attic')).toContainText('gpu-box-1', { timeout: 15_000 })
+    await expect(page.getByTestId('split-unattached-callout')).toContainText('mac-studio-2, old-rig')
     await pick(page, 'w-attic')
     await expect(page.getByTestId('split-node-w-attic')).toHaveValue('n-gpu1')
-    await expect(page.getByTestId('split-unattached-callout')).toContainText('mac-studio-2, old-rig')
     // Only split servers are offered: not an agent node, not a worker that
     // was not declared.
     await pick(page, 'w-mac')
     await expect(page.getByTestId('split-node-w-mac').locator('option')).toHaveText(['This instance', 'gpu-box-1', 'gpu-box-2'])
     await page.getByTestId('split-node-w-mac').selectOption('n-gpu2')
     await expect.poll(() => log.find(e => e.method === 'PATCH')?.body).toEqual({ node_id: 'n-gpu2' })
+    await backToList(page)
     await expect(page.getByTestId('split-unattached-callout')).not.toContainText('mac-studio-2')
     await pick(page, 'w-attic')
     await page.getByTestId('split-node-w-attic').selectOption('')
@@ -134,6 +147,7 @@ test.describe('Model-split workers in the Workers roster', () => {
     await pick(page, 'w-mac')
     await expect(page.getByTestId('split-relay-w-mac')).toContainText('Relay: refused')
     await expect(page.getByTestId('split-relay-w-mac')).toContainText('Node offline')
+    await backToList(page)
     // Two warnings apply (a node that is offline, a relay that refuses): the roster shows the more important one.
     await expect(page.getByTestId('split-relay-refused-callout')).toContainText('gpu-box-2')
     await expect(page.getByTestId('split-offline-callout')).toHaveCount(0)
@@ -170,15 +184,13 @@ test.describe('Model-split workers in the Workers roster', () => {
     await expect(dialog).toHaveCount(0)
   })
 
-  test('shows a split server on the node inspector, and stops it only after a confirmation', async ({ page }) => {
+  test('shows a split server on the page of the node, and stops it only after a confirmation', async ({ page }) => {
     const log = []
     await mockSwarm(page, { nodes: splitServerNodes(), log })
     await mockSplit(page, { distributed: true, workers: splitWorkers().map(w => ({ ...w, node_id: 'n-gpu1', node_name: 'gpu-box-1' })) })
-    await page.goto('/app/nodes')
-    await page.getByRole('button', { name: /^gpu-box-1/ }).first().click({ timeout: 15_000 })
-    const inspector = page.getByTestId('node-inspector')
-    await expect(inspector.getByTestId('split-server-pill')).toHaveText('Split server')
-    await inspector.getByTestId('split-server-clear').click()
+    await page.goto('/app/nodes/n-gpu1?tab=settings')
+    await expect(page.getByTestId('split-server-pill')).toHaveText('Split server', { timeout: 15_000 })
+    await page.getByTestId('split-server-clear').click()
     const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'))
     await expect(dialog).toContainText('Stop gpu-box-1 being a split server?')
     await expect(dialog).toContainText('(3)')
@@ -186,10 +198,37 @@ test.describe('Model-split workers in the Workers roster', () => {
     await dialog.getByRole('button', { name: 'Stop being a split server', exact: true }).click()
     await expect.poll(() => log.find(e => e.method === 'PUT')?.body).toEqual({ split_server: false })
 
-    await page.getByRole('button', { name: /^edge-cpu/ }).first().click()
-    await expect(inspector.getByTestId('split-server-pill')).toHaveCount(0)
-    await inspector.getByTestId('split-server-make').click()
+    await page.goto('/app/nodes/n-edge?tab=settings')
+    await expect(page.getByTestId('split-server-pill')).toHaveCount(0)
+    await page.getByTestId('split-server-make').click()
     await expect(page.getByTestId('split-server-node')).toHaveValue('n-edge')
+  })
+
+  test('a dismissed notice stays away after a reload, and a new subject shows it again', async ({ page }) => {
+    let workers = splitWorkers()
+    await mockSwarm(page)
+    await mockSplit(page, { workers: () => workers })
+    await page.goto('/app/nodes')
+    await expect(page.getByTestId('split-slow-callout')).toContainText('old-rig', { timeout: 15_000 })
+    await page.getByTestId('split-notice-dismiss').click()
+    await expect(page.getByTestId('split-slow-callout')).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByTestId('split-worker-w-old')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('split-slow-callout')).toHaveCount(0)
+    workers = [...splitWorkers(), { ...splitWorkers()[2], id: 'w-old-2', label: 'old-rig-2' }]
+    await page.reload()
+    await expect(page.getByTestId('split-slow-callout')).toContainText('old-rig-2', { timeout: 15_000 })
+  })
+
+  test('asks for a split server only when a model-split worker exists, and keeps the setup in the menu', async ({ page }) => {
+    await mockSwarm(page)
+    await mockSplit(page, { workers: [], distributed: true })
+    await page.goto('/app/nodes')
+    await expect(page.getByTestId('nodes-table')).toBeVisible({ timeout: 15_000 })
+    await page.getByTestId('workers-more').click()
+    await expect(page.getByTestId('split-no-server-callout')).toHaveCount(0)
+    await page.getByTestId('workers-split-setup').click()
+    await expect(page.getByTestId('split-server-setup')).toBeVisible()
   })
 
   test('shows no node choice on a single instance', async ({ page }) => {
@@ -197,9 +236,9 @@ test.describe('Model-split workers in the Workers roster', () => {
     await mockSplit(page)
     await page.goto('/app/nodes')
     await expect(page.getByTestId('split-worker-w-attic')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('split-unattached-callout')).toHaveCount(0)
     await pick(page, 'w-attic')
     await expect(page.getByTestId('split-node-w-attic')).toHaveCount(0)
-    await expect(page.getByTestId('split-unattached-callout')).toHaveCount(0)
   })
 
   test('shows no model-split rows when the server does not share over P2P', async ({ page }) => {

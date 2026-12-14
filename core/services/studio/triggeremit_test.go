@@ -343,3 +343,51 @@ var _ = Describe("the setup of a start that names a path", func() {
 		Expect(runs).To(BeEmpty())
 	})
 })
+
+var _ = Describe("ThingOf link", func() {
+	link := func(payload string) string {
+		d := notesDecl("updated")
+		d.Link = "list/{item.folder}?item={key}"
+		th, err := studio.ThingOf("notes", d, []byte(payload))
+		Expect(err).NotTo(HaveOccurred())
+		return th.Link
+	}
+	note := func(folder string) string {
+		return `{"item":{"id":"4 2","name":"X"` + folder + `}}`
+	}
+
+	It("fills the paths of the payload into the link", func() {
+		Expect(link(note(`,"folder":"in box"`))).To(Equal("/app/addons/notes/list/in%20box?item=4+2"))
+		Expect(link(note(`,"folder":7`))).To(Equal("/app/addons/notes/list/7?item=4+2"))
+	})
+
+	It("gives no link when a path is missing, not a scalar or a step out", func() {
+		for _, folder := range []string{"", `,"folder":{"a":1}`, `,"folder":[1]`, `,"folder":null`, `,"folder":".."`} {
+			Expect(link(note(folder))).To(BeEmpty(), folder)
+		}
+	})
+})
+
+var _ = Describe("a watch with a type filter and a thing that is removed", func() {
+	It("drops its reminder on any deleted event of the thing, and starts no run", func() {
+		ctx := context.Background()
+		rule := triggers.WatchRule{Offset: -15 * time.Minute, Types: []string{"notes.item.created"}}
+		r := newFlowRig(&flowScript{}, rule)
+		r.emit("created", "1", time.Now().Add(48*time.Hour), "", "")
+		r.modelRun()
+		_, err := r.reminder("1")
+		Expect(err).NotTo(HaveOccurred())
+		before, err := r.sh.trg.ListRuns(ctx, r.watch.ID, 50)
+		Expect(err).NotTo(HaveOccurred())
+
+		r.emit("deleted", "1", time.Time{}, "", "")
+		_, err = r.reminder("1")
+		Expect(err).To(MatchError(triggers.ErrNotFound))
+		// A removal of a thing it holds nothing for is nothing to it.
+		r.emit("deleted", "2", time.Time{}, "", "")
+		after, err := r.sh.trg.ListRuns(ctx, r.watch.ID, 50)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(after).To(HaveLen(len(before)+1), "one row of history, for the removal")
+		Expect(after).To(ContainElement(HaveField("Status", triggers.StatusHandled)))
+	})
+})

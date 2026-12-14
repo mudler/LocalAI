@@ -10,19 +10,21 @@ the largest logit) takes the argmax of the row and builds the candidates only
 if a caller asks for them; a chain whose first effective sampler is top-k
 (k <= 256: the default server chain, the drafters' samplers) gets the k
 largest logits selected straight from the row and runs the rest of the chain
-on them. Both fall back to the upstream path on a tie at or above the k-th
-logit, a NaN, a logit bias, a reasoning budget, an active grammar applied
-first, or a row a backend sampler already worked on, so the sampled tokens
-are the upstream ones. LLAMA_LOCALAI_FAST_SAMPLE=0 runs the upstream code.
+on them. Both give the upstream token on a tie too: the top-k prefix runs the
+same std::partial_sort as upstream over the values it can act on (k <= 128),
+and a greedy row with a tied maximum goes through it. They fall back to the
+upstream path on a NaN, a tie at or above the k-th logit when k > 128, a logit
+bias, a reasoning budget, an active grammar applied first, or a row a backend
+sampler already worked on. LLAMA_LOCALAI_FAST_SAMPLE=0 runs the upstream code.
 Drop this patch when common/sampling.cpp selects the top-k (or the argmax)
 without filling the full candidate array.
 
 diff --git a/common/localai-fast-sample.h b/common/localai-fast-sample.h
 new file mode 100644
-index 000000000..9914f75c0
+index 000000000..be3203319
 --- /dev/null
 +++ b/common/localai-fast-sample.h
-@@ -0,0 +1,209 @@
+@@ -0,0 +1,280 @@
 +// LocalAI: sampling without the full candidate array.
 +//
 +// common_sampler_sample() fills an n_vocab candidate array from the logits row and runs the whole sampler chain on
@@ -35,10 +37,12 @@ index 000000000..9914f75c0
 +// - top-k prefix: a chain whose first sampler that does anything is top-k (k <= 256) gets the k largest logits
 +//   selected straight from the row, sorted as top-k would leave them; the rest of the chain runs unchanged on them.
 +//
-+// Both give up and leave the row to the upstream code when the order is not unique: a tie at or above the k-th
-+// largest logit (or for the argmax, at the largest), or a NaN. Sorting with ties is not deterministic across
-+// algorithms, so this keeps the result identical to upstream's. They also give up when a backend sampler already
-+// worked on the row.
++// Both keep the result identical to upstream's, ties included. Up to k = 128 top-k is std::partial_sort, a heap
++// select that only acts on a value larger than the smallest one it holds: the same call over the first k logits and
++// those values, in row order, leaves the same order among equal logits. Above 128 upstream sorts in buckets, so a tie
++// at or above the k-th largest logit leaves the row to the upstream code. The argmax leaves a tie at the largest
++// logit to the top-k prefix (or to upstream when the chain has none). Both give up on a NaN and when a backend
++// sampler already worked on the row.
 +//
 +// LLAMA_LOCALAI_FAST_SAMPLE=0 runs the upstream code for every token.
 +#pragma once
@@ -49,6 +53,7 @@ index 000000000..9914f75c0
 +#include <algorithm>
 +#include <cmath>
 +#include <cstdlib>
++#include <functional>
 +#include <vector>
 +
 +struct localai_fast_sample {
@@ -122,10 +127,7 @@ index 000000000..9914f75c0
 +                break;
 +            }
 +        }
-+        if (keeps_max) {
-+            res.argmax = true;
-+            return res;
-+        }
++        res.argmax = keeps_max; // the top-k prefix below takes the rows the argmax leaves (ties)
 +    }
 +
 +    // top-k prefix: every sampler before the first effective top-k leaves the candidates as they are
@@ -156,6 +158,63 @@ index 000000000..9914f75c0
 +    return llama_vocab_n_tokens(llama_model_get_vocab(llama_get_model(ctx)));
 +}
 +
++// index of the unique, finite largest value of the row, or -1 (tie at the maximum, NaN, non finite maximum).
++// Two passes over fixed-width lanes, so the compiler vectorizes them without -ffast-math.
++static inline int32_t localai_fast_sample_row_argmax(const float * logits, int32_t n_vocab) {
++    constexpr int32_t W = 32;
++    float   mx[W];
++    int32_t nans[W] = {};
++    for (int32_t j = 0; j < W; ++j) {
++        mx[j] = -INFINITY;
++    }
++    int32_t i = 0;
++    for (; i + W <= n_vocab; i += W) {
++        for (int32_t j = 0; j < W; ++j) {
++            const float v = logits[i + j];
++            mx[j]    = v > mx[j] ? v : mx[j];
++            nans[j] |= v != v;
++        }
++    }
++    float   best = -INFINITY;
++    int32_t nan  = 0;
++    for (int32_t j = 0; j < W; ++j) {
++        best = mx[j] > best ? mx[j] : best;
++        nan |= nans[j];
++    }
++    for (; i < n_vocab; ++i) {
++        const float v = logits[i];
++        best = v > best ? v : best;
++        nan |= v != v;
++    }
++    if (nan || !std::isfinite(best)) {
++        return -1;
++    }
++    int32_t n = 0, first = -1;
++    for (i = 0; i + W <= n_vocab; i += W) {
++        int32_t c = 0;
++        for (int32_t j = 0; j < W; ++j) {
++            c += logits[i + j] == best;
++        }
++        if (c != 0) {
++            for (int32_t j = 0; first < 0 && j < W; ++j) {
++                if (logits[i + j] == best) {
++                    first = i + j;
++                }
++            }
++            n += c;
++        }
++    }
++    for (; i < n_vocab; ++i) {
++        if (logits[i] == best) {
++            if (first < 0) {
++                first = i;
++            }
++            ++n;
++        }
++    }
++    return n == 1 ? first : -1;
++}
++
 +// the token with the unique, finite largest logit of row idx, or LLAMA_TOKEN_NULL
 +static inline llama_token localai_fast_sample_argmax(localai_fast_sample & f, llama_context * ctx, int32_t idx) {
 +    f.lazy_ctx = nullptr;
@@ -163,23 +222,8 @@ index 000000000..9914f75c0
 +    if (logits == nullptr) {
 +        return LLAMA_TOKEN_NULL;
 +    }
-+    const int32_t n_vocab = localai_fast_sample_n_vocab(ctx);
-+    float   best   = logits[0];
-+    int32_t i_best = 0;
-+    int32_t n_tie  = 0;
-+    bool    nan    = std::isnan(best);
-+    for (int32_t i = 1; i < n_vocab; ++i) {
-+        const float v = logits[i];
-+        nan |= v != v;
-+        if (v > best) {
-+            best   = v;
-+            i_best = i;
-+            n_tie  = 0;
-+        } else if (v == best) {
-+            n_tie++;
-+        }
-+    }
-+    if (nan || n_tie != 0 || !std::isfinite(best)) {
++    const int32_t i_best = localai_fast_sample_row_argmax(logits, localai_fast_sample_n_vocab(ctx));
++    if (i_best < 0) {
 +        return LLAMA_TOKEN_NULL;
 +    }
 +    f.lazy_ctx = ctx;
@@ -187,50 +231,79 @@ index 000000000..9914f75c0
 +    return i_best;
 +}
 +
-+// fills cur with the top_k largest logits of row idx in descending order, as the top-k sampler leaves them; false
-+// (cur unspecified) when the order is not unique or the row is not usable
-+static inline bool localai_fast_sample_top_k(const localai_fast_sample & f, llama_context * ctx, int32_t idx,
-+                                             std::vector<llama_token_data> & cur) {
-+    const float * logits = localai_fast_sample_row(ctx, idx);
-+    const int32_t n_vocab = logits ? localai_fast_sample_n_vocab(ctx) : 0;
-+    const int32_t k = f.top_k;
-+    if (logits == nullptr || n_vocab <= k) {
-+        return false;
-+    }
-+    // min-heap of the k largest seen so far
++// fills cur with the k largest values of the row in descending order, as the top-k sampler leaves them; false (cur
++// unspecified) on a NaN, or on a tie that only the upstream code orders (k > 128). n_vocab > k, 0 < k <= 256.
++static inline bool localai_fast_sample_row_top_k(const float * logits, int32_t n_vocab, int32_t k,
++                                                 std::vector<llama_token_data> & cur) {
 +    const auto cmp = [](const llama_token_data & a, const llama_token_data & b) { return a.logit > b.logit; };
-+    cur.resize(k);
-+    bool nan = false;
++
++    // the first k logits, then every logit larger than the smallest of the k largest seen so far: the only values a
++    // heap select of the row acts on
++    float kept[256]; // min-heap of the k largest, k <= 256
++    bool  nan = false;
++    cur.clear();
 +    for (int32_t i = 0; i < k; ++i) {
 +        nan |= logits[i] != logits[i];
-+        cur[i] = llama_token_data{ i, logits[i], 0.0f };
++        kept[i] = logits[i];
++        cur.push_back(llama_token_data{ i, logits[i], 0.0f });
 +    }
-+    std::make_heap(cur.begin(), cur.end(), cmp);
-+    for (int32_t i = k; i < n_vocab; ++i) {
++    std::make_heap(kept, kept + k, std::greater<float>());
++    const auto take = [&](int32_t i) {
 +        const float v = logits[i];
 +        nan |= v != v;
-+        if (v > cur.front().logit) {
-+            std::pop_heap(cur.begin(), cur.end(), cmp);
-+            cur.back() = llama_token_data{ i, v, 0.0f };
-+            std::push_heap(cur.begin(), cur.end(), cmp);
++        if (v > kept[0]) {
++            std::pop_heap(kept, kept + k, std::greater<float>());
++            kept[k - 1] = v;
++            std::push_heap(kept, kept + k, std::greater<float>());
++            cur.push_back(llama_token_data{ i, v, 0.0f });
 +        }
++    };
++    // most blocks hold nothing to take: test them with fixed-width lanes, so the compiler vectorizes the scan
++    constexpr int32_t W = 32;
++    int32_t i = k;
++    for (; i + W <= n_vocab; i += W) {
++        const float min = kept[0];
++        int32_t     any = 0;
++        for (int32_t j = 0; j < W; ++j) {
++            any |= !(logits[i + j] <= min); // true for NaN too
++        }
++        if (any) {
++            for (int32_t j = 0; j < W; ++j) {
++                take(i + j);
++            }
++        }
++    }
++    for (; i < n_vocab; ++i) {
++        take(i);
 +    }
 +    if (nan) {
 +        return false;
 +    }
-+    std::sort_heap(cur.begin(), cur.end(), cmp); // descending logits
-+    for (int32_t i = 1; i < k; ++i) {
-+        if (cur[i].logit == cur[i - 1].logit) {
++    std::partial_sort(cur.begin(), cur.begin() + k, cur.end(), cmp);
++    cur.resize(k);
++
++    if (k <= 128) {
++        return true;
++    }
++    for (int32_t j = 1; j < k; ++j) {
++        if (cur[j].logit == cur[j - 1].logit) {
 +            return false;
 +        }
 +    }
 +    // a logit outside the selection equal to the k-th largest makes the selection ambiguous
 +    const float kth = cur[k - 1].logit;
 +    int32_t n_ge = 0;
-+    for (int32_t i = 0; i < n_vocab; ++i) {
-+        n_ge += logits[i] >= kth;
++    for (int32_t j = 0; j < n_vocab; ++j) {
++        n_ge += logits[j] >= kth;
 +    }
 +    return n_ge == k;
++}
++
++static inline bool localai_fast_sample_top_k(const localai_fast_sample & f, llama_context * ctx, int32_t idx,
++                                             std::vector<llama_token_data> & cur) {
++    const float * logits = localai_fast_sample_row(ctx, idx);
++    const int32_t n_vocab = logits ? localai_fast_sample_n_vocab(ctx) : 0;
++    return logits != nullptr && n_vocab > f.top_k && localai_fast_sample_row_top_k(logits, n_vocab, f.top_k, cur);
 +}
 diff --git a/common/sampling.cpp b/common/sampling.cpp
 index 353c1db31..c906b2ccd 100644

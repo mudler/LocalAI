@@ -51,10 +51,10 @@ The host chip in the page header shows the free space on the models disk. Its
 local-ai models list
 
 # Install a specific model
-local-ai models install llama-3.2-1b-instruct:q4_k_m
+local-ai models install gemma-4-e2b-it-qat-q4_0
 
 # Start LocalAI with a model from the gallery
-local-ai run llama-3.2-1b-instruct:q4_k_m
+local-ai run gemma-4-e2b-it-qat-q4_0
 ```
 
 To run models available in the LocalAI gallery, you can use the model name as the URI. For example, to run LocalAI with the Gemma 4 E2B model, execute:
@@ -456,7 +456,7 @@ For Kubernetes deployment, see the [Kubernetes installation guide]({{% relref "/
 {{% /tab %}}
 {{% tab title="From Binary" %}}
 
-LocalAI binary releases are available on [GitHub](https://github.com/go-skynet/LocalAI/releases).
+LocalAI binary releases are available on [GitHub](https://github.com/mudler/LocalAI/releases).
 
 ```bash
 # With binary
@@ -632,3 +632,13 @@ Check the [Compatibility Table]({{% relref "/models/compatibility-table" %}}) to
 3. **Organize models**: Keep your models directory organized
 4. **Backup configurations**: Save your YAML configurations
 5. **Monitor resources**: Watch RAM and disk usage
+
+## Scanning GGUF files for malware
+
+Downloaded GGUF files are scanned automatically with a built-in, pure-Go static scanner. The scan **only warns** (a `GGUF scan flagged...` log line, and the same finding as a warning on the install in the web UI Activity page); it never removes a file or fails an install. You can also scan files by hand:
+
+```bash
+local-ai models scan ./models/my-model.gguf [--json]
+```
+
+Exit codes: `0` clean, `2` suspicious or malicious, `1` the file could not be scanned. The scanner checks for data appended after the last tensor (executable and archive signatures, syscall stubs), non-zero alignment padding, tensors that point outside the file, known malware strings and poisoned chat templates. It never executes the file or the template. See [gguf-radar](https://github.com/Root0ne/gguf-radar) (MIT code, rules CC BY 4.0, by Root0ne), which the checks are ported from, and [LocalAI#13727](https://github.com/mudler/LocalAI/issues/13727).

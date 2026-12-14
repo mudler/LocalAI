@@ -14,6 +14,7 @@
 //   expert_host_layers  GPU layers whose experts stay in system memory
 //   fit_stream          the disk streaming mode in force: off | auto | on
 //   moe_cache_mib       GPU cache for the experts in system memory
+//   moe_cache_auto      the cache size was chosen by fit_stream, not set
 //   host_weights_mib    what the load needs in system memory (-1: not measured)
 //   ram_avail_mib       RAM available to the backend (-1: unknown)
 //   streaming           the experts are read from the SSD as needed
@@ -37,7 +38,7 @@ const count = (v) => {
 /**
  * The reading of one loaded model, or null when the entry has none:
  *   { status, reason, auto, gpuLayers, layers, moeCpuLayers,
- *     fitStream, streaming, hostMiB, ramMiB, cacheMiB }
+ *     fitStream, streaming, hostMiB, ramMiB, cacheMiB, cacheAuto }
  * gpuLayers, layers and moeCpuLayers are null when the counts do not make
  * sense (more layers on the GPU than the model has). The MiB values are null
  * when not measured.
@@ -61,6 +62,7 @@ export function readAutofit(entry) {
     hostMiB: count(raw.host_weights_mib),
     ramMiB: count(raw.ram_avail_mib),
     cacheMiB: count(raw.moe_cache_mib),
+    cacheAuto: raw.moe_cache_auto === true,
   }
 }
 

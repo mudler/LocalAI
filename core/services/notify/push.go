@@ -185,6 +185,20 @@ type pushPayload struct {
 	Link  string `json:"link"`
 }
 
+// pushTitle is the title of a push. A push shows nothing else, so a row of an
+// add-on starts with the name the host knows it by: its own words cannot pass
+// for a message of LocalAI.
+func pushTitle(n Notification) string {
+	if n.Source != SourceAddon {
+		return n.Title
+	}
+	name, _ := n.Params["name"].(string)
+	if name == "" {
+		name = n.Origin
+	}
+	return cutRunes(name+" (add-on): "+n.Title, MaxTitleRunes)
+}
+
 // Send pushes n to every browser of its owner. A subscription that the push
 // service reports gone (404 or 410) is dropped. A failure is logged and does
 // not stop the others.
@@ -201,7 +215,7 @@ func (p *Pusher) Send(ctx context.Context, n Notification) {
 		p.o.Logger.Warn("notify: no VAPID keys", "error", err)
 		return
 	}
-	body, _ := json.Marshal(pushPayload{Title: n.Title, Link: n.Link})
+	body, _ := json.Marshal(pushPayload{Title: pushTitle(n), Link: n.Link})
 	for _, s := range subs {
 		resp, err := webpush.SendNotificationWithContext(ctx, body,
 			&webpush.Subscription{Endpoint: s.Endpoint, Keys: webpush.Keys{P256dh: s.P256dh, Auth: s.Auth}},

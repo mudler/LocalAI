@@ -14,6 +14,9 @@
         "loading": "Die {{engine}}-Einstellungen werden geladen",
         "default": "Standard",
         "defaultIs": "Standard ({{value}})",
+        "defaultTexts": {
+          "options_no_host": "on while streaming from the SSD"
+        },
         "on": "An",
         "off": "Aus",
         "auto": "Automatisch",
@@ -80,6 +83,7 @@
             "options_n_cpu_ffn": "Dichte FFN-Schichten auf der CPU",
             "options_moe_cache_cpu_share": "CPU-Anteil des MoE-Caches",
             "options_moe_cache_host_mib": "Host-Stufe des MoE-Caches (MiB)",
+            "options_no_host": "Pageable host memory",
             "options_lazy_mode": "Verzögertes Laden",
             "options_split_mode": "Aufteilung auf mehrere GPUs",
             "options_device": "Geräte",
@@ -141,14 +145,24 @@
             "options_localai_drop_page_cache": "Zusätzliche Modellkopie im Speicher freigeben",
             "options_localai_fast_sample": "Das nächste Wort schneller wählen",
             "options_localai_graph_arenas": "Weniger Vorbereitung zwischen den Wörtern",
-            "options_localai_split_gate": "Schnellere Antworten kleiner Modelle auf Jetson Thor",
+            "options_localai_split_gate": "Gate-Gewichte bei kurzen Zeilen getrennt lesen",
             "options_localai_small_k_inclusive": "Schnellere Antworten weiterer kleiner Modelle auf Jetson Thor",
+            "options_localai_mmvq_geom": "Schnelleres Decodieren von Mixture-of-Experts-Modellen auf Jetson Thor",
+            "options_localai_li_small_tile": "Schnelleres Dekodieren mehrerer Anfragen auf DGX Spark und Jetson Thor",
+            "options_localai_hc_norm": "Schnelleres Lesen von Prompts für Qwen4 auf DGX Spark und Jetson Thor",
             "options_localai_rdna35_q6k_mmq": "Q6_K-Modelle auf AMD: Prompts schneller lesen",
             "options_localai_rdna35_fa_wmma_nogqa": "Mehr Modelle auf AMD: Prompts schneller lesen",
             "options_localai_metal_moe_fewrow": "Mixture-of-Experts-Modelle schneller auf Apple",
             "options_localai_metal_fa_gqa": "Schnellere Antworten in langen Chats auf Apple",
             "options_localai_moe_stream": "Schnellere Prompts bei zu großen Modellen",
             "options_localai_moe_prefetch": "Nächste Experten früher lesen bei zu großen Modellen",
+            "options_localai_moe_cache_preload": "MoE-Cache beim Laden des Modells füllen",
+            "options_localai_mmq_fused_iq": "Schnelleres Lesen von Prompts bei mehr MoE-Modellen auf NVIDIA",
+            "options_localai_fa_q4_0_rows": "Schnelleres Decodieren langer Kontexte mit q4_0-Cache auf NVIDIA",
+            "options_localai_mtp_lookup": "Wiederholten Text mit MTP nutzen",
+            "options_localai_mmq_group": "Kleinere Blöcke für Experten",
+            "options_localai_gdn_mma": "Tensor-Kerne für GDN",
+            "options_localai_ngram_auto": "Aus dem Text vorschlagen, wenn es kein Entwurfsmodell gibt",
             "options_spec_adaptive": "Adaptive Entwurfslänge (ältere Option)",
             "options_spec_mode": "Entwurfslänge"
         },
@@ -370,9 +384,16 @@
             "draftOff": {
                 "name": "Aus",
                 "short": "Aus",
-                "text": "Keine Entwürfe: Jedes Token kommt nur vom Modell.",
+                "text": "Gar keine Entwürfe: kein Entwurfsmodell, kein MTP und kein Vorschlagen aus dem Text. Schreibt spec_type: none.",
                 "bestFor": "Viele parallele Anfragen und Geschwindigkeitsvergleiche.",
-                "line": "Keine Entwürfe."
+                "line": "Gar keine Entwürfe."
+            },
+            "draftAuto": {
+                "name": "Automatisch",
+                "short": "Automatisch",
+                "text": "Nichts ist gesetzt. LocalAI kann aus dem Text der Anfrage und der Antwort vorschlagen und hört auf, wo sich das nicht lohnt.",
+                "bestFor": "Normaler Chat.",
+                "line": "Nichts gesetzt: LocalAI entscheidet."
             },
             "draftChat": {
                 "name": "Chat: Entwurfsmodell",
@@ -442,7 +463,11 @@
             "modes": {
                 "off": {
                     "label": "Aus",
-                    "doc": "Keine Entwürfe. Jedes Token kommt allein vom Modell."
+                    "doc": "Gar keine Entwürfe: kein Entwurfsmodell, kein MTP und kein Vorschlagen aus dem Text. Schreibt spec_type: none."
+                },
+                "auto": {
+                    "label": "Automatisch",
+                    "doc": "Nichts ist gesetzt. LocalAI kann aus dem Text der Anfrage und der Antwort vorschlagen und hört auf, wo sich das nicht lohnt."
                 },
                 "ngram": {
                     "label": "N-Gramm",
@@ -506,8 +531,8 @@
             "streams": {
                 "label": "Entwürfe über N Streams pausieren",
                 "hint": "Entwürfe pausieren, solange mehr Anfragen als dieser Wert gleichzeitig generieren, und laufen weiter, wenn die Last sinkt. 0 pausiert nie.",
-                "autoDefault": "1 mit MTP, 0 mit anderen Drafts",
-                "autoHint": "Bei Automatisch erstellt MTP Entwürfe für jeweils eine Anfrage: damit mehr Anfragen Entwürfe nutzen, setze eine höhere Zahl (0 pausiert nie), oder wähle Aus, um Entwürfe zu beenden. Andere Drafter pausieren nicht: Automatisch behält Entwürfe nur, wo sie schneller sind."
+                "autoDefault": "0",
+                "autoHint": "Bei Automatisch pausiert kein Drafter: Automatisch behält Entwürfe nur, wo sie schneller sind. Um Entwürfe ab einer Anzahl Anfragen zu pausieren, setze die Zahl hier (0 pausiert nie), oder wähle Aus, um Entwürfe zu beenden. Ein Modell, das spec_p_min über 0 setzt, behält MTP bei einer Anfrage."
             },
             "picker": {
                 "label": "Entwurfsmodell",
@@ -610,14 +635,24 @@
             "options_localai_drop_page_cache": "Auf einer GPU, die sich den Speicher mit der CPU teilt, hinterlässt ein aus der Datei gelesenes Modell eine zweite Kopie der Gewichte im Seitencache. Diese Einstellung verwirft die Kopie schon beim Laden, sodass die Gewichte den Speicher nur einmal belegen und ein größeres Modell oder ein größerer Kontext passt. Die Geschwindigkeit ändert sich nicht. Beim erneuten Laden desselben Modells wird die Datei wieder von der Festplatte gelesen.",
             "options_localai_fast_sample": "Das Sampling nimmt die größten Logits direkt aus der Ausgabezeile, statt eine Kandidatenliste über das ganze Vokabular aufzubauen und zu sortieren. Die gezogenen Token sind dieselben. Dekodierung 2,7 % bis 3,8 % schneller auf GB10 mit Qwen3-8B bei 1 und 8 Streams; auf Thor liegt der Unterschied im Rauschen.",
             "options_localai_graph_arenas": "Dekodier- und spekulative Prüfschritte behalten den Graphen jeder Batch-Form, statt ihn bei jeder Änderung der Zahl der Streams oder der entworfenen Token neu aufzubauen. Backport eines offenen llama.cpp-Pull-Requests. Mit einem Draft-Modell dekodiert Qwen3-8B auf GB10 5 % bis 8 % schneller; einfache und MTP-Dekodierung gleich oder schneller.",
-            "options_localai_split_gate": "Dekodierung von Modellen mit kurzen Zeilen (kleine Modelle): Der Matrix-Vektor-Kernel liest die Gate-Gewichte in einer eigenen Schleife. Backport eines offenen llama.cpp-Pull-Requests, mit identischen Ergebnissen. Automatisch führt dies nur auf Jetson Thor aus, wo Qwen2.5 1.5B und 3B 3 % bis 4 % schneller dekodierten. Ein führt es auf jeder GPU mit diesem Kernel aus: Auf GB10 änderte sich nichts, und der Autor berichtet 11 % bis 21 % auf einer RTX 3060, was LocalAI nicht gemessen hat. Aus führt den Upstream-Code aus.",
+            "options_localai_split_gate": "Der Matrix-Vektor-Kernel liest die Gate-Gewichte kurzer Zeilen in einer eigenen Schleife. Automatisch auf Jetson Thor und bei dichten Q4_K-Zeilen mit 1536 Werten oder dichten Q3_K oder IQ4_XS-Zeilen mit 2048 Werten auf NVIDIA Ampere oder neuer.",
             "options_localai_small_k_inclusive": "Dekodierung von Modellen, deren Zeilen genau an der Grenze für kurze Zeilen liegen (zum Beispiel 2048 Werte bei Q4_K): Sie nutzen ebenfalls den Matrix-Vektor-Kernel für kurze Zeilen. Aus einer früheren Fassung eines offenen llama.cpp-Pull-Requests, mit identischen Ergebnissen. Automatisch führt dies nur auf Jetson Thor aus, wo Qwen2.5-3B Q4_K_M 18 % und OLMoE 7 % schneller dekodierten, zusammen mit der Gate-Gewichtsschleife 22 % und 18 %. Ein führt es auf jeder GPU mit diesem Kernel aus: Auf GB10 war es 1 % bis 3 % langsamer. Aus führt den Upstream-Code aus.",
+            "options_localai_mmvq_geom": "Startgeometrie des Matrix-Vektor-Kernels für Matmuls mit einem Token beim Decodieren von Mixture-of-Experts-Modellen mit Q5_K-, Q6_K- und Q8_0-Gewichten: ein Block aus 1 oder 2 Warps auf 4 Zeilen statt 4 Warps auf einer Zeile, für ein Token einer Experten-Matmul und für 1 bis 3 Spalten der übrigen Matmuls. Automatisch führt dies nur auf Jetson Thor aus, wo das Decodieren eines 35B-A3B-Modells mit 3B aktiven Parametern 5 % bis 8 % schneller war, ein Fenster von 2 oder 3 Tokens in llama-bench 7 % bis 9 % schneller und das Decodieren mit MTP bis zu 1 % schneller. Auf GB10 wurde es nicht gemessen. Ein führt es auf jeder NVIDIA-GPU aus. Aus (0) nutzt die Upstream-Geometrie. Die Summe einer Zeile wird in anderer Reihenfolge addiert, daher kann das einfache Decodieren sich in den letzten Bits vom Upstream-Ergebnis unterscheiden; die MTP-Ausgabe war identisch.",
+            "options_localai_li_small_tile": "Dekodieren mehrerer Sequenzen und spekulative Prüfung bei Modellen mit einem 4-Kopf-Indexer zur Blockauswahl (Qwen4): Bei 2 bis 7 Tokens liest der Indexer die Schlüssel einmal für mehrere Tokens statt einmal pro Token. Aus einem offenen llama.cpp-Pull-Request. Auto nutzt es nur auf DGX Spark (GB10) und Jetson Thor. Auf Thor war ein 35B-A3B-Modell mit 3B aktiven Parametern beim Dekodieren von 4 oder 6 Sequenzen bei 32K Kontext 3% bis 5% schneller und mit 4 Sequenzen bei 100K 11% schneller; ein einzelner Stream mit MTP gewann bis zu 2%. Auf GB10 waren 6 Sequenzen bei 32K 5% und bei 100K 34% schneller, 4 Sequenzen bei 100K 18%. An nutzt es auf jeder GPU. Aus führt den Upstream-Code aus. Die Prompt-Verarbeitung ändert sich nicht.",
+            "options_localai_hc_norm": "Lesen von Prompts bei Modellen mit Hyper-Connection-Residualströmen (Qwen4): Die Normalisierung vor jeder Mischung schreibt ihren normalisierten Strom nicht. Die Matmul quantisiert ihre Eingabe direkt aus dem Rohstrom, und die Mischung berechnet die Normalisierung erneut, sodass jede Mischung weniger Speicher bewegt. Die Ausgabe ist bitgenau gleich der der Upstream-Knoten. Automatisch nutzt es nur auf DGX Spark (GB10) und Jetson Thor. Mit einem 35B-A3B-Modell las GB10 Prompts von 4K, 16K und 100K Token 4% bis 5% schneller und Thor Prompts von 4K und 16K Token etwa 2% schneller. Ein nutzt es auf jeder NVIDIA-GPU. Aus führt den Upstream-Code aus. Decodierung und Prompts unter 32 Token ändern sich nicht.",
             "options_localai_rdna35_q6k_mmq": "Q6_K-Gewichte mit 257 bis 512 Prompt-Tokens nutzen den quantisierten Matmul-Kernel statt einer Dequantisierung und einer hipBLAS-Matmul. Prompt-Verarbeitung für ein Q6_K-Modell mit 8B auf Strix Halo 8,7 bis 10,1 % schneller.",
             "options_localai_rdna35_fa_wmma_nogqa": "Modelle ohne Grouped-Query-Attention, etwa OLMoE, führen die Prompt-Attention auf dem WMMA-Flash-Attention-Kernel aus. Prompt-Verarbeitung für OLMoE auf Strix Halo 2 bis 6 % schneller.",
             "options_localai_metal_moe_fewrow": "MoE-Modelle mit Q8_0-Experten: 8 bis 31 Tokens, die zum selben Experten geleitet werden, teilen sich ein Lesen seiner Gewichte. OLMoE dekodierte bei 8 bis 16 Sequenzen 1,5- bis 1,7-mal schneller.",
             "options_localai_metal_fa_gqa": "Die Decode-Attention liest jedes K/V-Element einmal für alle Query-Heads einer GQA-Gruppe, ab einem KV von 4096 Tokens. Bis zu 1,10-mal schneller bei 32K Kontext.",
             "options_localai_moe_stream": "Passt ein MoE-Modell nicht in den Speicher, bleiben seine Experten in der Modelldatei und der MoE-Cache hält die benutzten. Prompts lesen jeden Experten einmal pro 4096 Token mit mehreren Threads statt einen Page Fault nach dem anderen. Auf GB10 liefen Prompts 1,6- bis 1,7-mal schneller als mit den Experten auf der CPU aus der Abbildung und 2,5- bis 5-mal schneller als mit Aus, bei gleicher Ausgabe und halbem RAM-Spitzenverbrauch. Aus streamt wie bisher die ganze Abbildung.",
-            "options_localai_moe_prefetch": "Während eine Schicht eines MoE-Modells, das teils von der Festplatte läuft, einen Prompt liest, werden die Experten der nächsten Schicht, die sie am meisten nutzte, von der Festplatte gelesen, so viele wie die Festplatte in dieser Zeit schafft, in 384 MiB Hostspeicher aus der Geräteebene des MoE-Caches. Auf GB10, Jetson Thor und einem Apple M4 mit 16 GB liefen Prompts von der Festplatte 1,09x bis 1,20x schneller und mit dem Modell im Page Cache 0,99x bis 1,06x, mit derselben Ausgabe und der Generierung innerhalb von 2 %. Aus liest jeden Experten, wenn die Schicht ihn braucht."
+            "options_localai_moe_prefetch": "Während eine Schicht eines MoE-Modells, das teils von der Festplatte läuft, einen Prompt liest, werden die Experten der nächsten Schicht, die sie am meisten nutzte, von der Festplatte gelesen, so viele wie die Festplatte in dieser Zeit schafft, in 384 MiB Hostspeicher aus der Geräteebene des MoE-Caches. Auf GB10, Jetson Thor und einem Apple M4 mit 16 GB liefen Prompts von der Festplatte 1,09x bis 1,20x schneller und mit dem Modell im Page Cache 0,99x bis 1,06x, mit derselben Ausgabe und der Generierung innerhalb von 2 %. Aus liest jeden Experten, wenn die Schicht ihn braucht.",
+            "options_localai_moe_cache_preload": "Wenn ein Modell einen MoE-Cache nutzt, zählt beim Laden ein Batch in Promptgröße die Experten, die jede Schicht nutzt, und kopiert die meistgenutzten in den Cache auf dem Gerät, damit die ersten Prompts sie nicht aus der Modelldatei lesen. Auf GB10, mit einem 47-GB-MoE-Modell im Streaming unter einem Budget von 31 GiB, antwortete der erste kurze Prompt in 0,72 s statt 2,15 s und der erste Prompt mit 6K Tokens in 6,6 s statt 7,8 s, bei 3 s mehr Ladezeit und gleicher Ausgabe. Spätere Prompts und die Generierung blieben gleich. Aus lässt den Cache beim Laden leer.",
+            "options_localai_mmq_fused_iq": "Prompt-Verarbeitung von Mixture-of-Experts-Modellen mit Experten in IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS oder IQ3_S: Die Gate- und Up-Matmuls und das GLU einer Schicht laufen als ein Kernel, was llama.cpp upstream nur für Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS und NVFP4 macht. Die Aktivierungen werden einmal statt zweimal quantisiert und die Experten einmal statt zweimal sortiert, und der GLU-Kernel entfällt. Auf GB10 las Qwen3.8 Flash-Next IQ3_XXS Prompts mit 3,9K und 5,8K Tokens bei einem Ubatch von 2048 um 2,5 % bis 2,8 % schneller und bei 4096 um 4,0 % bis 4,8 % schneller; die Generierung und Prompts eines von der Festplatte gestreamten Modells blieben gleich. Jeder Wert wird in einem Block summiert, wie im fusionierten Kernel von upstream, daher können die letzten Stellen vom nicht fusionierten Pfad abweichen (so viel wie bei einer anderen Ubatch-Größe). Aus nutzt den Pfad von upstream.",
+            "options_localai_fa_q4_0_rows": "Decodieren von Modellen, die in einem langen Kontext nur einige Zellen lesen (die Sparse-Attention-Schichten von Qwen4), mit einem q4_0-K/V-Cache: nur die benötigten Zellen werden nach f16 umgewandelt und der Sparse-MMA-Kernel läuft, wo der dichte Kernel jede Zelle las. Backport eines offenen llama.cpp-Pull-Requests. Auf GB10 decodierte Qwen3.8 Flash-Next IQ3_XXS bei 32K Kontext 10% schneller und bei 64K 21% schneller; kurze Kontexte änderten sich nicht. Es ist ein anderer Kernel als der dichte, daher kann eine lange Greedy-Antwort nach einigen Dutzend Wörtern abweichen. Aus führt den Upstream-Pfad aus.",
+            "options_localai_mtp_lookup": "Bei einem Slot und automatischem MTP prüft das Modell kopierte Fortsetzungen. Ohne Zeitgewinn kehrt es zu MTP zurück.",
+            "options_localai_mmq_group": "Auto wählt passende Formen auf integrierten NVIDIA-GPUs ab Compute Capability 11.0. Ein testet auch andere kompatible Formen und NVIDIA-GPUs.",
+            "options_localai_gdn_mma": "Automatisch schließt Jetson AGX Orin und Thor ein. Aus deaktiviert den Kernel auf allen NVIDIA-GPUs.",
+            "options_localai_ngram_auto": "Ohne Entwurfsmodell und ohne MTP schlägt der Server aus dem Text selbst Tokens vor: Er kopiert, was beim letzten Auftreten der aktuellen Wörter folgte, und das Modell prüft jedes vorgeschlagene Token, sodass die Ausgabe gleich bleibt. Er misst, was das Vorschlagen kostet, und hört auf, wo es sich nicht lohnt; Modelle, die teils von der Festplatte laufen, verlieren nichts. Auf GB10 mit Qwen3-8B bei 1 Stream waren Antworten, die ihre Eingabe wiederholen (Code-Änderungen, Zitate), 2,7- bis 5,4-mal schneller; anderer Text lag innerhalb von 1 % der Geschwindigkeit ohne. Ein Modell mit spec_type: none bekommt dieses Vorschlagen nie, auch wenn dieser Schalter an ist. Aus behält das Verhalten von llama.cpp: ohne Entwurfsmodell kein Vorschlagen."
         },
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "Bei langen Prompts beginnt die Antwort etwas früher; Automatisch nutzt dies nur auf NVIDIA GB10 (DGX Spark). Ausschalten, wenn die Ergebnisse genau wie ohne sein müssen, denn sie können minimal abweichen.",
@@ -628,14 +663,24 @@
             "options_localai_drop_page_cache": "Wo Prozessor und GPU den Speicher teilen, passt ein größeres Modell oder ein größerer Kontext. Ausschalten, wenn dasselbe Modell oft neu geladen wird und schneller starten soll.",
             "options_localai_fast_sample": "Antworten werden etwas schneller geschrieben, mit denselben Wörtern.",
             "options_localai_graph_arenas": "Antworten kommen etwas schneller, vor allem mit einem Draft-Modell.",
-            "options_localai_split_gate": "Kleine Modelle schreiben Antworten auf NVIDIA Jetson Thor etwas schneller, mit identischen Ergebnissen. Automatisch nutzt dies nur dort.",
+            "options_localai_split_gate": "Automatisch auf Jetson Thor und bei dichten Q4_K-Zeilen mit 1536 Werten oder dichten Q3_K oder IQ4_XS-Zeilen mit 2048 Werten auf NVIDIA Ampere oder neuer.",
             "options_localai_small_k_inclusive": "Einige kleine Modelle, etwa Qwen2.5-3B, schreiben Antworten auf NVIDIA Jetson Thor deutlich schneller, mit identischen Ergebnissen. Automatisch nutzt dies nur dort.",
+            "options_localai_mmvq_geom": "Mixture-of-Experts-Modelle mit Q5_K-, Q6_K- und Q8_0-Gewichten decodieren auf NVIDIA Jetson Thor einige Prozent schneller. Automatisch nutzt dies nur dort. Das einfache Decodieren kann sich in den letzten Bits eines Ergebnisses unterscheiden; mit 0 wird es ausgeschaltet.",
+            "options_localai_li_small_tile": "Qwen4-Modelle schreiben Antworten auf DGX Spark und NVIDIA Jetson Thor etwas schneller, wenn mehrere Anfragen gleichzeitig laufen, vor allem bei langen Chats. Automatisch nutzt das nur dort.",
+            "options_localai_hc_norm": "Qwen4-Modelle lesen lange Prompts auf DGX Spark und NVIDIA Jetson Thor etwas schneller, mit gleicher Ausgabe. Automatisch nutzt dies nur dort.",
             "options_localai_rdna35_q6k_mmq": "Mit Q6_K-Modelldateien werden Prompts auf AMD-RDNA3.5-Grafik wie Strix Halo früher gelesen.",
             "options_localai_rdna35_fa_wmma_nogqa": "Manche Modelle wie OLMoE lesen Prompts auf AMD-RDNA3.5-Grafik etwas früher.",
             "options_localai_metal_moe_fewrow": "Mixture-of-Experts-Modelle im Format Q8_0 beantworten auf Apple-GPUs viele Anfragen gleichzeitig schneller.",
             "options_localai_metal_fa_gqa": "Auf Apple-GPUs werden Antworten schneller, sobald Chat oder Dokument lang sind.",
             "options_localai_moe_stream": "Mixture-of-Experts-Modelle, die teils von der Festplatte laufen, lesen Prompts früher und brauchen weniger Speicher.",
             "options_localai_moe_prefetch": "Mixture-of-Experts-Modelle, die teils von der Festplatte laufen, lesen Prompts früher, im selben Speicher.",
+            "options_localai_moe_cache_preload": "Die ersten Prompts von Mixture-of-Experts-Modellen mit MoE-Cache werden früher gelesen, bei einigen Sekunden mehr Ladezeit.",
+            "options_localai_mmq_fused_iq": "Mixture-of-Experts-Modelle in den Formaten IQ2 und IQ3 lesen Prompts auf NVIDIA-Grafik einige Prozent früher. Bei einer knappen Entscheidung können die gewählten Wörter abweichen, wie bei jeder Änderung der Batchgröße.",
+            "options_localai_fa_q4_0_rows": "Mit einem q4_0-K/V-Cache werden lange Kontexte auf NVIDIA-Grafik 10% bis 20% schneller decodiert. Bei einer knappen Entscheidung können die gewählten Wörter abweichen.",
+            "options_localai_mtp_lookup": "Kann das Kopieren längerer Texte beschleunigen.",
+            "options_localai_mmq_group": "Kann die Verarbeitung der Eingabe beschleunigen.",
+            "options_localai_gdn_mma": "Auch bei Greedy-Decoding kann sich der Text ändern.",
+            "options_localai_ngram_auto": "Antworten, die Text aus dem Prompt wiederholen, etwa Code-Änderungen und Zitate, kommen schneller; andere Antworten werden nicht langsamer.",
             "options_fit_stream": "Was geschieht, wenn das Modell nicht in den Systemspeicher passt. Automatisch liest die Experten nur dann von der SSD, wenn das Modell nicht in den Speicher passt. An liest sie immer von der SSD. Aus lädt ein solches Modell nicht und meldet einen klaren Fehler, statt von der SSD zu lesen. Der Standard der ganzen Instanz ist die Umgebungsvariable LOCALAI_FIT_STREAM; diese Einstellung hat Vorrang. Das Streaming liest nur von der SSD und schreibt nie darauf."
         },
         "hardware": "Ändert nur {{hardware}}. Anderswo hat diese Einstellung keine Wirkung.",

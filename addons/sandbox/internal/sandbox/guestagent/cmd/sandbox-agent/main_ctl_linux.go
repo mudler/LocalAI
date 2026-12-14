@@ -25,10 +25,16 @@ type ctlDir interface {
 // ctl/agent.sock and forwards the ports in SANDBOX_AGENT_PORTS to
 // ctl/port-<n>.sock. It never returns.
 func runCtl(ctl string) {
-	if err := guestagent.Boot(guestagent.RealSys{}, guestagent.BootConfig{
+	cfg := guestagent.BootConfig{
 		Uid: agentUID, Gid: agentGID,
 		LowerBind: "/mnt/lower", UpperBind: "/mnt/upper", PlainOverlay: true,
-	}); err != nil {
+	}
+	// The host binds /mnt/delta for a sandbox that shares its lower tree.
+	delta := os.Getenv(guestagent.EnvDelta) == "1" //nolint:forbidigo // guest agent entry point; the host passes its settings through the environment
+	if delta {
+		cfg.DeltaBind = "/mnt/delta"
+	}
+	if err := guestagent.Boot(guestagent.RealSys{}, cfg); err != nil {
 		failCtl("boot: %v", err)
 	}
 	// The sandbox gives the init process its capabilities as ambient. A
@@ -40,7 +46,7 @@ func runCtl(ctl string) {
 	if err != nil {
 		failCtl("%v", err)
 	}
-	sl, srv, err := serveCtl(dir, guestagent.ParsePortList(os.Getenv(guestagent.EnvPorts))) //nolint:forbidigo // guest agent entry point; the host passes its settings through the environment
+	sl, srv, err := serveCtl(dir, guestagent.ParsePortList(os.Getenv(guestagent.EnvPorts)), delta) //nolint:forbidigo // guest agent entry point; the host passes its settings through the environment
 	if err != nil {
 		failCtl("%v", err)
 	}
@@ -81,13 +87,14 @@ func retry(tries int, wait time.Duration, f func() error) (err error) {
 // The order is a security property: the first request the agent accepts can
 // start a command, and that command must not find the sockets or the
 // descriptors of the agent. When Hide fails, nothing listens.
-func serveCtl(dir ctlDir, ports []int) (*guestagent.SwitchListener, *guestagent.Server, error) {
+func serveCtl(dir ctlDir, ports []int, delta bool) (*guestagent.SwitchListener, *guestagent.Server, error) {
 	if err := dir.Hide(); err != nil {
 		return nil, nil, fmt.Errorf("hide the control folder: %w", err)
 	}
 	sl := &guestagent.SwitchListener{Listen: func() (net.Listener, error) { return dir.Listen("agent.sock") }}
 	srv := &guestagent.Server{
 		Spawner: newSpawner(),
+		Delta:   delta,
 		// Guest writes reach the host files at once, so there is nothing to
 		// flush: the host pauses the sandbox instead of freezing a disk.
 		Checkpoint: sl.Stop,

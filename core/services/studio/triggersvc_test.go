@@ -64,8 +64,10 @@ func newShared() *shared {
 	ag, _ := agents.NewJSON("")
 	ns, _ := notify.NewJSON("")
 	ts, _ := triggers.NewJSON("")
-	fs, blobs := newFilesWithBlobs()
-	return &shared{chats: st, files: fs, transfers: hostops.NewTransfers(blobs), agents: ag, notices: ns, trg: ts,
+	fs, blobs, spool := newFilesWithBlobs()
+	transfers := hostops.NewTransfers(blobs)
+	transfers.UseSpool(spool)
+	return &shared{chats: st, files: fs, transfers: transfers, agents: ag, notices: ns, trg: ts,
 		clock:  &tclock{t: time.Date(2026, 10, 27, 7, 0, 0, 0, time.UTC)},
 		addons: &fakeAddons{tools: map[string][]studio.AddonTool{alice: {addonTool("office", "read-doc"), {Name: "addon__sandbox__bash", AddonID: "sandbox", Action: true, Description: "bash"}}}},
 	}

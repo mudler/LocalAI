@@ -10,10 +10,13 @@ export function badgeText(unread) {
   return unread > 99 ? '99+' : String(unread)
 }
 
-// What sent a notification: trigger, connector or system. Items stored before
-// the server said so have no source; a run can only come from a trigger.
+const SOURCES = ['trigger', 'connector', 'system', 'addon']
+
+// What sent a notification: trigger, connector, system or an add-on. Items
+// stored before the server said so have no source; a run can only come from a
+// trigger.
 export function sourceOf(n) {
-  if (n?.source === 'trigger' || n?.source === 'connector' || n?.source === 'system') return n.source
+  if (SOURCES.includes(n?.source)) return n.source
   if (n?.kind === 'run_ended' || n?.kind === 'run_failed') return 'trigger'
   return 'system'
 }
@@ -60,7 +63,27 @@ export function toneOf(n) {
   return 'accent'
 }
 
-const SOURCE_ICON = { trigger: 'bolt', connector: 'plug', system: 'info' }
+// The add-on that sent a notification, as the server named it: { id, name },
+// or null for any other item. The words of the add-on are never read for this.
+const ADDON_ID = /^[a-z][a-z0-9-]{0,63}$/
+export function addonOf(n) {
+  if (n?.source !== 'addon') return null
+  const id = typeof n.params?.addon === 'string' && ADDON_ID.test(n.params.addon) ? n.params.addon : ''
+  const name = typeof n.params?.name === 'string' && n.params.name ? n.params.name : id
+  return { id, name }
+}
+
+// An add-on item opens only a page of that add-on.
+function addonTarget(n) {
+  const { id } = addonOf(n)
+  const link = n.link || ''
+  const prefix = `/app/addons/${id}/`
+  if (!id || !link.startsWith(prefix) || link.includes('\\')) return ''
+  const path = link.slice(prefix.length).split(/[?#]/)[0]
+  return path.split('/').some(s => !s || s.startsWith('.') || s.includes('%')) ? '' : link
+}
+
+const SOURCE_ICON = { trigger: 'bolt', connector: 'plug', system: 'info', addon: 'puzzle' }
 
 export function iconOf(n) {
   if (n?.code === RUN_LIVE) return 'refresh'
@@ -86,6 +109,7 @@ const CHATS_PATH = /^\/app\/chats(?:[/?#]|$)/
 // inside the app are followed. With the chats off a link into the chats goes
 // nowhere (chatsOn false): the row stays in the list, read-only.
 export function targetOf(n, chatsOn = true) {
+  if (sourceOf(n) === 'addon') return addonTarget(n)
   const link = n?.link || ''
   let target = link.startsWith('/app/') ? link : sourceOf(n) === 'connector' ? '/app/chats/connectors' : ''
   // An update run always leads to its page, also when the server stored no link.

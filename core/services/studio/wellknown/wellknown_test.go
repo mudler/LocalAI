@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -885,10 +884,10 @@ var _ = Describe("the sidebar order of nav.json", func() {
 		Expect(top.IDs).To(Equal(wellknown.NavBuiltinIDs))
 	})
 
-	It("lists Projects right after Files, so a nav.json written for it loads", func() {
-		i := slices.Index(wellknown.NavBuiltinIDs, "files")
-		Expect(i).To(BeNumerically(">=", 0))
-		Expect(wellknown.NavBuiltinIDs[i+1]).To(Equal("projects"))
+	It("lists the built-in ids in the order of the default sidebar", func() {
+		Expect(wellknown.NavBuiltinIDs).To(Equal([]string{
+			"home", "projects", "files", "pages", "memory", "agents", "skills", "connections", "addons", "models",
+		}))
 	})
 
 	It("has no way to name New chat, Chats, settings or the search", func() {
@@ -1033,4 +1032,28 @@ var _ = Describe("the sidebar order of nav.json", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(doc.Exists).To(BeFalse())
 	})
+})
+
+var _ = Describe("add-on widgets of home.json", func() {
+	DescribeTable("takes a widget of an add-on, with an optional title and size and keys it does not know",
+		func(widget string) {
+			_, errs := wellknown.Validate(wellknown.Home, []byte(`{"widgets":[`+widget+`]}`))
+			Expect(errs).To(BeEmpty())
+		},
+		Entry("the smallest", `{"id":"a","type":"addon","addon":"notes","widget":"overview"}`),
+		Entry("with a title and a size", `{"id":"a","type":"addon","addon":"notes","widget":"overview","title":"Mine","size":"s"}`),
+		Entry("with another key", `{"id":"a","type":"addon","addon":"notes","widget":"overview","extra":true}`),
+	)
+
+	DescribeTable("refuses an add-on widget that does not name both, in words",
+		func(widget, want string) {
+			_, errs := wellknown.Validate(wellknown.Home, []byte(`{"widgets":[`+widget+`]}`))
+			Expect(strings.Join(errs, "\n")).To(ContainSubstring(want))
+		},
+		Entry("no add-on", `{"id":"a","type":"addon","widget":"overview"}`, `widgets[0].addon: an add-on widget names its add-on`),
+		Entry("no widget", `{"id":"a","type":"addon","addon":"notes"}`, `widgets[0].widget: an add-on widget names the widget`),
+		Entry("a path as the add-on", `{"id":"a","type":"addon","addon":"../x","widget":"overview"}`, `widgets[0].addon:`),
+		Entry("a component as the widget", `{"id":"a","type":"addon","addon":"notes","widget":"Overview"}`, `widgets[0].widget:`),
+		Entry("a number", `{"id":"a","type":"addon","addon":3,"widget":"overview"}`, `widgets[0].addon:`),
+	)
 })

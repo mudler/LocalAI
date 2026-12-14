@@ -11,7 +11,6 @@ const REQUIRED = 'This server requires this add-on, so it cannot be turned off o
 const adminOf = (id, required) => ({ canStart: false, canStop: !required, required, managementUrl: `/app/addons?manage=${id}` })
 const addon = (id, title, required) => app({ id, name: id, title, admin: adminOf(id, required), icon: undefined, mainPage: undefined })
 const record = (id, title, required) => installedAddon({ id, title, required, icon: undefined, mainPage: undefined })
-const tile = (page, id) => page.locator(`[data-testid="addon-tile"][data-app="${id}"]`)
 
 async function scene(page, state = 'ready') {
   await page.route('**/api/auth/status', route => route.fulfill({ json: sessionFor(ADMIN) }))
@@ -32,7 +31,7 @@ test('a required add-on has no turn off, remove or purge control', async ({ page
   await expect(pane.getByTestId('recovery-required')).toBeVisible()
   await expect(pane.getByTestId('recovery-purge')).toHaveCount(0)
   if (shots) await page.screenshot({ path: `${shots}/required-pane.png` })
-  await tile(page, 'fixture-distro').getByRole('button', { name: /Distro/ }).last().click()
+  await pane.getByRole('button', { name: /Distro/ }).click()
   await expect(page.getByRole('menuitem', { name: 'Show in sidebar' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Remove' })).toHaveCount(0)
 })
@@ -45,7 +44,7 @@ test('an add-on that is not required keeps its controls', async ({ page }) => {
   await expect(pane.getByTestId('pane-remove')).toBeVisible()
   await expect(pane.getByTestId('pane-required')).toHaveCount(0)
   await expect(pane.getByTestId('recovery-purge')).toBeVisible()
-  await tile(page, 'notes').getByRole('button', { name: /Notes/ }).last().click()
+  await pane.locator('.ao-addon__acts').getByRole('button', { name: /Notes/ }).click()
   await expect(page.getByRole('menuitem', { name: 'Remove' })).toBeVisible()
 })
 

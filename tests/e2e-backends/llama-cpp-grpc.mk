@@ -10,11 +10,20 @@ test-extra-backend-llama-cpp: docker-build-llama-cpp
 ## parity requests outgrow the pool, so both the waiting and the preemption
 ## paths run on CPU. Set prefill_long between the short chat prompts and
 ## the budget probe: even the long probe fits inside the 1024-token pool.
+## The first run turns drafting off, because the budget spec counts tokens per
+## step. The second one leaves spec_type unset, so the default n-gram drafter
+## is on, as for a model that sets nothing: a drafter once turned prefix
+## sharing off.
 test-extra-backend-llama-cpp-paged: docker-build-llama-cpp
 	BACKEND_IMAGE=local-ai-backend:llama-cpp \
 	BACKEND_TEST_CTX_SIZE=1024 \
 	BACKEND_TEST_OPTIONS=paged_kv,parallel:4,kv_output_reserve:16,prefill_budget:16,prefill_long:128,spec_type:none \
 	BACKEND_TEST_CAPS=health,load,paged_overcommit,paged_parity,paged_budget,paged_cache,paged_attach,paged_resume \
+	$(MAKE) test-extra-backend
+	BACKEND_IMAGE=local-ai-backend:llama-cpp \
+	BACKEND_TEST_CTX_SIZE=1024 \
+	BACKEND_TEST_OPTIONS=paged_kv,parallel:4,kv_output_reserve:16,prefill_budget:16,prefill_long:128 \
+	BACKEND_TEST_CAPS=health,load,paged_overcommit,paged_parity,paged_cache,paged_attach,paged_resume \
 	$(MAKE) test-extra-backend
 
 ## The same on a hybrid model (Qwen3.5, gated delta-net layers with a

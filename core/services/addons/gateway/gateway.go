@@ -92,6 +92,9 @@ type Gateway struct {
 	// clients of add-ons. Only the owner holds it, since only the owner reads
 	// the descriptors; a frontend leaves it nil and forwards.
 	OAuthOwner OAuthService
+	// Branding is the layer manager of the owner. It serves the resolved
+	// branding to pinned frontends. Frontends leave it nil.
+	Branding BrandingSource
 	// ModelsProbe returns the probe the owner wrote into its models path, or
 	// false when it has none. Frontends leave it nil.
 	ModelsProbe func() (modelsprobe.Probe, bool)
@@ -121,6 +124,13 @@ type Gateway struct {
 	// AccessRevoker stops the work of a user who lost add-ons (see
 	// AccessRemoved). Only the owner holds it; a frontend forwards.
 	AccessRevoker AccessRevoker
+	// ReminderTester sends the test reminder of a person (see TestReminder).
+	// Only the owner holds it; a frontend forwards.
+	ReminderTester ReminderTester
+	// ReminderPerson checks a named account for a test reminder only. A host
+	// with accounts and one local owner sets it; elsewhere it is nil and the
+	// test is checked like any other call.
+	ReminderPerson func(context.Context, contract.Actor) error
 }
 
 // ClassifyCheck maps an error from a host-supplied account or authority check

@@ -433,8 +433,9 @@ func needs(r Request, reg *Registries, extra []string) Preset {
 }
 
 // Decide decides one request. The first match wins: the port, explicit Off, a host on the
-// administrator's always-allowed list (when the effective preset has the
-// network on and the address is public), a deny rule, the effective preset (the
+// administrator's always-allowed list (whatever the chat's preset, while the
+// ceiling has the network on; a private address only for an IP address or range
+// the list names, with the private switch on), a deny rule, the effective preset (the
 // chat's preset under the ceiling), an allow rule or a "once" grant the
 // ceiling still admits, then a card when one can ask, else a block.
 func Decide(s Settings, c Chat, r Request, reg *Registries) Verdict {
@@ -464,12 +465,33 @@ func Decide(s Settings, c Chat, r Request, reg *Registries) Verdict {
 			denied = true
 		}
 	}
-	// Always-allowed hosts retain their historical precedence over card denials.
-	if !destination && !private && eff.Rank() >= PresetRegistries.Rank() {
+	// The administrator's lists are decided in advance: a listed host is
+	// allowed without a card, so that a chat nobody watches (a trigger, a
+	// scheduled run, a connector) can use them. They hold even when the chat
+	// has no preset of its own (a new chat starts on off and is not
+	// "explicitly" off); only the person's explicit Off and a ceiling of off
+	// stop them. They keep their historical precedence over card denials.
+	if !destination && ceiling.Rank() >= PresetRegistries.Rank() {
 		for _, h := range s.AllowedHosts {
+			if !h.Matches(r.Host, r.Port) {
+				continue
+			}
+			if private {
+				// A private address is reached only by an IP address or a
+				// range the administrator wrote, with the private switch on.
+				// A name that turned out to be private is never reached this
+				// way: the answers of a name can change, so it still needs an
+				// administrator's rule or card answer. The dial still refuses
+				// the metadata addresses and the server's own.
+				if !r.Private && h.Literal() && s.AllowPrivate && ceiling == PresetAll {
+					return Verdict{Action: Allow, Reason: ReasonAllowedHost, AllowPrivate: true}
+				}
+				continue
+			}
 			// Exact hosts retain their historical registries exception. A
-			// wildcard must not turn a registries ceiling into public-all.
-			if h.Matches(r.Host, r.Port) && (!h.Pattern() || ceiling.Rank() >= needs(r, reg, s.ExtraRegistries).Rank()) {
+			// wildcard or a range must not turn a registries ceiling into
+			// public-all.
+			if !(h.Pattern() || h.Range()) || ceiling.Rank() >= needs(r, reg, s.ExtraRegistries).Rank() {
 				return Verdict{Action: Allow, Reason: ReasonAllowedHost}
 			}
 		}
@@ -483,8 +505,6 @@ func Decide(s Settings, c Chat, r Request, reg *Registries) Verdict {
 		switch {
 		case ceiling == PresetOff:
 			return Verdict{Action: Block, Reason: ReasonCeiling}
-		case eff == PresetOff:
-			return Verdict{Action: Block, Reason: ReasonOff}
 		case private && !ordinaryPort:
 			return Verdict{Action: Block, Reason: ReasonPrivate}
 		case !private:
@@ -606,6 +626,36 @@ func DescribeFor(s Settings, p Preset, reg *Registries, asks bool, name, provide
 		return "Network for commands: all public sites, through the proxy that " + name + " sets." + tail
 	}
 	return "Network for commands: off." + tail
+}
+
+// Listed returns what an administrator allows in advance to a chat that has no
+// network preset of its own: the always-allowed hosts and the exact
+// destinations of provider, as written. It is empty when the ceiling is off.
+func (s Settings) Listed(provider string) []string {
+	if normal(s.Ceiling) == PresetOff {
+		return nil
+	}
+	out := s.AllowedHostList()
+	for _, dest := range s.AllowedDestinations[provider] {
+		out = append(out, dest.String())
+	}
+	return out
+}
+
+// DescribeListedOnly is Describe for a chat on the off preset that is not
+// explicitly off (a new chat, an agent run): the commands reach the hosts the
+// administrator allows in advance, and nothing else.
+func DescribeListedOnly(listed []string, asks bool, name string) string {
+	tail := " Any other host asks the user; do not try to get around the proxy."
+	if !asks {
+		tail = " Any other host is refused, and nothing asks the user; say which host you need in your answer, and do not try to get around the proxy."
+	}
+	more := ""
+	if len(listed) > maxNamedDomains {
+		more = fmt.Sprintf(", and %d more", len(listed)-maxNamedDomains)
+		listed = listed[:maxNamedDomains]
+	}
+	return "Network for commands: off, except the hosts an administrator always allows (" + strings.Join(listed, ", ") + more + ") through the proxy that " + name + " sets." + tail
 }
 
 // DescribeLimit is the line of the turn's note when the server's own setting,

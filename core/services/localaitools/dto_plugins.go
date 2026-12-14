@@ -114,6 +114,9 @@ type PluginInstall struct {
 	UpdateSHA     string `json:"update_sha,omitempty"`
 	Enabled       bool   `json:"enabled"`
 	NeedsReenable bool   `json:"needs_reenable,omitempty"`
+	// NeedsSetup: the plugin waits for the person's settings, which they
+	// type on the Plugins tab. Never ask for them in a chat.
+	NeedsSetup bool `json:"needs_setup,omitempty"`
 }
 
 // PluginInstallResult is a queued install and what was fetched. The job
@@ -152,6 +155,7 @@ type PluginState struct {
 	Install       string `json:"install"`
 	Enabled       bool   `json:"enabled"`
 	NeedsReenable bool   `json:"needs_reenable,omitempty"`
+	NeedsSetup    bool   `json:"needs_setup,omitempty"`
 }
 
 // ErrPluginNeedsBrowser is the refusal of a change that only the
