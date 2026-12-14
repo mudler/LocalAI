@@ -187,6 +187,64 @@ var _ = Describe("Durable execution runner", func() {
 		}).Should(BeTrue())
 	})
 
+	It("does not signal a later worker when an old cancellation is replayed", func() {
+		ctx := context.Background()
+		store, err := Open(GinkgoT().TempDir())
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(store.Close)
+
+		adapter := &mockExecutor{entered: make(chan struct{}, 1), release: make(chan struct{})}
+		r, err := NewRunner(ctx, store, adapter)
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(func() { Expect(r.Close(ctx)).To(Succeed()) })
+
+		g := Graph{Primary: "review", Nodes: []NodeConfig{
+			{ID: "review", Kind: Review, Model: "model", Input: Binding{Value: &Value{Type: "text", Text: "tower"}}},
+		}}
+		w, err := r.Apply(ctx, "alice", "asset", "create", 0, Command{Action: CreateCommand, Graph: &g})
+		Expect(err).NotTo(HaveOccurred())
+		branch := w.Branches[0].ID
+		run := Command{Action: RunCommand, Branch: branch}
+		cancel := Command{Action: CancelCommand, Branch: branch}
+
+		_, err = r.Apply(ctx, "alice", "asset", "first", w.Revision, run)
+		Expect(err).NotTo(HaveOccurred())
+		Eventually(adapter.entered).Should(Receive())
+
+		var revision uint64
+		Eventually(func() error {
+			current, err := r.Read(ctx, "asset")
+			if err != nil {
+				return err
+			}
+			revision = current.Revision
+			_, err = r.Apply(ctx, "alice", "asset", "stop", revision, cancel)
+			return err
+		}).Should(Succeed())
+
+		g.Nodes[0].Model = "another-model"
+		Eventually(func() error {
+			current, err := r.Read(ctx, "asset")
+			if err != nil {
+				return err
+			}
+			w, err = r.Apply(ctx, "alice", "asset", "edit", current.Revision, Command{Action: ConfigureCommand, Branch: branch, Graph: &g})
+			return err
+		}).Should(Succeed())
+
+		_, err = r.Apply(ctx, "alice", "asset", "second", w.Revision, run)
+		Expect(err).NotTo(HaveOccurred())
+		Eventually(adapter.entered).Should(Receive())
+		_, err = r.Apply(ctx, "alice", "asset", "stop", revision, cancel)
+		Expect(err).NotTo(HaveOccurred())
+		close(adapter.release)
+
+		Eventually(func() Status {
+			current, _ := r.Read(ctx, "asset")
+			return current.Branches[0].Current().Nodes["review"].Status()
+		}).Should(Equal(Succeeded))
+	})
+
 	It("runs outside the submitting request and does not replay completed inference", func() {
 		ctx := context.Background()
 		s, err := Open(GinkgoT().TempDir())
