@@ -668,6 +668,58 @@ var _ = Describe("JSON schema collection and string bounds", func() {
 	)
 })
 
+var _ = Describe("JSON schema $ref resolution", func() {
+	It("resolves draft-07 #/definitions references", func() {
+		const withDefinitions = `{
+			"definitions": {"Point": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}}}},
+			"type": "object",
+			"properties": {"from": {"$ref": "#/definitions/Point"}, "to": {"$ref": "#/definitions/Point"}}
+		}`
+		const withDefs = `{
+			"$defs": {"Point": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}}}},
+			"type": "object",
+			"properties": {"from": {"$ref": "#/$defs/Point"}, "to": {"$ref": "#/$defs/Point"}}
+		}`
+		got, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(withDefinitions))
+		Expect(err).ToNot(HaveOccurred())
+		want, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(withDefs))
+		Expect(err).ToNot(HaveOccurred())
+		// Rule order in the output can differ between runs; compare the rules.
+		Expect(strings.Split(got, "\n")).To(ConsistOf(strings.Split(want, "\n")))
+	})
+
+	It("decodes JSON Pointer escapes in the reference", func() {
+		const schema = `{
+			"$defs": {"a/b": {"type": "integer"}, "c~d": {"type": "boolean"}},
+			"type": "object",
+			"properties": {"n": {"$ref": "#/$defs/a~1b"}, "f": {"$ref": "#/$defs/c~0d"}}
+		}`
+		grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(grammar).To(ContainSubstring(`"\"n\"" space ":" space integer`))
+		Expect(grammar).To(ContainSubstring(`"\"f\"" space ":" space boolean`))
+	})
+
+	It("reports a missing definition and a non-local reference", func() {
+		_, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(`{"definitions": {}, "$ref": "#/definitions/Missing"}`))
+		Expect(err).To(MatchError(ContainSubstring("definition not found: #/definitions/Missing")))
+		_, err = NewJSONSchemaConverter("").GrammarFromBytes([]byte(`{"$ref": "https://example.com/schema.json"}`))
+		Expect(err).To(MatchError(ContainSubstring("invalid reference format")))
+	})
+
+	It("resolves #/definitions in the llama 3.1 converter too", func() {
+		const schema = `{
+			"definitions": {"City": {"type": "string"}},
+			"oneOf": [{"type": "object", "properties": {
+				"function": {"const": "get_weather"},
+				"arguments": {"type": "object", "properties": {"city": {"$ref": "#/definitions/City"}}}
+			}}]
+		}`
+		_, err := NewLLama31SchemaConverter("function").GrammarFromBytes([]byte(schema))
+		Expect(err).ToNot(HaveOccurred())
+	})
+})
+
 var _ = Describe("JSON schema grammar cyclic $ref handling", func() {
 	// A client-supplied grammar_json_functions schema with a cyclic $ref used to
 	// recurse until the goroutine stack overflowed, crashing the whole process
