@@ -328,7 +328,7 @@ func handleWSResponseCreate(connCtx context.Context, conn *lockedConn, connectio
 		fail("invalid_request", fmt.Sprintf("failed to parse input: %v", err), "")
 		return
 	}
-	messages = append(messages, newMessages...)
+	messages = nameToolResults(append(messages, newMessages...))
 
 	if input.Instructions != "" {
 		messages = append([]schema.Message{{Role: "system", StringContent: input.Instructions}}, messages...)
