@@ -1585,7 +1585,8 @@
     "ownSession": "Abre esta página en tu propia sesión del navegador para cambiar tus elecciones.",
     "note": {
       "off": "Esta conexión está apagada: los mensajes esperan hasta que la enciendas.",
-      "noChat": "Esta conexión aún no tiene un chat para notificaciones: configura uno antes de que el complemento pueda escribirte."
+      "unavailable": "Esta conexión no puede recibir mensajes.",
+      "noChat": "Esta conexión no tiene un chat de notificaciones para el envío predeterminado."
     }
   },
   "blocked": {
@@ -1765,9 +1766,17 @@
         "title": "{{name}} está desactivada",
         "text": "Los mensajes del complemento esperan hasta que actives la conexión."
       },
+      "bindingUnavailable": {
+        "title": "{{name}} no puede recibir mensajes",
+        "text": "Elige una conexión de mensajería."
+      },
+      "channelGone": {
+        "title": "Un canal de {{name}} no está disponible",
+        "text": "Elimina el canal o vuelve a aprobarlo en Mensajería."
+      },
       "bindingNoChat": {
         "title": "{{name}} no tiene un chat para notificaciones",
-        "text": "Define uno en la conexión para que el complemento pueda escribirte."
+        "text": "Configura un chat de notificaciones para el envío predeterminado."
       },
       "roleEmpty": {
         "title": "No hay agente para {{role}}",
@@ -1894,6 +1903,17 @@
     "reconcile": "Recarga antes de guardar."
   },
   "connections": {
+    "delivery": "Envío mediante {{name}}",
+    "useDefault": "Usar de forma predeterminada",
+    "defaultHelp": "Cuando el complemento use la configuración predeterminada, enviará todos los tipos de mensaje seleccionados al chat de notificaciones.",
+    "defaultChat": "Chat de notificaciones · {{chat}}",
+    "noDefault": "El envío predeterminado requiere un chat de notificaciones. Puedes autorizar canales individuales de todos modos.",
+    "explicitOnly": "Solo al seleccionar",
+    "channels": "Canales que puede usar este complemento",
+    "channelsHelp": "Permite que el complemento envíe los tipos de mensaje seleccionados a estos canales sin cambiar el chat de notificaciones.",
+    "noChannels": "Aprueba canales en Mensajería para que aparezcan aquí.",
+    "stale": "{{channel}} (no disponible)",
+    "missing": "Ninguna conexión predeterminada puede recibir {{purposes}}. Las notificaciones de LocalAI están desactivadas.",
     "noteReminders": "Los recordatorios van a las conexiones que elijas aquí.",
     "everything": "Todo",
     "note": "Elige una o varias de tus conexiones y para qué sirve cada una. No puede leer tus chats allí.",

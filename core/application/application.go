@@ -175,9 +175,10 @@ type Application struct {
 	// addonSetup is nil where no add-on can hold the setup page.
 	addonSetup *setupstate.Manager
 	// addonUserLimit is nil where no add-on can limit the accounts.
-	addonUserLimit *userlimit.Manager
-	addonManager   *addons.Manager
-	addonHostOps   *addonruntime.HostOps
+	addonUserLimit     *userlimit.Manager
+	addonManager       *addons.Manager
+	addonHostOps       *addonruntime.HostOps
+	addonNotifications atomic.Pointer[hostops.DelegatedHost]
 	// installedAddons lists the installed add-ons for the revocation of a
 	// user's access; nil reads the manager (see listInstalledAddons).
 	installedAddons func(context.Context) ([]string, error)

@@ -106,18 +106,13 @@ per-model readings come from the `process` block of
 [`GET /system`]({{% relref "/reference/system-info" %}}); the host CPU and disk
 readings come from the `cpu` and `disk` fields of `GET /api/resources`.
 
-The page starts with four charts of the last hour (throughput, GPU, memory and
-GPU power) and the time to first token, prompt rate and energy per 1000 tokens,
-laid out as the page of a worker. A rate that is not being generated now is the
-last measured one, dimmed, with its age. A dash means that the value is not
-reported. The readings come from the optional `telemetry` object of
-`GET /api/resources` and from `loaded_models[].tokens_per_second` of
-`GET /system`. `GET /api/resources/history?window=1h` returns the last hour of
-tokens per second, GPU power, GPU utilisation, VRAM use and RAM use, one point for each
-30 seconds, in the same shape and with the same averaging as the
-[history of a worker]({{% relref "/administration/distributed-mode#throughput-latency-power-and-gpu-telemetry" %}}).
-A field that has no reading is left out and shown as a dash on the page. The fields, the
-windows and what each platform reports are the same as for a worker.
+**Live readings** shows the total output, output per stream, number of streams generating now, and prompt processing speed.
+The rates cover the last 10 seconds. Focus the chart and use the arrow keys to inspect the last minute.
+A dash means no reading. See [how Workers calculates each rate]({{% relref "/administration/distributed-mode#throughput-latency-power-and-gpu-telemetry" %}}).
+
+The current sample comes from `telemetry.live` in `GET /api/resources` and each model's `live` object in `GET /system`.
+`GET /api/resources/history?window=1h` returns the last minute of live samples separately from the 30-second history points.
+The four history charts show output while generating, GPU use, memory, and GPU power.
 
 **1h, 6h, 24h and 7d** choose the time that the four charts cover, with a
 summary under each: average rate, the rate that 95% of requests beat and total

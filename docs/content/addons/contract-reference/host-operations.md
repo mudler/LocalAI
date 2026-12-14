@@ -244,7 +244,7 @@ let them do that for the person who chose to allow it. Their scope is
 | Operation | Risk word | Does |
 |---|---|---|
 | `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, the model, the delegated agents (`agents`: `{id, name, tools}` of each, see [below](#delegated-agent-tools); at feature level 33 each also has `limit`, the resources of this add-on that the agent may use, in the shape of `agentLimit`, and no `limit` when the agent has none) and, as before, `agent`: the first one by name with the number of tools allowed. Needs a live request. |
-| `connector.notify` | network | sends a message, with up to four actions, to the notification chat of the delegated connection, or with a `purpose` to every connection the person chose for it ([below](#agent-setup-roles-and-purposes-feature-level-27)) |
+| `connector.notify` | network | sends a message, with up to four actions, to the notification chat of the delegated connection, or with a `purpose` to each default connection for it ([below](#agent-setup-roles-and-purposes-feature-level-27)) |
 | `connector.actions` | read | returns the answers to the actions of the add-on's messages until the add-on acknowledges them |
 | `model.chat` | runs jobs | runs one chat completion with the delegated model, as the person, with tools and structured output |
 | `agent.run` | runs jobs | starts a run of a delegated saved agent, as the person, with the tools the person allowed for it. `agentRole` in place of `agentId` runs the agent the person gave that role ([below](#agent-setup-roles-and-purposes-feature-level-27)) |
@@ -300,7 +300,7 @@ tabs allowed, no other control character), `actions` (at most 4, each
 `{id, label}`: `id` of 1 to 32 letters, digits, `.`, `_` or `-`, labels that
 differ as reply words), `expiresInSeconds` (60 to 604800, default 86400) and,
 at feature level 33, `resourceId`. Level 36 also accepts `connectionId` to select
-one connection. Without `connectionId`, the host prefers ready connections
+one connection. Without `connectionId`, the host prefers ready default connections
 whose agent lists the requested resource. If no agent lists it, the host
 uses the same rules as a request without `resourceId`. An agent with no
 limit does not count as listing a resource. The operation answers `{delegation, notification, queued, buttons}`. It also takes
@@ -391,6 +391,50 @@ and refuses a media key (`content`, `type`, `image_url`, `audio_url`,
 | 5xx | `conflict` with a fixed sentence; the details go only to the host log |
 
 No model chosen is `conflict`. Streaming is not offered.
+
+#### Notification destinations (feature level 38)
+
+Check for `notificationDestinations: true` in `delegation.get`.
+Each connection has a `default` switch for all its purposes. Older hosts
+omit the switch and use all connections. Automatic routing filters out
+connections with `default: false` before matching resources or choosing the
+first connection. If no default can take a message, the existing inbox
+permission still applies.
+
+Pass `connectionId` and a `destinationId` from that connection's
+`destinations` list to `connector.notify`. Each list item contains
+`{destinationId, name}`. Store the opaque ID and display the name.
+Only channels the owner approved and granted to this add-on appear.
+The connection needs no notification chat for this operation. To pin
+its current notification chat instead, use its `defaultDestinationId`
+when present. The optional `defaultDestinationName` gives its label.
+A request with just `connectionId` continues to use the current notification chat.
+
+For delayed automatic delivery, capture the eligible connections'
+`defaultDestinationId` values when you queue the message. Match the purpose
+first. For a resource, prefer connections whose `defaultResources` include its ID.
+If none match, keep the eligible defaults. Pass at most eight captured IDs
+as `defaultDestinationIds` without `connectionId`. The host intersects the
+current recipients with this list. An empty list permits only inbox delivery.
+If none of the captured IDs in a nonempty list still qualify, the call fails.
+
+The host checks the current grant again before posting each queued message
+or file and before accepting an answer from the original chat.
+If an explicit destination disappears, the call fails without a fallback.
+Older hosts reject these selectors. After a downgrade, hold affected messages
+until a compatible host can deliver them. Never remove a selector to retry.
+
+The owner's `GET /api/addons/{id}/delegation` lists approved channels as
+`bindings[].channels` with `id` and `label`. Save a subset of those IDs
+in `connections[].channels` and the switch in `connections[].default`.
+Omitting either field keeps the saved value. For add-ons with message purposes,
+new rows start with automatic delivery off, even when an older editor
+sends only `binding`. Previously saved connections keep automatic delivery
+until the owner switches it off.
+Use `[]` to revoke all
+channel grants on one connection. The owner can still remove a stale channel.
+On downgrade, older hosts see only the automatic connections. Editing the
+setup on an older host can discard channel grants and explicit-only connections.
 
 #### Delegated agent tools
 
@@ -908,7 +952,7 @@ that name in every call.
 each carries. Several connections can carry one purpose. When you omit
 `connectionId`, `connector.notify` uses the following rules.
 
-- With `purpose`, the message goes to every connection that carries it and is
+- With `purpose`, the message goes to every default connection that carries it and is
   on, as one message: the first answer on any of them is the answer. The result
   gives `connections`, the number of connections that took it. Each copy counts
   against the 30 messages an hour, and a copy that a connection cannot take
@@ -919,7 +963,7 @@ each carries. Several connections can carry one purpose. When you omit
   result then has `inbox: true`; the first line is the title, the rest the
   body, and the actions are left out. The same limits as `inbox.post` apply.
   Without that tick the call is `conflict`.
-- Without `purpose`, the message goes to the first connection, as before,
+- Without `purpose`, the message goes to the first default connection,
   whatever purposes that connection carries. So does the reply of an
   `agent.run` with `post`.
 - A purpose the add-on does not declare is `bad_request`.
@@ -998,7 +1042,7 @@ refuses these operations with a `conflict` that says so.
 | Route | Does |
 |---|---|
 | `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents, toolNamesShown, toolCalls, conversations, inbox}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent; with `withAddon=true`, `withSkill=NAME` or `withGrant=GRANT`, the tools and grants the agent would have after that suggested change, with nothing written, so the person can tick tools before they apply it), each `{name, writes, hash, defaultOn}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `defaultOn` is true for a tool that a first choice ticks: one that only reads, does not read the caller's own data (their files, documents, collections, saved agents or the skills they wrote) and is not served by another add-on than `{id}`. A tool an add-on serves under a built-in name, such as `web_search`, is not known to only read, so it starts unticked. A stored choice does not follow `defaultOn`. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it, except for an agent saved with `keepChanged`. `delegatedAgents` lists every delegated agent as `{agent, roles, agentTools, toolsChanged, reconfirm, agentGone, toolsUnavailable}`; the top-level fields of the same names describe the first. Each tool choice also has `title`, `description` (the words of whoever serves the tool, plain text), `source` (the group it comes from: the built-in group, the add-on or the MCP server) and `sourceKind` (`builtin`, `addon` or `mcp`). `connections` are `{binding, purposes}`, the first one first; `purposes` and `roles` are what the add-on declares, each `{id, title, titles, description, descriptions}` (`required` on a role). `severalAgents` is true when more than one agent may be chosen. An agent whose tools cannot be read now, for example because its folder was deleted, does not fail the request: it is marked `toolsUnavailable` and `agentTools` are the stored names; `toolChoicesUnavailable` says the same of `toolChoices` |
-| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. More than one is refused unless the add-on declares `featureLevel: 24`. Set `keepChanged: true` on an agent of the list that the person did not review: its stored tools that changed and its stored act grants are kept, so those tools stay off and the read still says `reconfirm` for it. An agent that is already delegated and whose tools cannot be read now is kept as stored, with at most the tools named in `agentTools`; no tool can be added to it. `showToolNames: true` is the person's agreement that the add-on sees the [names of the ticked tools](#delegated-agent-tools); a write without it takes the agreement back. `toolCalls: true` (needs an agent), `conversations: true` and `inbox: true` are the three agreements above, each only for an add-on that asks for the operation; `inbox` is also allowed for an add-on that asks for `connector.notify`, as the place for a message that no connection can take. `connections`, a list of `{binding, purposes}` (at most 8, each one of the caller's, once), sets the connections of the messages; `binding` may then be left out or must be the first. For an add-on that declares `notifyPurposes`, each connection carries one or more of them; otherwise there is one connection without purposes. Each item of `delegatedAgents` may have `roles`, declared roles, each on one agent at most. A write that leaves out `connections` but names the same first connection keeps the stored connections (with the purposes the add-on still declares), and an agent given without `roles` keeps its stored roles, so a page that knows neither does not widen or drop them; `roles: []` takes them away. Each tool choice that reads the caller's own files has `private: true` and is not one that `tool.call` runs. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
+| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. More than one is refused unless the add-on declares `featureLevel: 24`. Set `keepChanged: true` on an agent of the list that the person did not review: its stored tools that changed and its stored act grants are kept, so those tools stay off and the read still says `reconfirm` for it. An agent that is already delegated and whose tools cannot be read now is kept as stored, with at most the tools named in `agentTools`; no tool can be added to it. `showToolNames: true` is the person's agreement that the add-on sees the [names of the ticked tools](#delegated-agent-tools); a write without it takes the agreement back. `toolCalls: true` (needs an agent), `conversations: true` and `inbox: true` are the three agreements above, each only for an add-on that asks for the operation; `inbox` is also allowed for an add-on that asks for `connector.notify`, as the place for a message that no connection can take. `connections`, a list of `{binding, purposes, default, channels}` (at most 8, each one of the caller's, once), sets the connections of the messages; `binding` may then be left out or must be the first. For an add-on that declares `notifyPurposes`, each connection carries one or more of them; otherwise there is one connection without purposes. Each item of `delegatedAgents` may have `roles`, declared roles, each on one agent at most. A write that leaves out `connections` but names the same first connection keeps the stored connections (with the purposes the add-on still declares), and an agent given without `roles` keeps its stored roles, so a page that knows neither does not widen or drop them; `roles: []` takes them away. Each tool choice that reads the caller's own files has `private: true` and is not one that `tool.call` runs. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
 | `DELETE /api/addons/{id}/delegation` | take everything back |
 | `GET /api/addons/{id}/agent-setup` | what the add-on suggests and where each of the caller's own agents stands: `{addon, suggestion, roles, agents}`. `suggestion` is `{skills, instructions, instructionsByLanguage, acts, maxInstructions}` (or `null`), each act `{grant, reason, reasons, widens}`. Each agent is `{id, name, revision, project, has, uses, delegated, roles}`: `has` is `{addon, skills, instructions, acts}` (what it already has of the suggestion, and the act grants it holds), `uses` is `{chats, chatsMore, automations}`. Needs the addons and agents features. An add-on without `capabilities.delegation` is `404` |
 | `POST /api/addons/{id}/agent-setup` | apply `{agent, revision, changes}` to one of the caller's own agents, all or none. Each change is `{op, value}`: `addAddon` (the add-on's ID), `addSkill` (a suggested skill), `appendInstructions` (the text as the person left it, only when the add-on suggests text), `grant` (a suggested act grant), or `removeAddon` (this add-on only), `removeSkill`, `removeInstructions` (text that stands on lines of its own, such as an appended paragraph; never part of a line), `revoke` (an act grant). The changes that take away are open to any version, so the person can undo what an earlier version suggested. At most 32. It answers `{agent, revision, applied, undo, has, reconfirm}`; `undo` is the request that takes the applied changes back. A `revision` that is not the agent's now is `409` `agent_changed`; an agent that is not the caller's own is `404`. Two applies of one agent on one server take turns; a save of the agent elsewhere at the same moment is the last to win, as for any two saves of an agent |
@@ -2125,13 +2169,14 @@ The host calls the `search` tool with:
 
 `filters` holds only the filters of this source, typed. A filter that declares a `default` and that the request leaves out is sent with that default, so the value the panel shows and the value the add-on gets are the same. The values are: a string for an enum or a text,
 a boolean, a number for a range. The tool answers with `{"results": [...]}`. A row has the
-fields `id`, `title`, `uri`, `magnet`, `url`, `size_bytes`, `downloads`, `likes`,
+fields `id`, `title`, `uri`, `magnet`, `url`, `upstream`, `revision`, `size_bytes`, `downloads`, `likes`,
 `seeders`, `tags`, `pipeline_tag`, `license`, `gated` and `last_modified`. The host checks
 every row (`search-result-validation`):
 
 - `uri` must start with a scheme that the importer accepts: `huggingface://`,
   `pirateface://`, `magnet:` or `https://`. A row that fails is dropped.
-- `id` is at most 200 bytes, `title` 300, `url` and `magnet` 2048, and a row has at most
+- Optional `upstream` is the HTTPS URL of the original repository. The host limits `revision` to 200 bytes.
+- `id` is at most 200 bytes, `title` 300, `url`, `upstream` and `magnet` 2048, and a row has at most
   32 tags of at most 64 bytes. A row over a cap is dropped.
 - At most `MaxLimit` (50) rows are read.
 - The host sets `provider` to the source ID, whatever the row says. It computes

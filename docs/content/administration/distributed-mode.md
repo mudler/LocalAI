@@ -89,18 +89,25 @@ The Workers page lists every machine of the cluster in one list. Each row opens 
 - **Worker**: the name, the hardware and, only for an exception, a tag: **split** for a model-split worker, **keeps** or **unloads** for a worker that does not follow the cluster setting [for unloading idle models](#eviction-for-memory).
 - **Status**: one word (**Healthy**, **Degraded**, **Offline**, **Draining**, **Pending**) with the reason under it, for example **NATS down** or the time of a late heartbeat. A connection that works is not mentioned. A pending worker has its **Approve** button there.
 - **Models**: the models loaded on it.
-- **Throughput**: tokens per second now and a bar graph of the last hour. All rows use the same scale.
+- **Throughput** shows the last 10 seconds of output beside a bar graph of the last hour. All rows use the same scale.
 - **GPU**, **Memory** and **GPU power**.
 
 Next to **List**, **Map** and **Running models**, the **History** view shows the
 tokens of the cluster for each day, the speed, the time to first token and the
 GPU energy, and a table of the workers over 7, 30 or 90 days.
 
-A value that is not of now is dimmed. When nothing is generating, the throughput is the last rate that was measured, with its age. A dash means that the worker does not report the value. The layout is the same with and without data.
+The fleet adds the [live output](#throughput-latency-power-and-gpu-telemetry) of each reporting worker once.
+Only complete readings for the latest sample time count. **Partial** shows how many workers report a current rate. For example, **1/4** means only one of four workers contributes to the total.
+Older servers show **Completed requests**. These rates never contribute to a live total.
 
 The **Storage** tab on the page of a worker shows what the worker keeps on disk, changes its storage limits without a restart and previews or runs a reclaim. See [the Storage tab of a worker]({{%relref "/administration/storage-reclaim#the-storage-tab-of-a-worker" %}}).
 
-The page of a worker has its status, hardware and version with **Drain**, **Approve** or **Resume**, and **Remove**; four charts (throughput, GPU, memory, GPU power) of the last hour, 6 hours, 24 hours or 7 days, each with a summary of that time, that share one cursor, which also moves with the arrow keys; the figures that have no chart (first token, prompt rate, energy, requests in flight, CPU, RAM, free models disk); and the running models with their rate and median time to first token. Its tabs are **Backends**, **History** (the [stored history](#stored-history) day by day), **Logs** and **Settings**. **Settings** shows the health of each connection (**NATS**, **WebSocket**, the tunnel over a websocket, or **P2P**, with the path, the round trip and *Limited* when the relay limits the connection), the labels, the capacity and limits, and the choice about unloading idle models. A model-split worker has a page of its own with its path, the node it is attached to and its actions.
+Open a worker to see its hardware, version, status, and live readings.
+The four history charts share a cursor. Move it with the pointer or the arrow keys to compare output, GPU use, memory, and GPU power.
+Below them, check the time to first token, energy use, requests in flight, CPU, RAM, free disk space, and each model's speed.
+Use **Drain**, **Approve**, **Resume**, or **Remove** to manage the worker.
+
+Its tabs are **Backends**, **History** (the [stored history](#stored-history) day by day), **Logs** and **Settings**. **Settings** shows the health of each connection (**NATS**, **WebSocket**, the tunnel over a websocket, or **P2P**, with the path, the round trip and *Limited* when the relay limits the connection), the labels, the capacity and limits, and the choice about unloading idle models. A model-split worker has a page of its own with its path, the node it is attached to and its actions.
 
 ## Prerequisites
 
@@ -872,12 +879,50 @@ idle cores = cpu_logical_cores * (1 - cpu_usage_percent / 100)
 ### Throughput, latency, power and GPU telemetry
 
 `GET /api/nodes` and `GET /api/nodes/:id` carry an optional `telemetry` object
-for each node. Every field is optional. A field that has no reading is left
-out, and the Workers page shows a dash. LocalAI never estimates a value.
+for each node. On a worker or **This machine**, check **Live readings** while a request runs.
+LocalAI samples once per second. The page refreshes every five seconds and shows the age of the sample.
+
+| Reading | How LocalAI calculates it |
+|---------|---------------------------|
+| **Total output** | Divide the output tokens delivered in the last 10 complete seconds by 10. Include idle seconds. |
+| **Per stream** | Divide the same tokens by the sum of the time each stream spent generating in those seconds. |
+| **Generating now** | Count streams from first output until completion, failure, or cancellation. A stalled stream still counts. |
+| **Prefill** | Divide prompt tokens by prompt processing time for requests that finished in the last 10 seconds. |
+
+For example, four streams each produce 200 tokens in 10 seconds. The worker shows **80 tok/s** total and **20 tok/s** per stream.
+If one stream stops, the next sample shows three streams. The rate falls to 78 tok/s after one second and 60 tok/s after ten seconds.
+
+**Waiting for output** means a generation request is in progress and no stream is generating yet.
+**In flight** includes all inference requests on a worker, including embeddings, images, and audio.
+**This machine** omits the idle label because the local API only counts generation requests.
+After ten seconds without output, total output is zero.
+A dash means no reading. For example, the per-stream rate needs time spent generating, and prefill needs prompt timings.
+
+Move the pointer over the last minute or focus the chart and use the arrow keys to inspect both rates and the stream count.
+The frontend counts output when it receives progress from the backend. Network delays can move tokens between seconds.
+Gaps appear at startup, when a frontend misses data, or when the backend reports only a final token count.
+After two missed polls the page hides stale live values.
+**Output while generating** uses completed requests and excludes idle time. Changing its range leaves the live chart unchanged.
+
+The optional `telemetry.live` object contains the latest sample. Each model in
+`GET /api/nodes/:id/models` and `GET /api/nodes/models` can include its own `live` object.
+The detail routes `GET /api/nodes/:id/history` and `GET /api/resources/history` return the last minute as a separate `live` array.
+Each entry uses the same fields. Unknown numbers are `null`.
+
+| Field | Meaning |
+|-------|---------|
+| `as_of` | End of the window in UTC (RFC 3339) |
+| `window_seconds` | Window length in seconds (10) |
+| `output_tps`, `per_stream_tps` | Total and per-stream rates in tokens per second |
+| `generating`, `in_flight` | Streams generating now and generation requests in progress, including those waiting for output |
+| `coverage` | `complete`, `warming` at startup, `partial` for missing observations, or `unavailable` for missing or inconsistent counters |
+
+The other fields of `telemetry` remain optional. LocalAI omits fields without a reading.
 
 | Field | Meaning | Window |
 |-------|---------|--------|
-| `tokens_per_second` | Tokens generated per second by all models of the node | Last 10 s |
+| `tokens_per_second` | Output per second while generating, across completed requests | Last 10 s |
+| `request_tokens_per_second` | Average generation speed per completed request | Last 10 s |
 | `prompt_tokens_per_second` | Prompt tokens processed per second | Last 10 s |
 | `ttft_p50_ms`, `ttft_p95_ms` | Time to first token, 50th and 95th percentile, in milliseconds | Last 5 min |
 | `gpu_utilization_percent` | GPU utilisation, 0 to 100. The highest value of all GPUs | Last reading |
@@ -892,17 +937,15 @@ Each loaded model of `GET /api/nodes/:id/models` and
 Each loaded model also has an optional `ttft_p50_ms`, its median time to first
 token over the last 5 minutes.
 
-A request is counted when it finishes. The windows are short, so a node that
-served a request a minute ago has no rate and still has a time to first token.
-The Workers page then shows the last measured rate from the history, with its
-age.
+Only completed requests contribute to these rates, time to first token, and stored history.
+The prompt rate comes from `prompt_tokens_per_second`. The time to first token can remain visible after the prompt rate expires.
 
 **Several frontends.** A heartbeat reaches one frontend, and a request is
 measured by the frontend that serves it. Each frontend publishes what it
 observes on the [broadcast bus](#the-broadcast-buses) (NATS, or PostgreSQL
 without it) and applies what the others publish, so all of them show the same
-readings and history. The messages go out at most twice a second, and
-publishing never delays a request. Delivery is not guaranteed and nothing is
+readings and history. Each frontend sends live counters once a second, including when idle.
+Publishing never delays a request. Delivery is not guaranteed and nothing is
 replayed: a frontend that starts, restarts or loses the bus has no readings and
 no history for that time.
 
@@ -1029,8 +1072,8 @@ resolution, and for the rate the latest value above zero. `total` is the sum of
 the rates of the nodes. A node with no point is left out. The route needs admin
 authentication.
 
-`GET /api/nodes/summary` adds up the healthy nodes. The node list is a plain
-array, so the totals have their own route:
+`GET /api/nodes/summary` adds up the healthy nodes. The rate here covers completed requests.
+For current fleet output, add the complete `telemetry.live.output_tps` readings from `GET /api/nodes`.
 
 ```json
 {

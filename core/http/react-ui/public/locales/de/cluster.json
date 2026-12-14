@@ -316,6 +316,23 @@
       "done": "Fertig"
     }
   },
+  "live": {
+    "total": "Gesamtausgabe",
+    "perStream": "Pro Stream",
+    "generating": "Aktive Streams",
+    "streams": "Streams",
+    "prefill": "Promptverarbeitung",
+    "window": "Letzte 10 s",
+    "age": "Vor {{n}} s",
+    "minute": "Letzte Minute",
+    "unavailable": "Live-Rate nicht verfügbar",
+    "waiting": "Warten auf Ausgabe",
+    "completed": "Abgeschlossene Anfragen",
+    "history": "Ausgabe während der Generierung",
+    "partial": "Teilweise · {{reporting}}/{{total}}",
+    "help": "So lesen Sie die Werte",
+    "explanation": "Die Gesamtausgabe enthält Leerlaufzeiten. Für den Wert pro Stream teilen wir die Ausgabe durch die Summe der Generierungszeiten aller Streams. Die Promptverarbeitung umfasst Anfragen, die in den letzten 10 Sekunden endeten. Lücken bedeuten fehlende Daten. Mit den Pfeiltasten können Sie jede Sekunde prüfen."
+  },
   "telemetry": {
     "label": "Live-Messwerte",
     "throughput": "Durchsatz",

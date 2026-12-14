@@ -42,14 +42,6 @@ function windowStats(summary, loading, memoryField, t, language) {
   }
 }
 
-// The second line of the throughput reading: the window, then the mean rate of
-// one request when the worker reports it (the total above is shared by every
-// request running at once, so it is never lower than this).
-export function perRequestSub(t, requestTps) {
-  const window = t('telemetry.generatedWindow')
-  return requestTps === null || requestTps === undefined ? window : `${window} · ${t('telemetry.perRequest', { value: formatRate(requestTps) })}`
-}
-
 // The four charts over one window. `reading` is readTelemetry(), `memory` is
 // memoryOf(), `history` is the last hour as readHistory() gives it: undefined
 // until it is read. The values of now always come from it; the plots and their
@@ -70,7 +62,7 @@ export function MachineBand({ reading, memory, history, plotted = history, windo
   const shown = (r, format, unit, live) => ({
     value: r.value === null ? (r.state === 'loading' ? '' : r.state === 'offline' ? '' : NO_VALUE) : format(r.value),
     unit: r.value === null ? '' : unit,
-    sub: r.state === 'idle' ? t('reading.idle', { age: stateText(r, t, { now }) }) : stateText(r, t, { live, now }),
+    sub: stateText(r, t, { live, now }),
     dim: isDim(r),
     state: r.state,
   })
@@ -88,11 +80,13 @@ export function MachineBand({ reading, memory, history, plotted = history, windo
   const memoryName = memory && memory.kind !== 'gpu' ? t('chart.ram') : t('chart.vram')
   const bytes = memory ? `${formatBytes(memory.used)} / ${formatBytes(memory.total)}` : ''
 
+  const completed = reading.live || reading.requestTps == null ? t('live.completed')
+    : `${t('live.completed')} · ${t('telemetry.perRequest', { value: formatRate(reading.requestTps) })}`
   const charts = [
     {
-      id: 'throughput', title: t('telemetry.throughput'), field: 'tps', kind: 'bars', max: niceMax(peak('tps')),
-      ...shown(rate, formatRate, 'tok/s', perRequestSub(t, reading.requestTps)),
-      format: formatRate, alt: alt(t('telemetry.throughput'), 'tps', formatRate), stats: stats.throughput,
+      id: 'throughput', title: t('live.history'), field: 'tps', kind: 'bars', max: niceMax(peak('tps')),
+      ...shown(rate, formatRate, 'tok/s', completed),
+      format: formatRate, alt: alt(t('live.history'), 'tps', formatRate), stats: stats.throughput,
     },
     {
       id: 'gpu', title: 'GPU', field: 'gpu', kind: 'area', max: 100,
@@ -127,7 +121,7 @@ export function rateFigures({ reading, history, down, t, now }) {
   const absent = idleSub => {
     if (down) return { value: t('reading.offline'), dim: true }
     if (rate.state === 'loading') return { value: '', sub: '' }
-    if (silent) return { value: NO_VALUE, sub: t('reading.unreported') }
+    if (reading.live || silent) return { value: NO_VALUE, sub: t('reading.unreported') }
     return { value: t('reading.idleWord'), sub: idleSub, dim: true }
   }
   const ttft = reading.ttftP50 === null
@@ -136,13 +130,14 @@ export function rateFigures({ reading, history, down, t, now }) {
   const prompt = reading.promptTps === null
     ? absent(t('reading.noneNow'))
     : { value: formatCount(reading.promptTps), unit: 'tok/s', sub: t('telemetry.generatedWindow') }
-  const perToken = wattsPerTps(reading.watts, reading.tps)
+  const output = reading.live ? reading.live.output : reading.tps
+  const perToken = wattsPerTps(reading.watts, output)
   const energy = perToken === null
     ? (reading.watts === null && !down ? { value: NO_VALUE, sub: t('reading.unreported') } : absent(t('reading.noneNow')))
-    : { value: formatDecimal(energyPerKTokens(reading.watts, reading.tps), 2), unit: 'Wh', sub: t('telemetry.wattsPerTps', { value: formatDecimal(perToken, 1) }) }
+    : { value: formatDecimal(energyPerKTokens(reading.watts, output), 2), unit: 'Wh', sub: t('telemetry.wattsPerTps', { value: formatDecimal(perToken, 1) }) }
   return [
     { id: 'ttft', label: t('figure.firstToken'), ...ttft },
-    { id: 'prompt', label: t('figure.prompt'), ...prompt },
+    ...(reading.live ? [] : [{ id: 'prompt', label: t('figure.prompt'), ...prompt }]),
     { id: 'energy', label: t('figure.energy'), ...energy },
   ]
 }

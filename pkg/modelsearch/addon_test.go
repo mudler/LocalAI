@@ -178,12 +178,13 @@ var _ = Describe("Add-on sources", func() {
 			map[string]any{"id": "o/tags", "uri": "https://example.org/t", "tags": tags},
 			map[string]any{"id": "o/longtag", "uri": "https://example.org/t", "tags": []string{strings.Repeat("t", 65)}},
 			map[string]any{"id": "o/url", "uri": "https://example.org/t", "url": "http://plain.example.org"},
+			map[string]any{"id": "o/upstream", "uri": "https://example.org/t", "upstream": "http://plain.example.org"},
 			map[string]any{"id": "o/title", "uri": "https://example.org/t", "title": strings.Repeat("t", 301)},
 		)
 		Expect(sync.Sync(ctx(), "alice")).To(Succeed())
 		r := s.Search(ctx(), modelsearch.Query{Text: "x"}, []string{"one"})
 		Expect(r.Providers[0].Count).To(Equal(2))
-		Expect(r.Providers[0].Dropped).To(Equal(8))
+		Expect(r.Providers[0].Dropped).To(Equal(9))
 		Expect(r.Results[0].ID).To(Equal("o/ok"))
 	})
 
@@ -219,11 +220,11 @@ var _ = Describe("Add-on sources", func() {
 		long := strings.Repeat("é", 150) // 300 bytes
 		b.sources = []modelsearch.AddonSource{addonSource("a1", "one")}
 		b.answers["a1"] = rowsJSON(map[string]any{"id": "o/r", "uri": "https://example.org/r",
-			"license": long, "pipeline_tag": long, "last_modified": long})
+			"license": long, "pipeline_tag": long, "last_modified": long, "revision": long})
 		Expect(sync.Sync(ctx(), "alice")).To(Succeed())
 		r := s.Search(ctx(), modelsearch.Query{Text: "x"}, []string{"one"})
 		Expect(r.Results).To(HaveLen(1))
-		for _, v := range []string{r.Results[0].License, r.Results[0].PipelineTag, r.Results[0].LastModified} {
+		for _, v := range []string{r.Results[0].License, r.Results[0].PipelineTag, r.Results[0].LastModified, r.Results[0].Revision} {
 			Expect(len(v)).To(BeNumerically("<=", 200))
 			Expect(utf8.ValidString(v)).To(BeTrue())
 			Expect(len(v)).To(Equal(200), "the cut is at 200 bytes on a character boundary")

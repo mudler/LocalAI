@@ -104,7 +104,15 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 			out := make([]endpoints.DelegationBindingOption, 0, len(list))
 			for _, ab := range list {
 				b := ab.Binding
-				out = append(out, endpoints.DelegationBindingOption{ID: b.ID, Kind: b.Kind, Name: b.Name, Enabled: b.Enabled, NotifyChat: ab.Notify.Chat != "", NotifyUsing: notifyUsing(ab.Notify), Buttons: ab.Buttons})
+				channels := make([]endpoints.DelegationChannel, 0, len(ab.Channels))
+				for _, ch := range ab.Channels {
+					channels = append(channels, endpoints.DelegationChannel{ID: ch.ID, Label: ch.Label})
+				}
+				label := ab.NotifyLabel
+				if label == "" {
+					label = ab.Notify.Chat
+				}
+				out = append(out, endpoints.DelegationBindingOption{Channels: channels, NotifyLabel: label, Unavailable: !ab.Available, ID: b.ID, Kind: b.Kind, Name: b.Name, Enabled: b.Enabled, NotifyChat: ab.Notify.Chat != "", NotifyUsing: notifyUsing(ab.Notify), Buttons: ab.Buttons})
 			}
 			return out, nil
 		},

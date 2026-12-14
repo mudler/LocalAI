@@ -112,9 +112,12 @@ func ValidDelegationID(id string) bool { return delegationID.MatchString(id) }
 // DelegationView is the result of DelegationGetOp. Delegation is empty when
 // the person chose nothing for the add-on.
 type DelegationView struct {
-	Delegation string             `json:"delegation"`
-	Binding    *DelegationBinding `json:"binding"`
-	Model      string             `json:"model"`
+	// NotificationDestinations indicates support for destination selectors
+	// (NotificationDestinationsFeatureLevel).
+	NotificationDestinations bool               `json:"notificationDestinations,omitempty"`
+	Delegation               string             `json:"delegation"`
+	Binding                  *DelegationBinding `json:"binding"`
+	Model                    string             `json:"model"`
 	// Agent names the first delegated saved agent, nil when none is chosen.
 	Agent *DelegationAgent `json:"agent,omitempty"`
 	// Agents lists every delegated agent that still exists. An add-on that
@@ -152,9 +155,26 @@ type DelegationView struct {
 	RunsAtOnce  int `json:"runsAtOnce,omitempty"`
 }
 
+// NotificationDestination identifies one approved channel within a connection.
+// Store the opaque ID. Names can change and need not be unique.
+type NotificationDestination struct {
+	DestinationID string `json:"destinationId"`
+	Name          string `json:"name"`
+}
+
 // DelegationConnection is one connection of a delegation as an add-on may
 // see it.
 type DelegationConnection struct {
+	// Default says the connection participates in automatic routing. Older
+	// hosts omit it and use every connection.
+	Default *bool `json:"default,omitempty"`
+	// DefaultDestinationID pins the current notification chat, when available.
+	DefaultDestinationID   string `json:"defaultDestinationId,omitempty"`
+	DefaultDestinationName string `json:"defaultDestinationName,omitempty"`
+	// DefaultResources lists explicit resource matches for automatic routing.
+	DefaultResources []string `json:"defaultResources,omitempty"`
+
+	Destinations []NotificationDestination `json:"destinations,omitempty"`
 	// ConnectionID identifies this connection within this delegation at
 	// NotifyConnectionFeatureLevel. It stays the same when the list changes.
 	ConnectionID string   `json:"connectionId,omitempty"`
@@ -266,10 +286,16 @@ type DelegationBinding struct {
 
 // NotifyRequest is the argument object of ConnectorNotifyOp. Purpose is one
 // of the declared notifyPurposes (AgentSetupFeatureLevel). By default the
-// host sends to every connection the person chose for the purpose, or the
-// first connection if no purpose is given. If none can take it, the host
+// host sends to every default connection for the purpose, or the
+// first default connection if no purpose is given. If none can take it, the host
 // uses the inbox when the person allowed it.
 type NotifyRequest struct {
+	// DefaultDestinationIDs limits automatic routing to the captured default
+	// chats. An explicit empty list requests inbox fallback only.
+	DefaultDestinationIDs *[]string `json:"defaultDestinationIds,omitempty"`
+	// DestinationID selects a destination on ConnectionID. Only use it when
+	// DelegationView.NotificationDestinations is true.
+	DestinationID string `json:"destinationId,omitempty"`
 	// ConnectionID selects exactly one DelegationConnection. The host
 	// refuses an unavailable target, even when the inbox is enabled.
 	ConnectionID     string          `json:"connectionId,omitempty"`
@@ -306,6 +332,19 @@ var notifyConnectionID = regexp.MustCompile(`^[a-f0-9]{32}$`)
 
 // Validate checks a notify request and fills the default expiry.
 func (r *NotifyRequest) Validate() error {
+	if r.DefaultDestinationIDs != nil {
+		if r.ConnectionID != "" || *r.DefaultDestinationIDs == nil || len(*r.DefaultDestinationIDs) > 8 {
+			return errors.New("defaultDestinationIds requires automatic routing and at most eight destinations")
+		}
+		for _, id := range *r.DefaultDestinationIDs {
+			if !notifyConnectionID.MatchString(id) {
+				return errors.New("invalid default destination")
+			}
+		}
+	}
+	if r.DestinationID != "" && (r.ConnectionID == "" || !notifyConnectionID.MatchString(r.DestinationID)) {
+		return errors.New("destinationId must identify a destination on connectionId")
+	}
 	if r.ConnectionID != "" && !notifyConnectionID.MatchString(r.ConnectionID) {
 		return errors.New("connectionId must identify a delegated connection")
 	}

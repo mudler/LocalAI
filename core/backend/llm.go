@@ -338,12 +338,15 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 			var allChatDeltas []*proto.ChatDelta
 
 			var runes runeAssembler
-			measure := startLocalMeasure(inferenceModel, c.ModelID())
+			measure := startLocalMeasure(inferenceModel, c.ModelID(), true)
+			defer measure.abandon()
+			opts.ReportTokenProgress = true
 			err := inferenceModel.PredictStream(ctx, opts, func(reply *proto.Reply) {
+				if !measure.reply(reply, true) {
+					return
+				}
 				msg := reply.Message
-
 				tokenUsage.ApplyReply(reply, true)
-				measure.reply(reply, true)
 
 				// Collect chat deltas from C++ autoparser
 				if len(reply.ChatDeltas) > 0 {
@@ -376,8 +379,6 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 			})
 			if err == nil {
 				measure.done()
-			} else {
-				measure.abandon()
 			}
 			if len(allChatDeltas) > 0 {
 				xlog.Debug("[ChatDeltas] streaming completed, accumulated deltas from C++ autoparser", "total_deltas", len(allChatDeltas))
@@ -390,7 +391,8 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 			}, err
 		} else {
 			// TODO: Is the chicken bit the only way to get here? is that acceptable?
-			measure := startLocalMeasure(inferenceModel, c.ModelID())
+			measure := startLocalMeasure(inferenceModel, c.ModelID(), false)
+			defer measure.abandon()
 			reply, err := inferenceModel.Predict(ctx, opts)
 			if err != nil {
 				return LLMResponse{}, err

@@ -24,12 +24,15 @@ func Delegation(ctx context.Context, h Doer, operationID string) (contract.Deleg
 
 // Notify sends a message to the person through the connections they chose
 // (connector.notify). req.Purpose names one of the add-on's notifyPurposes:
-// the host sends it to every connection the person chose for that purpose, or
+// the host sends it to every default connection for that purpose, or
 // to their LocalAI inbox when none can take it and they allowed it
 // (NotifyResult.Inbox). Set it only when DelegationView.SupportsPurposes is
 // true, because an older host refuses it. To send to one connection, copy
 // its nonempty ConnectionID from the delegation into req.ConnectionID.
 // If it cannot take the message, the call fails without an inbox copy.
+// When DelegationView.NotificationDestinations is true, use DestinationID
+// with ConnectionID to pin a chat, or use DefaultDestinationIDs alone to
+// restrict automatic delivery. Never retry by dropping a selector.
 func Notify(ctx context.Context, h Doer, operationID string, req contract.NotifyRequest) (contract.NotifyResult, error) {
 	var r contract.NotifyResult
 	err := h.Do(ctx, operationID, contract.ConnectorNotifyOp, req, &r)

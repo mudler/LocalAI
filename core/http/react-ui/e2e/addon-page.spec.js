@@ -101,7 +101,7 @@ test.describe('The page of an add-on', () => {
   test('without agents or connections the setup says where to make one', async ({ page }) => {
     await open(page, '/app/addons/planner?tab=setup', { agents: [] })
     await expect(page.getByRole('link', { name: 'New agent' })).toHaveAttribute('href', '/app/agents/new')
-    await expect(page.getByRole('link', { name: 'New connection' })).toHaveAttribute('href', '/app/chats/connectors')
+    await expect(page.getByRole('link', { name: 'New connection' })).toHaveAttribute('href', '/app/chats/connectors?tab=messaging')
   })
 
   test('what needs the person is listed, one way to fix each', async ({ page }) => {

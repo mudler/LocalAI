@@ -150,7 +150,7 @@ func cleanRow(r Result, source string, hasVariants bool) (Result, bool) {
 	}
 	r.Tags = tags
 	if r.ID == "" || len(r.ID) > maxRowID || len(r.Title) > maxRowTitle ||
-		len(r.URL) > maxRowLink || len(r.Magnet) > maxRowLink || len(r.URI) > maxRowLink ||
+		len(r.URL) > maxRowLink || len(r.Upstream) > maxRowLink || len(r.Magnet) > maxRowLink || len(r.URI) > maxRowLink ||
 		!utf8.ValidString(r.ID+r.Title+r.URI+r.URL+r.Magnet) {
 		return Result{}, false
 	}
@@ -158,6 +158,9 @@ func cleanRow(r Result, source string, hasVariants bool) (Result, bool) {
 		return Result{}, false
 	}
 	if r.URL != "" && !strings.HasPrefix(strings.ToLower(r.URL), "https://") {
+		return Result{}, false
+	}
+	if r.Upstream != "" && !strings.HasPrefix(strings.ToLower(r.Upstream), "https://") {
 		return Result{}, false
 	}
 	if r.Magnet != "" && !strings.HasPrefix(strings.ToLower(r.Magnet), downloader.MagnetPrefix) {
@@ -171,10 +174,11 @@ func cleanRow(r Result, source string, hasVariants bool) (Result, bool) {
 	if r.Title == "" {
 		r.Title = r.ID
 	}
-	// These three are shown as text and are not part of an address, so a long
+	// These fields are shown as text and are not part of an address, so a long
 	// value is cut, not a reason to drop the row.
 	r.License = capBytes(r.License, maxRowText)
 	r.PipelineTag = capBytes(r.PipelineTag, maxRowText)
+	r.Revision = capBytes(stripHidden(r.Revision), maxRowText)
 	r.LastModified = capBytes(stripHidden(r.LastModified), maxRowText)
 	r.SizeBytes, r.Downloads, r.Likes, r.Seeders = nonNeg(r.SizeBytes), nonNeg(r.Downloads), nonNeg(r.Likes), nonNeg(r.Seeders)
 	r.Provider = source

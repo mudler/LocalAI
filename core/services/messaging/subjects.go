@@ -359,6 +359,10 @@ func P2POwnerCallSubject(instance string) string {
 // recommended NATS permissions of the frontends already cover.
 const SubjectNodeTelemetry = subjectSyncStatePrefix + "nodes.telemetry"
 
+// SubjectNodeLive carries one second of output counters per frontend.
+// It is separate from completed requests so it never feeds stored history.
+const SubjectNodeLive = subjectSyncStatePrefix + "nodes.live"
+
 // NodeTelemetryEvent is a batch of observations of one frontend.
 type NodeTelemetryEvent struct {
 	// Origin names the publishing process, which skips its own events: it has

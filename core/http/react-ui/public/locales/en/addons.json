@@ -1585,7 +1585,8 @@
     "ownSession": "Open this page in your own browser session to change your choices.",
     "note": {
       "off": "This connection is off. Messages wait until you turn it on.",
-      "noChat": "This connection has no chat for notifications yet. Set one before the add-on can message you."
+      "unavailable": "This connection cannot receive messages.",
+      "noChat": "This connection has no notification chat for default delivery."
     }
   },
   "blocked": {
@@ -1765,9 +1766,17 @@
         "title": "{{name}} is off",
         "text": "Messages from the add-on wait until you turn the connection on."
       },
+      "bindingUnavailable": {
+        "title": "{{name}} cannot receive messages",
+        "text": "Choose a messaging connection."
+      },
+      "channelGone": {
+        "title": "A channel on {{name}} is unavailable",
+        "text": "Remove the channel or approve it again in Messaging."
+      },
       "bindingNoChat": {
         "title": "{{name}} has no chat for notifications",
-        "text": "Set one on the connection before the add-on can message you."
+        "text": "Set a notification chat for default delivery."
       },
       "roleEmpty": {
         "title": "No agent for {{role}}",
@@ -1894,6 +1903,17 @@
     "reconcile": "Reload before you save."
   },
   "connections": {
+    "delivery": "Delivery via {{name}}",
+    "missing": "No default connection can receive {{purposes}}. LocalAI notifications are off.",
+    "useDefault": "Use by default",
+    "defaultHelp": "Send all selected message types to the notification chat wherever this add-on uses your defaults.",
+    "defaultChat": "Notification chat · {{chat}}",
+    "noDefault": "Default delivery needs a notification chat. You can still allow individual channels below.",
+    "explicitOnly": "Only when selected",
+    "channels": "Channels this add-on can use",
+    "channelsHelp": "Allow the add-on to send the selected message types to these channels without changing the notification chat.",
+    "noChannels": "Approve channels in Messaging to make them available here.",
+    "stale": "{{channel}} (unavailable)",
     "noteReminders": "Reminders go to the connections you choose here.",
     "everything": "Everything",
     "note": "Choose one or more of your connections, and what each is for. It cannot read your chats there.",

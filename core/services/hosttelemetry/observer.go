@@ -15,6 +15,7 @@ import (
 // request that is not streamed it is the prompt processing time that the
 // backend reports. A figure the backend did not report is left out.
 type Observer struct {
+	live     *LiveStream
 	start    time.Time
 	firstAt  time.Time
 	streamed bool
@@ -32,14 +33,30 @@ func NewObserver(start time.Time) *Observer {
 	return &Observer{start: start}
 }
 
+// ObserveRequest measures both live progress and the completed request.
+// Call Finish on success or Abandon on every other exit.
+func (h *Hub) ObserveRequest(id, model string, start time.Time, streamed bool) *Observer {
+	o := &Observer{start: start, live: h.StartLive(id, model)}
+	if !streamed {
+		o.live.Unobservable()
+	}
+	return o
+}
+
 // Reply gives the observer one reply of the backend. streamed is true for the
 // replies of a streaming call. now is the time the reply arrived.
 func (o *Observer) Reply(r *pb.Reply, streamed bool, now time.Time) {
 	if r == nil {
 		return
 	}
-	o.streamed = o.streamed || streamed
 	content := len(r.GetMessage()) > 0 || len(r.GetChatDeltas()) > 0
+	if streamed {
+		o.live.Observe(int64(r.GetProgressTokens()), content)
+	}
+	if r.GetProgressOnly() {
+		return
+	}
+	o.streamed = o.streamed || streamed
 	o.output = o.output || content || r.GetTokens() > 0
 	if streamed && o.firstAt.IsZero() && content {
 		o.firstAt = now
@@ -66,6 +83,8 @@ func (o *Observer) Reply(r *pb.Reply, streamed bool, now time.Time) {
 // Finish returns the sample of the finished request, and false when the
 // request gave nothing to measure. Call it only for a request that succeeded.
 func (o *Observer) Finish(end time.Time) (Sample, bool) {
+	// Reconcile the raw total before the historical TTFT correction below.
+	o.live.Finish(int64(o.completion))
 	s := Sample{At: end}
 	if o.genMs > 0 {
 		s.CompletionTokens = o.completion
@@ -105,6 +124,7 @@ func (o *Observer) Finish(end time.Time) (Sample, bool) {
 // is rated, but when it had produced output the history must not show that time
 // as idle.
 func (o *Observer) Abandon(end time.Time) (Sample, bool) {
+	o.live.Finish(0)
 	if !o.output {
 		return Sample{}, false
 	}

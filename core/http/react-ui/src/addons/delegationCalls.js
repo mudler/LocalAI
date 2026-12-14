@@ -51,10 +51,20 @@ function keys(list, what) {
   return [...new Set(out)]
 }
 
-// connectionsOf reads the connections of a save: [{ binding, purposes }],
-// the first one first.
+// An omitted field preserves consent. Explicit false and [] revoke it.
 function connectionsOf(list) {
-  const out = (Array.isArray(list) ? list : []).map(c => ({ binding: name(c?.binding), purposes: keys(c?.purposes, 'The purposes are not valid') }))
+  const out = (Array.isArray(list) ? list : []).map(c => {
+    const row = { binding: name(c?.binding), purposes: keys(c?.purposes, 'The purposes are not valid') }
+    if (c?.default !== undefined) {
+      need(typeof c.default === 'boolean', 'The default must be a boolean')
+      row.default = c.default
+    }
+    if (c?.channels !== undefined) {
+      need(Array.isArray(c.channels) && c.channels.every(id => typeof id === 'string' && id), 'The channels are not valid')
+      row.channels = [...new Set(c.channels)]
+    }
+    return row
+  })
   need(out.length <= MAX_CONNECTIONS && out.every(c => c.binding && c.binding.length <= 128), 'The connections are not valid')
   need(new Set(out.map(c => c.binding)).size === out.length, 'A connection is chosen twice')
   return out
@@ -207,6 +217,7 @@ export function defaultTools(choices) {
 // bindingNote says why a chosen connection cannot carry a message now, or ''.
 export function bindingNote(binding) {
   if (!binding) return ''
+  if (binding.unavailable) return 'unavailable'
   if (!binding.enabled) return 'off'
   if (!binding.notifyChat) return 'noChat'
   return ''

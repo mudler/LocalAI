@@ -204,7 +204,12 @@ func (r VersionRange) isHostAPI() bool {
 // ViewKeyFeatureLevel.
 // Level 36: connectionId on delegation.get connections and connector.notify.
 // Level 37: explicit group destinations on connector messages and actions.
-const HostFeatureLevel uint64 = 37
+// Level 38: opt-in notification defaults and scoped destinations.
+const HostFeatureLevel uint64 = 38
+
+// NotificationDestinationsFeatureLevel lets an add-on target an approved
+// destination within one delegated connection.
+const NotificationDestinationsFeatureLevel uint64 = 38
 
 // ConnectorGroupFeatureLevel lets connectors identify group conversations.
 const ConnectorGroupFeatureLevel uint64 = 37

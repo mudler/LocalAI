@@ -1585,7 +1585,8 @@
     "ownSession": "请在你自己的浏览器会话中打开此页面来更改选择。",
     "note": {
       "off": "此连接已关闭：消息会等到你开启它。",
-      "noChat": "此连接还没有用于通知的聊天：请先设置一个，插件才能给你发消息。"
+      "unavailable": "此连接无法接收消息。",
+      "noChat": "此连接没有用于默认发送的通知聊天。"
     }
   },
   "blocked": {
@@ -1765,9 +1766,17 @@
         "title": "{{name}} 已关闭",
         "text": "附加组件的消息会等到你开启连接后发送。"
       },
+      "bindingUnavailable": {
+        "title": "{{name}} 无法接收消息",
+        "text": "请选择消息连接。"
+      },
+      "channelGone": {
+        "title": "{{name}} 上的一个频道不可用",
+        "text": "请移除此频道或在消息设置中重新批准。"
+      },
       "bindingNoChat": {
         "title": "{{name}} 没有用于通知的聊天",
-        "text": "请先在连接上设置一个聊天，附加组件才能给你发消息。"
+        "text": "请设置用于默认发送的通知聊天。"
       },
       "roleEmpty": {
         "title": "没有用于{{role}}的代理",
@@ -1894,6 +1903,17 @@
     "reconcile": "保存前请重新加载。"
   },
   "connections": {
+    "delivery": "通过 {{name}} 发送",
+    "missing": "没有可接收 {{purposes}} 的默认连接。LocalAI 通知已关闭。",
+    "useDefault": "默认使用",
+    "defaultHelp": "当插件使用默认设置时，将所有选中的消息类型发送到通知聊天。",
+    "defaultChat": "通知聊天 · {{chat}}",
+    "noDefault": "默认发送需要通知聊天。你仍然可以在下方授权各个频道。",
+    "explicitOnly": "仅在选中时使用",
+    "channels": "此插件可使用的频道",
+    "channelsHelp": "允许插件将选中的消息类型发送到这些频道，通知聊天保持不变。",
+    "noChannels": "在消息设置中批准频道后，即可在此处选择。",
+    "stale": "{{channel}}（不可用）",
     "noteReminders": "提醒会发送到你在这里选择的连接。",
     "everything": "全部",
     "note": "选择你的一个或多个连接，以及每个连接的用途。它无法读取你在那里的聊天。",

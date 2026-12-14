@@ -3,12 +3,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import Dialog from '../../Dialog'
 import Icon from '../../Icon'
-import { Button, EmptyState, StatusChip, Switch, Tag } from '../../ui'
+import { Button, EmptyState, StatusChip, Tag } from '../../ui'
 import { MAX_CONNECTIONS, bindingNote } from '../../../addons/delegationCalls'
-import { bindingName, keyWords } from '../../../addons/delegationModel'
-import { bindingOf, titleOf } from './words'
+import { bindingName, destinationFields, hasDestinations, keyWords, missingDefaults } from '../../../addons/delegationModel'
+import { CONNECTIONS_PATH } from '../../../utils/connectionsTabs'
+import DestinationFields from './DestinationFields'
+import { bindingOf, destinationWords, list, titleOf } from './words'
 
-export const NEW_CONNECTION = '/app/chats/connectors'
+export const NEW_CONNECTION = `${CONNECTIONS_PATH}?tab=messaging`
 
 // Where the add-on may reach the person: their own connections, each with what
 // it is for when the add-on says what its messages are for. An add-on that
@@ -23,7 +25,8 @@ export default function ConnectionsSection({ setup, inbox }) {
   const purposes = view.purposes || []
   const several = purposes.length > 0
   const chosen = draft.connections
-  const free = bindings.filter(b => !chosen.some(c => c.binding === b.id))
+  const missing = missingDefaults(view, chosen)
+  const free = bindings.filter(b => !b.unavailable && !chosen.some(c => c.binding === b.id))
   const canAdd = several ? free.length > 0 && chosen.length < MAX_CONNECTIONS : bindings.length > 0
   const set = (connections) => setup.edit({ connections })
   const apply = (previous, next) => {
@@ -78,12 +81,13 @@ export default function ConnectionsSection({ setup, inbox }) {
                   </span>
                 )}
                 {b && <span className="ao-note">{b.buttons ? t('connections.buttons', { kind: b.kind }) : b.kind}</span>}
-                {b?.notifyUsing && !note && (
+                {hasDestinations(view) && <span className="ao-note">{destinationWords(b, c, t, i18n.language)}</span>}
+                {b?.notifyUsing && !note && !hasDestinations(view) && (
                   <span className="ao-note" data-testid="delegation-notify-using">
                     {t(`setup.notify.using.${b.notifyUsing.source === 'paired' ? 'paired' : 'allowed'}`, { chat: b.notifyUsing.chat })}
                   </span>
                 )}
-                {note && <span className="ao-warn-text ao-note" data-testid="delegation-binding-note">{t(`delegation.note.${note}`)}</span>}
+                {note && !(note === 'noChat' && c.default === false) && <span className="ao-warn-text ao-note" data-testid="delegation-binding-note">{t(`delegation.note.${note}`)}</span>}
               </span>
               {several && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(c.binding)} aria-label={t('connections.editNamed', { name })} data-testid="delegation-edit-connection">{t('connections.edit')}</Button>}
               <Button size="sm" variant="ghost" icon="close" disabled={busy} onClick={() => set(chosen.filter(x => x.binding !== c.binding))} aria-label={t('setup.connection.remove', { name })} data-testid="delegation-remove-connection" />
@@ -91,6 +95,9 @@ export default function ConnectionsSection({ setup, inbox }) {
           )
         })}
       </ul>
+      {chosen.length > 0 && missing.length > 0 && !draft.inbox && (
+        <p className="ao-note ao-warn-text">{t('connections.missing', { purposes: list(missing.map(p => keyWords(p, 'title', i18n.language)), i18n.language) })}</p>
+      )}
       {inbox}
       {editing !== null && (
         <ConnectionDialog
@@ -111,19 +118,27 @@ function ConnectionDialog({ view, current, taken, onApply, onClose }) {
   const { t, i18n } = useTranslation('addons')
   const purposes = view.purposes || []
   const [binding, setBinding] = useState(current?.binding || '')
+  const [grant, setGrant] = useState(() => destinationFields(view, current))
+  const selected = bindingOf(view, binding)
   const [chosen, setChosen] = useState(() => (current ? (current.every ? purposes.map(p => p.id) : current.purposes) : []))
   const options = (view.bindings || []).filter(b => !taken.includes(b.id))
-  const ready = binding && (!purposes.length || chosen.length > 0)
+  const description = b => {
+    const note = bindingNote(b)
+    if (!note || (note === 'noChat' && hasDestinations(view))) return b.kind
+    return [b.kind, t(`delegation.note.${note}`)].join(' · ')
+  }
+  const ready = selected && !selected.unavailable && (!purposes.length || chosen.length > 0)
   return (
     <Dialog
       title={t(current && purposes.length ? 'connections.editTitle' : 'connections.add')}
       onClose={onClose}
       closeLabel={t('catalog.close')}
       testId="connection-picker"
+      className="ao-connection-picker"
       foot={(
         <>
           <Button variant="ghost" onClick={onClose}>{t('catalog.cancel')}</Button>
-          <Button variant="primary" disabled={!ready} onClick={() => onApply({ binding, purposes: purposes.map(p => p.id).filter(id => chosen.includes(id)) })} data-testid="connection-picker-add">{t(current ? 'connections.use' : 'connections.addIt')}</Button>
+          <Button variant="primary" disabled={!ready} onClick={() => onApply({ binding, ...grant, purposes: purposes.map(p => p.id).filter(id => chosen.includes(id)) })} data-testid="connection-picker-add">{t(current ? 'connections.use' : 'connections.addIt')}</Button>
         </>
       )}
     >
@@ -131,10 +146,13 @@ function ConnectionDialog({ view, current, taken, onApply, onClose }) {
         <legend>{t('setup.connection.which')}</legend>
         {options.map(b => (
           <label key={b.id} className="dk-choice ao-choice">
-            <input type="radio" className="dk-radio" name="connection" value={b.id} checked={binding === b.id} onChange={() => setBinding(b.id)} />
+            <input type="radio" className="dk-radio" name="connection" value={b.id} checked={binding === b.id} disabled={b.unavailable} onChange={() => {
+              setBinding(b.id)
+              setGrant(destinationFields(view, current?.binding === b.id ? current : null))
+            }} />
             <span className="ao-row__text">
               <span className="ao-row__name">{bindingName(b)}</span>
-              <span className="ao-note">{[b.kind, bindingNote(b) ? t(`delegation.note.${bindingNote(b)}`) : ''].filter(Boolean).join(' · ')}</span>
+              <span className="ao-note">{description(b)}</span>
             </span>
           </label>
         ))}
@@ -154,6 +172,9 @@ function ConnectionDialog({ view, current, taken, onApply, onClose }) {
           ))}
           <p className="ao-note">{t('connections.fromAddon')}</p>
         </fieldset>
+      )}
+      {hasDestinations(view) && selected && !selected.unavailable && (
+        <DestinationFields binding={selected} grant={grant} onChange={patch => setGrant({ ...grant, ...patch })} />
       )}
     </Dialog>
   )

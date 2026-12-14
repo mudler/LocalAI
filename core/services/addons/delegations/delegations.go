@@ -75,6 +75,9 @@ type MoreAgents struct {
 	// first, each with the purposes it carries. The first is also in Binding,
 	// so an older release sends every message there.
 	Connections []Connection `json:"connections,omitempty"`
+	// Grants keeps the full ordered list when some grants are explicit only.
+	// Older hosts see only the automatic subset in Binding and Connections.
+	Grants []Connection `json:"grants,omitempty"`
 	// RemindInbox and RemindConnections are the consent that the person gave
 	// to the reminders only, which the host words and sends itself. They are
 	// kept apart from Inbox, Connections and Binding, so that no operation of
@@ -90,9 +93,14 @@ type MoreAgents struct {
 // every purpose: the single connection of a choice made before purposes
 // existed.
 type Connection struct {
+	// Nil preserves automatic delivery for grants saved before level 38.
+	Default  *bool    `json:"default,omitempty"`
+	Channels []string `json:"channels,omitempty"`
 	Binding  string   `json:"binding"`
 	Purposes []string `json:"purposes,omitempty"`
 }
+
+func (c Connection) Automatic() bool { return c.Default == nil || *c.Default }
 
 // Carries says whether the connection takes the messages of a purpose. A
 // message without a purpose is carried by a connection without purposes.
@@ -176,6 +184,7 @@ func (d Delegation) ForReminders() Delegation {
 	c := *m
 	c.Inbox = c.Inbox || c.RemindInbox
 	if len(c.RemindConnections) > 0 {
+		c.Grants = nil
 		d.Binding, c.Connections = c.RemindConnections[0].Binding, c.RemindConnections
 	}
 	d.More = &c
@@ -214,7 +223,7 @@ func (d Delegation) options() setOptions {
 	var o setOptions
 	if m := d.current(); m != nil {
 		o = setOptions{toolNames: m.ToolNames, toolCalls: m.ToolCalls, conversations: m.Conversations, inbox: m.Inbox,
-			connections: slices.Clone(m.Connections), remindInbox: m.RemindInbox, remind: slices.Clone(m.RemindConnections)}
+			connections: d.Connections(), remindInbox: m.RemindInbox, remind: slices.Clone(m.RemindConnections)}
 	}
 	return o
 }
@@ -223,6 +232,9 @@ func (d Delegation) options() setOptions {
 // first. A choice made before several connections existed, or rewritten by an
 // older release, is its one binding with every purpose.
 func (d Delegation) Connections() []Connection {
+	if m := d.current(); m != nil && len(m.Grants) > 0 && FirstAutomatic(m.Grants) == d.Binding {
+		return slices.Clone(m.Grants)
+	}
 	if m := d.current(); m != nil && len(m.Connections) > 0 && m.Connections[0].Binding == d.Binding {
 		return slices.Clone(m.Connections)
 	}
@@ -230,6 +242,16 @@ func (d Delegation) Connections() []Connection {
 		return nil
 	}
 	return []Connection{{Binding: d.Binding}}
+}
+
+// FirstAutomatic is the binding that hosts without explicit destinations can use.
+func FirstAutomatic(list []Connection) string {
+	for _, c := range list {
+		if c.Automatic() {
+			return c.Binding
+		}
+	}
+	return ""
 }
 
 // AgentWithRole returns the delegated agent that has the role.
@@ -312,6 +334,10 @@ func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time, o setOptions
 	if len(rest) > 0 || len(firstRoles) > 0 || !o.zero() {
 		d.More = &MoreAgents{At: at.UnixMicro(), Agents: rest, ToolNames: o.toolNames, ToolCalls: o.toolCalls, Conversations: o.conversations, Inbox: o.inbox,
 			Connections: o.connections, RemindInbox: o.remindInbox, RemindConnections: o.remind, FirstRoles: firstRoles}
+		if slices.ContainsFunc(o.connections, func(c Connection) bool { return !c.Automatic() }) {
+			d.More.Grants = o.connections
+			d.More.Connections = slices.DeleteFunc(slices.Clone(o.connections), func(c Connection) bool { return !c.Automatic() })
+		}
 	}
 }
 
@@ -325,8 +351,10 @@ func (d *Delegation) choose(list []DelegatedAgent, at time.Time, opts []SetOptio
 	for _, f := range opts {
 		f(&o)
 	}
-	if !o.setConns || len(o.connections) == 0 || o.connections[0].Binding != d.Binding {
+	if !o.setConns || len(o.connections) == 0 || FirstAutomatic(o.connections) != d.Binding && o.connections[0].Binding != d.Binding {
 		o.connections = nil
+	} else {
+		d.Binding = FirstAutomatic(o.connections)
 	}
 	d.setAgents(list, at, o)
 }
@@ -353,17 +381,20 @@ func (Delegation) TableName() string { return "addon_delegations" }
 // (DeliveredAt). Word is the reply that answers it on a kind without buttons:
 // the label and the code of the message. It is empty on a kind with buttons.
 type Action struct {
-	Token          string `gorm:"primaryKey;size:40"`
-	Notification   string `gorm:"size:40;index"`
-	AddonID        string `gorm:"size:64;index"`
-	Delegation     string `gorm:"size:32"`
-	UserID         string `gorm:"size:64"`
-	Binding        string `gorm:"size:64;index:idx_addon_action_chat"`
-	Chat           string `gorm:"size:255;index:idx_addon_action_chat"`
-	Thread         string `gorm:"size:255"`
-	Action         string `gorm:"size:32"`
-	Label          string `gorm:"size:160"`
-	Word           string `gorm:"size:160"`
+	// Route pins a notification action to its original grant for later checks.
+	// Older actions and conversation messages have no route.
+	Route          *NotificationRoute `gorm:"serializer:json"`
+	Token          string             `gorm:"primaryKey;size:40"`
+	Notification   string             `gorm:"size:40;index"`
+	AddonID        string             `gorm:"size:64;index"`
+	Delegation     string             `gorm:"size:32"`
+	UserID         string             `gorm:"size:64"`
+	Binding        string             `gorm:"size:64;index:idx_addon_action_chat"`
+	Chat           string             `gorm:"size:255;index:idx_addon_action_chat"`
+	Thread         string             `gorm:"size:255"`
+	Action         string             `gorm:"size:32"`
+	Label          string             `gorm:"size:160"`
+	Word           string             `gorm:"size:160"`
 	CreatedAt      time.Time
 	ExpiresAt      time.Time `gorm:"index"`
 	ConsumedAt     *time.Time
@@ -378,6 +409,11 @@ type Action struct {
 	// empty.
 	Conversation string `gorm:"size:32"`
 	HostChat     string `gorm:"size:64;index"`
+}
+
+type NotificationRoute struct {
+	ConnectionID, DestinationID, Purpose, ResourceID string
+	AgentID, Kind                                    string
 }
 
 func (Action) TableName() string { return "addon_notify_actions" }

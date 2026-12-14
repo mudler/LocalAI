@@ -29024,6 +29024,12 @@ const docTemplate = `{
                     "description": "Buttons says whether the platform shows actions as buttons.",
                     "type": "boolean"
                 },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationChannel"
+                    }
+                },
                 "enabled": {
                     "description": "Enabled and NotifyChat say whether a message can go now: the connection\nis on and has a chat for notifications.",
                     "type": "boolean"
@@ -29043,6 +29049,9 @@ const docTemplate = `{
                 "notifyChat": {
                     "type": "boolean"
                 },
+                "notifyLabel": {
+                    "type": "string"
+                },
                 "notifyUsing": {
                     "description": "NotifyUsing is set when the person set no chat and the host took one\nwithout a doubt: messages go there, and the page says so. Not stored.",
                     "allOf": [
@@ -29050,6 +29059,20 @@ const docTemplate = `{
                             "$ref": "#/definitions/addons.DelegationNotifyUsing"
                         }
                     ]
+                },
+                "unavailable": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "addons.DelegationChannel": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
                 }
             }
         },
@@ -29059,6 +29082,15 @@ const docTemplate = `{
                 "binding": {
                     "type": "string",
                     "example": "b-7f3a"
+                },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "default": {
+                    "type": "boolean"
                 },
                 "purposes": {
                     "type": "array",
@@ -29266,6 +29298,9 @@ const docTemplate = `{
                 },
                 "model": {
                     "type": "string"
+                },
+                "notificationDestinations": {
+                    "type": "boolean"
                 },
                 "purposes": {
                     "description": "Purposes are what the add-on's messages are for, and Roles the roles\nthat its agents can have, as the add-on declares them\n(capabilities.delegation). Empty when it declares none.",
@@ -35343,6 +35378,12 @@ const docTemplate = `{
                 "interval_seconds": {
                     "type": "integer"
                 },
+                "live": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hosttelemetry.LivePoint"
+                    }
+                },
                 "points": {
                     "type": "array",
                     "items": {
@@ -35379,6 +35420,38 @@ const docTemplate = `{
                 },
                 "vram_used_percent": {
                     "$ref": "#/definitions/hosttelemetry.Reading"
+                }
+            }
+        },
+        "hosttelemetry.LivePoint": {
+            "type": "object",
+            "properties": {
+                "as_of": {
+                    "type": "string"
+                },
+                "coverage": {
+                    "type": "string",
+                    "enum": [
+                        "complete",
+                        "warming",
+                        "partial",
+                        "unavailable"
+                    ]
+                },
+                "generating": {
+                    "type": "integer"
+                },
+                "in_flight": {
+                    "type": "integer"
+                },
+                "output_tps": {
+                    "type": "number"
+                },
+                "per_stream_tps": {
+                    "type": "number"
+                },
+                "window_seconds": {
+                    "type": "integer"
                 }
             }
         },
@@ -37718,6 +37791,14 @@ const docTemplate = `{
                 },
                 "last_used": {
                     "type": "string"
+                },
+                "live": {
+                    "description": "Live covers all replicas of the same model on this node.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/hosttelemetry.LivePoint"
+                        }
+                    ]
                 },
                 "loading_by": {
                     "description": "frontend ID that triggered loading",
@@ -57000,6 +57081,9 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string"
+                },
+                "live": {
+                    "$ref": "#/definitions/hosttelemetry.LivePoint"
                 },
                 "memory_fit": {
                     "description": "MemoryFit is what the backend's memory fit decided when it loaded the\nmodel (llama.cpp only). Absent when the backend sent none.",

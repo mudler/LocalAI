@@ -62,7 +62,7 @@ test.describe('Workers list: telemetry present', () => {
     await openList(page, 'full')
     const full = row(page, 'gpu-box-1')
     await expect(full.getByTestId('row-tps')).toContainText('142tok/s')
-    await expect(full.getByTestId('row-tps')).toContainText('now')
+    await expect(full.getByTestId('row-tps')).toContainText('Completed requests')
     await expect(full.getByTestId('row-tps').locator('rect').first()).toBeAttached()
     await expect(full.getByTestId('row-gpu')).toContainText('94%')
     await expect(full.getByTestId('row-gpu')).toContainText('71 °C')
@@ -202,7 +202,7 @@ test.describe('Workers: the worker page', () => {
   test('shows the four charts, the figures and the rate of each model', async ({ page }) => {
     await openDetail(page, 'full')
     await expect(page.getByTestId('tile-throughput-value')).toHaveText('142')
-    await expect(page.getByTestId('tile-throughput-sub')).toHaveText('generated, last 10 s')
+    await expect(page.getByTestId('tile-throughput-sub')).toHaveText('Completed requests')
     await expect(page.getByTestId('tile-power-value')).toHaveText('338')
     await expect(page.getByTestId('tile-power-sub')).toHaveText("Worker's own reading")
     await expect(page.getByTestId('tile-gpu-value')).toHaveText('94')
@@ -230,7 +230,7 @@ test.describe('Workers: the worker page', () => {
   test('idle says idle, and a backend without timings says dash', async ({ page }) => {
     const nodes = telemetryNodes('full').map(n => (n.id === 'n-gpu1' ? { ...n, telemetry: { power_watts: 60, sampled_at: new Date().toISOString() } } : n))
     await openDetail(page, 'full', { nodes })
-    await expect(page.getByTestId('tile-throughput-sub')).toContainText('idle, last measured')
+    await expect(page.getByTestId('tile-throughput-sub')).toContainText('ago')
     await expect(page.getByTestId('figure-ttft')).toContainText('idle')
     await expect(page.getByTestId('figure-ttft')).toContainText('none in 5 min')
 
@@ -295,7 +295,7 @@ test.describe('Workers: the graphs', () => {
   test('each chart has a text alternative that names its own series', async ({ page }) => {
     await openDetail(page, 'full')
     const alt = id => page.getByTestId(id).locator('.wk-chart__plot')
-    await expect(alt('tile-throughput')).toHaveAttribute('aria-label', /Throughput, last hour, from .+ to .+/)
+    await expect(alt('tile-throughput')).toHaveAttribute('aria-label', /Output while generating, last hour, from .+ to .+/)
     await expect(alt('tile-power')).toHaveAttribute('aria-label', /GPU power, last hour, from .+ to .+/)
     await expect(alt('tile-gpu')).toHaveAttribute('aria-label', /GPU, last hour, from .+ to .+/)
     await expect(page.getByTestId('tile-throughput').locator('svg')).toHaveAttribute('aria-hidden', 'true')
@@ -366,10 +366,10 @@ const loaded = rate => [
   { id: 'qwen3-8b-instruct', backend: 'llama-cpp', ...(rate ? { tokens_per_second: rate } : {}), process: { pid: 4001, rss_bytes: 9 * GB, memory_percent: 14, cpu_percent: 22, started_at: new Date(Date.now() - 3600e3).toISOString() } },
   { id: 'whisper-large-v3', backend: 'whisper', process: { pid: 4002, rss_bytes: 2 * GB, memory_percent: 3, cpu_percent: 1, started_at: new Date(Date.now() - 3600e3).toISOString() } },
 ]
-async function openMachine(page, kind) {
+async function openMachine(page, kind, extra = {}) {
   await page.route('**/api/auth/status', route => route.fulfill({ json: { authEnabled: true, staticApiKeyRequired: false, providers: ['local'], user: { id: 'admin', name: 'Admin', role: 'admin', provider: 'local' } } }))
   await mockOperate(page, {
-    resources: RESOURCES, loaded: loaded(kind === 'none' ? null : 64.3), telemetry: localTelemetry(kind), localHistory: kind === 'none' ? null : historyAnswer(64, { watts: kind === 'full' }),
+    resources: RESOURCES, loaded: loaded(kind === 'none' ? null : 64.3), telemetry: localTelemetry(kind), localHistory: kind === 'none' ? null : historyAnswer(64, { watts: kind === 'full' }), ...extra,
   })
   await page.goto('/app/nodes')
   await expect(page.getByTestId('local-machine')).toBeVisible({ timeout: 15_000 })
@@ -405,5 +405,108 @@ test.describe('This machine: telemetry', () => {
     await expect(page.getByTestId('tile-gpu-value')).toHaveText('38')
     await expect(page.getByTestId('figure-ttft')).toContainText('idle')
     await expect(page.getByTestId('tile-power-value')).toHaveText(DASH)
+  })
+})
+
+test.describe('Live output', () => {
+  const end = Math.floor(Date.now() / 1000) * 1000
+  const point = (seconds = 0, extra = {}) => ({
+    as_of: new Date(end - seconds * 1000).toISOString(), window_seconds: 10, coverage: 'complete',
+    output_tps: 80, per_stream_tps: 20, generating: 4, in_flight: 5, ...extra,
+  })
+  const nodes = live => telemetryNodes().map(node => node.id === 'n-gpu1' ? { ...node, telemetry: { ...node.telemetry, live } } : node)
+  const history = { ...historyAnswer(142), live: [point(4), point(2), point(1, { generating: 3 }), point()] }
+
+  test.beforeEach(async ({ page }) => { await page.clock.install({ time: new Date(end) }) })
+
+  test('the fleet labels partial totals and excludes completed requests', async ({ page }) => {
+    await openList(page, 'full', { nodes: nodes(point()), summary: { total_tokens_per_second: 500 } })
+    await expect(page.getByTestId('strip-tps')).toHaveText('80')
+    await expect(strip(page)).toContainText('Partial · 1/4')
+    await expect(row(page, 'gpu-box-1').getByTestId('row-tps')).toContainText('80tok/s')
+    await expect(row(page, 'edge-cpu').getByTestId('row-tps')).toContainText('Completed requests')
+  })
+
+  test('the live minute stays separate from history and expires after two missed polls', async ({ page }) => {
+    const replicas = telemetryReplicas().map(r => ({ ...r, live: point(0, { output_tps: 40 }) }))
+    await mockSwarm(page, { nodes: nodes(point()), replicas, history: { 'n-gpu1': history } })
+    await page.goto('/app/nodes/n-gpu1')
+    const panel = page.getByTestId('live-throughput')
+    await expect(panel).toBeVisible({ timeout: 15_000 })
+    await expect(panel).toContainText('80tok/s')
+    await expect(panel).toContainText('20tok/s')
+    await expect(panel).toContainText('1,980tok/s')
+    await expect(page.getByTestId('model-tps').first()).toContainText('40tok/s')
+    await expect(page.getByTestId('tile-throughput')).toContainText('Output while generating')
+    await page.getByTestId('window-24h').click()
+    await expect(panel).toContainText('80tok/s')
+    const plot = panel.getByRole('slider')
+    await expect(plot.locator('path[data-series="output"]')).toHaveCount(2)
+    await plot.focus()
+    await plot.press('ArrowLeft')
+    await expect(plot).toHaveAttribute('aria-valuetext', /20 tok\/s.*3/)
+    await plot.press('Escape')
+    await page.route('**/api/nodes/n-gpu1**', route => route.fulfill({ status: 500, json: {} }))
+    await page.clock.fastForward(11_000)
+    await expect(panel).toContainText('Live rate unavailable')
+    await expect(panel).not.toContainText('80tok/s')
+    await expect(page.getByTestId('model-tps').first()).not.toContainText('40tok/s')
+  })
+
+  test('waiting for output is distinct from idle or unavailable', async ({ page }) => {
+    await openDetail(page, 'full', { nodes: nodes(point(0, { generating: 0, output_tps: 0, per_stream_tps: null })) })
+    await expect(page.getByTestId('live-throughput')).toContainText('Waiting for output')
+    await expect(page.getByTestId('live-throughput')).toContainText('0tok/s')
+  })
+
+  test('a worker running other inference keeps its request count and never says idle', async ({ page }) => {
+    const sample = point(0, { in_flight: 0, generating: 0, output_tps: 0, per_stream_tps: null })
+    await openDetail(page, 'full', { nodes: nodes(sample) })
+    await expect(page.getByTestId('figure-flight')).toContainText('3')
+    await expect(page.getByTestId('live-throughput').locator('.wk-live__head')).not.toContainText('idle')
+  })
+
+  test('a local model still working prevents an idle status between polls', async ({ page }) => {
+    await openMachine(page, 'full', {
+      loaded: [{ ...loaded(50)[0], live: point() }],
+      telemetry: { ...localTelemetry(), live: point(1, { in_flight: 0, generating: 0, output_tps: 0, per_stream_tps: null }) },
+    })
+    await expect(page.getByTestId('local-model-tps')).toHaveText('80')
+    await expect(page.getByTestId('live-throughput').locator('.wk-live__head')).not.toContainText('idle')
+  })
+
+  test('an idle sample keeps recent output until the window expires', async ({ page }) => {
+    const sample = point(0, { in_flight: 0, generating: 0, output_tps: 10 })
+    await mockSwarm(page, { nodes: nodes(sample).map(n => ({ ...n, in_flight_count: 0 })), replicas: [] })
+    await page.goto('/app/nodes/n-gpu1')
+    const panel = page.getByTestId('live-throughput')
+    await expect(panel.locator('.wk-live__head')).toContainText('idle')
+    await expect(panel).toContainText('10tok/s')
+    Object.assign(sample, point(-5, { in_flight: 0, generating: 0, output_tps: 0, per_stream_tps: null }))
+    await page.clock.fastForward(5000)
+    await expect(panel.locator('[data-metric="output"]')).toContainText('0tok/s')
+    await expect(panel.locator('[data-metric="perStream"]')).toContainText(DASH)
+  })
+
+  test('incomplete coverage keeps observable counts and never falls back to history', async ({ page }) => {
+    await openDetail(page, 'full', { nodes: nodes(point(0, { coverage: 'unavailable' })) })
+    const panel = page.getByTestId('live-throughput')
+    await expect(panel).toContainText('Live rate unavailable')
+    await expect(panel.locator('[data-metric="output"]')).toContainText(DASH)
+    await expect(panel.locator('[data-metric="generating"]')).toContainText('4')
+    await expect(page.getByTestId('tile-throughput')).toContainText('142')
+    await panel.locator('summary').press('Enter')
+    await expect(panel.getByText(/Gaps mean missing data/)).toBeVisible()
+  })
+
+  test('local models and the phone layout show live output even before completion', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openMachine(page, 'full', {
+      loaded: [{ ...loaded(50)[0], live: point() }],
+      telemetry: { ...localTelemetry(), live: point() }, localHistory: history,
+    })
+    await expect(page.getByTestId('live-throughput')).toContainText('80tok/s', { timeout: 15_000 })
+    await expect(page.getByTestId('local-model-tps')).toHaveText('80')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   })
 })

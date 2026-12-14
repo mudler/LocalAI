@@ -12,7 +12,6 @@ import { splitStatusOf } from './splitStatus'
 import { cssVars } from '../../utils/modelLedger'
 import { formatBytes } from '../nodes/nodeStatus'
 import { Button, Tag } from '../ui'
-import { perRequestSub } from './MachineBand'
 import Figure from './Figure'
 import { MiniBars } from './MachineCharts'
 
@@ -72,7 +71,9 @@ export default function WorkerRoster({
     const summary = batch === undefined ? undefined : summarizeHistory(history || null)
     const lastSeen = Date.parse(node.last_heartbeat)
     const of = (key, live) => readingOf({ key, live, summary, down, lastSeen, now })
-    const tps = of('tps', telemetry.tps)
+    const tps = telemetry.live
+      ? { value: telemetry.live.output, state: telemetry.live.output === null ? 'unreported' : 'live' }
+      : of('tps', telemetry.tps)
     const gpu = of('gpu', telemetry.gpuPercent)
     const watts = of('watts', telemetry.watts)
     const memory = memoryOf(node)
@@ -108,9 +109,10 @@ export default function WorkerRoster({
         </span>
         <span className="wk-c-tps" role="cell" data-testid="row-tps">
           <Figure
-            label={tc('telemetry.throughput')}
+            label={tc(telemetry.live ? 'live.total' : 'telemetry.throughput')}
             {...(agent ? { value: NO_VALUE } : figure(tps, formatRate, 'tok/s'))}
-            sub={agent || tps.state === 'unreported' ? '' : stateText(tps, tc, { now, live: telemetry.requestTps === null ? undefined : perRequestSub(tc, telemetry.requestTps) })}
+            sub={agent ? '' : telemetry.live ? tc(tps.value === null ? 'live.unavailable' : 'live.window')
+              : stateText(tps, tc, { now, live: tc('live.completed') })}
             dim={!agent && isDim(tps)} state={agent ? 'unreported' : tps.state}
           />
           <MiniBars history={agent ? null : history} max={scale} now={now} label={tc('telemetry.lastHourTpsOf', { name: node.name })} />

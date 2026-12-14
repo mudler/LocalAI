@@ -537,6 +537,16 @@ variable from the option before it loads the model. A change applies the next
 time the model loads. A variable that is already set in the environment of
 LocalAI wins over the option.
 
+On a single CUDA GPU with compute capability 12.0, such as an RTX 5090,
+`localai_fast_sample` can also select the next token on the GPU. This
+requires four to eight independent greedy decode rows and a vocabulary
+of 248,320 tokens. Qwen4 defaults to temperature 1. Set temperature
+to 0 for greedy decoding. Requests for log probabilities, constrained sampling
+and active speculative decoding keep the usual path. The default
+n-gram drafter can pause while several requests generate. GPU selection
+can run during that pause. Set `localai_fast_sample:false` or `LLAMA_LOCALAI_FAST_SAMPLE=0` to disable
+both GPU selection and the faster CPU sampler.
+
 The default of **Quicker reading of long prompts** and
 **Quicker prompt reading for some model designs** is **Auto**:
 LocalAI enables both changes on GB10 (DGX Spark). On an RTX 5090,

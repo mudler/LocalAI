@@ -316,6 +316,23 @@
       "done": "Concluído"
     }
   },
+  "live": {
+    "total": "Saída total",
+    "perStream": "Por fluxo",
+    "generating": "Fluxos ativos",
+    "streams": "Fluxos",
+    "prefill": "Pré-preenchimento",
+    "window": "Últimos 10 s",
+    "age": "Há {{n}} s",
+    "minute": "Último minuto",
+    "unavailable": "Taxa em tempo real indisponível",
+    "waiting": "Aguardando saída",
+    "completed": "Solicitações concluídas",
+    "history": "Saída durante a geração",
+    "partial": "Parcial · {{reporting}}/{{total}}",
+    "help": "Como ler as taxas",
+    "explanation": "A saída total inclui os segundos ociosos. A taxa por fluxo divide a saída pela soma dos tempos de geração dos fluxos. O pré-preenchimento mede o processamento dos prompts das solicitações concluídas nos últimos 10 segundos. As lacunas indicam dados ausentes. Use as setas para examinar cada segundo."
+  },
   "telemetry": {
     "label": "Leituras em tempo real",
     "throughput": "Vazão",

@@ -92,7 +92,7 @@
 .wk-model--more span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wk-model--more b { flex: none; font-weight: 600; }
 
-.wk-list .wk-c-tps { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: var(--dk-space-2); }
+.wk-list .wk-c-tps { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: var(--dk-space-2); }
 /* The meter sits right under the used memory; the age of an old reading after it. */
 .wk-c-mem { display: flex; flex-direction: column; }
 .wk-c-mem .wk-fig { display: contents; }
@@ -119,7 +119,7 @@
   .wk-c-name { grid-area: name; align-self: start; }
   .wk-c-status { grid-area: status; align-self: start; }
   .wk-c-models { grid-area: models; }
-  .wk-list .wk-c-tps { grid-area: tps; grid-template-columns: 92px minmax(0, 1fr); }
+  .wk-list .wk-c-tps { grid-area: tps; }
   .wk-c-gpu { grid-area: gpu; align-self: start; }
   .wk-c-mem { grid-area: mem; align-self: start; }
   .wk-c-power { grid-area: power; align-self: start; }
@@ -160,7 +160,7 @@
 .wk-band { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--dk-edge); container-type: inline-size; }
 .wk-chart { position: relative; display: flex; flex-direction: column; min-width: 0; padding: var(--dk-space-3) var(--dk-space-4) var(--dk-space-2); }
 .wk-chart + .wk-chart { border-left: 1px solid var(--dk-edge); }
-.wk-chart__title { margin: 0; font-size: var(--fs-meta); line-height: 16px; font-weight: 600; color: var(--dk-muted); }
+.wk-chart__title { margin: 0; padding-inline-end: var(--dk-space-6); font-size: var(--fs-meta); line-height: 16px; font-weight: 600; color: var(--dk-muted); }
 .wk-chart__value { display: flex; align-items: center; gap: var(--dk-space-1); height: 32px; margin: 2px 0 0; font-size: var(--fs-title, 24px); line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wk-chart__value small { font-size: var(--fs-small); font-weight: 400; color: var(--dk-muted); }
 .wk-chart__value .ui-chip { margin-left: var(--dk-space-1); }
@@ -271,4 +271,28 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wk-sortdir .ui-btn__icon { transition: none; }
+}
+
+/* Live output and per-stream rates share the same scale. */
+.wk-live { container-type: inline-size; min-width: 0; border-block: 1px solid var(--dk-edge); padding-block: var(--dk-space-3); font-variant-numeric: tabular-nums; }
+.wk-live__head, .wk-live__caption { display: flex; align-items: baseline; gap: var(--dk-space-2); color: var(--dk-muted); font-size: var(--fs-meta); }
+.wk-live__head { flex-wrap: wrap; }
+.wk-live__head h2 { color: var(--dk-text); }
+.wk-live__body { display: grid; grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); gap: var(--dk-space-4); margin-block: var(--dk-space-3); }
+.wk-live dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--dk-space-3); }
+.wk-live dt { display: flex; align-items: center; gap: var(--dk-space-2); font-weight: 600; font-size: var(--fs-small); }
+.wk-live [data-metric="output"] dt::before, .wk-live [data-metric="perStream"] dt::before { content: ''; width: var(--dk-space-4); border-top: 2px solid var(--dk-accent-text); }
+.wk-live [data-metric="perStream"] dt::before { border-top: 2px dashed var(--dk-ok-text); }
+.wk-live .wk-chart__value { margin-inline: 0; }
+.wk-live__caption { justify-content: space-between; }
+.wk-live__caption span:last-child { white-space: nowrap; }
+.wk-live .wk-chart__plot { height: 100px; border-bottom: 1px solid var(--dk-edge); margin-top: var(--dk-space-2); }
+.wk-live [data-series] { fill: none; stroke: var(--dk-accent-text); stroke-width: 2; stroke-linecap: round; }
+.wk-live [data-series="perStream"] { stroke: var(--dk-ok-text); stroke-dasharray: 4 5; }
+.wk-live details { font-size: var(--fs-meta); color: var(--dk-muted); }
+.wk-live summary { width: fit-content; cursor: pointer; color: var(--dk-accent-text); }
+.wk-live details p { margin: var(--dk-space-2) 0 0; max-width: 80ch; }
+@container (max-width: 780px) {
+  .wk-live__body { grid-template-columns: minmax(0, 1fr); }
+  .wk-live__caption { min-height: 2lh; }
 }

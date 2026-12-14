@@ -47,6 +47,9 @@
 .ao-choice { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; font-size: var(--fs-small); }
 .ao-choice__note { grid-column: 1 / -1; padding-inline-end: calc(44px + var(--sp-3)); }
 .ao-choices { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0 0 var(--sp-3); padding: 0; border: 0; }
+/* A previous save's Undo toast must not cover the picker actions. */
+.dk-veil:has(> .ao-connection-picker) { z-index: 1101; }
+.ao-destinations { min-width: 0; overflow-wrap: anywhere; margin-top: var(--sp-3); }
 .ao-choices > legend { margin-bottom: var(--sp-2); padding: 0; font-size: var(--fs-small); color: var(--dk-muted); }
 
 .ao-needs__list { padding: 0 var(--sp-4); gap: 0; }

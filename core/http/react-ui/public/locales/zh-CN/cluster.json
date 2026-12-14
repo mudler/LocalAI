@@ -316,6 +316,23 @@
       "done": "完成"
     }
   },
+  "live": {
+    "total": "总输出",
+    "perStream": "每个流",
+    "generating": "正在生成的流",
+    "streams": "流数",
+    "prefill": "预填充",
+    "window": "最近 10 秒",
+    "age": "{{n}} 秒前",
+    "minute": "最近一分钟",
+    "unavailable": "实时速率不可用",
+    "waiting": "正在等待输出",
+    "completed": "已完成的请求",
+    "history": "生成期间的输出",
+    "partial": "部分 · {{reporting}}/{{total}}",
+    "help": "如何解读这些速率",
+    "explanation": "总输出包含空闲时间。每个流的速率等于输出量除以所有流的生成时间之和。预填充衡量最近 10 秒内完成的请求的提示词处理速度。图中断开的地方表示缺少数据。使用方向键查看每一秒的数据。"
+  },
   "telemetry": {
     "label": "实时读数",
     "throughput": "吞吐量",

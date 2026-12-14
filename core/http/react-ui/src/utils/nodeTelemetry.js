@@ -44,7 +44,37 @@ export function numberOrNull(value) {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 }
 
+export const LIVE_POLL_MS = 5000
+
+// A missing object identifies a legacy server. Keep an object for stale and
+// incomplete windows so no consumer can fall back to a completed-request rate.
+export function readLive(raw, now = Date.now(), down = false) {
+  if (!raw || typeof raw !== 'object') return null
+  const ts = Date.parse(raw.as_of)
+  const age = now - ts
+  const fresh = !down && Number.isFinite(ts) && age >= -LIVE_POLL_MS && age < 2 * LIVE_POLL_MS
+  const complete = fresh && raw.coverage === 'complete' && raw.window_seconds === 10
+  const count = value => fresh && Number.isSafeInteger(value) && value >= 0 ? value : null
+  return {
+    ts, fresh,
+    output: complete ? numberOrNull(raw.output_tps) : null,
+    perStream: complete ? numberOrNull(raw.per_stream_tps) : null,
+    generating: count(raw.generating),
+    inFlight: count(raw.in_flight),
+  }
+}
+
+// A fixed slot per second prevents a chart line from bridging a missing sample.
+export function liveMinute(points, end) {
+  const byTime = new Map((points || []).map(p => [p.ts, p]))
+  return Array.from({ length: 60 }, (_, i) => {
+    const ts = end - (59 - i) * 1000
+    return byTime.get(ts) ?? { ts, output: null, perStream: null, generating: null }
+  })
+}
+
 const EMPTY = Object.freeze({
+  live: null,
   tps: null, requestTps: null, promptTps: null, ttftP50: null, ttftP95: null, gpuPercent: null, watts: null, tempC: null, sampledAt: null,
 })
 
@@ -53,10 +83,12 @@ const EMPTY = Object.freeze({
 // absent: an old number must not pass for a live one.
 export function readTelemetry(source, { down = false, now = Date.now() } = {}) {
   const raw = source && typeof source === 'object' ? source.telemetry : null
-  if (down || !raw || typeof raw !== 'object') return EMPTY
+  if (!raw || typeof raw !== 'object') return EMPTY
+  const live = readLive(raw.live, now, down)
   const sampled = raw.sampled_at ? Date.parse(raw.sampled_at) : NaN
-  if (Number.isFinite(sampled) && now - sampled > TELEMETRY_STALE_MS) return EMPTY
+  if (down || (Number.isFinite(sampled) && now - sampled > TELEMETRY_STALE_MS)) return { ...EMPTY, live }
   return {
+    live,
     tps: numberOrNull(raw.tokens_per_second),
     requestTps: numberOrNull(raw.request_tokens_per_second),
     promptTps: numberOrNull(raw.prompt_tokens_per_second),
@@ -79,7 +111,8 @@ export function readModelTtft(entry) {
 }
 
 // The tokens per second of one loaded model entry.
-export function readModelTps(entry) {
+export function readModelTps(entry, now = Date.now()) {
+  if (entry?.live) return readLive(entry.live, now)?.output ?? null
   return numberOrNull(entry?.tokens_per_second)
 }
 
@@ -119,13 +152,16 @@ function readPoint(point) {
 // the expected shape. A point keeps null for every value the worker did not
 // report in that interval.
 export function readHistory(answer) {
-  if (!answer || typeof answer !== 'object' || !Array.isArray(answer.points)) return null
-  const points = answer.points
+  if (!Array.isArray(answer?.points) && !Array.isArray(answer?.live)) return null
+  const points = (Array.isArray(answer.points) ? answer.points : [])
     .map(readPoint)
     .filter(point => Number.isFinite(point.ts))
     .sort((a, b) => a.ts - b.ts)
   return {
     intervalSeconds: numberOrNull(answer.interval_seconds),
+    ...(Array.isArray(answer.live) ? {
+      live: answer.live.map(p => readLive(p, Date.parse(p?.as_of))).filter(p => p?.fresh),
+    } : {}),
     points,
     // Whether the server keeps more than the hour, and what the window adds up to.
     ...(typeof answer.stored === 'boolean' ? { stored: answer.stored } : {}),
@@ -179,10 +215,14 @@ export function readNodeList(data) {
 }
 
 // The fleet totals of the strip. `rows` are node objects; aggregates, when the
-// backend sends them, win over the client sums. A total is null when no worker
+// backend sends them, win only for legacy rates and power. A total is null when no worker
 // reports the value.
 export function fleetTelemetry(rows, aggregates = null, { isDown = () => false, now = Date.now() } = {}) {
-  const workers = rows.filter(row => row.node_type !== 'agent')
+  const workers = [...new Map(rows.filter(row => row.node_type !== 'agent').map(row => [row.id ?? row, row])).values()]
+  const readings = workers.map(row => readTelemetry(row, { down: isDown(row), now }))
+  const live = readings.some(reading => reading.live)
+  // Even a fresh report for the preceding second covers a different window.
+  const latest = readings.reduce((ts, r) => r.live?.fresh ? Math.max(ts, r.live.ts) : ts, -Infinity)
   let tps = null
   let watts = null
   let tpsReporting = 0
@@ -191,21 +231,23 @@ export function fleetTelemetry(rows, aggregates = null, { isDown = () => false, 
   let pairTps = 0
   let pairWatts = 0
   let pairs = 0
-  for (const row of workers) {
-    const reading = readTelemetry(row, { down: isDown(row), now })
-    if (reading.tps !== null) { tps = (tps ?? 0) + reading.tps; tpsReporting += 1 }
+  for (const reading of readings) {
+    const current = reading.live?.ts === latest ? reading.live.output : null
+    const output = live ? current : reading.tps
+    if (output !== null) { tps = (tps ?? 0) + output; tpsReporting += 1 }
     if (reading.watts !== null) { watts = (watts ?? 0) + reading.watts; wattsReporting += 1 }
-    if (reading.tps !== null && reading.watts !== null) { pairTps += reading.tps; pairWatts += reading.watts; pairs += 1 }
+    if (output !== null && reading.watts !== null) { pairTps += output; pairWatts += reading.watts; pairs += 1 }
   }
   const total = aggregates?.nodes ?? workers.length
   return {
-    tps: aggregates?.tps ?? tps,
+    liveTotal: live ? workers.length : null,
+    tps: live ? tps : aggregates?.tps ?? tps,
     watts: aggregates?.watts ?? watts,
     tpsReporting,
     wattsReporting: aggregates?.powerReporting ?? wattsReporting,
     total,
     // From the aggregates when the backend sends them, else from the workers that report both.
-    wattsPerTps: aggregates?.watts != null && aggregates?.tps != null ? wattsPerTps(aggregates.watts, aggregates.tps) : (pairs > 0 ? wattsPerTps(pairWatts, pairTps) : null),
+    wattsPerTps: !live && aggregates?.watts != null && aggregates?.tps != null ? wattsPerTps(aggregates.watts, aggregates.tps) : (pairs > 0 ? wattsPerTps(pairWatts, pairTps) : null),
   }
 }
 

@@ -316,6 +316,23 @@
       "done": "Fatto"
     }
   },
+  "live": {
+    "total": "Output totale",
+    "perStream": "Per flusso",
+    "generating": "Flussi attivi",
+    "streams": "Flussi",
+    "prefill": "Prefill",
+    "window": "Ultimi 10 s",
+    "age": "{{n}} s fa",
+    "minute": "Ultimo minuto",
+    "unavailable": "Velocità in tempo reale non disponibile",
+    "waiting": "In attesa di output",
+    "completed": "Richieste completate",
+    "history": "Output durante la generazione",
+    "partial": "Parziale · {{reporting}}/{{total}}",
+    "help": "Come leggere le velocità",
+    "explanation": "L’output totale include i secondi di inattività. La velocità per flusso divide l’output per la somma dei tempi di generazione dei flussi. Il prefill misura l’elaborazione dei prompt per le richieste terminate negli ultimi 10 secondi. Le interruzioni indicano dati mancanti. Usa i tasti freccia per esaminare ogni secondo."
+  },
   "telemetry": {
     "label": "Letture in tempo reale",
     "throughput": "Throughput",

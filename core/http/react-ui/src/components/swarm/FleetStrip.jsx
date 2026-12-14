@@ -14,21 +14,28 @@ export default function FleetStrip({ summary, telemetry, batch, now }) {
   const { t } = useTranslation('cluster')
   const phone = usePhone()
   const total = batch?.total
-  const rate = readingOf({ key: 'tps', live: telemetry.tps, summary: batch === undefined ? undefined : summarizeHistory(total || null) })
+  const live = telemetry.liveTotal !== null
+  const partial = telemetry.tpsReporting < telemetry.liveTotal
+  const rate = live
+    ? { value: telemetry.tps, state: telemetry.tps === null ? 'unreported' : 'live' }
+    : readingOf({ key: 'tps', live: telemetry.tps, summary: batch === undefined ? undefined : summarizeHistory(total || null) })
   const detail = summary.attention === 0
     ? t('strip.allClear')
     : [summary.offline > 0 && t('strip.offline', { count: summary.offline }), summary.degraded > 0 && t('strip.degraded', { count: summary.degraded })].filter(Boolean).join(', ')
   const blank = ' '
+  const rateNote = live
+    ? t(partial ? 'live.partial' : 'telemetry.fromMachines', { reporting: telemetry.tpsReporting, total: telemetry.liveTotal })
+    : stateText(rate, t, { now, live: t('live.completed') })
   const items = [
     { key: 'online', label: t('strip.online'), value: summary.online, unit: t('strip.ofTotal', { total: summary.total }), note: blank },
     { key: 'models', label: t('strip.models'), value: summary.loaded, unit: t('strip.onWorkers', { count: summary.hosts }), note: blank },
     { key: 'flight', label: t('strip.inFlight'), value: summary.inFlight, unit: t('strip.requests', { count: summary.inFlight }), note: blank },
     {
       key: 'throughput',
-      label: t('telemetry.throughput'),
+      label: live ? `${t('live.total')} · 10 s` : t('telemetry.throughput'),
       value: <span className="wk-strip__value" data-dim={isDim(rate) || undefined} data-testid="strip-tps">{rate.value === null ? (rate.state === 'loading' ? blank : NO_VALUE) : formatRate(rate.value)}</span>,
       unit: rate.value === null ? '' : 'tok/s',
-      note: stateText(rate, t, { now }) || blank,
+      note: rateNote || blank,
       extra: <MiniBars history={total} max={niceMax(peakOf([total], 'tps'))} now={now} label={t('telemetry.lastHourTps')} />,
     },
     {

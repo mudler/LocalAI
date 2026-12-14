@@ -1585,7 +1585,8 @@
     "ownSession": "Öffne diese Seite in deiner eigenen Browsersitzung, um deine Auswahl zu ändern.",
     "note": {
       "off": "Diese Verbindung ist aus: Nachrichten warten, bis du sie einschaltest.",
-      "noChat": "Diese Verbindung hat noch keinen Chat für Benachrichtigungen: lege einen fest, bevor das Add-on dir schreiben kann."
+      "unavailable": "Diese Verbindung kann keine Nachrichten empfangen.",
+      "noChat": "Für diese Verbindung fehlt ein Chat für die Standardzustellung."
     }
   },
   "blocked": {
@@ -1765,9 +1766,17 @@
         "title": "{{name}} ist ausgeschaltet",
         "text": "Nachrichten des Add-ons warten, bis du die Verbindung einschaltest."
       },
+      "bindingUnavailable": {
+        "title": "{{name}} kann keine Nachrichten empfangen",
+        "text": "Wählen Sie eine Verbindung für Nachrichten."
+      },
+      "channelGone": {
+        "title": "Ein Kanal von {{name}} ist nicht verfügbar",
+        "text": "Entfernen Sie den Kanal oder geben Sie ihn unter Nachrichten erneut frei."
+      },
       "bindingNoChat": {
         "title": "{{name}} hat keinen Chat für Benachrichtigungen",
-        "text": "Lege einen in der Verbindung fest, damit dir das Add-on schreiben kann."
+        "text": "Legen Sie einen Chat für die Standardzustellung fest."
       },
       "roleEmpty": {
         "title": "Kein Agent für {{role}}",
@@ -1894,6 +1903,17 @@
     "reconcile": "Vor dem Speichern neu laden."
   },
   "connections": {
+    "delivery": "Zustellung über {{name}}",
+    "useDefault": "Standardmäßig verwenden",
+    "defaultHelp": "Bei Verwendung der Standardeinstellungen gehen alle ausgewählten Nachrichtentypen an den Benachrichtigungschat.",
+    "defaultChat": "Benachrichtigungschat · {{chat}}",
+    "noDefault": "Für die Standardzustellung ist ein Benachrichtigungschat erforderlich. Einzelne Kanäle können Sie trotzdem freigeben.",
+    "explicitOnly": "Nur bei Auswahl",
+    "channels": "Kanäle für dieses Add-on",
+    "channelsHelp": "Das Add-on darf die ausgewählten Nachrichtentypen an diese Kanäle senden. Der Benachrichtigungschat bleibt unverändert.",
+    "noChannels": "Geben Sie Kanäle unter Nachrichten frei, damit sie hier erscheinen.",
+    "stale": "{{channel}} (nicht verfügbar)",
+    "missing": "Keine Standardverbindung kann {{purposes}} empfangen. LocalAI-Benachrichtigungen sind deaktiviert.",
     "noteReminders": "Erinnerungen gehen an die Verbindungen, die du hier wählst.",
     "everything": "Alles",
     "note": "Wähle eine oder mehrere deiner Verbindungen und wofür jede da ist. Deine Chats dort kann es nicht lesen.",

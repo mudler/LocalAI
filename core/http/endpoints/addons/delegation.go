@@ -26,12 +26,20 @@ type DelegationNotifyUsing struct {
 	Source string `json:"source" example:"paired"`
 }
 
+type DelegationChannel struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
 // DelegationBindingOption is a connection of the caller that an add-on may
 // write to.
 type DelegationBindingOption struct {
-	ID   string `json:"id" example:"b-7f3a"`
-	Kind string `json:"kind" example:"telegram"`
-	Name string `json:"name" example:"My bot"`
+	Channels    []DelegationChannel `json:"channels"`
+	NotifyLabel string              `json:"notifyLabel,omitempty"`
+	Unavailable bool                `json:"unavailable,omitempty"`
+	ID          string              `json:"id" example:"b-7f3a"`
+	Kind        string              `json:"kind" example:"telegram"`
+	Name        string              `json:"name" example:"My bot"`
 	// Enabled and NotifyChat say whether a message can go now: the connection
 	// is on and has a chat for notifications.
 	Enabled    bool `json:"enabled"`
@@ -45,6 +53,7 @@ type DelegationBindingOption struct {
 
 // DelegationResponse is what the caller delegated to one add-on.
 type DelegationResponse struct {
+	NotificationDestinations bool `json:"notificationDestinations"`
 	// Asks are the delegated host operations the add-on asks for.
 	Asks []string `json:"asks" example:"connector.notify,model.chat"`
 	// Delegation is the ID the add-on uses, or "" when the caller chose
@@ -431,13 +440,17 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 	connectionsWiden := remindConnections && (notifies || slices.Contains(asks, contract.ConnectorActionsOp))
 	// The person reads all that they chose, reminders included.
 	d = d.ForReminders()
+	setupBinding := d.Binding
+	if grants := d.Connections(); len(grants) > 0 {
+		setupBinding = grants[0].Binding
+	}
 	opts := []DelegationBindingOption{}
 	if deps.Bindings != nil {
 		if opts, err = deps.Bindings(ctx, owner); err != nil {
 			return failure(c, 503, "Connections unavailable")
 		}
 	}
-	out := DelegationResponse{Asks: append([]string{}, asks...), Delegation: d.ID, Binding: d.Binding, Model: d.Model, Bindings: opts,
+	out := DelegationResponse{NotificationDestinations: true, Asks: append([]string{}, asks...), Delegation: d.ID, Binding: setupBinding, Model: d.Model, Bindings: opts,
 		Agent: d.Agent, AgentTools: []string{}, ToolsChanged: []string{}, Agents: []DelegationAgentOption{}, ToolChoices: []DelegationToolOption{}, ToolActs: []string{},
 		DelegatedAgents: []DelegatedAgentState{}, ToolNamesShown: d.ToolNamesShown(), SeveralAgents: asked.SeveralAgents,
 		ToolCalls: d.ToolCallsAllowed(), Conversations: d.ConversationsAllowed(), Inbox: d.InboxAllowed(), InboxRemindersOnly: inboxWidens, ConnectionsRemindersOnly: connectionsWiden,
@@ -587,10 +600,26 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 		if err != nil {
 			return failure(c, 503, "Delegations unavailable")
 		}
-		if chose := stored.ForReminders(); req.Connections == nil && req.Binding != "" && req.Binding == chose.Binding {
-			if kept := chose.Connections(); len(kept) > 1 || (len(kept) == 1 && len(kept[0].Purposes) > 0) {
-				req.Connections = keptConnections(kept, asks.Delegation.PurposeIDs())
+		chose := stored.ForReminders()
+		kept := chose.Connections()
+		if len(req.Connections) == 0 && req.Binding != "" && len(kept) > 0 {
+			if req.Binding == kept[0].Binding || req.Binding == chose.Binding {
+				if len(kept) > 1 || len(kept[0].Purposes) > 0 || kept[0].Default != nil || len(kept[0].Channels) > 0 {
+					req.Connections = keptConnections(kept, asks.Delegation.PurposeIDs())
+					req.Binding = kept[0].Binding
+				}
+			} else if slices.ContainsFunc(kept, func(c delegations.Connection) bool {
+				return c.Default != nil || len(c.Channels) > 0 || len(c.Purposes) > 0
+			}) {
+				return failure(c, 400, "Choose the purposes and destinations of this connection")
 			}
+		}
+		purposeIDs := asks.Delegation.PurposeIDs()
+		scoped := len(purposeIDs) > 0 && slices.Contains(asks.Ops, contract.ConnectorNotifyOp)
+		if scoped && len(req.Connections) == 0 && req.Binding != "" && (len(kept) == 0 || kept[0].Binding != req.Binding) {
+			// Older clients can still choose a connection. Pin today's purposes
+			// and keep automatic delivery off until the owner opts in.
+			req.Connections = []DelegationConnection{{Binding: req.Binding, Purposes: purposeIDs}}
 		}
 		var conns []delegations.Connection
 		if len(req.Connections) > 0 {
@@ -616,13 +645,18 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 			if err != nil {
 				return failure(c, 503, "Connections unavailable")
 			}
-			if !slices.ContainsFunc(list, func(b DelegationBindingOption) bool { return b.ID == req.Binding }) {
+			if !slices.ContainsFunc(list, func(b DelegationBindingOption) bool {
+				return b.ID == req.Binding && (!b.Unavailable || slices.ContainsFunc(kept, func(c delegations.Connection) bool { return c.Binding == b.ID }))
+			}) {
 				// Somebody else's connection and a missing one read the same.
 				return failure(c, 400, "That is not one of your connections")
 			}
 			if len(req.Connections) > 0 {
 				var refusal string
-				if conns, refusal = checkConnections(req.Connections, asks.Delegation.PurposeIDs(), list); refusal != "" {
+				if refusal = mergeDestinations(req.Connections, kept, list, scoped); refusal != "" {
+					return failure(c, 400, refusal)
+				}
+				if conns, refusal = checkConnections(req.Connections, purposeIDs, list); refusal != "" {
 					return failure(c, 400, refusal)
 				}
 			}
@@ -709,6 +743,9 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 		// reminders, gets consent to reminders only: a later version that
 		// asks for such an operation does not inherit it.
 		binding := req.Binding
+		if len(conns) > 0 {
+			binding = delegations.FirstAutomatic(conns)
+		}
 		remindConnections := asks.Reminders && !slices.Contains(asks.Ops, contract.ConnectorNotifyOp) && !slices.Contains(asks.Ops, contract.ConnectorActionsOp)
 		remindInbox := asks.Reminders && !slices.Contains(asks.Ops, contract.ConnectorNotifyOp) && !slices.Contains(asks.Ops, contract.InboxPostOp)
 		if remindConnections {

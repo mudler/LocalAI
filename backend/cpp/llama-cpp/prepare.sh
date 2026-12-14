@@ -153,6 +153,7 @@ cp -r parent_watch.h llama.cpp/tools/grpc-server/
 cp -r parent_watch_test.cpp llama.cpp/tools/grpc-server/
 # Dead-stream tracker (included by grpc-server.cpp) and its standalone unit
 # test (run via backend/cpp/run-unit-tests.sh; also buildable under ctest).
+cp -r stream_replies.h stream_replies_test.cpp llama.cpp/tools/grpc-server/
 cp -r stream_peer.h llama.cpp/tools/grpc-server/
 cp -r stream_peer_test.cpp llama.cpp/tools/grpc-server/
 # Conversation logic of AudioToAudioStream (included by grpc-server.cpp), its

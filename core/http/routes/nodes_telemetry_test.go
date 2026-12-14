@@ -63,7 +63,14 @@ var _ = Describe("Node telemetry routes", func() {
 	It("answers an empty history for a node without points", func() {
 		rec := get(build(allow), "/api/nodes/"+node.ID+"/history")
 		Expect(rec.Code).To(Equal(http.StatusOK))
-		Expect(rec.Body.String()).To(MatchJSON(`{"interval_seconds":30,"points":[],"window_seconds":3600,"stored":false,"summary":{"observed_seconds":0,"requests":0}}`))
+		var out hosttelemetry.History
+		Expect(json.Unmarshal(rec.Body.Bytes(), &out)).To(Succeed())
+		Expect(out.Live).To(HaveLen(60))
+		Expect(out.Live[59].WindowSeconds).To(Equal(10))
+		out.Live = nil
+		legacy, err := json.Marshal(out)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(legacy).To(MatchJSON(`{"interval_seconds":30,"points":[],"window_seconds":3600,"stored":false,"summary":{"observed_seconds":0,"requests":0}}`))
 	})
 
 	It("answers 404 for an unknown node", func() {
@@ -117,6 +124,7 @@ var _ = Describe("Node telemetry routes", func() {
 		Expect(json.Unmarshal(rec.Body.Bytes(), &out)).To(Succeed())
 		Expect(out.IntervalSeconds).To(Equal(300))
 		Expect(out.Nodes).To(HaveLen(1))
+		Expect(rec.Body.String()).NotTo(ContainSubstring(`"live"`))
 		Expect(*out.Nodes[node.ID].Points[0].RAMUsedPercent).To(Equal(40.0))
 		Expect(out.Total.Points).To(HaveLen(1))
 	})

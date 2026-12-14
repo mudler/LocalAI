@@ -158,6 +158,7 @@ func (s *Service) History(ctx context.Context, id string, window time.Duration) 
 	if window <= hosttelemetry.HistoryWindow || s.store == nil {
 		window = min(window, hosttelemetry.HistoryWindow)
 		out := s.hub.History(id, window)
+		out.Live = s.hub.LiveHistory(id)
 		var total hosttelemetry.Stats
 		for _, iv := range s.hub.Intervals(id, hosttelemetry.HistoryInterval) {
 			// The same intervals as the points: closed, and in the window.
@@ -179,7 +180,7 @@ func (s *Service) History(ctx context.Context, id string, window time.Duration) 
 	}
 	out := hosttelemetry.History{
 		IntervalSeconds: int(step / time.Second), WindowSeconds: int(window / time.Second),
-		Stored: true, Points: []hosttelemetry.Point{},
+		Stored: true, Points: []hosttelemetry.Point{}, Live: s.hub.LiveHistory(id),
 	}
 	var total, group hosttelemetry.Stats
 	var groupStart time.Time

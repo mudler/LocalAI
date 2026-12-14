@@ -1,7 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useTranslation } from 'react-i18next'
 import ActionMenu from '../ActionMenu'
-import { NO_VALUE, formatDecimal, formatRate, readModelTps, readModelTtft } from '../../utils/nodeTelemetry'
+import { NO_VALUE, formatDecimal, formatRate, readLive, readModelTps, readModelTtft } from '../../utils/nodeTelemetry'
 import { ageText } from '../../utils/readings'
 import Figure from './Figure'
 
@@ -11,13 +11,19 @@ function stateLevel(state) {
   return 'idle'
 }
 
-// The rate of one replica: what it generates now, else "idle" and when it was
-// last used, "working" while a request has no rate yet (a rate is counted when
-// the request ends), and a dash for a backend that gives no timings.
+// A legacy replica reports a rate only when a request ends.
 function rateOf(model, { untimed, down, t, now }) {
-  const rate = readModelTps(model)
   if (down) return { value: t('reading.offline'), dim: true }
-  if (rate > 0) return { value: formatRate(rate), unit: 'tok/s' }
+  const live = readLive(model.live, now)
+  if (live) {
+    const waiting = live.inFlight > 0 && live.generating === 0
+    return {
+      value: formatRate(live.output), unit: live.output === null ? '' : 'tok/s',
+      sub: t(live.output === null ? 'live.unavailable' : waiting ? 'live.waiting' : 'live.window'),
+    }
+  }
+  const rate = readModelTps(model)
+  if (rate > 0) return { value: formatRate(rate), unit: 'tok/s', sub: t('live.completed') }
   if (model.in_flight > 0) return { value: t('reading.working'), sub: t('reading.rateWhenDone') }
   if (untimed) return { value: NO_VALUE, sub: t('reading.unreported') }
   const used = Date.parse(model.last_used)
@@ -29,7 +35,7 @@ function ttftOf(model, { untimed, down, t }) {
   const ttft = readModelTtft(model)
   if (down) return { value: t('reading.offline'), dim: true }
   if (ttft !== null) return { value: formatDecimal(ttft / 1000, 2), unit: 's' }
-  if (untimed) return { value: NO_VALUE }
+  if (untimed || model.live) return { value: NO_VALUE }
   return { value: t('reading.idleWord'), sub: t('reading.noneInFive'), dim: true }
 }
 

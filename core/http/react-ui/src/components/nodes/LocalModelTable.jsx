@@ -5,7 +5,7 @@ import Icon from '../Icon'
 import { formatBytes } from './nodeStatus'
 import { uptime } from '../../utils/localHost'
 import { cssVars } from '../../utils/modelLedger'
-import { NO_VALUE, formatDecimal, formatRate } from '../../utils/nodeTelemetry'
+import { NO_VALUE, formatDecimal, formatRate, readModelTps } from '../../utils/nodeTelemetry'
 
 // The models this host has in memory, one row each. A row here is one backend
 // process, so the columns say what that process costs: its resident memory (the
@@ -46,8 +46,7 @@ function Usage({ percent, label, title, emptyLabel }) {
   )
 }
 
-// A model that generates nothing now is idle; `untimed` says that the backends
-// give no timings, which is the only case for a dash.
+// Legacy models have no rate until completion. A live reading can be zero.
 export default function LocalModelTable({ models, onViewLogs, onStop, stoppingName, sort, onSortChange, now = Date.now(), untimed = false }) {
   const { t } = useTranslation('operate')
   const { t: tc } = useTranslation('cluster')
@@ -69,6 +68,8 @@ export default function LocalModelTable({ models, onViewLogs, onStop, stoppingNa
         </thead>
         <tbody>
           {models.map(model => {
+            const rate = readModelTps(model, now)
+            const rateNote = model.live ? (rate === null ? 'live.unavailable' : 'live.window') : 'live.completed'
             const up = uptime(model.started_at, now)
             const stopping = stoppingName === model.model_name
             return (
@@ -88,8 +89,13 @@ export default function LocalModelTable({ models, onViewLogs, onStop, stoppingNa
                       : t('machine.memoryNone')}
                   />
                 </td>
-                <td className="dk-mono wk-num" data-testid="local-model-tps">{model.tokens_per_second > 0 ? formatRate(model.tokens_per_second) : absent}</td>
-                <td className="dk-mono wk-num dk-hide-phone" data-testid="local-model-ttft">{model.ttft_p50_ms === null ? absent : `${formatDecimal(model.ttft_p50_ms / 1000, 2)} s`}</td>
+                <td className="dk-mono wk-num">
+                  <span data-testid="local-model-tps">{model.live || rate > 0 ? formatRate(rate) : absent}</span>
+                  {model.live || rate > 0 ? (
+                    <span className="dk-table-sub">{tc(rateNote)}</span>
+                  ) : null}
+                </td>
+                <td className="dk-mono wk-num dk-hide-phone" data-testid="local-model-ttft">{model.ttft_p50_ms === null ? (model.live ? NO_VALUE : absent) : `${formatDecimal(model.ttft_p50_ms / 1000, 2)} s`}</td>
                 <td className="dk-hide-phone">
                   {/* CPU is a delta between two server readings, so a process
                       seen for the first time has none yet; that is not "no data". */}

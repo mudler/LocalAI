@@ -8,6 +8,7 @@ import (
 
 	"github.com/mudler/xlog"
 
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
@@ -179,6 +180,10 @@ func (a *Application) startStudioConnectors(svc *studio.Service) {
 		OAuthDescriptor: a.addonOAuthDescriptor, Shares: connectionShares{a}, Access: a.studioAddonAccess()}
 	if store, err := a.AddonDelegationsStore(); err == nil {
 		opts.AddonActions = store
+		opts.NotificationAllowed = func(ctx context.Context, action delegations.Action) bool {
+			h := a.addonNotifications.Load()
+			return h != nil && h.NotificationAllowed(ctx, action)
+		}
 	} else {
 		xlog.Warn("Connectors: the actions of add-on messages are unavailable", "error", err)
 	}

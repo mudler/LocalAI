@@ -397,6 +397,7 @@ The search asks several sources at the same time and merges the answers. If one 
 |---|---|---|
 | Hugging Face | `huggingface` | Repositories from the Hugging Face model search, with downloads, likes, license and tags. The result `uri` is `huggingface://owner/repo`. Built in. |
 | Ollama | `ollama` | Models of the public Ollama library, with downloads, last update, capability and size tags. The result `uri` is `ollama://name`. To choose a size, import `ollama://name:tag` yourself; the Models page does not list the tags yet. It comes from the Ollama search add-on, which an administrator installs. It reads the HTML pages of the site, so one search gives a dozen results at most. |
+| [NostrFace search]({{% relref "/addons/catalogue/models-and-media/nostrface-search" %}}) | `nostrface` | Models and datasets from the NostrFace add-on, with formats, size, seeders and a magnet link. Use `format=any` to include non-GGUF archives. |
 | Pirate Face | `pirateface` | Open-weight models offered as torrents, with size and seeders. The result `uri` is `pirateface://owner/repo`, and the `magnet` field holds the magnet link. It comes from the Pirate Face search add-on, which an administrator installs. |
 
 ```bash

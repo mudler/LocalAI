@@ -182,6 +182,27 @@ var _ = Describe("connections chosen by the resource of a notification", func() 
 		return got
 	}
 
+	It("filters defaults before agent matching and checks resource visibility before disclosure, posting and retry", func() {
+		f.host.Addon = func(context.Context, string) (AddonFacts, bool, error) {
+			return AddonFacts{FeatureLevel: contract.AgentScopeFeatureLevel, Purposes: []string{"questions"}}, true, nil
+		}
+		f.host.ResourceAllowed = func(owner, addonID, id string) bool { return owner == "ann" && addonID == "notes" && id == "r1" }
+		id := three()
+		f.live("notes", "list", "ann")
+		code, out := f.call("notes", "list", contract.DelegationGetOp, map[string]any{})
+		Expect(code).To(Equal(http.StatusOK))
+		var view contract.DelegationView
+		Expect(json.Unmarshal(out.Result, &view)).To(Succeed())
+		Expect(view.Connections[1].DefaultResources).To(Equal([]string{"r1"}))
+		Expect(view.Connections[2].DefaultResources).To(BeEmpty())
+		choose(delegations.Connection{Binding: "b-ann", Default: new(false), Purposes: []string{"questions"}}, delegations.Connection{Binding: "b-none", Purposes: []string{"questions"}})
+		Expect(send(id, map[string]any{"purpose": "questions", "resourceId": "r1"})).To(Equal([]string{"b-none"}))
+		Expect(f.posts[0].Check(ctx)).To(BeTrue())
+		f.host.ResourceAllowed = func(string, string, string) bool { return false }
+		Expect(f.posts[0].Check(ctx)).To(BeFalse())
+		code, _ = f.call("notes", "bg", contract.ConnectorNotifyOp, map[string]any{"delegation": id, "purpose": "questions", "resourceId": "r1", "text": "Hi"})
+		Expect(code).To(Equal(http.StatusForbidden))
+	})
 	It("reaches only the connection whose agent lists the resource", func() {
 		id := three()
 		Expect(send(id, map[string]any{"purpose": "questions", "resourceId": "r1"})).To(Equal([]string{"b-ann"}))

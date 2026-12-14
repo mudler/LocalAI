@@ -316,6 +316,23 @@
       "done": "Terminé"
     }
   },
+  "live": {
+    "total": "Débit total",
+    "perStream": "Par flux",
+    "generating": "Flux actifs",
+    "streams": "Flux",
+    "prefill": "Préremplissage",
+    "window": "10 dernières s",
+    "age": "Il y a {{n}} s",
+    "minute": "Dernière minute",
+    "unavailable": "Débit en direct indisponible",
+    "waiting": "En attente de sortie",
+    "completed": "Requêtes terminées",
+    "history": "Débit pendant la génération",
+    "partial": "Partiel · {{reporting}}/{{total}}",
+    "help": "Comment lire ces débits",
+    "explanation": "Le débit total inclut les secondes sans activité. Le débit par flux divise la sortie par la somme des durées de génération des flux. Le préremplissage mesure le traitement des invites pour les requêtes terminées durant les 10 dernières secondes. Les interruptions indiquent des données manquantes. Utilisez les flèches pour examiner chaque seconde."
+  },
   "telemetry": {
     "label": "Mesures en direct",
     "throughput": "Débit",

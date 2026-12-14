@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { nodesApi, resourcesApi } from '../utils/api'
 import { readDaily } from '../utils/history'
-import { readBatch, readHistory } from '../utils/nodeTelemetry'
+import { LIVE_POLL_MS, readBatch, readHistory } from '../utils/nodeTelemetry'
 import { usePolling } from './usePolling'
+
+// A failed poll can leave every response object unchanged. Expire live
+// readings and update sample age independently, without extra HTTP calls.
+export function useReadingClock(enabled) {
+  const [, tick] = useState(0)
+  usePolling(() => tick(n => n + 1), 1000, { enabled, immediate: false })
+  return Date.now()
+}
 
 // Polls `read`, and reads at once when it changes: another worker, window or
 // range must not wait for the next tick.
@@ -15,7 +23,7 @@ function useSourcePolling(read, intervalMs, enabled) {
 // worker id, or 'local' for this host. It is undefined until the first answer,
 // null when the source has none, and a failed poll keeps what the last one
 // gave: a blip must not blank a graph.
-export function useTelemetryHistory(key, { enabled = true, window = '1h', intervalMs = window === '1h' ? 10_000 : 60_000 } = {}) {
+export function useTelemetryHistory(key, { enabled = true, window = '1h', intervalMs = window === '1h' ? LIVE_POLL_MS : 60_000 } = {}) {
   const [state, setState] = useState({ source: null, history: undefined })
   const source = `${key} ${window}`
   const wanted = useRef(source)

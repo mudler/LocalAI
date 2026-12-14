@@ -1,9 +1,9 @@
 # llama.cpp patches
 
-The llama-cpp backend builds the llama.cpp commit pinned in `Makefile`
-(`LLAMA_VERSION`). `prepare.sh` applies every `patches/*.patch` file to that
-checkout, in name order, before the build. A patch that does not apply stops
-the build, so a llama.cpp bump fails loudly on the bump pull request.
+The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
+`467be7e230bcba3ba9464fd6b3e594b3c6ed1beb`. Before the build, `prepare.sh`
+applies all 53 patches through `0108-greedy-rows.patch` in filename order.
+If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
 patches alive. Other files in `patches/` are not applied.
@@ -76,6 +76,7 @@ description. `patch` ignores all of it.
 | `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
 | `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
 | `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
+| `0108-greedy-rows.patch` | On a single SM120 CUDA GPU, copy only the winning token IDs for eligible greedy decode batches. Shares the switch for 0021. Set `LLAMA_LOCALAI_FAST_SAMPLE=0` or `localai_fast_sample:false` to disable both. |
 
 ## Runtime switches
 
@@ -2411,6 +2412,84 @@ outputs identical in all 22 cells (`draft-mtp` not compared there).
 
 A request with a logit bias, `ignore_eos` among them, still takes the upstream
 path: a benchmark that sets it measures neither shortcut.
+
+## Rules for 0108 (greedy token IDs on CUDA)
+
+For a vocabulary of 248,320 tokens, copying four rows of float logits
+to the host transfers 3,973,120 bytes per decode step. The server needs
+only 16 bytes if every row has a unique winner and no caller needs the
+logits. Patch 0108 lets the server ask for those IDs for one decode call.
+It leaves ordinary llama.cpp callers and the public logits API unchanged.
+
+- The batch must contain four to eight independent text tokens, one per
+  generating slot, in a single microbatch in output order. The model
+  must use one GPU. Only CUDA compute capability 12.0 and contiguous
+  float32 rows with this vocabulary size qualify.
+- Every sampler must qualify for the 0021 greedy shortcut at temperature
+  zero. Prompts, active speculation, embeddings, grammars, logit biases,
+  probability requests and backend sampling all use the usual path.
+  Qwen4 defaults to temperature 1 in LocalAI. Only greedy requests can
+  qualify. If you send protobuf requests directly, use `TypicalP=1` to
+  match LocalAI. A zero value enables another sampler and excludes 0021
+  from the greedy shortcut.
+- A configured drafter excludes the batch, with one exception. The
+  automatic n-gram drafter from 0093 can pause while multiple streams
+  generate. Only its direct mode qualifies, with no draft context and no
+  pending draft tokens, probabilities or verification indices on any
+  slot. Resuming the drafter restores the usual path. A text-only MoE
+  model with resident experts and no explicit drafter takes this pause
+  by default above one stream. To test without drafting, set
+  `spec_type:none`.
+- The two CUDA reductions compare ordered float bits to preserve
+  subnormal values with fast math enabled. Positive and negative zero
+  compare equal. A tie for first place, a nonfinite winner or any NaN
+  restores the full transfer for the entire batch before sampling.
+- The IDs belong to one batch view. No device pointer survives the call.
+  Keep the eligibility checks in sync with all consumers in `post_decode`
+  and `common_sampler_sample`. A new consumer of logits or candidates
+  must exclude its requests before decode.
+
+After `prepare.sh`, run `bash tests/greedy-rows.sh llama.cpp sm_120` on
+an RTX 5090. The test compares both reductions with the CPU argmax in
+0021 for all five batch sizes. Include a server test with simultaneous
+greedy requests, then repeat with log probabilities and nonzero
+temperature to check the fallback. The switch report covers 0021 on all
+backends. It does not indicate whether a specific batch ran on CUDA.
+
+### RTX 5090 check for 0108
+
+We compared GPU selection with the CPU shortcut in 0021 in the same
+instrumented build of `llama-server` at `d6affb538d63`. We used
+Qwen4-35B-A3B with NVFP4 gate and up tensors, Q5_K down tensors and
+the per-layer token embedding on the CPU. The context was 32,768 tokens.
+Each stream sent a 512-token prompt and generated 128 tokens at
+temperature zero. We alternated launch order and measured three bursts
+per launch after warmup. We repeated runs with swap or request-time disk
+reads, including a replacement pair at eight streams.
+
+| Streams | Aggregate decode (tokens/s) | Entire burst (tokens/s) | Time to first token (ms) |
+|---|---|---|---|
+| 1 | 218.78 → 219.02 | 192.50 → 193.02 | 82.20 → 82.44 |
+| 4 | 554.45 → 588.16 | 438.94 → 456.12 | 248.08 → 260.87 |
+| 8 | 806.67 → 873.78 | 583.68 → 624.74 | 507.77 → 518.50 |
+
+The table shows medians across six bursts per setting. Decode and
+whole-burst throughput improved in all six pairs at four and eight
+streams. One stream never selected IDs on the GPU. First-token latency
+varied. At four streams the median paired increase was 11.11 ms.
+Prompt evaluation alone took 10.56 ms longer in the median pair, before
+the first eligible decode step. These runs do not establish a latency
+benefit.
+
+With fixed request order, the CPU and GPU returned identical IDs for
+1,536 tokens at four streams and 3,072 at eight. Switching between one
+and four streams with automatic n-gram drafting produced the same 1,408
+IDs, including when drafting resumed. Forcing one invalid ID in each
+of 508 batches restored CPU sampling and matched all 1,536 ordered IDs.
+Independent requests can reach the scheduler in different orders.
+In the timed bursts 8 of 24 responses at four streams and 14 of 48 at
+eight matched byte for byte. Even two CPU runs matched only 6 of 12
+and 8 of 24 respectively.
 
 ## Rules for 0022 (graph arenas per ubatch shape, backport of #31156)
 

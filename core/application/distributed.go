@@ -690,6 +690,10 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 		xlog.Warn("Failed to share worker telemetry between frontends", "error", err)
 	}
 
+	if err := registry.StartLiveSync(cfg.Context, broadcaster, cfg.Distributed.InstanceID, clusterReg); err != nil {
+		xlog.Warn("Failed to share live worker throughput between frontends", "error", err)
+	}
+
 	// Create ReplicaReconciler for auto-scaling model replicas. Adapter +
 	// RegistrationToken feed the state-reconciliation passes: pending op
 	// drain uses the adapter, and model health probes use the token to auth
