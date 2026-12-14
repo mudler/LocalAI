@@ -133,10 +133,23 @@ request is merged and the pin contains it. Its number stays free.
 
 ### Rules for 0010 and 0012 (GB10 only by default)
 
-Published runs show that both changes lose in some cases on discrete NVIDIA
-cards, and LocalAI has no discrete card to check. So each has a runtime switch,
-read once: unset = on for GB10 only, `0` = upstream everywhere, `1` = on for
-every NVIDIA GPU.
+Published tests show slowdowns on some discrete NVIDIA GPUs. Both
+switches default to GB10 only. Use `0` for the upstream kernel or `1`
+to try the change on every NVIDIA GPU.
+
+On an RTX 5090 at `d6affb538`, we tested 0012 alone on Qwen2.5 1.5B
+Instruct Q4_K_M with six query heads per KV head. It reduced the tile
+width from eight to two. Over six rotating rounds with seven repetitions
+each, the median paired change was +0.01% for 40 input tokens, +1.42%
+for 512 and +4.78% for 2048. The 2048-token results ranged from −12.69%
+to +19.83%. Decode changed by −0.01% over 128 tokens. Greedy responses
+matched for a 63-token prompt. For 441 and 1737 input tokens, the first
+20 and 61 output IDs matched before the replies diverged.
+
+The [Qwen4 tests on RTX 5090](https://github.com/mudler/qwen4-benchmarks/blob/e0cab1c7adee7443d157b95208b00a7ddef97e57/reports/extended.md#cuda-patch-decisions)
+also found changes with 0010. Only two of 18 response hashes matched both
+controls. That model has eight query heads per KV head, so 0012 does
+not remove any padding.
 
 | Patch | Variable | Model option | New file |
 |---|---|---|---|
@@ -3431,8 +3444,10 @@ the only part that differs from the pull request. `localai-patch-report.cu`
 Unset = on for NVIDIA GB10 and Thor only, `0` = the upstream kernels, `1` = on
 for every GPU. GB10 is tested as in 0010, 0012 and 0016 (compute capability
 12.1, which no discrete card has); Thor is compute capability 11.0 with shared
-memory. Discrete cards are not measured by LocalAI (the pull request reports the
-op 1.85 to 3.65 times faster on a desktop NVIDIA card) and stay off.
+memory. The pull request reports a 1.85 to 3.65 times faster operation on
+a desktop NVIDIA card. In a [four-stream Qwen4 test on RTX 5090](https://github.com/mudler/qwen4-benchmarks/blob/e0cab1c7adee7443d157b95208b00a7ddef97e57/reports/extended.md#cuda-patch-decisions),
+decode reached 146.45 tokens/s per stream with 0096 off and 145.26 with
+it on. Discrete cards keep the upstream path by default.
 
 ### Measurements (Thor, our runs)
 

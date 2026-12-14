@@ -538,11 +538,12 @@ LocalAI wins over the option.
 
 The default of **Quicker reading of long prompts** and
 **Quicker prompt reading for some model designs** is **Auto**:
-LocalAI runs them only on a GB10 (DGX Spark), where it measured them faster. Published llama.cpp runs on discrete NVIDIA cards show
-some cases slower with them, and LocalAI has not measured a discrete card.
-**On** runs the patch on every NVIDIA GPU; **Off** runs the upstream code
-everywhere. If you try **On** on a discrete card, compare prompt processing
-speed with **Off**.
+LocalAI enables both changes on GB10 (DGX Spark). On an RTX 5090,
+changing tile order affected Qwen4 output. Changing attention padding
+gave inconsistent prompt speeds and changed some greedy replies on
+Qwen2.5 1.5B Q4_K_M. **On** enables the selected change on every NVIDIA
+GPU. **Off** uses the upstream kernel. Compare prompt throughput and
+generated text on your model before enabling either switch.
 
 The default of **Faster mixture-of-experts models under load** is **Auto**, not on. The patch is
 faster only for MXFP4 and Q5_0 experts on a GB10 (DGX Spark), so those are the cases
