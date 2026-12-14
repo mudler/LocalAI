@@ -1092,7 +1092,7 @@ var _ = Describe("catalog template", func() {
 		}
 	})
 	It("reports the chat tools of the manifest on each entry and not the admin tools", func() {
-		for _, id := range []string{"tables", "fine-tuning", "quantization", "voice", "office", "sandbox", "web"} {
+		for _, id := range []string{"asset-pipeline", "tables", "fine-tuning", "quantization", "voice", "office", "sandbox", "web"} {
 			p := newProjectFor(id, both)
 			m := p.merged("1.2.3", rev, nil)
 			out := filepath.Join(GinkgoT().TempDir(), "catalog.yaml")
@@ -1329,7 +1329,7 @@ var _ = Describe("workflow policy", func() {
 	})
 	It("rejects a workflow that names one add-on by path or skips an add-on in the matrix", func() {
 		expect(mutate("node \"addons/$ADDON/ui/build.mjs\"\n      - name: Fill", "node addons/tables/ui/build.mjs\n      - name: Fill"), "P_ADDON_PATH")
-		expect(mutate("        addon: [tables, voice, face, fine-tuning, quantization, studio, talk, talking-head, telegram, slack, discord, github, forgejo, gdrive, gmail, home-assistant, jellyfin, calendar, contacts, mail, office, pikvm, pirateface-search, nostrface-search, ollama-search, sandbox, ssh, kubernetes, web]\n", "        platform: [x]\n"), "P_MATRIX")
+		expect(mutate("        addon: [asset-pipeline, tables, voice, face, fine-tuning, quantization, studio, talk, talking-head, telegram, slack, discord, github, forgejo, gdrive, gmail, home-assistant, jellyfin, calendar, contacts, mail, office, pikvm, pirateface-search, nostrface-search, ollama-search, sandbox, ssh, kubernetes, web]\n", "        platform: [x]\n"), "P_MATRIX")
 	})
 	It("rejects a plan that does not refuse an add-on without an enabled platform", func() {
 		expect(mutate("has no enabled platform; refusing to publish", "has no platform"), "P_FAIL_CLOSED")
@@ -1411,7 +1411,7 @@ var _ = Describe("workflow policy", func() {
 
 // firstPartyAddons are the add-ons the release workflow packages. The list is
 // written out so a new add-on is a deliberate change here and in the workflow.
-var firstPartyAddons = []string{"tables", "voice", "face", "fine-tuning", "quantization", "studio", "talk", "talking-head", "telegram", "slack", "discord", "github", "forgejo", "gdrive", "gmail", "home-assistant", "jellyfin", "calendar", "contacts", "mail", "office", "pikvm", "pirateface-search", "nostrface-search", "ollama-search", "sandbox", "ssh", "kubernetes", "web"}
+var firstPartyAddons = []string{"asset-pipeline", "tables", "voice", "face", "fine-tuning", "quantization", "studio", "talk", "talking-head", "telegram", "slack", "discord", "github", "forgejo", "gdrive", "gmail", "home-assistant", "jellyfin", "calendar", "contacts", "mail", "office", "pikvm", "pirateface-search", "nostrface-search", "ollama-search", "sandbox", "ssh", "kubernetes", "web"}
 
 // uilessAddons are the first-party add-ons that ship no UI: a source of the
 // model search, say. The host draws what they give, and the library entry
@@ -1614,7 +1614,7 @@ var _ = Describe("workflow behavior", func() {
 		all := firstPartyAddons
 
 		It("fails on a publishing event when an add-on has no enabled platform", func() {
-			_, out, err := plan("push", "refs/heads/master", []string{"tables", "face"}, nil)
+			_, out, err := plan("push", "refs/heads/master", []string{"asset-pipeline", "tables", "face"}, nil)
 			Expect(err).To(HaveOccurred())
 			Expect(out).To(ContainSubstring("add-on voice has no enabled platform; refusing to publish"))
 		})
