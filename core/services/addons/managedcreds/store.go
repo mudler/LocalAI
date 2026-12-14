@@ -398,3 +398,11 @@ func (m *Manager) String() string { return "managedcreds.Manager" }
 
 // GoString does the same for %#v.
 func (m *Manager) GoString() string { return m.String() }
+
+// RequiresReauthorization reports registry or relay credentials without
+// exposing the hosts or credentials to a recovery preview.
+func (m *Manager) RequiresReauthorization(addonID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.ContainsFunc(m.rules, func(r rule) bool { return r.AddonID == addonID })
+}

@@ -31,6 +31,18 @@ func binding(id, owner, name string) connectors.Binding {
 func Run(newStore NewStore) {
 	ctx := context.Background()
 	runOAuth(newStore)
+	It("publishes a staged binding and its cursor once across handoff retries", func() {
+		s := newStore()
+		b := binding("recovered", "u1", "Bot")
+		b.AddonID = "chat"
+		batch := []connectors.RestoredBinding{{Binding: b, Offset: 7}}
+		Expect(s.StageRestore(ctx, "receipt", batch)).To(Succeed())
+		Expect(s.EnabledBindings(ctx)).To(BeEmpty())
+		for range 2 {
+			Expect(s.PublishRestore(ctx, "receipt")).To(Succeed())
+		}
+		Expect(s.SnapshotBindings(ctx, []string{"chat"})).To(Equal(batch))
+	})
 	It("round trips a binding and scopes it to its owner", func() {
 		s := newStore()
 		Expect(s.PutBinding(ctx, binding("b1", "u1", "Bot"))).To(Succeed())

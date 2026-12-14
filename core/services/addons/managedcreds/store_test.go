@@ -49,6 +49,8 @@ var _ = Describe("the managed credential file", func() {
 		changes := 0
 		m := open(managedcreds.WithOnChange(func() { changes++ }))
 		Expect(m.Set("fixture-distro", "Registry.Example:443", "box", secret)).To(Succeed())
+		Expect(m.RequiresReauthorization("fixture-distro")).To(BeTrue())
+		Expect(m.RequiresReauthorization("other")).To(BeFalse())
 		Expect(userFor("https://registry.example/v2/")).To(Equal("box"))
 		Expect(changes).To(Equal(1))
 		info, err := os.Stat(path)

@@ -29,11 +29,12 @@ type jsonStore struct {
 }
 
 type jsonData struct {
-	Bindings map[string]Binding  `json:"bindings"`
-	Offsets  map[string]int64    `json:"offsets"`
-	Senders  map[string][]Sender `json:"senders"`
-	Chats    map[string]string   `json:"chats"` // binding + "\x00" + sender
-	Pairings map[string]Pairing  `json:"pairings,omitempty"`
+	Restores map[string]json.RawMessage `json:"restores,omitempty"`
+	Bindings map[string]Binding         `json:"bindings"`
+	Offsets  map[string]int64           `json:"offsets"`
+	Senders  map[string][]Sender        `json:"senders"`
+	Chats    map[string]string          `json:"chats"` // binding + "\x00" + sender
+	Pairings map[string]Pairing         `json:"pairings,omitempty"`
 	// Migrations are the one-time migrations that ran or are running.
 	Migrations map[string]migrationRecord `json:"migrations,omitempty"`
 	// Grants, OAuthClients and LoginStates are the OAuth records (by binding,
