@@ -1271,7 +1271,6 @@
           "rejects write permission at workflow level and a literal platform matrix",
           "rejects a publishing job without an environment or a gate",
           "does not trust the backend workflow identity in the documented verification",
-          "loads exactly the historical grants through the actual host loader",
           "explicitly selects the shipped policy in the final Docker runtime stage",
           "accepts the add-on namespace and refuses every other go-skynet repository",
           "rejects a package without its entrypoint",
@@ -1458,7 +1457,12 @@
           "enables a platform exactly when its native check is recorded",
           "has a catalog template",
           "translates the title and the description of talking-head in every main language",
-          "gives every translated connector kind of talking-head the fields of its English kind, and no others"
+          "gives every translated connector kind of talking-head the fields of its English kind, and no others",
+          "has consistent package files for asset-pipeline",
+          "translates the title and the description of asset-pipeline in every main language",
+          "gives every translated connector kind of asset-pipeline the fields of its English kind, and no others",
+          "loads exactly the shipped grants through the actual host loader",
+          "audits actual host calls and strict package contract for asset-pipeline"
         ]
       },
       {
@@ -8055,7 +8059,6 @@
       "go: audits actual host calls and strict package contract for telegram",
       "go: audits actual host calls and strict package contract for voice",
       "go: audits actual host calls and strict package contract for web",
-      "go: loads exactly the historical grants through the actual host loader",
       "go: explicitly selects the shipped policy in the final Docker runtime stage",
       "go: lists every release platform with its runner",
       "go: enables a platform exactly when its native check is recorded",
@@ -8168,13 +8171,19 @@
       "go: writes nothing for a manifest at the base level, with or without the flag",
       "go: writes the level the manifest needs when asked to",
       "go: rejects a glyph that is not an image of its type",
-      "package.sh builds every add-on, Tables included, with CGO_ENABLED=0",
       "package.sh passes SANDBOX_GUEST_IMAGE to the linker and no profile image when none is set",
       "package.sh passes the media image to the linker",
       "package.sh passes the office image to the linker next to the media image",
       "package.sh passes the office image without a media image",
       "package.sh refuses a media image that is not by digest",
-      "package.sh refuses an office image that is not by digest"
+      "package.sh refuses an office image that is not by digest",
+      "go: has consistent package files for asset-pipeline",
+      "go: translates the title and the description of asset-pipeline in every main language",
+      "go: gives every translated connector kind of asset-pipeline the fields of its English kind, and no others",
+      "go: loads exactly the shipped grants through the actual host loader",
+      "go: audits actual host calls and strict package contract for asset-pipeline",
+      "package.sh refuses a foreign platform without an executable: asset-pipeline",
+      "package.sh enables CGO only for Asset Pipeline"
     ]
   },
   "updates": {

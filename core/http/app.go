@@ -685,6 +685,9 @@ func API(application *application.Application) (*echo.Echo, error) {
 			return nil, err
 		}
 		application.SetAddonRecommendations(localai.AddonRecommendations(localai.NewRecommendedModelsService(application.ApplicationConfig(), nil)))
+		if err := application.RegisterAddonPipelines(); err != nil {
+			return nil, err
+		}
 		if err := application.RegisterAddonEgress(); err != nil {
 			return nil, err
 		}
