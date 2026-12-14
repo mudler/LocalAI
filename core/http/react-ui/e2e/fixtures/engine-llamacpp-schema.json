@@ -2225,7 +2225,7 @@
       "option": "localai_gdn_mma",
       "type": "bool",
       "default": "auto",
-      "doc": "Auto also permits the tensor core kernel on Jetson AGX Orin and Thor. Off disables this kernel even where upstream uses it. Results can differ even with greedy decoding.",
+      "doc": "Auto also permits the tensor core kernel on SM80, Jetson AGX Orin and Thor. Off disables this kernel even where upstream uses it. Results can differ even with greedy decoding.",
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_GDN_MMA",

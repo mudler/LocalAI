@@ -196,7 +196,7 @@ var PatchSwitches = []PatchSwitch{
 	{
 		Option: "localai_gdn_mma", Env: "LLAMA_LOCALAI_GDN_MMA",
 		Patch: "0107-gdn-mma.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
-		Doc: "Auto also permits the tensor core kernel on Jetson AGX Orin and Thor. Off disables this kernel even where upstream uses it. Results can differ even with greedy decoding.",
+		Doc: "Auto also permits the tensor core kernel on SM80, Jetson AGX Orin and Thor. Off disables this kernel even where upstream uses it. Results can differ even with greedy decoding.",
 	},
 	{
 		Option: "localai_ssm_conv_prefill", Env: "LLAMA_LOCALAI_SSM_CONV_PREFILL",

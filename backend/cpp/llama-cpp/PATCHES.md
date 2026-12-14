@@ -75,7 +75,7 @@ description. `patch` ignores all of it.
 | `0101-checkpoint-fork.patch` | RAM prompt cache, models that restore from context checkpoints (hybrid, recurrent, SWA): a request that leaves a cached conversation before its last checkpoint (another conversation with the same system prompt) saves or keeps that conversation instead of overwriting it. Switch: `LLAMA_LOCALAI_CKPT_FORK=0`. See "Rules for 0101" below. |
 | `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
 | `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
-| `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
+| `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits SM80, Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on SM80, Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
 | `0108-greedy-rows.patch` | On a single SM80 or SM120 CUDA GPU, copy only the winning token IDs for eligible greedy decode batches. Shares the switch for 0021. Set `LLAMA_LOCALAI_FAST_SAMPLE=0` or `localai_fast_sample:false` to disable both. |
 | `0109-cuda-ssm-conv-prefill.patch` | CUDA prompt processing for state space models. Read the input and convolution state in one kernel. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to use the upstream path. |
 | `0110-resident-experts.patch` | With automatic memory fitting, keep Qwen4 Q8_0 experts in RAM when the mapped embedding table would otherwise trigger disk streaming. See "Rules for 0110" for GPU, memory and context limits. |
@@ -99,7 +99,7 @@ are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
 0024, 0025, 0026, 0096 and 0097 are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible integrated GPUs and prompt shapes.
-0107 automatically includes integrated SM87 and SM110 GPUs. Set
+0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
 `false` to use the autoregressive kernel on all NVIDIA GPUs.
 0109 is on for eligible shapes on SM80, SM120, SM121 and integrated SM110 GPUs.
 0014 also reads `2` from the environment, which the option never writes.
@@ -3985,10 +3985,10 @@ the authors measured its speed. The switch changes the architecture check
 in `select_gdn_mma_path`. It keeps all upstream checks for shape, number of
 tokens, MMA support and shared memory. It leaves HIP and MUSA unchanged.
 
-The default and `LLAMA_LOCALAI_GDN_MMA=1` also admit integrated NVIDIA
-GPUs with compute capability 8.7 or 11.0. Set it to `0` to select the
-autoregressive CUDA path even on GPUs where upstream uses the chunked kernel. The CUDA report
-shows whether the hardware qualifies. It cannot predict which batches a
+The default and `LLAMA_LOCALAI_GDN_MMA=1` also admit NVIDIA GPUs with
+compute capability 8.0 and integrated GPUs with compute capability 8.7 or 11.0.
+Set it to `0` to select the autoregressive CUDA path even on GPUs where
+upstream uses the chunked kernel. The CUDA report shows whether the hardware qualifies. It cannot predict which batches a
 model will send.
 
 The two kernels accumulate in different orders. Small logit differences
@@ -4037,6 +4037,34 @@ the same pin, we turned it off in an upstream build with a switch for
 this experiment. Prompt throughput fell about 10% on the three long
 cases. The JSON and prose replies changed. Keep the kernel choice
 fixed when comparing generated text across builds.
+
+### A100 check for 0107
+
+We tested Qwen4-35B-A3B APEX I-Balanced v2 on an A100 SXM4 40 GB.
+We changed only the GDN selector in an instrumented `llama-server`
+at `d6affb538d63`. Drafting was off. The microbatch held 2,048 tokens.
+With one active request across eight slots, the median paired prefill
+gain was 11.94% at 2,048 tokens and 12.74% at 4,096. We reversed launch
+order after the first two pairs per length.
+
+With one slot, four greedy pairs per length gained 11.06% at 4,096
+tokens and 14.02% at 16,384. Every prompt ran faster. Two of four
+4,096-token replies changed. All four 16,384-token replies changed.
+Both modes passed 102 CUDA GDN and cache fusion cases.
+
+At 16,384 fixed positions in the server README, C code, synthetic
+Italian sentences and JSON records, perplexity changed from 1.824824
+to 1.822791. The paired 95% block bootstrap interval for the change
+was −0.377% to +0.166%. The highest-scoring token changed at 765
+positions. It matched the reference 13,443 times before and 13,466
+times after the change.
+
+Both modes returned 41 of 44 exact answers when completing a quoted
+JSON value. Each retrieved all 12 codes and answered 24 arithmetic
+and minimum-value questions correctly. Each missed three of eight
+letter positions. A separate newline stop test scored 15 of 32 in
+both modes. A leading newline produced an empty answer. These samples
+do not establish equal quality.
 
 ## Rules for 0109 (CUDA convolution during prefill)
 
