@@ -540,3 +540,52 @@ func peek(dir string) (*document, error) {
 	}
 	return load(dir)
 }
+
+// HoldExport blocks writes, but leaves source proposals available afterwards.
+func (r *RecoveryPort) HoldExport(ctx context.Context, id string) (func(), error) {
+	return r.Policy.HoldAddon(ctx, id)
+}
+
+// CaptureRollback includes local admission epochs, create references and
+// drain markers. These never travel in a portable archive.
+func (r *RecoveryPort) CaptureRollback(id string) ([]byte, error) {
+	s := r.Policy.store
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failed {
+		return nil, ErrUnavailable
+	}
+	prior := map[string]*record{}
+	for key, rec := range s.doc.Resources {
+		if rec.Kind == addonKind(id) {
+			if rec.State != stateActive {
+				return nil, recovery.ErrBusy
+			}
+			prior[key] = rec
+		}
+	}
+	return json.Marshal(prior)
+}
+
+// Rollback restores the exact local records, without reinterpreting a
+// transient directory lookup failure as a revoked account.
+func (r *RecoveryPort) Rollback(id string, raw []byte) error {
+	var prior map[string]*record
+	if json.Unmarshal(raw, &prior) != nil || prior == nil {
+		return recovery.ErrNeedsRecovery
+	}
+	return r.Policy.store.mutate(func(d *document) error {
+		for key, rec := range d.Resources {
+			if rec.Kind == addonKind(id) {
+				delete(d.Resources, key)
+			}
+		}
+		for key, rec := range prior {
+			if rec == nil || rec.Kind != addonKind(id) || rec.AddonID != id || rec.State != stateActive || d.Resources[key] != nil || d.Deleted[key] != nil {
+				return recovery.ErrNeedsRecovery
+			}
+			d.Resources[key] = rec
+		}
+		return nil
+	})
+}

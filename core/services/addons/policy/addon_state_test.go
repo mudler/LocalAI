@@ -145,6 +145,22 @@ var _ = Describe("Addon recovery state of the policy", func() {
 		Expect(again.revokedFloor().IsZero()).To(BeFalse())
 	})
 
+	It("holds a portable export without cancelling a pending proposal", func() {
+		f := newBrokerFixture(ModeNamedUser)
+		owner := named("owner")
+		key := f.create(owner)
+		_, err := f.broker.Propose(bg, owner, f.request(key, "portable-op", "write", `{"rows":[1]}`))
+		Expect(err).NotTo(HaveOccurred())
+		port := &RecoveryPort{Policy: f.policy, Broker: f.broker}
+		release, err := port.HoldExport(bg, "fixture")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(f.policy.Authorize(bg, owner, key, ActionRead)).To(HaveOccurred())
+		_, err = port.Export(bg, "fixture")
+		Expect(err).NotTo(HaveOccurred())
+		release()
+		Expect(f.stored("portable-op")).To(Equal(gateway.ProposalPending))
+		Expect(f.policy.Authorize(bg, owner, key, ActionRead)).To(Succeed())
+	})
 	It("cancels a pending proposal and leaves an executing one outcome-unknown after a restore", func() {
 		f := newBrokerFixture(ModeNamedUser)
 		owner := named("owner")

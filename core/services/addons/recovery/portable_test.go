@@ -97,6 +97,48 @@ var _ = Describe("portable recovery", func() {
 		Expect(restore()).To(Succeed())
 		Expect(dst.rowsIn(dst.dbPath())).To(Equal(2))
 	})
+	It("fences an interrupted rollback and recovers the exact owner after restart during an account outage", func() {
+		src := newRig(policy.ModeNamedUser, "a")
+		dst := newRig(policy.ModeNamedUser, "b", "original")
+		src.seed(2)
+		src.register("a")
+		dst.seed(1)
+		dst.closeDBs()
+		dst.register("original")
+		before, e := dst.port.Export(ctx, addon)
+		Expect(e).NotTo(HaveOccurred())
+		q := request()
+		out, e := src.rec.Portable(ctx, src.admin(), "export", q)
+		Expect(e).NotTo(HaveOccurred())
+		q.Archive = out.Archive
+		q.Users = map[string]string{"a": "b"}
+		q.Replace = true
+		view, e := dst.rec.Portable(ctx, dst.admin(), "preview", q)
+		Expect(e).NotTo(HaveOccurred())
+		q.RestoreID = view.RestoreID
+		dst.rec.SetFailpoint(func(phase string) error {
+			if phase == "portable-before-commit" || phase == "portable-before-rollback" {
+				dst.accounts.gone["original"] = true
+				return errors.New("interrupted")
+			}
+			return nil
+		})
+		_, e = dst.rec.Portable(ctx, dst.admin(), "restore", q)
+		Expect(e).To(HaveOccurred())
+		Expect(dst.rec.Blocked(addon)).To(BeTrue())
+		Expect(dst.host.info.Running).To(BeFalse())
+		_, e = dst.rec.Purge(ctx, dst.admin(), addon, recovery.PurgeScope{RecoveryCopies: true}, addon)
+		Expect(e).To(MatchError(recovery.ErrNeedsRecovery))
+		_, e = dst.rec.Backup(ctx, addon)
+		Expect(e).To(MatchError(recovery.ErrNeedsRecovery))
+		dst.newRecovery()
+		Expect(dst.rec.Reconcile(ctx)).To(Succeed())
+		after, e := dst.port.Export(ctx, addon)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(after.Policy).To(MatchJSON(before.Policy))
+		Expect(dst.rowsIn(dst.dbPath())).To(Equal(1))
+		Expect(dst.rec.Blocked(addon)).To(BeFalse())
+	})
 	It("resumes the source even when capture fails", func() {
 		src := newRig(policy.ModeNamedUser, "alice")
 		src.seed(1)

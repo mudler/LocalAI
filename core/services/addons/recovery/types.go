@@ -147,6 +147,12 @@ type RestoreReport struct {
 
 // PolicyPort is the owner-local access state.
 type PolicyPort interface {
+	// HoldExport drains writers without invalidating proposals.
+	HoldExport(ctx context.Context, addonID string) (func(), error)
+	// CaptureRollback and Rollback exchange only local, exact destination
+	// records. Never supply these methods with data from a portable archive.
+	CaptureRollback(addonID string) ([]byte, error)
+	Rollback(addonID string, prior []byte) error
 	// Mode is the ownership mode of the store: named-user or local-owner.
 	Mode() string
 	// Hold stops new admission for the add-on's resources, makes its pending

@@ -121,7 +121,7 @@ func (r *Recovery) commitPortable(ctx context.Context, j portableJournal, q Port
 	defer func() {
 		d, stop := r.detached(ctx)
 		defer stop()
-		if e := r.settlePortable(d); e != nil {
+		if e := r.settleReserved(d, j); e != nil {
 			err = errors.Join(err, ErrNeedsRecovery, e)
 		}
 	}()
@@ -161,8 +161,18 @@ func (r *Recovery) settlePortable(ctx context.Context) error {
 	if r.cfg.Policy == nil {
 		return nil
 	}
+	for _, id := range j.IDs {
+		release, e := r.reserve(id)
+		if e != nil {
+			return e
+		}
+		defer release()
+	}
+	return r.settleReserved(ctx, j)
+}
+func (r *Recovery) settleReserved(ctx context.Context, j portableJournal) error {
 	id := j.Result.RestoreID
-	_, e = r.portableReceipt(id)
+	_, e := r.portableReceipt(id)
 	if e != nil && !errors.Is(e, fs.ErrNotExist) {
 		return e
 	}
@@ -189,6 +199,15 @@ func (r *Recovery) settlePortable(ctx context.Context) error {
 		if !committed {
 			prev := r.previousPath(addon, j.Op)
 			if _, e = os.Lstat(prev); e == nil {
+				// A previous directory exists only for a swapped add-on. Restore
+				// its complete policy first. The directory remains the durable retry
+				// marker until the exact policy is back, even during an account outage.
+				if e = r.hook("portable-before-rollback"); e != nil {
+					return e
+				}
+				if e = r.cfg.Policy.Rollback(addon, j.Prior[addon]); e != nil {
+					return e
+				}
 				data := r.dataDir(addon)
 				if e = os.RemoveAll(data); e != nil {
 					return e
@@ -202,10 +221,7 @@ func (r *Recovery) settlePortable(ctx context.Context) error {
 			} else if !errors.Is(e, fs.ErrNotExist) {
 				return e
 			}
-			_, e = r.cfg.Policy.Restore(ctx, addon, PolicyExport{Policy: j.Prior[addon]}, RestoreOptions{Account: r.cfg.Account, Since: r.cfg.Now()})
-			if e != nil {
-				return e
-			}
+
 		}
 		if e = os.RemoveAll(r.stagedPath(addon, j.Op)); e != nil {
 			return e

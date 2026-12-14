@@ -386,7 +386,7 @@ LocalAI cannot recover a lost passphrase. Anyone with both the file and passphra
    Packages without a verified publisher identity must match the package digest.
 2. On the source, select the add-ons. Review dependencies and exclusions. Enter a passphrase of at least 12 characters.
    Export briefly stops the selected add-ons, snapshots SQLite databases and regular files, and resumes the add-ons.
-   Like local backup, this invalidates pending proposals. Instance keys stay on the source.
+   Pending proposals and instance keys stay on the source.
 3. On the destination, open the file, enter its passphrase and preview the restore.
    Map every required account and agent to a distinct destination ID, even when the IDs match.
    For an installation without accounts, use `local-owner`. Import missing agents first, then preview again.
@@ -422,7 +422,7 @@ Remote service data, host workspaces, model files and deployment settings stay w
 | Fine-tuning, Quantization | Job journals. Stop jobs before export. Models, training inputs and compute resources require separate provisioning. |
 | Web | Search settings. Check provider access. |
 | Office | Generated documents in host workspaces require a separate transfer. |
-| Sandbox | Unsupported. Guests, mounts and images require a separate migration. |
+| Sandbox | Unsupported. Guests, mounts and images need a separate migration. Choose the backend and approve host execution on the destination. |
 | Face, Talk, Voice, NostrFace Search, Ollama Search, PirateFace Search | No independent persistent store in these packages. They use host services or remote providers. |
 
 Connector owners need access to chats, connectors, the selected add-on and their own destination agent and model.

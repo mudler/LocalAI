@@ -146,10 +146,23 @@ func (r *Recovery) SetAccount(f func(context.Context, string) error) { r.cfg.Acc
 func (r *Recovery) Busy(addonID string) bool {
 	r.locks.mu.Lock()
 	defer r.locks.mu.Unlock()
-	return r.locks.busy[addonID]
+	return r.locks.busy[addonID] || r.portablePending(addonID)
 }
 
 func (r *Recovery) lock(addonID string) (func(), error) {
+	release, err := r.reserve(addonID)
+	if err != nil {
+		return nil, err
+	}
+	if r.portablePending(addonID) {
+		release()
+		return nil, ErrNeedsRecovery
+	}
+	return release, nil
+}
+
+// Only settlement may reserve an add-on with an interrupted portable restore.
+func (r *Recovery) reserve(addonID string) (func(), error) {
 	r.locks.mu.Lock()
 	defer r.locks.mu.Unlock()
 	if r.locks.busy[addonID] {

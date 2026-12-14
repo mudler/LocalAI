@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"io/fs"
 	"os"
 	"reflect"
+	"slices"
 	"strconv"
 	"unicode/utf8"
 
@@ -41,7 +43,7 @@ func (r *Recovery) inventory(ctx context.Context, ids []string, out *PortableRes
 			row.Unsupported = "Install the matching package first."
 		} else if m.LibrarySources != nil {
 			row.Unsupported = "Instance activation and library credentials stay on the source."
-		} else if (m.Capabilities.OwnerData || m.Capabilities.Delegation != nil) && (m.Data == nil || m.Data.Portable == nil) {
+		} else if (m.Capabilities.OwnerData || m.Capabilities.Delegation != nil || m.Capabilities.ExecutionProvider != nil || slices.ContainsFunc(m.Capabilities.Events, func(d contract.EventDeclaration) bool { return d.Recipients != "" })) && (m.Data == nil || m.Data.Portable == nil) {
 			row.Unsupported = "Install a package that declares its embedded account and agent references."
 		} else if m.Data != nil && m.Data.Portable != nil {
 			p := m.Data.Portable
@@ -199,7 +201,11 @@ func (r *Recovery) Portable(ctx context.Context, actor Actor, action string, q P
 	}()
 	for _, id := range q.IDs {
 		hold, cancel := context.WithTimeout(ctx, r.cfg.DrainTimeout)
-		release, e := r.cfg.Policy.Hold(hold, id)
+		pause := r.cfg.Policy.Hold
+		if action == "export" {
+			pause = r.cfg.Policy.HoldExport
+		}
+		release, e := pause(hold, id)
 		cancel()
 		if e != nil {
 			return out, e
@@ -269,7 +275,12 @@ func (r *Recovery) preparePortable(ctx context.Context, q PortableRequest, a por
 		if e != nil {
 			return out, e
 		}
-		j.Prior[id] = current.Policy
+		if apply {
+			j.Prior[id], e = r.cfg.Policy.CaptureRollback(id)
+			if e != nil {
+				return out, e
+			}
+		}
 		var state struct{ Resources map[string]json.RawMessage }
 		if e = json.Unmarshal(current.Policy, &state); e != nil {
 			return out, e
