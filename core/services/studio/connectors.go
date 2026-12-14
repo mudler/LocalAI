@@ -189,7 +189,8 @@ type Connectors struct {
 	loops     map[string]bindingPoll
 	held      []string
 	heldKinds []ConnectorKind
-	shut      bool // Close has begun: no goroutine may be added to wg
+	inbound   map[string]int // push calls that passed admission before a hold
+	shut      bool           // Close has begun: no goroutine may be added to wg
 
 	smu     sync.Mutex
 	senders map[string]*senderState
@@ -684,6 +685,24 @@ func (c *Connectors) send(ctx context.Context, b connectors.Binding, req contrac
 // because it is run as the owner of the binding, and it cannot skip the
 // allowlist or the sender log.
 func (c *Connectors) Ingest(ctx context.Context, addonID string, in contract.ConnectorInbound) error {
+	c.mu.Lock()
+	if slices.Contains(c.held, addonID) {
+		c.mu.Unlock()
+		return connectors.ErrRecoveryHeld
+	}
+	if c.inbound == nil {
+		c.inbound = make(map[string]int)
+	}
+	c.inbound[addonID]++
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		c.inbound[addonID]--
+		if c.inbound[addonID] == 0 {
+			delete(c.inbound, addonID)
+		}
+		c.mu.Unlock()
+	}()
 	b, err := c.o.Store.GetBinding(ctx, in.BindingID)
 	if err != nil && !errors.Is(err, connectors.ErrNotFound) {
 		// A store that fails is an outage, not a refusal: the caller may retry.

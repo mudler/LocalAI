@@ -133,7 +133,10 @@ type migrationRow struct {
 
 func (migrationRow) TableName() string { return "studio_connector_migrations" }
 
-type gormStore struct{ db *gorm.DB }
+type gormStore struct {
+	bindingFence
+	db *gorm.DB
+}
 
 // NewGORM returns a Store on db (SQLite or PostgreSQL) and creates its tables.
 func NewGORM(db *gorm.DB) (Store, error) {
@@ -177,6 +180,10 @@ func (r bindingRow) binding() (Binding, error) {
 }
 
 func (s *gormStore) PutBinding(ctx context.Context, b Binding) error {
+	if !s.beginWrite(b.ID, b.AddonID) {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	return s.db.WithContext(ctx).Save(rowOf(b)).Error
 }
 
@@ -238,6 +245,10 @@ func (s *gormStore) EnabledBindings(ctx context.Context) ([]Binding, error) {
 }
 
 func (s *gormStore) DeleteBinding(ctx context.Context, id string) error {
+	if !s.beginWrite(id, "") {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// The binding goes first, so a PutGrant that waits on its lock finds
 		// it gone, and one that wrote before is removed below.
@@ -263,6 +274,10 @@ func (s *gormStore) Offset(ctx context.Context, id string) (int64, bool, error) 
 }
 
 func (s *gormStore) SetOffset(ctx context.Context, id string, offset int64) error {
+	if !s.beginWrite(id, "") {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	return s.db.WithContext(ctx).Save(&stateRow{Binding: id, Offset: offset}).Error
 }
 
@@ -379,6 +394,10 @@ func (s *gormStore) ConsumePairing(ctx context.Context, binding, hash string, no
 }
 
 func (s *gormStore) SetCapsIfEmpty(ctx context.Context, id string, caps []string) (bool, error) {
+	if !s.beginWrite(id, "") {
+		return false, ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	if len(caps) == 0 {
 		return false, nil
 	}
@@ -396,6 +415,10 @@ func (s *gormStore) SetCapsIfEmpty(ctx context.Context, id string, caps []string
 // text is still the one it read, so a save of the owner between the two steps
 // wins and the add is tried again on the new text.
 func (s *gormStore) AddCapIfAbsent(ctx context.Context, id, capability string) (bool, error) {
+	if !s.beginWrite(id, "") {
+		return false, ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	for range 5 {
 		var row bindingRow
 		err := s.db.WithContext(ctx).Where("id = ?", id).Take(&row).Error
@@ -425,6 +448,10 @@ func (s *gormStore) AddCapIfAbsent(ctx context.Context, id, capability string) (
 }
 
 func (s *gormStore) SetAccountID(ctx context.Context, id, accountID string) error {
+	if !s.beginWrite(id, "") {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	return s.db.WithContext(ctx).Model(&bindingRow{}).Where("id = ?", id).Update("account_id", accountID).Error
 }
 

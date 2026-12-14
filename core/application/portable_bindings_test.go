@@ -25,6 +25,7 @@ type portableTransport struct {
 	addon   string
 	replies chan string
 	polls   atomic.Int32
+	refused atomic.Bool
 }
 
 func (t *portableTransport) Kinds(context.Context) ([]studio.ConnectorKind, error) {
@@ -32,6 +33,10 @@ func (t *portableTransport) Kinds(context.Context) ([]studio.ConnectorKind, erro
 }
 func (t *portableTransport) Call(ctx context.Context, _ studio.ConnectorCallScope, req contract.ConnectorRequest) (contract.ConnectorResponse, error) {
 	switch req.Op {
+	case contract.ConnectorOpMe:
+		if t.refused.Load() {
+			return contract.ConnectorResponse{Error: &contract.ConnectorError{Code: contract.ConnectorUnauthorized}}, nil
+		}
 	case contract.ConnectorOpPoll:
 		t.polls.Add(1)
 		if req.Offset == 42 && req.Token == "synthetic bot credential" {
@@ -84,7 +89,7 @@ var _ = Describe("portable connector migration", func() {
 			svc, err := studio.New(studio.Deps{Store: chats, Agents: ag, Provider: provider.New(), Harness: harness, StateDir: GinkgoT().TempDir()})
 			Expect(err).NotTo(HaveOccurred())
 			DeferCleanup(func() { Expect(svc.Close(ctx)).To(Succeed()) })
-			c, err := studio.NewConnectors(svc, studio.ConnectorOptions{Store: st, Transport: platform})
+			c, err := studio.NewConnectors(svc, studio.ConnectorOptions{Store: st, Transport: platform, VerifyToken: studio.VerifyTokenWithMe(platform)})
 			Expect(err).NotTo(HaveOccurred())
 			svc.SetConnectors(c)
 			DeferCleanup(c.Close)
@@ -103,9 +108,20 @@ var _ = Describe("portable connector migration", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(source.studioConnStore.PutBinding(ctx, connectors.Binding{ID: "old", Owner: "person", Name: "Bot", Kind: addon, AddonID: addon, AgentID: "agent", Token: sealed, Enabled: true, AcceptAny: true, Reply: connectors.ReplyOff})).To(Succeed())
 		Expect(source.studioConnStore.SetOffset(ctx, "old", 42)).To(Succeed())
+		source.distributed = &DistributedServices{}
+		_, err = source.PortableBindings(ctx, "hold", ids, nil, nil, nil, "")
+		Expect(err).To(HaveOccurred())
+		source.distributed = nil
+		_, err = source.PortableBindings(ctx, "hold", ids, nil, nil, nil, "")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(source.studioConnectors.DeleteConnector(ctx, "person", "old")).To(HaveOccurred())
+		Expect(source.studioConnStore.PutBinding(ctx, connectors.Binding{ID: "new", AddonID: addon})).To(HaveOccurred())
 		export, err := source.PortableBindings(ctx, "export", ids, nil, nil, nil, "")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(export.Data).NotTo(BeEmpty())
+		_, err = source.PortableBindings(ctx, "release", ids, nil, nil, nil, "")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(source.studioConnectors.DeleteConnector(ctx, "person", "old")).To(Succeed())
 		dir := GinkgoT().TempDir()
 		dest := makeApp(dir)
 		preview, err := dest.PortableBindings(ctx, "preview", ids, export.Data, nil, nil, "")
@@ -141,6 +157,13 @@ var _ = Describe("portable connector migration", func() {
 		dest.studioConnectors.Sync(ctx)
 		Expect(platform.polls.Load()).To(BeZero())
 		Expect(dest.studioAgents.Put(ctx, ag)).To(Succeed())
+		platform.refused.Store(true)
+		refused, err := dest.PortableBindings(ctx, "handoff", ids, nil, nil, nil, "restore")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(refused.Blockers).To(ContainElement(ContainSubstring("Reauthorize")))
+		Expect(refused.Paused).To(ConsistOf(addon))
+		Expect(dest.studioConnStore.AllBindings(ctx)).To(BeEmpty())
+		platform.refused.Store(false)
 		for range 2 {
 			_, err = dest.PortableBindings(ctx, "handoff", ids, nil, nil, nil, "restore")
 			Expect(err).NotTo(HaveOccurred())

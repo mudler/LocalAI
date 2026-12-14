@@ -31,6 +31,20 @@ func binding(id, owner, name string) connectors.Binding {
 func Run(newStore NewStore) {
 	ctx := context.Background()
 	runOAuth(newStore)
+	It("fences edits and deletions only for selected bindings until release", func() {
+		s := newStore()
+		b := binding("held", "u1", "Bot")
+		b.AddonID = "chosen"
+		Expect(s.PutBinding(ctx, b)).To(Succeed())
+		Expect(s.HoldBindingWrites(ctx, []string{"chosen"})).To(Succeed())
+		Expect(s.PutBinding(ctx, b)).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.DeleteBinding(ctx, b.ID)).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.SetOffset(ctx, b.ID, 80)).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.SetAccountID(ctx, b.ID, "other")).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.PutBinding(ctx, binding("unrelated", "u2", "Other"))).To(Succeed())
+		s.ReleaseBindingWrites()
+		Expect(s.DeleteBinding(ctx, b.ID)).To(Succeed())
+	})
 	It("publishes a staged binding and its cursor once across handoff retries", func() {
 		s := newStore()
 		b := binding("recovered", "u1", "Bot")

@@ -26,15 +26,58 @@ var errPortableBinding = errors.New("connector recovery requires valid bindings,
 func (a *Application) PortableBindings(ctx context.Context, action string, ids []string, data json.RawMessage, users, agents map[string]string, restoreID string) (recovery.BindingResult, error) {
 	var result recovery.BindingResult
 	st, c := a.studioConnStore, a.studioConnectors
+	// An owner cannot cancel another frontend's poll or fence its writes.
+	// The manifest check also covers installed kinds that are not running.
+	remote := a.IsDistributed() || a.applicationConfig != nil && (a.applicationConfig.Distributed.Enabled || a.applicationConfig.Distributed.ChatWorker || a.ownsAddonsOnly())
+	if remote && action != "release" && action != "committed" {
+		const reason = "Connector recovery requires a single LocalAI process."
+		switch action {
+		case "preview":
+			if len(data) > 0 && !bytes.Equal(data, []byte("null")) {
+				result.Blockers = []string{reason}
+			}
+			return result, nil
+		case "restore", "handoff":
+			return result, errors.New(reason)
+		case "hold", "export":
+			if c != nil {
+				kinds, err := c.RecoveryKinds(ctx)
+				if err != nil {
+					return result, err
+				}
+				for _, kind := range kinds {
+					if slices.Contains(ids, kind.AddonID) {
+						return result, errors.New(reason)
+					}
+				}
+			}
+			if st != nil {
+				bindings, err := st.AllBindings(ctx)
+				if err != nil {
+					return result, err
+				}
+				for _, b := range bindings {
+					if slices.Contains(ids, b.AddonID) {
+						return result, errors.New(reason)
+					}
+				}
+			}
+		}
+	}
 	switch action {
 	case "hold":
 		if c != nil {
 			return result, c.HoldBindings(ctx, ids)
 		}
+		if st != nil {
+			return result, st.HoldBindingWrites(ctx, ids)
+		}
 		return result, nil
 	case "release":
 		if c != nil {
 			c.ReleaseBindings()
+		} else if st != nil {
+			st.ReleaseBindingWrites()
 		}
 		return result, nil
 	case "export":
@@ -79,15 +122,30 @@ func (a *Application) PortableBindings(ctx context.Context, action string, ids [
 			if c == nil {
 				return result, errPortableBinding
 			}
-			err = c.PublishBindings(ctx, restoreID, func() error {
-				for i := range batch {
-					b := &batch[i].Binding
-					plain, err := openPortableToken(ctx, st, *b)
-					if err != nil {
-						return err
-					}
-					b.Token = plain
+			for i := range batch {
+				b := &batch[i].Binding
+				plain, err := openPortableToken(ctx, st, *b)
+				if err != nil {
+					return result, err
 				}
+				b.Token = plain
+			}
+			// Check authority before handing the token to the destination runtime.
+			// No network call runs under the binding write lock.
+			if err := a.validateBindings(ctx, ids, batch, &result); err != nil {
+				return result, err
+			}
+			for _, item := range batch {
+				if err := c.VerifyRestoredToken(ctx, item.Binding); err != nil {
+					result.Paused = pausedAddons(batch)
+					result.Blockers = []string{"Reauthorize the connector on the source and export a new backup before handoff."}
+					return result, nil
+				}
+			}
+			if err := ctx.Err(); err != nil {
+				return result, err
+			}
+			err = c.PublishBindings(ctx, restoreID, func() error {
 				return a.validateBindings(ctx, ids, batch, &result)
 			})
 			return result, err

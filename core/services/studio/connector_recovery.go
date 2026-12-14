@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
 )
 
 type bindingPoll struct {
@@ -41,13 +43,13 @@ func (c *Connectors) HoldBindings(ctx context.Context, ids []string) error {
 		select {
 		case <-done:
 		case <-ctx.Done():
-			c.ReleaseBindings()
+			c.clearBindingHold()
 			return ctx.Err()
 		}
 	}
 	bindings, err := c.o.Store.AllBindings(ctx)
 	if err != nil {
-		c.ReleaseBindings()
+		c.clearBindingHold()
 		return err
 	}
 	selected := map[string]bool{}
@@ -57,7 +59,9 @@ func (c *Connectors) HoldBindings(ctx context.Context, ids []string) error {
 		}
 	}
 	for {
-		busy := false
+		c.mu.Lock()
+		busy := slices.ContainsFunc(ids, func(id string) bool { return c.inbound[id] > 0 })
+		c.mu.Unlock()
 		c.smu.Lock()
 		for key, st := range c.senders {
 			binding, _, _ := strings.Cut(key, "\x00")
@@ -68,11 +72,15 @@ func (c *Connectors) HoldBindings(ctx context.Context, ids []string) error {
 		}
 		c.smu.Unlock()
 		if !busy {
+			if err := c.o.Store.HoldBindingWrites(ctx, ids); err != nil {
+				c.clearBindingHold()
+				return err
+			}
 			return nil
 		}
 		select {
 		case <-ctx.Done():
-			c.ReleaseBindings()
+			c.clearBindingHold()
 			return ctx.Err()
 		case <-time.After(50 * time.Millisecond):
 		}
@@ -80,6 +88,11 @@ func (c *Connectors) HoldBindings(ctx context.Context, ids []string) error {
 }
 
 func (c *Connectors) ReleaseBindings() {
+	c.o.Store.ReleaseBindingWrites()
+	c.clearBindingHold()
+}
+
+func (c *Connectors) clearBindingHold() {
 	c.mu.Lock()
 	c.held = nil
 	c.heldKinds = nil
@@ -109,4 +122,18 @@ func (c *Connectors) PublishBindings(ctx context.Context, id string, check func(
 	}
 	c.Notify()
 	return nil
+}
+
+// VerifyRestoredToken uses the same authority as a new binding. A pending
+// binding has no live row the gateway can use to authorize an update.
+func (c *Connectors) VerifyRestoredToken(ctx context.Context, b connectors.Binding) error {
+	token := string(b.Token)
+	b.Token = nil
+	return c.verifyToken(ctx, b, token)
+}
+
+func (c *Connectors) bindingHeld(addon string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Contains(c.held, addon)
 }

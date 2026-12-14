@@ -23,6 +23,8 @@ type RestoredBinding struct {
 // RestoreStore keeps a sealed batch outside the live binding list until handoff.
 // A published batch leaves an empty receipt so retries cannot start another bot.
 type RestoreStore interface {
+	HoldBindingWrites(context.Context, []string) error
+	ReleaseBindingWrites()
 	SnapshotBindings(context.Context, []string) ([]RestoredBinding, error)
 	StageRestore(context.Context, string, []RestoredBinding) error
 	PendingRestore(context.Context, string) ([]RestoredBinding, bool, error)
