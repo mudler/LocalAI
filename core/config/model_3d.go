@@ -15,6 +15,17 @@ func (c *ModelConfig) ThreeDOperations() []schema.ThreeDOperation {
 		return c.chainThreeDOperations()
 	}
 	switch c.Backend {
+	case "skintokenscpp":
+		if !c.HasUsecases(FLAG_3D_ANIMATION) {
+			return nil
+		}
+		mesh := schema.ThreeDInput{Name: "mesh", Type: "mesh", Label: "Source mesh", Required: true}
+		return []schema.ThreeDOperation{
+			{ID: "rig", Label: "Generate rig and weights", Endpoint: "/3d/animate", Output: "mesh", Inputs: []schema.ThreeDInput{mesh}, Parameters: schema.SkinTokensParameters("rig")},
+			{ID: "skin", Label: "Skin to supplied skeleton", Endpoint: "/3d/animate", Output: "mesh", Inputs: []schema.ThreeDInput{mesh, {Name: "skeleton", Type: "mesh", Label: "Skeleton GLB", Required: true}}, Parameters: schema.SkinTokensParameters("skin")},
+			{ID: "skin_motion", Label: "Skin to motion skeleton", Endpoint: "/3d/animate", Output: "mesh", Inputs: []schema.ThreeDInput{mesh, {Name: "skeleton", Type: "motion", Label: "Skeleton motion GLB", Required: true}}, Parameters: schema.SkinTokensParameters("skin")},
+			{ID: "retarget", Label: "Apply SOMA30 motion", Endpoint: "/3d/animate", Output: "mesh", Inputs: []schema.ThreeDInput{mesh, {Name: "motion", Type: "motion", Label: "SOMA30 motion GLB", Required: true}}},
+		}
 	case "kimodocpp":
 		if !c.HasUsecases(FLAG_3D_ANIMATION) {
 			return nil
