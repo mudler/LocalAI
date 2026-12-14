@@ -113,6 +113,7 @@ events: type Watcher struct
 events: method (*Watcher) Events(ctx context.Context, req contract.EventsRequest) (contract.EventsResponse, error)
 events: method (*Watcher) Handle(typ string, s events.Source) error
 events: method (*Watcher) OnDeliver(addonID string, subs []contract.EventSubscription, f func(ctx context.Context, e contract.DeliveredEvent) error)
+portable: func RewriteReferences(raw []byte, selector string, visit func(string) (string, error)) ([]byte, error)
 contract: type AgentResultRequest struct
 contract: field AgentResultRequest.Delegation string "json:\"delegation,omitempty\""
 contract: field AgentResultRequest.Run string "json:\"run\""
@@ -192,6 +193,7 @@ contract: field ConversationView.Conversation string "json:\"conversation\""
 contract: field ConversationView.Reason string "json:\"reason,omitempty\""
 contract: field ConversationView.Connection *contract.DelegationBinding "json:\"connection,omitempty\""
 contract: type DelegationView struct
+contract: field DelegationView.NotificationDestinations bool "json:\"notificationDestinations,omitempty\""
 contract: field DelegationView.Delegation string "json:\"delegation\""
 contract: field DelegationView.Binding *contract.DelegationBinding "json:\"binding\""
 contract: field DelegationView.Model string "json:\"model\""
@@ -312,6 +314,8 @@ contract: field Limits.ArtifactCount int64 "json:\"artifactCount\""
 contract: field Limits.Concurrency int64 "json:\"concurrency\""
 contract: method (Limits) Validate() error
 contract: type NotifyRequest struct
+contract: field NotifyRequest.DefaultDestinationIDs *[]string "json:\"defaultDestinationIds,omitempty\""
+contract: field NotifyRequest.DestinationID string "json:\"destinationId,omitempty\""
 contract: field NotifyRequest.ConnectionID string "json:\"connectionId,omitempty\""
 contract: field NotifyRequest.Delegation string "json:\"delegation,omitempty\""
 contract: field NotifyRequest.Purpose string "json:\"purpose,omitempty\""
@@ -423,6 +427,11 @@ contract: method (*DelegationCapability) Clone() *contract.DelegationCapability
 contract: method (*DelegationCapability) PurposeIDs() []string
 contract: method (*DelegationCapability) RoleIDs() []string
 contract: type DelegationConnection struct
+contract: field DelegationConnection.Default *bool "json:\"default,omitempty\""
+contract: field DelegationConnection.DefaultDestinationID string "json:\"defaultDestinationId,omitempty\""
+contract: field DelegationConnection.DefaultDestinationName string "json:\"defaultDestinationName,omitempty\""
+contract: field DelegationConnection.DefaultResources []string "json:\"defaultResources,omitempty\""
+contract: field DelegationConnection.Destinations []contract.NotificationDestination "json:\"destinations,omitempty\""
 contract: field DelegationConnection.ConnectionID string "json:\"connectionId,omitempty\""
 contract: field DelegationConnection.Kind string "json:\"kind\""
 contract: field DelegationConnection.Name string "json:\"name\""
@@ -682,6 +691,7 @@ contract: method (ConnectorKind) ResolveOptions(chosen map[string]string) (map[s
 contract: method (ConnectorKind) Role(id string) (contract.ConnectorRole, bool)
 contract: method (ConnectorKind) ServesThreadHistory() bool
 contract: type DataSettings struct
+contract: field DataSettings.Portable *contract.PortableData "json:\"portable,omitempty\""
 contract: field DataSettings.Cache []string "json:\"cache,omitempty\""
 contract: method (*DataSettings) CachePaths() []string
 contract: type DelegationTool struct
@@ -726,6 +736,9 @@ contract: field ModelSearchSource.P2P bool "json:\"p2p,omitempty\""
 contract: type NetworkPreset struct
 contract: field NetworkPreset.ID string "json:\"id\""
 contract: field NetworkPreset.Title string "json:\"title\""
+contract: type NotificationDestination struct
+contract: field NotificationDestination.DestinationID string "json:\"destinationId\""
+contract: field NotificationDestination.Name string "json:\"name\""
 contract: type NotifyPurpose struct
 contract: field NotifyPurpose.ID string "json:\"id\""
 contract: field NotifyPurpose.Title *contract.Localized "json:\"title\""
@@ -837,6 +850,12 @@ contract: field OAuthParam.Value string "json:\"value\""
 contract: type OAuthScopes struct
 contract: field OAuthScopes.Required []string "json:\"required,omitempty\""
 contract: field OAuthScopes.Optional []string "json:\"optional,omitempty\""
+contract: type PortableData struct
+contract: field PortableData.Dependencies []contract.DataDependency "json:\"dependencies,omitempty\""
+contract: field PortableData.References []contract.DataReference "json:\"references,omitempty\""
+contract: field PortableData.Requires []string "json:\"requires,omitempty\""
+contract: field PortableData.Unsupported string "json:\"unsupported,omitempty\""
+contract: method (PortableData) Validate() error
 contract: type ResourceText struct
 contract: field ResourceText.Noun string "json:\"noun,omitempty\""
 contract: field ResourceText.NounPlural string "json:\"nounPlural,omitempty\""
@@ -852,6 +871,18 @@ contract: field WindowsSettings.Execution string "json:\"execution\""
 contract: type ConnectorOptionValue struct
 contract: field ConnectorOptionValue.ID string "json:\"id\""
 contract: field ConnectorOptionValue.Title string "json:\"title\""
+contract: type DataDependency struct
+contract: field DataDependency.ID string "json:\"id\""
+contract: field DataDependency.Optional bool "json:\"optional,omitempty\""
+contract: type DataReference struct
+contract: field DataReference.Sentinel string "json:\"sentinel,omitempty\""
+contract: field DataReference.File string "json:\"file\""
+contract: field DataReference.Table string "json:\"table,omitempty\""
+contract: field DataReference.Column string "json:\"column,omitempty\""
+contract: field DataReference.Path string "json:\"path,omitempty\""
+contract: field DataReference.Kind string "json:\"kind\""
+contract: field DataReference.Optional bool "json:\"optional,omitempty\""
+contract: field DataReference.Hashed bool "json:\"hashed,omitempty\""
 contract: type FileAbility struct
 contract: field FileAbility.MaxBytes int64 "json:\"maxBytes\""
 contract: field FileAbility.Types []string "json:\"types,omitempty\""

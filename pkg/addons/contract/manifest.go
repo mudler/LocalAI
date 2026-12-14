@@ -205,7 +205,8 @@ func (r VersionRange) isHostAPI() bool {
 // Level 36: connectionId on delegation.get connections and connector.notify.
 // Level 37: explicit group destinations on connector messages and actions.
 // Level 38: opt-in notification defaults and scoped destinations.
-const HostFeatureLevel uint64 = 38
+// Level 39: portable data dependencies and reference selectors.
+const HostFeatureLevel uint64 = 39
 
 // NotificationDestinationsFeatureLevel lets an add-on target an approved
 // destination within one delegated connection.
@@ -260,6 +261,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if m.Data != nil && m.Data.Portable != nil {
+		return PortableFeatureLevel
+	}
 	if r := m.Capabilities.Resources; r != nil && r.AgentDefault != "" {
 		return AgentScopeFeatureLevel
 	}
