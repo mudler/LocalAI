@@ -50,6 +50,7 @@ type agentRig struct {
 	h      *studiotest.ToolHarness
 	agents agents.Store
 	ask    *mcpAsk
+	colls  *fakeCollections
 }
 
 func newAgentRig(script func(workspace.Actor, string) []studiotest.ToolStep) *agentRig {
@@ -69,7 +70,7 @@ func newAgentRig(script func(workspace.Actor, string) []studiotest.ToolStep) *ag
 			return fm, ask.missing
 		}
 	})
-	return &agentRig{svc: svc, h: h, agents: as, ask: ask}
+	return &agentRig{svc: svc, h: h, agents: as, ask: ask, colls: fc}
 }
 
 func (r *agentRig) save(a agents.Agent) {
@@ -119,6 +120,22 @@ var _ = Describe("agentscope", func() {
 		Expect(res[0].Err.Error()).To(ContainSubstring("collection not found"), "a collection the agent was not given: %+v, want not found", res)
 		rec, _ := r.svc.Get(context.Background(), alice, id)
 		Expect(rec.AgentID).To(Equal("ag1"), "AgentID = %q", rec.AgentID)
+	})
+
+	It("a search without a collection covers only the agent's collections", func() {
+		r := newAgentRig(func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{{Tool: "search_collection", Args: `{"query":"x"}`}, {Say: "ok"}}
+		})
+		r.save(agents.Agent{ID: "ag1", Name: "Docs only", Collections: []string{"docs"}})
+		id := r.chatWith("ag1")
+		sent(r.svc, alice, id, "find")
+		idle(r.svc, alice, id)
+		res := r.h.ResultsFor("search_collection")
+		Expect(res).To(HaveLen(1), "results %+v", res)
+		Expect(res[0].Err).To(BeNil(), "results %+v", res)
+		asked := strings.Join(r.colls.asked, ",")
+		Expect(asked).To(ContainSubstring(alice+"|docs|x"), "the agent's collection was not searched: %s", asked)
+		Expect(asked).NotTo(ContainSubstring("|secret|"), "a collection the agent was not given was searched: %s", asked)
 	})
 
 	It("an agent granting nothing gives no optional tools", func() {
