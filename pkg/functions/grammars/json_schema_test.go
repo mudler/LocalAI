@@ -903,3 +903,62 @@ var _ = Describe("JSON string grammar control character exclusion (issue #13414)
 		Expect(propRule).ToNot(ContainSubstring(`[^"\\]`))
 	})
 })
+
+// A type list such as ["object", "null"] (how OpenAI strict mode writes an
+// optional field) must allow every listed type, also when the schema has
+// keywords for one of them: properties, items, or a length bound.
+var _ = Describe("JSON schema type lists with typed keywords", func() {
+	// ruleBody returns the right-hand side of a one-line rule.
+	ruleBody := func(grammar, ruleName string) string {
+		for _, line := range strings.Split(grammar, "\n") {
+			if body, ok := strings.CutPrefix(line, ruleName+" ::= "); ok {
+				return body
+			}
+		}
+		Fail("no rule " + ruleName + " in grammar:\n" + grammar)
+		return ""
+	}
+
+	DescribeTable("allows each listed type",
+		func(schema, rootRule string, typeRules map[string]string) {
+			grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(ruleBody(grammar, "root")).To(Equal(rootRule))
+			for name, rule := range typeRules {
+				Expect(ruleBody(grammar, name)).To(Equal(rule), name)
+			}
+		},
+		Entry("a nullable object with properties",
+			`{"type": ["object", "null"], "properties": {"a": {"type": "string"}}}`,
+			`(root-object | null)`,
+			map[string]string{
+				"root-object": `"{" space "\"a\"" space ":" space string "}" space`,
+				"null":        `"null" space`,
+			}),
+		Entry("null listed first",
+			`{"type": ["null", "object"], "properties": {"a": {"type": "string"}}}`,
+			`(null | root-object)`,
+			map[string]string{"root-object": `"{" space "\"a\"" space ":" space string "}" space`}),
+		Entry("a nullable array with items",
+			`{"type": ["array", "null"], "items": {"type": "string"}}`,
+			`(root-array | null)`,
+			map[string]string{"root-array": `"[" space (string ("," space string)*)? "]" space`}),
+		Entry("a nullable string with a length bound",
+			`{"type": ["string", "null"], "maxLength": 5}`,
+			`(root-string | null)`,
+			map[string]string{"root-string": `"\"" char{0,5} "\"" space`}),
+	)
+
+	It("keeps a nullable nested object optional", func() {
+		const schema = `{
+			"type": "object",
+			"properties": {
+				"o": {"type": ["object", "null"], "properties": {"x": {"type": "integer"}}}
+			}
+		}`
+		grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(ruleBody(grammar, "root-o")).To(Equal(`(root-o-object | null)`))
+		Expect(ruleBody(grammar, "root-o-object")).To(Equal(`"{" space "\"x\"" space ":" space integer "}" space`))
+	})
+})

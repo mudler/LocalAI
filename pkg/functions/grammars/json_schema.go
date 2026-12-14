@@ -221,6 +221,16 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 			}
 		}
 	}
+	// A type list whose schema also has properties, items or a length bound
+	// is a union: the branches below would build a rule for the first type
+	// only, so ["object", "null"] with properties could never be null.
+	if len(schemaTypes) > 1 && hasTypedKeyword(schema) && !hasCombinator(schema) {
+		unionName := name
+		if unionName == "" {
+			unionName = "root"
+		}
+		return sc.visitTypeUnion(schema, schemaTypes, unionName, rootSchema)
+	}
 	ruleName := name
 	if name == "" {
 		ruleName = "root"
@@ -414,6 +424,48 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 		}
 	}
 }
+
+// hasTypedKeyword reports whether schema has a keyword that applies to one
+// type only and that visit reads for that type.
+func hasTypedKeyword(schema map[string]any) bool {
+	for _, k := range []string{"properties", "items", "minLength", "maxLength"} {
+		if _, ok := schema[k]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// hasCombinator reports whether schema is handled by a branch of visit that
+// does not look at its type.
+func hasCombinator(schema map[string]any) bool {
+	for _, k := range []string{"oneOf", "anyOf", "$ref", "const", "enum"} {
+		if _, ok := schema[k]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// visitTypeUnion builds one rule per listed type from the same schema and
+// joins them: each type keeps the keywords that apply to it.
+func (sc *JSONSchemaConverter) visitTypeUnion(schema map[string]any, types []string, ruleName string, rootSchema map[string]any) (string, error) {
+	alternatives := make([]string, 0, len(types))
+	for _, t := range types {
+		single := make(map[string]any, len(schema))
+		for k, v := range schema {
+			single[k] = v
+		}
+		single["type"] = t
+		alt, err := sc.visit(single, fmt.Sprintf("%s-%s", ruleName, t), rootSchema)
+		if err != nil {
+			return "", err
+		}
+		alternatives = append(alternatives, alt)
+	}
+	return sc.addRule(ruleName, "("+strings.Join(alternatives, " | ")+")"), nil
+}
+
 func (sc *JSONSchemaConverter) resolveReference(ref string, rootSchema map[string]any) (map[string]any, error) {
 	return resolveLocalReference(ref, rootSchema)
 }
