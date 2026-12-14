@@ -3788,6 +3788,52 @@ control. On Thor, two of three prose runs changed greedy tokens. A
 48-token prose check at temperature 0.65 and seed 6631 also changed at
 token 24. The GB10 prose result did not extend to code or JSON.
 
+## Measured and not carried (December 2026)
+
+### Short history matches with automatic MTP
+
+At `d6affb538` we let one native MTP stream replace a neural proposal
+with up to six tokens from recent history. A 16-token suffix or two
+eight-token matches with the same continuation were enough. We tested
+Qwen3.6-35B-A3B APEX MTP I-Nano on GB10. Each pair used the same
+4,096-token input and generated 256 tokens with greedy sampling.
+
+Repeated JSON matched the control in all three pairs. The median paired
+change in decode speed was +18.4%. Code edits ranged from −14.4% to
++6.4%. On a request that switched from copying to explanation, all three
+pairs produced different text. In one pair the target accepted all 51
+copied tokens and the first difference came later, at token 86. A
+96-token sample at temperature 0.65 and seed 6631 also differed. The
+automatic control itself produced three distinct greedy explanations.
+The length scheduler responds to elapsed time. These runs cannot
+establish that the replacement preserved output. Patch 0102 instead
+requires a 64-token match against the original prompt.
+
+### Limits of automatic vocabulary screening
+
+The two-bit screen did not consistently beat the existing automatic
+shortlist. We ran a Qwen3.6-35B-A3B APEX MTP I-Nano model with one slot,
+8,192 tokens of context and automatic draft length on `d6affb538`. Each
+greedy request generated 256 tokens. The table shows median paired changes in
+decode speed when the controller could also test the screen.
+
+| GPU | Pairs | English prose | Code | Japanese | Korean | Added startup time |
+|---|---:|---:|---:|---:|---:|---:|
+| GB10 | 3 | −6.16% | −9.99% | +26.45% | −0.02% | 2.01 s |
+| RTX 5090 | 6 | −1.55% | −1.03% | +4.67% | +3.40% | 1.50 s |
+
+The screen used another 143,032,320 bytes. The controller kept its state
+between requests. In one GB10 run it used the full head for the entire
+Japanese response. The speed change includes the effect of switching
+heads sooner. It does not measure the screen in isolation.
+
+All Japanese responses matched across the paired runs. Some other
+responses differed, including between repeats with screening disabled.
+When we fixed the draft length at two and set the probability threshold
+to zero on GB10, all nine paired responses matched. The two Japanese
+speed changes then ranged from −39.81% to +27.22%. Each workload used
+one prompt, so the results do not predict performance for a language.
+
 ## Measured and not carried (small upstream pull requests, December 2026)
 
 GB10, Qwen3.8 Flash-Next IQ3_XXS unless said, greedy, three alternating runs,
