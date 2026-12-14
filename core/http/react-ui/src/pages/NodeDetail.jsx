@@ -231,6 +231,8 @@ export default function NodeDetail() {
   models.forEach(m => { replicaCounts[m.model_name] = (replicaCounts[m.model_name] || 0) + 1 })
   const logTarget = (m) => `/app/node-backend-logs/${encodeURIComponent(id)}/${encodeURIComponent(`${m.model_name}#${m.replica_index ?? 0}`)}`
   const telemetry = readTelemetry(node, { down, now })
+  // Token counters do not cover embeddings, audio, or image requests.
+  const noActiveRequests = node.in_flight_count === 0 && !models.some(model => model.in_flight > 0)
   const seen = node.last_heartbeat ? timeAgo(node.last_heartbeat) : t('detail.never')
   const age = ts => ageText(ts, tc, now)
   const reasons = attentionOf([node]).get(node.id)
@@ -257,7 +259,7 @@ export default function NodeDetail() {
   const notReported = (key, label) => figure(key, label, NO_VALUE, tc('reading.unreported'))
   const figures = [
     ...(isAgent ? [] : rateFigures({ reading: telemetry, history, down, t: tc, now })),
-    figure('flight', t('detail.inFlight'), telemetry.live ? String(telemetry.live.inFlight ?? NO_VALUE) : String(node.in_flight_count || 0)),
+    figure('flight', t('detail.inFlight'), String(node.in_flight_count ?? NO_VALUE)),
     cpuPercent === null
       ? notReported('cpu', 'CPU')
       : figure('cpu', 'CPU', String(Math.round(cpuPercent)), [
@@ -339,7 +341,7 @@ export default function NodeDetail() {
 
       {!isAgent && (
         <div className="wk-section">
-          <LiveThroughput reading={telemetry} history={history} now={now} />
+          <LiveThroughput reading={telemetry} history={history} now={now} noActiveRequests={noActiveRequests} />
           <WindowPicker value={charts.window} onChange={charts.setWindow} stored={charts.stored} />
           <MachineBand
             lastSeen={Date.parse(node.last_heartbeat)}

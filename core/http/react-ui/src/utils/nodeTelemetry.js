@@ -219,7 +219,10 @@ export function readNodeList(data) {
 // reports the value.
 export function fleetTelemetry(rows, aggregates = null, { isDown = () => false, now = Date.now() } = {}) {
   const workers = [...new Map(rows.filter(row => row.node_type !== 'agent').map(row => [row.id ?? row, row])).values()]
-  const live = workers.some(row => row.telemetry?.live)
+  const readings = workers.map(row => readTelemetry(row, { down: isDown(row), now }))
+  const live = readings.some(reading => reading.live)
+  // Even a fresh report for the preceding second covers a different window.
+  const latest = readings.reduce((ts, r) => r.live?.fresh ? Math.max(ts, r.live.ts) : ts, -Infinity)
   let tps = null
   let watts = null
   let tpsReporting = 0
@@ -228,9 +231,9 @@ export function fleetTelemetry(rows, aggregates = null, { isDown = () => false, 
   let pairTps = 0
   let pairWatts = 0
   let pairs = 0
-  for (const row of workers) {
-    const reading = readTelemetry(row, { down: isDown(row), now })
-    const output = live ? reading.live?.output ?? null : reading.tps
+  for (const reading of readings) {
+    const current = reading.live?.ts === latest ? reading.live.output : null
+    const output = live ? current : reading.tps
     if (output !== null) { tps = (tps ?? 0) + output; tpsReporting += 1 }
     if (reading.watts !== null) { watts = (watts ?? 0) + reading.watts; wattsReporting += 1 }
     if (output !== null && reading.watts !== null) { pairTps += output; pairWatts += reading.watts; pairs += 1 }

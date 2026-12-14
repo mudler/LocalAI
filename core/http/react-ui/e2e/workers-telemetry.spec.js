@@ -459,11 +459,28 @@ test.describe('Live output', () => {
     await expect(page.getByTestId('live-throughput')).toContainText('0tok/s')
   })
 
+  test('a worker running other inference keeps its request count and never says idle', async ({ page }) => {
+    const sample = point(0, { in_flight: 0, generating: 0, output_tps: 0, per_stream_tps: null })
+    await openDetail(page, 'full', { nodes: nodes(sample) })
+    await expect(page.getByTestId('figure-flight')).toContainText('3')
+    await expect(page.getByTestId('live-throughput').locator('.wk-live__head')).not.toContainText('idle')
+  })
+
+  test('a local model still working prevents an idle status between polls', async ({ page }) => {
+    await openMachine(page, 'full', {
+      loaded: [{ ...loaded(50)[0], live: point() }],
+      telemetry: { ...localTelemetry(), live: point(1, { in_flight: 0, generating: 0, output_tps: 0, per_stream_tps: null }) },
+    })
+    await expect(page.getByTestId('local-model-tps')).toHaveText('80')
+    await expect(page.getByTestId('live-throughput').locator('.wk-live__head')).not.toContainText('idle')
+  })
+
   test('an idle sample keeps recent output until the window expires', async ({ page }) => {
     const sample = point(0, { in_flight: 0, generating: 0, output_tps: 10 })
-    await openDetail(page, 'full', { nodes: nodes(sample) })
+    await mockSwarm(page, { nodes: nodes(sample).map(n => ({ ...n, in_flight_count: 0 })), replicas: [] })
+    await page.goto('/app/nodes/n-gpu1')
     const panel = page.getByTestId('live-throughput')
-    await expect(panel).toContainText('idle')
+    await expect(panel.locator('.wk-live__head')).toContainText('idle')
     await expect(panel).toContainText('10tok/s')
     Object.assign(sample, point(-5, { in_flight: 0, generating: 0, output_tps: 0, per_stream_tps: null }))
     await page.clock.fastForward(5000)

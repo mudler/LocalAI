@@ -97,7 +97,7 @@ tokens of the cluster for each day, the speed, the time to first token and the
 GPU energy, and a table of the workers over 7, 30 or 90 days.
 
 The fleet adds the [live output](#throughput-latency-power-and-gpu-telemetry) of each reporting worker once.
-**Partial** shows how many workers report a current rate. For example, **1/4** means only one of four workers contributes to the total.
+Only complete readings for the latest sample time count. **Partial** shows how many workers report a current rate. For example, **1/4** means only one of four workers contributes to the total.
 Older servers show **Completed requests**. These rates never contribute to a live total.
 
 The **Storage** tab on the page of a worker shows what the worker keeps on disk, changes its storage limits without a restart and previews or runs a reclaim. See [the Storage tab of a worker]({{%relref "/administration/storage-reclaim#the-storage-tab-of-a-worker" %}}).
@@ -892,7 +892,10 @@ LocalAI samples once per second. The page refreshes every five seconds and shows
 For example, four streams each produce 200 tokens in 10 seconds. The worker shows **80 tok/s** total and **20 tok/s** per stream.
 If one stream stops, the next sample shows three streams. The rate falls to 78 tok/s after one second and 60 tok/s after ten seconds.
 
-**Waiting for output** means a request is in progress and no stream is generating yet. After ten idle seconds, total output is zero.
+**Waiting for output** means a generation request is in progress and no stream is generating yet.
+**In flight** includes all inference requests on a worker, including embeddings, images, and audio.
+**This machine** omits the idle label because the local API only counts generation requests.
+After ten seconds without output, total output is zero.
 A dash means no reading. For example, the per-stream rate needs time spent generating, and prefill needs prompt timings.
 
 Move the pointer over the last minute or focus the chart and use the arrow keys to inspect both rates and the stream count.
@@ -911,7 +914,7 @@ Each entry uses the same fields. Unknown numbers are `null`.
 | `as_of` | End of the window in UTC (RFC 3339) |
 | `window_seconds` | Window length in seconds (10) |
 | `output_tps`, `per_stream_tps` | Total and per-stream rates in tokens per second |
-| `generating`, `in_flight` | Streams generating now and requests in progress, including those waiting for output |
+| `generating`, `in_flight` | Streams generating now and generation requests in progress, including those waiting for output |
 | `coverage` | `complete`, `warming` at startup, `partial` for missing observations, or `unavailable` for missing or inconsistent counters |
 
 The other fields of `telemetry` remain optional. LocalAI omits fields without a reading.

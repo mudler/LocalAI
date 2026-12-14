@@ -255,3 +255,14 @@ test('live history: keep every second in the minute, with gaps and no stale cuto
   assert.equal(slots.at(-2).generating, 4)
   assert.equal(slots.at(-1).perStream, 20)
 })
+
+test('fleet: only complete reports for the latest fresh second share a total', () => {
+  const worker = (id, sample) => ({ id, telemetry: { live: sample } })
+  const a = worker('a', live())
+  const b = worker('b', live(-1000))
+  const c = worker('c', live(0, { coverage: 'partial' }))
+  const sum = fleetTelemetry([b, a], null, { now: NOW })
+  assert.deepEqual([sum.tps, sum.tpsReporting, sum.liveTotal], [80, 1, 2])
+  assert.equal(fleetTelemetry([b, c], null, { now: NOW }).tps, null)
+  assert.equal(fleetTelemetry([b, a], null, { now: NOW, isDown: row => row.id === 'a' }).tps, 80)
+})

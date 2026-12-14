@@ -58,7 +58,7 @@ function LiveChart({ history, end }) {
   )
 }
 
-export default function LiveThroughput({ reading, history, now }) {
+export default function LiveThroughput({ reading, history, now, noActiveRequests = false }) {
   const { t } = useTranslation('cluster')
   const { live } = reading
   if (!live) return null
@@ -66,7 +66,7 @@ export default function LiveThroughput({ reading, history, now }) {
   const age = Math.max(0, Math.floor((now - live.ts) / 1000))
   const status = [
     live.output === null && t('live.unavailable'),
-    live.generating === 0 && live.inFlight === 0 && t('reading.idleWord'),
+    noActiveRequests && live.generating === 0 && live.inFlight === 0 && t('reading.idleWord'),
     live.generating === 0 && live.inFlight > 0 && t('live.waiting'),
     Number.isFinite(age) && t('live.age', { n: age }),
   ].filter(Boolean).join(' · ')
