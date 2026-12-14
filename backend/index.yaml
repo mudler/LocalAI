@@ -30355,3 +30355,51 @@
   uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-colibri
   mirrors:
     - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-colibri
+- name: bluetts
+  alias: bluetts
+  license: mit
+  description: |
+    BlueTTS v3 is a Hebrew-first ONNX text-to-speech backend with automatic model download and local bundle support.
+  urls:
+    - https://huggingface.co/notmax123/BlueV3-onnx
+  tags:
+    - text-to-speech
+    - TTS
+    - ONNX
+    - CPU
+  capabilities:
+    default: cpu-bluetts
+- name: cpu-bluetts
+  alias: bluetts
+  license: mit
+  description: |
+    BlueTTS v3 is a Hebrew-first ONNX text-to-speech backend with automatic model download and local bundle support.
+  urls:
+    - https://huggingface.co/notmax123/BlueV3-onnx
+  tags:
+    - text-to-speech
+    - TTS
+    - ONNX
+    - CPU
+  capabilities:
+    default: cpu-bluetts
+  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-bluetts
+  mirrors:
+    - localai/localai-backends:latest-cpu-bluetts
+- name: cpu-bluetts-development
+  alias: bluetts
+  license: mit
+  description: |
+    BlueTTS v3 is a Hebrew-first ONNX text-to-speech backend with automatic model download and local bundle support.
+  urls:
+    - https://huggingface.co/notmax123/BlueV3-onnx
+  tags:
+    - text-to-speech
+    - TTS
+    - ONNX
+    - CPU
+  capabilities:
+    default: cpu-bluetts-development
+  uri: quay.io/go-skynet/local-ai-backends:master-cpu-bluetts
+  mirrors:
+    - localai/localai-backends:master-cpu-bluetts

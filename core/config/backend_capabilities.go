@@ -639,6 +639,12 @@ var BackendCapabilities = map[string]BackendCapability{
 	},
 
 	// --- TTS backends ---
+	"bluetts": {
+		GRPCMethods:      []GRPCMethod{MethodTTS, MethodTTSStream},
+		PossibleUsecases: []string{UsecaseTTS},
+		DefaultUsecases:  []string{UsecaseTTS},
+		Description:      "BlueTTS v3 ONNX — text-to-speech with streaming",
+	},
 	"piper": {
 		LoadsLocalModelFile: true,
 		GRPCMethods:         []GRPCMethod{MethodTTS},
