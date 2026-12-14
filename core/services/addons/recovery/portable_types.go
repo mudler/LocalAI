@@ -6,6 +6,18 @@ import (
 	"encoding/json"
 )
 
+// Local backup and upgrade callers need only PolicyPort. Portable recovery
+// also needs a non-destructive export hold and exact transactional rollback.
+type portablePolicy interface {
+	PolicyPort
+	// HoldExport drains writers without invalidating proposals.
+	HoldExport(ctx context.Context, addonID string) (func(), error)
+	// CaptureRollback and Rollback exchange only local, exact destination
+	// records. Never supply these methods with data from a portable archive.
+	CaptureRollback(addonID string) ([]byte, error)
+	Rollback(addonID string, prior []byte) error
+}
+
 // BindingResult keeps credential material separate from public preview fields.
 // Data travels only inside the encrypted archive or the owner process.
 type BindingResult struct {

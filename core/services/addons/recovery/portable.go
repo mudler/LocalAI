@@ -106,7 +106,8 @@ func (r *Recovery) Portable(ctx context.Context, actor Actor, action string, q P
 		return out, ErrBusy
 	}
 	defer r.locks.portable.Unlock()
-	if r.cfg.Policy == nil {
+	policy, ok := r.cfg.Policy.(portablePolicy)
+	if !ok {
 		return out, ErrUnavailable
 	}
 	if err = r.settlePortable(ctx); err != nil {
@@ -187,7 +188,7 @@ func (r *Recovery) Portable(ctx context.Context, actor Actor, action string, q P
 		return out, ErrIncompatibleFormat
 	}
 	if action == "preview" {
-		return r.preparePortable(ctx, q, archive, infos, out, false)
+		return r.preparePortable(ctx, q, archive, infos, out, nil)
 	}
 	drain, cancel := context.WithTimeout(ctx, r.cfg.DrainTimeout)
 	_, e = r.bindings(drain, "hold", q, nil)
@@ -205,7 +206,7 @@ func (r *Recovery) Portable(ctx context.Context, actor Actor, action string, q P
 		hold, cancel := context.WithTimeout(ctx, r.cfg.DrainTimeout)
 		pause := r.cfg.Policy.Hold
 		if action == "export" {
-			pause = r.cfg.Policy.HoldExport
+			pause = policy.HoldExport
 		}
 		release, e := pause(hold, id)
 		cancel()
@@ -231,7 +232,7 @@ func (r *Recovery) Portable(ctx context.Context, actor Actor, action string, q P
 		return out, err
 	}
 	if action == "restore" {
-		return r.preparePortable(ctx, q, archive, infos, out, true)
+		return r.preparePortable(ctx, q, archive, infos, out, policy)
 	}
 	remaining := int64(PortableLimit)
 	archive.Version = 1
@@ -256,7 +257,7 @@ func (r *Recovery) Portable(ctx context.Context, actor Actor, action string, q P
 	return out, err
 }
 
-func (r *Recovery) preparePortable(ctx context.Context, q PortableRequest, a portableArchive, infos map[string]Info, out PortableResult, apply bool) (PortableResult, error) {
+func (r *Recovery) preparePortable(ctx context.Context, q PortableRequest, a portableArchive, infos map[string]Info, out PortableResult, apply portablePolicy) (PortableResult, error) {
 	if !uniqueTargets(q.Users) || !uniqueTargets(q.Agents) {
 		out.Blockers = append(out.Blockers, "Map each identity to a different destination.")
 	}
@@ -277,8 +278,8 @@ func (r *Recovery) preparePortable(ctx context.Context, q PortableRequest, a por
 		if e != nil {
 			return out, e
 		}
-		if apply {
-			j.Prior[id], e = r.cfg.Policy.CaptureRollback(id)
+		if apply != nil {
+			j.Prior[id], e = apply.CaptureRollback(id)
 			if e != nil {
 				return out, e
 			}
@@ -310,7 +311,7 @@ func (r *Recovery) preparePortable(ctx context.Context, q PortableRequest, a por
 	out.Conflicts = unique(append(out.Conflicts, b.Conflicts...))
 	out.Blockers = unique(append(out.Blockers, b.Blockers...))
 	out.Paused = b.Paused
-	if !apply {
+	if apply == nil {
 		return out, nil
 	}
 	if len(out.Blockers) > 0 {

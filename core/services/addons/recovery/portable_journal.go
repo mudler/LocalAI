@@ -20,7 +20,7 @@ import (
 type portableJournal struct {
 	IDs          []string
 	Op           string
-	Prior        map[string]json.RawMessage
+	Prior        map[string]json.RawMessage `json:",omitempty"`
 	WithBindings bool
 	Result       PortableResult
 }
@@ -58,6 +58,12 @@ func (r *Recovery) portableReceipt(id string) (portableJournal, error) {
 		return portableJournal{}, ErrInvalid
 	}
 	return readPortableJournal(r.receiptFile(id))
+}
+
+func (r *Recovery) saveReceipt(j portableJournal) error {
+	// Only the pending journal needs the destination's former access rules.
+	j.Prior = nil
+	return replaceJSON(r.receiptFile(j.Result.RestoreID), j)
 }
 
 func (r *Recovery) pendingHandoffs(ids []string) ([]Handoff, error) {
@@ -102,7 +108,7 @@ func (r *Recovery) handoff(ctx context.Context, q PortableRequest) (PortableResu
 	if len(b.Blockers) > 0 {
 		return j.Result, nil
 	}
-	return j.Result, replaceJSON(r.receiptFile(q.RestoreID), j)
+	return j.Result, r.saveReceipt(j)
 }
 
 func (r *Recovery) commitPortable(ctx context.Context, j portableJournal, q PortableRequest, a portableArchive) (out PortableResult, err error) {
@@ -150,7 +156,7 @@ func (r *Recovery) commitPortable(ctx context.Context, j portableJournal, q Port
 		}
 		j.Result.Paused = b.Paused
 	}
-	return j.Result, replaceJSON(r.receiptFile(q.RestoreID), j)
+	return j.Result, r.saveReceipt(j)
 }
 
 func (r *Recovery) settlePortable(ctx context.Context) error {
@@ -193,7 +199,7 @@ func (r *Recovery) settleReserved(ctx context.Context, j portableJournal) error 
 			if len(j.Result.Paused) == 0 {
 				j.Result.Paused = j.IDs
 			}
-			if e = replaceJSON(r.receiptFile(id), j); e != nil {
+			if e = r.saveReceipt(j); e != nil {
 				return e
 			}
 			committed = true
@@ -209,7 +215,11 @@ func (r *Recovery) settleReserved(ctx context.Context, j portableJournal) error 
 				if e = r.hook("portable-before-rollback"); e != nil {
 					return e
 				}
-				if e = r.cfg.Policy.Rollback(addon, j.Prior[addon]); e != nil {
+				policy, ok := r.cfg.Policy.(portablePolicy)
+				if !ok {
+					return ErrNeedsRecovery
+				}
+				if e = policy.Rollback(addon, j.Prior[addon]); e != nil {
 					return e
 				}
 				data := r.dataDir(addon)

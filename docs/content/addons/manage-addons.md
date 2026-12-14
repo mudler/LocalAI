@@ -397,7 +397,8 @@ LocalAI cannot recover a lost passphrase. Anyone with both the file and passphra
    returns the recorded result. To migrate later edits, export a new file.
 5. Check each restored add-on. Keep the connector packages running for validation. Stop listeners on the source,
    then confirm handoff on the destination. A disabled bot stays disabled. Send a test message and check for one reply.
-   Renew OAuth authorizations and re-enter registry or relay credentials when prompted.
+   If the connector rejects a token, the entire batch stays paused. Renew the credentials on the source
+   and export a new file. Renew OAuth authorizations and re-enter registry or relay credentials when prompted.
 
 The encrypted archive can contain up to 64 MiB, including metadata and base64 encoding of files.
 The request can use up to 96 MiB. Check the proxy body limit and any explicit `--upload-limit`.
@@ -420,7 +421,7 @@ Remote service data, host workspaces, model files and deployment settings stay w
 | Google Drive, Gmail, GitHub, Mail, Jellyfin, SSH | Local journals and supported bindings. Reconnect external services and renew OAuth credentials. |
 | Home Assistant, Kubernetes, PiKVM | Local journals and policies or settings. Check the remote endpoints before use. |
 | Fine-tuning, Quantization | Job journals. Stop jobs before export. Models, training inputs and compute resources require separate provisioning. |
-| Web | Search settings. Check provider access. |
+| Web | Search settings and provider keys. Check provider access. |
 | Office | Generated documents in host workspaces require a separate transfer. |
 | Sandbox | Unsupported. Guests, mounts and images need a separate migration. Choose the backend and approve host execution on the destination. |
 | Face, Talk, Voice, NostrFace Search, Ollama Search, PirateFace Search | No independent persistent store in these packages. They use host services or remote providers. |
