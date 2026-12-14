@@ -237,6 +237,10 @@
       "path": "backend/go/silero-vad/",
       "os": ["linux", "darwin"]
     },
+    "skintokenscpp": {
+      "path": "backend/go/skintokenscpp/",
+      "os": ["linux", "darwin"]
+    },
     "speaker-recognition": {
       "path": "backend/python/speaker-recognition/",
       "os": ["linux", "darwin"]

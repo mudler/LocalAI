@@ -215,12 +215,12 @@ func (c *ModelConfig) InputModalities() []string {
 	}
 	modalities := declaredModalities(c.KnownInputModalities)
 	for _, operation := range c.ThreeDOperations() {
-		if operation.ID != "animate" {
+		if operation.Endpoint != "/3d/animate" {
 			continue
 		}
 		for _, input := range operation.Inputs {
 			modality := input.Type
-			if modality == "mesh" {
+			if modality == "mesh" || modality == "motion" {
 				modality = Modality3D
 			}
 			modalities[modality] = true

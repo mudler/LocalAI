@@ -3030,7 +3030,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 			return false
 		}
 	}
-	if (u&FLAG_3D_ANIMATION) == FLAG_3D_ANIMATION && c.Backend != "kimodocpp" {
+	if (u&FLAG_3D_ANIMATION) == FLAG_3D_ANIMATION && c.Backend != "kimodocpp" && c.Backend != "skintokenscpp" {
 		return false
 	}
 
