@@ -516,6 +516,27 @@
     "downloadDenied": "Ce fichier ne peut plus être téléchargé. Votre accès à sa source a changé ou le fichier a expiré.",
     "downloadFailed": "Le téléchargement ne s'est pas terminé. Réessayez."
   },
+  "portable": {
+    "title": "Sauvegardes portables",
+    "export": "Exporter une archive",
+    "import": "Importer une archive",
+    "scope": "Exporte les fichiers persistants, les paramètres et les données associées. Les modules sélectionnés sont suspendus pendant l’exportation.",
+    "requires": "Dépendances",
+    "omitted": "Exclusions",
+    "password": "Phrase secrète (12 caractères minimum)",
+    "download": "Télécharger l’archive",
+    "file": "Fichier d’archive",
+    "limit": "Taille maximale de 64 Mio.",
+    "preview": "Aperçu de la restauration",
+    "users": "ID utilisateur de destination pour",
+    "agents": "ID agent de destination pour",
+    "agentImport": "Importer un agent",
+    "replace": "Remplacer les données existantes",
+    "restore": "Restaurer l’archive",
+    "paused": "Connecteurs suspendus",
+    "stopped": "J’ai arrêté les services d’écoute sur la source",
+    "resume": "Réactiver les connecteurs"
+  },
   "recovery": {
     "title": "Récupération des données",
     "loading": "Lecture de l'état de récupération",

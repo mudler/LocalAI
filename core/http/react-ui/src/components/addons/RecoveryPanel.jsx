@@ -7,6 +7,7 @@ import LoadError from '../ui/LoadError'
 import ConfirmDialog from '../ConfirmDialog'
 import { newOperationId } from '../catalog/catalogState.js'
 import { Fact } from './AddonBits'
+import PortableRecovery from './PortableRecovery'
 import { formatBytes } from './addonState'
 import {
   bannerKind, phaseProgress, verificationOf, recoveryErrorKey, restoreBlocked, restoreBody,
@@ -121,6 +122,8 @@ export default function RecoveryPanel({ api, addon }) {
         </button>
         <span className="ao-quiet">{t('recovery.retention', { count: data.retention?.keep ?? 3 })}</span>
       </div>
+
+      <PortableRecovery key={addon.id} api={api} addonId={addon.id} refresh={refresh} />
 
       {backups.length === 0
         ? <p className="ao-quiet" data-testid="recovery-empty">{t('recovery.none')}</p>

@@ -512,6 +512,27 @@
     "downloadDenied": "Diese Datei kann nicht mehr heruntergeladen werden. Ihr Zugriff auf die Quelle hat sich geändert oder die Datei ist abgelaufen.",
     "downloadFailed": "Der Download wurde nicht abgeschlossen. Versuchen Sie es erneut."
   },
+  "portable": {
+    "title": "Portable Sicherungen",
+    "export": "Archiv exportieren",
+    "import": "Archiv importieren",
+    "scope": "Exportiert dauerhafte Dateien, Einstellungen und zugehörige Datensätze. Die gewählten Add-ons pausieren während des Exports.",
+    "requires": "Benötigt",
+    "omitted": "Ausgeschlossen",
+    "password": "Passphrase (mindestens 12 Zeichen)",
+    "download": "Archiv herunterladen",
+    "file": "Archivdatei",
+    "limit": "Maximale Größe 64 MiB.",
+    "preview": "Vorschau der Wiederherstellung",
+    "users": "Zielbenutzer-ID für",
+    "agents": "Zielagenten-ID für",
+    "agentImport": "Agent importieren",
+    "replace": "Vorhandene Daten ersetzen",
+    "restore": "Archiv wiederherstellen",
+    "paused": "Pausierte Konnektoren",
+    "stopped": "Ich habe die Listener auf dem Quellsystem gestoppt",
+    "resume": "Konnektoren fortsetzen"
+  },
   "recovery": {
     "title": "Datenwiederherstellung",
     "loading": "Wiederherstellungsstatus wird gelesen",
