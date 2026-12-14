@@ -167,3 +167,51 @@ var _ = Describe("Collections endpoint per-user isolation", func() {
 		})
 	})
 })
+
+// The list and create routes of the collections follow "View as": an
+// administrator who names a user with ?user_id= gets that user's list.
+var _ = Describe("collectionsOwner", func() {
+	ctx := func(query string, user *auth.User, storageID *string) echo.Context {
+		req := httptest.NewRequest(http.MethodGet, "/api/collections"+query, nil)
+		c := echo.New().NewContext(req, httptest.NewRecorder())
+		if user != nil {
+			c.Set("auth_user", user)
+		}
+		if storageID != nil {
+			c.Set("auth_storage_user_id", *storageID)
+		}
+		return c
+	}
+	admin := &auth.User{ID: "root", Role: auth.RoleAdmin}
+	legacy := ""
+
+	It("is the caller without user_id", func() {
+		owner, viewing := collectionsOwner(ctx("", &auth.User{ID: "alice", Role: auth.RoleUser}, nil))
+		Expect(owner).To(Equal("alice"))
+		Expect(viewing).To(BeFalse())
+	})
+
+	It("is the named user for an administrator", func() {
+		owner, viewing := collectionsOwner(ctx("?user_id=alice", admin, nil))
+		Expect(owner).To(Equal("alice"))
+		Expect(viewing).To(BeTrue())
+	})
+
+	It("ignores user_id from a regular user", func() {
+		owner, viewing := collectionsOwner(ctx("?user_id=bob", &auth.User{ID: "alice", Role: auth.RoleUser}, nil))
+		Expect(owner).To(Equal("alice"))
+		Expect(viewing).To(BeFalse())
+	})
+
+	It("keeps the storage scope of an administrator who names themself", func() {
+		owner, viewing := collectionsOwner(ctx("?user_id=root", admin, &legacy))
+		Expect(owner).To(Equal(""))
+		Expect(viewing).To(BeFalse())
+	})
+
+	It("keeps the storage scope of the legacy owner without user_id", func() {
+		owner, viewing := collectionsOwner(ctx("", admin, &legacy))
+		Expect(owner).To(Equal(""))
+		Expect(viewing).To(BeFalse())
+	})
+})

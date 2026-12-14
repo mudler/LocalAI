@@ -47,6 +47,21 @@ func wantsAllUsers(c echo.Context) bool {
 // The rule lives in the auth package so the project routes share it.
 func effectiveUserID(c echo.Context) string { return auth.EffectiveUserID(c) }
 
+// collectionsOwner returns the user whose collection list the list and create
+// routes use, and whether that is another user than the caller. It is the
+// caller's storage scope (getUserID), unless an administrator names another
+// user with ?user_id= ("View as"), as the per-collection routes already allow.
+func collectionsOwner(c echo.Context) (string, bool) {
+	if c.QueryParam(auth.UserIDQueryParam) == "" || !canImpersonateUser(c) {
+		return getUserID(c), false
+	}
+	target := effectiveUserID(c)
+	if user := auth.GetUser(c); user != nil && user.ID == target {
+		return getUserID(c), false
+	}
+	return target, true
+}
+
 // canImpersonateUser returns true if the caller is allowed to use ?user_id= to
 // scope operations to another user. Admins only.
 func canImpersonateUser(c echo.Context) bool { return auth.CanImpersonate(c) }

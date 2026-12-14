@@ -103,7 +103,7 @@ test('the project routes follow, the shared ones and everything else do not', ()
     assert.equal(routes.followsApi(p), true, p)
   }
   for (const p of ['/api/chats/projects/shared', '/api/chats/projects/shared/abc', '/api/chats/projects/shared/abc/memory',
-    '/api/chats', '/api/chats/c1', '/api/chats/c1/project', '/api/collections', '/api/collections/docs/entries', '/api/agents',
+    '/api/chats', '/api/chats/c1', '/api/chats/c1/project', '/api/agents',
     '/api/auth/admin/users', '/api/chats/projectsx', '/v1/models']) {
     assert.equal(routes.followsApi(p), false, p)
   }
@@ -111,11 +111,28 @@ test('the project routes follow, the shared ones and everything else do not', ()
 
 test('the project pages follow; shared projects, Administration and the rest do not', () => {
   for (const p of ['/app/projects', '/app/projects/', '/app/projects/p1']) assert.equal(routes.followsPage(p), true, p)
-  for (const p of ['/app', '/app/models', '/app/users', '/app/operate', '/app/projects/shared/abc', '/app/projects/p1/extra', '/app/collections', '/app/chats']) {
+  for (const p of ['/app', '/app/models', '/app/users', '/app/operate', '/app/projects/shared/abc', '/app/projects/p1/extra', '/app/chats']) {
     assert.equal(routes.followsPage(p), false, p)
   }
   assert.equal(routes.followsNav('projects'), true)
-  for (const id of ['files', 'agents', 'memory', 'models', 'home', undefined]) assert.equal(routes.followsNav(id), false, String(id))
+  for (const id of ['files', 'agents', 'models', 'home', undefined]) assert.equal(routes.followsNav(id), false, String(id))
+})
+
+test('the collection routes follow, except sharing one', () => {
+  for (const p of ['/api/collections', '/api/collections/', '/api/collections/docs', '/api/collections/docs/entries',
+    '/api/collections/docs/entries/a/b.md', '/api/collections/docs/entries-raw/a.pdf', '/api/collections/docs/search',
+    '/api/collections/docs/upload', '/api/collections/docs/sources', '/api/collections/docs/reset',
+    '/api/collections/docs/entry/delete', '/api/collections/share-notes/entries', '/api/agents/collections',
+    '/api/agents/collections/docs/entries']) {
+    assert.equal(routes.followsApi(p), true, p)
+  }
+  for (const p of ['/api/collections/docs/share', '/api/collections/docs/share/', '/api/agents/collections/docs/share',
+    '/api/collectionsx', '/api/shares/collection/1/grants', '/api/agents/a1']) {
+    assert.equal(routes.followsApi(p), false, p)
+  }
+  for (const p of ['/app/collections', '/app/collections/', '/app/collections/docs']) assert.equal(routes.followsPage(p), true, p)
+  for (const p of ['/app/collections/docs/extra', '/app/collectionsx']) assert.equal(routes.followsPage(p), false, p)
+  assert.equal(routes.followsNav('memory'), true)
 })
 
 // --- which requests get user_id, and the read-only block --------------------
