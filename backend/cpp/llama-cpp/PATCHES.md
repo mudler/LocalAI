@@ -73,6 +73,7 @@ description. `patch` ignores all of it.
 | `0096-cuda-lightning-indexer-small-tile.patch` | **Changes output: greedy results can differ from upstream (keys rounded to half precision for batches of 2 to 7 tokens); seen on GB10 with MTP at 8K and 100K.** Backport of ggml-org/llama.cpp#33993 (open): for 2 to 7 tokens (a speculative verify window, several decoding sequences) the 4-head lightning indexer of the qwen4exp layers runs the tile kernel, which reads the keys once for several tokens. The prompt path does not change. On Thor, Qwen4-35B-A3B decoding 4 or 6 sequences at a 32K context was 2.6% to 4.8% faster, and 4 sequences at 100K 11% faster; with MTP, one stream, 0% to 1.6%. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_LI_SMALL_TILE=0` or the model option `localai_li_small_tile:false` turns it off, `LLAMA_LOCALAI_LI_SMALL_TILE=1` or `localai_li_small_tile:true` turns it on for every GPU. On GB10, 6 sequences decoded 5% faster at 32K and 34% faster at 100K, 4 sequences 18% faster at 100K. Drop it when the pin contains #33993. Rules below. |
 | `0097-cuda-hc-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, models with hyper-connection residual streams (qwen4exp): the RMS_NORM and MUL in front of each mix are not run. The matmul quantises its input straight from the raw stream and the DSV4_HC_PRE computes the norm again. Same arithmetic, bit-identical output. On GB10, Qwen4-35B-A3B read 4K, 16K and 100K token prompts 4% to 5% faster; on Thor, 4K and 16K prompts about 2% faster. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_HC_NORM=0` or the model option `localai_hc_norm:false` turns it off, `LLAMA_LOCALAI_HC_NORM=1` or `localai_hc_norm:true` turns it on for every NVIDIA GPU. Rules below. |
 | `0101-checkpoint-fork.patch` | RAM prompt cache, models that restore from context checkpoints (hybrid, recurrent, SWA): a request that leaves a cached conversation before its last checkpoint (another conversation with the same system prompt) saves or keeps that conversation instead of overwriting it. Switch: `LLAMA_LOCALAI_CKPT_FORK=0`. See "Rules for 0101" below. |
+| `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
 
 ## Runtime switches
 
@@ -88,9 +89,10 @@ checks the row), the hint translations of the model editor and a row in the
 switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
-are on when unset, so `false` is the only useful value. 0010, 0012, 0016, 0024, 0025, 0026, 0096
-and 0097 are `auto` when unset (on only where they measured faster), so `true` forces
-them on and `false` off. 0014 also reads `2` from the environment, which the option never writes.
+are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
+0024, 0025, 0026, 0096 and 0097 are automatic when unset. For these
+switches, `true` requests the kernel and `false` disables it.
+0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
 devices (`engine_defaults`, `patch_report.h`, "Rules for 0090" below): on, off
@@ -3567,6 +3569,65 @@ of 1 run.
 | Thor | 512 | 1020 | 1023 | +0.3% (noise) |
 | Thor | 4096 | 1219 | 1245 | +2.1% |
 | Thor | 16384 | 1190 | 1212 | +1.8% |
+
+## Rules for 0102 (automatic history proposals)
+
+With one slot and native single-head MTP, the server can propose a
+continuation after 64 consecutive generated tokens match the original
+prompt. It searches only the last 8,192 tokens. Every matching span with
+enough tokens left must have the same continuation. This prevents a
+generation loop from supplying its own evidence. A context shift turns
+off lookup for the rest of the request. The target verifies every token.
+Changes in batch size can affect floating-point rounding.
+
+Each request starts with two MTP samples. A match proposes up to three
+tokens. A complete acceptance doubles the window up to six tokens, within
+the scheduler limit and the recurrent rollback capacity. Every 16 matches
+the server takes another MTP sample. It compares tokens emitted over three
+lookup steps with the number MTP could emit in the same time. A gain under
+3% or a complete rejection pauses lookup for eight MTP steps. Another loss
+doubles the delay up to 64 steps. A new request resets this history.
+
+The policy leaves other drafting modes, explicit length and confidence
+settings, probabilistic proposals, full checkpoint replay, multimodal
+contexts, grammars and requests for token probabilities alone. Run
+`mtp_lookup_test` after a pin update. Check that the normal MTP path still
+processes each verification batch and selects the accepted hidden state.
+
+### Measurements with automatic MTP
+
+On llama.cpp `d6affb538` with the LocalAI patches, we compared lookup
+off and on in the same `llama-server` executable. Qwen3.6-35B-A3B APEX
+MTP I-Nano ran on one slot. Both arms processed 4,096 input tokens
+and generated 256 tokens with greedy sampling. These are medians of
+three paired percentage changes. Wall throughput includes prefill.
+
+| GPU | Task | Decode | Wall throughput | Accepted history tokens |
+| --- | --- | ---: | ---: | ---: |
+| GB10 | Repeated JSON, first set | +17.8% | +8.4% | 366/366 |
+| GB10 | Repeated JSON, second set | +23.9% | +12.8% | 345/345 |
+| GB10 | Nested tool schema | +14.3% | +8.3% | 296/306 |
+| GB10 | Quoted procedure | +21.3% | +11.0% | 304/309 |
+| RTX 5090 | Repeated JSON | +10.0% | +7.3% | 357/357 |
+| RTX 5090 | Nested tool schema | +11.3% | +4.8% | 315/324 |
+| RTX 5090 | Quoted procedure | +4.9% | +3.6% | 342/351 |
+
+The generated IDs matched whenever lookup supplied a proposal. We also
+sampled 96 tokens at temperature 0.65 and seed 6631. Short copies left
+little time to recover the cost of prefill. Across seven sampled pairs
+where lookup ran, median decode throughput rose 5.4% but median wall
+throughput fell 1.4%. In the two GB10 JSON pairs, wall throughput rose
+3.8% in one pair and fell 3.0% in the other. Ten sampled pairs without
+a match ranged from −4.3% to +4.7% in wall throughput.
+
+Code edits, tool edits and a request that switched from copying to
+explanation did not trigger lookup. Even with lookup off, the automatic
+scheduler can choose different draft lengths as timings vary. Three
+greedy runs of the mixed request produced three distinct replies on each
+GPU. Holding the draft budget at six and using the full draft head on
+GB10 gave identical IDs across both arms on all six greedy and six
+sampled cases. At four slots, neither arm used lookup. All four JSON
+streams matched on GB10 and three of the four prose streams differed.
 
 ## Rules for 0101 (a fork does not destroy the other conversation)
 

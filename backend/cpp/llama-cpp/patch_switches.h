@@ -51,6 +51,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_mmq_fused_iq",         "LLAMA_LOCALAI_MMQ_FUSED_IQ"         }, // patches/0092
     { "localai_fa_q4_0_rows",        "LLAMA_LOCALAI_FA_Q4_0_ROWS"        }, // patches/0094
     { "localai_ngram_auto",           "LLAMA_LOCALAI_NGRAM_AUTO"           }, // patches/0093
+    { "localai_mtp_lookup",           "LLAMA_LOCALAI_MTP_LOOKUP"           }, // patches/0102
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

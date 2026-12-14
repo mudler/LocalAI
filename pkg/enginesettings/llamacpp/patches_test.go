@@ -74,6 +74,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_mmq_fused_iq":         "LLAMA_LOCALAI_MMQ_FUSED_IQ",
 			"localai_fa_q4_0_rows":         "LLAMA_LOCALAI_FA_Q4_0_ROWS",
 			"localai_ngram_auto":           "LLAMA_LOCALAI_NGRAM_AUTO",
+			"localai_mtp_lookup":           "LLAMA_LOCALAI_MTP_LOOKUP",
 		}))
 	})
 
@@ -145,7 +146,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		doc := readBackendFile("PATCHES.md")
 		rows := map[string]string{}
 		for _, line := range strings.Split(doc, "\n") {
-			if strings.HasPrefix(line, "| `00") {
+			if strings.HasPrefix(line, "| `0") {
 				rows[strings.SplitN(line, "`", 3)[1]] = line
 			}
 		}

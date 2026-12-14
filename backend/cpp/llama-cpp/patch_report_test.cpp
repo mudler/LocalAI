@@ -87,6 +87,9 @@ int main() {
         EXPECT(state_of(r, "localai_mmq_fused_iq") == "on");
         EXPECT(state_of(r, "localai_fa_q4_0_rows") == "on");
         EXPECT(state_of(r, "localai_ngram_auto") == "on");
+        EXPECT(state_of(r, "localai_mtp_lookup") == "on");
+        const auto off = build_engine_defaults({}, nullptr, {}, env_of({{"LLAMA_LOCALAI_MTP_LOOKUP", "0"}}));
+        EXPECT(state_of(off, "localai_mtp_lookup") == "off");
         EXPECT(state_of(r, "localai_li_small_tile") == "on");
         EXPECT(state_of(r, "localai_hc_norm") == "on");
         EXPECT(find_switch(r, "localai_pdl_stage")->value("set_by", std::string()) == "default");

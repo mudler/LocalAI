@@ -207,6 +207,10 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(ngram_gate_test PRIVATE cxx_std_17)
     add_test(NAME ngram_gate_test COMMAND ngram_gate_test)
 
+    add_executable(mtp_lookup_test mtp_lookup_test.cpp mtp_lookup.h)
+    target_compile_features(mtp_lookup_test PRIVATE cxx_std_17)
+    add_test(NAME mtp_lookup_test COMMAND mtp_lookup_test)
+
     # MoE streaming engine (patches/0082, 0083): read planning and fit policy.
     add_executable(moe_stream_io_test moe_stream_io_test.cpp moe_stream_io.h)
     target_include_directories(moe_stream_io_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

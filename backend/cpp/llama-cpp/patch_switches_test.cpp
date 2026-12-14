@@ -57,6 +57,7 @@ int main() {
         { "localai_mmq_fused_iq",         "LLAMA_LOCALAI_MMQ_FUSED_IQ",         "0092" },
         { "localai_fa_q4_0_rows",        "LLAMA_LOCALAI_FA_Q4_0_ROWS",        "0094" },
         { "localai_ngram_auto",           "LLAMA_LOCALAI_NGRAM_AUTO",           "0093" },
+        { "localai_mtp_lookup",           "LLAMA_LOCALAI_MTP_LOOKUP",           "0102" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

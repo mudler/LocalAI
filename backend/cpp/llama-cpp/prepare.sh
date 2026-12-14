@@ -32,6 +32,7 @@ cp -r draft_policy.h llama.cpp/tools/server/
 ## n-gram drafting by default and its self-off rule (ngram_gate.h). patches/0093 includes it
 ## from tools/server/server-context.cpp.
 cp -r ngram_gate.h llama.cpp/tools/server/
+cp -r mtp_lookup.h llama.cpp/tools/server/
 ## Draft vocabulary trim policy (draft_vocab_policy.h). patches/0019 includes it
 ## from common/speculative.cpp and tools/server/server-context.cpp (the server
 ## finds it through the include path of common); grpc-server.cpp parses the
@@ -171,6 +172,7 @@ cp -r prompt_cache_policy_test.cpp llama.cpp/tools/grpc-server/
 # Adaptive draft length policy test (run-unit-tests.sh).
 cp -r draft_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r ngram_gate.h ngram_gate_test.cpp llama.cpp/tools/grpc-server/
+cp -r mtp_lookup.h mtp_lookup_test.cpp llama.cpp/tools/grpc-server/
 cp -r draft_vocab_policy.h draft_vocab_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r slot_cache_test.cpp llama.cpp/tools/grpc-server/
 # Load progress tracker of the LoadProgress RPC (included by grpc-server.cpp)
