@@ -529,6 +529,7 @@ settings the profile changed, with **Undo**.
 | Faster long-context decoding with a q4_0 cache on NVIDIA | `localai_fa_q4_0_rows` | `LLAMA_LOCALAI_FA_Q4_0_ROWS` | on | NVIDIA CUDA | Decode of models that read only some cells of a long context (the sparse attention layers of Qwen4) with a q4_0 K/V cache: only the cells they need are converted to f16 and the sparse MMA kernel runs, where the dense kernel read every cell. Backport of an open llama.cpp pull request. On GB10, Qwen3.8 Flash-Next IQ3_XXS decoded 10% faster at a 32K context and 21% faster at 64K; short contexts did not change. It is a different kernel from the dense one, so a long greedy answer can diverge after a few dozen words. Off runs the upstream path. |
 | Draft from the text when there is no draft model | `localai_ngram_auto` | `LLAMA_LOCALAI_NGRAM_AUTO` | on | Every backend, for models with no draft model and no MTP | With no draft model and no MTP, the server drafts from the text itself: it copies what followed the last time the current words appeared, and the model checks every drafted token, so the output is the same. It times what drafting costs and stops it where it does not pay, so models that run partly from disk lose nothing. On GB10 with Qwen3-8B at 1 stream, answers that repeat their input (code edits, quotes) ran 2.7x to 5.4x faster; other text ran within 1% of the speed without it. A mixture-of-experts model drafts only while one request generates (`spec_max_streams` changes that); one that streams its experts from disk gets this drafter only with a single slot. A model with `spec_type:none` never gets this drafter, also with this switch on. Off keeps upstream behaviour: no drafting without a draft model. |
 | Reuse repeated text with MTP | `localai_mtp_lookup` | `LLAMA_LOCALAI_MTP_LOOKUP` | on | Every backend with native MTP | With one slot and automatic MTP, try copying a continuation after 64 generated tokens match the prompt. The model verifies every proposal. Resume MTP if copying saves no time. A fixed draft length or confidence threshold disables lookup. |
+| Use smaller tiles for expert tails | `localai_mmq_group` | `LLAMA_LOCALAI_MMQ_GROUP` | auto | NVIDIA CUDA | Process the last rows of a prompt with smaller tiles for eligible experts. Auto selects supported shapes on integrated NVIDIA GPUs with compute capability 11.0 or later. On also tries other compatible NVIDIA GPUs and shapes. |
 
 The backend reads each patch's variable once per process, so it sets the
 variable from the option before it loads the model. A change applies the next
@@ -597,6 +598,7 @@ options:
   - localai_fa_q4_0_rows:false
   - localai_ngram_auto:false
   - localai_mtp_lookup:false
+  - localai_mmq_group:false
 ```
 
 A model with none of these options is on the **Recommended** profile.

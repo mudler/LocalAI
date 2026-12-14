@@ -188,6 +188,11 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0102-mtp-lookup.patch", Default: PatchOn, Hardware: "Every backend with native MTP",
 		Doc: "With one slot and automatic MTP, try copying a continuation after 64 generated tokens match the prompt. The model verifies every proposal. Resume MTP if copying saves no time. A fixed draft length or confidence threshold disables lookup.",
 	},
+	{
+		Option: "localai_mmq_group", Env: "LLAMA_LOCALAI_MMQ_GROUP",
+		Patch: "0106-mmq-group.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Process the last rows of a prompt with smaller tiles for eligible experts. Auto selects supported shapes on integrated NVIDIA GPUs with compute capability 11.0 or later. On also tries other compatible NVIDIA GPUs and shapes.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

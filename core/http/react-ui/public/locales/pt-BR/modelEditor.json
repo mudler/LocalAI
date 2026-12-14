@@ -196,6 +196,7 @@
       "options_localai_mmq_fused_iq": "Leitura de prompts mais rápida em mais modelos de mistura de especialistas na NVIDIA",
       "options_localai_fa_q4_0_rows": "Decodificação mais rápida de contextos longos com cache q4_0 na NVIDIA",
             "options_localai_mtp_lookup": "Reutilizar texto repetido com MTP",
+            "options_localai_mmq_group": "Blocos menores para especialistas",
       "options_localai_ngram_auto": "Propor a partir do texto quando não há modelo rascunho",
       "options_spec_adaptive": "Tamanho adaptativo (opção antiga)",
       "options_spec_mode": "Tamanho do rascunho"
@@ -684,6 +685,7 @@
       "options_localai_mmq_fused_iq": "Processamento do prompt de modelos de mistura de especialistas com especialistas IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS ou IQ3_S: as matmuls gate e up e o GLU de uma camada rodam como um único kernel, o que o llama.cpp upstream só faz para Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS e NVFP4. As ativações são quantizadas e os especialistas ordenados uma vez em vez de duas, e o kernel do GLU some. No GB10, o Qwen3.8 Flash-Next IQ3_XXS leu prompts de 3,9K e 5,8K tokens de 2,5% a 2,8% mais rápido com ubatch de 2048 e de 4,0% a 4,8% mais rápido com 4096; a geração e os prompts de um modelo transmitido do disco não mudaram. Cada valor é somado em um único bloco, como no kernel fundido do upstream, então os últimos dígitos podem diferir do caminho sem fusão (do tamanho de uma mudança do ubatch). Desligado executa o caminho do upstream.",
       "options_localai_fa_q4_0_rows": "Decodificação de modelos que leem só algumas células de um contexto longo (as camadas de atenção esparsa do Qwen4) com um cache K/V q4_0: só as células necessárias são convertidas para f16 e roda o kernel MMA esparso, onde o kernel denso lia todas as células. Backport de um pull request aberto do llama.cpp. No GB10, o Qwen3.8 Flash-Next IQ3_XXS decodificou 10% mais rápido com contexto de 32K e 21% mais rápido em 64K; contextos curtos não mudaram. É um kernel diferente do denso, então uma resposta greedy longa pode divergir após algumas dezenas de palavras. Desligado executa o caminho upstream.",
             "options_localai_mtp_lookup": "Com um slot e MTP automático, o modelo verifica as continuações copiadas. Volta ao MTP se não economizar tempo.",
+            "options_localai_mmq_group": "Auto seleciona formas compatíveis em GPUs NVIDIA integradas com capacidade de computação 11.0 ou superior. Ativado também testa outras formas e GPUs NVIDIA compatíveis.",
       "options_localai_ngram_auto": "Sem modelo rascunho e sem MTP, o servidor propõe tokens a partir do próprio texto: copia o que veio depois da última vez que as palavras atuais apareceram, e o modelo confere cada token proposto, então a saída é a mesma. Ele mede quanto custa propor e para onde não compensa, e por isso modelos que rodam em parte do disco não perdem nada. No GB10 com Qwen3-8B e 1 fluxo, respostas que repetem a entrada (edições de código, citações) ficaram de 2,7 a 5,4 vezes mais rápidas; o resto do texto ficou a menos de 1% da velocidade sem isso. Um modelo com spec_type: none nunca recebe essas propostas, mesmo com esta chave ligada. Desativado mantém o comportamento do llama.cpp: sem modelo rascunho, nada é proposto."
     },
     "fieldHints": {
@@ -710,6 +712,7 @@
       "options_localai_mmq_fused_iq": "Os modelos de mistura de especialistas nos formatos IQ2 e IQ3 leem os prompts alguns por cento antes em gráficos NVIDIA. Numa escolha muito apertada as palavras escolhidas podem diferir, como em qualquer mudança do tamanho do lote.",
       "options_localai_fa_q4_0_rows": "Com um cache K/V q4_0, contextos longos são decodificados de 10% a 20% mais rápido em placas NVIDIA. Num caso muito apertado, as palavras escolhidas podem diferir.",
             "options_localai_mtp_lookup": "Pode acelerar a cópia de trechos longos.",
+            "options_localai_mmq_group": "Pode acelerar a leitura do prompt.",
       "options_localai_ngram_auto": "Respostas que repetem texto do prompt, como edições de código e citações, chegam mais rápido; as outras não ficam mais lentas.",
       "options_fit_stream": "O que fazer quando o modelo não cabe na memória do sistema. Automático lê os especialistas do SSD apenas quando o modelo não cabe na memória. Ligado sempre os lê do SSD. Desligado recusa carregar esse modelo, com um erro claro, em vez de ler do SSD. O padrão da instância inteira é a variável de ambiente LOCALAI_FIT_STREAM, e esta configuração tem prioridade sobre ela. O streaming só lê do SSD e nunca grava nele."
     },

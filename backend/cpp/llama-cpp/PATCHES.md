@@ -74,6 +74,7 @@ description. `patch` ignores all of it.
 | `0097-cuda-hc-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, models with hyper-connection residual streams (qwen4exp): the RMS_NORM and MUL in front of each mix are not run. The matmul quantises its input straight from the raw stream and the DSV4_HC_PRE computes the norm again. Same arithmetic, bit-identical output. On GB10, Qwen4-35B-A3B read 4K, 16K and 100K token prompts 4% to 5% faster; on Thor, 4K and 16K prompts about 2% faster. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_HC_NORM=0` or the model option `localai_hc_norm:false` turns it off, `LLAMA_LOCALAI_HC_NORM=1` or `localai_hc_norm:true` turns it on for every NVIDIA GPU. Rules below. |
 | `0101-checkpoint-fork.patch` | RAM prompt cache, models that restore from context checkpoints (hybrid, recurrent, SWA): a request that leaves a cached conversation before its last checkpoint (another conversation with the same system prompt) saves or keeps that conversation instead of overwriting it. Switch: `LLAMA_LOCALAI_CKPT_FORK=0`. See "Rules for 0101" below. |
 | `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
+| `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
 
 ## Runtime switches
 
@@ -92,6 +93,7 @@ An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
 0024, 0025, 0026, 0096 and 0097 are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
+0106 automatically selects eligible integrated GPUs and prompt shapes.
 0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
@@ -3719,6 +3721,95 @@ Measured and not carried, same runs:
   without a shared prompt each turn already re-read only its new message
   (the checkpoint 4 tokens before the end of the previous prompt is restored),
   although the spacing rule of `create_checkpoint` removed older checkpoints.
+
+## Rules for 0106 (short expert tiles in CUDA MMQ)
+
+When an expert has 75 rows, a width of 64 leaves just 11 rows for the
+second tile. The hook in `mmq.cu` gives the second tile to a width-24 grid.
+Both grids keep the original tile numbers. Each grid skips the tiles that
+the other grid computes. This keeps the Stream-K boundaries and the order
+of the partial sums. The extra launch costs time on batches with few short
+tiles.
+
+Automatic mode requires an integrated NVIDIA GPU with compute capability
+11.0 or later. It matches 256 experts, 8 active per token, 512 by 2048
+weights in either orientation, and IQ2_XXS, IQ2_S or Q3_K weights. The
+batch must have 2048 or 1792 tokens, or four fewer if the server splits
+the prompt. These are the Qwen3.6-35B-A3B shapes tested on Thor and GB10.
+Discrete GPUs stay off by default. An RTX 5090 did not show a consistent
+gain.
+
+`LLAMA_LOCALAI_MMQ_GROUP=1` bypasses these restrictions. Both modes require
+NVIDIA MMA support, the regular width-64 MMQ kernel, enough shared memory
+and compatible tile layouts, thread counts, occupancy and Stream-K settings.
+Native FP4 and fallback kernels keep their existing paths.
+
+After a pin change, apply `patches/tests/0106-mmq-group-tests.diff` to the
+patched source. Build `test-backend-ops` and run the following command with
+`LLAMA_LOCALAI_MMQ_GROUP` set to `0` and then `1`.
+
+```sh
+test-backend-ops test -b CUDA0 -o MUL_MAT_ID -p 'n_mats=64.*n=1024'
+```
+
+Build the `test-mmq-group` target for a byte comparison. It writes the raw
+results of 24 matmuls on CUDA0 to standard output. The cases include 24 and
+25 rows per expert, empty experts and skipped slots. Check that the three
+hashes match on each device. Use a shell that reports pipeline errors.
+
+```bash
+set -eo pipefail
+for mode in 0 auto 1; do
+    LLAMA_LOCALAI_MMQ_GROUP=$mode test-mmq-group | sha256sum
+done
+```
+
+Compare generated token IDs and top-three log probabilities on identical
+prompts. The backend tests alone compare each mode to a reference with a
+tolerance.
+
+Run `bash tests/mmq-group-policy.sh` from the backend after `prepare.sh`.
+This host test checks the compiled selector in a fresh process for each
+environment setting. It supplies device properties in place of CUDA. The
+GPU tests above check the actual kernels.
+
+### Prompt throughput with automatic grouping
+
+On llama.cpp `d6affb538` we loaded all layers of Qwen3.6-35B-A3B APEX
+MTP I-Nano on one GPU and disabled drafting. Each pair used the same
+server executable, one slot and a fresh process per arm. We compared
+automatic grouping with `LLAMA_LOCALAI_MMQ_GROUP=0`. We set both batch
+sizes to 2048 or 1792. The 32K prompt runs through many full batches.
+It checks whether the extra launch pays off over a longer request.
+The 128-token control cannot select the extra grid.
+
+The table shows median paired changes in prompt tokens per second.
+Each request generated 64 tokens. We used greedy sampling for code and
+prose and temperature 0.7 with seed 1 for JSON.
+
+| GPU | Batch | Pairs | 128 code | 4K code | 4K JSON | 32K prose |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Thor | 2048 | 12 | +0.02% | +2.34% | +1.98% | +1.89% |
+| Thor | 1792 | 8 | +0.40% | +2.61% | +1.76% | +2.07% |
+| GB10 | 2048 | 12 | +1.12% | +1.74% | +1.72% | +1.38% |
+| GB10 | 1792 | 8 | +0.36% | +1.59% | +1.28% | +1.49% |
+
+The grouped arm was faster on 58 of 60 long prompts on Thor and
+60 of 60 on GB10. Across all long pairs, the geometric mean gain was
+2.01% on Thor and 1.60% on GB10. The short control measures run-to-run
+variation.
+All 5,120 generated IDs per GPU matched their paired controls.
+The top three token IDs and their log probabilities also matched. The raw matmul
+results matched byte for byte with the switch off, automatic and on.
+
+An earlier test on llama.cpp `87fc32a540` compared both modes on an RTX
+5090 with Qwen3.6-35B-A3B APEX MTP I-Nano. Drafting was off. One slot
+used a batch and microbatch of 2048 tokens. With all layers on the GPU,
+the median paired change in prompt throughput over six pairs was −0.86%
+for 4K code, +0.89% for 4K JSON and +0.52% for 32K prose. With ten
+layers of experts in host memory and a 512 MiB GPU expert cache, the
+changes over three pairs were −0.47%, −1.33% and −0.58% respectively.
+All generated IDs and top-three log probabilities matched between modes.
 
 ## Vulkan checks on Strix Halo (December 2026)
 

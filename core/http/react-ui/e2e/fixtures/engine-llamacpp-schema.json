@@ -2204,6 +2204,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MTP_LOOKUP",
       "hardware": "Every backend with native MTP"
+    },
+    {
+      "key": "localai_mmq_group",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mmq_group",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Process the last rows of a prompt with smaller tiles for eligible experts. Auto selects supported shapes on integrated NVIDIA GPUs with compute capability 11.0 or later. On also tries other compatible NVIDIA GPUs and shapes.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MMQ_GROUP",
+      "hardware": "NVIDIA CUDA"
     }
   ],
   "groups": [
@@ -2590,6 +2603,7 @@
         "localai_metal_moe_fewrow": null,
         "localai_mmq_few_start": null,
         "localai_mmq_fused_iq": null,
+        "localai_mmq_group": null,
         "localai_mmq_stream_k_order": null,
         "localai_mmvq_geom": null,
         "localai_moe_cache_preload": null,
@@ -2624,6 +2638,7 @@
         "localai_metal_moe_fewrow": false,
         "localai_mmq_few_start": false,
         "localai_mmq_fused_iq": false,
+        "localai_mmq_group": false,
         "localai_mmq_stream_k_order": false,
         "localai_mmvq_geom": false,
         "localai_moe_cache_preload": false,
