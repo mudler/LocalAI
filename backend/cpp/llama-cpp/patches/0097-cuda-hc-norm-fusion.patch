@@ -588,8 +588,8 @@ index f4a71ad5b..c660f392e 100644
 +            localai_report_switch(out, first, "localai_hc_norm",
 +                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_hc_norm_enabled(id) ? "on" : "off");
 +
-             // 0024 and 0025: the short-row mat-vec kernel, CUDA and HIP except RDNA; their automatic choice runs
-             // them on Thor only.
+             // 0024 and 0025: short-row mat-vec, CUDA and HIP except RDNA. The 0024 device report
+             // shows eligibility. The launch also checks the weight shape on GPUs other than Thor.
              {
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
 index 02b16f430..e06d13b91 100644

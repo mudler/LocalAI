@@ -1,6 +1,6 @@
 Upstream-Author: JoeyPatricio (@JoeyPatricio)
 Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/33019
-Adapted-by: Ettore Di Giacinto <mudler@localai.io> (only the gate/up read split, behind a runtime switch whose default is on only on NVIDIA Thor; the row-bounds fix is patch 0023 and the test cases are not included)
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (only the gate/up read split, behind a runtime switch with shape and hardware defaults; the row-bounds fix is patch 0023 and the test cases are not included)
 
 CUDA: read the gate weights in their own loop in the small-k MMVQ kernel.
 
@@ -8,10 +8,9 @@ With small_k a block has several rows. With the switch on, the fused
 mul_mat_vec_q reads the up weights of all rows first and the gate weights
 in a second loop. Results are bit-identical.
 
-LocalAI turns it on only on NVIDIA Thor (compute capability 11.0, shared
-memory) unless told otherwise. Switch: LLAMA_LOCALAI_SPLIT_GATE, or the
-model option localai_split_gate: unset = Thor only, 0 = the upstream path
-everywhere, 1 = on. New header
+Automatic on Thor, or on NVIDIA Ampere and newer for dense Q4_K with
+1536 columns. The small_k check still applies. LLAMA_LOCALAI_SPLIT_GATE
+or localai_split_gate overrides this default, 0 off and 1 on. New header
 ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh, hooks in mmvq.cu and one
 field in common.cuh. Drop it when the pin contains #33019. See
 backend/cpp/llama-cpp/PATCHES.md.
@@ -30,10 +29,10 @@ index a207d6093..45dacb971 100644
  struct ggml_cuda_kernel_launch_params {
 diff --git a/ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh b/ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh
 new file mode 100644
-index 000000000..679479d54
+index 000000000..1cd3ca868
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,35 @@
 +#pragma once
 +
 +// LocalAI: separate gate weight loop for the small-k quantized mat-vec kernel (MMVQ), from ggml-org/llama.cpp#33019.
@@ -42,13 +41,13 @@ index 000000000..679479d54
 +// reading the up weights of all rows first and the gate weights in a second loop is faster than interleaving the two.
 +// Each accumulator sums the same products in the same order, so the results are bit-identical.
 +//
-+// Switch: LLAMA_LOCALAI_SPLIT_GATE, read once. Unset = on for NVIDIA Thor only, 0 = the upstream code path, 1 = on.
++// Switch: LLAMA_LOCALAI_SPLIT_GATE, read once. Unset = automatic, 0 = the upstream code path, 1 = on.
 +
 +#include "common.cuh"
 +
 +#include <cstdlib>
 +
-+static bool localai_split_gate_enabled(const int device) {
++static bool localai_split_gate_enabled(const int device, const ggml_tensor * weights = nullptr, bool indexed = false) {
 +    // -1 (unset) = only where it measured faster
 +    static const int mode = [] {
 +        const char * env = getenv("LLAMA_LOCALAI_SPLIT_GATE");
@@ -60,7 +59,14 @@ index 000000000..679479d54
 +    // Jetson Thor: compute capability 11.0 and a GPU that shares the memory of the CPU, so a discrete card of the
 +    // same compute capability does not match. (devices[].integrated is forced to false upstream, type is not.)
 +    const auto & info = ggml_cuda_info().devices[device];
-+    return info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
++    if (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
++        return true;
++    }
++    // The device report has no tensor. The dispatch also checks the row shape
++    // and excludes expert selection. This does not change the small_k cutoff.
++    return GGML_CUDA_CC_IS_NVIDIA(info.cc) && info.cc >= GGML_CUDA_CC_AMPERE &&
++           (!weights || (!indexed && weights->type == GGML_TYPE_Q4_K && weights->ne[0] == 1536 &&
++                         weights->ne[2] == 1 && weights->ne[3] == 1));
 +}
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
 index deaf097fe..995d7f729 100644
@@ -110,7 +116,7 @@ index deaf097fe..995d7f729 100644
          }
      }
  
-+    fusion_local.localai_split_gate = localai_split_gate_enabled(ggml_cuda_get_device()); // LocalAI: (0024)
++    fusion_local.localai_split_gate = localai_split_gate_enabled(ggml_cuda_get_device(), src0, ids != nullptr); // LocalAI: (0024)
 +
      // LocalAI: weights the kernel may read before the PDL wait (0014)
      fusion_local.localai_pdl_stage = (localai_pdl_stage_tensor(src0) ? LOCALAI_PDL_STAGE_X : 0) |

@@ -254,7 +254,9 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
       await expect(field(page, `options-${option}-`), option).toHaveText('Default (Auto)')
       await expect(field(page, `options-${option}-field`), option).toContainText('GB10')
     }
-    // The two short-row mat-vec switches are Auto when unset: on only on Jetson Thor.
+    // The split can also run on dense short Q4_K rows on newer NVIDIA GPUs.
+    await expect(field(page, 'options-localai_split_gate-field')).toContainText('NVIDIA Ampere')
+    await expect(field(page, 'options-localai_split_gate-field')).toContainText('1536')
     for (const option of ['localai_split_gate', 'localai_small_k_inclusive', 'localai_mmvq_geom', 'localai_li_small_tile', 'localai_hc_norm']) {
       await expect(field(page, `options-${option}-`), option).toHaveText('Default (Auto)')
       await expect(field(page, `options-${option}-field`), option).toContainText('Jetson Thor')

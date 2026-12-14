@@ -214,6 +214,6 @@ index 479508bc4..5f5b89222 100644
 +            localai_report_switch(out, first, "localai_li_small_tile",
 +                localai_li_small_tile_enabled(id) ? "on" : "off");
 +
-             // 0024 and 0025: the short-row mat-vec kernel, CUDA and HIP except RDNA; their automatic choice runs
-             // them on Thor only.
+             // 0024 and 0025: short-row mat-vec, CUDA and HIP except RDNA. The 0024 device report
+             // shows eligibility. The launch also checks the weight shape on GPUs other than Thor.
              {
