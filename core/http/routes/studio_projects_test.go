@@ -125,8 +125,12 @@ var _ = Describe("Chats projects routes", func() {
 				// Another user is refused before the user_id is looked at.
 				Expect(s.do("bob", method, target(path, "alice"), body).Code).To(Equal(http.StatusForbidden))
 				Expect(s.do("bob", method, target(path, "nobody"), body).Code).To(Equal(http.StatusForbidden))
-				// An administrator needs a well-formed id of a known user.
-				Expect(s.do("root", method, target(path, "nobody"), body).Code).To(Equal(http.StatusNotFound))
+				// An administrator needs a well-formed id of a known user. The
+				// answer has its own type, so the web UI can tell it from a
+				// missing project.
+				gone := s.do("root", method, target(path, "nobody"), body)
+				Expect(gone.Code).To(Equal(http.StatusNotFound))
+				Expect(decodeJSON(gone)).To(HaveKeyWithValue("error", HaveKeyWithValue("type", "user_not_found")))
 				for _, bad := range []string{"..%2Falice", "a%2Fb", "alice%2F..", "..", "al%20ice", strings.Repeat("a", 37)} {
 					Expect(s.do("root", method, target(path, bad), body).Code).To(Equal(http.StatusBadRequest), "user_id %q", bad)
 				}

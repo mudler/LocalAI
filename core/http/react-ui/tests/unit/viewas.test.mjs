@@ -89,7 +89,7 @@ test('gone ends the mode and keeps the name for the message; clear drops the mes
 test('only a 403, or a 404 that says the user is gone, ends the mode', () => {
   assert.equal(as.endsTheMode(403), true)
   assert.equal(as.endsTheMode(404, as.USER_NOT_FOUND), true)
-  assert.equal(as.endsTheMode(404, 'project not found'), false)
+  assert.equal(as.endsTheMode(404, 'not_found'), false)
   assert.equal(as.endsTheMode(404), false)
   assert.equal(as.endsTheMode(500), false)
 })
@@ -219,8 +219,8 @@ test('fetch: another origin is never touched', async () => {
 
 test('fetch: 403 ends the mode, a 404 only when the user is gone', async () => {
   const answers = [
-    { ok: false, status: 404, clone() { return { json: async () => ({ error: { message: 'project not found' } }) } } },
-    { ok: false, status: 404, clone() { return { json: async () => ({ error: { message: as.USER_NOT_FOUND } }) } } },
+    { ok: false, status: 404, clone() { return { json: async () => ({ error: { message: 'project not found', type: 'not_found' } }) } } },
+    { ok: false, status: 404, clone() { return { json: async () => ({ error: { message: 'user not found', type: as.USER_NOT_FOUND } }) } } },
   ]
   const { win, store } = harness({ respond: () => answers.shift() })
   store.enter(alice)
