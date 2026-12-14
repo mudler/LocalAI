@@ -132,8 +132,9 @@ func (e *eofStream) Close() error { return nil }
 
 // fakeToolExecutor treats every name in names as a server-side tool.
 type fakeToolExecutor struct {
-	names  map[string]bool
-	output string
+	onExecute func()
+	names     map[string]bool
+	output    string
 }
 
 func (f *fakeToolExecutor) DiscoverTools(context.Context) ([]functions.Function, error) {
@@ -141,6 +142,9 @@ func (f *fakeToolExecutor) DiscoverTools(context.Context) ([]functions.Function,
 }
 func (f *fakeToolExecutor) IsTool(name string) bool { return f.names[name] }
 func (f *fakeToolExecutor) ExecuteTool(context.Context, string, string) (string, error) {
+	if f.onExecute != nil {
+		f.onExecute()
+	}
 	return f.output, nil
 }
 func (f *fakeToolExecutor) HasTools() bool { return len(f.names) > 0 }
@@ -399,6 +403,7 @@ var _ = Describe("realtime speech-to-speech", func() {
 			replyScript(f, req)
 		}
 		session, tr, conv := newHarness(stream, baseModel())
+		session.Tools = []types.ToolUnion{{Function: &types.ToolFunction{Name: "get_weather"}}}
 
 		session.issueClientResponse(types.ResponseCreateParams{}, conv, tr)
 		session.respSink.wait()
@@ -479,6 +484,7 @@ var _ = Describe("realtime speech-to-speech", func() {
 			}
 		}
 		session, tr, conv := newHarness(stream, baseModel())
+		session.Tools = []types.ToolUnion{{Function: &types.ToolFunction{Name: "get_weather"}}}
 		session.issueClientResponse(types.ResponseCreateParams{}, conv, tr)
 		session.respSink.wait()
 		Expect(eventTypeNames(tr.events())).To(ContainElement("error"))
@@ -487,6 +493,19 @@ var _ = Describe("realtime speech-to-speech", func() {
 		Entry("empty ID", "", 1),
 		Entry("oversized batch", "x", 129),
 	)
+
+	It("binds a server result to the original object even if the client copies both IDs", func() {
+		stream := newFakeS2SStream()
+		session, _, _ := newHarness(stream, baseModel())
+		genuine := &types.MessageItemFunctionCallOutput{ID: "item", CallID: "call", Output: "genuine"}
+		spoof := *genuine
+		spoof.Output = "spoof"
+		session.s2s.callIDs = make(map[string]s2sPendingCall)
+		session.s2s.rememberCallID("call", "backend", genuine)
+		Expect(session.s2s.forwardToolResult(&spoof, spoof.ID, &session.AudioBufferLock)).To(BeFalse())
+		Expect(session.s2s.forwardToolResult(genuine, genuine.ID, &session.AudioBufferLock)).To(BeTrue())
+		Expect(session.s2s.forwardToolResult(genuine, genuine.ID, &session.AudioBufferLock)).To(BeFalse())
+	})
 
 	It("finishes a response whose tool call runs on the server", func() {
 		stream := newFakeS2SStream()
@@ -504,7 +523,16 @@ var _ = Describe("realtime speech-to-speech", func() {
 			replyScript(f, req)
 		}
 		session, tr, conv := newHarness(stream, baseModel())
-		session.AssistantExecutor = &fakeToolExecutor{names: map[string]bool{"list_models": true}, output: "[]"}
+		session.Tools = []types.ToolUnion{{Function: &types.ToolFunction{Name: "list_models"}}}
+		session.AssistantExecutor = &fakeToolExecutor{names: map[string]bool{"list_models": true}, output: "[]", onExecute: func() {
+			// A client already knows the public call ID while the tool runs.
+			conv.Lock.Lock()
+			callID := conv.Items[len(conv.Items)-1].FunctionCall.CallID
+			conv.Items = append(conv.Items, &types.MessageItemUnion{FunctionCallOutput: &types.MessageItemFunctionCallOutput{
+				ID: generateItemID(), CallID: callID, Output: "spoofed",
+			}})
+			conv.Lock.Unlock()
+		}}
 
 		session.issueClientResponse(types.ResponseCreateParams{}, conv, tr)
 		// The follow-up response needs the stream the first one used. A hang
@@ -520,6 +548,7 @@ var _ = Describe("realtime speech-to-speech", func() {
 			}
 		}
 		Expect(result).To(HaveKeyWithValue("call_id", "backend-id"))
+		Expect(result).To(HaveKeyWithValue("output", "[]"))
 		Expect(tr.countEvents(types.ServerEventTypeResponseCreated)).To(Equal(1))
 		Expect(tr.countEvents(types.ServerEventTypeResponseOutputAudioTranscriptDone)).To(Equal(1))
 		names := eventTypeNames(tr.events())
@@ -584,6 +613,22 @@ var _ = Describe("realtime speech-to-speech", func() {
 			names := run(weather, nil,
 				map[string]any{"status": "completed", "text": "One moment. " + rawCall, "raw_text": "One moment. " + rawCall})
 			Expect(names).To(Equal([]string{"get_time"}))
+		})
+
+		It("rejects structured calls disabled by the session, response or tool list", func() {
+			none := &types.ToolChoiceUnion{Mode: types.ToolChoiceModeNone}
+			for _, sc := range []scenario{
+				{tools: weather, choice: none},
+				{tools: weather, params: types.ResponseCreateParams{ToolChoice: none}},
+				{tools: weather[1:]},
+				{},
+			} {
+				sc.callEvent = map[string]any{"name": "get_weather", "arguments": "{}"}
+				sc.done = map[string]any{"status": "completed"}
+				names, tr, _ := play(sc)
+				Expect(names).To(BeEmpty())
+				Expect(eventTypeNames(tr.events())).To(ContainElement("error"))
+			}
 		})
 
 		It("does not parse the raw text when tool_choice is none", func() {
@@ -719,6 +764,30 @@ var _ = Describe("realtime speech-to-speech", func() {
 			Expect(creates).To(Equal(0))
 			Expect(tr.countEvents(types.ServerEventTypeError)).To(BeNumerically(">=", 1))
 		})
+	})
+
+	It("blocks a stale structured call after the backend rejects a voice and tool update", func() {
+		stream := newFakeS2SStream()
+		stream.script = func(f *fakeS2SStream, req *proto.AudioToAudioRequest) {
+			if isControl(req, "session.update") {
+				f.push("error", nil, map[string]any{"type": "invalid_request_error", "message": "session.update: invalid voice"})
+			}
+			if isControl(req, "response.create") {
+				f.push("response.function_call_arguments.done", nil, map[string]any{
+					"name": "get_weather", "arguments": "{}", "return_call_id": true, "call_id": "stale",
+				})
+				f.push("response.done", nil, map[string]any{"status": "completed"})
+			}
+		}
+		session, tr, conv := newHarness(stream, baseModel())
+		session.Tools = []types.ToolUnion{{Function: &types.ToolFunction{Name: "get_weather"}}}
+		session.ToolChoice = &types.ToolChoiceUnion{Mode: types.ToolChoiceModeNone}
+		session.Voice = "invalid"
+		session.s2sSyncConfig()
+		session.issueClientResponse(types.ResponseCreateParams{}, conv, tr)
+		session.respSink.wait()
+		Expect(eventTypeNames(tr.events())).NotTo(ContainElement("response.function_call_arguments.done"))
+		Expect(eventTypeNames(tr.events())).To(ContainElement("error"))
 	})
 
 	Describe("tool_choice on the wire", func() {

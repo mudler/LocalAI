@@ -3601,8 +3601,9 @@ func emitToolCallItems(ctx context.Context, session *Session, conv *Conversation
 	for i, tc := range toolCalls {
 		toolCallID := generateItemID()
 		callID := "call_" + generateUniqueID() // OpenAI uses call_xyz
-		if session.s2s != nil && tc.ID != "" {
-			session.s2s.rememberCallID(callID, tc.ID)
+		serverSide := session.AssistantExecutor != nil && session.AssistantExecutor.IsTool(tc.Name)
+		if session.s2s != nil && tc.ID != "" && !serverSide {
+			session.s2s.rememberCallID(callID, tc.ID, nil)
 		}
 
 		// Create FunctionCall Item
@@ -3632,7 +3633,6 @@ func emitToolCallItems(ctx context.Context, session *Session, conv *Conversation
 			Item:            fcItem,
 		})
 
-		serverSide := session.AssistantExecutor != nil && session.AssistantExecutor.IsTool(tc.Name)
 		if serverSide {
 			output, execErr := session.AssistantExecutor.ExecuteTool(ctx, tc.Name, tc.Arguments)
 			if execErr != nil {
@@ -3646,6 +3646,9 @@ func emitToolCallItems(ctx context.Context, session *Session, conv *Conversation
 					Output: output,
 					Status: types.ItemStatusCompleted,
 				},
+			}
+			if session.s2s != nil && tc.ID != "" {
+				session.s2s.rememberCallID(callID, tc.ID, foItem.FunctionCallOutput)
 			}
 			conv.Lock.Lock()
 			conv.Items = append(conv.Items, &foItem)
