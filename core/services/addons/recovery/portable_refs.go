@@ -148,13 +148,13 @@ func (p *referencePlan) rewriteSQL(file string, refs []contract.DataReference) e
 	if e != nil {
 		return e
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(1)
 	tx, e := db.BeginTx(p.ctx, nil)
 	if e != nil {
 		return e
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	exec := func(stmts ...string) error {
 		for _, stmt := range stmts {
 			if _, e := tx.ExecContext(p.ctx, stmt); e != nil {
@@ -187,7 +187,7 @@ func (p *referencePlan) rewriteColumn(tx *sql.Tx, ref contract.DataReference) er
 	if e != nil {
 		return e
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	type move struct {
 		old, to string
 		blob    bool

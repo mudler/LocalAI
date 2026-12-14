@@ -40,7 +40,7 @@ var _ = Describe("portable Tables recovery", func() {
 			}
 			db, e := sql.Open(driver, "file:"+h.dbFile(id)+"?mode=ro")
 			Expect(e).NotTo(HaveOccurred())
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 			var snapshot string
 			Expect(db.QueryRow("SELECT group_concat(detail) FROM (SELECT sql AS detail FROM sqlite_schema WHERE type='table' UNION ALL SELECT operation_id||inverse FROM tables_changes ORDER BY detail)").Scan(&snapshot)).To(Succeed())
 			return snapshot

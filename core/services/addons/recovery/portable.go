@@ -269,7 +269,7 @@ func (r *Recovery) preparePortable(ctx context.Context, q PortableRequest, a por
 	for _, item := range a.Items {
 		id := item.ID
 		stage := r.stagedPath(id, op)
-		defer os.RemoveAll(stage)
+		defer func() { _ = os.RemoveAll(stage) }()
 		p := referencePlan{rec: r, ctx: ctx, id: id, request: q, out: &out, hashes: map[string]string{}}
 		if e = p.stage(item, stage, infos[id].Receipt.Manifest.Data); e != nil {
 			return out, e

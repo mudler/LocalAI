@@ -147,7 +147,7 @@ func (r *Recovery) capturePortable(ctx context.Context, id string, info Info, re
 	if e != nil {
 		return item, e
 	}
-	defer os.RemoveAll(tmp)
+	defer func() { _ = os.RemoveAll(tmp) }()
 	plain := func(file, name string) error {
 		if !portablePath(name) || len(item.Files) >= maxPortableFiles {
 			return ErrInvalid
@@ -156,7 +156,7 @@ func (r *Recovery) capturePortable(ctx context.Context, id string, info Info, re
 		if err != nil {
 			return err
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		b, err := io.ReadAll(io.LimitReader(f, *remaining+1))
 		if err != nil {
 			return err
