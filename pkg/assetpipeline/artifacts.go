@@ -127,7 +127,7 @@ func (s *Store) putArtifact(ctx context.Context, resource, name string, mime Art
 		return Artifact{}, err
 	}
 	if upload != "" {
-		if _, err := tx.ExecContext(ctx, "UPDATE uploads SET result=? WHERE resource=? AND id=?", a.ID, resource, upload); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE uploads SET body=X'', result=? WHERE resource=? AND id=?", a.ID, resource, upload); err != nil {
 			return Artifact{}, err
 		}
 	}

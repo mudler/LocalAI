@@ -56,21 +56,18 @@ func (s *Store) Upload(ctx context.Context, resource, id, name string, mime Arti
 	if err == nil && (oldName != name || oldMime != mime) {
 		return Artifact{}, ErrConflict
 	}
+	if result != "" {
+		return s.replayUpload(ctx, resource, result, offset, data)
+	}
+
 	if offset < len(body) {
 		if offset+len(data) > len(body) || !bytes.Equal(body[offset:offset+len(data)], data) {
 			return Artifact{}, ErrConflict
 		}
 	} else if offset == len(body) {
-		if result != "" {
-			return Artifact{}, ErrConflict
-		}
-
 		body = append(body, data...)
 	} else {
 		return Artifact{}, errors.New("upload chunk is out of order")
-	}
-	if result != "" {
-		return s.Artifact(ctx, resource, result)
 	}
 
 	var otherBytes int64
@@ -87,23 +84,53 @@ func (s *Store) Upload(ctx context.Context, resource, id, name string, mime Arti
 	if !final {
 		return Artifact{}, nil
 	}
-	if mime == MIMEGLB {
-		if err := validateUploadedGLB(body); err != nil {
-			return Artifact{}, err
-		}
 
-		return s.putArtifact(ctx, resource, name, mime, bytes.NewReader(body), id)
+	if err := validateUpload(mime, body); err != nil {
+		_, cleanupErr := s.db.ExecContext(ctx, "DELETE FROM uploads WHERE resource=? AND id=? AND result=''", resource, id)
+		return Artifact{}, errors.Join(err, cleanupErr)
+	}
+
+	return s.putArtifact(ctx, resource, name, mime, bytes.NewReader(body), id)
+}
+
+// Completed uploads retain only a receipt. Compare just the retried range
+// against the immutable artifact, even when the client resends an early chunk.
+func (s *Store) replayUpload(ctx context.Context, resource, result string, offset int, data []byte) (Artifact, error) {
+	file, artifact, err := s.OpenArtifact(ctx, resource, result)
+	if err != nil {
+		return Artifact{}, err
+	}
+	defer file.Close()
+
+	if int64(offset+len(data)) > artifact.Bytes {
+		return Artifact{}, ErrConflict
+	}
+
+	saved := make([]byte, len(data))
+	if _, err := file.ReadAt(saved, int64(offset)); err != nil {
+		return Artifact{}, err
+	}
+	if !bytes.Equal(saved, data) {
+		return Artifact{}, ErrConflict
+	}
+
+	return artifact, nil
+}
+
+func validateUpload(mime ArtifactMIME, body []byte) error {
+	if mime == MIMEGLB {
+		return validateUploadedGLB(body)
 	}
 
 	info, format, err := image.DecodeConfig(bytes.NewReader(body))
 	if err != nil || info.Width < 1 || info.Height < 1 || int64(info.Width)*int64(info.Height) > 16_777_216 {
-		return Artifact{}, errors.New("invalid image or image exceeds 16 megapixels")
+		return errors.New("invalid image or image exceeds 16 megapixels")
 	}
 	if (format == "png" && mime != MIMEPNG) || (format == "jpeg" && mime != MIMEJPEG) {
-		return Artifact{}, errors.New("image type does not match upload")
+		return errors.New("image type does not match upload")
 	}
 
-	return s.putArtifact(ctx, resource, name, mime, bytes.NewReader(body), id)
+	return nil
 }
 
 // External resources would escape the pipeline's ownership boundary. Operation-
