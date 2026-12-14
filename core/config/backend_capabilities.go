@@ -473,6 +473,12 @@ var BackendCapabilities = map[string]BackendCapability{
 	},
 
 	// --- 3D generation backends ---
+	"meshremesh": {
+		GRPCMethods:      []GRPCMethod{MethodGenerate3D},
+		PossibleUsecases: []string{Usecase3D},
+		DefaultUsecases:  []string{Usecase3D},
+		Description:      "Model-free CPU surface wrapping, quad-dominant remeshing and material projection",
+	},
 	"skintokenscpp": {
 		GRPCMethods:      []GRPCMethod{MethodAnimate3D},
 		PossibleUsecases: []string{Usecase3DAnimation},

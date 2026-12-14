@@ -62,11 +62,12 @@ func Model3DGenerationContext(ctx context.Context, options Model3DGenerationOpti
 		traceType := trace.BackendTrace3DGeneration
 		traceSummary := "3d: " + options.Quality
 		traceData := map[string]any{}
-		if options.Params["operation"] == "print_remesh" {
+		if options.Params["operation"] == "print_remesh" || options.Params["operation"] == "remesh" {
 			traceType = trace.BackendTrace3DRemesh
 			traceSummary = "3d: remesh"
 			traceData["detail_percent"] = options.Params["detail_percent"]
 			traceData["has_mesh"] = options.Image != ""
+			traceData["parameters"] = maps.Clone(options.Params)
 		} else {
 			traceData = map[string]any{
 				"seed":          options.Seed,

@@ -61227,6 +61227,24 @@
       parameters:
         model: wan2.1-i2v-14b-720p-Q4_K_M.gguf
 - kind: model
+  id: mesh-remesher
+  name: mesh-remesher
+  version: 0.1.0
+  description: Model-free CPU surface wrapping, quad-dominant remeshing and material projection. Requires the meshremesh backend; no weights are downloaded.
+  license: GPL-3.0-or-later
+  tags: [3d, remeshing, cpu]
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    backend: meshremesh
+    configFile:
+      backend: meshremesh
+      known_usecases: [3d]
+      parameters:
+        model: meshremesh
+- kind: model
   id: skintokens-f16
   name: skintokens-f16
   version: 0.1.0
