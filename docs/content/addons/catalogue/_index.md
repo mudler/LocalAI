@@ -53,6 +53,7 @@ Pick an add-on below. An administrator installs it, and anyone with the `addons`
 | [Fine-tuning]({{% relref "/addons/catalogue/models-and-media/fine-tuning" %}}) | The Fine-Tune page and chat tools for fine-tuning jobs. |
 | [Quantization]({{% relref "/addons/catalogue/models-and-media/quantization" %}}) | The Quantize page and chat tools for quantization jobs. |
 | [Ollama search]({{% relref "/addons/catalogue/models-and-media/ollama-search" %}}) | Search the Ollama library for models from the Models page. |
+| [NostrFace search]({{% relref "/addons/catalogue/models-and-media/nostrface-search" %}}) | Find models and datasets shared over BitTorrent by name or repository ID. |
 | [Pirate Face search]({{% relref "/addons/catalogue/models-and-media/pirateface-search" %}}) | Search Pirate Face for open models from the Models page. |
 
 To build an add-on, see [Build your own add-on]({{% relref "/addons/build-your-own" %}}).
