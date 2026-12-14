@@ -51332,6 +51332,20 @@
       - vae_path:wan_2.1_vae.safetensors
     parameters:
       model: wan2.1-i2v-14b-720p-Q4_K_M.gguf
+- name: mesh-remesher
+  description: Model-free CPU surface wrapping, quad-dominant remeshing and material projection. Requires the meshremesh backend; no weights are downloaded.
+  license: GPL-3.0-or-later
+  tags:
+    - 3d
+    - remeshing
+    - cpu
+  backend: meshremesh
+  config_file:
+    backend: meshremesh
+    known_usecases:
+      - 3d
+    parameters:
+      model: meshremesh
 - name: skintokens-f16
   description: |
     SkinTokens native generated rigs, learned skinning weights and compatible

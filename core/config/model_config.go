@@ -3025,7 +3025,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 	}
 
 	if (u & FLAG_3D) == FLAG_3D {
-		threeDBackends := []string{"trellis2cpp"}
+		threeDBackends := []string{"trellis2cpp", "meshremesh"}
 		if !slices.Contains(threeDBackends, c.Backend) {
 			return false
 		}
