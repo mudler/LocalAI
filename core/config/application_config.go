@@ -776,6 +776,7 @@ type CollectionsConfig struct {
 	CollectionDBPath string
 	VectorEngine     string // default: "chromem"
 	EmbeddingModel   string // default: "granite-embedding-107m-multilingual"
+	RerankerModel    string // default: "" (searches are not reranked)
 	MaxChunkingSize  int    // default: 400
 	ChunkOverlap     int    // default: 0
 	DatabaseURL      string
@@ -1611,6 +1612,12 @@ func WithCollectionsVectorEngine(engine string) AppOption {
 func WithCollectionsEmbeddingModel(model string) AppOption {
 	return func(o *ApplicationConfig) {
 		o.Collections.EmbeddingModel = model
+	}
+}
+
+func WithCollectionsRerankerModel(model string) AppOption {
+	return func(o *ApplicationConfig) {
+		o.Collections.RerankerModel = model
 	}
 }
 

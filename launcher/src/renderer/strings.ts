@@ -508,6 +508,7 @@ export const S = {
     'addons-carrier-dir': { label: 'Owner key folder', help: '' },
     'disable-collections': { label: 'Knowledge bases', help: 'Collections of documents that models can search.' },
     'collections-embedding-model': { label: 'Embedding model', help: 'Turns documents into searchable form.', defaultText: 'granite-embedding-107m-multilingual' },
+    'collections-reranker-model': { label: 'Reranker model', help: 'Puts the best search results first. Empty: no reranking.' },
     'collections-default-model': { label: 'Answering model', help: '' },
     'collections-max-chunking-size': { label: 'Passage size', help: 'Longest piece of a document.', defaultText: '400' },
     'collections-chunk-overlap': { label: 'Overlap between passages', help: '', defaultText: '0' },

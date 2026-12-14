@@ -227,6 +227,7 @@ The collections service is the knowledge base that the chats search. The old
 | `--collections-state-dir` | | State directory of the collections | `$LOCALAI_COLLECTIONS_STATE_DIR` |
 | `--collections-vector-engine` | `chromem` | `chromem` or `postgres` | `$LOCALAI_COLLECTIONS_VECTOR_ENGINE` |
 | `--collections-embedding-model` | `granite-embedding-107m-multilingual` | Embedding model of the collections | `$LOCALAI_COLLECTIONS_EMBEDDING_MODEL` |
+| `--collections-reranker-model` | | Reranker model that reorders the results of a collection search | `$LOCALAI_COLLECTIONS_RERANKER_MODEL` |
 | `--collections-database-url` | | Database URL for the `postgres` vector engine | `$LOCALAI_COLLECTIONS_DATABASE_URL` |
 | `--collections-max-chunking-size` | `400` | Maximum chunking size for documents | `$LOCALAI_COLLECTIONS_MAX_CHUNKING_SIZE` |
 | `--collections-chunk-overlap` | `0` | Chunk overlap for documents | `$LOCALAI_COLLECTIONS_CHUNK_OVERLAP` |

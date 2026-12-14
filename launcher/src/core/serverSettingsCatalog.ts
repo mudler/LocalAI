@@ -160,6 +160,7 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'addons-carrier-dir', category: 'addons', type: 'dir', section: 'separate-add-on-server', example: '/path/to/keys' },
   { flag: 'disable-collections', category: 'knowledge', type: 'bool', inverted: true },
   { flag: 'collections-embedding-model', category: 'knowledge', type: 'text' },
+  { flag: 'collections-reranker-model', category: 'knowledge', type: 'text' },
   { flag: 'collections-default-model', category: 'knowledge', type: 'text', section: 'indexing', example: 'qwen3-8b' },
   { flag: 'collections-max-chunking-size', category: 'knowledge', type: 'int', section: 'indexing', min: 50 },
   { flag: 'collections-chunk-overlap', category: 'knowledge', type: 'int', section: 'indexing', min: 0 },

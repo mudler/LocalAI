@@ -793,6 +793,16 @@
     "runtimeKey": "collections_max_chunking_size"
   },
   {
+    "flag": "collections-reranker-model",
+    "env": [
+      "LOCALAI_COLLECTIONS_RERANKER_MODEL"
+    ],
+    "type": "string",
+    "group": "collections",
+    "help": "Reranker model that reorders the results of a collection search (default none)",
+    "runtimeKey": "collections_reranker_model"
+  },
+  {
     "flag": "collections-state-dir",
     "env": [
       "LOCALAI_COLLECTIONS_STATE_DIR"
