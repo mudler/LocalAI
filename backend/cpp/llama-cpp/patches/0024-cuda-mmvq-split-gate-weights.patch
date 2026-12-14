@@ -9,7 +9,7 @@ mul_mat_vec_q reads the up weights of all rows first and the gate weights
 in a second loop. Results are bit-identical.
 
 Automatic on Thor, or on NVIDIA Ampere and newer for dense Q4_K with
-1536 columns or dense Q3_K with 2048. The small_k check still applies.
+1536 columns or dense Q3_K or IQ4_XS with 2048. The small_k check still applies.
 LLAMA_LOCALAI_SPLIT_GATE
 or localai_split_gate overrides this default, 0 off and 1 on. New header
 ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh, hooks in mmvq.cu and one
@@ -30,10 +30,10 @@ index a207d6093..45dacb971 100644
  struct ggml_cuda_kernel_launch_params {
 diff --git a/ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh b/ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh
 new file mode 100644
-index 000000000..c8818cc18
+index 000000000..d710185f7
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,42 @@
 +#pragma once
 +
 +// LocalAI: separate gate weight loop for the small-k quantized mat-vec kernel (MMVQ), from ggml-org/llama.cpp#33019.
@@ -73,7 +73,8 @@ index 000000000..c8818cc18
 +    }
 +    return !indexed && weights->ne[2] == 1 && weights->ne[3] == 1 &&
 +           ((weights->type == GGML_TYPE_Q4_K && weights->ne[0] == 1536) ||
-+            (weights->type == GGML_TYPE_Q3_K && weights->ne[0] == 2048));
++            ((weights->type == GGML_TYPE_Q3_K || weights->type == GGML_TYPE_IQ4_XS) &&
++             weights->ne[0] == 2048));
 +}
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
 index deaf097fe..995d7f729 100644

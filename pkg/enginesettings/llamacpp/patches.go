@@ -97,7 +97,7 @@ var PatchSwitches = []PatchSwitch{
 	{
 		Option: "localai_split_gate", Env: "LLAMA_LOCALAI_SPLIT_GATE",
 		Patch: "0024-cuda-mmvq-split-gate-weights.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA and AMD ROCm (not RDNA)",
-		Doc: "The fused matrix-vector kernel reads gate weights in a separate loop for short rows. Auto enables this on Jetson Thor and for dense Q4_K rows of 1536 values or dense Q3_K rows of 2048 values on NVIDIA Ampere or newer. On enables it wherever the kernel supports short rows. Off uses the upstream loop.",
+		Doc: "The fused matrix-vector kernel reads gate weights in a separate loop for short rows. Auto enables this on Jetson Thor and for dense Q4_K rows of 1536 values or dense Q3_K or IQ4_XS rows of 2048 values on NVIDIA Ampere or newer. On enables it wherever the kernel supports short rows. Off uses the upstream loop.",
 	},
 	{
 		Option: "localai_small_k_inclusive", Env: "LLAMA_LOCALAI_SMALL_K_INCLUSIVE",

@@ -258,6 +258,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     await expect(field(page, 'options-localai_split_gate-field')).toContainText('NVIDIA Ampere')
     await expect(field(page, 'options-localai_split_gate-field')).toContainText('1536')
     await expect(field(page, 'options-localai_split_gate-field')).toContainText('Q3_K')
+    await expect(field(page, 'options-localai_split_gate-field')).toContainText('IQ4_XS')
     await expect(field(page, 'options-localai_split_gate-field')).toContainText('2048')
     for (const option of ['localai_split_gate', 'localai_small_k_inclusive', 'localai_mmvq_geom', 'localai_li_small_tile', 'localai_hc_norm']) {
       await expect(field(page, `options-${option}-`), option).toHaveText('Default (Auto)')
