@@ -66,6 +66,12 @@ PRIMARY KEY(resource, branch, position), UNIQUE(resource, id));`); err != nil {
 		return nil, err
 	}
 
+	// Reclaim staging space from uploads finalized before receipts were compacted.
+	if _, err := db.Exec("UPDATE uploads SET body=X'' WHERE result<>'' AND length(body)>0"); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+
 	if err := os.MkdirAll(filepath.Join(dir, "artifacts"), 0700); err != nil {
 		_ = db.Close()
 		return nil, err
