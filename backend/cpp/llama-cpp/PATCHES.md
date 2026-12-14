@@ -77,6 +77,7 @@ description. `patch` ignores all of it.
 | `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
 | `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
 | `0108-greedy-rows.patch` | On a single SM120 CUDA GPU, copy only the winning token IDs for eligible greedy decode batches. Shares the switch for 0021. Set `LLAMA_LOCALAI_FAST_SAMPLE=0` or `localai_fast_sample:false` to disable both. |
+| `0109-cuda-ssm-conv-prefill.patch` | CUDA prompt processing for state space models. Read the input and convolution state in one kernel. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to use the upstream path. |
 
 ## Runtime switches
 
@@ -98,6 +99,7 @@ switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible integrated GPUs and prompt shapes.
 0107 automatically includes integrated SM87 and SM110 GPUs. Set
 `false` to use the autoregressive kernel on all NVIDIA GPUs.
+0109 is on for eligible shapes on SM120, SM121 and integrated SM110 GPUs.
 0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
@@ -4009,6 +4011,66 @@ the same pin, we turned it off in an upstream build with a switch for
 this experiment. Prompt throughput fell about 10% on the three long
 cases. The JSON and prose replies changed. Keep the kernel choice
 fixed when comparing generated text across builds.
+
+## Rules for 0109 (CUDA convolution during prefill)
+
+Qwen4 concatenates three columns of recurrent state with the transposed
+projection before each four-tap convolution. At 2,048 tokens and 8,192
+channels, each concatenation writes over 64 MiB. Patch 0109 reads the
+projection directly and applies SiLU in the same kernel. It runs on
+NVIDIA SM120 and SM121 GPUs and on integrated SM110 GPUs. The switch
+cannot enable it on other devices.
+
+- The CUDA graph must match `ggml_cuda_try_fuse_ssm_conv_state`.
+  Preserve the upstream checks for other consumers, memory overlap,
+  and the tail copy. The input state and its destination must coincide.
+  Rollback history and replay use their original paths.
+- Each sequence must contain 512 to 2,048 tokens. The kernel accepts
+  one to four sequences, 8,192 channels, and a stride of 8,192 or
+  12,288 floats per token. The four weights per channel must occupy
+  16 consecutive bytes on a 16-byte boundary. All tensors use float32.
+- One thread processes one channel for up to 16 tokens. Only the first
+  tile reads and replaces the state for that channel. Every later tile
+  reads the preceding three columns from the projection. Keep the
+  projection live through SiLU in `ggml_cuda_gather_ssm_conv_state`.
+- On a pin update, compare the tap order and bias addition with
+  `ssm_conv_long_token_f32`. Check the state layout in
+  `build_conv_state_at` and `build_conv_state_store`. The decode
+  kernel still handles batches of up to 32 tokens per sequence.
+
+After `prepare.sh`, apply the extra cases from the backend directory.
+
+```sh
+patch -d llama.cpp -p1 < patches/tests/0109-ssm-conv-prefill.diff
+```
+
+Build `test-backend-ops` with CUDA. Run `test-backend-ops test -b CUDA0
+-o SSM_CONV_STATE` with `LLAMA_LOCALAI_SSM_CONV_PREFILL` set to
+`0` and then `1`. The cases compare both the output and the updated
+state. Check the kernel trace for the 2,044-token tail and the
+four-sequence case. A second consumer of the concatenation must
+prevent the fusion. The switch report shows device eligibility only.
+
+### Prefill measurements for 0109
+
+The tests use Qwen4 APEX I-Balanced v2, one slot, 2,048-token
+microbatches, and 128 greedy output tokens. Each pair uses fresh
+processes with the same binary and the same prompts. The table shows
+the median paired change in prompt tokens per second. It excludes
+one warmup per length and process.
+
+| GPU | Server | Launch pairs × repetitions | 4,096 tokens | 16,384 tokens |
+| --- | --- | --- | ---: | ---: |
+| GB10 | Patched llama-server with dispatch logging | 6 × 2 | +4.09% | +4.15% |
+| Thor | Patched llama-server with dispatch logging | 6 × 2 | +2.23% | +2.19% |
+| RTX 5090 | LocalAI with dispatch logging | 3 × 3 | +3.19% | +3.24% |
+| RTX 5090 | LocalAI with the final patch, default versus disabled | 3 × 3 | +2.58% | +3.13% |
+
+The generated text matched in every pair. On the RTX 5090, the
+final patch reduced median time to first token from 1,310 to 1,274 ms
+at 16,384 tokens. The 512-token control split into 508 and 4 tokens.
+Neither microbatch qualified. Median paired decode rates on both
+long prompts changed by less than 1% on each device.
 
 ## Vulkan checks on Strix Halo (December 2026)
 

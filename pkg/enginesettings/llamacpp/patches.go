@@ -198,6 +198,11 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0107-gdn-mma.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
 		Doc: "Auto also permits the tensor core kernel on Jetson AGX Orin and Thor. Off disables this kernel even where upstream uses it. Results can differ even with greedy decoding.",
 	},
+	{
+		Option: "localai_ssm_conv_prefill", Env: "LLAMA_LOCALAI_SSM_CONV_PREFILL",
+		Patch: "0109-cuda-ssm-conv-prefill.patch", Default: PatchOn, Hardware: "NVIDIA CUDA, SM120, SM121 and integrated SM110",
+		Doc: "Read the prompt and convolution state in one pass for eligible state space models. This applies to batches of 512 to 2,048 tokens per sequence on SM120, SM121 and integrated SM110 GPUs. Off keeps the upstream implementation.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.
