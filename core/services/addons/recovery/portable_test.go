@@ -139,6 +139,41 @@ var _ = Describe("portable recovery", func() {
 		Expect(dst.rowsIn(dst.dbPath())).To(Equal(1))
 		Expect(dst.rec.Blocked(addon)).To(BeFalse())
 	})
+	It("never stages plaintext provider settings on export or preview", func() {
+		src := newRig(policy.ModeNamedUser, "a")
+		dst := newRig(policy.ModeNamedUser, "b")
+		Expect(os.MkdirAll(src.host.data, 0700)).To(Succeed())
+		const settings = `{"keys":{"provider":"test-only-key"}}`
+		Expect(os.WriteFile(filepath.Join(src.host.data, "settings.json"), []byte(settings), 0600)).To(Succeed())
+		inspect := func(r *rig) func(string) error {
+			return func(phase string) error {
+				if phase != "portable-stage" {
+					return nil
+				}
+				return filepath.WalkDir(r.root, func(file string, d os.DirEntry, e error) error {
+					if e == nil && d.Name() == "settings.json" && file != filepath.Join(src.host.data, "settings.json") {
+						return errors.New("plaintext settings in staging")
+					}
+					return e
+				})
+			}
+		}
+		src.rec.SetFailpoint(inspect(src))
+		dst.rec.SetFailpoint(inspect(dst))
+		q := request()
+		out, e := src.rec.Portable(ctx, src.admin(), "export", q)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(string(out.Archive)).NotTo(ContainSubstring("test-only-key"))
+		q.Archive = out.Archive
+		preview, e := dst.rec.Portable(ctx, dst.admin(), "preview", q)
+		Expect(e).NotTo(HaveOccurred())
+		q.RestoreID = preview.RestoreID
+		_, e = dst.rec.Portable(ctx, dst.admin(), "restore", q)
+		Expect(e).NotTo(HaveOccurred())
+		got, e := os.ReadFile(filepath.Join(dst.host.data, "settings.json"))
+		Expect(e).NotTo(HaveOccurred())
+		Expect(string(got)).To(Equal(settings))
+	})
 	It("resumes the source even when capture fails", func() {
 		src := newRig(policy.ModeNamedUser, "alice")
 		src.seed(1)

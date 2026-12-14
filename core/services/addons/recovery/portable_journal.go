@@ -130,6 +130,9 @@ func (r *Recovery) commitPortable(ctx context.Context, j portableJournal, q Port
 		if err = r.swapIn(id, r.stagedPath(id, j.Op), r.previousPath(id, j.Op)); err != nil {
 			return out, err
 		}
+		if err = r.installRegular(ctx, item); err != nil {
+			return out, err
+		}
 		if err = r.applyPolicy(ctx, item, q.Users, false); err != nil {
 			return out, err
 		}
@@ -231,4 +234,29 @@ func (r *Recovery) settleReserved(ctx context.Context, j portableJournal) error 
 		return e
 	}
 	return syncPath(r.portableDir())
+}
+
+// installRegular writes only under the fenced destination. A failed
+// write or readback restores the previous directory before releasing it.
+func (r *Recovery) installRegular(ctx context.Context, item portableItem) error {
+	root := r.dataDir(item.ID)
+	for _, f := range item.Files {
+		if f.SQLite {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		file := filepath.Join(root, f.Path)
+		if e := os.MkdirAll(filepath.Dir(file), 0700); e != nil {
+			return e
+		}
+		if e := writeBytes(file, f.Content); e != nil {
+			return e
+		}
+		if sum, _, e := hashFile(file); e != nil || sum != portableHash(f.Content) {
+			return ErrBackupCorrupt
+		}
+	}
+	return syncTree(root)
 }

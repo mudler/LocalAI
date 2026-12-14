@@ -271,6 +271,12 @@ func sizeOf(root string, cache cacheSet) (int64, error) {
 // scratch and cache directories are skipped; the count of skipped links is
 // returned. A cache folder that is a symbolic link is skipped as a link.
 func copyData(ctx context.Context, src, dst, prefix string, cache cacheSet, step func() error) ([]FileEntry, int, error) {
+	return copyDataWith(ctx, src, dst, prefix, cache, step, nil)
+}
+
+// Portable exports read regular files into memory because some add-ons
+// keep credentials in their own settings. Only SQLite needs a snapshot.
+func copyDataWith(ctx context.Context, src, dst, prefix string, cache cacheSet, step func() error, plain func(string, string) error) ([]FileEntry, int, error) {
 	if err := os.MkdirAll(dst, 0o700); err != nil {
 		return nil, 0, err
 	}
@@ -323,6 +329,8 @@ func copyData(ctx context.Context, src, dst, prefix string, cache cacheSet, step
 				return fmt.Errorf("%s: %w", rel, err)
 			}
 			entry.SQLite = true
+		} else if plain != nil {
+			return plain(p, entry.Path)
 		} else if err = copyPlain(p, target); err != nil {
 			return err
 		}

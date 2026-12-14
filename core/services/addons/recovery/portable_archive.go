@@ -148,12 +148,36 @@ func (r *Recovery) capturePortable(ctx context.Context, id string, info Info, re
 		return item, e
 	}
 	defer os.RemoveAll(tmp)
-	files, skipped, e := copyData(ctx, dir, tmp, "", cache, func() error { return r.hook("copy-file") })
+	plain := func(file, name string) error {
+		if !portablePath(name) || len(item.Files) >= maxPortableFiles {
+			return ErrInvalid
+		}
+		f, err := os.Open(file)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		b, err := io.ReadAll(io.LimitReader(f, *remaining+1))
+		if err != nil {
+			return err
+		}
+		n := int64(len(b))
+		if n > *remaining {
+			return ErrInsufficientStorage
+		}
+		*remaining -= n
+		item.Files = append(item.Files, portableFile{FileEntry{Path: name, Size: n, SHA256: portableHash(b)}, b})
+		return nil
+	}
+	files, skipped, e := copyDataWith(ctx, dir, tmp, "", cache, func() error { return r.hook("copy-file") }, plain)
 	if e != nil {
 		return item, e
 	}
-	if skipped > 0 || len(files) > maxPortableFiles {
+	if skipped > 0 || len(files)+len(item.Files) > maxPortableFiles {
 		return item, ErrInvalid
+	}
+	if e = r.hook("portable-stage"); e != nil {
+		return item, e
 	}
 	if e = describe(ctx, tmp, files); e != nil {
 		return item, e

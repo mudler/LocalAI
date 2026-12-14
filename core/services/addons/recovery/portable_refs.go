@@ -2,6 +2,7 @@
 package recovery
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -232,24 +233,42 @@ func (p *referencePlan) rewriteColumn(tx *sql.Tx, ref contract.DataReference) er
 	if e = rows.Close(); e != nil {
 		return e
 	}
+	if len(moves) == 0 {
+		return nil
+	}
+	if ref.Path != "" {
+		// Resolve the original value of every JSON cell exactly once. Separate
+		// UPDATEs per value would remap A twice in a cycle A -> B -> A.
+		if _, e = tx.ExecContext(p.ctx, "CREATE TEMP TABLE mapped_values(source PRIMARY KEY,target) WITHOUT ROWID"); e != nil {
+			return e
+		}
+		for _, m := range moves {
+			var from, to any = m.old, m.to
+			if m.blob {
+				from, to = []byte(m.old), []byte(m.to)
+			}
+			if _, e = tx.ExecContext(p.ctx, "INSERT INTO temp.mapped_values VALUES (?,?)", from, to); e != nil {
+				return e
+			}
+		}
+		if _, e = tx.ExecContext(p.ctx, "UPDATE "+table+" AS t SET "+column+"=(SELECT target FROM temp.mapped_values WHERE source=t."+column+") WHERE t."+column+" IN (SELECT source FROM temp.mapped_values)"); e != nil {
+			return e
+		}
+		_, e = tx.ExecContext(p.ctx, "DROP TABLE temp.mapped_values")
+		return e
+	}
 	prefix, e := p.rec.newBackupID()
 	if e != nil {
 		return e
 	}
-	// Use a separate namespace for the first pass so A -> B, B -> A works.
+	// Use a separate namespace for unique scalar IDs on the first pass.
 	for _, final := range []bool{false, true} {
 		for _, m := range moves {
 			from, target := m.old, prefix+m.old
 			if final {
 				from, target = target, m.to
 			}
-			if ref.Path != "" {
-				if !final {
-					continue
-				}
-				from = m.old
-			}
-			var args = []any{target, from}
+			args := []any{target, from}
 			if m.blob {
 				args = []any{[]byte(target), []byte(from)}
 			}
@@ -295,7 +314,9 @@ func (p *referencePlan) stage(item portableItem, dir string, settings *contract.
 			return err
 		}
 	}
-	for _, f := range item.Files {
+	clear(seen)
+	for i := range item.Files {
+		f := &item.Files[i]
 		if err := p.ctx.Err(); err != nil {
 			return err
 		}
@@ -306,38 +327,45 @@ func (p *referencePlan) stage(item portableItem, dir string, settings *contract.
 				parts[i] = to + strings.TrimPrefix(v, stem)
 			}
 		}
-		file := filepath.Join(dir, filepath.Join(parts...))
-		if e := os.MkdirAll(filepath.Dir(file), 0700); e != nil {
-			return e
-		}
-		if e := writeBytes(file, f.Content); e != nil {
-			return e
-		}
-		if f.SQLite != isSQLite(file) {
+		f.Path = strings.Join(parts, "/")
+		key := strings.ToLower(f.Path)
+		if seen[key] || f.SQLite != bytes.HasPrefix(f.Content, sqliteMagic) {
 			return ErrBackupCorrupt
 		}
+		seen[key] = true
 		var columns []contract.DataReference
 		for _, ref := range refs {
 			if ok, _ := path.Match(ref.File, f.Path); ok && ref.Table != "" {
 				columns = append(columns, ref)
 			}
 		}
-		if len(columns) > 0 {
-			if !f.SQLite {
+		if !f.SQLite {
+			if len(columns) > 0 {
 				return ErrBackupCorrupt
 			}
+			// Regular files, including provider secrets, stay in memory until
+			// the fenced write to their final location.
+			continue
+		}
+		file := filepath.Join(dir, f.Path)
+		if e := os.MkdirAll(filepath.Dir(file), 0700); e != nil {
+			return e
+		}
+		if e := writeBytes(file, f.Content); e != nil {
+			return e
+		}
+		if len(columns) > 0 {
 			if e := p.rewriteSQL(file, columns); e != nil {
 				return errors.Join(ErrBackupCorrupt, e)
 			}
 		}
-		if f.SQLite {
-			version, e := checkSQLite(p.ctx, file)
-			if e != nil || version != f.UserVersion {
-				return ErrBackupCorrupt
-			}
-		} else if sum, _, e := hashFile(file); e != nil || sum != portableHash(f.Content) {
+		version, e := checkSQLite(p.ctx, file)
+		if e != nil || version != f.UserVersion {
 			return ErrBackupCorrupt
 		}
+	}
+	if e := p.rec.hook("portable-stage"); e != nil {
+		return e
 	}
 	if e := makeCacheDirs(dir, settings.CachePaths()); e != nil {
 		return e
