@@ -79,6 +79,7 @@ description. `patch` ignores all of it.
 | `0108-greedy-rows.patch` | On a single SM120 CUDA GPU, copy only the winning token IDs for eligible greedy decode batches. Shares the switch for 0021. Set `LLAMA_LOCALAI_FAST_SAMPLE=0` or `localai_fast_sample:false` to disable both. |
 | `0109-cuda-ssm-conv-prefill.patch` | CUDA prompt processing for state space models. Read the input and convolution state in one kernel. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to use the upstream path. |
 | `0110-resident-experts.patch` | With automatic memory fitting, keep Qwen4 Q8_0 experts in RAM when the mapped embedding table would otherwise trigger disk streaming. See "Rules for 0110" for GPU, memory and context limits. |
+| `0111-auto-mtp-fit.patch` | When LocalAI detects an embedded MTP head at load time, prefer the placement from 0110 if it fits. Explicit drafting settings take priority. |
 
 ## Runtime switches
 
@@ -4994,3 +4995,44 @@ layer on the CPU. At eight streams, median decode fell from 19.9 to
 13.8 tokens/s per stream. The complete-layer policy reached 53.8 and
 kept over 1 GiB of VRAM free in these runs. These results depend on RAM
 pressure, disk throughput and the experts each prompt selects.
+
+## Rules for 0111 (automatic MTP and expert placement)
+
+When LocalAI reads an embedded MTP head from the GGUF metadata during a
+load, it marks that choice in the request to the backend. A saved
+`spec_type:draft-mtp` is an explicit choice, even if an earlier importer
+wrote it. Existing configurations and older clients without the marker
+keep their draft settings. To require the embedded head, set
+`spec_type:draft-mtp`. To disable drafting, use `spec_type:none`.
+
+Only a head detected at load time can trigger a trial without drafting.
+The gRPC backend first checks the model geometry and device. It then
+fits a copy of the parameters with the output limits for plain decoding.
+The trial cannot select a streaming tier or change disk read-ahead.
+If 0110 confirms that all the routed expert weights fit with the cache,
+the backend uses that placement and skips both MTP and automatic n-gram
+drafting. See `memory_fit.stream_reasons` and the drafting report. The
+original MTP request remains in effect if the trial fails.
+
+This policy can change generated text. In particular, speculative
+verification and plain decoding use different batch shapes. Check the
+model on your workload before relying on reproducible answers.
+
+On the same RTX 5090 and Q8_0 model as 0110, a 32,768-token context
+with no placement or draft options used the resident cache. The prior
+backend selected the embedded MTP head. Using the same LocalAI frontend,
+512 input tokens and 128 generated tokens per request, median warm
+throughput changed from 42.2 to 80.5 tokens/s with one stream and
+from 44.4 to 246.7 tokens/s in aggregate with eight streams.
+Each figure is the median of three bursts after a separate cold burst.
+The first response took longer. With one stream, time to first token
+including model load rose from 30.8–30.9 s to 36.6–37.7 s across two
+launches per backend. The test did not flush the OS file cache.
+
+A separate check replayed three 128-token continuations with the
+same prompts and a 508 + 4 token prefill split. With the same routed
+layers, the in-graph cache and uncached CUDA agreed on all 384 top
+tokens. Some logits differed after the four-token tail. Assigning the
+first 13 routed layers to the CPU instead of the last 13 changed one
+top token in the uncached comparison. Treat a different placement as
+a change that can affect generated text.

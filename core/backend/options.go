@@ -428,6 +428,18 @@ func withCompanionArtifactOptions(options []string, artifacts []modelartifacts.S
 }
 
 func grpcModelOpts(c config.ModelConfig, modelPath string) *pb.ModelOptions {
+	// Only the GGUF loader can mark an embedded head as automatic. Strip any
+	// supplied marker on the cloned slice, including C-style token aliases.
+	options := withCompanionArtifactOptions(c.Options, c.Artifacts)
+	options = slices.DeleteFunc(options, func(option string) bool {
+		key, _, _ := strings.Cut(strings.TrimLeft(option, ":"), ":")
+		key, _, _ = strings.Cut(key, "\x00")
+		return key == "localai_auto_mtp"
+	})
+	if c.AutomaticMTP() {
+		options = append(options, "localai_auto_mtp:true")
+	}
+
 	ctxSize := EffectiveContextSize(c)
 	b := EffectiveBatchSize(c)
 
@@ -517,7 +529,7 @@ func grpcModelOpts(c config.ModelConfig, modelPath string) *pb.ModelOptions {
 		IMG2IMG:              c.Diffusers.IMG2IMG,
 		CLIPModel:            c.Diffusers.ClipModel,
 		CLIPSubfolder:        c.Diffusers.ClipSubFolder,
-		Options:              withCompanionArtifactOptions(c.Options, c.Artifacts),
+		Options:              options,
 		Overrides:            c.Overrides,
 		EngineArgs:           engineArgsJSON,
 		EnableScore:          c.HasUsecases(config.FLAG_SCORE),

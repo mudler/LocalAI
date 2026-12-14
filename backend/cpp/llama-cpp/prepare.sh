@@ -443,6 +443,8 @@ if grep -q "llama_model_n_devices" llama.cpp/src/llama-ext.h 2>/dev/null; then
 else
     HAS_MODEL_DEVICES=0
 fi
+HAS_MTP_FIT=0
+if grep -q "enum class localai_mtp_fit" llama.cpp/common/common.h; then HAS_MTP_FIT=1; fi
 HAS_RESIDENT_EXPERTS=0
 if grep -q "bool localai_placement_explicit" llama.cpp/common/common.h; then HAS_RESIDENT_EXPERTS=1; fi
 HAS_ENGRAM_FIT=0
@@ -465,6 +467,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_SPEC_TYPES_FROM_GGUF ${HAS_SPEC_TYPES_FROM_GGUF}
 #define LOCALAI_HAS_MOE_CACHE ${HAS_MOE_CACHE}
 #define LOCALAI_HAS_MOE_CACHE_CPU_SHARE ${HAS_MOE_CACHE_CPU_SHARE}
+#define LOCALAI_HAS_MTP_FIT ${HAS_MTP_FIT}
 #define LOCALAI_HAS_RESIDENT_EXPERTS ${HAS_RESIDENT_EXPERTS}
 #define LOCALAI_HAS_ENGRAM_FIT ${HAS_ENGRAM_FIT}
 #define LOCALAI_HAS_LAZY_MODE ${HAS_LAZY_MODE}

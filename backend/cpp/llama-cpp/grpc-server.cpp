@@ -1064,6 +1064,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         std::string optval_str = (optval == NULL) ? "true" : optval;
 
 #if LOCALAI_HAS_RESIDENT_EXPERTS
+        if (!strcmp(optname, "localai_auto_mtp")) continue; // provenance from the GGUF reader
         if (!strcmp(optname, "split_mode") || !strcmp(optname, "sm") ||
             !strcmp(optname, "cpu_moe") || !strcmp(optname, "n_cpu_moe") || !strcmp(optname, "n_cpu_ffn") ||
             !strcmp(optname, "moe_cache_mib") || !strcmp(optname, "moe_cache_host_mib") || !strcmp(optname, "moe_cache_cpu_share")) {
@@ -3868,6 +3869,39 @@ public:
             }
         });
 
+#if LOCALAI_HAS_MTP_FIT && LOCALAI_HAS_SPEC_AUTO && LOCALAI_HAS_SPEC_ADAPTIVE && LOCALAI_HAS_SPEC_VOCAB_TRIM && !defined(LOCALAI_LLAMA_CPP_NO_SCORE_TASK)
+        // Only the runtime GGUF reader marks an automatic embedded head.
+        // Explicit choices and older frontends have no such provenance.
+        int markers = 0, heads = 0;
+        bool manual = false;
+        for (const auto & opt : request->options()) {
+            if (opt == "localai_auto_mtp:true") ++markers;
+            else if (opt == "spec_type:draft-mtp") ++heads;
+            else if (opt.find_first_of("-:") == 0 || opt.find('\0') != std::string::npos ||
+                     opt.rfind("spec", 0) == 0 || opt.rfind("draft", 0) == 0 ||
+                     opt.rfind("ngram", 0) == 0 || opt.rfind("lookup_cache", 0) == 0 ||
+                     opt.rfind("localai_auto_mtp", 0) == 0 || opt.rfind("localai_mtp", 0) == 0) manual = true;
+        }
+        if (!manual && markers == 1 && heads == 1 && params.spec_auto && !std::getenv("LLAMA_LOCALAI_MTP_LOOKUP") &&
+            params.speculative.types.size() == 1 && params.speculative.types.front() == COMMON_SPECULATIVE_TYPE_DRAFT_MTP &&
+            !params.speculative.has_dft() && !params.load_mtp && !params.embedding && params.mmproj.path.empty() &&
+            !params.score_enabled) {
+            common_params trial = params;
+            trial.speculative.types = { COMMON_SPECULATIVE_TYPE_NONE };
+            trial.speculative.draft.vocab_auto = false;
+            trial.spec_auto = false; // also prevent automatic n-gram injection
+            trial.spec_adaptive = false;
+            const auto limits = server_output_limits(trial);
+            trial.n_outputs_max = limits.total;
+            trial.n_outputs_max_per_seq = limits.per_seq;
+            if (localai_probe_resident_experts(trial)) {
+                params = std::move(trial);
+                draft_mode_report = {{"mode", "off"}, {"set_by", "default"}, {"types", nlohmann::json::array()},
+                                     {"n_max", 0}, {"reason", "resident experts"}};
+                SRV_INF("%s", "spec_mode: keep routed experts resident instead of automatic MTP\n");
+            }
+        }
+#endif
         // load the model
         bool load_success = ctx_server.load_model(params);
         
