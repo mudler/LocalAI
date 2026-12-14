@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, Suspense } from 'react'
+import { useState, useEffect, useRef, useContext, Suspense } from 'react'
+import { RegistryContext } from './addons/registryContext'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Sidebar from './components/Sidebar'
@@ -48,6 +49,18 @@ function pageTransitionKey(pathname) {
   }
   if (/^\/app\/models(\/|$)/.test(pathname)) return '/app/models'
   return pathname
+}
+
+// Add-on code runs on more than its own page (slots, Home widgets), so the
+// shell gives its notifications to the toasts once, for every page. It is a
+// component of its own because the registry changes on every add-on list read,
+// which must not render the whole shell again.
+function AddonNotifier({ addToast }) {
+  const setNotifier = useContext(RegistryContext)?.setNotifier
+  useEffect(() => {
+    setNotifier?.((kind, message) => addToast(message, kind))
+  }, [setNotifier, addToast])
+  return null
 }
 
 export default function App() {
@@ -226,6 +239,7 @@ export default function App() {
             </footer>
           )}
         </main>
+        <AddonNotifier addToast={addToast} />
         {/* On a chat page the stack rises above the composer. */}
         <ToastContainer toasts={toasts} removeToast={removeToast} dropToast={dropToast} lift={isChatRoute} />
       </div>

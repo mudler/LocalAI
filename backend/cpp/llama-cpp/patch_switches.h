@@ -38,12 +38,22 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_graph_arenas",         "LLAMA_LOCALAI_GRAPH_ARENAS"         }, // patches/0022
     { "localai_split_gate",           "LLAMA_LOCALAI_SPLIT_GATE"           }, // patches/0024
     { "localai_small_k_inclusive",    "LLAMA_LOCALAI_SMALL_K_INCLUSIVE"    }, // patches/0025
+    { "localai_mmvq_geom",            "LLAMA_LOCALAI_MMVQ_GEOM"            }, // patches/0026
+    { "localai_li_small_tile",        "LLAMA_LOCALAI_LI_SMALL_TILE"        }, // patches/0096
+    { "localai_hc_norm",              "LLAMA_LOCALAI_HC_NORM"              }, // patches/0097
     { "localai_rdna35_q6k_mmq",       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ"       }, // patches/0040
     { "localai_rdna35_fa_wmma_nogqa", "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA" }, // patches/0041
     { "localai_metal_moe_fewrow",     "LLAMA_LOCALAI_METAL_MOE_FEWROW"     }, // patches/0070
     { "localai_metal_fa_gqa",         "LLAMA_LOCALAI_METAL_FA_GQA"         }, // patches/0071
     { "localai_moe_stream",           "LLAMA_LOCALAI_MOE_STREAM"           }, // patches/0082 and 0083
     { "localai_moe_prefetch",         "LLAMA_LOCALAI_MOE_PREFETCH"         }, // patches/0084
+    { "localai_moe_cache_preload",    "LLAMA_LOCALAI_MOE_CACHE_PRELOAD"    }, // patches/0091
+    { "localai_mmq_fused_iq",         "LLAMA_LOCALAI_MMQ_FUSED_IQ"         }, // patches/0092
+    { "localai_fa_q4_0_rows",        "LLAMA_LOCALAI_FA_Q4_0_ROWS"        }, // patches/0094
+    { "localai_ngram_auto",           "LLAMA_LOCALAI_NGRAM_AUTO"           }, // patches/0093
+    { "localai_mtp_lookup",           "LLAMA_LOCALAI_MTP_LOOKUP"           }, // patches/0102
+    { "localai_mmq_group",            "LLAMA_LOCALAI_MMQ_GROUP"            }, // patches/0106
+    { "localai_gdn_mma",            "LLAMA_LOCALAI_GDN_MMA"            }, // patches/0107
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

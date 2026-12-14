@@ -106,8 +106,8 @@ func (s *Service) pluginOf(ctx context.Context, p string, rec session.ChatRecord
 
 // pluginVars returns the variables of a plugin body for a chat: guest paths
 // for the plugin's package and the skill folder, the chat's working folder
-// and the chat ID. A sensitive option shows as a placeholder; its value never
-// reaches a body. skillDir is "" for a command.
+// and the chat ID. A plain option shows the person's value. A sensitive option
+// shows as a placeholder; its value never reaches a body. skillDir is "" for a command.
 func pluginVars(ap plugins.ActivePlugin, pluginRoot, skillDir, chatID string) claudeplugin.Vars {
 	v := claudeplugin.Vars{
 		PluginRoot: pluginRoot,
@@ -115,14 +115,19 @@ func pluginVars(ap plugins.ActivePlugin, pluginRoot, skillDir, chatID string) cl
 		ProjectDir: session.GuestRoot + "/" + session.GuestHome,
 		SessionID:  chatID,
 	}
+	values := ap.Settings.Values() // plain values only
 	for _, o := range ap.Model.UserConfig {
-		if !o.Sensitive {
+		value, given := values[o.Key]
+		if !o.Sensitive && !given {
 			continue
 		}
 		if v.UserConfig == nil {
 			v.UserConfig, v.Sensitive = map[string]string{}, map[string]bool{}
 		}
-		v.UserConfig[o.Key], v.Sensitive[o.Key] = "", true
+		if o.Sensitive {
+			value, v.Sensitive[o.Key] = "", true
+		}
+		v.UserConfig[o.Key] = value
 	}
 	return v
 }
@@ -152,11 +157,19 @@ func (s *Service) pluginConnectorInstalls(ctx context.Context, p string, rec ses
 	}
 	out := map[string]bool{}
 	for _, ap := range s.activePlugins(ctx, p, rec, sc) {
-		servers, _ := plugins.RemoteServers(ap.Model, ap.Digest)
-		if len(servers) == 0 {
+		if !ap.Model.HasRemoteServers() {
 			continue
 		}
-		out[ap.InstallID] = true
+		if ap.Settings.Unread() {
+			out[ap.InstallID] = true // the connectors made before stay
+			continue
+		}
+		// With no server left (a setting is missing) the sync still runs: it
+		// removes a connector that has the old values.
+		servers, _ := plugins.RemoteServers(ap.Model, ap.Digest, ap.Settings)
+		if len(servers) > 0 {
+			out[ap.InstallID] = true
+		}
 		if !sync || s.d.MCPConnectors == nil {
 			continue
 		}

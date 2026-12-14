@@ -685,7 +685,7 @@
       "rowOff": "꺼짐: 관리자가 네트워크 접근을 허용하지 않았습니다.",
       "runner": "명령을 실행하는 애드온"
     },
-    "allowedHostsOff": "네트워크가 켜져 있을 때 적용됩니다.",
+    "allowedHostsOff": "이 채팅에서 네트워크를 끄지 않는 한 묻지 않고 허용됩니다.",
     "allowedHostsNote": "관리자가 추가한 도메인: {{count}}개.",
     "customDomains": "사용자 지정은 패키지 레지스트리와 관리자가 정한 다음 도메인에 연결됩니다:",
     "denyDestination": "이 채팅에서 {{host}} 차단",
@@ -745,7 +745,8 @@
     "source": {
       "trigger": "트리거",
       "connector": "커넥터",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "애드온: {{name}}"
     },
     "itemUnread": "{{title}}, 읽지 않음",
     "arrived": "새 알림: {{title}}",
@@ -1629,7 +1630,21 @@
   },
   "subAgents": {
     "waiting": "기다리는 중: {{what}}",
-    "looping": "반복 중"
+    "looping": "반복 중",
+    "waitingForYou": "응답을 기다리는 중",
+    "question": "질문 #{{code}}",
+    "change": "승인할 변경 #{{code}}",
+    "answerLabel": "답변",
+    "send": "답변하기",
+    "approve": "승인",
+    "deny": "거부",
+    "summaryOnly": "요약된 내용입니다. 전체 변경 사항은 애드온 페이지에서 확인하세요.",
+    "connection": "연결: {{name}}",
+    "ended": {
+      "stopped": "중지됨",
+      "failed": "실패",
+      "expired": "만료됨"
+    }
   },
   "connectionsTabs": {
     "label": "연결 섹션",
@@ -1962,6 +1977,8 @@
       "exit": "종료 코드 {{code}}",
       "notApplied": "적용 안 됨",
       "previewStart": "파일의 앞부분입니다.",
+      "pageNoDownload": "웹 페이지는 다운로드할 수 없습니다.",
+"pageSealed": "이 파일은 다운로드하거나 미리 볼 수 없습니다.",
       "downloadButton": "다운로드",
       "downloadFile": "{{name}} 다운로드",
       "review": "검토하고 확인",

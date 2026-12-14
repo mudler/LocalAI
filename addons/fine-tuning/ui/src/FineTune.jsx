@@ -915,7 +915,7 @@ export function createFineTune(ctx, api, shared) {
     const modelShort = model.split('/').pop() || model
 
     return (
-      <div className="page page--medium bt-page" data-testid="fine-tune-page">
+      <div className="page bt-page" data-testid="fine-tune-page">
         <ui.PageHeader
           title={t('fineTune.title')}
           supporting={<><span className="dk-badge dk-badge--warn bt-experimental">{t('landing.experimental')}</span> {t('fineTune.lede')}</>}

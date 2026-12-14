@@ -215,21 +215,28 @@ func UpdateUserPermissions(db *gorm.DB, userID string, perms PermissionMap) erro
 // When a feature key is absent from the user's permission map, it checks whether the
 // feature defaults to ON (API features) or OFF (agent features) for backward compatibility.
 func HasFeatureAccess(db *gorm.DB, user *User, feature string) bool {
+	ok, err := FeatureAccess(db, user, feature)
+	return err == nil && ok
+}
+
+// FeatureAccess is HasFeatureAccess for a caller that must tell a refusal from
+// a database that could not answer.
+func FeatureAccess(db *gorm.DB, user *User, feature string) (bool, error) {
 	if user == nil {
-		return false
+		return false, nil
 	}
 	if user.Role == RoleAdmin {
-		return true
+		return true, nil
 	}
 	perm, err := GetUserPermissions(db, user.ID)
 	if err != nil {
-		return false
+		return false, err
 	}
 	val, exists := perm.Permissions[feature]
 	if !exists {
-		return isDefaultOnFeature(db, feature)
+		return isDefaultOnFeature(db, feature), nil
 	}
-	return val
+	return val, nil
 }
 
 // GetPermissionMapForUser returns the effective permission map for a user.

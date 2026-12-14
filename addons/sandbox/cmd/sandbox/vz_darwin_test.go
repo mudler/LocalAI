@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"os"
 	"strings"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -28,7 +29,12 @@ type selectorSettings struct {
 	sel *backends.Selector
 }
 
-func (s selectorSettings) Status() backends.Status { return s.sel.Status() }
+func (s selectorSettings) Status() backends.Status     { return s.sel.Status() }
+func (s selectorSettings) SetSharedBase(on bool) error { return s.sel.SetSharedBase(on) }
+
+func (s selectorSettings) SetStartLimit(d time.Duration) error {
+	return s.sel.SetStartLimit(d)
+}
 
 // The add-on on a Mac chooses the VM backend by itself and runs a command in
 // it. The test needs a signed test binary and SANDBOX_TEST_IMAGE, the guest

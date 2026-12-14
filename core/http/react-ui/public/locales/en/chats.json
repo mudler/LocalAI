@@ -106,6 +106,8 @@
       "exit": "Exit code {{code}}",
       "notApplied": "Not applied",
       "previewStart": "The first part of the file.",
+      "pageNoDownload": "A web page is not offered for download.",
+"pageSealed": "This file cannot be downloaded or previewed.",
       "downloadButton": "Download",
       "downloadFile": "Download {{name}}",
       "review": "Review and confirm",
@@ -337,7 +339,8 @@
     "source": {
       "trigger": "Trigger",
       "connector": "Connector",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Add-on: {{name}}"
     },
     "itemUnread": "{{title}}, unread",
     "arrived": "New notification: {{title}}",
@@ -1243,7 +1246,21 @@
     "task": "Task",
     "answer": "Answer",
     "waiting": "Waiting for: {{what}}",
-    "looping": "Looping"
+    "looping": "Looping",
+    "waitingForYou": "Waiting for you",
+    "question": "Question #{{code}}",
+    "change": "Change to approve #{{code}}",
+    "answerLabel": "Your answer",
+    "send": "Answer",
+    "approve": "Approve",
+    "deny": "Deny",
+    "summaryOnly": "This is a summary. See the Add-ons page for the whole change.",
+    "connection": "Connection: {{name}}",
+    "ended": {
+      "stopped": "Stopped",
+      "failed": "Failed",
+      "expired": "Expired"
+    }
   },
   "vision": {
     "describedBy": "This model can't look at images. Pick another model, or the image will be described by {{model}}.",
@@ -1307,7 +1324,7 @@
       "rowOff": "Off: the administrator has not allowed network access.",
       "runner": "the add-on that runs commands"
     },
-    "allowedHostsOff": "They apply when the network is on.",
+    "allowedHostsOff": "They are allowed without asking, unless you switch the network to Off for this chat.",
     "allowedHostsNote": "Custom domains added by your administrator: {{count}}.",
     "customDomains": "Custom reaches the package registries and these domains, set by your administrator:",
     "denyDestination": "Block {{host}} in this chat",

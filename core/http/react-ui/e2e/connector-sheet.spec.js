@@ -105,14 +105,16 @@ test.describe('Connector rows, pane and sheet', () => {
     await expect(page.getByTestId('connector-sheet')).toBeVisible()
   })
 
-  test('the sheet has three sections, a primary Save and test, and a new connection starts on Standard', async ({ page }) => {
+  test('the sheet has four sections, a primary Save and test, and a new connection starts on Standard', async ({ page }) => {
     const a = connectorApi(page)
     await a.install()
     await page.goto(PAGE)
     await page.getByTestId('connector-new').click()
     const sheet = page.getByTestId('connector-sheet')
     await expect(sheet).toBeVisible()
-    await expect(sheet.locator('.cn-sheet__label')).toHaveText(['Connection', 'Who can talk to it', 'What it may do'])
+    await expect(sheet.locator('.cn-sheet__label')).toHaveText(['Connection', 'Who can talk to it', 'Notifications', 'What it may do'])
+    // The notification chat is in view without opening a disclosure.
+    await expect(sheet.getByTestId('connector-section-notify').getByTestId('connector-notify')).toBeVisible()
     await expect(sheet.getByTestId('connector-save')).toHaveText('Save and test')
     await expect(sheet.getByTestId('connector-cancel')).toHaveText('Cancel')
     await expect(sheet.locator('.dk-btn--primary')).toHaveCount(1)

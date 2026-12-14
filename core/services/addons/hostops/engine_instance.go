@@ -85,7 +85,7 @@ func RegisterUpdateSettings(b *Broker, host UpdateSettingsHost, audit InstanceAu
 		return json.Marshal(out)
 	}
 	return registerAll(b,
-		Spec{Op: OpUpdateSettingsGet, Scope: "read", System: true, Handler: get},
-		Spec{Op: OpUpdateSettingsSet, Scope: "apply", System: true, Handler: set},
+		Spec{Op: OpUpdateSettingsGet, Scope: "read", System: true, NodeBound: true, Handler: get},
+		Spec{Op: OpUpdateSettingsSet, Scope: "apply", System: true, NodeBound: true, Handler: set},
 	)
 }

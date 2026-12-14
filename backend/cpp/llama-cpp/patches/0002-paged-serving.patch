@@ -9,7 +9,7 @@ common_params::paged_serving is set, or prefill_budget > 0 for the budget.
 See backend/cpp/llama-cpp/PATCHES.md before re-porting this patch.
 
 diff --git a/common/common.h b/common/common.h
-index 96f5a55c7..1d623433e 100644
+index bc850ffc0..b46caaf3e 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -664,6 +664,13 @@ struct common_params {
@@ -27,7 +27,7 @@ index 96f5a55c7..1d623433e 100644
      int32_t cache_ram_mib       = 8192;  // -1 = no limit, 0 - disable, 1 = 1 MiB, etc.
      bool    cache_ram_explicit  = false; // set by --cache-ram, decision models disable the cache otherwise
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 2ba23bbca..252a6cae0 100644
+index 18711b37d..49fa90858 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1,4 +1,5 @@
@@ -104,7 +104,7 @@ index 2ba23bbca..252a6cae0 100644
          other.init_sampler();
      }
  };
-@@ -1542,6 +1583,15 @@ private:
+@@ -1539,6 +1580,15 @@ private:
          slots.clear();
  
          ctx_tgt_seq_rm_type = common_context_can_seq_rm(ctx_tgt);
@@ -120,7 +120,7 @@ index 2ba23bbca..252a6cae0 100644
          if (ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_NO) {
              SRV_WRN("%s", "speculative decoding not supported by this context\n");
          }
-@@ -1573,6 +1623,11 @@ private:
+@@ -1570,6 +1620,11 @@ private:
  
          if (ctx_dft) {
              ctx_dft_seq_rm_type = common_context_can_seq_rm(ctx_dft);
@@ -132,7 +132,7 @@ index 2ba23bbca..252a6cae0 100644
          }
  
          if (spec) {
-@@ -1957,6 +2012,357 @@ private:
+@@ -1954,6 +2009,357 @@ private:
          return res;
      }
  
@@ -490,7 +490,7 @@ index 2ba23bbca..252a6cae0 100644
      std::vector<common_adapter_lora_info> construct_lora_list(const std::map<int, float> & config) const {
          std::vector<common_adapter_lora_info> output = params_base.lora_adapters; // copy
          for (size_t i = 0; i < output.size(); ++i) {
-@@ -2127,6 +2533,9 @@ private:
+@@ -2124,6 +2530,9 @@ private:
          slot.n_predict_max = task.params.n_predict != -1 ? task.params.n_predict : params_base.n_predict;
  
          slot.task = std::make_unique<const server_task>(std::move(task));
@@ -500,7 +500,7 @@ index 2ba23bbca..252a6cae0 100644
  
          if (slot.task->type == SERVER_TASK_TYPE_TTS) {
              slot.state = SLOT_STATE_PROCESSING_PROMPT;
-@@ -3318,7 +3727,15 @@ private:
+@@ -3315,7 +3724,15 @@ private:
  
                      // the task is not deferred past this point
                      if (plan.update_cache && prompt_cache) {

@@ -10,20 +10,47 @@ import { disablePush, enablePush, pushState } from '../../utils/chatPush'
 import { relativeDate } from '../../utils/fileBrowser'
 import { cssVars } from '../../utils/modelLedger'
 import {
-  bodyOf, failed, filterItems, groupByDay, iconOf, linkDisabled, runItemKind, runProgressOf, sourceOf, targetOf, textOf, toneOf,
+  addonOf, bodyOf, failed, filterItems, groupByDay, iconOf, linkDisabled, runItemKind, runProgressOf, sourceOf, targetOf, textOf, toneOf,
 } from '../../utils/inbox'
 import { isPending } from '../../utils/updates'
 import { useUpdates } from '../../contexts/UpdatesContext'
 import { openingTab } from '../../utils/opsActivity'
+import { useListedAddons } from '../../addons/useAddonRegistry'
+import { apiUrl } from '../../utils/basePath'
+import { AppIcon } from '../addons/AddonBits'
+import { localizedText } from '../addons/addonState'
 import ActionMenu from '../ActionMenu'
 import ActivityTab from './ActivityTab'
 import ApprovalsWaiting from './ApprovalsWaiting'
+import { WaitingRow } from '../addons/WaitingChanges'
 import Icon from '../Icon'
 import { Button, Callout, EmptyState, LoadError, Segmented, SkeletonRows, Tabs } from '../ui'
 import './inbox.css'
 
 // How long a notification that just came in keeps its highlight.
 const FRESH_MS = 4000
+
+// The add-on changes that wait for the person's confirmation, at the head of
+// the notifications: each with the Review and confirm button that opens the
+// add-on's approval, as on the Add-ons page. They run out after five minutes,
+// so they are not a link to another page. Nothing is drawn while none waits.
+function AddonWaiting({ rows, tc }) {
+  const { t } = useTranslation('addons')
+  const titleId = useId()
+  if (!rows || rows.length === 0) return null
+  return (
+    <section className="nx-awaiting" data-testid="inbox-addon-waiting" aria-labelledby={titleId}>
+      <span className="nx-tile nx-tile--warn" aria-hidden="true"><Icon name="edit" /></span>
+      <span className="nx-awaiting__text">
+        <h3 id={titleId} className="nx-item__title nx-awaiting__title">{t('waiting.title', { count: rows.length })}</h3>
+        <span className="nx-item__body">{t('waiting.supporting')}</span>
+      </span>
+      <ul className="nx-awaiting__list">
+        {rows.map(p => <WaitingRow key={p.id} proposal={p} t={t} tc={tc} cls="nx-awaiting" testId="inbox-addon-waiting-row" />)}
+      </ul>
+    </section>
+  )
+}
 
 // Browser notifications: a button that asks for permission and subscribes the
 // browser, or says why it cannot.
@@ -85,13 +112,18 @@ function whenText(iso, day, locale) {
 
 // One notification: the row opens what it is about and marks it read; the
 // actions on the right mark it read or delete it.
-function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, onOpen, onRead, onDelete }) {
+function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, addons, onOpen, onRead, onDelete }) {
   const id = useId()
   const when = whenText(n.created, day, locale)
   const isFailed = failed(n)
   const target = targetOf(n, chatsOn)
   const noChats = linkDisabled(n, chatsOn)
   const source = sourceOf(n)
+  // An add-on item is marked with the add-on as this server knows it: the name
+  // and icon of the apps list, or the name the server stored with the item.
+  const from = addonOf(n)
+  const app = from ? addons.find(a => a.id === from.id) : null
+  const fromName = from ? (app && localizedText(app, 'title', locale)) || from.name : ''
   const text = textOf(n, t, locale)
   const body = bodyOf(n, text)
   const name = n.read ? text.title : t('inbox.itemUnread', { title: text.title })
@@ -109,7 +141,9 @@ function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, onOpen, onRead, on
         aria-describedby={`${id}-body ${id}-meta`}
         onClick={() => onOpen(n)}
       >
-        <span className={`nx-tile nx-tile--${toneOf(n)}`} aria-hidden="true"><Icon name={iconOf(n)} /></span>
+        {from
+          ? <span className="nx-tile nx-tile--addon" aria-hidden="true" data-testid="inbox-addon-icon"><AppIcon src={app?.icon ? apiUrl(app.icon) : ''} id={from.id} name={fromName} size={32} /></span>
+          : <span className={`nx-tile nx-tile--${toneOf(n)}`} aria-hidden="true"><Icon name={iconOf(n)} /></span>}
         <span className="nx-item__text">
           <span className="nx-item__title">{text.title}</span>
           {body && (
@@ -136,7 +170,9 @@ function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, onOpen, onRead, on
             <span aria-hidden="true">·</span>
             {run
               ? <strong className="nx-item__run" data-testid="inbox-run-link">{run === 'live' ? t('inbox.viewProgress') : t('inbox.seeRun')}</strong>
-              : <span>{t(`inbox.source.${source}`)}</span>}
+              : from
+                ? <span data-testid="inbox-addon-name">{t('inbox.source.addon', { name: fromName })}</span>
+                : <span>{t(`inbox.source.${source}`)}</span>}
             {target && <Icon name="arrow-right" className="nx-item__go" />}
             {noChats && <><span aria-hidden="true">·</span><span data-testid="inbox-chats-off">{t('inbox.chatsOff')}</span></>}
           </span>
@@ -167,7 +203,7 @@ function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, onOpen, onRead, on
 // drawn only while open, so the language file and the code of this chunk load
 // on the first opening. The trigger that opened it (anchorEl) places it and is
 // ignored by the click-outside rule, so a second click on it closes the panel.
-export default function InboxPanel({ inbox, anchorEl, onClose, opsOnly = false, chatsOn = true }) {
+export default function InboxPanel({ inbox, addonWaiting = [], anchorEl, onClose, opsOnly = false, chatsOn = true }) {
   const { t, i18n } = useTranslation('chats')
   const navigate = useNavigate()
   const titleId = useId()
@@ -184,6 +220,8 @@ export default function InboxPanel({ inbox, anchorEl, onClose, opsOnly = false, 
   // The requests of automations that wait for this person, own or of a shared project.
   const approvals = useApprovals({ enabled: !opsOnly && chatsOn })
   const panelRef = useRef(null)
+  // The names and icons of the add-ons that sent something.
+  const addons = useListedAddons()
 
   // Administrators get a second tab, Activity, for the operations (installs,
   // updates, removals). Everyone else has the panel as it always was, with no
@@ -430,6 +468,7 @@ export default function InboxPanel({ inbox, anchorEl, onClose, opsOnly = false, 
           {...(tabs ? { role: 'tabpanel', id: `${titleId}-panel-notifications`, 'aria-labelledby': `${titleId}-tab-notifications` } : {})}
         >
           <ApprovalsWaiting approvals={approvals} />
+          <AddonWaiting rows={addonWaiting} tc={t} />
           {waiting.count > 0 && (
             <button
               type="button" className="nx-waiting" data-testid="inbox-proposals"
@@ -459,7 +498,7 @@ export default function InboxPanel({ inbox, anchorEl, onClose, opsOnly = false, 
               <ul className="nx-list">
                 {g.items.map(n => (
                   <InboxItem
-                    key={n.id} n={n} day={g.day} t={t} locale={i18n.language} fresh={fresh.has(n.id)} busy={busy} chatsOn={chatsOn}
+                    key={n.id} n={n} day={g.day} t={t} locale={i18n.language} fresh={fresh.has(n.id)} busy={busy} chatsOn={chatsOn} addons={addons}
                     onOpen={openItem}
                     onRead={(x) => attempt(() => inbox.markRead([x.id]))}
                     onDelete={(x) => attempt(() => inbox.remove([x.id]))}

@@ -213,3 +213,16 @@ test('every locale words the two LocalAI groups of the Tools menu and Settings >
     }
   }
 })
+
+test('placeGrants: a grant is placed once, also when its group switch is not on the page', async () => {
+  const { placeGrants } = await import('../../src/utils/toolOptions.js')
+  const grants = ['memory.write', 'knowledge.write', 'triggers.propose', 'files.upload', 'talkback.channels', 'history.read'].map(name => ({ name }))
+  const names = (p) => [...Object.values(p.byGroup).flat(), ...Object.values(p.bySection).flat(), ...p.other].map(g => g.name).sort()
+  // No group switch listed: all of them go to "other", once each.
+  assert.deepEqual(names(placeGrants(grants, [])), grants.map(g => g.name).sort())
+  assert.deepEqual(placeGrants(grants, []).other.map(g => g.name), ['memory.write', 'knowledge.write', 'triggers.propose', 'files.upload', 'history.read'])
+  // Some groups listed: the grants of those sit under them, the rest in "other".
+  const some = placeGrants(grants, ['changes', 'files'])
+  assert.deepEqual(names(some), grants.map(g => g.name).sort())
+  assert.deepEqual(some.other.map(g => g.name), ['knowledge.write', 'triggers.propose', 'history.read'])
+})

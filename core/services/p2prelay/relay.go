@@ -89,6 +89,8 @@ type Relay struct {
 	claimTries *attempts
 	passIP     *attempts
 	passPeer   *attempts
+	enrolIP    *attempts
+	enrolPeer  *attempts
 
 	// limitsMu serialises changes of the limits.
 	limitsMu sync.Mutex
@@ -136,6 +138,8 @@ func New(cfg Config) (*Relay, error) {
 		claimTries: newAttempts(5, time.Minute),
 		passIP:     newAttempts(5, time.Minute),
 		passPeer:   newAttempts(3, time.Minute),
+		enrolIP:    newAttempts(10, time.Minute),
+		enrolPeer:  newAttempts(5, time.Minute),
 		busy:       map[peer.ID]int{},
 		writes:     map[peer.ID]*rate.Limiter{},
 		tried:      map[peer.ID]bool{},
@@ -197,6 +201,7 @@ func (r *Relay) Start(h host.Host) error {
 	}
 	r.h = h
 	r.rl = newRateLimitedHost(h, r.cfg.RateLimit, r.cfg.TotalRateLimit)
+	r.rl.gate = r.gate
 	rel, err := r.newCircuitRelayLocked()
 	if err != nil {
 		r.h, r.rl = nil, nil
@@ -205,6 +210,10 @@ func (r *Relay) Start(h host.Host) error {
 	r.relay, r.start = rel, time.Now()
 	h.SetStreamHandler(relayproto.AdminID, r.handleAdmin)
 	h.SetStreamHandler(relayproto.PassID, r.handlePass)
+	// Only a relay that holds issuer keys can check a token.
+	if len(r.cfg.IssuerKeys) > 0 {
+		h.SetStreamHandler(relayproto.EnrolID, r.handleEnrol)
+	}
 	r.notify = &network.NotifyBundle{ConnectedF: r.connected, DisconnectedF: r.disconnected}
 	h.Network().Notify(r.notify)
 
@@ -258,6 +267,7 @@ func (r *Relay) Close() error {
 	<-done
 	h.RemoveStreamHandler(relayproto.AdminID)
 	h.RemoveStreamHandler(relayproto.PassID)
+	h.RemoveStreamHandler(relayproto.EnrolID)
 	h.Network().StopNotify(r.notify)
 	if rel == nil {
 		// A failed restart of the circuit service left none.
@@ -316,7 +326,7 @@ func (r *Relay) Status() relayproto.Status {
 }
 
 func (r *Relay) statusLocked(from ma.Multiaddr) relayproto.Status {
-	now := time.Now()
+	now := r.gate.now()
 	admins, members, pending, passes := r.gate.counts(now)
 	st := relayproto.Status{
 		Version:           Version,
@@ -337,10 +347,11 @@ func (r *Relay) statusLocked(from ma.Multiaddr) relayproto.Status {
 		TotalRateBPS:      r.cfg.TotalRateLimit,
 		MaxCircuits:       r.cfg.MaxCircuits,
 		MaxReservations:   r.cfg.MaxReservations,
+		Tokens:            r.gate.token,
 	}
 	if r.h != nil {
 		st.PeerID = r.h.ID().String()
-		st.UptimeSeconds = int64(now.Sub(r.start) / time.Second)
+		st.UptimeSeconds = int64(time.Since(r.start) / time.Second)
 	}
 	if from != nil {
 		st.YourAddr = from.String()
@@ -359,6 +370,7 @@ func publicStatus(st relayproto.Status) *relayproto.Status {
 		RateBPS:           st.RateBPS,
 		Ceiling:           st.Ceiling,
 		YourAddr:          st.YourAddr,
+		Tokens:            st.Tokens,
 	}
 }
 
@@ -372,11 +384,14 @@ func (r *Relay) loop(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case now := <-sweep.C:
+		case <-sweep.C:
+			now := r.gate.now()
 			r.disconnect(r.gate.sweep(now), "pending membership expired")
 			r.claimTries.prune(now)
 			r.passIP.prune(now)
 			r.passPeer.prune(now)
+			r.enrolIP.prune(now)
+			r.enrolPeer.prune(now)
 		case <-stats.C:
 			st := r.Status()
 			xlog.Info("relay: stats", "mode", st.Mode, "reservations", st.Reserv, "circuits", st.Circuits,

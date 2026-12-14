@@ -39,7 +39,7 @@ test.describe('Chat privacy shield', () => {
     const rows = page.getByTestId('chat-privacy-reason')
     await expect(rows.nth(0)).toContainText('SSH add-on')
     await expect(rows.nth(0)).toContainText('Uses 1 connection')
-    await expect(rows.nth(0).getByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/app/addons?detail=ssh')
+    await expect(rows.nth(0).getByRole('link', { name: 'Manage' })).toHaveAttribute('href', '/app/addons/ssh')
     await expect(rows.nth(1)).toContainText('Web search')
     await expect(rows.nth(1).getByRole('button', { name: 'Turn off' })).toBeVisible()
     await expect(rows.nth(2)).toContainText('Model runs on this server')

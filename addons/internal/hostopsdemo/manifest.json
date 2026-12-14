@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "hostops-example",
   "version": "0.1.0",
+  "featureLevel": 27,
   "executable": "hostops-example",
   "os": "linux",
   "arch": "amd64",
@@ -11,8 +12,49 @@
   "dataFormat": {"min": 1, "max": 1},
   "capabilities": {
     "service": true,
+    "actions": true,
+    "tools": ["link", "start", "run", "status", "orders", "mark", "watch", "peek", "tell", "attach", "file"],
+    "toolDefinitions": [
+      {"name": "link", "kind": "read", "uiOnly": true, "description": "Learn the delegation of the person.",
+       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
+      {"name": "start", "kind": "read", "uiOnly": true, "description": "Start the message cycle in the background.",
+       "inputSchema": {"type": "object", "properties": {"delegation": {"type": "string"}}, "additionalProperties": false}},
+      {"name": "run", "kind": "read", "uiOnly": true, "description": "Run a delegated agent in the background.",
+       "inputSchema": {"type": "object", "properties": {"input": {"type": "string"}, "post": {"type": "boolean"}, "agentId": {"type": "string"}, "agentRole": {"type": "string"}}, "additionalProperties": false}},
+      {"name": "status", "kind": "read", "uiOnly": true, "description": "Report each step.",
+       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
+      {"name": "orders", "kind": "read", "description": "List the open orders.",
+       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
+      {"name": "mark", "kind": "action", "description": "Mark one order as handled.",
+       "inputSchema": {"type": "object", "properties": {"order": {"type": "string"}}, "required": ["order"], "additionalProperties": false}},
+      {"name": "watch", "kind": "read", "description": "Watch an order and report back in this conversation when it ships.",
+       "inputSchema": {"type": "object", "properties": {"order": {"type": "string"}}, "additionalProperties": false}},
+      {"name": "peek", "kind": "read", "uiOnly": true, "description": "Read with one tool of a delegated agent, without a model.",
+       "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false}},
+      {"name": "tell", "kind": "read", "uiOnly": true, "description": "Keep a notification about an order in the person's inbox.",
+       "inputSchema": {"type": "object", "properties": {"order": {"type": "string"}, "failed": {"type": "boolean"}, "withdraw": {"type": "boolean"}}, "additionalProperties": false}},
+      {"name": "attach", "kind": "action", "description": "Send a file of this chat to the person. Give the full path of a file in this chat's folder; save it in the work folder your prompt or note names.",
+       "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"], "additionalProperties": false}},
+      {"name": "file", "kind": "read", "uiOnly": true, "description": "Show one file that was taken from a chat.",
+       "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"], "additionalProperties": false}}
+    ],
     "hostOperations": {
-      "required": ["delegation.get", "connector.notify", "connector.actions", "model.chat", "agent.run", "agent.result"]
+      "required": ["delegation.get", "connector.notify", "connector.actions", "model.chat", "agent.run", "agent.result"],
+      "optional": ["conversation.get", "conversation.post", "tool.call", "inbox.post", "workspace.export.chat"]
+    },
+    "delegation": {
+      "agentSetup": {
+        "instructions": "When a task names an order, look it up with the orders tool first.\nMark an order as handled only when the task says so.",
+        "acts": [{"grant": "act.addons", "reason": "The mark tool changes an order while nobody watches the run."}]
+      },
+      "agentRoles": [
+        {"id": "worker", "title": "Handles the orders", "required": true},
+        {"id": "checker", "title": "Checks the result", "description": "Reads the result of a run before it is published."}
+      ],
+      "notifyPurposes": [
+        {"id": "questions", "title": "Questions that need you", "description": "A choice the add-on cannot make alone, with buttons."},
+        {"id": "results", "title": "Results"}
+      ]
     }
   }
 }

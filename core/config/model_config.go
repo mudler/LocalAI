@@ -179,6 +179,10 @@ type ModelConfig struct {
 	// Never persisted to YAML.
 	RequestMetadata map[string]string `yaml:"-" json:"-"`
 
+	// requestEffort records that ReasoningEffort came with the current request
+	// and is not the model's default. ApplyReasoningEffort sets it.
+	requestEffort bool
+
 	FeatureFlag FeatureFlag `yaml:"feature_flags,omitempty" json:"feature_flags,omitempty"` // Feature Flag registry. We move fast, and features may break on a per model/backend basis. Registry for (usually temporary) flags that indicate aborting something early.
 	// LLM configs (GPT4ALL, Llama.cpp, ...)
 	LLMConfig `yaml:",inline" json:",inline"`
@@ -1437,6 +1441,9 @@ type PipelineCompaction struct {
 // An empty requestEffort keeps the config's own default. With no effort set
 // anywhere it is a no-op, leaving the model's reasoning settings untouched.
 func (c *ModelConfig) ApplyReasoningEffort(requestEffort string) {
+	if requestEffort != "" {
+		c.requestEffort = true
+	}
 	effort := requestEffort
 	if effort == "" {
 		effort = c.ReasoningEffort
@@ -1452,6 +1459,18 @@ func (c *ModelConfig) ApplyReasoningEffort(requestEffort string) {
 			c.ReasoningConfig.DisableReasoning = &enable
 		}
 	}
+}
+
+// DefaultEffortOverridden reports whether effort is a model default that turns
+// thinking off while the request explicitly asks to think. The backend must
+// then not receive it: llama.cpp lets reasoning_effort "none" or "off" win over
+// enable_thinking.
+func (c *ModelConfig) DefaultEffortOverridden(effort string) bool {
+	if !strings.EqualFold(effort, "none") && !strings.EqualFold(effort, "off") {
+		return false
+	}
+	_, sentInMetadata := c.RequestMetadata["reasoning_effort"]
+	return !c.requestEffort && !sentInMetadata && c.RequestMetadata["enable_thinking"] == "true"
 }
 
 // ReasoningDisabled reports whether the effective chat-template toggle asks the

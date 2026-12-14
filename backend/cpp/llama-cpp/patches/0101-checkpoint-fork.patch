@@ -1,0 +1,55 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+--- a/tools/server/server-slot-sched.cpp
++++ b/tools/server/server-slot-sched.cpp
+@@ -1201,6 +1201,13 @@ std::list<server_prompt_cache_state>::const_iterator server_prompt_cache::find_b
+     float f_keep_best = is_empty ? -1.0f : float(lcp) / prompt.tokens.size(); // empty slot: any cache entry wins
+     float f_sim_best  = float(lcp) / tokens_new.size();
+ 
++    // LocalAI: a forked prompt was saved before this call, so an entry need not keep more of it
++    if (!is_empty && !prompt.checkpoints.empty() &&
++        prompt_cache_policy::switch_on(std::getenv("LLAMA_LOCALAI_CKPT_FORK")) &&
++        prompt_cache_policy::is_fork(lcp, prompt.checkpoints.back()->n_tokens)) {
++        f_keep_best = -1.0f;
++    }
++
+     SRV_TRC(" - looking for better prompt, base f_keep = %.3f, f_sim = %.3f\n", f_keep_best, f_sim_best);
+ 
+     auto it_best = states.cend();
+@@ -1296,9 +1303,18 @@ bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tok
+             SRV_DBG("%s", "__TEST_TAG_PROMPT_CACHE_FULL_RESTORE__\n");
+         }
+ 
+-        prompt = std::move(it_best->prompt);
++        // LocalAI: a fork takes a copy and leaves the entry for its own conversation
++        const int64_t n_ckpt_last = it_best->prompt.checkpoints.empty() ? 0 : it_best->prompt.checkpoints.back()->n_tokens;
++        if (prompt_cache_policy::switch_on(std::getenv("LLAMA_LOCALAI_CKPT_FORK")) &&
++            prompt_cache_policy::is_fork(lcp_best, n_ckpt_last)) {
++            SRV_DBG("fork of a cached prompt at %d tokens, keeping the entry\n", lcp_best);
++            prompt = it_best->prompt.clone();
++            states.splice(states.end(), states, it_best);
++        } else {
++            prompt = std::move(it_best->prompt);
+ 
+-        states.erase(it_best);
++            states.erase(it_best);
++        }
+ 
+         SRV_TRC("slot %d: prompt cache restore took %.2f ms\n", id_slot, (ggml_time_us() - t_start) / 1000.0);
+     }
+@@ -1456,6 +1472,15 @@ server_slot_plan server_slot_sched::select(const std::vector<server_slot_info> &
+             if (f_keep < 0.5f) {
+                 update_cache = true;
+             }
++
++            // LocalAI: a hybrid or recurrent state cannot be rolled back, so a fork that keeps most of
++            // the tokens still destroys the other conversation: save it first
++            if (!update_cache && !ret->prompt->checkpoints.empty() &&
++                prompt_cache_policy::switch_on(std::getenv("LLAMA_LOCALAI_CKPT_FORK")) &&
++                prompt_cache_policy::is_fork(ret->prompt->tokens.get_common_prefix(task.tokens),
++                                             ret->prompt->checkpoints.back()->n_tokens)) {
++                update_cache = true;
++            }
+         }
+     }
+ 

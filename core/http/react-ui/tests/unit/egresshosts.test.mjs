@@ -29,7 +29,7 @@ test('allowed hosts: what is not an exact host name is refused with a reason', (
 })
 
 test('allowed hosts: a private literal needs the private switch', () => {
-  for (const v of ['10.0.0.5', '127.0.0.1', '169.254.169.254', '192.168.1.9:8080', 'localhost', 'x.localhost', '[::1]']) {
+  for (const v of ['10.0.0.5', '127.0.0.1', '169.254.1.1', '192.168.1.9:8080', 'localhost', 'x.localhost', '[::1]']) {
     assert.equal(checkHost(v).error, 'private', v)
   }
   assert.deepEqual(checkHost('10.0.0.5', { allowPrivate: true }), { entry: '10.0.0.5' })
@@ -59,4 +59,40 @@ test('allowed hosts: Apply stops on an entry the server would refuse', () => {
   assert.equal(errors('*.example.com').length, 0)
   assert.equal(errors('10.0.0.5').length, 1)
   assert.equal(errors('10.0.0.5', { chats_egress_allow_private: true }).length, 0)
+})
+
+test('allowed hosts: public IPv4 and IPv6 addresses are accepted, with or without a port', () => {
+  assert.deepEqual(checkHost('93.184.216.34:8443'), { entry: '93.184.216.34:8443' })
+  assert.deepEqual(checkHost('2606:2800:220:1::1'), { entry: '[2606:2800:220:1::1]' })
+  assert.deepEqual(checkHost('[2606:2800:220:1::1]'), { entry: '[2606:2800:220:1::1]' })
+  assert.deepEqual(checkHost('[2606:2800:220:1::1]:8443'), { entry: '[2606:2800:220:1::1]:8443' })
+  assert.equal(checkHost('2606:2800:220:1::1::2').error, 'shape')
+  assert.equal(checkHost('[2606:2800:220:1::1]:22').error, 'port')
+})
+
+test('allowed hosts: the private IPv6 classes still need the private switch', () => {
+  for (const v of ['[::1]', '[fd00::1]:8080', '[fe80::1]', '[::ffff:10.0.0.5]', '[2001:db8::1]']) {
+    assert.equal(checkHost(v).error, 'private', v)
+    assert.ok(checkHost(v, { allowPrivate: true }).entry, v)
+  }
+  assert.deepEqual(checkHost('[::ffff:93.184.216.34]'), { entry: '[::ffff:93.184.216.34]' })
+})
+
+test('allowed hosts: a metadata or unspecified address is never accepted', () => {
+  for (const v of ['169.254.169.254', '169.254.169.254:80', '0.0.0.0', '[fd00:ec2::254]', '::', '169.254.169.254/32']) {
+    for (const allowPrivate of [false, true]) assert.equal(checkHost(v, { allowPrivate }).error, 'metadata', `${v} ${allowPrivate}`)
+  }
+})
+
+test('allowed hosts: an address range is accepted, cut to its prefix, and private ranges need the switch', () => {
+  assert.deepEqual(checkHost('93.184.216.99/24'), { entry: '93.184.216.0/24' })
+  assert.deepEqual(checkHost('93.184.216.0/24:8443'), { entry: '93.184.216.0/24:8443' })
+  assert.deepEqual(checkHost('2606:2800:220::/48'), { entry: '2606:2800:220::/48' })
+  assert.deepEqual(checkHost('[2606:2800:220::/48]:8443'), { entry: '[2606:2800:220::/48]:8443' })
+  assert.equal(checkHost('10.0.0.0/8').error, 'private')
+  assert.deepEqual(checkHost('10.0.0.0/8', { allowPrivate: true }), { entry: '10.0.0.0/8' })
+  assert.equal(checkHost('[fd00::/8]:443').error, 'private')
+  for (const v of ['93.184.216.0/0', '93.184.216.0/33', '2606:2800:220::/129']) assert.equal(checkHost(v).error, 'range', v)
+  for (const v of ['example.com/24', '93.184.216/24', 'https://93.184.216.0/24']) assert.ok(checkHost(v).error, v)
+  assert.equal(checkHost('93.184.216.1/24', { existing: ['93.184.216.0/24'] }).error, 'duplicate')
 })

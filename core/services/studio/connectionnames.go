@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/mudler/LocalAI/pkg/jsonorder"
 )
 
 // The model names a connection by a handle: the display name of the binding
@@ -133,7 +135,7 @@ func withConnectionArgument(schema json.RawMessage, items []Connection) (json.Ra
 	s["properties"] = props
 	req, _ := s["required"].([]any)
 	s["required"] = append(req, ConnectionArgument)
-	out, err := json.Marshal(s)
+	out, err := jsonorder.Marshal(s, schema)
 	return out, err == nil
 }
 

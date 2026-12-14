@@ -14,7 +14,6 @@ in [docs/content/administration/p2p-relay.md](../docs/content/administration/p2p
 ## Quick start
 
 ```bash
-docker build -f relay/Dockerfile -t localai/relay .
 docker run -d --name localai-relay --restart unless-stopped --network host \
   -v localai-relay:/data localai/relay
 docker logs localai-relay
@@ -39,16 +38,12 @@ same code with the same flags (both read them from
 `core/services/p2prelay/relaycmd`), so a relay can also run from the binary you
 already have.
 
-## Publishing the image
+## The published image
 
-This repository does not publish the image yet. A publishing job needs:
+`.github/workflows/relay-image.yml` publishes `localai/relay` and
+`quay.io/go-skynet/local-ai-relay` for `linux/amd64` and `linux/arm64`, from
+master and from release tags. To build it from the source tree instead:
 
-- A registry name and a login for it, stored as repository secrets.
-- A build for `linux/amd64` and `linux/arm64` (`docker buildx build --platform
-  linux/amd64,linux/arm64 -f relay/Dockerfile`). The build needs no cgo, so no
-  cross compiler.
-- Tags for the release version and `latest`.
-- A trigger on a release, and a path filter for `relay/`, `cmd/localai-relay/`
-  and `core/services/p2p*/`.
-- A smoke test before the push: run the image for a few seconds and check for
-  `PEERID` in its log.
+```bash
+docker build -f relay/Dockerfile -t localai/relay .
+```

@@ -10,6 +10,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/library"
+	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/xlog"
 )
@@ -88,6 +89,14 @@ func (a *Application) fetchLibraries(ctx context.Context) error {
 	if json.Unmarshal(raw, &l) != nil || l.Version == "" {
 		return gateway.ErrUnavailable
 	}
+	return a.applyLibraryListing(l)
+}
+
+// applyLibraryListing rebuilds the gallery lists from an answer of the owner.
+// A frontend first drops the sources it cannot read (frontendReadable); the
+// owner and the combined role keep every source.
+func (a *Application) applyLibraryListing(l library.Listing) error {
+	s := &a.librarySnap
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if l.Unchanged || (s.loaded && l.Version == s.version) {
@@ -101,10 +110,31 @@ func (a *Application) fetchLibraries(ctx context.Context) error {
 	prevM, prevB := cfg.Galleries, cfg.BackendGalleries
 	// The owner's switch is the deployment's value; a frontend never sets it.
 	cfg.OfficialLibraries = l.OfficialLibraries
-	cfg.Galleries, cfg.BackendGalleries = library.ReconcileInfos(l.Sources, s.baseModels, s.baseBackends)
+	sources := l.Sources
+	if a.AddonFrontend() {
+		sources = make([]library.Info, 0, len(l.Sources))
+		for _, in := range l.Sources {
+			if frontendReadable(in) {
+				sources = append(sources, in)
+			}
+		}
+	}
+	cfg.Galleries, cfg.BackendGalleries = library.ReconcileInfos(sources, s.baseModels, s.baseBackends)
 	gallery.ResetGalleryModelCacheIfChanged(prevM, prevB, cfg)
 	s.version, s.loaded = l.Version, true
 	return nil
+}
+
+// frontendReadable says whether a frontend can read the source l. A source
+// that a signed package fixed needs a credential only the owner holds, so a
+// gallery for it would fail on every refresh. Shipped defaults and operator
+// sources are readable. A gallery the frontend has in its own configuration
+// stays even when the owner lists the same address as fixed: dropping the
+// source only keeps it out of the list, and the frontend's own gallery is
+// not the owner's to drop. When the owner can pass credentials to frontends,
+// this rule becomes "drop the sources this frontend has no credential for".
+func frontendReadable(l library.Info) bool {
+	return l.Default || !l.Fixed
 }
 
 // runLibraryRefresh keeps the gallery lists of a frontend in line with the
@@ -124,4 +154,22 @@ func (a *Application) runLibraryRefresh(ctx context.Context) {
 		case <-time.After(wait):
 		}
 	}
+}
+
+// fetchBranding asks the owner for its branding layer. An owner that does not
+// list the call in its capabilities is not served: the Remote asks again only
+// after a long wait.
+func (a *Application) fetchBranding(ctx context.Context, known string) ([]byte, error) {
+	c, err := a.ownerCarrier()
+	if err != nil {
+		return nil, err
+	}
+	caps, err := c.Capabilities(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if caps.Protocol < 2 || !caps.Supports("branding") {
+		return nil, brandlayer.ErrNotServed
+	}
+	return c.Branding(ctx, known)
 }

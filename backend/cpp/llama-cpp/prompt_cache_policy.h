@@ -35,6 +35,22 @@ constexpr uint64_t meter_min_tokens = 256;
 // of MiB), so a file keeps only this many.
 constexpr size_t max_checkpoints = 3;
 
+// Fork rule of the RAM prompt cache for hybrid, recurrent and SWA models
+// (patches/0101-checkpoint-fork.patch). The switch is on unless its variable
+// is "0".
+inline bool switch_on(const char * value) {
+    return value == nullptr || std::string(value) != "0";
+}
+
+// Whether a new prompt forks a cached conversation instead of continuing it: it
+// shares less than the last checkpoint of the cached prompt covers. A next turn
+// diverges after that checkpoint (4 tokens before the end of the previous
+// prompt), another conversation with the same system prompt diverges before it.
+// n_ckpt_last is 0 for a prompt without checkpoints.
+inline bool is_fork(int64_t n_shared, int64_t n_ckpt_last) {
+    return n_shared < n_ckpt_last;
+}
+
 // Transfer speed of the cache tier and prompt speed of the model. 0 = not
 // known yet. The rule is "transfer time against recompute time", so the same
 // gate fits a network tier: there transfer_bps is the measured network read
@@ -311,6 +327,66 @@ inline uint64_t reused_tokens(const std::vector<uint32_t> & counts, uint64_t blo
 inline bool likely_reused(uint64_t reused, uint64_t min_tokens, uint64_t block) {
     return reused >= std::max(min_tokens, block);
 }
+
+// The prompts are split in blocks of this many tokens for the reuse counter. A
+// prompt shorter than one block is never written.
+constexpr uint64_t block_tokens = 64;
+
+inline uint64_t mix64(uint64_t h, uint64_t v) {
+    h ^= v + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+    h *= 0xff51afd7ed558ccdULL;
+    h ^= h >> 33;
+    return h;
+}
+
+// Chain of block hashes of a prompt: entry k covers the first (k + 1) * block
+// tokens and the salt, so two prompts share entries exactly as far as their
+// tokens agree and only inside one namespace. The tail after the last full
+// block is not hashed. media holds {start index, n tokens, id hash} of every
+// media chunk, a chunk is mixed into the block of its first token.
+// The hash only counts requests (a collision means one extra write), the
+// lookup of a file compares the tokens themselves.
+inline std::vector<uint64_t> block_chain(const int32_t * tokens, size_t n, const salt_t & salt, uint64_t block,
+                                         const std::vector<std::array<uint64_t, 3>> & media = {}) {
+    std::vector<uint64_t> res;
+    if (block == 0) {
+        return res;
+    }
+
+    uint64_t h = 0x243f6a8885a308d3ULL;
+    for (size_t i = 0; i < salt.size(); i += 8) {
+        uint64_t v = 0;
+        for (size_t j = 0; j < 8; j++) {
+            v = (v << 8) | salt[i + j];
+        }
+        h = mix64(h, v);
+    }
+
+    const size_t n_blocks = n / block;
+    res.reserve(n_blocks);
+
+    auto it_media = media.begin();
+    for (size_t k = 0; k < n_blocks; k++) {
+        for (size_t i = k * block; i < (k + 1) * block; i++) {
+            h = mix64(h, (uint32_t) tokens[i]);
+        }
+        for (; it_media != media.end() && (*it_media)[0] < (k + 1) * block; ++it_media) {
+            h = mix64(h, (*it_media)[0]);
+            h = mix64(h, (*it_media)[1]);
+            h = mix64(h, (*it_media)[2]);
+        }
+        res.push_back(h);
+    }
+
+    return res;
+}
+
+// The block hashes are already well mixed.
+struct u64_bucket {
+    size_t operator()(uint64_t h) const {
+        return (size_t) h;
+    }
+};
 
 // Counts the requests that held each prefix block hash. Bounded: two
 // generations of at most `cap` hashes each; when the current one is full the

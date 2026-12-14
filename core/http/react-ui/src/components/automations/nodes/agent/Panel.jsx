@@ -4,6 +4,7 @@ import { CAP_CHAT } from '../../../../utils/capabilities'
 import { unusableConnections } from '../../../../utils/triggerDelivery'
 import ModelPicker from '../../../ModelPicker'
 import DeliveryField from '../../../agents/DeliveryField'
+import { AutomationSend } from '../../../agents/MaySend'
 import { Callout } from '../../../ui'
 import { addonAct, agentOf } from './model'
 
@@ -48,6 +49,9 @@ export default function AgentPanel({ step, update, ctx }) {
           <span className="dk-label">{t('automations.groups.answer')}</span>
           <DeliveryField value={ctx.delivery} onChange={ctx.setDelivery} options={ctx.deliveryOptions} unusable={unusableConnections(ctx.destinations)}
             trigger={ctx.trigger} fromChat={!!ctx.trigger?.source_chat_id} error={ctx.destError} icons={ctx.icons} />
+          {ctx.trigger && (
+            <AutomationSend acts={ctx.d.task.acts} onActs={(a) => ctx.set({ task: { ...ctx.d.task, acts: a } })} agent={ctx.picked || null} onAllowed={ctx.reloadAgents} readOnly={!!ctx.trigger.read_only} />
+          )}
         </div>
       ) : (
         <div className="dk-field" data-testid="au-agent-send">

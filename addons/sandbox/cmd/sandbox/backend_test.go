@@ -11,7 +11,9 @@ import (
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/profiles"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/tools"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/addons/sdk/protocol"
 )
 
 type brokenCache struct{ pulls atomic.Int32 }
@@ -33,6 +35,9 @@ var _ = Describe("preparing a custom profile", func() {
 			Cache:  func() (sandbox.ImageCache, error) { return cache, nil },
 		})
 		Expect(err).NotTo(HaveOccurred())
+		// A sync deletes images in the background and writes to the data
+		// directory, so the folder is removed only after that work has ended.
+		DeferCleanup(func() { Expect(d.Close(context.Background())).To(Succeed()) })
 		a := settingsAdapter{d: d}
 		def := contract.ImageProfile{ID: "tools", Title: "Tools", Image: "reg.example/tools" + digest, Tools: []string{"bash"}}
 		set := contract.CustomProfiles{Selected: &def, Live: []string{"tools"}}
@@ -51,5 +56,22 @@ var _ = Describe("preparing a custom profile", func() {
 		a.SyncCustom(context.Background(), contract.CustomProfiles{Selected: &next, Live: []string{"tools", "next"}})
 		a.PrepareCustom(context.Background(), "tools")
 		Expect(d.Current("next")).NotTo(BeEmpty())
+	})
+})
+
+var _ = Describe("shutting the add-on down", func() {
+	It("ends the work of the image delivery too", func() {
+		cache := &brokenCache{}
+		const digest = "@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+		d, err := profiles.New(profiles.Options{
+			DataDir: GinkgoT().TempDir(), Declared: profiles.Declared(),
+			Images: profiles.Images{profiles.Base: "reg.example/base" + digest},
+			Cache:  func() (sandbox.ImageCache, error) { return cache, nil },
+		})
+		Expect(err).NotTo(HaveOccurred())
+		rt := tools.New(unavailable{}, settingsAdapter{d: d}, nil)
+		Expect(rt.(protocol.Closer).Close(context.Background())).To(Succeed())
+		d.Prepare(context.Background(), profiles.Base)
+		Expect(cache.pulls.Load()).To(BeZero())
 	})
 })

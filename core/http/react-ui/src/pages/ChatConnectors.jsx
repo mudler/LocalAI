@@ -177,7 +177,7 @@ export default function ChatConnectors() {
   }
 
   return (
-    <Page className="cn-page" data-testid="chat-connectors-page" data-tab={tab}>
+    <Page width="medium" className="cn-page" data-testid="chat-connectors-page" data-tab={tab}>
       <PageHeader
         title={t('connectorsPage.title')}
         supporting={t(tab === 'accounts' ? 'connectorsPage.introAccounts' : 'connectorsPage.intro')}

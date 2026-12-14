@@ -2,8 +2,10 @@ package gallery
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -293,8 +295,13 @@ func FindGalleryElement[T GalleryElement](models []T, name string) T {
 // List available models
 // Models galleries are a list of yaml files that are hosted on a remote server (for example github).
 // Each yaml file contains a list of models that can be downloaded and optionally overrides to define a new model setting.
-func AvailableGalleryModels(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryModel], error) {
+//
+// A gallery that cannot be read is skipped and reported in the returned
+// failures, so one broken source does not hide the others. The error is set
+// only when every source failed and nothing was found.
+func AvailableGalleryModels(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryModel], []SourceFailure, error) {
 	var models []*GalleryModel
+	var failures []SourceFailure
 
 	isInstalled := installedConfigs(systemState.Model.ModelsPath)
 
@@ -304,7 +311,8 @@ func AvailableGalleryModels(galleries []config.Gallery, systemState *system.Syst
 			return isInstalled(model.GetName())
 		})
 		if err != nil {
-			return nil, err
+			failures = append(failures, skipSource(gallery, err))
+			continue
 		}
 
 		// Resolve model URLs locally (for local galleries) and collect unique
@@ -357,12 +365,79 @@ func AvailableGalleryModels(galleries []config.Gallery, systemState *system.Syst
 		models = append(models, galleryModels...)
 	}
 
-	return models, nil
+	if err := allSourcesFailed(len(galleries), len(models), failures); err != nil {
+		return nil, failures, err
+	}
+	return models, failures, nil
+}
+
+// SourceFailure names a gallery that could not be read. Reason is short and
+// safe to show: it never carries the URL, credentials or the raw error.
+type SourceFailure struct {
+	Name   string `json:"source"`
+	Reason string `json:"reason"`
+}
+
+// skipSource logs a gallery that could not be read and returns its failure.
+// Only the gallery name is logged: the URL may carry credentials or a token.
+func skipSource(g config.Gallery, err error) SourceFailure {
+	f := SourceFailure{Name: g.Name, Reason: safeFailureReason(err)}
+	if f.Name == "" {
+		f.Name = "unnamed gallery"
+	}
+	xlog.Warn("skipping a gallery that could not be read", "gallery", f.Name, "reason", f.Reason)
+	return f
+}
+
+// safeFailureReason maps an error to a short fixed phrase. The raw text of a
+// fetch error usually holds the URL, so it is never passed on.
+func safeFailureReason(err error) string {
+	msg := strings.ToLower(err.Error())
+	hasStatus := func(codes ...string) bool {
+		for _, c := range codes {
+			if statusCodeRe(c).MatchString(msg) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case errors.Is(err, context.DeadlineExceeded) || strings.Contains(msg, "timeout") || strings.Contains(msg, "deadline exceeded"):
+		return "timed out"
+	case errors.Is(err, os.ErrNotExist) || hasStatus("404") || strings.Contains(msg, "not found") || strings.Contains(msg, "no such file"):
+		return "not found"
+	case hasStatus("401", "403") || strings.Contains(msg, "unauthorized") || strings.Contains(msg, "forbidden"):
+		return "access denied"
+	case strings.Contains(msg, "yaml") || strings.Contains(msg, "unmarshal"):
+		return "invalid content"
+	default:
+		return "could not be fetched"
+	}
+}
+
+// statusCodeRe matches an HTTP status as a whole number, so 14043 is not a 404.
+func statusCodeRe(code string) *regexp.Regexp {
+	return regexp.MustCompile(`(^|\D)` + code + `(\D|$)`)
+}
+
+// allSourcesFailed returns an error only when there was at least one source,
+// every one failed and no element was found.
+func allSourcesFailed(sources, found int, failures []SourceFailure) error {
+	if sources == 0 || found > 0 || len(failures) < sources {
+		return nil
+	}
+	names := make([]string, 0, len(failures))
+	for _, f := range failures {
+		names = append(names, f.Name+" ("+f.Reason+")")
+	}
+	return fmt.Errorf("could not read any gallery: %s", strings.Join(names, ", "))
 }
 
 var (
 	availableModelsMu    sync.RWMutex
 	availableModelsCache GalleryElements[*GalleryModel]
+	// The sources the last load could not read, served next to the cache.
+	availableModelsFailures []SourceFailure
 	// Whether a load has happened, tracked apart from the slice itself. A
 	// gallery that legitimately holds nothing caches as an empty (often nil)
 	// slice, and testing the slice for nil read that as "never loaded": every
@@ -442,9 +517,13 @@ func ResetGalleryModelCacheIfChanged(prevGalleries, prevBackendGalleries []confi
 // goroutine is triggered to re-fetch the full model list (including network
 // calls) so subsequent requests pick up changes without blocking the caller.
 // The first call with an empty cache blocks until the initial load completes.
-func AvailableGalleryModelsCached(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryModel], error) {
+//
+// The failed sources of the last load are cached with the list and returned
+// with it.
+func AvailableGalleryModelsCached(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryModel], []SourceFailure, error) {
 	availableModelsMu.RLock()
 	cached := availableModelsCache
+	cachedFailures := availableModelsFailures
 	loaded := availableModelsLoaded
 	availableModelsMu.RUnlock()
 
@@ -462,32 +541,38 @@ func AvailableGalleryModelsCached(galleries []config.Gallery, systemState *syste
 		availableModelsMu.Unlock()
 		// Trigger a background refresh if one is not already running.
 		triggerGalleryRefresh(galleries, systemState)
-		return cached, nil
+		return cached, cachedFailures, nil
 	}
 
 	// No cache yet, so the load blocks. Callers arriving while it runs wait
 	// for it instead of each starting their own: a page view on a fresh
 	// server is the listing plus one estimate per row at once, and each load
 	// fetches the gallery index and every config it references.
+	type loadResult struct {
+		models   GalleryElements[*GalleryModel]
+		failures []SourceFailure
+	}
 	v, err, _ := coldLoad.Do("gallery", func() (any, error) {
-		models, err := AvailableGalleryModels(galleries, systemState)
+		models, failures, err := AvailableGalleryModels(galleries, systemState)
 		if err != nil {
 			return nil, err
 		}
 
 		availableModelsMu.Lock()
 		availableModelsCache = models
+		availableModelsFailures = failures
 		availableModelsLoaded = true
 		galleryGeneration.Add(1)
 		availableModelsMu.Unlock()
 		lastRefreshUnixNano.Store(time.Now().UnixNano())
 
-		return models, nil
+		return loadResult{models, failures}, nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return v.(GalleryElements[*GalleryModel]), nil
+	r := v.(loadResult)
+	return r.models, r.failures, nil
 }
 
 // triggerGalleryRefresh starts a background goroutine that refreshes the
@@ -508,14 +593,19 @@ func triggerGalleryRefresh(galleries []config.Gallery, systemState *system.Syste
 	lastRefreshUnixNano.Store(time.Now().UnixNano())
 	go func() {
 		defer refreshing.Store(false)
-		models, err := AvailableGalleryModels(galleries, systemState)
+		models, failures, err := AvailableGalleryModels(galleries, systemState)
 		if err != nil {
 			xlog.Error("background gallery refresh failed", "error", err)
 			return
 		}
 		availableModelsMu.Lock()
+		// A source that failed this time keeps the models it had: dropping
+		// them for a blip would hide them until the next refresh and throw
+		// away the estimate caches.
+		models = keepFailedSources(availableModelsCache, models, failures)
 		changed := !sameModelSet(availableModelsCache, models)
 		availableModelsCache = models
+		availableModelsFailures = failures
 		availableModelsLoaded = true
 		// Only a real change invalidates the VRAM caches. An unchanged gallery
 		// re-fetched on schedule must not throw away work that is still valid,
@@ -529,6 +619,44 @@ func triggerGalleryRefresh(galleries []config.Gallery, systemState *system.Syste
 			vram.InvalidatePersistentCache()
 		}
 	}()
+}
+
+// keepFailedSources adds back the previous models of every gallery that failed
+// in the new listing, so a partial refresh never shrinks the cache.
+func keepFailedSources(prev, next GalleryElements[*GalleryModel], failures []SourceFailure) GalleryElements[*GalleryModel] {
+	if len(failures) == 0 {
+		return next
+	}
+	failed := make(map[string]struct{}, len(failures))
+	for _, f := range failures {
+		failed[f.Name] = struct{}{}
+	}
+	// Rebuilt in the order of the previous list, so a source that failed
+	// keeps its place and an unchanged gallery still compares as unchanged.
+	byGallery := map[string][]*GalleryModel{}
+	var order []string
+	add := func(m *GalleryModel, fromPrev bool) {
+		name := m.GetGallery().Name
+		_, isFailed := failed[name]
+		if isFailed != fromPrev {
+			return
+		}
+		if _, seen := byGallery[name]; !seen {
+			order = append(order, name)
+		}
+		byGallery[name] = append(byGallery[name], m)
+	}
+	for _, m := range prev {
+		add(m, true)
+	}
+	for _, m := range next {
+		add(m, false)
+	}
+	out := GalleryElements[*GalleryModel]{}
+	for _, name := range order {
+		out = append(out, byGallery[name]...)
+	}
+	return out
 }
 
 // sameModelSet reports whether two model lists describe the same gallery, for
@@ -549,14 +677,14 @@ func sameModelSet(a, b GalleryElements[*GalleryModel]) bool {
 }
 
 // List available backends
-func AvailableBackends(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryBackend], error) {
+func AvailableBackends(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryBackend], []SourceFailure, error) {
 	return availableBackendsWithFilter(galleries, systemState, func(backend *GalleryBackend) bool {
 		return backend.IsCompatibleWith(systemState)
 	})
 }
 
 // AvailableBackendsUnfiltered returns all available backends without filtering by system capability.
-func AvailableBackendsUnfiltered(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryBackend], error) {
+func AvailableBackendsUnfiltered(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryBackend], []SourceFailure, error) {
 	return availableBackendsWithFilter(galleries, systemState, nil)
 }
 
@@ -569,7 +697,7 @@ func AvailableBackendsUnfiltered(galleries []config.Gallery, systemState *system
 // though installing it by name on a worker worked fine, so compatibility is
 // evaluated as a union over the cluster. An empty capabilities slice reproduces
 // AvailableBackends exactly, keeping single-node behavior untouched.
-func AvailableBackendsForCapabilities(galleries []config.Gallery, systemState *system.SystemState, capabilities []string) (GalleryElements[*GalleryBackend], error) {
+func AvailableBackendsForCapabilities(galleries []config.Gallery, systemState *system.SystemState, capabilities []string) (GalleryElements[*GalleryBackend], []SourceFailure, error) {
 	if len(capabilities) == 0 {
 		return AvailableBackends(galleries, systemState)
 	}
@@ -600,12 +728,13 @@ func AvailableBackendsForCapabilities(galleries []config.Gallery, systemState *s
 
 // availableBackendsWithFilter lists available backends, keeping only those
 // accepted by compatible. A nil compatible keeps everything.
-func availableBackendsWithFilter(galleries []config.Gallery, systemState *system.SystemState, compatible func(*GalleryBackend) bool) (GalleryElements[*GalleryBackend], error) {
+func availableBackendsWithFilter(galleries []config.Gallery, systemState *system.SystemState, compatible func(*GalleryBackend) bool) (GalleryElements[*GalleryBackend], []SourceFailure, error) {
 	var backends []*GalleryBackend
+	var failures []SourceFailure
 
 	systemBackends, err := ListSystemBackends(systemState)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Get backends from galleries
@@ -614,7 +743,8 @@ func availableBackendsWithFilter(galleries []config.Gallery, systemState *system
 			return systemBackends.Exists(backend.GetName())
 		})
 		if err != nil {
-			return nil, err
+			failures = append(failures, skipSource(gallery, err))
+			continue
 		}
 
 		if compatible == nil {
@@ -629,7 +759,10 @@ func availableBackendsWithFilter(galleries []config.Gallery, systemState *system
 		}
 	}
 
-	return backends, nil
+	if err := allSourcesFailed(len(galleries), len(backends), failures); err != nil {
+		return nil, failures, err
+	}
+	return backends, failures, nil
 }
 
 func findGalleryURLFromReferenceURL(url string, basePath string) (string, error) {
@@ -746,4 +879,43 @@ func getGalleryElements[T GalleryElement](gallery config.Gallery, basePath strin
 		model.SetInstalled(isInstalledCallback(model))
 	}
 	return models, nil
+}
+
+// AvailableGalleryModelsComplete is AvailableGalleryModels for callers that
+// decide something from what is missing, such as an update check that marks a
+// model as no longer listed. A listing that lost a source is not evidence of
+// anything, so any failed source is an error that names it.
+func AvailableGalleryModelsComplete(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryModel], error) {
+	models, failures, err := AvailableGalleryModels(galleries, systemState)
+	if err != nil {
+		return nil, err
+	}
+	if err := incompleteListing(failures); err != nil {
+		return nil, err
+	}
+	return models, nil
+}
+
+// AvailableBackendsUnfilteredComplete is AvailableBackendsUnfiltered with the
+// same rule as AvailableGalleryModelsComplete.
+func AvailableBackendsUnfilteredComplete(galleries []config.Gallery, systemState *system.SystemState) (GalleryElements[*GalleryBackend], error) {
+	backends, failures, err := AvailableBackendsUnfiltered(galleries, systemState)
+	if err != nil {
+		return nil, err
+	}
+	if err := incompleteListing(failures); err != nil {
+		return nil, err
+	}
+	return backends, nil
+}
+
+func incompleteListing(failures []SourceFailure) error {
+	if len(failures) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(failures))
+	for _, f := range failures {
+		names = append(names, f.Name+" ("+f.Reason+")")
+	}
+	return fmt.Errorf("the gallery listing is incomplete, could not read: %s", strings.Join(names, ", "))
 }

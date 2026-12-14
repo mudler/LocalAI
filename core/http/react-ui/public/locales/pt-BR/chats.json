@@ -685,7 +685,7 @@
       "rowOff": "Desligada: o administrador não permitiu o acesso à rede.",
       "runner": "o complemento que executa os comandos"
     },
-    "allowedHostsOff": "Eles valem quando a rede está ligada.",
+    "allowedHostsOff": "Eles são permitidos sem perguntar, a menos que você desligue a rede para este chat.",
     "allowedHostsNote": "Domínios adicionados pelo seu administrador: {{count}}.",
     "customDomains": "Personalizado alcança os registros de pacotes e estes domínios, definidos pelo seu administrador:",
     "denyDestination": "Bloquear {{host}} neste chat",
@@ -745,7 +745,8 @@
     "source": {
       "trigger": "Gatilho",
       "connector": "Conector",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Add-on: {{name}}"
     },
     "itemUnread": "{{title}}, não lida",
     "arrived": "Nova notificação: {{title}}",
@@ -1629,7 +1630,21 @@
   },
   "subAgents": {
     "waiting": "Aguardando: {{what}}",
-    "looping": "Em loop"
+    "looping": "Em loop",
+    "waitingForYou": "Aguardando você",
+    "question": "Pergunta #{{code}}",
+    "change": "Alteração para aprovar #{{code}}",
+    "answerLabel": "Sua resposta",
+    "send": "Responder",
+    "approve": "Aprovar",
+    "deny": "Negar",
+    "summaryOnly": "Este é um resumo. Veja a alteração completa na página de complementos.",
+    "connection": "Conexão: {{name}}",
+    "ended": {
+      "stopped": "Interrompido",
+      "failed": "Falhou",
+      "expired": "Expirado"
+    }
   },
   "connectionsTabs": {
     "label": "Seções de conexões",
@@ -1962,6 +1977,8 @@
       "exit": "Código de saída {{code}}",
       "notApplied": "Não aplicada",
       "previewStart": "A primeira parte do arquivo.",
+      "pageNoDownload": "Uma página da web não é oferecida para download.",
+"pageSealed": "Este arquivo não pode ser baixado nem pré-visualizado.",
       "downloadButton": "Baixar",
       "downloadFile": "Baixar {{name}}",
       "review": "Revisar e confirmar",

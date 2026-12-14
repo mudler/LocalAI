@@ -89,7 +89,7 @@
 @media (prefers-reduced-motion: reduce) {
   .idn-disclosure > summary .lai-icon { transition: none; }
 }
-.voice-create-page { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--dk-space-5); }
+.voice-create-page { display: flex; flex-direction: column; gap: var(--dk-space-5); }
 .voice-create-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--dk-space-5); align-items: start; }
 .voice-create-form { display: flex; flex-direction: column; background: var(--dk-card); border: 1px solid var(--dk-edge); border-radius: var(--dk-radius-4); min-width: 0; }
 .voice-create-section { display: flex; flex-direction: column; gap: var(--dk-space-3); padding: var(--dk-space-5); border-bottom: 1px solid var(--dk-edge); min-width: 0; }

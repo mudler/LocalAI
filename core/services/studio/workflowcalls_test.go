@@ -152,8 +152,10 @@ var _ = Describe("an agent step that asks before a call", func() {
 		Expect(bashCalls(cr)).To(BeZero(), "the call waits")
 
 		By("a restart of the host")
-		pass(w)
-		Expect(runOf(w, run.ID).Status.Finished()).To(BeFalse())
+		// The end of the agent's turn makes the engine look at the step
+		// again, and a stop during that look interrupts the step. Stop
+		// between two looks: a waiting run has none in flight.
+		until("the run to wait", func() bool { pass(w); return runOf(w, run.ID).Status == workflows.StatusWaiting })
 		w.Close()
 		w = host(cr)
 		DeferCleanup(func() { w.Close() })
@@ -181,7 +183,7 @@ var _ = Describe("an agent step that asks before a call", func() {
 		cr, w, run := start(false)
 		a := waitCall(w)
 		until("the turn of the agent to end", func() bool {
-			info, err := cr.r.svc.Turn(ctx, alice, chatOfStep(cr.st, run.ID))
+			info, err := cr.r.svc.Turn(ctx, alice, chatOfStep(cr.st, run.ID, func() { pass(w) }))
 			Expect(err).NotTo(HaveOccurred())
 			return !info.Running
 		})
@@ -197,15 +199,17 @@ var _ = Describe("an agent step that asks before a call", func() {
 	It("keeps the approval to be told when the message cannot be sent", func() {
 		cr, w, run := start(false)
 		a := waitCall(w)
-		chat := chatOfStep(cr.st, run.ID)
+		chat := chatOfStep(cr.st, run.ID, func() { pass(w) })
 		until("the turn of the agent to end", func() bool {
 			info, err := cr.r.svc.Turn(ctx, alice, chat)
 			Expect(err).NotTo(HaveOccurred())
 			return !info.Running
 		})
+		// Stop the host before the answer: an answer wakes the engine, and a
+		// look it makes before the stop would tell the agent and move the stage.
+		w.Close()
 		_, err := w.AnswerApproval(ctx, alice, a.ID, true, nil)
 		Expect(err).NotTo(HaveOccurred())
-		w.Close()
 		_, err = w.AgentStateForTest(ctx, alice, chat)
 		Expect(err).To(HaveOccurred())
 		got, err := cr.st.GetApproval(ctx, a.ID)
@@ -227,7 +231,7 @@ var _ = Describe("an agent step that asks before a call", func() {
 	It("gives what the chat of the step changes the chain of its run, one hop further", func() {
 		cr, w, run := start(false)
 		waitCall(w)
-		chat := chatOfStep(cr.st, run.ID)
+		chat := chatOfStep(cr.st, run.ID, func() { pass(w) })
 		Expect(cr.r.host.ChainOfChat(ctx, alice, chat)).To(Equal(contract.EventChain{Trace: run.ID, Hops: 1}),
 			"a change made by the agent of a step counts toward the longest chain, as one made by an add-on step does")
 	})
@@ -299,20 +303,27 @@ var _ = Describe("an agent step that asks before a call", func() {
 	})
 })
 
-// chatOfStep is the chat that the waiting agent step works in.
-func chatOfStep(st wfstore.Store, runID string) string {
-	recs, err := st.StepRuns(context.Background(), runID)
-	Expect(err).NotTo(HaveOccurred())
-	for _, rec := range recs {
-		var wait struct {
-			Data struct {
-				Chat string `json:"chat"`
-			} `json:"data"`
+// chatOfStep is the chat that the waiting agent step works in. The call of
+// the agent can wait for its answer before the step records its chat, so
+// it makes a pass and looks again until the step has.
+func chatOfStep(st wfstore.Store, runID string, pass func()) string {
+	var chat string
+	Eventually(func() string {
+		pass()
+		recs, err := st.StepRuns(context.Background(), runID)
+		Expect(err).NotTo(HaveOccurred())
+		for _, rec := range recs {
+			var wait struct {
+				Data struct {
+					Chat string `json:"chat"`
+				} `json:"data"`
+			}
+			if json.Unmarshal(rec.Wait, &wait) == nil && wait.Data.Chat != "" {
+				chat = wait.Data.Chat
+				return chat
+			}
 		}
-		if json.Unmarshal(rec.Wait, &wait) == nil && wait.Data.Chat != "" {
-			return wait.Data.Chat
-		}
-	}
-	Fail("no step waits for a chat")
-	return ""
+		return ""
+	}, 10*time.Second, 10*time.Millisecond).ShouldNot(BeEmpty(), "a step waits for a chat")
+	return chat
 }

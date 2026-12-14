@@ -40,9 +40,14 @@ func (c *Connectors) destinations(ctx context.Context, owner, agentID string) []
 	if err != nil {
 		return nil
 	}
+	list := c.svc.sendListOf(ctx, owner, agentID)
 	var out []destination
 	for _, b := range all {
 		if principal(b.Owner) != principal(owner) || !b.Enabled || !c.canReceiveReports(ctx, b) {
+			continue
+		}
+		b, listed := list.narrow(b)
+		if !listed {
 			continue
 		}
 		var approved []connectors.Channel
@@ -51,7 +56,7 @@ func (c *Connectors) destinations(ctx context.Context, owner, agentID string) []
 				approved = append(approved, ch)
 			}
 		}
-		if len(approved) == 0 || !c.svc.allowCap(ctx, CapabilityRequest{Capability: contract.CapTalkbackChannels, Binding: b.ID, Owner: principal(owner), Agent: agentID}) {
+		if len(approved) == 0 || !c.svc.allowCap(list.mark(ctx), CapabilityRequest{Capability: contract.CapTalkbackChannels, Binding: b.ID, Owner: principal(owner), Agent: agentID}) {
 			continue
 		}
 		d := destination{Binding: b, Channels: approved}
@@ -92,6 +97,11 @@ func (c *Connectors) checkDestination(ctx context.Context, owner, agentID, conne
 	if !ok {
 		return connectors.Binding{}, connectors.Channel{}, fmt.Errorf("%q is not one of the person's connections%s", connection, c.validConnections(ctx, owner, agentID))
 	}
+	list := c.svc.sendListOf(ctx, owner, agentID)
+	narrowed, listed := list.narrow(b)
+	if !listed {
+		return b, connectors.Channel{}, fmt.Errorf("this agent may send only to the destinations listed for it, and the connection %q is not one%s", b.Name, c.validConnections(ctx, owner, agentID))
+	}
 	if err := c.destinationAccess(ctx, b); err != nil {
 		return b, connectors.Channel{}, err
 	}
@@ -100,10 +110,10 @@ func (c *Connectors) checkDestination(ctx context.Context, owner, agentID, conne
 		return b, connectors.Channel{}, fmt.Errorf("the connection %q (%s) cannot receive messages: it is a service that agents use as a tool%s", b.Name, b.Kind, c.validConnections(ctx, owner, agentID))
 	case !b.Enabled:
 		return b, connectors.Channel{}, fmt.Errorf("the connection %q is switched off; tell the person to switch it on, or use another one%s", b.Name, c.validConnections(ctx, owner, agentID))
-	case !c.svc.allowCap(ctx, CapabilityRequest{Capability: contract.CapTalkbackChannels, Binding: b.ID, Owner: principal(owner), Agent: agentID}):
+	case !c.svc.allowCap(list.mark(ctx), CapabilityRequest{Capability: contract.CapTalkbackChannels, Binding: b.ID, Owner: principal(owner), Agent: agentID}):
 		return b, connectors.Channel{}, fmt.Errorf("the owner does not let the connection %q write in channels, or talk-back is off on this server", b.Name)
 	}
-	ch, err := approvedChannel(b, channel)
+	ch, err := approvedChannel(narrowed, channel)
 	return b, ch, err
 }
 

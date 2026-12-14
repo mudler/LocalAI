@@ -7,7 +7,7 @@ import tempfile
 backend = pathlib.Path(__file__).resolve().parents[1]
 cmake = (backend / 'CMakeLists.txt').read_text()
 start = cmake.index('if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../server/server-decision.cpp")')
-block = cmake[start:cmake.index('endif()', start) + len('endif()')]
+block = cmake[start:cmake.index('\nendif()', start) + len('\nendif()')]
 with tempfile.TemporaryDirectory() as tmp:
     root = pathlib.Path(tmp)
     source = root / 'grpc-server'

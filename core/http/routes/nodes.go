@@ -55,6 +55,7 @@ func RegisterNodeSelfServiceRoutes(e *echo.Echo, registry *nodes.NodeRegistry, r
 	node.POST("/:id/deregister", localai.DeactivateNodeEndpoint(registry))
 	node.GET("/:id/models", localai.GetNodeModelsEndpoint(registry))
 	node.POST("/:id/split", localai.NodeSplitEndpoint(registry, options...))
+	node.POST("/:id/staged-models", localai.NodeStagedModelsEndpoint(registry, options...))
 	node.DELETE("/:id", localai.DeactivateNodeEndpoint(registry))
 }
 
@@ -75,6 +76,12 @@ func RegisterNodeAdminRoutes(e *echo.Echo, registry *nodes.NodeRegistry, unloade
 	admin := e.Group("/api/nodes", readyMw, adminMw)
 	admin.GET("", localai.ListNodesEndpoint(registry, options...))
 
+	// Cluster totals of the node telemetry (registered before /:id)
+	admin.GET("/summary", localai.NodesSummaryEndpoint(registry))
+	// Downsampled history of every node (registered before /:id)
+	admin.GET("/history", localai.NodesHistoryEndpoint(registry))
+	admin.GET("/history/daily", localai.NodesDailyHistoryEndpoint(registry))
+
 	// Cluster-wide loaded models (registered before /:id to avoid route conflicts)
 	admin.GET("/models", localai.ListAllNodeModelsEndpoint(registry))
 
@@ -86,6 +93,8 @@ func RegisterNodeAdminRoutes(e *echo.Echo, registry *nodes.NodeRegistry, unloade
 
 	admin.GET("/:id", localai.GetNodeEndpoint(registry, options...))
 	admin.GET("/:id/models", localai.GetNodeModelsEndpoint(registry))
+	admin.GET("/:id/history", localai.NodeHistoryEndpoint(registry))
+	admin.GET("/:id/history/daily", localai.NodeDailyHistoryEndpoint(registry))
 	admin.DELETE("/:id", localai.DeregisterNodeEndpoint(registry, unloader, options...))
 	admin.POST("/:id/drain", localai.DrainNodeEndpoint(registry, unloader))
 	admin.POST("/:id/resume", localai.ResumeNodeEndpoint(registry))
@@ -130,11 +139,23 @@ func RegisterNodeAdminRoutes(e *echo.Echo, registry *nodes.NodeRegistry, unloade
 	admin.PUT("/:id/vram-budget", localai.UpdateVRAMBudgetEndpoint(registry))
 	admin.DELETE("/:id/vram-budget", localai.ResetVRAMBudgetEndpoint(registry))
 
+	// Per-node routing weight (priority). PUT sets a sticky admin override
+	// applied to the next pick; DELETE restores the default weight.
+	admin.PUT("/:id/weight", localai.UpdateNodeWeightEndpoint(registry))
+	admin.DELETE("/:id/weight", localai.ResetNodeWeightEndpoint(registry))
+
 	// Per-node memory limits: the effective values with their source, and
 	// sticky admin overrides of the cluster memory settings.
 	admin.GET("/:id/limits", localai.GetNodeLimitsEndpoint(registry))
 	admin.PUT("/:id/limits", localai.SetNodeLimitsEndpoint(registry))
 	admin.DELETE("/:id/limits", localai.ResetNodeLimitsEndpoint(registry))
+
+	// Storage reclaim of one worker: what it holds, what an admin overrides,
+	// and a preview or a run.
+	admin.GET("/:id/reclaim", localai.GetNodeStorageEndpoint(options...))
+	admin.PUT("/:id/reclaim/settings", localai.SetNodeStorageSettingsEndpoint(options...))
+	admin.DELETE("/:id/reclaim/settings", localai.ClearNodeStorageSettingsEndpoint(options...))
+	admin.POST("/:id/reclaim/run", localai.RunNodeStorageEndpoint(options...))
 
 	// WebSocket proxy for real-time log streaming from workers
 	e.GET("/ws/nodes/:id/backend-logs/:modelId", localai.NodeBackendLogsWSEndpoint(registry, registrationToken, workerHTTPDial), readyMw, adminMw)

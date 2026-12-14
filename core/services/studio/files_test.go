@@ -25,19 +25,20 @@ import (
 )
 
 func newFiles() *files.Service {
-	f, _ := newFilesWithBlobs()
+	f, _, _ := newFilesWithBlobs()
 	return f
 }
 
 // newFilesWithBlobs is newFiles that also returns the blob store, for the
 // table of file handles that connector specs share with the service.
-func newFilesWithBlobs() (*files.Service, blob.Store) {
+func newFilesWithBlobs() (*files.Service, blob.Store, blob.Spool) {
 	blobs, err := blob.NewFS(filepath.Join(GinkgoT().TempDir(), "blobs"))
 	Expect(err).NotTo(HaveOccurred())
 	ws, err := jsonstore.New(filepath.Join(GinkgoT().TempDir(), "workspace"), blobs, jsonstore.Options{Admin: files.AdminPrincipal})
 	Expect(err).NotTo(HaveOccurred())
 	DeferCleanup(func() { _ = ws.Close() })
-	return files.New(ws, files.WithBlobs(blobs)), blobs
+	spool := blob.NewFSSpool(filepath.Join(GinkgoT().TempDir(), "spool"))
+	return files.New(ws, files.WithBlobs(blobs), files.WithSpool(spool)), blobs, spool
 }
 
 func newServiceWithFiles(h *studiotest.GateHarness, f *files.Service) *studio.Service {

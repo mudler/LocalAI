@@ -25,6 +25,9 @@ import (
 
 // Message is what the user sends.
 type Message struct {
+	// To is where the answer goes, for a message with no Sender that a turn of
+	// a messaging chat caused.
+	To   *Destination
 	Text string
 	// Note is the text read from the files, which only the model gets, such
 	// as a voice note's transcript or a document's text.
@@ -451,10 +454,15 @@ func (c *Chat) summary(ctx context.Context) string {
 		return ""
 	}
 	es = SinceCleared(es)
+	// The messages of add-ons that no turn has read go with the next one.
+	unread := map[int64]bool{}
+	for _, e := range UnreadAddonMessages(es) {
+		unread[e.Seq] = true
+	}
 	var lines []string
 	size := 0
 	for _, e := range slices.Backward(es) {
-		if !ModelRole(e.Role) && (e.Role != RoleGoal || e.Note != GoalLineContinue) {
+		if unread[e.Seq] || (!ModelRole(e.Role) && (e.Role != RoleGoal || e.Note != GoalLineContinue)) {
 			continue
 		}
 		l := e.Role + ": " + CapText(c.modelText(e), 1000)
@@ -772,7 +780,7 @@ func (c *Chat) send(ctx context.Context, msg Message, logged bool) error {
 		// from it as it is.
 		logged = true
 	}
-	entry := Entry{Role: RoleUser, Text: text, Note: msg.Note, Attachments: msg.Attachments, Loop: msg.Loop, Invoked: msg.Invoked, Sender: msg.Sender}
+	entry := Entry{Role: RoleUser, Text: text, Note: msg.Note, Attachments: msg.Attachments, Loop: msg.Loop, Invoked: msg.Invoked, Sender: msg.Sender.Shown()}
 	if msg.Goal {
 		entry = Entry{Role: RoleGoal, Text: text, Note: GoalLineContinue, Rev: int64(msg.GoalTurn)}
 	}
@@ -870,6 +878,8 @@ func (c *Chat) send(ctx context.Context, msg Message, logged bool) error {
 	// The text that a death cut off goes into the transcript first, before the
 	// message of this turn (or, for a resume, before the model goes on).
 	cut, history := c.settleCut(ctx, msg.Resume)
+	// Read before this turn's message is stored, which ends the unread ones.
+	posted := c.unreadAddonTexts(ctx)
 	parts := append(carried, withDirective(msg.Directive, c.modelText(entry)))
 	if msg.Resume {
 		if text == "" && msg.Note == "" && len(msg.Attachments) == 0 && len(saved) == 0 {
@@ -883,7 +893,7 @@ func (c *Chat) send(ctx context.Context, msg Message, logged bool) error {
 		}
 		parts = append(parts, msg.HostNote)
 	}
-	full := strings.Join(parts, "\n\n")
+	full := strings.Join(append(posted, parts...), "\n\n")
 	if !logged {
 		entry.Turn = c.turnNow() + 1
 		if msg.Thread != "" {

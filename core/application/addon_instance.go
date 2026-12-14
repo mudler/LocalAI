@@ -27,8 +27,9 @@ import (
 	"github.com/mudler/LocalAI/pkg/xsysinfo"
 )
 
-// addonInstance serves the instance operations of add-ons on a single node.
-// The broker refuses them elsewhere (addonSystemRefusal).
+// addonInstance serves the instance operations of add-ons. The ones that act
+// on one node (the node-bound operations) are refused where there is no single
+// node (addonSystemRefusal); the others run on every add-on owner.
 type addonInstance struct{ a *Application }
 
 // addonRunJob marks the job ID of an upgrade that an upgrade run accepted and
@@ -104,7 +105,7 @@ func (h addonInstance) InstallModel(ctx context.Context, name string) (string, e
 		return "", err
 	}
 	c := h.a.applicationConfig
-	models, err := gallery.AvailableGalleryModels(c.Galleries, c.SystemState)
+	models, _, err := gallery.AvailableGalleryModels(c.Galleries, c.SystemState)
 	if err != nil {
 		return "", err
 	}
@@ -143,7 +144,7 @@ func (h addonInstance) ListBackends(ctx context.Context) (hostops.BackendList, e
 		return hostops.BackendList{}, err
 	}
 	c := h.a.applicationConfig
-	available, err := gallery.AvailableBackends(c.BackendGalleries, c.SystemState)
+	available, _, err := gallery.AvailableBackends(c.BackendGalleries, c.SystemState)
 	if err != nil {
 		return hostops.BackendList{}, err
 	}
@@ -275,7 +276,7 @@ func (h addonInstance) InstallBackend(_ context.Context, name string) (string, e
 		return "", errAddonBackendInstallOff
 	}
 	c := h.a.applicationConfig
-	available, err := gallery.AvailableBackends(c.BackendGalleries, c.SystemState)
+	available, _, err := gallery.AvailableBackends(c.BackendGalleries, c.SystemState)
 	if err != nil {
 		return "", err
 	}
@@ -539,7 +540,7 @@ func (h addonInstance) setAddonUpgrades(ctx context.Context, value bool) error {
 }
 
 // registerAddonInstanceOps registers the system, model, backend, update
-// setting, branding and setup operations.
+// setting, branding, setup, user limit and resource registration operations.
 func (a *Application) registerAddonInstanceOps(b *hostops.Broker) error {
 	var audit hostops.InstanceAudit
 	if g := a.addonGrants; g != nil && g.audit != nil {
@@ -548,7 +549,9 @@ func (a *Application) registerAddonInstanceOps(b *hostops.Broker) error {
 				hostops.OpModelsInstall: hostgrants.AuditModelInstall, hostops.OpBackendsInstall: hostgrants.AuditBackendInstall,
 				hostops.OpBackendsUpgrade: hostgrants.AuditBackendUpgrade, hostops.OpUpdateSettingsSet: hostgrants.AuditUpdateSettings,
 				hostops.OpBrandingSet: hostgrants.AuditBrandingSet, hostops.OpBrandingClear: hostgrants.AuditBrandingClear,
+				hostops.OpUsersLimitSet: hostgrants.AuditUserLimitSet, hostops.OpUsersLimitClear: hostgrants.AuditUserLimitClear,
 				hostops.OpSetupComplete: hostgrants.AuditSetupComplete, hostops.OpSetupReopen: hostgrants.AuditSetupReopen,
+				hostops.OpResourcesRegister: hostgrants.AuditResourceRegister, hostops.OpResourcesRelease: hostgrants.AuditResourceRelease,
 			}
 			// No By: a System operation is recorded with a zero actor.
 			return g.audit.Append(hostgrants.AuditEntry{Event: events[op], AddonID: addonID, Ops: []string{op}, Target: target, OperationID: operationID, Reason: outcome})
@@ -564,6 +567,10 @@ func (a *Application) registerAddonInstanceOps(b *hostops.Broker) error {
 	if a.addonSetup != nil {
 		setup = a.addonSetup
 	}
+	var userLimit hostops.UserLimitStore
+	if a.addonUserLimit != nil {
+		userLimit = a.addonUserLimit
+	}
 	return errors.Join(
 		hostops.RegisterSystemInfo(b, host),
 		hostops.RegisterModels(b, host, audit, jobs),
@@ -571,5 +578,7 @@ func (a *Application) registerAddonInstanceOps(b *hostops.Broker) error {
 		hostops.RegisterUpdateSettings(b, host, audit),
 		hostops.RegisterBranding(b, branding, audit),
 		hostops.RegisterSetup(b, setup, audit),
+		hostops.RegisterUserLimit(b, userLimit, audit),
+		hostops.RegisterResources(b, &hostops.ResourceHost{Registry: addonResourceRegistry{a}, Audit: audit}),
 	)
 }

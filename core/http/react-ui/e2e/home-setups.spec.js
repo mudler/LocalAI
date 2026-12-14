@@ -120,14 +120,34 @@ test.describe('Home setups', () => {
     await expect(page.getByTestId('setup-manage-name-my-default')).toHaveValue('My default')
   })
 
+  test('the tabs sit on the top edge of the card, the active one joined to it', async ({ page }) => {
+    await server(page, { setups: { default: 'coding', setups: [CODING, WRITING] } })
+    await open(page)
+    const tab = page.getByTestId('setup-tab-coding')
+    await expect(tab).toHaveAttribute('aria-pressed', 'true')
+    const tabBox = await tab.boundingBox()
+    const card = page.locator('.home-compose .home-cmd')
+    const cardBox = await card.boundingBox()
+    // No gap: the tab ends on the card's first pixel row, so it covers the
+    // card's top edge, and it starts at the card's left edge.
+    expect(Math.abs(tabBox.y + tabBox.height - (cardBox.y + 1))).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(tabBox.x - cardBox.x)).toBeLessThanOrEqual(1)
+    // The card has a square corner under the tabs and the same surface as the tab.
+    expect(await card.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('0px')
+    const surfaces = await Promise.all([tab, card].map((l) => l.evaluate((el) => getComputedStyle(el).backgroundColor)))
+    expect(surfaces[0]).toBe(surfaces[1])
+  })
+
   test('the default setup is applied on open', async ({ page }) => {
     await server(page, { setups: { default: 'coding', setups: [CODING, WRITING] } })
     await open(page)
     await expect(chipName(page)).toHaveText('Coding')
     await expect(page.getByTestId('home-model-chip')).toContainText('gemma-4-e4b-it-qat-q4_0')
-    await expect(line(page)).toContainText('Coding')
-    // The model, tools and effort are shown by the composer chips, not repeated on the line.
-    await expect(line(page)).not.toContainText('Effort')
+    // Nothing is repeated under the composer while the setup is untouched: the
+    // setup name, model, tools and effort are on the chips, so the line falls
+    // back to the ready line.
+    await expect(line(page)).toHaveCount(0)
+    await expect(page.getByTestId('chat-ready')).toContainText('gemma-4-e4b-it-qat-q4_0')
     await expect(page.getByTestId('setup-chip-edited')).toHaveCount(0)
     await expect(await toolSwitch(page, 'Look things up online')).toBeVisible()
   })
@@ -158,6 +178,9 @@ test.describe('Home setups', () => {
     // Reset puts the switch back.
     await page.getByTestId('setup-reset').click()
     await expect(page.getByTestId('setup-chip-edited')).toHaveCount(0)
+    // With no edit left, the line has nothing to offer and goes away.
+    await expect(page.getByTestId('setup-line')).toHaveCount(0)
+    await expect(page.getByTestId('chat-ready')).toBeVisible()
     files = await toolSwitch(page, 'Your files')
     await expect(files).toHaveAttribute('aria-checked', 'true')
     await files.click()
@@ -369,10 +392,10 @@ test.describe('Home setups', () => {
       ] },
     })
     await open(page)
-    // The line repeats no tool names: the Tools badge is the only summary.
+    // The setup name and the tools are shown by the chips only: the Tools badge
+    // is the single summary of the tools.
     await expect(chipName(page)).toHaveText('Addon only')
-    const text = page.getByTestId('setup-line-text')
-    await expect(text).toHaveText('Addon only')
+    await expect(line(page)).toHaveCount(0)
     await expect(page.getByTestId('chat-tools-count')).toHaveText('1')
     await pick(page, 'mcp')
     await expect(page.getByTestId('chat-tools-count')).toHaveText('1')

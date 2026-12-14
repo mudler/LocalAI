@@ -27,6 +27,8 @@ type state struct {
 	// Epoch counts the resumes of the folder. A handle owns the folder only
 	// while its own epoch is the one in state.json.
 	Epoch int64 `json:"epoch"`
+	// Cloned says lower was made as a clone of a shared base.
+	Cloned bool `json:"cloned,omitempty"`
 }
 
 func (s state) save(dir string) error {

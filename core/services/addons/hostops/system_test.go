@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -58,7 +59,7 @@ var _ = Describe("System operations", func() {
 		// No user holds any feature: a System operation must not ask.
 		f = newFixture(func(string, string) bool { return false })
 		f.b.SetSystemAdminCheck(func(a contract.Actor) bool { return a.UserID == "root" })
-		Expect(f.b.Register(Spec{Op: op, Scope: "read", System: true, Handler: handler})).To(Succeed())
+		Expect(f.b.Register(Spec{Op: op, Scope: "read", System: true, NodeBound: true, Handler: handler})).To(Succeed())
 		auth = &liveAuthority{grants: map[string]Reason{op: ReasonNone, "finetune.get": ReasonNone}}
 		serve()
 	})
@@ -294,5 +295,74 @@ var _ = Describe("System operations", func() {
 		auth.set(op, ReasonNotGranted)
 		_, c := code("op1", op)
 		Expect(c).To(Equal("unknown_op"), "an add-on without the grant learns nothing")
+	})
+
+	Context("when the host refuses node-bound operations", func() {
+		nodeBound := []string{OpSystemInfo, OpModelsRecommend, OpModelsInstall, OpModelsStatus,
+			OpBackendsList, OpBackendsInstall, OpBackendsUpgrade, OpBackendsStatus,
+			OpUpdateSettingsGet, OpUpdateSettingsSet}
+		portable := []string{OpCredentialsStatus, OpCredentialsSet, OpCredentialsDelete,
+			OpBrandingSet, OpBrandingClear, OpSetupComplete, OpSetupReopen}
+		const msg = "this operation works on a single node only"
+
+		registerAll := func(b *Broker) {
+			jobs := NewInstanceJobs()
+			Expect(RegisterSystemInfo(b, nil)).To(Succeed())
+			Expect(RegisterModels(b, nil, nil, jobs)).To(Succeed())
+			Expect(RegisterBackends(b, nil, nil, jobs)).To(Succeed())
+			Expect(RegisterUpdateSettings(b, nil, nil)).To(Succeed())
+			Expect(RegisterCredentials(b, nil, nil)).To(Succeed())
+			Expect(RegisterBranding(b, nil, nil)).To(Succeed())
+			Expect(RegisterSetup(b, nil, nil)).To(Succeed())
+		}
+
+		It("decides NodeBound explicitly for every System operation", func() {
+			b := newFixture(func(string, string) bool { return false }).b
+			registerAll(b)
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			seen := 0
+			for name, spec := range b.specs {
+				if !spec.System {
+					continue
+				}
+				seen++
+				switch {
+				case slices.Contains(nodeBound, name):
+					Expect(spec.NodeBound).To(BeTrue(), name)
+				case slices.Contains(portable, name):
+					Expect(spec.NodeBound).To(BeFalse(), name)
+				default:
+					Fail("System operation " + name + " has no NodeBound decision")
+				}
+			}
+			Expect(seen).To(Equal(len(nodeBound) + len(portable)))
+		})
+
+		It("refuses node-bound operations and runs the others", func() {
+			registerAll(f.b)
+			f.b.DisableSystem(msg)
+			for _, name := range append(slices.Clone(nodeBound), portable...) {
+				auth.set(name, ReasonNone)
+			}
+			for _, name := range nodeBound {
+				status, out := f.call("secret", "n-"+name, name, `{}`)
+				Expect(status).To(Equal(http.StatusConflict), name)
+				Expect(out.Error.Code).To(Equal("conflict"), name)
+			}
+			for _, name := range portable {
+				status, _ := f.call("secret", "p-"+name, name, `{}`)
+				Expect(status).ToNot(Equal(http.StatusConflict), name)
+			}
+		})
+
+		It("reports the refusal per operation", func() {
+			registerAll(f.b)
+			Expect(f.b.OperationRefusal(OpModelsInstall)).To(BeEmpty())
+			f.b.DisableSystem(msg)
+			Expect(f.b.OperationRefusal(OpModelsInstall)).To(Equal(msg))
+			Expect(f.b.OperationRefusal(OpCredentialsSet)).To(BeEmpty())
+			Expect(f.b.OperationRefusal("no.such.op")).To(BeEmpty())
+		})
 	})
 })

@@ -28,13 +28,20 @@ func main() {
 	if ctl := os.Getenv(guestagent.EnvCtl); ctl != "" { //nolint:forbidigo // guest agent entry point; the host passes its settings through the environment
 		runCtl(ctl) // gVisor: no vsock, no PID 1 power-off; never returns
 	}
-	if err := guestagent.Boot(guestagent.RealSys{}, guestagent.BootConfig{Uid: agentUID, Gid: agentGID}); err != nil {
+	cfg := guestagent.BootConfig{Uid: agentUID, Gid: agentGID}
+	// The host shares a second tree for a sandbox whose lower tree is shared.
+	delta := os.Getenv(guestagent.EnvDelta) == "1" //nolint:forbidigo // guest agent entry point; the host passes its settings through the environment
+	if delta {
+		cfg.DeltaTag = "delta"
+	}
+	if err := guestagent.Boot(guestagent.RealSys{}, cfg); err != nil {
 		fail("boot: %v", err)
 	}
 	cmdline, _ := os.ReadFile("/proc/cmdline")
 	fr := &guestagent.Freezer{Path: "/run/upper"}
 	srv := &guestagent.Server{
 		Spawner: newSpawner(),
+		Delta:   delta,
 		Freeze:  fr.Freeze,
 		Thaw:    fr.Thaw,
 		Shutdown: func() error {

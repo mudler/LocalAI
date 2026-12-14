@@ -20,7 +20,7 @@ The sidebar has the items **Chat**, **Models** and **Add-ons**. **Add-ons** open
 `/app/addons`. The add-ons a user shows in the sidebar are listed under it, in order, as indented links with the add-on icon and title; nothing is listed when none is
 shown, and the list is hidden when the sidebar is collapsed. The user adds an add-on to the sidebar with **Show in sidebar** in the menu of its card, and
 changes the order with **Move earlier** and **Move later** in the same menu. Pins belong to the user, follow the user across browsers, and are
-capped at eight. A pin whose add-on is stopped opens the detail view; a pin whose add-on
+capped at eight. A pin whose add-on is stopped opens the [page of the add-on](#the-page-of-an-add-on); a pin whose add-on
 was removed or is hidden is not drawn. Operators who
 need the previous sidebar can set `LOCALAI_LEGACY_NAVIGATION=true` (flag
 `--legacy-navigation`); it also brings back the Add-ons hub, a one-tab bar over `/app/addons` that the legacy sidebar lists. The switch is a rollback aid and is removed one release after the
@@ -39,9 +39,9 @@ The tab has three views, addressed as `/app/addons?tab=plugins&view=browse|insta
 `&plugin=<name@marketplace>` opens the review of that plugin, the link that `local-ai plugins install` and the LocalAI Assistant give for a plugin that runs code. An administrator installs a plugin that runs code, for everyone, from the browser only; a user installs a plugin that runs no code for themselves while `plugins_user_installs` is on. See [Plugins]({{% relref "/features/plugins" %}}) for the rules, the API and the settings.
 
 A tab is addressed as `/app/addons?tab=browse|libraries|plugins`; My add-ons has no `tab`. What the
-former Installed tab showed is the **More details** section of an add-on in My add-ons, so
+former Installed tab showed is on the [page of each add-on](#the-page-of-an-add-on), so
 `?tab=installed` opens My add-ons. The management link of an app
-(`/app/addons?manage=ID`) opens My add-ons with the details of that add-on open.
+(`/app/addons?manage=ID`) opens the **Updates and data** tab of that add-on.
 
 ### Add-on page addresses and model actions
 
@@ -193,13 +193,9 @@ it has tools. A running add-on with a page also has an **Open** link. Each card 
 overflow menu with **Show in sidebar** (or **Remove from sidebar**), **Details**, and, for an
 administrator, **Remove**. A pinned add-on also has **Move earlier** and **Move later** in the
 menu. Showing a ninth add-on in the sidebar opens a dialog that asks the user to remove one
-first. Selecting a card, or **Details**, opens the preview pane beside the list
-(`/app/addons?detail=ID`) and never the main page, because the main page needs a live
-process. The pane shows the name and state, the description, screenshots only when the host
-lists images for the add-on (it lists none today, so no slot is drawn), what the add-on adds
-(its page and its chat tools), **Turn on** or **Turn off**, **Remove** and the version and
-source. For an administrator it also has **More details**: health (with the install time), trust, compatibility,
-storage, data recovery and updates. Administrators also see **Find add-ons**.
+first. Selecting a card, or **Details**, opens the [page of the add-on](#the-page-of-an-add-on)
+and never its main page, because the main page needs a live process. Administrators also
+see **Find add-ons**.
 A caller without the `addons` feature sees only the built-in cards (none today), and the page does not
 call `GET /api/addons/apps` for that caller.
 
@@ -207,8 +203,7 @@ With nothing installed, an administrator sees three add-ons from the sources, ea
 **Install**, and a link to **Find add-ons**. A search that matches nothing says
 that no add-on matches it.
 
-The pane also lists the pages the add-on names in
-`ui.navigation`. The page draws `GET /api/addons/apps`: the icon from the host's icon route, the
+The page draws `GET /api/addons/apps`: the icon from the host's icon route, the
 title in the interface language (falling back to the default text and then to the
 identifier), the description, a state chip (`running`, `starting`, `failed`, `stopped`),
 an **update pending** chip when the owner's cached check reports one, an **Open** link only when the entry
@@ -234,6 +229,75 @@ page, and the list is read again.
 
 The Open link points at `/app/addons/{id}/{page}`, the page of the add-on described in
 [Add-on pages]({{% relref "/addons/contract-reference/apps-and-pages#add-on-pages" %}}) below.
+
+### The Installed list: attention, views and bulk actions
+
+The Installed tab draws its rows on the page itself, with a hairline between them. The state
+of a row is a dot and a word. Only a state that needs a person is coloured: amber for **Needs
+setup** and **Waiting for approval**, red for **Failed**, and the accent colour for an update.
+
+When something needs a person, one strip above the list names it: a failed add-on, a
+connection that needs setup, or a new version that waits for approval. One item shows its
+sentence and its action. Several items show a count, one sentence, and **Review all**, which
+opens a list with one line and one action per item. Each row keeps its own action, and the
+decision (**Set up**, **Review and approve**) is the filled button.
+
+The toolbar has the search box, the **All**, **Running** and **Off** filter and an **Updates**
+button with the number of add-ons that have an update. The **List** and **Table** switch
+chooses the view. The choice is kept in the browser. On a narrow screen only the list is
+shown.
+
+The table has the columns Name, State, What it adds, Version and Source. Name, State and
+Version sort: a click sorts ascending, a second click descending and a third click returns to
+the order of the list. The sorted column has `aria-sort`. Each row has a checkbox, and the
+header checkbox selects every row that is shown. A selection shows a bar with the actions
+that fit it, with the number of add-ons each applies to:
+
+- **Update** applies to the add-ons that have an update the page can start.
+- **Turn on** and **Turn off** apply to the add-ons in the matching state.
+- **Remove** asks first, names the number of add-ons and lists them.
+
+An action runs as a sequence, one add-on at a time, and each row shows its progress. If one
+add-on fails, the others still run. The failed row stays selected and keeps its reason until
+the summary is closed. These actions are for administrators.
+
+On **Find add-ons**, a card is outlined and takes a fill when the pointer or the keyboard
+focus is on it. The **Add to queue** checkbox shows at the corner of the card then, and it is
+always shown on a touch screen. **Details** opens a side sheet with what the add-on adds and
+its facts. When no update check has run, a quiet line next to the result count says so, with
+**Check now**.
+
+### The page of an add-on
+
+Each installed add-on has a page at `/app/addons/<id>`. Its header has the name, the state,
+the description, the version, **Open** (when the add-on has a main page), **Turn on** or
+**Turn off** for an administrator, and a menu with the sidebar actions and **Remove**. The
+tabs are in `?tab=`:
+
+| Tab | Address | Who | What it holds |
+|---|---|---|---|
+| **Overview** | no `tab` | everyone | where your setup stands, the description, screenshots when the host lists images, what the add-on adds (its pages from `ui.navigation` and its chat tools), its skills and connections, and the version, source, ID and data size |
+| **Your setup** | `tab=setup` | everyone, when the add-on asks to act for you | the agents, the connection, the model and the other choices of [your setup]({{% relref "/addons/user-guide#set-up-an-add-on-that-acts-for-you" %}}) |
+| **What it may do** | `tab=permissions` | when the add-on asks to act for you, and administrators | what you allow it, read only, and for administrators the [host access]({{% relref "/addons/contract-reference/host-operations" %}}) of this add-on, whose switches apply at once |
+| **Settings** | `tab=settings` | administrators, when the add-on has settings | the add-on's settings section and its host controls |
+| **Updates and data** | `tab=updates` | administrators | health (with the install time), trust, compatibility, storage, data recovery, updates and **Remove** |
+
+A link to a tab that the caller does not have opens the nearest one: a settings link opens
+**Your setup**, or **Overview**. The addresses of earlier versions still work:
+`/app/addons?detail=<id>` opens the page, `&view=settings` its **Settings** tab, and
+`/app/addons?manage=<id>` its **Updates and data** tab. `setup=1`, with an optional
+`role=`, opens the [setup panel]({{% relref "/addons/user-guide#set-it-up-with-an-agent" %}})
+over **Your setup**: both `/app/addons/<id>?tab=setup&setup=1` and
+`/app/addons?detail=<id>&setup=1` do. A hidden tab is a convenience only:
+the server checks the caller again on every call.
+
+`/app/addons/<id>` is the page in **Add-ons**, not the add-on's own main page, which is
+`/app/addons/<id>/<page>`. One exception keeps older links working: when an add-on opens the
+bare address of an add-on with `sdk.navigation.openApp`, with no `tab` or `setup`, the host
+goes to that add-on's main page.
+
+After an add-on that acts for you is installed, **My add-ons** shows a **Set up** prompt that
+opens **Your setup**. **Later** hides it. Nothing is chosen for you.
 
 ### Management actions
 
@@ -326,6 +390,11 @@ unpacked trees or copies of its programs, so a backup and the time the add-on is
 it do not grow with them. The backup `manifest.json` lists them under `cache`. The owner's access state (resources and shares), the proposals
 of the add-on and the conversation selections are copied beside it.
 
+A server binary built without cgo, as the released binaries are, reads databases with SQLite
+3.41. It cannot back up a database whose schema needs a later release, for example
+`concat()`, `octet_length()` or JSONB, so an upgrade of that add-on is refused. The
+container images are built with cgo and do not have this limit.
+
 Ordinary files are copied sparsely so holes in files such as Sandbox VM disks do not
 become allocated zero-filled regions in the backup. Their logical size and digest stay
 the same. The free-space check counts the space each file has allocated, not its
@@ -361,6 +430,9 @@ recorded before it runs:
    same add-on from the same source and channel with the same verification level. A
    different one is refused before anything stops. The same rule holds for a reinstall of
    retained data. A package that declares an older data format than the data is refused.
+   The one exception is an administrator's [move of an uploaded add-on to a
+   library]({{% relref "/addons/install-and-update" %}}#move-an-uploaded-add-on-to-a-library),
+   which also puts the backup back after a candidate that fails with a new data format.
 2. Admission is blocked, proposals are invalidated, admitted work drains and the add-on
    stops.
 3. A verified backup is made.

@@ -31,6 +31,7 @@ type connectorRow struct {
 	PluginInstallID string `gorm:"index;size:64"`
 	PluginServer    string `gorm:"size:255"`
 	PluginDigest    string `gorm:"size:80"`
+	PluginRevision  string `gorm:"size:32"`
 }
 
 func (connectorRow) TableName() string { return "studio_mcp_connectors" }
@@ -52,7 +53,8 @@ func (r connectorRow) connector() (Connector, error) {
 	c := Connector{ID: r.ID, Owner: r.Owner, Name: r.Name, Transport: r.Transport, URL: r.URL, Command: r.Command,
 		Secrets: append([]byte(nil), r.Secrets...), HasToken: r.HasToken, HasHeaders: r.HasHeaders, HasEnv: r.HasEnv,
 		Enabled: r.Enabled, AgentsOnly: r.AgentsOnly, Created: r.Created.UTC(), Updated: r.Updated.UTC(),
-		PluginInstallID: r.PluginInstallID, PluginServer: r.PluginServer, PluginDigest: r.PluginDigest}
+		PluginInstallID: r.PluginInstallID, PluginServer: r.PluginServer, PluginDigest: r.PluginDigest,
+		PluginRevision: r.PluginRevision}
 	if r.Args != "" {
 		if err := json.Unmarshal([]byte(r.Args), &c.Args); err != nil {
 			return c, err
@@ -78,7 +80,8 @@ func (s *gormStore) Put(ctx context.Context, c Connector) error {
 		return tx.Save(&connectorRow{ID: c.ID, Owner: c.Owner, Name: c.Name, Transport: c.Transport, URL: c.URL, Command: c.Command,
 			Args: args, Secrets: c.Secrets, HasToken: c.HasToken, HasHeaders: c.HasHeaders, HasEnv: c.HasEnv, Enabled: c.Enabled,
 			AgentsOnly: c.AgentsOnly, Created: c.Created, Updated: c.Updated,
-			PluginInstallID: c.PluginInstallID, PluginServer: c.PluginServer, PluginDigest: c.PluginDigest}).Error
+			PluginInstallID: c.PluginInstallID, PluginServer: c.PluginServer, PluginDigest: c.PluginDigest,
+			PluginRevision: c.PluginRevision}).Error
 	})
 }
 

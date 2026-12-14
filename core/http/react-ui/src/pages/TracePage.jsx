@@ -81,11 +81,11 @@ export default function TracePage() {
   )
 
   if (state.loading) {
-    return <div className="page page--wide tf-page" data-testid="trace-page">{back}<div className="tf-loading"><LoadingSpinner size="lg" /></div></div>
+    return <div className="page tf-page" data-testid="trace-page">{back}<div className="tf-loading"><LoadingSpinner size="lg" /></div></div>
   }
   if (!trace) {
     return (
-      <div className="page page--wide tf-page" data-testid="trace-page">
+      <div className="page tf-page" data-testid="trace-page">
         {back}
         <EmptyState
           variant="unavailable"
@@ -117,7 +117,7 @@ export default function TracePage() {
   ].filter(([, v]) => v)
 
   return (
-    <div className="page page--wide tf-page tf-page--narrow" data-testid="trace-page">
+    <div className="page tf-page" data-testid="trace-page">
       {back}
       <header className="tf-head tf-head--col">
         <h1 className="tf-title tf-title--mono">{trace.request?.method} {trace.request?.path}</h1>

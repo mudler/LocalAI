@@ -28,7 +28,7 @@ index c454f6bb3..3d57014fb 100644
      log.cpp
      log.h
 diff --git a/common/common.h b/common/common.h
-index 446e6a210..bd7ea5f7e 100644
+index 0daa4cd8d..ba3c2bcf6 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -229,6 +229,7 @@ inline bool common_grammar_needs_prefill(const common_grammar & g) {

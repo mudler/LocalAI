@@ -55,7 +55,7 @@ The below instruction describes a task. Write a response that appropriately comp
 ### Response:
 ```
 
-See the [prompt-templates](https://github.com/go-skynet/LocalAI/tree/master/prompt-templates) directory in this repository for templates for some of the most popular models.
+See the [prompt-templates](https://github.com/mudler/LocalAI/tree/master/prompt-templates) directory in this repository for templates for some of the most popular models.
 
 
 For the edit endpoint, an example template for alpaca-based models can be:

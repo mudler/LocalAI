@@ -1886,13 +1886,14 @@ test-ui-coverage-check: test-ui-coverage
 
 ## Node-only UI checks that need no server and no browser: eslint (errors
 ## only, warnings are tracked by the editor), the inline-style ratchet, the UI
-## kit ratchet, the colour ratchet, the host UI unit tests, the UI unit tests of every add-on and
+## kit ratchet, the colour ratchet, the page width gate, the host UI unit tests, the UI unit tests of every add-on and
 ## the locale completeness ratchet. Run `npm ci` in core/http/react-ui first.
 test-ui-unit: test-i18n
 	cd core/http/react-ui && npm run lint -- --quiet
 	cd core/http/react-ui && npm run lint:inline-styles
 	cd core/http/react-ui && npm run lint:ui-kit
 	cd core/http/react-ui && npm run lint:colours
+	cd core/http/react-ui && npm run lint:page-widths
 	cd core/http/react-ui && npm run test:unit
 	@set -e; for dir in addons/*/ui; do \
 		[ -f "$$dir/test/run.mjs" ] || continue; \
@@ -1911,21 +1912,21 @@ test-i18n:
 	node --test addons/internal/i18ncheck/test/check.test.mjs
 
 ## The PostgreSQL stores of the chats, agents, connectors, notifications,
-## workspace and triggers. They skip without a database, which would let a
-## cluster-only regression pass, so this target fails when the URL is unset or
-## when any of them skipped. The stores are Ginkgo specs whose names contain
+## workspace, triggers, handover jobs and add-on reminders. They skip without a
+## database, which would let a cluster-only regression pass, so this target fails
+## when the URL is unset or when any of them skipped. The stores are Ginkgo specs whose names contain
 ## "PostgreSQL"; the focus selects them. The packages are listed one by one
 ## because -ginkgo.focus is an error for a test binary that has no Ginkgo.
 POSTGRES_STORE_PKGS = ./core/services/studio/agents ./core/services/studio/connectors \
 	./core/services/notify ./core/services/studio/store ./core/services/studio/triggers \
 	./core/services/studio/workspace/gormstore ./core/services/studio/jobs ./core/services/studio/projects ./core/http/auth \
-	./core/services/plugins/store
+	./core/services/plugins/store ./core/services/addons/reminders ./core/services/studio/handover
 test-postgres:
 	@test -n "$$LOCALAI_TEST_POSTGRES_URL" || { echo 'LOCALAI_TEST_POSTGRES_URL is not set; point it at a database the tests may wipe' >&2; exit 1; }
 	@out=$$($(GOCMD) test -count=1 -v -tags "$(COVERAGE_TAGS)" $(POSTGRES_STORE_PKGS) -ginkgo.focus 'PostgreSQL' -ginkgo.v -ginkgo.no-color 2>&1) || { printf '%s\n' "$$out"; exit 1; }; \
 	printf '%s\n' "$$out" | grep -E '^(Ran [0-9]+ of|ok |FAIL|\s*\[SKIPPED\])' ; \
 	if printf '%s\n' "$$out" | grep -q -- '\[SKIPPED\]'; then echo 'a PostgreSQL test skipped' >&2; exit 1; fi; \
-	test "$$(printf '%s\n' "$$out" | grep -c -- '^Ran [1-9]')" -ge 10 || { echo 'fewer PostgreSQL stores ran than expected' >&2; exit 1; }
+	test "$$(printf '%s\n' "$$out" | grep -c -- '^Ran [1-9]')" -ge 12 || { echo 'fewer PostgreSQL stores ran than expected' >&2; exit 1; }
 
 ## The multi-frontend paths run against the in-process bus (testutil.FakeBus)
 ## under the race detector: two frontends, a worker and the cluster state, with

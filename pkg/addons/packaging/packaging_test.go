@@ -1595,12 +1595,16 @@ var _ = Describe("workflow behavior", func() {
 			Expect(os.MkdirAll(bin, 0o755)).To(Succeed())
 			stub := "#!/bin/sh\n[ \"$1\" = run ] || exit 99\nshift 2\nexec \"" + tool + "\" \"$@\"\n"
 			Expect(os.WriteFile(filepath.Join(bin, "go"), []byte(stub), 0o755)).To(Succeed())
+			// A push to master asks the GitHub API for the last green run. These
+			// specs run offline, so the stub answers with an error: the plan
+			// then has no base commit and builds every add-on.
+			Expect(os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\nexit 1\n"), 0o755)).To(Succeed())
 			output := filepath.Join(dir, "github-output")
 			Expect(os.WriteFile(output, nil, 0o644)).To(Succeed())
 			cmd := exec.Command("sh", "-c", workflowStepScript(workflow, "plan", "plan"))
 			cmd.Dir = dir
 			cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
-				"EVENT="+event, "REF="+ref, "SHA="+rev, "DRAFT=false", "PRERELEASE=false",
+				"EVENT="+event, "REF="+ref, "SHA="+rev, "REPO=mudler/LocalAI", "DRAFT=false", "PRERELEASE=false",
 				"ADDON_OCI_REPOSITORY="+documentedAddonRepository, "GITHUB_OUTPUT="+output)
 			out, runErr := cmd.CombinedOutput()
 			written, err := os.ReadFile(output)

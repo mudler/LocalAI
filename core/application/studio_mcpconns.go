@@ -34,11 +34,21 @@ func (a *Application) initStudioMCPConnectors() {
 		// A local command would run on whichever frontend serves the request.
 		Distributed: a.Distributed() != nil,
 		CallTimeout: a.studioMCPCallTimeout(),
+		FileLimits:  a.studioMCPFileLimits,
 	})
 	if err != nil {
 		return
 	}
 	a.studioMCPConns = svc
+}
+
+// studioMCPFileLimits are the limits of the files kept from one tool result,
+// as the settings say now.
+func (a *Application) studioMCPFileLimits() mcpconns.FileLimits {
+	return mcpconns.FileLimits{
+		Files: a.applicationConfig.EffectiveChatsMCPResultMaxFiles(),
+		Bytes: a.applicationConfig.EffectiveChatsMCPResultMaxMB() << 20,
+	}
 }
 
 // studioMCPCallTimeout is how long a connector tool call may run: the MCP tool

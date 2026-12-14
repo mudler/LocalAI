@@ -324,8 +324,26 @@ func serveAddonAsset(c echo.Context, appConfig *config.ApplicationConfig, kind s
 		return c.NoContent(http.StatusNotFound)
 	}
 	setBrandingAssetHeaders(c, a.ContentType == "image/svg+xml")
+	// The URL names the version of the bytes it was built for. When this
+	// instance holds other bytes (a frontend that has not yet seen the new
+	// layer), a browser must not keep them under that URL.
+	if staleAssetVersion(c.QueryParams()["v"], a.Version) {
+		c.Response().Header().Set("Cache-Control", "no-store")
+	}
 	c.Response().Header().Set("X-Content-Type-Options", "nosniff")
 	return c.Blob(http.StatusOK, a.ContentType, a.Data)
+}
+
+// staleAssetVersion reports whether a ?v= value names an add-on version other
+// than the one served. Values without the add-on prefix are not versions and
+// never count, so a malformed or foreign value keeps the normal headers.
+func staleAssetVersion(values []string, served string) bool {
+	for _, v := range values {
+		if x, ok := strings.CutPrefix(v, brandlayer.VersionPrefix); ok && x != served {
+			return true
+		}
+	}
+	return false
 }
 
 func setBrandingAssetHeaders(c echo.Context, svg bool) {

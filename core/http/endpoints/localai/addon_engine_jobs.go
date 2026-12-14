@@ -32,7 +32,7 @@ type engineBackendInfo struct {
 func listTaggedBackends(ctx context.Context, appConfig *config.ApplicationConfig, clusterCapabilities ClusterCapabilityProvider, clusterInstalled ClusterInstalledProvider, tag string) ([]engineBackendInfo, error) {
 	capabilities := ResolveClusterCapabilities(ctx, clusterCapabilities)
 	installed := resolveClusterInstalled(ctx, clusterInstalled)
-	backends, err := gallery.AvailableBackendsForCapabilities(appConfig.BackendGalleries, appConfig.SystemState, capabilities)
+	backends, _, err := gallery.AvailableBackendsForCapabilities(appConfig.BackendGalleries, appConfig.SystemState, capabilities)
 	if err != nil {
 		return nil, err
 	}

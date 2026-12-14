@@ -117,6 +117,12 @@ var _ = Describe("Control payload wire format", func() {
 			Enabled: true, OffReason: "r", Usage: []byte(`{"bytes":1}`), Error: "e",
 		}, `{"enabled":true,"off_reason":"r","usage":{"bytes":1},"error":"e"}`),
 		Entry("PromptCacheUsageReply, zero value", workerctl.PromptCacheUsageReply{}, `{"enabled":false}`),
+		Entry("ReclaimStatusRequest, zero value", workerctl.ReclaimStatusRequest{}, `{}`),
+		Entry("ReclaimStatusRequest with an override", workerctl.ReclaimStatusRequest{Override: &workerctl.ReclaimOverride{Revision: 2, Models: &workerctl.ReclaimLimits{}}},
+			`{"override":{"revision":2,"models":{}}}`),
+		Entry("ReclaimStatusReply, zero value", workerctl.ReclaimStatusReply{}, `{"override_revision":0}`),
+		Entry("ReclaimRunRequest, zero value", workerctl.ReclaimRunRequest{}, `{"category":"","dry_run":false}`),
+		Entry("ReclaimRunReply, zero value", workerctl.ReclaimRunReply{}, `{"override_revision":0}`),
 
 		Entry("ModelsRunningRequest", workerctl.ModelsRunningRequest{}, `{}`),
 

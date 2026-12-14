@@ -140,6 +140,19 @@ jobs:
           echo "$env:ProgramFiles\Git\usr\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
       - name: Install GNU Make
         run: choco install make -y
+      # The Git for Windows of the runner no longer ships unzip, and the
+      # protoc target of the Makefile needs it. The Chocolatey feed answers
+      # 503 now and then and choco can still exit with 0, so check the shim.
+      - name: Install unzip
+        run: |
+          $shim = Join-Path $env:ChocolateyInstall 'bin\unzip.exe'
+          foreach ($i in 1..5) {
+            choco install unzip -y
+            if (Test-Path $shim) { break }
+            Write-Host "unzip is not installed (try $i of 5)"
+            Start-Sleep -Seconds (10 * $i)
+          }
+          if (-not (Test-Path $shim)) { throw 'unzip is not installed' }
       # App-only check: `make build` produces just the local-ai binary on
       # every platform (the llama.cpp backend is built by its own targets).
       - name: Build LocalAI (CGO disabled, mirrors release config)

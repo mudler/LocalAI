@@ -147,10 +147,11 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 						for _, fn := range mcpFuncs {
 							funcs = append(funcs, fn)
 							input.Tools = append(input.Tools, schema.ORFunctionTool{
-								Type:        "function",
-								Name:        fn.Name,
-								Description: fn.Description,
-								Parameters:  fn.Parameters,
+								Type:           "function",
+								Name:           fn.Name,
+								Description:    fn.Description,
+								Parameters:     fn.Parameters,
+								ParameterOrder: fn.ParameterOrder,
 							})
 						}
 						shouldUseFn = len(funcs) > 0 && cfg.ShouldUseFunctions()
@@ -246,9 +247,18 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 
 			// Create initial response with "queued" status
 			queuedResponse := buildORResponse(responseID, createdAt, nil, schema.ORStatusQueued, input, []schema.ORItemField{}, nil, true)
+			// The goroutine below updates the stored response in place, so the
+			// reply is encoded before it starts.
+			reply, err := json.Marshal(queuedResponse)
+			if err != nil {
+				return err
+			}
 
-			// Create cancellable context for background execution
-			bgCtx, bgCancel := context.WithCancel(context.Background())
+			// The request's context ends with the queued reply below, and the
+			// inference runs on openAIReq's: detach it, keeping its values.
+			bgCtx, bgCancel := context.WithCancel(context.WithoutCancel(input.Context))
+			openAIReq.Context = bgCtx
+			openAIReq.Cancel = bgCancel
 
 			// Store the background response and stamp its owner before the ID
 			// is returned to the client, so later GET/cancel/resume can verify
@@ -258,6 +268,10 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 			// Start background processing goroutine
 			go func() {
 				defer bgCancel()
+				// Detached from the request, but not from the server: shutdown
+				// still has to stop the inference.
+				stop := context.AfterFunc(appConfig.Context, bgCancel)
+				defer stop()
 
 				// Update status to in_progress
 				_ = store.UpdateStatus(responseID, schema.ORStatusInProgress, nil)
@@ -287,7 +301,7 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 			}()
 
 			// Return immediately with queued response
-			return c.JSON(200, queuedResponse)
+			return c.JSONBlob(200, reply)
 		}
 
 		if input.Stream {
@@ -869,9 +883,10 @@ func convertORToolsToFunctions(input *schema.OpenResponsesRequest, cfg *config.M
 				continue
 			}
 			f := functions.Function{
-				Name:        tool.Name,
-				Description: tool.Description,
-				Parameters:  tool.Parameters,
+				Name:           tool.Name,
+				Description:    tool.Description,
+				Parameters:     tool.Parameters,
+				ParameterOrder: tool.ParameterOrder,
 			}
 			funcs = append(funcs, f)
 		}
@@ -3281,9 +3296,10 @@ func convertORToolsToOpenAIFormat(orTools []schema.ORFunctionTool) []functions.T
 		result = append(result, functions.Tool{
 			Type: "function",
 			Function: functions.Function{
-				Name:        t.Name,
-				Description: t.Description,
-				Parameters:  t.Parameters,
+				Name:           t.Name,
+				Description:    t.Description,
+				Parameters:     t.Parameters,
+				ParameterOrder: t.ParameterOrder,
 			},
 		})
 	}

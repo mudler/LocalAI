@@ -419,13 +419,14 @@ options:
 ```
 
 The value is a size in MiB.
-It is off by default (`0`).
+When it is unset, the cache is off, except when [`fit_stream`](#gpu-auto-fit-mode) is on, `gpu_layers` is on auto and experts stay in host memory.
+Then `fit_stream` reserves a cache of a quarter of the host weights, at most 4 GiB, in steps of 256 MiB.
+`0` does not stop that cache: set `fit_stream:off` for that.
 It helps only when expert weights are in host memory, that is with `cpu_moe`, `n_cpu_moe` or a spill from [GPU auto-fit](#gpu-auto-fit-mode).
 The cache uses GPU memory, so lower `gpu_layers` or the auto-fit result may change when you turn it on.
 The feature is experimental upstream.
 A cache that is too small can thrash, because every token evicts its own experts.
-A rough starting point is about 10% of the total expert size.
-LocalAI sets no value on its own.
+A rough starting point for a size of your own is about 10% of the total expert size.
 
 Once the cache is full, every miss is uploaded to the GPU by default.
 You can let the CPU compute a share of the misses from the host experts instead, with `moe_cache_cpu_share`:
@@ -588,14 +589,14 @@ These are set via the `options:` array in the model configuration (format: `key:
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `spec_type` / `speculative_type` | string | `none` | Speculative decoding type, or comma-separated list to chain multiple (see table below) |
+| `spec_type` / `speculative_type` | string | unset | Speculative decoding type, or comma-separated list to chain multiple (see table below). Unset, a model with no draft model and no MTP drafts from the text by itself ([`localai_ngram_auto`]({{%relref "/models/engine-settings#drafting" %}})). `none` turns that off: no drafting at all. |
 | `spec_n_max` / `draft_max` | int | 3 | Maximum number of tokens to draft per step |
 | `spec_n_min` / `draft_min` | int | 0 | Minimum draft tokens required to use speculation |
 | `spec_p_min` / `draft_p_min` | float | 0 | Minimum probability threshold for greedy acceptance |
 | `spec_p_split` | float | 0.1 | Split probability for tree-based branching |
 | `spec_vocab_trim` | `auto`, `off`, number or file | `auto` | For an MTP head: how many token ids it scores for each drafted token. Without a shortlist the head scores the whole vocabulary, which is the largest weight a drafting step reads on a model with a vocabulary of about 250,000 tokens. `auto` scores a shortlist of the common ids (an eighth of the vocabulary) and keeps whichever of the shortlist and the full head is faster on the running server, so text the shortlist does not cover (another language) goes back to the full vocabulary. `off` scores every id. A number is the size of the shortlist, and a file name is a list of token ids (a JSON array, or one id per line). The model still checks every drafted token over the whole vocabulary, so the output does not change: only how many drafts are accepted can change. |
-| `spec_mode` | `auto`, `adaptive`, `fixed` or `off` | `auto` | How LocalAI uses the drafter. `auto`: it chooses among plain decoding, drafts of the limit and drafts of half the limit, whichever is fastest for the current load, from step times and acceptance measured while serving. If the model does not set `spec_n_max`, the backend picks that limit (draft model 16, MTP 6 with `spec_p_min` 0.75, DFlash family 16 but at most the block size minus 1; n-gram keeps its own limits). `adaptive`: always draft, and pick each draft length up to `spec_n_max`. `fixed`: always draft `spec_n_max` tokens, as upstream llama.cpp does. `off`: do not draft, even with a drafter set. |
-| `spec_max_streams` | int | see notes | Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. `0` never pauses. With `spec_mode` `auto` (the default): `1` for MTP and `0` for the other drafters, which Automatic already switches per number of requests. With `adaptive` or `fixed`: `4`. Read only by builds with paged serving. |
+| `spec_mode` | `auto`, `adaptive`, `fixed` or `off` | `auto` | How LocalAI uses the drafter. `auto`: it chooses among plain decoding, drafts of the limit and drafts of half the limit, whichever is fastest for the current load, from step times and acceptance measured while serving. With MTP, EAGLE3 or a DFlash drafter, a request that arrives alone starts with drafts, so it is judged on its own text. If the model does not set `spec_n_max`, the backend picks that limit (draft model 16, MTP 6 with `spec_p_min` 0.75, DFlash family 16 but at most the block size minus 1; n-gram keeps its own limits). `adaptive`: always draft, and pick each draft length up to `spec_n_max`. `fixed`: always draft `spec_n_max` tokens, as upstream llama.cpp does. `off`: do not draft, even with a drafter set. On NVIDIA Jetson Thor the default for a draft model (not EAGLE3) is `fixed`, which was faster there. |
+| `spec_max_streams` | int | see notes | Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. `0` never pauses. With `spec_mode` `auto` (the default): `0` for every drafter, which Automatic already switches per number of requests. The one exception is the text drafter that LocalAI adds on its own to a mixture-of-experts model (no `spec_type`, no draft model, no MTP): its default is `1`. That text drafter also resumes as soon as the count is back at the limit. With `adaptive` or `fixed`: `4`. Read only by builds with paged serving. |
 | `spec_adaptive` | bool | unset | Older form of `spec_mode`: `true` is `adaptive` and `false` is `fixed`. `spec_mode` wins when both are set. |
 
 **Draft-model options** (apply when `spec_type=draft`, i.e. a `draft_model` is configured)
@@ -693,7 +694,7 @@ options:
   - spec_type:draft-mtp
 ```
 
-LocalAI sets no draft length. With `spec_mode` left at `auto`, the backend drafts up to 6 tokens with `spec_p_min` 0.75, and only when drafting is faster than plain decoding for the current load. It drafts for one request at a time: while two or more requests generate, MTP pauses (`spec_max_streams` 1), because on a GB10 with a 35B-A3B model drafting for more requests was slower than plain decoding. Set `spec_n_max` or `spec_p_min` to change these limits, `spec_max_streams` to a higher number (or `0`) to let more requests draft, or `spec_mode:off` to turn drafting off.
+LocalAI sets no draft length. With `spec_mode` left at `auto`, the backend drafts up to 6 tokens with `spec_p_min` 0.75, and only when drafting is faster than plain decoding for the current load. With one request it chooses among plain decoding and two draft lengths. While two or more requests generate, MTP and the DFlash-family drafters draft 3 tokens (your `spec_n_max` when you set one), and only while the measured step time with drafts is lower than the time without them per token gained (it tests plain steps now and then and backs off when drafting loses). Set `spec_n_max` or `spec_p_min` to change these limits, `spec_max_streams` to pause drafting above a number of requests (a model that sets `spec_p_min` above 0 keeps MTP at one request unless it sets this), or `spec_mode:off` to turn drafting off.
 
 Detection runs both at **import time** (the import page (`/app/import-model`) / `POST /models/import-uri` flow range-fetches the GGUF header and writes the options into the generated YAML before you save it) and at **load time** (every llama-cpp model start re-checks the local header and appends the options if `spec_type` isn't already set). To opt out, set an explicit `spec_type:` / `speculative_type:` in your YAML - auto-detection always preserves the user value, including `spec_type:none`.
 
@@ -709,7 +710,7 @@ Detection runs both at **import time** (the import page (`/app/import-model`) / 
 | `spec_type` | `draft-mtp` | Activates MTP. Can be chained with other types (see below). |
 | `spec_n_max` / `draft_max` | `2`-`6` | Maximum number of draft tokens per step. Upstream's PR suggests 2-3 for the tightest acceptance window. When it is not set, the automatic mode uses 6. |
 | `spec_p_min` | `0.75` | Minimum drafter probability to continue a draft. When it is not set, the automatic mode uses 0.75. |
-| `spec_max_streams` | `1` | Drafting pauses while more requests than this generate. When it is not set, the automatic mode uses 1 for MTP. Set a higher number, or `0` (never pause), to let more requests draft. |
+| `spec_max_streams` | `1` | Drafting pauses while more requests than this generate. When it is not set, the automatic mode never pauses (0). Set a number to pause drafting above it. |
 | `mmproj_use_gpu` | `true` for vision | MTP does not require disabling the projector. Keep `mmproj` configured for image input; set this option to `false` to keep the projector on CPU when VRAM is tight. Remove `mmproj` only for text-only use when vision is not needed. |
 
 **Minimal config** (override-only, since auto-detection already covers this for MTP-capable GGUFs):
@@ -801,7 +802,9 @@ It also forwards request `metadata` to the backend, including `enable_thinking` 
 
 `reasoning_effort` is also forwarded to the backend as a `chat_template_kwarg`, so models whose **jinja chat template** keys on it - e.g. gpt-oss (Harmony) or LFM2.5 - honor the **level**, not just the on/off `enable_thinking` flag. This matters for models that ignore `enable_thinking` entirely (LFM2.5 keeps emitting `<think>` for `enable_thinking=false`, but respects `reasoning_effort`).
 
-Set a per-model default in the config so every request inherits it (a per-request `reasoning_effort` still overrides):
+The llama.cpp backend handles it as the OpenAI `reasoning_effort` field: `none` and `off` turn thinking off, and a level that the chat template does not support is rejected with an error that names the supported levels.
+
+Set a per-model default in the config so every request inherits it (a per-request `reasoning_effort` still overrides). A request that sends `enable_thinking: "true"` in `metadata` and no effort of its own also overrides a default of `none`:
 
 ```yaml
 name: my-model

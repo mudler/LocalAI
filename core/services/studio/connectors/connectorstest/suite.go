@@ -183,7 +183,7 @@ func Run(newStore NewStore) {
 		b := binding("b1", "u1", "Bot")
 		b.Caps = []string{"memory.write", "triggers.run"}
 		b.Grants = []connectors.RoleGrant{{Role: "admin", Caps: []string{"memory.write"}}}
-		b.Paired = []connectors.PairedSender{{SenderID: "123", At: t0}}
+		b.Paired = []connectors.PairedSender{{SenderID: "123", At: t0, Me: true}}
 		Expect(s.PutBinding(ctx, b)).To(Succeed())
 		got, err := s.GetBinding(ctx, "b1")
 		Expect(err).NotTo(HaveOccurred())
@@ -191,6 +191,7 @@ func Run(newStore NewStore) {
 		Expect(got.Grants).To(Equal(b.Grants))
 		Expect(got.Paired).To(HaveLen(1))
 		Expect(got.Paired[0].SenderID).To(Equal("123"))
+		Expect(got.Paired[0].Me).To(BeTrue())
 		Expect(got.Paired[0].At.Equal(t0)).To(BeTrue())
 		// A binding that has none reads as none.
 		Expect(s.PutBinding(ctx, binding("b2", "u1", "Bare"))).To(Succeed())
@@ -351,6 +352,19 @@ func Run(newStore NewStore) {
 		Expect(noter.NoteSender(ctx, "b1", "1", connectors.SenderNote{Chat: "C2"})).To(Succeed())
 		l, _ = s.Senders(ctx, "b1", 0)
 		Expect([]string{l[0].Chat, l[0].ChatName, l[0].Reason}).To(Equal([]string{"C2", "", ""}), "a new message replaces the note")
+	})
+	It("keeps the last one-to-one chat of a sender across later group messages", func() {
+		s := newStore()
+		noter, ok := s.(connectors.SenderNoter)
+		if !ok {
+			Skip("this store keeps no notes of a sender")
+		}
+		_ = s.RecordSender(ctx, "b1", "1", "One", true, t0)
+		Expect(noter.NoteSender(ctx, "b1", "1", connectors.SenderNote{Chat: "D1", Direct: true})).To(Succeed())
+		_ = s.RecordSender(ctx, "b1", "1", "One", true, t0.Add(time.Minute))
+		Expect(noter.NoteSender(ctx, "b1", "1", connectors.SenderNote{Chat: "G9"})).To(Succeed())
+		l, _ := s.Senders(ctx, "b1", 0)
+		Expect([]string{l[0].Chat, l[0].DirectChat}).To(Equal([]string{"G9", "D1"}))
 	})
 	It("maps a sender to a chat", func() {
 		s := newStore()

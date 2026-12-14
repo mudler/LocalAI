@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/services/distributed"
 	"github.com/mudler/LocalAI/core/services/messaging"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/pkg/xsync"
 	"github.com/mudler/xlog"
 )
@@ -52,6 +53,12 @@ type ManagementOp[T any, E any] struct {
 	// the install layer does not have to know whether inference is local or
 	// on workers.
 	BackendAvailability gallery.BackendAvailability
+	// SpaceReserver makes room on the disk before an install downloads. The
+	// service fills it in when the caller leaves it empty.
+	SpaceReserver gallery.SpaceReserver
+	// SpaceReserverGate tells whether SpaceReserver wants to run. The service
+	// fills it in together with SpaceReserver.
+	SpaceReserverGate gallery.SpaceReserverGate
 
 	// ModelLock is the cluster-wide lock of the model, taken around the commit
 	// of an install; set by the gallery service when it dispatches a model op.
@@ -126,6 +133,9 @@ type OpStatus struct {
 	// is empty for every other outcome. Readers branch on it, never on the
 	// message.
 	ErrorKey string `json:"error_key,omitempty"`
+	// StorageLimit is set when the operation failed because storage reclaim
+	// cannot make room for its download within the limits.
+	StorageLimit *reclaim.LimitFailure `json:"storage_limit,omitempty"`
 	// RolledBack is true for a failed backend upgrade (or forced install)
 	// whose new build did not start and whose previous build was put back:
 	// the backend still runs the version it ran before. On a cluster it is
@@ -135,18 +145,22 @@ type OpStatus struct {
 	// a worker did not reply (a timeout, or a link that broke after it took
 	// the request). It is neither a failure nor a success; a later check of
 	// the node decides.
-	Unconfirmed        bool    `json:"unconfirmed,omitempty"`
-	Processed          bool    `json:"processed"`
-	Message            string  `json:"message"`
-	Progress           float64 `json:"progress"`
-	Phase              string  `json:"phase,omitempty"`
-	CurrentBytes       int64   `json:"current_bytes,omitempty"`
-	TotalBytes         int64   `json:"total_bytes,omitempty"`
-	TotalFileSize      string  `json:"file_size"`
-	DownloadedFileSize string  `json:"downloaded_size"`
-	GalleryElementName string  `json:"gallery_element_name"`
-	Cancelled          bool    `json:"cancelled"`   // Cancelled is true if the operation was cancelled
-	Cancellable        bool    `json:"cancellable"` // Cancellable is true if the operation can be cancelled
+	Unconfirmed bool `json:"unconfirmed,omitempty"`
+	// Warnings are notes the operation raised without failing: today, what the
+	// GGUF malware scan found in a downloaded file. They stay on the status
+	// (and on the history record) so the UI can show them next to the outcome.
+	Warnings           []string `json:"warnings,omitempty"`
+	Processed          bool     `json:"processed"`
+	Message            string   `json:"message"`
+	Progress           float64  `json:"progress"`
+	Phase              string   `json:"phase,omitempty"`
+	CurrentBytes       int64    `json:"current_bytes,omitempty"`
+	TotalBytes         int64    `json:"total_bytes,omitempty"`
+	TotalFileSize      string   `json:"file_size"`
+	DownloadedFileSize string   `json:"downloaded_size"`
+	GalleryElementName string   `json:"gallery_element_name"`
+	Cancelled          bool     `json:"cancelled"`   // Cancelled is true if the operation was cancelled
+	Cancellable        bool     `json:"cancellable"` // Cancellable is true if the operation can be cancelled
 
 	// Nodes is the per-node breakdown for a fanned-out backend install.
 	// Populated by DistributedBackendManager (per-node terminal status)
@@ -164,27 +178,29 @@ type OpStatus struct {
 // the failure. opStatusWire serializes the error as its Error() string and
 // reconstructs it on read.
 type opStatusWire struct {
-	Deletion           bool           `json:"deletion"`
-	Upgrade            bool           `json:"upgrade,omitempty"`
-	FileName           string         `json:"file_name"`
-	FileIndex          int            `json:"file_index,omitempty"`
-	FileCount          int            `json:"file_count,omitempty"`
-	ErrorMessage       string         `json:"error,omitempty"`
-	ErrorKey           string         `json:"error_key,omitempty"`
-	RolledBack         bool           `json:"rolled_back,omitempty"`
-	Unconfirmed        bool           `json:"unconfirmed,omitempty"`
-	Processed          bool           `json:"processed"`
-	Message            string         `json:"message"`
-	Progress           float64        `json:"progress"`
-	Phase              string         `json:"phase,omitempty"`
-	CurrentBytes       int64          `json:"current_bytes,omitempty"`
-	TotalBytes         int64          `json:"total_bytes,omitempty"`
-	TotalFileSize      string         `json:"file_size"`
-	DownloadedFileSize string         `json:"downloaded_size"`
-	GalleryElementName string         `json:"gallery_element_name"`
-	Cancelled          bool           `json:"cancelled"`
-	Cancellable        bool           `json:"cancellable"`
-	Nodes              []NodeProgress `json:"nodes,omitempty"`
+	Deletion           bool                  `json:"deletion"`
+	Upgrade            bool                  `json:"upgrade,omitempty"`
+	FileName           string                `json:"file_name"`
+	FileIndex          int                   `json:"file_index,omitempty"`
+	FileCount          int                   `json:"file_count,omitempty"`
+	ErrorMessage       string                `json:"error,omitempty"`
+	ErrorKey           string                `json:"error_key,omitempty"`
+	StorageLimit       *reclaim.LimitFailure `json:"storage_limit,omitempty"`
+	RolledBack         bool                  `json:"rolled_back,omitempty"`
+	Unconfirmed        bool                  `json:"unconfirmed,omitempty"`
+	Warnings           []string              `json:"warnings,omitempty"`
+	Processed          bool                  `json:"processed"`
+	Message            string                `json:"message"`
+	Progress           float64               `json:"progress"`
+	Phase              string                `json:"phase,omitempty"`
+	CurrentBytes       int64                 `json:"current_bytes,omitempty"`
+	TotalBytes         int64                 `json:"total_bytes,omitempty"`
+	TotalFileSize      string                `json:"file_size"`
+	DownloadedFileSize string                `json:"downloaded_size"`
+	GalleryElementName string                `json:"gallery_element_name"`
+	Cancelled          bool                  `json:"cancelled"`
+	Cancellable        bool                  `json:"cancellable"`
+	Nodes              []NodeProgress        `json:"nodes,omitempty"`
 }
 
 func (o OpStatus) MarshalJSON() ([]byte, error) {
@@ -208,8 +224,10 @@ func (o OpStatus) MarshalJSON() ([]byte, error) {
 		Nodes:              o.Nodes,
 	}
 	w.ErrorKey = o.ErrorKey
+	w.StorageLimit = o.StorageLimit
 	w.RolledBack = o.RolledBack
 	w.Unconfirmed = o.Unconfirmed
+	w.Warnings = o.Warnings
 	if o.Error != nil {
 		w.ErrorMessage = o.Error.Error()
 	}
@@ -239,8 +257,10 @@ func (o *OpStatus) UnmarshalJSON(data []byte) error {
 	o.Cancellable = w.Cancellable
 	o.Nodes = w.Nodes
 	o.ErrorKey = w.ErrorKey
+	o.StorageLimit = w.StorageLimit
 	o.RolledBack = w.RolledBack
 	o.Unconfirmed = w.Unconfirmed
+	o.Warnings = w.Warnings
 	if w.ErrorMessage != "" {
 		o.Error = errors.New(w.ErrorMessage)
 	} else {
@@ -626,6 +646,7 @@ func (m *OpCache) recordTerminal(jobID string, src terminalSource) {
 			rec.TaskType = TaskUpgrade
 		}
 		rec.ErrorKey, rec.RolledBack, rec.Unconfirmed = status.ErrorKey, status.RolledBack, status.Unconfirmed
+		rec.Warnings = status.Warnings
 		switch {
 		case status.Error != nil:
 			rec.Outcome = OutcomeFailed
@@ -708,6 +729,9 @@ func (m *OpCache) ClearHistory() error {
 func (m *OpCache) DeleteUUID(uuid string) {
 	// Before the keys go: they carry the name and the backend flag.
 	m.recordTerminal(uuid, terminalLocal)
+	if m.galleryService != nil {
+		m.galleryService.ForgetInstallRequest(uuid)
+	}
 
 	deleted := false
 	for _, k := range m.status.Keys() {

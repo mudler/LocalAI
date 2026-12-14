@@ -5,7 +5,7 @@ import { retryDelay } from '../utils/streamRetry'
 
 const RECONNECT_MS = 2000 // first wait; it doubles up to 30 s
 const PAGE = 50 // items per page of the list; "show more" adds one page
-const ALL_KEPT = 500 // the server keeps at most this many per user
+const ALL_KEPT = 1500 // the most the server lists, with the rows of add-ons
 const CHAT_LINK = /^\/app\/chats\/([^/?#]+)/
 
 // The inbox of the chats: the newest notifications, how many are unread, and

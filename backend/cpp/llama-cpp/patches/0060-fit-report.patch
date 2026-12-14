@@ -18,7 +18,7 @@ Drop it when upstream returns the fit's decisions to the caller.
 See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
 
 diff --git a/common/common.cpp b/common/common.cpp
-index a19d13f86..8c3113243 100644
+index e7c27401c..b8f06c9fe 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
 @@ -1237,6 +1237,7 @@ common_gguf_info common_get_gguf_info(const std::string & fname) {
@@ -55,7 +55,7 @@ index a19d13f86..8c3113243 100644
      set_process_priority(params.cpuparams.priority);
  
 diff --git a/common/common.h b/common/common.h
-index 9bfe097c4..43870580f 100644
+index 79e360875..c84698267 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -7,6 +7,7 @@
@@ -150,10 +150,10 @@ index 000000000..038f2b3e2
 +    }
 +}
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 0526fb531..45c009341 100644
+index 986b1eb3a..91ee54864 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -1451,6 +1451,7 @@ private:
+@@ -1452,6 +1452,7 @@ private:
          }
  
          llama_init = common_init_from_params(params_base);

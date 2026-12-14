@@ -21,6 +21,7 @@ func (r *eventRing) stamp(ev session.Event) session.Event {
 	if r == nil {
 		return ev
 	}
+	ev.To = r.to
 	return r.Add(ev)
 }
 

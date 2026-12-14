@@ -174,6 +174,8 @@ func (f *FileStagingClient) allocRemoteOutput(ctx context.Context) (string, func
 func (f *FileStagingClient) releaseRemoteOutputs(remotePaths ...string) {
 	releaser, ok := f.stager.(RemoteTempReleaser)
 	if !ok {
+		xlog.Warn("The file stager cannot release output files; they stay on the worker until its sweep removes them",
+			"node", f.nodeID, "stager", fmt.Sprintf("%T", f.stager))
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), stagedInputReleaseTimeout)

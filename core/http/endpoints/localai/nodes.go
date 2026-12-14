@@ -30,6 +30,8 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/hosthistory"
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/nodes/prefixcache"
 	"github.com/mudler/LocalAI/core/services/workerctl"
@@ -134,7 +136,10 @@ type RegisterNodeRequest struct {
 	// total_disk == 0 as "unknown" and leaves such a node in rotation.
 	TotalDisk     uint64 `json:"total_disk,omitempty"`
 	AvailableDisk uint64 `json:"available_disk,omitempty"`
-	GPUVendor     string `json:"gpu_vendor,omitempty"`
+	// ReclaimProtocol is sent by a worker that writes presence files and
+	// serves the storage reclaim verbs.
+	ReclaimProtocol int    `json:"reclaim_protocol,omitempty"`
+	GPUVendor       string `json:"gpu_vendor,omitempty"`
 	// GPUComputeCapability is the worker GPU's compute capability ("major.minor",
 	// e.g. "12.1" for GB10). Used by the router for per-arch option tuning.
 	GPUComputeCapability string `json:"gpu_compute_capability,omitempty"`
@@ -150,6 +155,9 @@ type RegisterNodeRequest struct {
 	// Workers older than this field omit it; we coerce 0 → 1 below to preserve
 	// historical single-replica behavior.
 	MaxReplicasPerModel int `json:"max_replicas_per_model,omitempty"`
+	// NodeWeight is the operator-set routing weight of the node (priority).
+	// Workers older than this field omit it; Register coerces < 1 to the default.
+	NodeWeight int `json:"node_weight,omitempty"`
 	// VRAMBudget is the worker's operator-set VRAM cap ("80%" or "12GB"). The
 	// registry resolves and enforces it against the raw reported VRAM.
 	VRAMBudget string `json:"vram_budget,omitempty"`
@@ -210,6 +218,8 @@ type registerOptions struct {
 	nats    NATSHandover
 	workers WorkerPeers
 	split   SplitNodes
+	staged  StagedModels
+	storage NodeStorage
 	routes  NodeRouteStates
 	// joins and joinLimiter are the join tokens and the throttle of the callers
 	// that present a token that is not valid.
@@ -475,10 +485,12 @@ func RegisterNodeEndpoint(registry *nodes.NodeRegistry, expectedToken string, au
 			CPULoad1:             req.CPULoad1,
 			TotalDisk:            req.TotalDisk,
 			AvailableDisk:        req.AvailableDisk,
+			ReclaimProtocol:      req.ReclaimProtocol,
 			GPUVendor:            req.GPUVendor,
 			GPUComputeCapability: req.GPUComputeCapability,
 			Capability:           req.Capability,
 			MaxReplicasPerModel:  maxReplicasPerModel,
+			Weight:               req.NodeWeight,
 			SplitServer:          req.SplitServer && nodeType != nodes.NodeTypeAgent,
 			VRAMBudget:           req.VRAMBudget,
 			UnifiedMemory:        req.UnifiedMemory,
@@ -939,8 +951,8 @@ func HeartbeatEndpoint(registry *nodes.NodeRegistry, _ ...RegisterOption) echo.H
 
 		var updatePtr *nodes.HeartbeatUpdate
 		if update.AvailableVRAM != nil || update.TotalVRAM != nil || update.AvailableRAM != nil ||
-			update.AvailableDisk != nil || update.TotalDisk != nil || update.GPUVendor != "" ||
-			update.CPUUsagePercent != nil || update.CPULoad1 != nil {
+			update.AvailableDisk != nil || update.TotalDisk != nil || update.ReclaimableDisk != nil || update.GPUVendor != "" ||
+			update.CPUUsagePercent != nil || update.CPULoad1 != nil || update.HasGPUTelemetry() {
 			updatePtr = &update.HeartbeatUpdate
 		}
 
@@ -959,6 +971,10 @@ func HeartbeatEndpoint(registry *nodes.NodeRegistry, _ ...RegisterOption) echo.H
 				xlog.Warn("Failed to store the route report of a node", "id", id, "error", err)
 			}
 		}
+		// Also when 0: a worker that went back to an older version sends none.
+		if err := registry.SetReclaimProtocol(ctx, id, update.ReclaimProtocol); err != nil {
+			xlog.Warn("Failed to record the reclaim protocol of a node", "id", id, "error", err)
+		}
 		reply := map[string]any{"message": "heartbeat received"}
 		if update.WantLimits {
 			if node, err := registry.Get(ctx, id); err == nil {
@@ -966,6 +982,191 @@ func HeartbeatEndpoint(registry *nodes.NodeRegistry, _ ...RegisterOption) echo.H
 			}
 		}
 		return c.JSON(http.StatusOK, reply)
+	}
+}
+
+// NodeHistoryEndpoint returns the history of one node over a window.
+//
+// @Summary Read the telemetry history of a node
+// @Description Returns the points of tokens per second, power draw, GPU utilisation and memory use of one node, oldest first, with a summary of the window. Up to 1h the points are 30 seconds wide and in the memory of the frontend; a longer window reads the stored 5-minute history (steps of 5m up to 6h, 15m up to 24h, 1h beyond). Without a store the answer covers the last hour and says so in window_seconds. A value that was not known at that time is null. Admin only.
+// @Tags Nodes
+// @Param id path string true "Node ID"
+// @Param window query string false "How far back to read, such as 15m, 1h, 6h, 24h or 7d. A longer window is clamped to 7d." default(1h)
+// @Success 200 {object} hosttelemetry.History
+// @Failure 400 {object} map[string]any "invalid window"
+// @Failure 404 {object} map[string]any "node not found"
+// @Router /api/nodes/{id}/history [get]
+func NodeHistoryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		window, err := hosthistory.ParseWindow(c.QueryParam("window"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		id := c.Param("id")
+		if _, err := registry.Get(c.Request().Context(), id); err != nil {
+			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "node not found"))
+		}
+		history, err := registry.History().History(c.Request().Context(), id, window)
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		return c.JSON(http.StatusOK, history)
+	}
+}
+
+func historyReadError(c echo.Context, err error) error {
+	xlog.Error("Failed to read the telemetry history", "error", err)
+	return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to read the history"))
+}
+
+// NodeDailyHistoryEndpoint returns one node day by day.
+//
+// @Summary Read the daily history of a node
+// @Description Returns one entry for each of the last UTC days, oldest first, with the totals of the last seven days and of the seven before. A day with no data has a null summary. stored is false, and days empty, when the server keeps no history. Admin only.
+// @Tags Nodes
+// @Param id path string true "Node ID"
+// @Param days query int false "How many days, 1 to 90." default(30)
+// @Success 200 {object} hosthistory.Daily
+// @Failure 400 {object} schema.ErrorResponse
+// @Failure 404 {object} schema.ErrorResponse
+// @Router /api/nodes/{id}/history/daily [get]
+func NodeDailyHistoryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		days, err := hosthistory.ParseDays(c.QueryParam("days"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		id := c.Param("id")
+		if _, err := registry.Get(c.Request().Context(), id); err != nil {
+			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "node not found"))
+		}
+		daily, err := registry.History().Daily(c.Request().Context(), id, days)
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		return c.JSON(http.StatusOK, daily)
+	}
+}
+
+// NodesDailyHistoryEndpoint returns every node day by day, added up.
+//
+// @Summary Read the daily history of the cluster
+// @Description Returns the sum of all workers for each of the last UTC days, and the totals of each worker over the range. A worker that was removed keeps its history until it expires. Admin only.
+// @Tags Nodes
+// @Param days query int false "How many days, 1 to 90." default(30)
+// @Success 200 {object} hosthistory.Cluster
+// @Failure 400 {object} schema.ErrorResponse
+// @Router /api/nodes/history/daily [get]
+func NodesDailyHistoryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		days, err := hosthistory.ParseDays(c.QueryParam("days"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		workers, err := registry.HistoryWorkers(c.Request().Context())
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		cluster, err := registry.History().Cluster(c.Request().Context(), workers, days)
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		return c.JSON(http.StatusOK, cluster)
+	}
+}
+
+// ResourcesHistoryEndpoint returns the history of the machine that runs this
+// server, in the shape of NodeHistoryEndpoint.
+//
+// @Summary Read the telemetry history of this machine
+// @Description Returns the points of tokens per second, power draw, GPU utilisation and memory use of the machine that runs this server, oldest first, with a summary of the window. Up to 1h the points are 30 seconds wide and in memory; a longer window reads the stored 5-minute history (steps of 5m up to 6h, 15m up to 24h, 1h beyond). Without a store the answer covers the last hour and says so in window_seconds. A value that was not known at that time is null. Admin only.
+// @Tags Monitoring
+// @Param window query string false "How far back to read, such as 1h, 6h, 24h or 7d. A longer window is clamped to 7d." default(1h)
+// @Success 200 {object} hosttelemetry.History
+// @Failure 400 {object} map[string]any "invalid window"
+// @Router /api/resources/history [get]
+func ResourcesHistoryEndpoint(service func() *hosthistory.Service) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		window, err := hosthistory.ParseWindow(c.QueryParam("window"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		history, err := service().History(c.Request().Context(), hosttelemetry.LocalID, window)
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		return c.JSON(http.StatusOK, history)
+	}
+}
+
+// ResourcesDailyHistoryEndpoint returns this machine day by day.
+//
+// @Summary Read the daily history of this machine
+// @Description Returns one entry for each of the last UTC days, oldest first, with the totals of the last seven days and of the seven before. A day with no data has a null summary. stored is false, and days empty, when the server keeps no history. A frontend of a cluster does not store its own machine: read /api/nodes/history/daily there. Admin only.
+// @Tags Monitoring
+// @Param days query int false "How many days, 1 to 90." default(30)
+// @Success 200 {object} hosthistory.Daily
+// @Failure 400 {object} map[string]any "invalid days"
+// @Router /api/resources/history/daily [get]
+func ResourcesDailyHistoryEndpoint(service func() *hosthistory.Service) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		days, err := hosthistory.ParseDays(c.QueryParam("days"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		daily, err := service().Daily(c.Request().Context(), hosttelemetry.LocalID, days)
+		if err != nil {
+			return historyReadError(c, err)
+		}
+		return c.JSON(http.StatusOK, daily)
+	}
+}
+
+// NodesHistoryEndpoint returns the downsampled history of every node, so that
+// a list of nodes draws its graphs from one request.
+//
+// @Summary Read the downsampled telemetry history of every node
+// @Tags Nodes
+// @Param window query string false "How far back, such as 15m or 1h. Longer than 1h is clamped."
+// @Param step query string false "The width of one point, such as 90s. Rounded up to a multiple of 30s."
+// @Success 200 {object} hosttelemetry.Batch
+// @Failure 400 {object} schema.ErrorResponse
+// @Router /api/nodes/history [get]
+func NodesHistoryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		window, err := hosttelemetry.ParseWindow(c.QueryParam("window"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		step, err := hosttelemetry.ParseStep(c.QueryParam("step"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, err.Error()))
+		}
+		batch, err := registry.TelemetryBatch(c.Request().Context(), window, step)
+		if err != nil {
+			xlog.Error("Failed to read the node telemetry history", "error", err)
+			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to read the node history"))
+		}
+		return c.JSON(http.StatusOK, batch)
+	}
+}
+
+// NodesSummaryEndpoint adds up the telemetry of the healthy nodes. It is a
+// separate route because the node list is a bare array and stays one.
+//
+// @Summary Read the cluster totals of the node telemetry
+// @Description Returns the sum of the tokens per second and of the power draw of the healthy nodes, how many nodes reported power, and how many nodes were counted. A total is left out when no node reports it. Admin only.
+// @Tags Nodes
+// @Success 200 {object} hosttelemetry.Summary
+// @Router /api/nodes/summary [get]
+func NodesSummaryEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		summary, err := registry.TelemetrySummary(c.Request().Context())
+		if err != nil {
+			xlog.Error("Failed to summarise node telemetry", "error", err)
+			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to read node telemetry"))
+		}
+		return c.JSON(http.StatusOK, summary)
 	}
 }
 
@@ -1724,6 +1925,71 @@ func ResetVRAMBudgetEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
 			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to reset vram budget"))
 		}
 		return c.JSON(http.StatusOK, map[string]bool{"reset": true})
+	}
+}
+
+// UpdateNodeWeightRequest is the body for the per-node routing weight endpoint.
+type UpdateNodeWeightRequest struct {
+	// Weight is the relative routing weight, an integer >= 1 (default 100).
+	Weight *int `json:"weight"`
+}
+
+// UpdateNodeWeightEndpoint sets a node's routing weight as a sticky admin
+// override. It applies to the next routing decision: the weighted orderings read
+// the weight from the database on every pick.
+//
+// @Summary Update a node's routing weight
+// @Tags Nodes
+// @Param id path string true "Node ID"
+// @Param request body UpdateNodeWeightRequest true "New weight (integer >= 1)"
+// @Success 200 {object} map[string]int
+// @Failure 400 {object} map[string]any "invalid weight"
+// @Failure 404 {object} map[string]any "node not found"
+// @Router /api/nodes/{id}/weight [put]
+func UpdateNodeWeightEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		ctx := c.Request().Context()
+		nodeID := c.Param("id")
+		if _, err := registry.Get(ctx, nodeID); err != nil {
+			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "node not found"))
+		}
+		var req UpdateNodeWeightRequest
+		if err := c.Bind(&req); err != nil || req.Weight == nil {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, "invalid request body: weight must be an integer"))
+		}
+		if *req.Weight < 1 {
+			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, "weight must be an integer >= 1"))
+		}
+		if err := registry.SetNodeWeight(ctx, nodeID, *req.Weight); err != nil {
+			xlog.Error("Failed to update node weight", "node", nodeID, "weight", *req.Weight, "error", err)
+			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to update node weight"))
+		}
+		return c.JSON(http.StatusOK, map[string]int{"weight": *req.Weight})
+	}
+}
+
+// ResetNodeWeightEndpoint drops the admin override and restores the default
+// weight (100); the worker's LOCALAI_NODE_WEIGHT applies again at its next
+// registration.
+//
+// @Summary Reset a node's routing weight to the default
+// @Tags Nodes
+// @Param id path string true "Node ID"
+// @Success 200 {object} map[string]int
+// @Failure 404 {object} map[string]any "node not found"
+// @Router /api/nodes/{id}/weight [delete]
+func ResetNodeWeightEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		ctx := c.Request().Context()
+		nodeID := c.Param("id")
+		if _, err := registry.Get(ctx, nodeID); err != nil {
+			return c.JSON(http.StatusNotFound, nodeError(http.StatusNotFound, "node not found"))
+		}
+		if err := registry.ResetNodeWeight(ctx, nodeID); err != nil {
+			xlog.Error("Failed to reset node weight", "node", nodeID, "error", err)
+			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to reset node weight"))
+		}
+		return c.JSON(http.StatusOK, map[string]int{"weight": nodes.DefaultNodeWeight})
 	}
 }
 

@@ -190,9 +190,13 @@ func gitOverSSH(client func(map[int]sandbox.PortHandler) gitClient) {
 	owner.chat.Store(policy.Chat{Preset: policy.PresetAll, Rules: []policy.Rule{{Host: "git.test", Port: 25, Allow: false}}})
 	httpDenied(policy.ReasonDenied)
 	cloneOK()
-	owner.chat.Store(policy.Chat{Preset: policy.PresetOff})
+	owner.chat.Store(policy.Chat{Preset: policy.PresetOff, ExplicitOff: true})
 	sshDenied(policy.ReasonOff)
 	httpDenied(policy.ReasonOff)
+	// A chat with no preset of its own (an agent run, a new chat) still uses what the administrator granted.
+	owner.chat.Store(policy.Chat{Preset: policy.PresetOff})
+	cloneOK()
+	httpOK()
 	owner.chat.Store(policy.Chat{Preset: policy.PresetAll})
 	off, all := "off", "all"
 	Expect(owner.update(owner.admin, hostsettings.Patch{Ceiling: &off})).To(Succeed())

@@ -4,6 +4,7 @@
 package routes_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 
@@ -55,9 +56,12 @@ var _ = Describe("Chats connectors endpoints", func() {
 		Entry("test", http.MethodPost, "/api/chats/connectors/c1/test"),
 		Entry("senders", http.MethodGet, "/api/chats/connectors/c1/senders"),
 		Entry("allow", http.MethodPost, "/api/chats/connectors/c1/senders/42/allow"),
+		Entry("notify read", http.MethodGet, "/api/chats/connectors/c1/notify"),
+		Entry("notify set", http.MethodPut, "/api/chats/connectors/c1/notify"),
 		Entry("access", http.MethodGet, "/api/chats/connectors/c1/access"),
 		Entry("access preview", http.MethodPost, "/api/chats/connectors/c1/access/preview"),
 		Entry("pairing", http.MethodPost, "/api/chats/connectors/c1/pairing"),
+		Entry("this is me", http.MethodPut, "/api/chats/connectors/c1/paired/42"),
 		Entry("unpair", http.MethodDelete, "/api/chats/connectors/c1/paired/42"),
 		Entry("share", http.MethodPost, "/api/chats/connectors/c1/share"),
 	)
@@ -199,6 +203,8 @@ var _ = Describe("Chats connectors endpoints", func() {
 			{http.MethodPost, "/api/chats/connectors/" + id + "/test"},
 			{http.MethodGet, "/api/chats/connectors/" + id + "/senders"},
 			{http.MethodPost, "/api/chats/connectors/" + id + "/senders/1/allow"},
+			{http.MethodGet, "/api/chats/connectors/" + id + "/notify"},
+			{http.MethodPut, "/api/chats/connectors/" + id + "/notify"},
 		} {
 			Expect(s.do("bob", c.method, c.path, map[string]any{"name": "x", "agent_id": ag}).Code).To(Equal(http.StatusNotFound), c.method+" "+c.path)
 		}
@@ -236,6 +242,21 @@ var _ = Describe("Chats connectors endpoints", func() {
 		id := decodeJSON(create("alice", map[string]any{"name": "B", "token": specToken, "agent_id": ag}))["id"].(string)
 		Expect(decodeJSON(s.do("alice", http.MethodGet, "/api/chats/connectors/"+id+"/senders", nil))["senders"]).To(BeEmpty())
 		Expect(s.do("alice", http.MethodPost, "/api/chats/connectors/"+id+"/senders/99/allow", nil).Code).To(Equal(http.StatusBadRequest))
+	})
+
+	It("reads where notices go, and refuses a chat the host does not know", func() {
+		ag := agent("alice", "Support", "test-model")
+		id := decodeJSON(create("alice", map[string]any{"name": "B", "token": specToken, "agent_id": ag, "allow": []string{"42", "@ada"}}))["id"].(string)
+		got := decodeJSON(s.do("alice", http.MethodGet, "/api/chats/connectors/"+id+"/notify", nil))
+		Expect(got).To(HaveKeyWithValue("notify_chat", ""))
+		Expect(got).To(HaveKeyWithValue("using_chat", ""), "nobody wrote to the bot: no chat is certain")
+		Expect(got["choices"]).To(ConsistOf(HaveKeyWithValue("chat", "42")), "the allowed ID is a choice, an @username is not")
+		Expect(s.do("alice", http.MethodPut, "/api/chats/connectors/"+id+"/notify", map[string]any{"chat": "999"}).Code).To(Equal(http.StatusBadRequest))
+		Expect(s.do("alice", http.MethodPut, "/api/chats/connectors/"+id+"/notify", map[string]any{"chat": "@ada"}).Code).To(Equal(http.StatusBadRequest))
+		set := s.do("alice", http.MethodPut, "/api/chats/connectors/"+id+"/notify", map[string]any{"chat": "42"})
+		Expect(set.Code).To(Equal(http.StatusOK), set.Body.String())
+		Expect(decodeJSON(set)).To(HaveKeyWithValue("notify_chat", "42"))
+		Expect(decodeJSON(s.do("alice", http.MethodGet, "/api/chats/connectors/"+id, nil))).To(HaveKeyWithValue("notify_chat", "42"))
 	})
 
 	It("has no thread_context field: the answer omits it and a request that sends it is not stored", func() {
@@ -401,6 +422,32 @@ var _ = Describe("Chats connectors endpoints", func() {
 		}
 		rec = s.do("alice", http.MethodPut, "/api/chats/connectors/"+id, map[string]any{"name": "Acts bot", "agent_id": ag, "approval": map[string]any{"mode": "ask"}})
 		Expect(decodeJSON(rec)["approval"]).To(HaveKeyWithValue("acts", BeEmpty()), "a present approval replaces the whole object, acts included")
+	})
+
+	It("marks a paired account as this is me for the owner of the binding only", func() {
+		ag := agent("alice", "Mine", "test-model")
+		rec := create("alice", map[string]any{"name": "Mine bot", "token": specToken, "agent_id": ag, "enabled": true, "allow": []string{"42"}})
+		Expect(rec.Code).To(Equal(http.StatusCreated), rec.Body.String())
+		id := decodeJSON(rec)["id"].(string)
+		path := "/api/chats/connectors/" + id + "/paired/42"
+		me := map[string]any{"me": true}
+		Expect(s.do("alice", http.MethodPut, path, me).Code).To(Equal(http.StatusNotFound), "the sender is not paired yet")
+
+		code := decodeJSON(s.do("alice", http.MethodPost, "/api/chats/connectors/"+id+"/pairing", nil))["code"].(string)
+		Expect(s.conns.Ingest(context.Background(), "telegram", contract.ConnectorInbound{BindingID: id,
+			ConnectorMessage: contract.ConnectorMessage{Chat: "42", Direct: true, SenderID: "42", Text: code}})).To(Succeed())
+		paired := func() []any {
+			return decodeJSON(s.do("alice", http.MethodGet, "/api/chats/connectors/"+id, nil))["paired"].([]any)
+		}
+		Eventually(paired, "10s").Should(ConsistOf(HaveKeyWithValue("me", false)))
+
+		Expect(s.do("bob", http.MethodPut, path, me).Code).To(Equal(http.StatusNotFound))
+		Expect(paired()).To(ConsistOf(HaveKeyWithValue("me", false)))
+		rec = s.do("alice", http.MethodPut, path, me)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		Expect(decodeJSON(rec)["paired"]).To(ConsistOf(HaveKeyWithValue("me", true)))
+		rec = s.do("alice", http.MethodPut, path, map[string]any{"me": false})
+		Expect(decodeJSON(rec)["paired"]).To(ConsistOf(HaveKeyWithValue("me", false)))
 	})
 
 	It("keeps the capabilities of a binding, refuses unknown ones and issues a pairing code to its owner only", func() {

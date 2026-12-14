@@ -17,7 +17,15 @@ import (
 
 // The caller holds mu. Continuity protects both an installed generation and
 // retained bytes, independently of whether grant or recovery services exist.
-func (m *Manager) checkPublisherContinuity(id string, candidate packages.PackageReceipt) error {
+func (m *Manager) checkPublisherContinuity(cmd LifecycleCommand, candidate packages.PackageReceipt) error {
+	id := cmd.AddonID
+	// A move replaces continuity with its own, narrower rule.
+	if cmd.MoveFrom != "" {
+		if cause := m.checkMove(id, cmd.MoveFrom, candidate); cause != nil {
+			return cause
+		}
+		return nil
+	}
 	st := m.journal.Addons[id]
 	prev, ok := lastReceipt(st)
 	if !candidate.ScopedPublisher() && !prev.ScopedPublisher() {
@@ -99,7 +107,7 @@ func (m *Manager) checkPublisherSource(ctx context.Context, op journalOperation,
 // A cached receipt is not a stage. Compare it to the sealed receipt under
 // the owner's package root before reusing its verification or starting it.
 func (m *Manager) resumePublisher(ctx context.Context, op journalOperation, r packages.PackageReceipt, automatic bool) (func(), error) {
-	if err := m.checkPublisherContinuity(op.Command.AddonID, r); err != nil {
+	if err := m.checkPublisherContinuity(op.Command, r); err != nil {
 		return nil, err
 	}
 	if err := m.checkPublisherPublication(ctx, op, r, automatic); err != nil {

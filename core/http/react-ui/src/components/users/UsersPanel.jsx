@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useViewAs } from '../../contexts/ViewAsContext'
 import { adminUsersApi } from '../../utils/api'
-import { canViewAs, filterUsers, filterCounts, accessInfo, accessText, initialOf, userState, USER_FILTERS } from '../../utils/access'
+import { canViewAs, filterUsers, filterCounts, accessInfo, accessText, initialOf, userState, userLimitView, USER_FILTERS } from '../../utils/access'
 import { relativeTime } from '../../utils/p2p'
 import ActionMenu from '../ActionMenu'
 import Dialog from '../Dialog'
@@ -95,9 +95,20 @@ export default function UsersPanel({ addToast, registrationMode, initialQuery = 
   const [weakWarning, setWeakWarning] = useState('')
   const [acknowledgeWeak, setAcknowledgeWeak] = useState(false)
   const [undo, setUndo] = useState(null)
+  const [limit, setLimit] = useState(null)
+
+  // The account limit is a nicety: when it cannot be read, the header shows none.
+  const fetchLimit = useCallback(async () => {
+    try {
+      setLimit(userLimitView(await adminUsersApi.getLimit()))
+    } catch {
+      setLimit(null)
+    }
+  }, [])
 
   const fetchUsers = useCallback(async () => {
     setLoading(true)
+    fetchLimit()
     try {
       const data = await adminUsersApi.list()
       setUsers(Array.isArray(data) ? data : data.users || [])
@@ -109,7 +120,7 @@ export default function UsersPanel({ addToast, registrationMode, initialQuery = 
       setLoaded(true)
       setLoading(false)
     }
-  }, [])
+  }, [fetchLimit])
 
   const fetchFeatures = useCallback(async () => {
     try {
@@ -289,6 +300,14 @@ export default function UsersPanel({ addToast, registrationMode, initialQuery = 
             { key: 'active', label: t('users.summary.active'), value: activeCount, unit: t('users.summary.activeUnit') },
             { key: 'waiting', label: t('users.summary.waiting'), value: waitingCount, unit: t('users.summary.waitingUnit'), tone: waitingCount ? 'warn' : undefined },
             { key: 'admins', label: t('users.summary.admins'), value: counts.admins, unit: t('users.summary.adminsUnit', { count: users.length }) },
+            ...(limit ? [{
+              key: 'limit',
+              label: t('users.summary.limit'),
+              value: limit.used,
+              unit: t('users.summary.limitUnit', { max: limit.max }),
+              tone: limit.full ? 'warn' : undefined,
+              note: limit.full ? t('users.summary.limitReached') : undefined,
+            }] : []),
           ]}
         />
       )}

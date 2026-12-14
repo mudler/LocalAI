@@ -226,5 +226,6 @@ func (r *VLLMDistributed) heartbeatBody() map[string]any {
 	if aggregate.TotalVRAM > 0 && !aggregate.UsageUnknown {
 		body["available_vram"] = aggregate.FreeVRAM
 	}
+	xsysinfo.ReadGPUTelemetry().AddTo(body)
 	return body
 }

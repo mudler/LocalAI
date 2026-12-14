@@ -282,7 +282,7 @@ func (r *Recovery) reconcileUpgrade(ctx context.Context, addonID string, j journ
 	switch j.Phase {
 	case "migrating", "healthy", "publishing":
 		prev := info.Generation
-		if j.FormatChanged {
+		if j.FormatChanged && !j.Rollback {
 			_ = r.saveState(addonID, State{State: StateNeedsRecovery, Since: r.cfg.Now().UTC(), RecoveryBackup: j.Backup, Pinned: j.Backup,
 				PreviousGeneration: prev, Reason: "the migration to a new data format was interrupted; the previous package cannot read the data the new one began to change"})
 			return r.clearJournal(addonID)

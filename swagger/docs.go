@@ -382,7 +382,7 @@ const docTemplate = `{
         },
         "/api/addons/apps/{id}/stop": {
             "post": {
-                "description": "Administrators only. Records the desired state disabled through the same lifecycle manager and owner as the typed disable action; the owner drains and stops the process and keeps all data. The body carries the generation the caller saw in the apps list: a different installed generation is denied before anything is recorded. The operationId is the identity of the change: repeat it to replay safely, and after an outcome_unknown response poll operation-status with it instead of submitting a new operation. Non-administrators are denied (403) whatever the body says.",
+                "description": "Administrators only. Records the desired state disabled through the same lifecycle manager and owner as the typed disable action; the owner drains and stops the process and keeps all data. The body carries the generation the caller saw in the apps list: a different installed generation is denied before anything is recorded. The operationId is the identity of the change: repeat it to replay safely, and after an outcome_unknown response poll operation-status with it instead of submitting a new operation. Non-administrators are denied (403) whatever the body says. An add-on that the preinstall file requires is refused (403, type required_by_deployment).",
                 "consumes": [
                     "application/json"
                 ],
@@ -839,7 +839,7 @@ const docTemplate = `{
         },
         "/api/addons/files": {
             "post": {
-                "description": "Administrators only (an administrator's session or API key). Multipart form with one part named file, the add-on zip made by ` + "`" + `make addons-zip` + "`" + `. The bytes stream to the add-on owner, which keeps them in a private staging area for one hour, bound to the uploading user, and verifies the file: its digest manifest, its paths and sizes, its platform and its add-on manifest. Nothing is installed. Returns the file ID, the sha256 of the file, the add-on ID, version, platform and API range, the host operations the manifest asks for, how the file relates to the installed version (new, upgrade, same or downgrade) and the origin \"local file, unsigned\": nothing signs a local file, so the administrator chooses what to install. The install is host-grants/preview and host-grants/install with sourceId local-file and version equal to the file ID; it needs the administrator's own browser session. Refusals carry the rule that failed as the error type: bad_zip, unsafe_path, unsupported_entry, too_large, too_many_files, compression_ratio, bad_manifest, digest_mismatch, wrong_platform or bad_mode. No MCP tool maps to this route.",
+                "description": "Administrators only (an administrator's session or API key). Multipart form with one part named file, the add-on zip made by ` + "`" + `make addons-zip` + "`" + ` or a signed bundle made by ` + "`" + `local-ai addons export` + "`" + `. The bytes stream to the add-on owner, which keeps them in a private staging area for one hour, bound to the uploading user, and verifies the file: its digest manifest, its paths and sizes, its platform and its add-on manifest. Nothing is installed. Returns the file ID, the sha256 of the file, the add-on ID, version, platform and API range, the host operations the manifest asks for, how the file relates to the installed version (new, upgrade, same or downgrade) and the origin. Nothing signs an add-on zip (origin \"local file, unsigned\"), so the administrator chooses what to install. The signature of a signed bundle is verified before anything is extracted, against the signer the bundle states; the answer then has signed, signer, issuer, libraryId, libraryUrl and newLibrary. A completed install adds a new library, which serves only the add-ons installed from its files; an upload or a preview does not add it. The install is host-grants/preview and host-grants/install with sourceId local-file and version equal to the file ID; it needs the administrator's own browser session. Refusals carry the rule that failed as the error type: bad_zip, unsafe_path, unsupported_entry, too_large, too_many_files, compression_ratio, bad_manifest, digest_mismatch, wrong_platform or bad_mode, and for a signed bundle also bad_bundle, bundle_refused, library_removed or library_url_in_use. No MCP tool maps to this route.",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -849,7 +849,7 @@ const docTemplate = `{
                 "tags": [
                     "Addons"
                 ],
-                "summary": "Upload an add-on zip file to install from a file (administrators)",
+                "summary": "Upload an add-on zip or signed bundle to install from a file (administrators)",
                 "parameters": [
                     {
                         "type": "file",
@@ -1207,7 +1207,7 @@ const docTemplate = `{
         },
         "/api/addons/host-grants/install": {
             "post": {
-                "description": "Administrators only, from their own browser session (same-origin fetch, X-LocalAI-Confirm equal to addonId@digest, the add-on and the digest of the approved package). API keys, bearer tokens, MCP sessions and tool calls are refused with 403 not_human_surface. Carries the approval the dialog collected: the digest of the previewed package, the operations ticked, the revision of the grants document and the preview nonce. The owner stages the package again and grants only the operations that are approved AND declared by that verified manifest AND registered by the host AND not denied; a different package is 409 approval_stale, a changed document 409 revision_conflict, an expired or reused nonce 409 approval_stale. A required operation that is neither held nor approved is refused (approval_required) and one that a deny rule blocks is 403 blocked_by_policy; nothing is written then. An unsigned package (a local file, or one from a library that requires no signature) that asks for a privileged operation or a credential host also needs approve.acknowledgeUnsigned, or the answer is 403 unsigned_not_acknowledged. For action upgrade, expectedDigest and candidateDigest pin the upgrade as in the plain upgrade. The plain dispatch install carries no approval. Repeating the operationId with the same request returns the recorded operation. After outcome_unknown keep the operationId and poll the operation status.",
+                "description": "Administrators only, from their own browser session (same-origin fetch, X-LocalAI-Confirm equal to addonId@digest, the add-on and the digest of the approved package). API keys, bearer tokens, MCP sessions and tool calls are refused with 403 not_human_surface. Carries the approval the dialog collected: the digest of the previewed package, the operations ticked, the revision of the grants document and the preview nonce. The owner stages the package again and grants only the operations that are approved AND declared by that verified manifest AND registered by the host AND not denied; a different package is 409 approval_stale, a changed document 409 revision_conflict, an expired or reused nonce 409 approval_stale. A required operation that is neither held nor approved is refused (approval_required) and one that a deny rule blocks is 403 blocked_by_policy; nothing is written then. An unsigned package (a local file, or one from a library that requires no signature) that asks for a privileged operation or a credential host also needs approve.acknowledgeUnsigned, or the answer is 403 unsigned_not_acknowledged. For action upgrade, expectedDigest and candidateDigest pin the upgrade as in the plain upgrade. With move, the call moves the data of an add-on installed from an unsigned file upload to the signed library release of the move preview (action upgrade, or install for retained data): X-LocalAI-Confirm is then addonId@digest@previousReceipt, move.confirm must be true (400 confirmation_mismatch), the nonce must come from a move preview, and a previous package that changed since is 409 approval_stale. A verified backup is taken first, the add-on is upgraded in place, and a package that does not start leaves what ran before running. The plain dispatch install carries no approval. Repeating the operationId with the same request returns the recorded operation. After outcome_unknown keep the operationId and poll the operation status.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1255,7 +1255,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "revision_conflict or approval_stale",
+                        "description": "revision_conflict, approval_stale or operation_unavailable",
                         "schema": {
                             "$ref": "#/definitions/addons.AddonErrorResponse"
                         }
@@ -1271,7 +1271,7 @@ const docTemplate = `{
         },
         "/api/addons/host-grants/preview": {
             "post": {
-                "description": "Administrators only (an administrator's session or API key). The owner resolves and stages the release, reads the verified manifest of the staged package, computes the answer against the policy and discards the stage. Returns the digest of the staged package, the requested operations with plain text and risk, and for each one held (already allowed), grantable, blocked (a deny rule, which wins over every grant) or unsupported; canInstall false with blockedRequired when a required operation is blocked; whether the blanket approval would grant on install; the revision of the grants document; and a single-use nonce (five minutes, bound to the caller's credential, the add-on, the digest and the revision) that the install must present. Operations granted before an earlier uninstall carry hinted true so the dialog may tick them; a hint grants nothing. Changes no state.",
+                "description": "Administrators only (an administrator's session or API key). The owner resolves and stages the release, reads the verified manifest of the staged package, computes the answer against the policy and discards the stage. Returns the digest of the staged package, the requested operations with plain text and risk, and for each one held (already allowed), grantable, blocked (a deny rule, which wins over every grant) or unsupported; canInstall false with blockedRequired when a required operation is blocked; the declared operations this deployment cannot run in unavailable, with the reason (not offered for approval; a required one makes canInstall false); whether the blanket approval would grant on install; the revision of the grants document; and a single-use nonce (five minutes, bound to the caller's credential, the add-on, the digest and the revision) that the install must present. Operations granted before an earlier uninstall carry hinted true so the dialog may tick them; a hint grants nothing. With move true the preview is of moving the data of an add-on installed from an unsigned file upload to this signed library release: the answer also carries move, with the origin, version and digest the data comes from, the library it goes to and previousReceipt, which the install must send back; 409 move_source_not_upload, move_target_unverified, move_other_addon, move_version_older, move_other_publisher or incompatible_data_format say why the data cannot move. Changes no state.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1448,7 +1448,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "revision_conflict or operation_conflict",
+                        "description": "revision_conflict, operation_conflict or operation_unavailable",
                         "schema": {
                             "$ref": "#/definitions/addons.AddonErrorResponse"
                         }
@@ -2907,6 +2907,404 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/addons/trusted-publishers": {
+            "get": {
+                "description": "Returns the revision of the publisher policy and the enrolled publishers. A named administrator's session or API key is needed. No MCP tool maps to this route.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Addons"
+                ],
+                "summary": "List the trusted add-on publishers (administrators)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "publishers": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/publishers.Publisher"
+                                    }
+                                },
+                                "revision": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Stores the publisher that was previewed: the request carries the review token and the fingerprint the administrator checked. Installs nothing and grants nothing. X-LocalAI-Confirm must be \"trusted-publishers\".",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Addons"
+                ],
+                "summary": "Enroll a trusted add-on publisher (administrator browser session)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "trusted-publishers",
+                        "name": "X-LocalAI-Confirm",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "Previewed publisher",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/publishers.Enrollment"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/publishers.Publisher"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/trusted-publishers/preview": {
+            "post": {
+                "description": "Checks the trusted root and the identity and answers with the fingerprint to compare with the publisher and a review token for the save. Stores nothing. X-LocalAI-Confirm must be \"trusted-publishers\"; API keys, MCP sessions and tool calls are refused.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Addons"
+                ],
+                "summary": "Preview a trusted add-on publisher before enrolling it (administrator browser session)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "trusted-publishers",
+                        "name": "X-LocalAI-Confirm",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "Publisher details",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/publishers.Draft"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "fingerprint": {
+                                    "type": "string"
+                                },
+                                "id": {
+                                    "type": "string"
+                                },
+                                "identity": {
+                                    "type": "string"
+                                },
+                                "issuer": {
+                                    "type": "string"
+                                },
+                                "label": {
+                                    "type": "string"
+                                },
+                                "repositories": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                },
+                                "reviewToken": {
+                                    "type": "string"
+                                },
+                                "revision": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/trusted-publishers/{id}": {
+            "delete": {
+                "description": "Removes the publisher at the listed revision. X-LocalAI-Confirm must equal the publisher ID.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Addons"
+                ],
+                "summary": "Remove a trusted add-on publisher (administrator browser session)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Publisher ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Publisher ID",
+                        "name": "X-LocalAI-Confirm",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "Revision of the publisher policy",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "revision": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "revision": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/agent-setup": {
+            "get": {
+                "description": "Returns what the add-on suggests to change in a saved agent that works for it (capabilities.delegation.agentSetup: the add-on itself, its skills, text for the agent's instructions, and act grants for unattended runs, each with the add-on's reason), the agent roles it declares, and each of the caller's own saved agents with what it already has of the suggestion (has), where it is used (uses: chats and automations), whether it works for the add-on now (delegated) and its roles there. Agents shared with the caller are not listed: the caller cannot change them. All text of the suggestion is the add-on's own, plain text. An add-on that declares no capabilities.delegation, or that the caller cannot see, is 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Read what an add-on suggests for your agents, and where each stands",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The suggestion and the caller's agents",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AgentSetupResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on, or it declares no setup, or saved agents are off for the caller",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The add-on owner or the agents are unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Applies a list of changes to one of the caller's own saved agents in one save, all or none: add the add-on (addAddon, value: its ID), add one of the skills it suggests (addSkill), append text to the agent's instructions (appendInstructions: the suggested text as the caller left it, plain text without control or format characters, at most 2000 characters, only when the add-on suggests instructions), and give an act grant it asks for (grant). The changes that narrow the agent (removeAddon of this add-on, removeSkill, removeInstructions of text on lines of its own, revoke of an act grant) are what undo sends, and stay open after a version that no longer suggests what they take away. Every change that widens the agent must be in the suggestion of the add-on installed now: a later version that suggests more applies nothing by itself. The request names the revision of the agent the caller read; an agent changed since is refused with 409 agent_changed. The answer lists the changes that took effect and the request that undoes them (undo), and reconfirm when the agent works for the add-on and gained an act grant: its runs hold it only after the delegation is saved again. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session, an add-on page or a tool call is refused with 403 not_human_surface.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Apply the changes you ticked to one of your agents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The agent, its revision and the changes",
+                        "name": "setup",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/addons.AgentSetupRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The changes that took effect and how to undo them",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AgentSetupResult"
+                        }
+                    },
+                    "400": {
+                        "description": "A change the add-on does not suggest, or that cannot be applied",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or agent",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "agent_changed: the agent changed since the caller read it",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The add-on owner or the agents are unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/addons/{id}/assets/{digest}/{path}": {
             "get": {
                 "description": "Streams one file the addon manifest declares as UI code (the entry module or a style sheet) from the verified package on the owner, relayed through the receiving frontend. The digest in the path is the sha256 of the installed package, in lower-case hex, as listed in the ui entry of the apps list. The file is served only while the addon is installed and enabled and the digest is the current one; a file the manifest does not declare, a traversal, a directory, another addon, an older package, a disabled or uninstalled addon and a missing feature all give a denial without any file content, and a denial is never cached. The response is text/javascript or text/css with X-Content-Type-Options nosniff and Cache-Control private, max-age=31536000, immutable: the URL changes with the package, so the file never changes under it. The caller is authenticated by an API key header or by the same-origin browser session; a credential in the URL is never accepted. The addon process is never asked.",
@@ -2979,9 +3377,220 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/addons/{id}/delegation": {
+            "get": {
+                "description": "Returns the connection, the model and the saved agents with their allowed tools (delegatedAgents; agent and agentTools repeat the first) that the signed-in person delegated to the add-on, the ID the add-on uses for them, the delegated host operations the add-on asks for (connector.notify, connector.actions, model.chat, agent.run, agent.result, delegation.get), the person's connections that it may be given and, when it asks for agent.run, the person's own saved agents and the tools of one of them (toolChoices: of the agent in the \"agent\" query parameter, else of the delegated agent). An agent whose tools cannot be read now is marked (toolsUnavailable, toolChoicesUnavailable) and does not fail the read. severalAgents says that more than one agent may be chosen. With withAddon, withSkill or withGrant the tools and grants listed are those the agent would have after that change (the changes of the agent setup routes), so a person can tick tools before anything is saved; nothing is written, and a change the add-on does not suggest is 400. The other fields describe what is stored. An add-on whose events name people to remind may be given the inbox, connections and their purposes with no delegated operation (asks is then empty). An add-on that asks for none and reminds nobody, or that the caller cannot see, is 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Read what you delegated to an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "A saved agent of the caller whose tools to list",
+                        "name": "agent",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "List the tools as if the add-on were added to the agent",
+                        "name": "withAddon",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "As if these suggested skills were added",
+                        "name": "withSkill",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "As if these suggested act grants were given",
+                        "name": "withGrant",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "What the caller delegated",
+                        "schema": {
+                            "$ref": "#/definitions/addons.DelegationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "A previewed change that the add-on does not suggest",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on, or it asks for nothing",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Delegates one connection of the signed-in person (connector.notify sends to its notification chat, and connector.actions reads the answers), one model (model.chat runs it as the person, against their usage and quota) and saved agents with the tools their runs may call (agent.run runs one as the person, unattended) to the add-on. With toolCalls the add-on may also run the ticked tools that only read itself, with no model (tool.call). With conversations it may post messages into the conversations in which the person used it (conversation.post). With inbox it may add notifications to the person's inbox (inbox.post). One agent is given with agent, agentTools, agentToolHashes and agentActs; several with delegatedAgents, at most 16, each checked in the same way, and only for an add-on that declares feature level 24. An already delegated agent whose tools cannot be read now is kept with at most the tools it already allows. With showToolNames the add-on is also told, by delegation.get, the names of the ticked tools that its runs would have and where each comes from. Each may be empty; the write replaces the whole delegation, except that a write without connections that names the same first connection keeps the stored connections, and an agent given without roles keeps its roles. The connection must be the person's own, the model one the person may use, the agent one of the person's own saved agents, and each tool one that the agent has. A tool the agent gains later is off until it is allowed here. Each tool is kept with who serves it and a digest of its definition, and the act grants the agent holds are kept as the most its runs hold: a tool that changes is off, and a grant the agent gains later is not held, until the person saves again (the read says reconfirm). The save carries what the person saw (agentToolHashes from the hash of each tool in toolChoices, and agentActs from toolActs); when the agent changed since, it is refused with 409 choice_changed. An agent of delegatedAgents that the person did not look at is sent with keepChanged: its changed tools and the grants it held stay as stored, so the read still says reconfirm for it. The add-on gets nothing it does not ask for. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session or a tool call is refused with 403 not_human_surface, so no model or add-on can delegate for a person. The ID of the delegation stays the same across changes.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Choose the connection, the model and the agents an add-on may use for you",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The connection, the model and the agents",
+                        "name": "delegation",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/addons.DelegationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "What the caller delegated after the write",
+                        "schema": {
+                            "$ref": "#/definitions/addons.DelegationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Not the caller's connection or agent, a model the caller may not use, a tool the agent does not have, or something the add-on does not ask for",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on, or it asks for nothing",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "choice_changed: the tools or the act grants of the agent are no longer those the request says the person saw",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Removes the delegation of the signed-in person for the add-on. The add-on can no longer message the person, run their model or their agent, and the ID it kept stops working; a new choice later gets a new ID. Like the write, it needs the person's own browser session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Take back what you delegated to an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Nothing is delegated",
+                        "schema": {
+                            "$ref": "#/definitions/addons.DelegationResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on, or it asks for nothing",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/addons/{id}/purge": {
             "post": {
-                "description": "Administrators only, from their own browser session, with the add-on ID typed as confirm. Removes retained data the scope names: the add-on's data and the owner's records of its resources and shares (data), its backups (backups) and the data copies that restores and failed upgrades set aside (recoveryCopies). The add-on must be uninstalled or disabled. It is not the deletion of a database and not an uninstall; those never remove retained data. The purge is journaled and finished after a crash, and it touches no other add-on. No MCP tool maps to this route.",
+                "description": "Administrators only, from their own browser session, with the add-on ID typed as confirm. Removes retained data the scope names: the add-on's data and the owner's records of its resources and shares (data), its backups (backups) and the data copies that restores and failed upgrades set aside (recoveryCopies). The add-on must be uninstalled or disabled. An add-on the deployment requires is refused with 409 required_by_deployment, except a purge of its data only while it needs recovery, after which it stays installed and is started again. It is not the deletion of a database and not an uninstall; those never remove retained data. The purge is journaled and finished after a crash, and it touches no other add-on. No MCP tool maps to this route.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3306,7 +3915,7 @@ const docTemplate = `{
         },
         "/api/addons/{id}/recovery/restore": {
             "post": {
-                "description": "Administrators only, from their own browser session, with the add-on ID typed as confirm. The add-on must not be running. The backup is verified before anything changes, its files are staged and swapped in atomically, and the data they replace stays as a recovery copy until it is purged. Access is not restored as it was: every grant is checked again against the current accounts and the lowerings of access recorded since the backup, so nobody gets back access that was taken away; pending proposals are cancelled and operations with an unknown outcome are looked up by receipt and never applied again. The answer carries warnings: the time the data goes back to, the number of changes made after it that are lost, and the shares that were not restored. A backup made in local-owner mode needs mapping {\"local-owner\": \"\u003caccount id\u003e\"}; a backup of named-user data is refused in local-owner mode. Repeating the operationId returns the same receipt and does not restore again. No MCP tool maps to this route. The backup must belong to the add-on in the path; a backup of another add-on is refused with type invalid_request and nothing is touched.",
+                "description": "Administrators only, from their own browser session, with the add-on ID typed as confirm. The add-on must not be running, except an add-on the deployment requires that is on: it is stopped for the restore and started again. The backup is verified before anything changes, its files are staged and swapped in atomically, and the data they replace stays as a recovery copy until it is purged. Access is not restored as it was: every grant is checked again against the current accounts and the lowerings of access recorded since the backup, so nobody gets back access that was taken away; pending proposals are cancelled and operations with an unknown outcome are looked up by receipt and never applied again. The answer carries warnings: the time the data goes back to, the number of changes made after it that are lost, and the shares that were not restored. A backup made in local-owner mode needs mapping {\"local-owner\": \"\u003caccount id\u003e\"}; a backup of named-user data is refused in local-owner mode. Repeating the operationId returns the same receipt and does not restore again. No MCP tool maps to this route. The backup must belong to the add-on in the path; a backup of another add-on is refused with type invalid_request and nothing is touched.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3439,6 +4048,208 @@ const docTemplate = `{
                     },
                     "503": {
                         "description": "Unavailable, or outcome_unknown (with operationId)",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/reminders/{resource}": {
+            "get": {
+                "description": "Returns the signed-in person's own reminder setting for a resource that they can see (any role), and where reminders reach them now: the inbox and the connections they chose for the add-on. Without a saved setting the choices are the defaults (at the time on, no lead, summary off at 08:00). An add-on whose events name nobody to remind, and a resource that the caller cannot see, are 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Read your reminders for a resource of an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Resource ID",
+                        "name": "resource",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The caller's reminders",
+                        "schema": {
+                            "$ref": "#/definitions/addons.ReminderResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or resource",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Saves the signed-in person's own reminder setting for a resource that they can see: atTime, leadMinutes (0 to 10080), summary, summaryAt (HH:MM, 08:00 when empty), zone (an IANA time zone, required) and language. With {\"dismissed\": true} and nothing else the reminders are turned off, the question is not asked again and the notices about the resource leave the inbox. Where reminders arrive is chosen with the delegation routes. The write needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Save or dismiss your reminders for a resource of an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Resource ID",
+                        "name": "resource",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The setting",
+                        "name": "setting",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/addons.ReminderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The caller's reminders after the write",
+                        "schema": {
+                            "$ref": "#/definitions/addons.ReminderResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "A value out of range",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or resource",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the inbox or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/reminders/{resource}/test": {
+            "post": {
+                "description": "Sends a message that carries no thing's title or detail to the inbox and the connections where the signed-in person lets the add-on remind them, and says what it reached. It needs a saved setting for the resource (409 otherwise), the person's own browser session, and is limited to 5 an hour per person. The add-on owner sends it; a frontend forwards the request.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Send yourself a test reminder",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Resource ID",
+                        "name": "resource",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "What the message reached",
+                        "schema": {
+                            "$ref": "#/definitions/addons.ReminderTestResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or resource",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "No saved reminders for the resource",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many tests; Retry-After says when",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store or the add-on owner is unavailable",
                         "schema": {
                             "$ref": "#/definitions/addons.AddonErrorResponse"
                         }
@@ -4633,6 +5444,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/auth/user-limit": {
+            "get": {
+                "description": "Returns max, the most accounts the server allows (0 means no limit), and used, the accounts that take a place. Agent workers take none.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Show the account limit (admin)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "integer"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/backend-logs": {
             "get": {
                 "description": "Returns a sorted list of model IDs that have captured backend process output",
@@ -4918,7 +5770,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only chats of one origin, with sub-agent runs left out and the limit counting the chats kept: person (a person started it), automated (anything else) or one origin kind (trigger, connector, job, page). Without it, all chats",
+                        "description": "only chats of one origin, with sub-agent runs left out and the limit counting the chats kept: person (a person started it), automated (anything else) or one origin kind (trigger, connector, job, page, addon). Without it, all chats",
                         "name": "origin",
                         "in": "query"
                     }
@@ -6115,7 +6967,7 @@ const docTemplate = `{
         },
         "/api/chats/agents/import": {
             "post": {
-                "description": "Send the export file (version 1 to 5) as the JSON body, or as the file field of a multipart form. A bare agent definition (the body of POST /api/chats/agents) is accepted too, but not one that carries project_id or projectRef (400). A version 5 file is a project agent: send project_id (one of your own active projects: 404 for an unknown or another person's, 400 for an archived one) or create_project true (a project is made from the name in the file) as query parameters, or as form fields of a multipart import; never inside the file, whose own project fields are ignored. The query string wins over a form field, and create_project is the value of that one parameter. Without either the answer is 409 with the error type project_required and the project's name in project_name. The agent is made a project agent of that project with its files and memory folders; the file's files entry only chooses the files mode (read or write), memory is always read, and a project id inside the file's agent is ignored. With project_id, a file of an older version is imported as a project agent too, its folders ignored with a warning. The agent is always new: a name you already use gets a number, and a model this server does not have, or you may not use, is dropped with a warning. A folder is looked up by its path in your files; when you have no such folder the agent keeps the mode without a folder (folder state unset) and does not start until you choose one, and a warning says so.",
+                "description": "Send the export file (version 1 to 6) as the JSON body, or as the file field of a multipart form. A bare agent definition (the body of POST /api/chats/agents) is accepted too, but not one that carries project_id or projectRef (400). A version 5 file is a project agent: send project_id (one of your own active projects: 404 for an unknown or another person's, 400 for an archived one) or create_project true (a project is made from the name in the file) as query parameters, or as form fields of a multipart import; never inside the file, whose own project fields are ignored. The query string wins over a form field, and create_project is the value of that one parameter. Without either the answer is 409 with the error type project_required and the project's name in project_name. The agent is made a project agent of that project with its files and memory folders; the file's files entry only chooses the files mode (read or write), memory is always read, and a project id inside the file's agent is ignored. With project_id, a file of an older version is imported as a project agent too, its folders ignored with a warning. The agent is always new: a name you already use gets a number, and a model this server does not have, or you may not use, is dropped with a warning. A folder is looked up by its path in your files; when you have no such folder the agent keeps the mode without a folder (folder state unset) and does not start until you choose one, and a warning says so.",
                 "consumes": [
                     "application/json",
                     "multipart/form-data"
@@ -7565,6 +8417,65 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/chats/connectors/{id}/notify": {
+            "get": {
+                "description": "notify_chat is the chat you chose for reminders and run results. Without one, using_chat is the one chat the host takes without a doubt: the only paired private chat, or, when no sender is paired, the person of an allowlist with exactly one entry who wrote to the bot directly. It is never a group, a channel or an @username, and it is not stored. choices lists the chats the host knows for this binding (paired, allowed, places); a person who only wrote to the bot is not listed.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Read where a connector binding sends your notifications.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the binding's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The notification chat and the choices",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorNotify"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Sets notify_chat to one of the chats that the read of this route lists (choices); any other ID is a 400, and is set by updating the binding. Only you can do this, with your own session: an add-on cannot.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Choose the chat where a connector binding sends your notifications.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the binding's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the chat to use",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorNotifySet"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The notification chat and the choices",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorNotify"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/connectors/{id}/oauth/disconnect": {
             "post": {
                 "description": "Asks the service to revoke the login when the add-on declares a revocation address, then removes the login here in any case. revoked says whether the service confirmed it; when it is false, revoke the access at the service too.",
@@ -7656,6 +8567,58 @@ const docTemplate = `{
             }
         },
         "/api/chats/connectors/{id}/paired/{sender}": {
+            "put": {
+                "description": "Only the owner of the binding can set it. It is off by default, ends with the pairing, and stays when the same sender pairs again. A body without me switches it off. 404 for a sender that is not paired.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Mark a paired sender of a connector binding as your own account.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the binding's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "the sender's id",
+                        "name": "sender",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the mark",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorPairedRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The binding",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnector"
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such binding or paired sender",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
             "delete": {
                 "description": "The sender can pair again with a new code.",
                 "tags": [
@@ -9454,7 +10417,7 @@ const docTemplate = `{
         },
         "/api/chats/notifications": {
             "get": {
-                "description": "The inbox: backend updates, finished operations, and one item for each run of a trigger that finished, failed or needs you. Newest first. It also returns the number unread and the total kept. Works with the chats on or off; the same routes also answer under /api/chats/notifications while the chats are on.",
+                "description": "The inbox: backend updates, finished operations, one item for each run of a trigger that finished, failed or needs you, and the notifications of add-ons you allowed (source addon). Newest first. It also returns the number unread and the total kept. Works with the chats on or off; the same routes also answer under /api/chats/notifications while the chats are on.",
                 "tags": [
                     "notifications"
                 ],
@@ -9468,7 +10431,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "most items to return (default 50, at most 500)",
+                        "description": "most items to return (default 50, at most 1500)",
                         "name": "limit",
                         "in": "query"
                     }
@@ -11323,7 +12286,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only chats of one origin: person, automated, trigger, connector, job or page",
+                        "description": "only chats of one origin: person, automated, trigger, connector, job, page or addon",
                         "name": "origin",
                         "in": "query"
                     },
@@ -14007,6 +14970,68 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/chats/{id}/addon-actions": {
+            "post": {
+                "description": "An add-on posts with conversation.post, and may offer up to 4 actions. This records the one you chose; the add-on reads it with connector.actions. Nothing else happens: no turn runs. Only the first choice of a message counts. Accepted only from your own browser session (same-origin fetch, X-LocalAI-Confirm equal to the conversation id, no API key, no tool, agent or MCP marker), so no model or add-on can answer for you. No MCP tool maps to this route.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Choose an action of a message that an add-on posted into a chat.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the token of the action, from the message",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAddonAnswer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "label of the chosen action",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "action_gone: already answered, expired or withdrawn",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/{id}/addons": {
             "get": {
                 "description": "The add-ons whose tools the signed-in user may use now, each with the chat's switch, and whether the chat can run commands at its next turn (commands: available, off, unavailable, none, or switched_off when the chat switched the built-in group shell off). When commands is available, commands_provider says who serves bash (builtin: directly on this machine with no isolation and with its network, or the add-on's ID) and commands_isolation says isolated or host; commands_consent is ask when each command waits for a yes in the chat, and commands_fallback names an add-on that would serve but does not (commands_fallback_reason: off, or why it cannot run). commands_host_exec is the mode of chats_host_exec now (off, ask or on), so a client can say that the built-in bash is off when commands is none. Without the add-on host the list is empty.",
@@ -14111,6 +15136,150 @@ const docTemplate = `{
                         "description": "The sub-agent runs",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsSubAgentList"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/{id}/agents/{agent_id}/answer": {
+            "post": {
+                "description": "A saved agent that the server runs for a chat can ask the person a question (the handover of its sub-agent run, kind question). This answers it; the agent gets the answer as its next message.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Answer a question of a sub-agent.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id of the parent",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "sub-agent run id",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the code of the request and the answer",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsSubAgentAnswer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "answered",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such job in this conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The request is closed",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/{id}/agents/{agent_id}/approve": {
+            "post": {
+                "description": "Decides one held add-on write of a saved agent that the server runs for a chat (a request of kind approval or web). approve true runs it once, false cancels it; the agent gets the outcome as its next message. You decide as the owner, as on the Add-ons page. Accepted only from your own browser session (same-origin fetch, X-LocalAI-Confirm equal to the request code, no API key, no tool, agent or MCP marker), so no model can approve. No MCP tool maps to this route.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Approve or deny a change of a sub-agent.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id of the parent",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "sub-agent run id",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the code of the request and the decision",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsSubAgentApproval"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "decided",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such job in this conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The request is closed, or the change differs from the one that was asked",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "The change was not applied, or its outcome is not known",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The change could not be checked; the request is still open",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     }
                 }
@@ -16327,6 +17496,41 @@ const docTemplate = `{
                     "chats"
                 ],
                 "summary": "Stop the running turn.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "stopped",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "boolean"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such conversation, or it is another user's",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/{id}/stop-waiting": {
+            "post": {
+                "description": "When the chat's agent runs as many runs at once as it may, a message waits in line (waiting in GET /api/chats/{id}). This takes the chat out of the line. Its messages stay as waiting messages, as after a stop; POST /api/chats/{id}/send-now puts them in line again. Nothing happens for a chat that is not in line.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Stop waiting for a free run of the agent.",
                 "parameters": [
                     {
                         "type": "string",
@@ -19203,6 +20407,74 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/nodes/history": {
+            "get": {
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the downsampled telemetry history of every node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "How far back, such as 15m or 1h. Longer than 1h is clamped.",
+                        "name": "window",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "The width of one point, such as 90s. Rounded up to a multiple of 30s.",
+                        "name": "step",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosttelemetry.Batch"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/history/daily": {
+            "get": {
+                "description": "Returns the sum of all workers for each of the last UTC days, and the totals of each worker over the range. A worker that was removed keeps its history until it expires. Admin only.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the daily history of the cluster",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 30,
+                        "description": "How many days, 1 to 90.",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosthistory.Cluster"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/nodes/models": {
             "get": {
                 "tags": [
@@ -19217,6 +20489,23 @@ const docTemplate = `{
                             "items": {
                                 "$ref": "#/definitions/nodes.NodeModel"
                             }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/summary": {
+            "get": {
+                "description": "Returns the sum of the tokens per second and of the power draw of the healthy nodes, how many nodes reported power, and how many nodes were counted. A total is left out when no node reports it. Admin only.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the cluster totals of the node telemetry",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosttelemetry.Summary"
                         }
                     }
                 }
@@ -19275,6 +20564,98 @@ const docTemplate = `{
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/history": {
+            "get": {
+                "description": "Returns the points of tokens per second, power draw, GPU utilisation and memory use of one node, oldest first, with a summary of the window. Up to 1h the points are 30 seconds wide and in the memory of the frontend; a longer window reads the stored 5-minute history (steps of 5m up to 6h, 15m up to 24h, 1h beyond). Without a store the answer covers the last hour and says so in window_seconds. A value that was not known at that time is null. Admin only.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the telemetry history of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "default": "1h",
+                        "description": "How far back to read, such as 15m, 1h, 6h, 24h or 7d. A longer window is clamped to 7d.",
+                        "name": "window",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosttelemetry.History"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid window",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "node not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/history/daily": {
+            "get": {
+                "description": "Returns one entry for each of the last UTC days, oldest first, with the totals of the last seven days and of the seven before. A day with no data has a null summary. stored is false, and days empty, when the server keeps no history. Admin only.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the daily history of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "default": 30,
+                        "description": "How many days, 1 to 90.",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosthistory.Daily"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     }
                 }
@@ -19465,6 +20846,210 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "node not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/reclaim": {
+            "get": {
+                "description": "Effective settings and their source, availability, disk usage, staged models and recent deletions of one worker. An older or unreachable worker answers 200 with supported or reachable false.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Storage reclaim of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/nodes.NodeStorageView"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/reclaim/run": {
+            "post": {
+                "description": "dry_run defaults to true. A real run deletes the least recently used items of one category of one worker. It answers 409 storage_reclaim_disabled when the category is off, and 409 storage_reclaim_blocked, with the reason code in error.reason, when the worker may not delete now. A dry run lists why each protected item is kept in plan.protected[].protected_reason; a worker of an older version leaves it out.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Preview or run the storage reclaim of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Category and dry_run",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.NodeStorageRunRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/nodes.NodeStorageRunView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "409": {
+                        "description": "storage_reclaim_blocked; storage_reclaim_disabled has no reason",
+                        "schema": {
+                            "$ref": "#/definitions/localai.StorageBlocked"
+                        }
+                    },
+                    "507": {
+                        "description": "Insufficient Storage",
+                        "schema": {
+                            "$ref": "#/definitions/localai.StorageLimitError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/reclaim/settings": {
+            "put": {
+                "description": "Overrides the flags of one worker without a restart. The override is stored in the cluster and survives restarts. The fields given are merged into the override: an absent category or field keeps what it had, and a field set to null is removed, so the flag of the worker applies again. A category with no field and an unknown field are refused with 400. DELETE clears a whole override.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Set the storage reclaim override of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Settings per category",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.NodeStorageSettingsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/nodes.NodeStorageView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Clear the storage reclaim override of a node",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "models or staging; empty clears both",
+                        "name": "category",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/nodes.NodeStorageView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -19691,9 +21276,93 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/nodes/{id}/weight": {
+            "put": {
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Update a node's routing weight",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New weight (integer \u003e= 1)",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.UpdateNodeWeightRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "integer"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid weight",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "404": {
+                        "description": "node not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Reset a node's routing weight to the default",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "integer"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "node not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/api/notifications": {
             "get": {
-                "description": "The inbox: backend updates, finished operations, and one item for each run of a trigger that finished, failed or needs you. Newest first. It also returns the number unread and the total kept. Works with the chats on or off; the same routes also answer under /api/chats/notifications while the chats are on.",
+                "description": "The inbox: backend updates, finished operations, one item for each run of a trigger that finished, failed or needs you, and the notifications of add-ons you allowed (source addon). Newest first. It also returns the number unread and the total kept. Works with the chats on or off; the same routes also answer under /api/chats/notifications while the chats are on.",
                 "tags": [
                     "notifications"
                 ],
@@ -19707,7 +21376,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "most items to return (default 50, at most 500)",
+                        "description": "most items to return (default 50, at most 1500)",
                         "name": "limit",
                         "in": "query"
                     }
@@ -20624,7 +22293,7 @@ const docTemplate = `{
         },
         "/api/p2p/relays": {
             "get": {
-                "description": "Lists the relays this server knows, with their mode (gated, open, unclaimed) and state (in_sync, out_of_sync, open, unclaimed, not_admin, denied, unreachable, checking). Needs P2P mode share. Admin only.",
+                "description": "Lists the relays this server knows, with their mode (gated, open, unclaimed) and state (in_sync, out_of_sync, open, unclaimed, not_admin, denied, unauthorised, no_tokens, unreachable, checking). Needs P2P mode share. Admin only.",
                 "produces": [
                     "application/json"
                 ],
@@ -21714,7 +23383,7 @@ const docTemplate = `{
         },
         "/api/plugins/installs/{id}/me": {
             "get": {
-                "description": "Returns whether the caller has the install on, whether it waits for a new confirmation because it now runs code, the caller's settings, and which secret settings are set.",
+                "description": "Returns whether the caller has the install on, whether it waits for a new confirmation because it now runs code, the caller's plain settings, which secret settings are set (never their values), whether the plugin needs setup, and the address each MCP server that uses a setting connects to.",
                 "produces": [
                     "application/json"
                 ],
@@ -21753,7 +23422,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Turns an install on or off for the caller and sets their settings. Turning off keeps the settings. An install that runs code since the caller turned it on answers 409 needs_reenable until the request also sends reenable true. Secret settings are not supported yet (422).",
+                "description": "Turns an install on or off for the caller and sets their settings. Turning off keeps the settings. An install that runs code since the caller turned it on answers 409 needs_reenable until the request also sends reenable true. config replaces the plain settings and secrets sets the sensitive ones. A server whose address has a new scheme or host must be repeated in addresses (else 409 confirm_address), and a secret saved before is not sent there until it is sent again (409 secret_again). With dryRun nothing is stored.",
                 "consumes": [
                     "application/json"
                 ],
@@ -21790,7 +23459,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "A setting the plugin does not have",
+                        "description": "A setting the plugin does not have, a value it does not take, or an address that is not allowed",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -21808,13 +23477,13 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "needs_reenable",
+                        "description": "needs_reenable, confirm_address or secret_again",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     },
                     "422": {
-                        "description": "Secret settings (unsupported)",
+                        "description": "This server cannot keep secrets (unsupported)",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -22750,6 +24419,72 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/resources/history": {
+            "get": {
+                "description": "Returns the points of tokens per second, power draw, GPU utilisation and memory use of the machine that runs this server, oldest first, with a summary of the window. Up to 1h the points are 30 seconds wide and in memory; a longer window reads the stored 5-minute history (steps of 5m up to 6h, 15m up to 24h, 1h beyond). Without a store the answer covers the last hour and says so in window_seconds. A value that was not known at that time is null. Admin only.",
+                "tags": [
+                    "Monitoring"
+                ],
+                "summary": "Read the telemetry history of this machine",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "default": "1h",
+                        "description": "How far back to read, such as 1h, 6h, 24h or 7d. A longer window is clamped to 7d.",
+                        "name": "window",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosttelemetry.History"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid window",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/resources/history/daily": {
+            "get": {
+                "description": "Returns one entry for each of the last UTC days, oldest first, with the totals of the last seven days and of the seven before. A day with no data has a null summary. stored is false, and days empty, when the server keeps no history. A frontend of a cluster does not store its own machine: read /api/nodes/history/daily there. Admin only.",
+                "tags": [
+                    "Monitoring"
+                ],
+                "summary": "Read the daily history of this machine",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "default": 30,
+                        "description": "How many days, 1 to 90.",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/hosthistory.Daily"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid days",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
         "/api/router/decide": {
             "post": {
                 "consumes": [
@@ -23343,6 +25078,84 @@ const docTemplate = `{
                         "description": "The owner is unavailable",
                         "schema": {
                             "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/storage": {
+            "get": {
+                "description": "Returns, for each storage category (models, outputs, staging), whether reclaim is enabled, the bytes used, the limits, the free and total space of the disk and the number of items, together with the last deletions the reclaim made. Administrators only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Get the storage reclaim state",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/reclaim.StatusView"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/storage/reclaim": {
+            "post": {
+                "description": "Computes which items of a storage category the reclaim would delete, least recently used first, and skips the items that are in use. With dry_run true, or left out, nothing is deleted; a dry run also takes incoming_bytes, to plan for a download that has not happened, and for the models include_items, to list every model with its place in the order of deletion. With dry_run false the plan is carried out, but only when the category is enabled and the plan meets every limit; otherwise nothing is deleted and the answer is 409 or 507. Administrators only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage"
+                ],
+                "summary": "Plan or run a storage reclaim",
+                "parameters": [
+                    {
+                        "description": "Category and dry run flag",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.StorageReclaimRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/reclaim.PlanView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "507": {
+                        "description": "Insufficient Storage",
+                        "schema": {
+                            "$ref": "#/definitions/localai.StorageLimitError"
                         }
                     }
                 }
@@ -24644,7 +26457,7 @@ const docTemplate = `{
         },
         "/branding/asset/{kind}": {
             "get": {
-                "description": "Serves the admin-uploaded logo, horizontal logo, or favicon. 404 when no override is set.",
+                "description": "Serves the logo, horizontal logo, or favicon of the administrator, else of the add-on layer. 404 when neither is set.",
                 "produces": [
                     "image/*"
                 ],
@@ -25805,6 +27618,104 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/images/edits": {
+            "post": {
+                "description": "Creates an edited or extended image given one or more original images and a prompt.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "images"
+                ],
+                "summary": "Image edits",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Model identifier",
+                        "name": "model",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Text prompt describing the desired edit",
+                        "name": "prompt",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Image file to edit",
+                        "name": "image",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "Repeated image files to edit",
+                        "name": "image[]",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "Optional mask image file: white areas are repainted, black areas are kept",
+                        "name": "mask",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Output image size (e.g. 512x512, 1024x1024); empty or auto means 512x512",
+                        "name": "size",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Number of images to generate (clamped to 1)",
+                        "name": "n",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Number of inference steps (defaults to the model configuration)",
+                        "name": "steps",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Response format: url or b64_json",
+                        "name": "response_format",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/schema.OpenAIResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/images/generations": {
             "post": {
                 "tags": [
@@ -26760,12 +28671,743 @@ const docTemplate = `{
                 }
             }
         },
+        "addons.AgentSetupActView": {
+            "type": "object",
+            "properties": {
+                "grant": {
+                    "type": "string",
+                    "example": "act.addons"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "It runs its actions while you are away."
+                },
+                "reasons": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "widens": {
+                    "description": "Widens is always true: each grant lets the agent's unattended runs do\nmore on their own.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "addons.AgentSetupAgent": {
+            "type": "object",
+            "properties": {
+                "delegated": {
+                    "description": "Delegated says that the agent works for the add-on now (the\ndelegation), and Roles which of the add-on's roles it has there.",
+                    "type": "boolean"
+                },
+                "has": {
+                    "$ref": "#/definitions/addons.AgentSetupHas"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Researcher"
+                },
+                "project": {
+                    "description": "Project says that the agent belongs to a project, which may cap what it\nkeeps.",
+                    "type": "boolean"
+                },
+                "revision": {
+                    "description": "Revision is what an apply names, so a change made meanwhile is not\noverwritten.",
+                    "type": "string",
+                    "example": "2026-12-08T10:00:00.123456Z"
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "uses": {
+                    "$ref": "#/definitions/addons.AgentSetupUses"
+                }
+            }
+        },
+        "addons.AgentSetupChange": {
+            "type": "object",
+            "properties": {
+                "op": {
+                    "type": "string",
+                    "enum": [
+                        "addAddon",
+                        "addSkill",
+                        "appendInstructions",
+                        "grant",
+                        "removeAddon",
+                        "removeSkill",
+                        "removeInstructions",
+                        "revoke"
+                    ],
+                    "example": "addSkill"
+                },
+                "value": {
+                    "type": "string",
+                    "example": "helper"
+                }
+            }
+        },
+        "addons.AgentSetupHas": {
+            "type": "object",
+            "properties": {
+                "acts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "addon": {
+                    "type": "boolean"
+                },
+                "instructions": {
+                    "type": "boolean"
+                },
+                "skills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.AgentSetupRequest": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "changes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.AgentSetupChange"
+                    }
+                },
+                "revision": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.AgentSetupResponse": {
+            "type": "object",
+            "properties": {
+                "addon": {
+                    "type": "string",
+                    "example": "helper"
+                },
+                "agents": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.AgentSetupAgent"
+                    }
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationKeyView"
+                    }
+                },
+                "suggestion": {
+                    "description": "Suggestion is nil when the add-on suggests nothing.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/addons.AgentSetupSuggestion"
+                        }
+                    ]
+                }
+            }
+        },
+        "addons.AgentSetupResult": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "type": "string"
+                },
+                "applied": {
+                    "description": "Applied are the changes that took effect: one already in place, or\none that a project of the agent does not keep, is not listed.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.AgentSetupChange"
+                    }
+                },
+                "has": {
+                    "$ref": "#/definitions/addons.AgentSetupHas"
+                },
+                "reconfirm": {
+                    "description": "Reconfirm says that the agent works for the add-on and gained an act\ngrant: its unattended runs hold it only after the person saves the\ndelegation again.",
+                    "type": "boolean"
+                },
+                "revision": {
+                    "type": "string"
+                },
+                "undo": {
+                    "$ref": "#/definitions/addons.AgentSetupUndo"
+                }
+            }
+        },
+        "addons.AgentSetupSuggestion": {
+            "type": "object",
+            "properties": {
+                "acts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.AgentSetupActView"
+                    }
+                },
+                "instructions": {
+                    "type": "string"
+                },
+                "instructionsByLanguage": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "maxInstructions": {
+                    "type": "integer",
+                    "example": 2000
+                },
+                "skills": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.AgentSetupUndo": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "type": "string"
+                },
+                "changes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.AgentSetupChange"
+                    }
+                },
+                "revision": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.AgentSetupUses": {
+            "type": "object",
+            "properties": {
+                "automations": {
+                    "type": "integer"
+                },
+                "chats": {
+                    "type": "integer"
+                },
+                "chatsMore": {
+                    "type": "boolean"
+                }
+            }
+        },
         "addons.ConfirmRequest": {
             "type": "object",
             "properties": {
                 "digest": {
                     "description": "Digest is the digest of the proposal as it was displayed.",
                     "type": "string"
+                }
+            }
+        },
+        "addons.DelegatedAgentState": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "agentGone": {
+                    "type": "boolean"
+                },
+                "agentTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "reconfirm": {
+                    "type": "boolean"
+                },
+                "roles": {
+                    "description": "Roles are the roles of the add-on that the person gave the agent.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "toolsChanged": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "toolsUnavailable": {
+                    "description": "ToolsUnavailable says that the tools of the agent cannot be read now,\nfor example because its folder was deleted. AgentTools are then the\ntools the person allowed, as stored. A save may keep them or take some\naway, but cannot add one.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "addons.DelegationAgentChoice": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "agentActs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "agentToolHashes": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "agentTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "keepChanged": {
+                    "description": "KeepChanged says that the person saved without looking at this agent:\nthe stored tools that changed stay stored, and so off, and the stored\nact grants stay, so the read keeps asking for it (reconfirm).",
+                    "type": "boolean"
+                },
+                "roles": {
+                    "description": "Roles are roles the add-on declares (agentRoles) that this agent has.\nA role is on one agent at most; agent.run may name the role in place\nof the agent.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.DelegationAgentOption": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Researcher"
+                },
+                "runsAtOnce": {
+                    "description": "RunsAtOnce is the limit of runs of the agent at once that its owner set\non the agent, omitted when it has none. The add-on setup shows it and\nlinks to the agent, where it is changed.",
+                    "type": "integer",
+                    "example": 2
+                }
+            }
+        },
+        "addons.DelegationBindingOption": {
+            "type": "object",
+            "properties": {
+                "buttons": {
+                    "description": "Buttons says whether the platform shows actions as buttons.",
+                    "type": "boolean"
+                },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationChannel"
+                    }
+                },
+                "enabled": {
+                    "description": "Enabled and NotifyChat say whether a message can go now: the connection\nis on and has a chat for notifications.",
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "b-7f3a"
+                },
+                "kind": {
+                    "type": "string",
+                    "example": "telegram"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "My bot"
+                },
+                "notifyChat": {
+                    "type": "boolean"
+                },
+                "notifyLabel": {
+                    "type": "string"
+                },
+                "notifyUsing": {
+                    "description": "NotifyUsing is set when the person set no chat and the host took one\nwithout a doubt: messages go there, and the page says so. Not stored.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/addons.DelegationNotifyUsing"
+                        }
+                    ]
+                },
+                "unavailable": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "addons.DelegationChannel": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.DelegationConnection": {
+            "type": "object",
+            "properties": {
+                "binding": {
+                    "type": "string",
+                    "example": "b-7f3a"
+                },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "default": {
+                    "type": "boolean"
+                },
+                "purposes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "retired": {
+                    "description": "Retired is true in an answer when every purpose of the connection was\ndropped by the add-on: it takes nothing until the person chooses again.\nWithout it, a connection without purposes takes every one.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "addons.DelegationKeyView": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "descriptions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "type": "string",
+                    "example": "questions"
+                },
+                "required": {
+                    "description": "Required, on a role, says that the add-on cannot work until an agent\nhas the role.",
+                    "type": "boolean"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Questions that need you"
+                },
+                "titles": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.DelegationNotifyUsing": {
+            "type": "object",
+            "properties": {
+                "chat": {
+                    "type": "string",
+                    "example": "123456"
+                },
+                "source": {
+                    "description": "Source is \"paired\" (the only paired chat) or \"allowed\" (the only allowed\nperson who wrote to the bot directly).",
+                    "type": "string",
+                    "example": "paired"
+                }
+            }
+        },
+        "addons.DelegationRequest": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "description": "Agent is one of the caller's own saved agents, and AgentTools the\nnames of its tools that its runs may call, from toolChoices.",
+                    "type": "string",
+                    "example": "a1b2c3"
+                },
+                "agentActs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "agentToolHashes": {
+                    "description": "AgentToolHashes is what the person saw: the hash of each tool in\nAgentTools, from toolChoices. AgentActs are the toolActs they saw. A\nsave whose tools or grants are no longer those is refused with 409\nchoice_changed, so nothing the person did not see is allowed.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "agentTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "binding": {
+                    "type": "string",
+                    "example": "b-7f3a"
+                },
+                "connections": {
+                    "description": "Connections chooses the connections of the messages with their\npurposes, in place of binding (which may be left out, or be the first\none). Each is one of the person's, once, at most 8; for an add-on that\ndeclares notifyPurposes each carries one or more of them, else there\nis one connection without purposes. A purpose on no connection goes to\nthe inbox when inbox is agreed, else it is refused to the add-on.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationConnection"
+                    }
+                },
+                "conversations": {
+                    "description": "Conversations is the person's agreement that the add-on posts messages\ninto the conversations in which they use it (conversation.post). It\nneeds an add-on that asks for it, and nothing else chosen.",
+                    "type": "boolean"
+                },
+                "delegatedAgents": {
+                    "description": "DelegatedAgents chooses several agents, each with its own tools and\nwhat the person saw of it, in place of the four fields above, which\nmust then be left out. At most 16.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationAgentChoice"
+                    }
+                },
+                "inbox": {
+                    "description": "Inbox is the person's agreement that the add-on adds notifications to\ntheir inbox (inbox.post), and that a message of connector.notify that\nno chosen connection can take goes there. It needs an add-on that asks\nfor inbox.post or connector.notify, and nothing else chosen.",
+                    "type": "boolean"
+                },
+                "model": {
+                    "type": "string",
+                    "example": "qwen3-8b"
+                },
+                "showToolNames": {
+                    "description": "ShowToolNames is the person's agreement that the add-on sees the names\nof the ticked tools and where each comes from. Without it\ndelegation.get names no tool.",
+                    "type": "boolean"
+                },
+                "toolCalls": {
+                    "description": "ToolCalls is the person's agreement that the add-on runs the ticked\ntools that only read itself, without the agent's model (tool.call). It\nneeds an agent and an add-on that asks for it.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "addons.DelegationResponse": {
+            "type": "object",
+            "properties": {
+                "agent": {
+                    "description": "Agent is the caller's saved agent that agent.run runs (the first, when\nthere are several; see DelegatedAgents), and AgentTools the tools its\nruns may call. A tool not listed is off. A tool the\ncaller allowed whose source or definition changed since is not in\nAgentTools but in ToolsChanged: it is off until the caller allows it\nagain.",
+                    "type": "string"
+                },
+                "agentGone": {
+                    "description": "AgentGone says that the delegated agent no longer exists, so its runs\nare refused.",
+                    "type": "boolean"
+                },
+                "agentTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "agents": {
+                    "description": "Agents are the caller's own saved agents, when the add-on asks for\nagent.run.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationAgentOption"
+                    }
+                },
+                "asks": {
+                    "description": "Asks are the delegated host operations the add-on asks for.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "connector.notify",
+                        "model.chat"
+                    ]
+                },
+                "binding": {
+                    "type": "string"
+                },
+                "bindings": {
+                    "description": "Bindings are the caller's connections that the add-on may be given.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationBindingOption"
+                    }
+                },
+                "connections": {
+                    "description": "Connections are the connections the add-on's messages go to, the first\none (binding) first, each with the purposes it carries. A choice saved\nbefore purposes is its binding with no purpose: every purpose.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationConnection"
+                    }
+                },
+                "connectionsRemindersOnly": {
+                    "description": "ConnectionsRemindersOnly says the same of the connections shown here.",
+                    "type": "boolean"
+                },
+                "conversations": {
+                    "description": "Conversations says that the add-on may post into the conversations in\nwhich the caller used it (conversation.post).",
+                    "type": "boolean"
+                },
+                "delegatedAgents": {
+                    "description": "DelegatedAgents are all the delegated agents, the first one first, each\nwith what agent, agentTools, toolsChanged, reconfirm and agentGone say\nfor the first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegatedAgentState"
+                    }
+                },
+                "delegation": {
+                    "description": "Delegation is the ID the add-on uses, or \"\" when the caller chose\nnothing.",
+                    "type": "string"
+                },
+                "inbox": {
+                    "description": "Inbox says that the add-on may add notifications to the caller's inbox\n(inbox.post), and that a message of connector.notify that no chosen\nconnection can take goes to the inbox.",
+                    "type": "boolean"
+                },
+                "inboxRemindersOnly": {
+                    "description": "InboxRemindersOnly says that the inbox shown here was chosen for\nreminders only and that the add-on now asks for an operation that would\nuse it. It does not use it until the person saves again.",
+                    "type": "boolean"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "notificationDestinations": {
+                    "type": "boolean"
+                },
+                "purposes": {
+                    "description": "Purposes are what the add-on's messages are for, and Roles the roles\nthat its agents can have, as the add-on declares them\n(capabilities.delegation). Empty when it declares none.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationKeyView"
+                    }
+                },
+                "reconfirm": {
+                    "description": "Reconfirm says that the caller must look at the choice again: an\nallowed tool changed or is gone, or the agent gained an act grant that\nits runs do not hold until the caller saves again.",
+                    "type": "boolean"
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationKeyView"
+                    }
+                },
+                "serverRunsAtOnce": {
+                    "description": "ServerRunsAtOnce is the most agent runs the server allows at once, for\nthe line \"The server allows N\" beside an agent that has no limit of its\nown. Omitted when the host does not tell it.",
+                    "type": "integer",
+                    "example": 32
+                },
+                "severalAgents": {
+                    "description": "SeveralAgents says that the add-on may be given more than one agent:\nit declares feature level 24.",
+                    "type": "boolean"
+                },
+                "toolActs": {
+                    "description": "ToolActs are the act grants of the agent of toolChoices now: what its\nruns may hold at most if the person saves.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "toolCalls": {
+                    "description": "ToolCalls says that the add-on may run the ticked reading tools itself\n(tool.call).",
+                    "type": "boolean"
+                },
+                "toolChoices": {
+                    "description": "ToolChoices are the tools of the agent, from which the caller picks\nthe allowed ones: of the agent named by the \"agent\" query parameter,\nelse of the delegated agent.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.DelegationToolOption"
+                    }
+                },
+                "toolChoicesUnavailable": {
+                    "description": "ToolChoicesUnavailable says that the tools of that agent cannot be read\nnow, so toolChoices is empty for that reason.",
+                    "type": "boolean"
+                },
+                "toolNamesShown": {
+                    "description": "ToolNamesShown says that the add-on is told the names of the ticked\ntools (see showToolNames).",
+                    "type": "boolean"
+                },
+                "toolsChanged": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "addons.DelegationToolOption": {
+            "type": "object",
+            "properties": {
+                "defaultOn": {
+                    "description": "DefaultOn says that the tool starts ticked when the caller first\nchooses for the add-on of the request. It is a tool that only reads,\nnot of the caller's own data and not of another add-on. A stored\nchoice does not follow it.",
+                    "type": "boolean"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Tell the time of day."
+                },
+                "hash": {
+                    "description": "Hash digests who serves the tool and its definition. The page sends it\nback with a save, so the server can tell that the tool is still the\none the person saw. Origin names who serves it and stays on the\nserver.",
+                    "type": "string",
+                    "example": "3f9a0c1d2e4b5a6978c1d2e3f4a5b6c7"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "web_search"
+                },
+                "private": {
+                    "description": "Private says that the tool reads the caller's own files, documents or\ncollections. It is not ticked by default, and tool.call never runs it.",
+                    "type": "boolean"
+                },
+                "source": {
+                    "description": "Source is the name of the group the tool comes from: the built-in\ngroup, the add-on or the MCP server. SourceKind is \"builtin\", \"addon\"\nor \"mcp\".",
+                    "type": "string",
+                    "example": "Utilities"
+                },
+                "sourceKind": {
+                    "type": "string",
+                    "enum": [
+                        "builtin",
+                        "addon",
+                        "mcp"
+                    ],
+                    "example": "builtin"
+                },
+                "title": {
+                    "description": "Title is a readable name of the tool and Description what it says it\ndoes: the words of whoever serves it, to show as plain text.",
+                    "type": "string",
+                    "example": "Current time"
+                },
+                "writes": {
+                    "description": "Writes says that the tool is not known to only read: it may write,\nsend or spend.",
+                    "type": "boolean"
                 }
             }
         },
@@ -26970,6 +29612,32 @@ const docTemplate = `{
                 }
             }
         },
+        "addons.MovePreview": {
+            "type": "object",
+            "properties": {
+                "fromDigest": {
+                    "type": "string"
+                },
+                "fromOrigin": {
+                    "description": "FromOrigin, FromVersion and FromDigest are of that package.",
+                    "type": "string"
+                },
+                "fromVersion": {
+                    "type": "string"
+                },
+                "previousReceipt": {
+                    "description": "PreviousReceipt binds the confirmation to the installed package, or to\nthe package that wrote the retained data.",
+                    "type": "string"
+                },
+                "toSourceId": {
+                    "description": "ToSourceID and ToSourceName are the library that gets the data.",
+                    "type": "string"
+                },
+                "toSourceName": {
+                    "type": "string"
+                }
+            }
+        },
         "addons.OperationStatus": {
             "type": "object",
             "properties": {
@@ -27093,6 +29761,102 @@ const docTemplate = `{
                 },
                 "operationId": {
                     "type": "string"
+                }
+            }
+        },
+        "addons.ReminderConnection": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "example": "telegram"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "My bot"
+                }
+            }
+        },
+        "addons.ReminderRequest": {
+            "type": "object",
+            "properties": {
+                "atTime": {
+                    "type": "boolean"
+                },
+                "dismissed": {
+                    "type": "boolean"
+                },
+                "language": {
+                    "type": "string",
+                    "example": "en"
+                },
+                "leadMinutes": {
+                    "type": "integer",
+                    "example": 30
+                },
+                "summary": {
+                    "type": "boolean"
+                },
+                "summaryAt": {
+                    "type": "string",
+                    "example": "08:00"
+                },
+                "zone": {
+                    "description": "Zone is the caller's IANA time zone.",
+                    "type": "string",
+                    "example": "Europe/Rome"
+                }
+            }
+        },
+        "addons.ReminderResponse": {
+            "type": "object",
+            "properties": {
+                "atTime": {
+                    "description": "AtTime reminds at the time of a thing.",
+                    "type": "boolean"
+                },
+                "connections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.ReminderConnection"
+                    }
+                },
+                "dismissed": {
+                    "description": "Dismissed says that the caller does not want to be asked again.",
+                    "type": "boolean"
+                },
+                "inbox": {
+                    "description": "Inbox and Connections are where reminders reach the caller now, as\nchosen with the delegation routes.",
+                    "type": "boolean"
+                },
+                "leadMinutes": {
+                    "description": "LeadMinutes also reminds this long ahead, 0 for not.",
+                    "type": "integer",
+                    "example": 30
+                },
+                "saved": {
+                    "description": "Saved says that the host reminds the caller. Without it the other\nchoices are the ones a first save would start from.",
+                    "type": "boolean"
+                },
+                "summary": {
+                    "description": "Summary sends a daily list at SummaryAt (\"HH:MM\").",
+                    "type": "boolean"
+                },
+                "summaryAt": {
+                    "type": "string",
+                    "example": "08:00"
+                }
+            }
+        },
+        "addons.ReminderTestResponse": {
+            "type": "object",
+            "properties": {
+                "connections": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "inbox": {
+                    "type": "boolean"
                 }
             }
         },
@@ -27220,6 +29984,10 @@ const docTemplate = `{
                 "official": {
                     "type": "boolean"
                 },
+                "required": {
+                    "description": "Required is true when the deployment requires the add-on: it cannot be\nturned off, removed or purged.",
+                    "type": "boolean"
+                },
                 "signer": {
                     "description": "Signer is the identity that signed the package, shown only when the\nreceipt says the signature was checked and the package is not official.",
                     "type": "string"
@@ -27252,6 +30020,25 @@ const docTemplate = `{
                 "credentialed": {
                     "description": "Credentialed is true when the manifest declares credentials: the tools\nwork with a secret that the person keeps in a connector binding. A\nconnector chat holds its write tools to contract.ToolPermission.",
                     "type": "boolean"
+                },
+                "delegable": {
+                    "description": "Delegable lists the delegated host operations that the verified\nmanifest asks for (contract.DelegatedOps). Each person chooses what to\ndelegate to the add-on; the list says that it asks, never that it holds\na grant.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "connector.notify",
+                        "model.chat"
+                    ]
+                },
+                "delegationSetup": {
+                    "description": "Delegation is capabilities.delegation of the verified manifest: what the\nadd-on suggests for the agent that works for it, the roles of its\ndelegated agents and the purposes of its messages. It is the add-on's\nown text, shown to the person; it grants nothing.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/contract.DelegationCapability"
+                        }
+                    ]
                 },
                 "description": {
                     "type": "string",
@@ -27354,6 +30141,10 @@ const docTemplate = `{
                     "description": "OwnerData is true when the manifest says the tools keep the owner's own\ndata (capabilities.ownerData). Its writes need tools.write in a\nconnector chat, like the writes of a credentialed add-on.",
                     "type": "boolean"
                 },
+                "reminders": {
+                    "description": "Reminders is true when an event of the verified manifest names the\npeople to remind: each of them may then choose, with no delegated host\noperation, whether and where the host reminds them.",
+                    "type": "boolean"
+                },
                 "setup": {
                     "description": "Setup says in one short phrase what the person needs before the add-on\nworks, such as \"an access token\". It is English plain text, absent when\nthe manifest declares none. Setups carries the translations by BCP 47\ntag and LocalizedSetup follows the rule of LocalizedTitle; it is absent\nwhen the add-on has no setup text.",
                     "type": "string",
@@ -27364,6 +30155,10 @@ const docTemplate = `{
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "severalAgents": {
+                    "description": "SeveralAgents says that the add-on asks for agent.run or tool.call and\ndeclares contract.DelegatedAgentsFeatureLevel, so a person may delegate\nmore than one agent to it.",
+                    "type": "boolean"
                 },
                 "shadows": {
                     "description": "Shadows lists the built-in chat tools the add-on replaces (bash, say).",
@@ -27588,6 +30383,9 @@ const docTemplate = `{
         "apps.NetworkView": {
             "type": "object",
             "properties": {
+                "exactDestinations": {
+                    "type": "boolean"
+                },
                 "kind": {
                     "description": "Kind is the declared kind of network policy.",
                     "type": "string",
@@ -27827,6 +30625,74 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/apps.SlotView"
+                    }
+                },
+                "widgets": {
+                    "description": "Widgets are the components a person may add to Home. The list declares\nthem only; Home draws one when the person's own layout names it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apps.WidgetView"
+                    }
+                }
+            }
+        },
+        "apps.WidgetView": {
+            "type": "object",
+            "properties": {
+                "component": {
+                    "description": "Component is the export of the add-on module that draws the content.",
+                    "type": "string",
+                    "example": "OverviewWidget"
+                },
+                "defaultSize": {
+                    "type": "string",
+                    "enum": [
+                        "s",
+                        "m",
+                        "l"
+                    ],
+                    "example": "l"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "What is new."
+                },
+                "descriptions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "description": "ID is the manifest identifier, which home.json names.",
+                    "type": "string",
+                    "example": "overview"
+                },
+                "sizes": {
+                    "description": "Sizes are the offered sizes of the Home grid; DefaultSize is one of them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "s",
+                            "m",
+                            "l"
+                        ]
+                    },
+                    "example": [
+                        "m",
+                        "l"
+                    ]
+                },
+                "title": {
+                    "description": "Title and Description are the default-language text; Titles and\nDescriptions carry every language when the manifest localizes it.",
+                    "type": "string",
+                    "example": "Overview"
+                },
+                "titles": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
                     }
                 }
             }
@@ -28305,6 +31171,51 @@ const docTemplate = `{
                 "ScopeChannel"
             ]
         },
+        "contract.AgentRole": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "$ref": "#/definitions/contract.Localized"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "required": {
+                    "description": "Required says that the add-on cannot work until an agent fills it.",
+                    "type": "boolean"
+                },
+                "title": {
+                    "$ref": "#/definitions/contract.Localized"
+                }
+            }
+        },
+        "contract.AgentSetup": {
+            "type": "object",
+            "properties": {
+                "acts": {
+                    "description": "Acts are the act grants the add-on needs for runs while nobody watches,\neach with the reason the person reads.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/contract.SetupAct"
+                    }
+                },
+                "instructions": {
+                    "description": "Instructions is text to add at the end of the agent's instructions. The\nperson sees it, may edit it, and adds it or not. Lines are allowed;\ncontrol and format characters are not, so nothing is hidden from the\nperson.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/contract.Localized"
+                        }
+                    ]
+                },
+                "skills": {
+                    "description": "Skills are names of the add-on's own skills (skillDefinitions without\nshadows) to add to the agent.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "contract.ChangeKind": {
             "type": "string",
             "enum": [
@@ -28450,6 +31361,33 @@ const docTemplate = `{
                 },
                 "scope": {
                     "$ref": "#/definitions/contract.ChangeScope"
+                }
+            }
+        },
+        "contract.DelegationCapability": {
+            "type": "object",
+            "properties": {
+                "agentRoles": {
+                    "description": "AgentRoles are the roles a delegated agent can fill. They need\nagent.run among the host operations.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/contract.AgentRole"
+                    }
+                },
+                "agentSetup": {
+                    "description": "AgentSetup is what the add-on suggests to change in an agent that works\nfor it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/contract.AgentSetup"
+                        }
+                    ]
+                },
+                "notifyPurposes": {
+                    "description": "NotifyPurposes are what the add-on's messages are for. They need\nconnector.notify among the host operations, or an event with recipients\n(the host then writes the messages).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/contract.NotifyPurpose"
+                    }
                 }
             }
         },
@@ -28629,6 +31567,20 @@ const docTemplate = `{
                 },
                 "title": {
                     "type": "string"
+                }
+            }
+        },
+        "contract.NotifyPurpose": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "$ref": "#/definitions/contract.Localized"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "title": {
+                    "$ref": "#/definitions/contract.Localized"
                 }
             }
         },
@@ -28877,6 +31829,17 @@ const docTemplate = `{
                 }
             }
         },
+        "contract.SetupAct": {
+            "type": "object",
+            "properties": {
+                "grant": {
+                    "type": "string"
+                },
+                "reason": {
+                    "$ref": "#/definitions/contract.Localized"
+                }
+            }
+        },
         "contract.SkillDefinition": {
             "type": "object",
             "properties": {
@@ -28934,6 +31897,10 @@ const docTemplate = `{
                 },
                 "approvalOverridable": {
                     "description": "ApprovalOverridable lets the person relax Approval to \"ask never\" for\nthis tool, and nothing else. The choice is a user setting that the\nmanifest declares under ApprovalSettingKey(Name), with the values\nApprovalAsk and ApprovalSkip and the default ApprovalAsk, so the answer\nis the person's own, written from their own browser session only. The\nhost honors ApprovalSkip only for a call that the person makes in their\nown chat, or that a sender paired with the person's bot makes in a\nmessaging chat. Every other caller, and every call without a chat,\nstill waits for a confirmation. Only a tool with Approval \"always\" may\nset it.",
+                    "type": "boolean"
+                },
+                "chatFiles": {
+                    "description": "ChatFiles lets a write tool save files into the folder of the chat that\ncalled it (feature level 16). Its apply, and no other request, may call\nthe host operation workspace.import, and only into that chat's folder,\nnever over a file that is there. The tool keeps its kind, its role\ncheck and its approval; the add-on still needs the grant of\nworkspace.import. A call that no chat made cannot save a file.",
                     "type": "boolean"
                 },
                 "chatOutputs": {
@@ -29133,14 +32100,14 @@ const docTemplate = `{
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
+                "drafting",
                 "command-line",
-                "tensor-placement",
-                "drafting"
+                "tensor-placement"
             ],
             "x-enum-varnames": [
+                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement",
-                "CapabilityDrafting"
+                "CapabilityTensorPlacement"
             ]
         },
         "enginesettings.Choice": {
@@ -29203,6 +32170,44 @@ const docTemplate = `{
             "type": "object",
             "additionalProperties": {}
         },
+        "enginesettings.DraftLength": {
+            "type": "object",
+            "properties": {
+                "aliases": {
+                    "description": "Aliases are other spellings the backend reads, each mapped to a value.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "auto": {
+                    "description": "Auto is the value that equals an unset flag. A client offers it as\nAutomatic and writes nothing for it.",
+                    "type": "string"
+                },
+                "key": {
+                    "description": "Key is the flag key of the enum flag the choice writes.",
+                    "type": "string"
+                },
+                "legacy_false": {
+                    "type": "string"
+                },
+                "legacy_key": {
+                    "description": "LegacyKey is the flag key of an older bool flag that Key replaces. Key\nwins over it. A client reads it as LegacyTrue or LegacyFalse, and\nremoves it when the person changes the choice. Optional.",
+                    "type": "string"
+                },
+                "legacy_true": {
+                    "type": "string"
+                },
+                "max_key": {
+                    "description": "MaxKey is the flag key of the longest draft. While the choice is Auto\nand the flag is unset, the backend picks the value, so a client does\nnot show the flag's default for it. Optional.",
+                    "type": "string"
+                },
+                "off": {
+                    "description": "Off is the value that turns drafting off. A client reads a config that\nholds it as the Off mode.",
+                    "type": "string"
+                }
+            }
+        },
         "enginesettings.DraftMode": {
             "type": "object",
             "properties": {
@@ -29249,6 +32254,10 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                },
+                "unset": {
+                    "description": "Unset: the mode is a file that names no kind and no model, where the\nbackend decides. Picking it writes neither. A client offers it only\nfor a model that no Auto mode covers.",
+                    "type": "boolean"
                 }
             }
         },
@@ -29261,6 +32270,10 @@ const docTemplate = `{
                 "doc": {
                     "type": "string"
                 },
+                "fixed_default": {
+                    "description": "FixedDefault is the value that applies when the draft length is not\nautomatic (Adaptive, Fixed), where Default may depend on the drafter.\nOptional.",
+                    "type": "string"
+                },
                 "option": {
                     "type": "string"
                 }
@@ -29269,27 +32282,31 @@ const docTemplate = `{
         "enginesettings.Drafting": {
             "type": "object",
             "properties": {
-                "adaptive_key": {
-                    "description": "AdaptiveKey is the flag key of a bool flag a client draws under every\nmode but Off, such as an adaptive draft length. Optional.",
-                    "type": "string"
-                },
                 "group": {
                     "description": "Group is the editor section the modes are drawn in. A client draws\nits other flags under the modes as \"more options\".",
                     "type": "string"
+                },
+                "length": {
+                    "description": "Length is the choice of how long drafts are, which a client draws\nunder every mode but Off. Optional.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/enginesettings.DraftLength"
+                        }
+                    ]
                 },
                 "model_key": {
                     "description": "ModelKey is the flag key of the draft model file.",
                     "type": "string"
                 },
                 "modes": {
-                    "description": "Modes are the choices, the first one being Off (no kind, no model).",
+                    "description": "Modes are the choices, the first one being Off (no model, and no kind\nbut OffType).",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/enginesettings.DraftMode"
                     }
                 },
                 "off_type": {
-                    "description": "OffType is the kind Off writes when the model would draft without\none (a mode with Auto). Empty: Off always writes no kind.",
+                    "description": "OffType is the kind Off writes, for an engine that can draft when no\nkind is named (a mode with Auto or Unset). Empty: Off writes no kind.",
                     "type": "string"
                 },
                 "streams": {
@@ -30534,6 +33551,14 @@ const docTemplate = `{
                     "description": "RolledBack is true for a failed backend upgrade (or forced install)\nwhose new build did not start and whose previous build was put back:\nthe backend still runs the version it ran before. On a cluster it is\ntrue when every node that failed rolled back.",
                     "type": "boolean"
                 },
+                "storage_limit": {
+                    "description": "StorageLimit is set when the operation failed because storage reclaim\ncannot make room for its download within the limits.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/reclaim.LimitFailure"
+                        }
+                    ]
+                },
                 "total_bytes": {
                     "type": "integer"
                 },
@@ -30544,6 +33569,13 @@ const docTemplate = `{
                 "upgrade": {
                     "description": "Upgrade is true if the operation re-installs a backend to move it to a\nnewer build. Without it an upgrade reads as an install: the UI needs the\ndifference for its wording and for what Retry has to call.",
                     "type": "boolean"
+                },
+                "warnings": {
+                    "description": "Warnings are notes the operation raised without failing: today, what the\nGGUF malware scan found in a downloaded file. They stay on the status\n(and on the history record) so the UI can show them next to the outcome.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -30995,7 +34027,10 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "acknowledgeUnsigned": {
-                    "description": "Confirms trust in an unsigned package that asks for control of the instance.",
+                    "description": "AcknowledgeUnsigned confirms trust in an unsigned package that asks\nfor control of the instance. Without it such a package is refused with\nunsigned_not_acknowledged.",
+                    "type": "boolean"
+                },
+                "approveLibrarySources": {
                     "type": "boolean"
                 },
                 "digest": {
@@ -31207,6 +34242,14 @@ const docTemplate = `{
                     "description": "ExpectedDigest and CandidateDigest pin an upgrade; both or neither.",
                     "type": "string"
                 },
+                "move": {
+                    "description": "Move makes this the move of the data of an unsigned file upload to the\nlibrary release sourceId names. Action is upgrade for an installed\nadd-on and install for retained data.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/gateway.HostGrantsMove"
+                        }
+                    ]
+                },
                 "operationId": {
                     "type": "string"
                 },
@@ -31218,11 +34261,28 @@ const docTemplate = `{
                 }
             }
         },
+        "gateway.HostGrantsMove": {
+            "type": "object",
+            "properties": {
+                "confirm": {
+                    "description": "Confirm says the person was told that the new publisher gets all the\ndata of the add-on.",
+                    "type": "boolean"
+                },
+                "previousReceipt": {
+                    "description": "PreviousReceipt is move.previousReceipt of the preview: it names the\npackage the person saw as the one that wrote the data.",
+                    "type": "string"
+                }
+            }
+        },
         "gateway.HostGrantsPreviewRequest": {
             "type": "object",
             "properties": {
                 "addonId": {
                     "type": "string"
+                },
+                "move": {
+                    "description": "Move previews the move of the data of an add-on installed from an\nunsigned file upload to this library release.",
+                    "type": "boolean"
                 },
                 "sourceId": {
                     "type": "string"
@@ -31262,7 +34322,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "credentialHosts": {
-                    "description": "CredentialHosts are the registry hosts an approval of credentials.set\ncovers.",
+                    "description": "CredentialHosts are the hosts an approval of credentials.set or\np2p.relays.credential.set covers.",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -31278,11 +34338,25 @@ const docTemplate = `{
                 "installed": {
                     "type": "boolean"
                 },
+                "librarySources": {
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                },
                 "locked": {
                     "type": "boolean"
                 },
                 "lockedReason": {
                     "type": "string"
+                },
+                "move": {
+                    "description": "Move is present on the preview of a move.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/addons.MovePreview"
+                        }
+                    ]
                 },
                 "nonce": {
                     "type": "string"
@@ -31310,6 +34384,13 @@ const docTemplate = `{
                 },
                 "title": {
                     "type": "string"
+                },
+                "unavailable": {
+                    "description": "Unavailable lists the declared operations, required and optional, that\nthis deployment cannot run. They are not in Ops and cannot be approved.\nAn unavailable required operation makes CanInstall false.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gateway.HostOpUnavailable"
+                    }
                 },
                 "version": {
                     "type": "string"
@@ -31385,6 +34466,17 @@ const docTemplate = `{
                 },
                 "revision": {
                     "type": "integer"
+                }
+            }
+        },
+        "gateway.HostOpUnavailable": {
+            "type": "object",
+            "properties": {
+                "op": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
                 }
             }
         },
@@ -32081,6 +35173,115 @@ const docTemplate = `{
                 }
             }
         },
+        "hosthistory.Cluster": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hosthistory.Day"
+                    }
+                },
+                "last_7_days": {
+                    "description": "Last7 is today and the six days before it, Previous7 the seven before\nthose, whatever the range of Days.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/hosthistory.Period"
+                        }
+                    ]
+                },
+                "previous_7_days": {
+                    "$ref": "#/definitions/hosthistory.Period"
+                },
+                "stored": {
+                    "description": "Stored is false when the server keeps no history beyond the last hour.\nDays is then empty.",
+                    "type": "boolean"
+                },
+                "workers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hosthistory.WorkerTotals"
+                    }
+                }
+            }
+        },
+        "hosthistory.Daily": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hosthistory.Day"
+                    }
+                },
+                "last_7_days": {
+                    "description": "Last7 is today and the six days before it, Previous7 the seven before\nthose, whatever the range of Days.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/hosthistory.Period"
+                        }
+                    ]
+                },
+                "previous_7_days": {
+                    "$ref": "#/definitions/hosthistory.Period"
+                },
+                "stored": {
+                    "description": "Stored is false when the server keeps no history beyond the last hour.\nDays is then empty.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "hosthistory.Day": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "partial": {
+                    "description": "Partial is a day that is still running or was observed for only a part.",
+                    "type": "boolean"
+                },
+                "summary": {
+                    "$ref": "#/definitions/hosttelemetry.WindowSummary"
+                },
+                "workers": {
+                    "description": "Workers is how many workers have data on the day, in a cluster answer.",
+                    "type": "integer"
+                }
+            }
+        },
+        "hosthistory.Period": {
+            "type": "object",
+            "properties": {
+                "days_with_data": {
+                    "type": "integer"
+                },
+                "summary": {
+                    "$ref": "#/definitions/hosttelemetry.WindowSummary"
+                }
+            }
+        },
+        "hosthistory.WorkerTotals": {
+            "type": "object",
+            "properties": {
+                "days_with_data": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "removed": {
+                    "description": "Removed is a worker that has history and is not registered any more.",
+                    "type": "boolean"
+                },
+                "summary": {
+                    "$ref": "#/definitions/hosttelemetry.WindowSummary"
+                }
+            }
+        },
         "hostops.RequestSummary": {
             "type": "object",
             "properties": {
@@ -32138,6 +35339,202 @@ const docTemplate = `{
                 }
             }
         },
+        "hosttelemetry.Batch": {
+            "type": "object",
+            "properties": {
+                "interval_seconds": {
+                    "type": "integer"
+                },
+                "nodes": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/hosttelemetry.Series"
+                    }
+                },
+                "total": {
+                    "description": "Total adds up the tokens per second of the machines. Its other values\nare null.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/hosttelemetry.Series"
+                        }
+                    ]
+                }
+            }
+        },
+        "hosttelemetry.Figures": {
+            "type": "object",
+            "properties": {
+                "average": {
+                    "type": "number"
+                },
+                "peak": {
+                    "type": "number"
+                }
+            }
+        },
+        "hosttelemetry.History": {
+            "type": "object",
+            "properties": {
+                "interval_seconds": {
+                    "type": "integer"
+                },
+                "points": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hosttelemetry.Point"
+                    }
+                },
+                "stored": {
+                    "description": "Stored says that the server keeps history beyond the last hour.",
+                    "type": "boolean"
+                },
+                "summary": {
+                    "$ref": "#/definitions/hosttelemetry.WindowSummary"
+                },
+                "window_seconds": {
+                    "description": "WindowSeconds is the window the answer covers, which is shorter than\nthe one asked when there is no stored history.",
+                    "type": "integer"
+                }
+            }
+        },
+        "hosttelemetry.Last": {
+            "type": "object",
+            "properties": {
+                "gpu_utilization_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Reading"
+                },
+                "power_watts": {
+                    "$ref": "#/definitions/hosttelemetry.Reading"
+                },
+                "ram_used_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Reading"
+                },
+                "tokens_per_second": {
+                    "$ref": "#/definitions/hosttelemetry.Reading"
+                },
+                "vram_used_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Reading"
+                }
+            }
+        },
+        "hosttelemetry.Point": {
+            "type": "object",
+            "properties": {
+                "gpu_utilization_percent": {
+                    "type": "number"
+                },
+                "power_watts": {
+                    "type": "number"
+                },
+                "ram_used_percent": {
+                    "description": "RAMUsedPercent is the used share of the system memory, for the machines\nwhose models do not run in a GPU memory of their own.",
+                    "type": "number"
+                },
+                "tokens_per_second": {
+                    "type": "number"
+                },
+                "ts": {
+                    "type": "string"
+                },
+                "untimed": {
+                    "description": "Untimed says why TokensPerSecond is null: something generated in the\ninterval and its backend gave no generation timing. It tells a machine\nthat cannot be rated from one that was not observed.",
+                    "type": "boolean"
+                },
+                "vram_used_percent": {
+                    "type": "number"
+                }
+            }
+        },
+        "hosttelemetry.Reading": {
+            "type": "object",
+            "properties": {
+                "ts": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "number"
+                }
+            }
+        },
+        "hosttelemetry.Series": {
+            "type": "object",
+            "properties": {
+                "last": {
+                    "$ref": "#/definitions/hosttelemetry.Last"
+                },
+                "points": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hosttelemetry.Point"
+                    }
+                }
+            }
+        },
+        "hosttelemetry.Summary": {
+            "type": "object",
+            "properties": {
+                "nodes": {
+                    "description": "Nodes is how many nodes the totals were asked for.",
+                    "type": "integer"
+                },
+                "power_reporting_nodes": {
+                    "description": "PowerReportingNodes is how many nodes gave a power reading, so a total\nthat misses some nodes can be told from a complete one.",
+                    "type": "integer"
+                },
+                "total_power_watts": {
+                    "type": "number"
+                },
+                "total_tokens_per_second": {
+                    "type": "number"
+                }
+            }
+        },
+        "hosttelemetry.WindowSummary": {
+            "type": "object",
+            "properties": {
+                "average_tokens_per_second": {
+                    "description": "AverageTokensPerSecond is the rate while generating.",
+                    "type": "number"
+                },
+                "energy_wh": {
+                    "description": "EnergyWh is the energy of the power readings over the observed time.",
+                    "type": "number"
+                },
+                "gpu_utilization_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Figures"
+                },
+                "observed_seconds": {
+                    "description": "ObservedSeconds is how long the machine was seen in the window.",
+                    "type": "integer"
+                },
+                "p5_tokens_per_second": {
+                    "description": "RateP5TokensPerSecond is the rate that 95% of the requests beat.",
+                    "type": "number"
+                },
+                "power_watts": {
+                    "$ref": "#/definitions/hosttelemetry.Figures"
+                },
+                "ram_used_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Figures"
+                },
+                "requests": {
+                    "type": "integer"
+                },
+                "tokens": {
+                    "description": "Tokens is the number of tokens generated.",
+                    "type": "number"
+                },
+                "ttft_p50_ms": {
+                    "type": "number"
+                },
+                "ttft_p95_ms": {
+                    "type": "number"
+                },
+                "vram_used_percent": {
+                    "$ref": "#/definitions/hosttelemetry.Figures"
+                }
+            }
+        },
         "library.Info": {
             "type": "object",
             "properties": {
@@ -32155,11 +35552,17 @@ const docTemplate = `{
                     "description": "Enabled is what the host does with the source: false for a source that\nis turned off, removed, or a shipped default while the official\nlibraries are off. Suspended tells the last case apart.",
                     "type": "boolean"
                 },
+                "fixed": {
+                    "type": "boolean"
+                },
                 "format": {
                     "type": "string"
                 },
                 "id": {
                     "type": "string"
+                },
+                "imagePolicy": {
+                    "$ref": "#/definitions/catalog.VerificationPolicy"
                 },
                 "kind": {
                     "$ref": "#/definitions/catalog.Kind"
@@ -32886,6 +36289,30 @@ const docTemplate = `{
                 }
             }
         },
+        "localai.NodeStorageRunRequest": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "description": "Category is models or staging.",
+                    "type": "string"
+                },
+                "dry_run": {
+                    "description": "DryRun defaults to true: nothing is deleted unless it is false.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "localai.NodeStorageSettingsRequest": {
+            "type": "object",
+            "properties": {
+                "models": {
+                    "$ref": "#/definitions/workerctl.ReclaimLimitsPatch"
+                },
+                "staging": {
+                    "$ref": "#/definitions/workerctl.ReclaimLimitsPatch"
+                }
+            }
+        },
         "localai.PromptCacheClearRequest": {
             "type": "object",
             "properties": {
@@ -33185,6 +36612,96 @@ const docTemplate = `{
                 }
             }
         },
+        "localai.StorageBlocked": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "$ref": "#/definitions/localai.StorageBlockedDetail"
+                }
+            }
+        },
+        "localai.StorageBlockedDetail": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason is shared_directory, older_workers, unverified,\nfrontend_unreachable or overlapping_directories.",
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "localai.StorageLimitDetail": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "description": "Category is the storage category that cannot get under its limit.",
+                    "type": "string"
+                },
+                "kept_bytes": {
+                    "description": "KeptBytes is what the category still uses when everything that may be\ndeleted is gone. LargerThanLimit is true when the write alone is above\nthe limit.",
+                    "type": "integer"
+                },
+                "larger_than_limit": {
+                    "type": "boolean"
+                },
+                "limit": {
+                    "description": "Limit is the limit that cannot be met, in bytes.",
+                    "type": "integer"
+                },
+                "limit_kind": {
+                    "description": "LimitKind is max_size, min_free or disk_total.",
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "needed": {
+                    "description": "Needed is the size of the write that triggered the check, in bytes.",
+                    "type": "integer"
+                },
+                "shortfall_bytes": {
+                    "description": "ShortfallBytes is what would still be missing after deleting\neverything that is not protected.",
+                    "type": "integer"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "localai.StorageLimitError": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "$ref": "#/definitions/localai.StorageLimitDetail"
+                }
+            }
+        },
+        "localai.StorageReclaimRequest": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "description": "Category is models, outputs or staging.",
+                    "type": "string"
+                },
+                "dry_run": {
+                    "description": "DryRun computes the plan and deletes nothing. It is true when left out:\na request has to say dry_run false to delete.",
+                    "type": "boolean"
+                },
+                "include_items": {
+                    "description": "IncludeItems adds to the answer the state of every item, in the order of\ndeletion. Dry runs of the models only: their number is bounded by the\ninstalled models.",
+                    "type": "boolean"
+                },
+                "incoming_bytes": {
+                    "description": "IncomingBytes is the size of a write that has not happened yet, such as\na model download. The plan makes room for it. Dry runs only.",
+                    "type": "integer"
+                }
+            }
+        },
         "localai.TTSModelVoices": {
             "type": "object",
             "properties": {
@@ -33215,6 +36732,15 @@ const docTemplate = `{
             "properties": {
                 "value": {
                     "description": "Value is the new per-model replica cap on this node. Must be \u003e= 1.",
+                    "type": "integer"
+                }
+            }
+        },
+        "localai.UpdateNodeWeightRequest": {
+            "type": "object",
+            "properties": {
+                "weight": {
+                    "description": "Weight is the relative routing weight, an integer \u003e= 1 (default 100).",
                     "type": "integer"
                 }
             }
@@ -33554,6 +37080,10 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "sizeDisplay": {
+                    "type": "string"
+                },
+                "sizeSource": {
+                    "description": "SizeSource is SizeFromFiles when SizeBytes is the sum of the sizes of\nthe files to download. It is empty when the size is a figure the gallery\ndeclares or a guess from a repository listing.",
                     "type": "string"
                 },
                 "source": {
@@ -34210,6 +37740,10 @@ const docTemplate = `{
                 "effective_options_hash": {
                     "type": "string"
                 },
+                "engine_defaults": {
+                    "description": "EngineDefaults is the \"engine_defaults\" object of the same load: the\ndevices and what each llama.cpp patch switch does on them.",
+                    "type": "object"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -34226,10 +37760,7 @@ const docTemplate = `{
                 },
                 "memory_fit": {
                     "description": "MemoryFit is what the backend's memory fit decided for this replica's\nload (the \"memory_fit\" object of the LoadModel result, JSON). Empty\nwhen the backend sent none. Written once the replica is loaded.",
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "model_name": {
                     "type": "string"
@@ -34248,8 +37779,87 @@ const docTemplate = `{
                     "description": "staging, loading, loaded, unloading, idle",
                     "type": "string"
                 },
+                "tokens_per_second": {
+                    "description": "TokensPerSecond is the generation rate of the model on this node over\nthe last 10 s. It is not stored. Absent when the model did not generate.",
+                    "type": "number"
+                },
+                "ttft_p50_ms": {
+                    "description": "TTFTP50Ms is the median time to first token of the model on this node\nover the last 5 min. It is not stored. Absent when no request gave one.",
+                    "type": "number"
+                },
                 "updated_at": {
                     "type": "string"
+                }
+            }
+        },
+        "nodes.NodeStorageRunView": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "plan": {
+                    "$ref": "#/definitions/reclaim.PlanView"
+                },
+                "reachable": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "description": "Reason is as in NodeStorageView, or says why the category deletes\nnothing: disabled, shared_directory, older_workers, unverified,\nfrontend_unreachable or overlapping_directories.",
+                    "type": "string"
+                },
+                "supported": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "nodes.NodeStorageView": {
+            "type": "object",
+            "properties": {
+                "categories": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/workerctl.ReclaimCategoryState"
+                    }
+                },
+                "message": {
+                    "type": "string"
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "override": {
+                    "description": "Override is what an admin set. OverrideApplied is true when the worker\nruns this revision.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/workerctl.ReclaimOverride"
+                        }
+                    ]
+                },
+                "override_applied": {
+                    "type": "boolean"
+                },
+                "reachable": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "recent_events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.EventView"
+                    }
+                },
+                "supported": {
+                    "description": "Supported is false for a node that has no storage reclaim to control,\nsuch as a worker of an older version. Reachable is false when a\nsupported worker did not answer. Reason is empty when both are true,\nelse older_worker, not_a_backend_node, pending or unreachable.",
+                    "type": "boolean"
                 }
             }
         },
@@ -34711,7 +38321,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "state": {
-                    "description": "State is in_sync, out_of_sync, open, unclaimed, not_admin, denied,\nunreachable or checking.",
+                    "description": "State is in_sync, out_of_sync, open, unclaimed, not_admin, denied,\nunauthorised, no_tokens, unreachable or checking.",
                     "type": "string"
                 }
             }
@@ -35547,6 +39157,10 @@ const docTemplate = `{
                 "needsReenable": {
                     "type": "boolean"
                 },
+                "needsSetup": {
+                    "description": "NeedsSetup is set while the plugin waits for the caller's settings.",
+                    "type": "boolean"
+                },
                 "owner": {
                     "type": "string"
                 },
@@ -35660,6 +39274,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "needsReenable": {
+                    "type": "boolean"
+                },
+                "needsSetup": {
+                    "description": "NeedsSetup is set while the plugin waits for the caller's settings.",
                     "type": "boolean"
                 },
                 "owner": {
@@ -35878,6 +39496,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "config": {
+                    "description": "Config holds the plain settings. It never holds a secret.",
                     "type": "object"
                 },
                 "enabled": {
@@ -35886,14 +39505,32 @@ const docTemplate = `{
                 "install": {
                     "type": "string"
                 },
-                "needsReenable": {
-                    "type": "boolean"
-                },
-                "secretsSet": {
-                    "description": "SecretsSet names the sensitive options that have a value. Empty until\nsealed secrets exist (spec 12.4).",
+                "missing": {
+                    "description": "Missing names the required settings without a value.",
                     "type": "array",
                     "items": {
                         "type": "string"
+                    }
+                },
+                "needsReenable": {
+                    "type": "boolean"
+                },
+                "needsSetup": {
+                    "description": "NeedsSetup is set while a required setting has no value, or a server\nwaits for a value or for the confirmation of its address.",
+                    "type": "boolean"
+                },
+                "secretsSet": {
+                    "description": "SecretsSet names the sensitive options that have a value. The values\nare never returned.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "servers": {
+                    "description": "Servers are the MCP servers that use settings, with the address each\none connects to.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/plugins.ServerSetup"
                     }
                 }
             }
@@ -35901,9 +39538,20 @@ const docTemplate = `{
         "plugins.MyStateRequest": {
             "type": "object",
             "properties": {
+                "addresses": {
+                    "description": "Addresses repeats, by MCP server name, the address the caller was\nshown. It is required for a server whose scheme or host is new.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "config": {
                     "description": "Config replaces the non-sensitive settings of the plugin.",
                     "type": "object"
+                },
+                "dryRun": {
+                    "description": "DryRun stores nothing and returns the state the values would give,\nwith the address each server would connect to.",
+                    "type": "boolean"
                 },
                 "enabled": {
                     "type": "boolean"
@@ -35913,7 +39561,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "secrets": {
-                    "description": "Secrets sets sensitive settings. Not supported yet (422).",
+                    "description": "Secrets sets sensitive settings, which are sealed and never returned.\nAn empty value clears one; a key left out keeps its value.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -36062,6 +39710,39 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "sha": {
+                    "type": "string"
+                }
+            }
+        },
+        "plugins.ServerSetup": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "description": "Address is the address the server connects to with the values given. A\nsetting without a value stays as ${user_config.KEY}. It never holds a\nsecret.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "reenter": {
+                    "description": "Reenter names the secrets to type again, because they were not given for\nthis scheme and host, or for this server.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "secrets": {
+                    "description": "Secrets names the secret settings the server receives.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "state": {
+                    "description": "State is ready, needs_setup or refused.",
                     "type": "string"
                 }
             }
@@ -36533,6 +40214,367 @@ const docTemplate = `{
                 },
                 "start": {
                     "type": "number"
+                }
+            }
+        },
+        "publishers.Draft": {
+            "type": "object",
+            "properties": {
+                "identity": {
+                    "type": "string"
+                },
+                "issuer": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "repositories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "trustedRoot": {
+                    "type": "string",
+                    "format": "base64"
+                }
+            }
+        },
+        "publishers.Enrollment": {
+            "type": "object",
+            "properties": {
+                "expectedFingerprint": {
+                    "type": "string"
+                },
+                "identity": {
+                    "type": "string"
+                },
+                "issuer": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "repositories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "reviewToken": {
+                    "type": "string"
+                },
+                "trustedRoot": {
+                    "type": "string",
+                    "format": "base64"
+                }
+            }
+        },
+        "publishers.Publisher": {
+            "type": "object",
+            "properties": {
+                "fingerprint": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "identity": {
+                    "type": "string"
+                },
+                "issuer": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "repositories": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "revision": {
+                    "type": "integer"
+                }
+            }
+        },
+        "reclaim.CategoryView": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available is false when this server has no collector for the category.",
+                    "type": "boolean"
+                },
+                "category": {
+                    "type": "string"
+                },
+                "disk_free_bytes": {
+                    "description": "DiskFreeBytes and DiskTotalBytes describe the disk that holds the\ncategory. They are 0 when the disk could not be read.",
+                    "type": "integer"
+                },
+                "disk_total_bytes": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "description": "Enabled is whether the category is switched on. Nothing is deleted from\na category that is not enabled.",
+                    "type": "boolean"
+                },
+                "error": {
+                    "description": "Error says why the state could not be read, for example a bad setting.",
+                    "type": "string"
+                },
+                "item_count": {
+                    "type": "integer"
+                },
+                "limits": {
+                    "$ref": "#/definitions/reclaim.LimitsView"
+                },
+                "protected_count": {
+                    "type": "integer"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "reclaim.EventView": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "ID is the model name, or the path of the file below the directory of\nits category.",
+                    "type": "string"
+                },
+                "last_used": {
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason is ttl, size_cap or free_space.",
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                },
+                "time": {
+                    "type": "string"
+                }
+            }
+        },
+        "reclaim.ItemStatusView": {
+            "type": "object",
+            "properties": {
+                "due_reason": {
+                    "description": "DueReason is set when the next background check deletes the item: ttl,\nsize_cap or free_space.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_used": {
+                    "type": "string"
+                },
+                "position": {
+                    "description": "Position is the place of the item in the order of deletion, from 1. It\nis 0 for an item that is never deleted: a protected one, one that frees\nno space, or any item of a category that is off or has no limit.",
+                    "type": "integer"
+                },
+                "protected": {
+                    "description": "Protected items are in use or pinned and are never deleted.",
+                    "type": "boolean"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "reclaim.ItemView": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "ID is the model name, or the path of the file below the directory of\nits category.",
+                    "type": "string"
+                },
+                "last_used": {
+                    "type": "string"
+                },
+                "protected_reason": {
+                    "description": "ProtectedReason says why a protected item is kept: in_use, pinned,\nreplica, recent, transferring, unknown or blocked. It is empty for an\nitem that is not protected, and when the reason is not known, such as\nin the answer of a worker of an older version.",
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason is ttl, size_cap or free_space. It is empty for a protected item.",
+                    "type": "string"
+                },
+                "size_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "reclaim.LimitFailure": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string"
+                },
+                "kept_bytes": {
+                    "description": "KeptBytes and LargerThanLimit say why, as in PlanView.",
+                    "type": "integer"
+                },
+                "larger_than_limit": {
+                    "type": "boolean"
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "limit_kind": {
+                    "type": "string"
+                },
+                "needed": {
+                    "type": "integer"
+                },
+                "shortfall_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "reclaim.LimitsView": {
+            "type": "object",
+            "properties": {
+                "max_size_bytes": {
+                    "description": "MaxSizeBytes is the most the category may use.",
+                    "type": "integer"
+                },
+                "min_free_bytes": {
+                    "description": "MinFreeBytes is the free space to keep, as an amount.",
+                    "type": "integer"
+                },
+                "min_free_percent": {
+                    "description": "MinFreePercent is the free space to keep, as a share of the disk.",
+                    "type": "number"
+                },
+                "ttl_seconds": {
+                    "description": "TTLSeconds is how long an item may stay unused.",
+                    "type": "integer"
+                }
+            }
+        },
+        "reclaim.PlanView": {
+            "type": "object",
+            "properties": {
+                "bytes_freed": {
+                    "description": "BytesFreed is what the plan frees, or what the run freed.",
+                    "type": "integer"
+                },
+                "category": {
+                    "type": "string"
+                },
+                "deleted": {
+                    "description": "Deleted lists the items that a real run deleted. It stops at\nMaxListedItems.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.ItemView"
+                    }
+                },
+                "deleted_total": {
+                    "description": "DeletedTotal is how many items a real run deleted, listed or not.",
+                    "type": "integer"
+                },
+                "dry_run": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "evict": {
+                    "description": "Evict lists the items to delete, in order. It stops at MaxListedItems.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.ItemView"
+                    }
+                },
+                "evict_total": {
+                    "description": "EvictTotal is how many items the plan deletes, listed or not.",
+                    "type": "integer"
+                },
+                "failed": {
+                    "description": "Failed lists the errors of the deletes that failed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "incoming_bytes": {
+                    "description": "IncomingBytes is the size of the write the dry run made room for.",
+                    "type": "integer"
+                },
+                "items": {
+                    "description": "Items lists every item of the category, in the order of deletion. It is\npresent only when the request asked for it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.ItemStatusView"
+                    }
+                },
+                "kept_bytes": {
+                    "description": "KeptBytes is what the category still uses when everything that may be\ndeleted is gone. LargerThanLimit is true when the incoming write alone\nis above the limit.",
+                    "type": "integer"
+                },
+                "larger_than_limit": {
+                    "type": "boolean"
+                },
+                "limit_bytes": {
+                    "type": "integer"
+                },
+                "limit_kind": {
+                    "description": "LimitKind names the limit that is not met when the plan is not\nsufficient: max_size, min_free or disk_total. LimitBytes is that limit.",
+                    "type": "string"
+                },
+                "protected": {
+                    "description": "Protected lists the items that are in use and were skipped. It stops\nat MaxListedItems.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.ItemView"
+                    }
+                },
+                "protected_total": {
+                    "description": "ProtectedTotal is how many items are in use, listed or not.",
+                    "type": "integer"
+                },
+                "shortfall_bytes": {
+                    "description": "ShortfallBytes is how much is still missing when the plan is not\nsufficient.",
+                    "type": "integer"
+                },
+                "skipped": {
+                    "description": "Skipped lists the items of the plan that came into use before the\ndelete and were left alone. They are not counted as freed.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.ItemView"
+                    }
+                },
+                "sufficient": {
+                    "description": "Sufficient is true when deleting the whole plan meets every limit.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "reclaim.StatusView": {
+            "type": "object",
+            "properties": {
+                "categories": {
+                    "description": "Categories lists every category, in a fixed order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.CategoryView"
+                    }
+                },
+                "recent_events": {
+                    "description": "RecentEvents lists the last deletions, the newest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reclaim.EventView"
+                    }
                 }
             }
         },
@@ -37526,6 +41568,26 @@ const docTemplate = `{
                 }
             }
         },
+        "schema.ChatsAddonAnswer": {
+            "type": "object",
+            "properties": {
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsAddonButton": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "type": "string",
+                    "example": "Approve"
+                },
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.ChatsAddonList": {
             "type": "object",
             "properties": {
@@ -37571,9 +41633,40 @@ const docTemplate = `{
                 }
             }
         },
+        "schema.ChatsAddonMessage": {
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsAddonButton"
+                    }
+                },
+                "answered": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "ID is the add-on.",
+                    "type": "string",
+                    "example": "notes"
+                },
+                "open": {
+                    "description": "Open says that an action can still be chosen. Answered is the token of\nthe chosen one. With neither, the actions have ended.",
+                    "type": "boolean"
+                }
+            }
+        },
         "schema.ChatsAddonResources": {
             "type": "object",
             "properties": {
+                "agent_default": {
+                    "description": "AgentDefault is \"all\" when an agent with no list of this add-on may use\nevery resource; empty when no list means no resource.",
+                    "type": "string",
+                    "enum": [
+                        "all"
+                    ],
+                    "example": "all"
+                },
                 "language": {
                     "type": "string",
                     "example": "it"
@@ -38255,9 +42348,26 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "runs_at_once": {
+                    "description": "RunsAtOnce is how many runs of this agent may go at the same time,\nwhatever starts them: a chat, a trigger or an add-on. A further run\nwaits its turn. Absent: no limit of its own (the server's limit\nchats_agent_runs_at_once still holds).",
+                    "type": "integer",
+                    "example": 2
+                },
                 "sandbox_profile": {
                     "description": "SandboxProfile is the sandbox profile of the agent's unattended runs and\nthe starting profile of its chats (GET /api/chats/sandbox-profiles lists\nthem). Empty: the administrator's default. A profile the Sandbox does\nnot have, or that you may not use, runs the default or base.",
                     "type": "string"
+                },
+                "send_to": {
+                    "description": "SendTo lists the only destinations the agent may send messages to (Can\nsend to). Empty: no list, and the usual permissions decide. With a\nlist, a destination is checked again at every send, and listing it is\nwhat lets this agent send there: the permission of the agent of the\nconnection is not asked. A list with no usable entry sends nowhere.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsSendTarget"
+                    }
+                },
+                "server_runs_at_once": {
+                    "description": "ServerRunsAtOnce is the most agent runs the server allows at once. Read\nonly: the editor shows it beside Runs at once. The server sets it when\nit writes an agent of its owner; a write ignores it.",
+                    "type": "integer",
+                    "example": 32
                 },
                 "skills": {
                     "type": "array",
@@ -38659,7 +42769,7 @@ const docTemplate = `{
                     "example": "docs"
                 },
                 "state": {
-                    "description": "State is ok (you have it), missing (it is not shared with you),\nunavailable (this server or your account does not offer it) or ask (the\nagent asks for a network or a tool group that your chat starts without;\nyou may turn it on in the chat). Kind network is the agent's network\npreset, kind tool-group an opt-in group of built-in tools it turns on.",
+                    "description": "State is ok (you have it), missing (it is not shared with you),\nunavailable (this server or your account does not offer it) or ask (the\nagent asks for a network or a tool group that your chat starts without;\nyou may turn it on in the chat). Kind network is the agent's network\npreset, kind tool-group an opt-in group of built-in tools it turns on.\nKind destinations, with no label, says that the agent sends only to\ndestinations of its owner, so your chats with it send nothing.",
                     "type": "string",
                     "enum": [
                         "ok",
@@ -38974,6 +43084,45 @@ const docTemplate = `{
                 }
             }
         },
+        "schema.ChatsAgentWait": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "agent_name": {
+                    "type": "string"
+                },
+                "going": {
+                    "description": "Going of Limit runs hold a place now. Scope is \"agent\" when the limit is\nthe agent's own and \"server\" when it is the server's.",
+                    "type": "integer"
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "place": {
+                    "description": "Place is 1 for the next run to start. Zero when TimedOut.",
+                    "type": "integer"
+                },
+                "scope": {
+                    "type": "string",
+                    "enum": [
+                        "agent",
+                        "server"
+                    ]
+                },
+                "since": {
+                    "type": "string"
+                },
+                "timed_out": {
+                    "description": "TimedOut says the run waited longer than TimeoutSeconds and was given\nup: it holds no place and does not start. Its message is kept.",
+                    "type": "boolean"
+                },
+                "timeout_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
         "schema.ChatsAgentWrite": {
             "type": "object",
             "properties": {
@@ -39106,9 +43255,21 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "runs_at_once": {
+                    "description": "RunsAtOnce is the limit of runs at once (see ChatsAgent). A write\nwithout it keeps the stored limit; 0 removes the limit; a number from 1\nto the server limit chats_agent_runs_at_once sets it (400 above it).",
+                    "type": "integer",
+                    "example": 2
+                },
                 "sandbox_profile": {
                     "description": "SandboxProfile is the sandbox profile of the agent (see ChatsAgent).\nA profile ID, or empty for the default; a value that is not a profile ID\nis 400.",
                     "type": "string"
+                },
+                "send_to": {
+                    "description": "SendTo is the list of destinations (see ChatsAgent). A write without it\nkeeps the stored list; an empty list clears it. A new entry must be an\napproved channel of one of your own connections that can receive\nmessages (400). An export file never carries the IDs: it says only that\nthere is a list, and the imported agent sends nowhere until you choose.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsSendTarget"
+                    }
                 },
                 "skills": {
                     "type": "array",
@@ -41164,6 +45325,57 @@ const docTemplate = `{
                 }
             }
         },
+        "schema.ChatsConnectorNotify": {
+            "type": "object",
+            "properties": {
+                "choices": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsConnectorNotifyChoice"
+                    }
+                },
+                "notify_chat": {
+                    "description": "NotifyChat is the chat the owner chose, or empty.",
+                    "type": "string"
+                },
+                "using_chat": {
+                    "description": "UsingChat is the chat messages go to now, empty when there is none; it is\nNotifyChat when that is set, else the one chat the host took without a\ndoubt (see UsingSource). It is never stored.",
+                    "type": "string"
+                },
+                "using_source": {
+                    "description": "UsingSource is set, paired or allowed; empty with no chat.",
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsConnectorNotifyChoice": {
+            "type": "object",
+            "properties": {
+                "chat": {
+                    "type": "string"
+                },
+                "direct": {
+                    "description": "Direct says the host saw this chat as one-to-one with a person.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "source": {
+                    "description": "Source is paired, allowed, seen or place.",
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsConnectorNotifySet": {
+            "type": "object",
+            "properties": {
+                "chat": {
+                    "description": "Chat is one of the chats that the read of the same route lists.",
+                    "type": "string"
+                }
+            }
+        },
         "schema.ChatsConnectorOAuth": {
             "type": "object",
             "properties": {
@@ -41278,11 +45490,24 @@ const docTemplate = `{
                 "expires_at": {
                     "type": "string"
                 },
+                "me": {
+                    "description": "Me says that the owner marked the account as their own.",
+                    "type": "boolean"
+                },
                 "paired_at": {
                     "type": "string"
                 },
                 "sender_id": {
                     "type": "string"
+                }
+            }
+        },
+        "schema.ChatsConnectorPairedRequest": {
+            "type": "object",
+            "properties": {
+                "me": {
+                    "description": "Me marks the account as the owner's own. Absent means false.",
+                    "type": "boolean"
                 }
             }
         },
@@ -41685,6 +45910,10 @@ const docTemplate = `{
                 "origin": {
                     "type": "string"
                 },
+                "origin_addon": {
+                    "description": "OriginAddon is the add-on that started an agent run (origin addon,\nwhere OriginID is the delegation). Empty when the person took the\ndelegation back.",
+                    "type": "string"
+                },
                 "origin_id": {
                     "type": "string"
                 },
@@ -41830,6 +46059,10 @@ const docTemplate = `{
                 "origin": {
                     "type": "string"
                 },
+                "origin_addon": {
+                    "description": "OriginAddon is the add-on that started an agent run (origin addon,\nwhere OriginID is the delegation). Empty when the person took the\ndelegation back.",
+                    "type": "string"
+                },
                 "origin_id": {
                     "type": "string"
                 },
@@ -41887,6 +46120,14 @@ const docTemplate = `{
                 },
                 "updated": {
                     "type": "string"
+                },
+                "waiting": {
+                    "description": "Waiting is set while the chat waits for a free run of its agent (see\nChatsAgentWait); POST /api/chats/{id}/stop-waiting takes it out of the line.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsAgentWait"
+                        }
+                    ]
                 },
                 "will_resume": {
                     "description": "WillResume is true while the chat is at an interrupted turn that the\nserver resumes by itself (LOCALAI_CHATS_AUTO_RESUME): a client waits and\ndoes not resume it too. ResumeAttempts counts the tries made so far.",
@@ -42111,7 +46352,7 @@ const docTemplate = `{
                     }
                 },
                 "allowed_hosts": {
-                    "description": "AllowedHosts is the administrator's always-allowed list (host or\nhost:port), read only here: it applies when the effective preset is\nregistries or all.",
+                    "description": "AllowedHosts is the administrator's always-allowed list (a host, an IP\naddress or an address range, with an optional :port), read only here:\nit applies in every chat unless the person switched the network off.",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -42982,6 +47223,51 @@ const docTemplate = `{
                 },
                 "replaced": {
                     "$ref": "#/definitions/schema.ChatsGoal"
+                }
+            }
+        },
+        "schema.ChatsHandover": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "requests": {
+                    "description": "Requests are what waits for the person now.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsHandoverRequest"
+                    }
+                },
+                "state": {
+                    "description": "State is running, waiting_answer, waiting_approval, done, failed,\nstopped or expired.",
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsHandoverRequest": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "connection": {
+                    "description": "Connection is the name of the connection a change runs on, if known.",
+                    "type": "string"
+                },
+                "expires": {
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is question, approval or web. web is a change that no messaging\nchat can decide; this API can.",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status is open, or answering while a decision runs.",
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
                 }
             }
         },
@@ -43907,6 +48193,14 @@ const docTemplate = `{
         "schema.ChatsMessage": {
             "type": "object",
             "properties": {
+                "addon": {
+                    "description": "Addon is set on an addon line: a message that an add-on posted into the\nchat (conversation.post). Text is its words. They are not yours and the\nmodel reads them as data.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsAddonMessage"
+                        }
+                    ]
+                },
                 "after": {
                     "type": "integer"
                 },
@@ -43988,7 +48282,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "role": {
-                    "description": "user, assistant, tool, checkpoint, reasoning, compacted, cleared, goal, failure, thread or hostnote",
+                    "description": "user, assistant, tool, checkpoint, reasoning, compacted, cleared, goal, failure, thread, hostnote or addon",
                     "type": "string"
                 },
                 "sender": {
@@ -45318,6 +49612,21 @@ const docTemplate = `{
                 },
                 "started": {
                     "type": "boolean"
+                },
+                "waiting": {
+                    "description": "Waiting is true when the chat's agent runs as many runs at once as it\nmay: the message is kept under PendingID and the chat waits in line for\na free place (see ChatsConversationDetail.Waiting). It starts by itself.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "schema.ChatsSendTarget": {
+            "type": "object",
+            "properties": {
+                "channel": {
+                    "type": "string"
+                },
+                "connection": {
+                    "type": "string"
                 }
             }
         },
@@ -45770,6 +50079,14 @@ const docTemplate = `{
                 "created": {
                     "type": "string"
                 },
+                "handover": {
+                    "description": "Handover is the job of a saved agent that the server runs in this run,\nwhen it is one.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsHandover"
+                        }
+                    ]
+                },
                 "id": {
                     "type": "string"
                 },
@@ -45792,6 +50109,28 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "updated": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsSubAgentAnswer": {
+            "type": "object",
+            "properties": {
+                "request": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsSubAgentApproval": {
+            "type": "object",
+            "properties": {
+                "approve": {
+                    "type": "boolean"
+                },
+                "request": {
                     "type": "string"
                 }
             }
@@ -46906,6 +51245,14 @@ const docTemplate = `{
                 "tokens": {
                     "description": "Tokens is what the run's model requests used, when it is known.",
                     "type": "integer"
+                },
+                "waiting": {
+                    "description": "Waiting is set while the run waits for a free run of the trigger's agent\n(see ChatsAgentWait). A run that waited too long ends as failed with the\nreason.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsAgentWait"
+                        }
+                    ]
                 }
             }
         },
@@ -48907,6 +53254,119 @@ const docTemplate = `{
                 }
             }
         },
+        "schema.EngineDefaults": {
+            "type": "object",
+            "properties": {
+                "devices": {
+                    "description": "Devices are the GPUs the model is on, in order. Empty on CPU only.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.EngineDevice"
+                    }
+                },
+                "drafting": {
+                    "description": "Drafting is the speculative decoding decision of this load. Absent\nwhen the model has no drafter, or the backend does not report it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.EngineDrafting"
+                        }
+                    ]
+                },
+                "switches": {
+                    "description": "Switches lists the patch switches the backend could answer for. A\nswitch that is missing is unknown (an older backend, or a llama.cpp\ntree without the patch report).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.EngineSwitch"
+                    }
+                }
+            }
+        },
+        "schema.EngineDevice": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "description": "Backend is ggml's backend of the device: CUDA, ROCm, Metal, Vulkan...",
+                    "type": "string"
+                },
+                "generation": {
+                    "description": "Generation is the GPU architecture when the backend knows it, for\nexample \"sm_121\" (NVIDIA) or \"gfx1151\" (AMD).",
+                    "type": "string"
+                },
+                "memory": {
+                    "description": "Memory is \"shared\" (the GPU uses the system memory: GB10, Thor, Apple,\nintegrated GPUs) or \"separate\" (its own memory).",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name is the device's own name, for example \"NVIDIA GB10\".",
+                    "type": "string"
+                }
+            }
+        },
+        "schema.EngineDrafting": {
+            "type": "object",
+            "properties": {
+                "max_streams": {
+                    "description": "MaxStreams is the number of generating requests above which drafting\npauses; 0 never pauses. Absent in builds without paged serving.",
+                    "type": "integer"
+                },
+                "max_streams_set_by": {
+                    "description": "MaxStreamsSetBy is \"model\" (spec_max_streams), \"auto\" (automatic mode\nchose it for the drafter: 0 for every drafter) or \"default\".",
+                    "type": "string"
+                },
+                "mode": {
+                    "description": "Mode is \"auto\" (the backend measures drafting against plain decoding\nwhile it serves and keeps the faster), \"adaptive\" (always draft, with\nan adaptive length), \"fixed\" (always draft NMax tokens) or \"off\".",
+                    "type": "string"
+                },
+                "n_max": {
+                    "description": "NMax is the longest draft, in tokens.",
+                    "type": "integer"
+                },
+                "n_max_set_by": {
+                    "description": "NMaxSetBy is \"auto\" (automatic mode chose NMax), \"model\" (spec_n_max)\nor \"default\" (llama.cpp's value).",
+                    "type": "string"
+                },
+                "p_min": {
+                    "description": "PMin is the acceptance threshold: the drafter stops a draft when it is\nless sure than this. Absent from older backends.",
+                    "type": "number"
+                },
+                "p_min_set_by": {
+                    "description": "PMinSetBy is \"auto\" (automatic mode chose PMin for the drafter),\n\"model\" (spec_p_min) or \"default\" (llama.cpp's value).",
+                    "type": "string"
+                },
+                "set_by": {
+                    "description": "SetBy is \"default\" (nothing set), \"model\" (spec_mode or the older\nspec_adaptive option) or \"flag\" (a flag passed through to llama.cpp).",
+                    "type": "string"
+                },
+                "types": {
+                    "description": "Types are the drafting kinds of the load, for example \"draft-mtp\".",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "schema.EngineSwitch": {
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "description": "Detail lists the weight types the patch is limited to on this GPU,\ncomma separated, when it is (localai_moe_group_small on Automatic).",
+                    "type": "string"
+                },
+                "option": {
+                    "description": "Option is the model option of the switch, for example\n\"localai_pdl_stage\".",
+                    "type": "string"
+                },
+                "set_by": {
+                    "description": "SetBy is \"default\" (nothing set), \"model\" (the model option) or\n\"environment\" (the variable was set when the backend started).",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State is \"on\" (the patch runs on this hardware), \"off\" (it runs the\nupstream code: switched off, or its automatic choice is off for this\nGPU) or \"not_used\" (the hardware has nothing the patch changes).",
+                    "type": "string"
+                }
+            }
+        },
         "schema.ErrorResponse": {
             "type": "object",
             "properties": {
@@ -50139,6 +54599,10 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                },
+                "loaded": {
+                    "description": "Loaded is true when the model is resident now: a request for it does not\nwait for a load. In distributed mode it means loaded on a healthy node.",
+                    "type": "boolean"
                 },
                 "object": {
                     "type": "string"
@@ -52561,6 +57025,14 @@ const docTemplate = `{
                     "description": "Backend is the engine serving this model. The loader knows only the ID,\nso it is resolved from the model's config; empty when the model was\nloaded without one (a loose file, or a config since removed).",
                     "type": "string"
                 },
+                "engine_defaults": {
+                    "description": "EngineDefaults says which devices the backend loaded the model on and\nwhat each switch of LocalAI's llama.cpp patches does there (llama.cpp\nonly). Absent when the backend sent none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.EngineDefaults"
+                        }
+                    ]
+                },
                 "id": {
                     "type": "string"
                 },
@@ -52583,6 +57055,14 @@ const docTemplate = `{
                 "size_vram": {
                     "description": "SizeVRAM is DRM-accounted resident device memory in bytes. Nil means\nthe backend process tree has no complete supported reading.",
                     "type": "integer"
+                },
+                "tokens_per_second": {
+                    "description": "TokensPerSecond is the generation rate of the model on this machine\nover the last 10 s. Absent when the model did not generate.",
+                    "type": "number"
+                },
+                "ttft_p50_ms": {
+                    "description": "TTFTP50Ms is the median time to first token of the model on this\nmachine over the last 5 min. Absent when no request gave one.",
+                    "type": "number"
                 }
             }
         },
@@ -52749,19 +57229,13 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "criteria": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "instr": {
                     "type": "string"
                 },
                 "instructions": {
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "string"
                 },
                 "type": {
                     "type": "string"
@@ -52775,7 +57249,7 @@ const docTemplate = `{
                     "description": "Images holds PNG/JPEG data URLs validated by the shared decision contract. RawMessage\ndistinguishes absence from explicit null and an empty array. Unsupported\nimage input must be rejected, never silently discarded.",
                     "type": "array",
                     "items": {
-                        "type": "integer"
+                        "type": "string"
                     }
                 },
                 "max_width": {
@@ -52795,10 +57269,7 @@ const docTemplate = `{
                 },
                 "state": {
                     "description": "State is the text (or any JSON value) to extract from. A non-string\nvalue is rendered to its JSON representation before NER.",
-                    "type": "array",
-                    "items": {
-                        "type": "integer"
-                    }
+                    "type": "object"
                 },
                 "threshold": {
                     "description": "Threshold is the minimum entity confidence (0–1). Default 0.5.",
@@ -54093,6 +58564,169 @@ const docTemplate = `{
                 },
                 "vramDisplay": {
                     "type": "string"
+                }
+            }
+        },
+        "workerctl.ReclaimBool": {
+            "type": "object",
+            "properties": {
+                "source": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "workerctl.ReclaimCategoryState": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available: the category is on and may delete now.",
+                    "type": "boolean"
+                },
+                "category": {
+                    "type": "string"
+                },
+                "disk_free_bytes": {
+                    "type": "integer"
+                },
+                "disk_total_bytes": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "item_count": {
+                    "type": "integer"
+                },
+                "limits": {
+                    "$ref": "#/definitions/reclaim.LimitsView"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "models": {
+                    "description": "Models lists the staged models, least recently used first, up to\nreclaim.MaxListedItems. Only the models category has them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/workerctl.StagedModelInfo"
+                    }
+                },
+                "models_total": {
+                    "type": "integer"
+                },
+                "protected_count": {
+                    "type": "integer"
+                },
+                "settings": {
+                    "$ref": "#/definitions/workerctl.ReclaimSettingsView"
+                },
+                "unavailable_reason": {
+                    "description": "Reason is empty when available, else disabled, shared_directory,\nolder_workers, unverified, frontend_unreachable or\noverlapping_directories. Message says it in words.",
+                    "type": "string"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "workerctl.ReclaimLimits": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "max_size": {
+                    "type": "string"
+                },
+                "min_free": {
+                    "type": "string"
+                },
+                "ttl": {
+                    "type": "string"
+                }
+            }
+        },
+        "workerctl.ReclaimLimitsPatch": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "max_size": {
+                    "type": "string"
+                },
+                "min_free": {
+                    "type": "string"
+                },
+                "ttl": {
+                    "type": "string"
+                }
+            }
+        },
+        "workerctl.ReclaimOverride": {
+            "type": "object",
+            "properties": {
+                "models": {
+                    "$ref": "#/definitions/workerctl.ReclaimLimits"
+                },
+                "revision": {
+                    "description": "Revision grows with every change, also with a clear. A worker ignores a\nrevision older than the one it runs.",
+                    "type": "integer"
+                },
+                "staging": {
+                    "$ref": "#/definitions/workerctl.ReclaimLimits"
+                }
+            }
+        },
+        "workerctl.ReclaimSettingsView": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "$ref": "#/definitions/workerctl.ReclaimBool"
+                },
+                "max_size": {
+                    "$ref": "#/definitions/workerctl.ReclaimValue"
+                },
+                "min_free": {
+                    "$ref": "#/definitions/workerctl.ReclaimValue"
+                },
+                "ttl": {
+                    "$ref": "#/definitions/workerctl.ReclaimValue"
+                }
+            }
+        },
+        "workerctl.ReclaimValue": {
+            "type": "object",
+            "properties": {
+                "source": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "workerctl.StagedModelInfo": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "last_used": {
+                    "type": "string"
+                },
+                "protected_reason": {
+                    "description": "Protected says why the model is kept now. Empty: it may be deleted.",
+                    "type": "string"
+                },
+                "reclaimable_bytes": {
+                    "type": "integer"
+                },
+                "size_bytes": {
+                    "description": "SizeBytes is what the model holds on disk, ReclaimableBytes what a\ndelete would free.",
+                    "type": "integer"
                 }
             }
         }

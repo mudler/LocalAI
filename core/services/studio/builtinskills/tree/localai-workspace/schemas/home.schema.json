@@ -41,7 +41,7 @@
         "type": "object",
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
-          "type": { "enum": ["list", "metric", "chats", "page"], "title": "Type" },
+          "type": { "enum": ["list", "metric", "chats", "page", "addon"], "title": "Type", "description": "An addon widget is drawn by an installed add-on. The user adds it in Edit layout: keep it as it is, and do not add one." },
           "title": { "type": "string", "title": "Title", "minLength": 1, "maxLength": 60 },
           "source": {
             "type": "string",
@@ -72,6 +72,18 @@
             "title": "Shared folder",
             "description": "For a page widget of a shared folder: the folder_id of the shared pages list. Leave it out for a page of your home.",
             "minimum": 1
+          },
+          "addon": {
+            "type": "string",
+            "title": "Add-on",
+            "description": "For an addon widget: the id of the add-on.",
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
+          "widget": {
+            "type": "string",
+            "title": "Widget",
+            "description": "For an addon widget: the id of the widget the add-on declares.",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
           }
         },
         "required": ["id", "type"],
@@ -82,7 +94,14 @@
           },
           {
             "if": { "properties": { "type": { "const": "page" } } },
-            "then": { "required": ["page"] },
+            "then": { "required": ["page"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "addon" } } },
+            "then": { "required": ["addon", "widget"] }
+          },
+          {
+            "if": { "properties": { "type": { "enum": ["page", "addon"] } } },
             "else": { "required": ["title"] }
           }
         ]

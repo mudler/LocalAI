@@ -22,6 +22,7 @@ import (
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/guestagent"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/ociimage"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/sbtest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
@@ -56,12 +57,26 @@ func testProfile() string { return os.Getenv("SANDBOX_TEST_PROFILE") }
 
 func testRealBackend() *Backend {
 	GinkgoHelper()
+	return newRealBackend(Options{StateDir: shortDir()})
+}
+
+// sharingRealBackend is testRealBackend with shared bases turned on.
+func sharingRealBackend() (*Backend, *sharedbase.Sharing) {
+	GinkgoHelper()
+	dir := shortDir()
+	sharing := &sharedbase.Sharing{Enabled: func() bool { return true }}
+	return newRealBackend(Options{StateDir: filepath.Join(dir, "state"), BaseDir: filepath.Join(dir, "bases"), Sharing: sharing}), sharing
+}
+
+func newRealBackend(o Options) *Backend {
+	GinkgoHelper()
 	img := os.Getenv("SANDBOX_TEST_IMAGE")
 	root := os.Getenv("SANDBOX_TEST_ROOT")
 	if img == "" && root == "" {
 		Skip("set SANDBOX_TEST_IMAGE to the guest image (name@sha256:... or oci-layout:<dir>@sha256:...)")
 	}
-	b, err := New(Options{StateDir: shortDir(), CacheDir: testCache(), DefaultImage: img})
+	o.CacheDir, o.DefaultImage = testCache(), img
+	b, err := New(o)
 	Expect(err).To(Succeed(), "this host cannot run the backend")
 	DeferCleanup(func() { _ = b.Close() })
 	if root != "" {
@@ -129,6 +144,59 @@ func newLayerCreate(b *Backend, img string) error {
 var _ = Describe("Virtualization.framework backend", func() {
 	Describe("the conformance suite", func() {
 		sbtest.RunBackendSuite(func() sandbox.Backend { return testRealBackend() })
+	})
+
+	Describe("the conformance suite with shared bases", func() {
+		var sharing *sharedbase.Sharing
+		sbtest.RunBackendSuite(func() sandbox.Backend {
+			b, s := sharingRealBackend()
+			sharing = s
+			return sbtest.Sharing(b)
+		})
+		// A sandbox that falls back to a copy would pass the suite unnoticed.
+		AfterEach(func() {
+			if sharing != nil {
+				Expect(sharing.Stats().Copied).To(BeZero(), sharing.Stats().Fallback)
+			}
+			sharing = nil
+		})
+	})
+
+	It("sees the changes made elsewhere from a clone of a shared base", func() {
+		ctx := context.Background()
+		b, sharing := sharingRealBackend()
+		st := sbtest.OpenStore()
+		put := func(p, body string) {
+			GinkgoHelper()
+			_, err := st.Put(ctx, sbtest.Admin, p, strings.NewReader(body), workspace.PutOptions{Overwrite: true})
+			Expect(err).To(Succeed())
+		}
+		for _, d := range []string{"/proj", "/proj/gone"} {
+			_, err := st.Mkdir(ctx, sbtest.Admin, d)
+			Expect(err).To(Succeed())
+		}
+		put("/proj/a.txt", "one")
+		put("/proj/gone/c.txt", "three")
+		v, err := st.View(ctx, sbtest.Admin, []workspace.MountRequest{{Path: "/proj", At: "proj", Mode: workspace.ModeWrite}})
+		Expect(err).To(Succeed())
+		create := func() *sbx {
+			GinkgoHelper()
+			sb, err := b.Create(ctx, sandbox.Spec{Env: sandbox.Env{Store: sbtest.Keyed(st), Actor: sbtest.Admin}, View: v, Memory: 1 << 30, Disk: 1 << 30})
+			Expect(err).To(Succeed())
+			DeferCleanup(func() { _ = sb.Destroy(context.Background()) })
+			return sb.(*sbx)
+		}
+		list := `cd /workspace/proj && find . | sort | tr '\n' ' ' && cat a.txt`
+		one := create()
+		put("/proj/a.txt", "changed")
+		Expect(st.Delete(ctx, sbtest.Admin, "/proj/gone")).To(Succeed())
+		two := create()
+		Expect(sh(two, list)).To(Equal(". ./a.txt changed"))
+		Expect(sh(one, list)).To(Equal(". ./a.txt ./gone ./gone/c.txt one"))
+		sh(one, "echo mine > /workspace/proj/mine.txt")
+		Expect(one.Refresh(ctx)).To(Succeed())
+		Expect(sh(one, list)).To(Equal(". ./a.txt ./mine.txt changed"))
+		Expect(sharing.Stats()).To(Equal(sharedbase.Stats{Shared: 2}))
 	})
 
 	It("has the Python packages and PDF tools in the guest image", func() {

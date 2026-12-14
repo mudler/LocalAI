@@ -17,7 +17,12 @@ import (
 	"github.com/mudler/xlog"
 )
 
-var errInstanceUnavailable = errors.New("not available on this server")
+// ErrUnavailable is what a host interface answers when the feature does not
+// run on this server, for example P2P while it is off. The broker answers it
+// with HTTP 503 and the code unavailable.
+var ErrUnavailable = errors.New("not available on this server")
+
+var errInstanceUnavailable = ErrUnavailable
 
 // decodeArguments refuses unknown fields and trailing values. The decoder's
 // own error can quote a value of the add-on, so it is dropped.
@@ -35,7 +40,8 @@ func decodeArguments(raw json.RawMessage, into any) error {
 var instanceOps = []string{OpSystemInfo, OpModelsRecommend, OpModelsInstall, OpModelsStatus,
 	OpBackendsList, OpBackendsInstall, OpBackendsUpgrade, OpBackendsStatus,
 	OpUpdateSettingsGet, OpUpdateSettingsSet, OpBrandingSet, OpBrandingClear,
-	OpSetupComplete, OpSetupReopen}
+	OpSetupComplete, OpSetupReopen, OpUsersLimitSet, OpUsersLimitClear, OpUsersLimitStatus,
+	OpP2PRelaysSet, OpP2PRelayCredentialSet, OpP2PRelayCredentialDelete, OpP2PStatus}
 
 // answersCandidate reports whether op is answered to the process of an upgrade
 // that has not committed, as it will be after. Without it that process would
@@ -49,6 +55,14 @@ func answersCandidate(op string) bool {
 func Refuse(message string) error { return &refusal{message} }
 
 type refusal struct{ message string }
+
+// ErrOutcomeUnknown marks a refusal of a call that may have run all the same.
+var ErrOutcomeUnknown = errors.New("the outcome is unknown")
+
+// UnknownOutcome is Refusal for a call that was handed on and got no answer.
+func UnknownOutcome(message string) error {
+	return fmt.Errorf("%w (%w)", &refusal{message}, ErrOutcomeUnknown)
+}
 
 func (r *refusal) Error() string { return r.message }
 func (r *refusal) Unwrap() error { return ErrConflict }

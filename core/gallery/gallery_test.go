@@ -1,12 +1,14 @@
 package gallery_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 
 	"dario.cat/mergo"
 	"github.com/mudler/LocalAI/core/config"
 	. "github.com/mudler/LocalAI/core/gallery"
+	"github.com/mudler/LocalAI/pkg/system"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gopkg.in/yaml.v3"
@@ -673,5 +675,16 @@ var _ = Describe("Gallery", func() {
 
 			Expect(m.VoiceCloningCapability(tempDir)).To(BeNil())
 		})
+	})
+})
+
+var _ = Describe("InstallModelFromGallery with an unknown name", func() {
+	It("reports ErrModelNotFound", func() {
+		dir := GinkgoT().TempDir()
+		systemState, err := system.GetSystemState(system.WithModelPath(dir), system.WithBackendPath(dir))
+		Expect(err).NotTo(HaveOccurred())
+		err = InstallModelFromGallery(context.Background(), nil, nil, systemState, nil, "no-such-model", GalleryModel{}, func(string, string, string, float64) {}, false, false, false)
+		Expect(err).To(MatchError(ErrModelNotFound))
+		Expect(err.Error()).To(Equal(`no model found with name "no-such-model"`))
 	})
 })

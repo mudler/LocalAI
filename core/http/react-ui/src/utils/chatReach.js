@@ -55,7 +55,14 @@ const backendWords = (r, t) => r.detail || t('privacy.reason.autoBackend')
 // { kind: 'model' | 'builtin' | 'mcp' | 'link', label, group?, mcpKey?, to? };
 // the page decides what each kind does. t is the translation function of the
 // chat namespace.
-export function reasonView(r, t, { isAdmin = false } = {}) {
+export function reasonView(r, t, options = {}) {
+  const view = viewOf(r, t, options)
+  // A switch that the chat cannot change (a project or an agent holds it)
+  // gets no action.
+  return r?.locked && (view.action?.kind === 'builtin' || view.action?.kind === 'mcp') ? { ...view, action: null } : view
+}
+
+function viewOf(r, t, { isAdmin = false } = {}) {
   const code = r?.code || ''
   const mark = reasonMark(r)
   const key = `${code}:${r?.subject || ''}:${r?.via || ''}:${r?.group || ''}`
@@ -104,7 +111,7 @@ export function reasonView(r, t, { isAdmin = false } = {}) {
       return {
         key, mark, title: t('privacy.reason.addon', { addon: r.title || r.subject }),
         detail: r.count > 0 ? t('privacy.reason.addonConnections', { count: r.count }) : t('privacy.reason.addonDetail'),
-        action: r.subject ? { kind: 'link', to: `/app/addons?detail=${encodeURIComponent(r.subject)}`, label: t('privacy.action.manage') } : null,
+        action: r.subject ? { kind: 'link', to: `/app/addons/${encodeURIComponent(r.subject)}`, label: t('privacy.action.manage') } : null,
       }
     case 'mcp_server':
       return { key, mark, title: t('privacy.reason.mcpServer', { name: r.subject }), detail: t('privacy.reason.mcpDetail'), action: { kind: 'mcp', mcpKey: r.subject, label: t('privacy.action.turnOff') } }

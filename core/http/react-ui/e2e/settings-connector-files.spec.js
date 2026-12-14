@@ -17,7 +17,7 @@ async function open(page, ceiling = 0) {
     files: { host_ceiling_bytes: state.hostSettings.policy.connector_files_ceiling_bytes || 100 * MIB, receive: {}, send: {} },
   }] } }))
   await page.goto('/app/settings')
-  await page.getByRole('button', { name: /^Backends and galleries/ }).click()
+  await page.getByRole('button', { name: /^Add-ons/ }).click()
   return state
 }
 

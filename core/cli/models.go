@@ -51,6 +51,7 @@ type ModelsInstall struct {
 type ModelsCMD struct {
 	List    ModelsList    `cmd:"" help:"List the models available in your galleries" default:"withargs"`
 	Install ModelsInstall `cmd:"" help:"Install a model from the gallery"`
+	Scan    ModelsScan    `cmd:"" help:"Statically scan GGUF model files for appended payloads, malware signatures and poisoned chat templates"`
 }
 
 func (ml *ModelsList) Run(ctx *cliContext.Context) error {
@@ -66,7 +67,7 @@ func (ml *ModelsList) Run(ctx *cliContext.Context) error {
 	if err != nil {
 		return err
 	}
-	models, err := gallery.AvailableGalleryModels(galleries, systemState)
+	models, _, err := gallery.AvailableGalleryModels(galleries, systemState)
 	if err != nil {
 		return err
 	}
@@ -136,7 +137,7 @@ func (mi *ModelsInstall) Run(ctx *cliContext.Context) error {
 			}
 		}
 		//startup.InstallModels()
-		models, err := gallery.AvailableGalleryModels(galleries, systemState)
+		models, _, err := gallery.AvailableGalleryModels(galleries, systemState)
 		if err != nil {
 			return err
 		}

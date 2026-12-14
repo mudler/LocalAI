@@ -125,6 +125,8 @@
   "automatedRunning": "Çalışan otomatik sohbet: {{count}}",
   "inboxUnread_one": "Bildirimler, {{count}} okunmamış",
   "inboxUnread_other": "Bildirimler, {{count}} okunmamış",
+  "inboxWaiting_one": "{{count}} değişiklik onayınızı bekliyor",
+  "inboxWaiting_other": "{{count}} değişiklik onayınızı bekliyor",
   "inboxArrived": "Yeni bildirim: {{title}}",
   "inboxArrivedMany_one": "{{count}} yeni bildirim",
   "inboxArrivedMany_other": "{{count}} yeni bildirim",

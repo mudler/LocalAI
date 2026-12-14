@@ -683,6 +683,13 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 		xlog.Warn("Failed to subscribe to staging progress broadcasts", "error", err)
 	}
 
+	// A heartbeat reaches one frontend and a request is measured by the one that
+	// serves it, so the replicas share what they observe about the workers.
+	// Without it each shows only its own, which is no reason not to start.
+	if err := registry.StartTelemetrySync(cfg.Context, broadcaster); err != nil {
+		xlog.Warn("Failed to share worker telemetry between frontends", "error", err)
+	}
+
 	// Create ReplicaReconciler for auto-scaling model replicas. Adapter +
 	// RegistrationToken feed the state-reconciliation passes: pending op
 	// drain uses the adapter, and model health probes use the token to auth

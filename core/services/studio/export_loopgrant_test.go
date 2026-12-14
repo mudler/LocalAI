@@ -3,10 +3,12 @@ package studio
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/loops"
+	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -28,6 +30,15 @@ func (s *Service) HoldSenderForTest(chat string, b connectors.Binding, senderID 
 			g.Denied[name] = d.Say()
 		}
 	}
+	s.access.set(chat, g)
+}
+
+// HoldDirectSenderForTest is HoldSenderForTest for a direct chat, the only
+// kind of chat where a saved agent can be started from a messaging app.
+func (s *Service) HoldDirectSenderForTest(chat string, b connectors.Binding, senderID string, listed bool, now time.Time) {
+	s.HoldSenderForTest(chat, b, senderID, listed, now)
+	g, _ := s.access.get(chat)
+	g.Direct = true
 	s.access.set(chat, g)
 }
 
@@ -84,4 +95,22 @@ func (s *Service) GuardToolsForTest(ctx context.Context, user, conv string) []st
 		return nil
 	}
 	return s.guardTools(ctx, rec)
+}
+
+// WakeForTest starts a later turn of a chat, as a loop or a wait does for the
+// chat of a sub-agent, which takes no message from a person. With a sender it
+// is the message of a connector sender instead. While a turn runs the message
+// waits.
+func (s *Service) WakeForTest(ctx context.Context, user, conv, text string, sender ...string) error {
+	msg := session.Message{Text: text}
+	if len(sender) > 0 {
+		msg.Sender = &session.Sender{ID: sender[0]}
+		// The message brings the grant of its sender, as the connector
+		// manager attaches it: here the one the chat holds for that sender.
+		if g, ok := s.access.get(conv); ok && slices.Contains(g.Senders, sender[0]) {
+			ctx = withTurnGrant(ctx, g)
+		}
+	}
+	_, err := s.send(ctx, user, conv, msg)
+	return err
 }

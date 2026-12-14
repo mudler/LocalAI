@@ -51,6 +51,19 @@ type adminSet struct {
 	Peers   map[string]member `json:"peers"`
 	// Passes is keyed by the hex SHA-256 of the code.
 	Passes map[string]pass `json:"passes,omitempty"`
+
+	// The fields below are set only on an admin enrolled with a token. A
+	// set with Expires is dropped at that time, with its members and passes.
+	Tenant      string     `json:"tenant,omitempty"`
+	Expires     *time.Time `json:"expires,omitempty"`
+	MaxMembers  int        `json:"max_members,omitempty"`
+	MaxPasses   int        `json:"max_passes,omitempty"`
+	MaxCircuits int        `json:"max_circuits,omitempty"`
+	RateBPS     int64      `json:"rate_bps,omitempty"`
+	// KeyID is the id of the issuer key that signed the token, so that
+	// removing a key from the configuration ends its enrolments at the next
+	// start.
+	KeyID string `json:"key_id,omitempty"`
 }
 
 func newAdminSet() *adminSet {

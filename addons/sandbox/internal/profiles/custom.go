@@ -42,8 +42,11 @@ func (d *Delivery) Sync(ctx context.Context, set *contract.CustomProfiles) {
 // in before it returns, and the images are deleted in the background. The
 // sweep claims each entry it deletes, so a later call of that image waits.
 func (d *Delivery) SyncLater(ctx context.Context, set *contract.CustomProfiles) {
-	if d.apply(set) {
-		go d.sweepActive(context.WithoutCancel(ctx))
+	if d.apply(set) && d.begin() {
+		go func() {
+			defer d.bg.Done()
+			d.sweepActive(context.WithoutCancel(ctx))
+		}()
 	}
 }
 

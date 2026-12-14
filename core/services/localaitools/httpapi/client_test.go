@@ -330,6 +330,27 @@ var _ = Describe("httpapi.Client against the LocalAI admin REST surface", func()
 		})
 	})
 
+	Describe("GetWorkerHistory", func() {
+		It("reads this machine when the server has no node routes", func() {
+			var asked []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				asked = append(asked, r.URL.RequestURI())
+				if r.URL.Path != "/api/resources/history/daily" {
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				_, _ = w.Write([]byte(`{"stored":true,"days":[{"date":"2026-03-09","partial":false,"summary":null},{"date":"2026-03-10","partial":true,"summary":{"tokens":12}}],"last_7_days":{"days_with_data":1,"summary":{"tokens":12}},"previous_7_days":{"days_with_data":0,"summary":null}}`))
+			}))
+			DeferCleanup(srv.Close)
+			got, err := New(srv.URL, "").GetWorkerHistory(ctx, localaitools.WorkerHistoryQuery{Days: 14})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(asked).To(Equal([]string{"/api/nodes/history/daily?days=14", "/api/resources/history/daily?days=14"}))
+			Expect(got.Days).To(HaveLen(1))
+			Expect(got.Days[0].Tokens).To(Equal(new(12.0)))
+			Expect(got.Last7Days.DaysWithData).To(Equal(1))
+		})
+	})
+
 	Describe("ListNodes", func() {
 		It("carries the live state of each route of a node", func() {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1407,5 +1428,56 @@ var _ = Describe("user add-on access over REST", func() {
 		out, err := New(srv.URL, "").SetUserAddons(ctx, localaitools.SetUserAddonsRequest{UserID: "u/1", Enabled: new(true)})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(out).To(Equal(&localaitools.SetUserAddonsResult{UserID: "u/1", AllowedAddons: auth.AddonAllowlist{Enabled: true}}))
+	})
+})
+
+var _ = Describe("Storage reclaim", func() {
+	It("reads GET /api/storage and posts the category and the dry run flag", func() {
+		var seen []string
+		var body map[string]any
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			seen = append(seen, r.Method+" "+r.URL.Path)
+			w.Header().Set("Content-Type", "application/json")
+			if r.Method == http.MethodGet {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"categories":    []map[string]any{{"category": "models", "available": true, "enabled": true, "used_bytes": 7}},
+					"recent_events": []any{},
+				})
+				return
+			}
+			Expect(json.NewDecoder(r.Body).Decode(&body)).To(Succeed())
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"category": "models", "dry_run": body["dry_run"], "sufficient": true, "bytes_freed": 5,
+				"evict": []map[string]any{{"id": "old", "size_bytes": 5, "reason": "size_cap"}},
+			})
+		}))
+		DeferCleanup(srv.Close)
+
+		c := New(srv.URL, "")
+		st, err := c.StorageStatus(context.Background())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(st.Categories).To(HaveLen(1))
+		Expect(st.Categories[0].UsedBytes).To(Equal(int64(7)))
+
+		plan, err := c.StorageReclaim(context.Background(), "models", true, 0)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(plan.Evict).To(HaveLen(1))
+		Expect(body).To(Equal(map[string]any{"category": "models", "dry_run": true}))
+
+		_, err = c.StorageReclaim(context.Background(), "models", false, 0)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(body["dry_run"]).To(BeFalse())
+		Expect(seen).To(Equal([]string{"GET /api/storage", "POST /api/storage/reclaim", "POST /api/storage/reclaim"}))
+	})
+
+	It("surfaces a 507 as an error", func() {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInsufficientStorage)
+			_, _ = w.Write([]byte(`{"error":{"type":"storage_limit","category":"models","needed":0,"limit":100}}`))
+		}))
+		DeferCleanup(srv.Close)
+		_, err := New(srv.URL, "").StorageReclaim(context.Background(), "models", false, 0)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("storage_limit"))
 	})
 })

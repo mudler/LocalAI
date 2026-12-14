@@ -152,6 +152,28 @@ func revokeAPIKeyHandler(db *gorm.DB, onRevoke func(ctx context.Context, ownerID
 // AddonMeta names an installed add-on in the answer of AdminFeaturesHandler.
 type AddonMeta = auth.AddonMeta
 
+// UserLimitHandler answers GET /api/auth/user-limit with the most accounts this
+// server allows (max, 0 when there is no limit) and the places in use (used).
+// Mount it behind the admin check.
+//
+// @Summary Show the account limit (admin)
+// @Description Returns max, the most accounts the server allows (0 means no limit), and used, the accounts that take a place. Agent workers take none.
+// @Tags auth
+// @Produce json
+// @Success 200 {object} map[string]int
+// @Failure 403 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /api/auth/user-limit [get]
+func UserLimitHandler(db *gorm.DB) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		used, err := auth.CountSeatUsers(db)
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to count users"})
+		}
+		return c.JSON(http.StatusOK, map[string]int{"max": auth.UserLimit(), "used": int(used)})
+	}
+}
+
 // AdminFeaturesHandler lists the features an administrator can grant, with
 // the default in force for each one and whether that default is configurable,
 // the names of the installed models and the installed add-ons. listAddons
@@ -677,13 +699,22 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		var validInvite *auth.InviteCode
 		var status string
 
-		txErr := db.Transaction(func(tx *gorm.DB) error {
+		txErr := auth.WithUserSeats(db, func(tx *gorm.DB) error {
 			// Check for duplicate email with local provider (#6: return generic response)
 			var existing auth.User
 			if err := tx.Where("email = ? AND provider = ?", body.Email, auth.ProviderLocal).First(&existing).Error; err == nil {
 				// Account exists — return nil to signal generic success
 				user = nil
 				return nil
+			}
+
+			// Refuse a new account when the user limit is reached. This runs
+			// before any invite is consumed.
+			if err := auth.LockUserSeats(tx); err != nil {
+				return err
+			}
+			if err := auth.CheckUserSeat(tx); err != nil {
+				return err
 			}
 
 			// Local registration proves control of a password, not of the email
@@ -734,6 +765,12 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		})
 
 		if txErr != nil {
+			if errors.Is(txErr, auth.ErrUserLimit) {
+				return c.JSON(http.StatusForbidden, map[string]string{
+					"error":   "user_limit_reached",
+					"message": "This server has reached its user limit. Ask an administrator.",
+				})
+			}
 			msg := txErr.Error()
 			if msg == "invite_required" {
 				return c.JSON(http.StatusBadRequest, map[string]string{"error": "an invite code is required to register"})
@@ -1194,6 +1231,9 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		}
 		return names
 	}, app.InstalledAddonMeta), adminMw)
+
+	// GET /api/auth/user-limit - the account limit and the places used
+	e.GET("/api/auth/user-limit", UserLimitHandler(db), adminMw)
 
 	// PUT /api/auth/admin/features/:feature/default - change the default of a feature
 	e.PUT("/api/auth/admin/features/:feature/default", AdminSetFeatureDefaultHandler(db), adminMw)

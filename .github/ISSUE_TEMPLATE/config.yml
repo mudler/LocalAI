@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Community Support
-    url: https://github.com/go-skynet/LocalAI/discussions
+    url: https://github.com/mudler/LocalAI/discussions
     about: Please ask and answer questions here.
   - name: Discord
     url: https://discord.gg/uJAeKSAGDy

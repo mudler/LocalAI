@@ -47,6 +47,7 @@ var instanceSettingReasons = map[string]string{
 	"tracing_max_items":                 "the size of this frontend's trace buffer",
 	"tracing_max_body_bytes":            "the size of this frontend's trace buffer",
 	"vram_persistent_cache":             "a cache on this host's disk",
+	"blob_cache_size_mib":               "the size of a cache on this host's disk",
 	"collections_db_path":               "a path on this host's disk",
 	"mitm_listen":                       "the address of a listener on this host",
 	"p2p_relays":                        "the relay manager of each frontend's P2P host probes and saves this list; a shared peer identity takes it to the frontend that takes it over",
@@ -66,6 +67,8 @@ var clusterSettingKeys = []string{
 	"galleries", "backend_galleries", "autoload_galleries", "autoload_backend_galleries",
 	"context_size", "f16", "open_responses_store_ttl",
 	"distributed_disk_headroom_check", "pii_default_detectors",
+	// The history of the workers is one for the cluster, and so is its cleanup.
+	"worker_history_retention_days", "worker_history_daily_retention_days",
 	// Collections.
 	"collections_enabled", "collections_default_model", "collections_embedding_model",
 	"collections_max_chunking_size", "collections_chunk_overlap",
@@ -83,6 +86,9 @@ var clusterSettingKeys = []string{
 	"chats_loop_min_interval", "chats_loop_max_runs", "chats_loop_max_per_chat", "chats_loop_max_per_user",
 	"chats_loop_daily_runs", "chats_loop_daily_script_checks",
 	"chats_trigger_run_limit", "chats_trigger_max_per_user", "chats_trigger_max_daily_cap",
+	"chats_addon_runs_per_hour", "chats_addon_runs_at_once", "chats_agent_runs_at_once",
+	"chats_addon_tool_calls_per_hour", "chats_addon_tool_calls_at_once",
+	"chats_mcp_result_max_files", "chats_mcp_result_max_mb", "chats_mcp_result_total_mb",
 	"chats_saved_agents", "plugins_user_installs", "plugins_model_tiers",
 	"plugins_hook_timeout_seconds", "plugins_max_bytes",
 	"chats_work_folder", "chats_index_files", "chats_index_max_text_bytes",

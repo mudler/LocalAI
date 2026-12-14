@@ -388,6 +388,17 @@ func (s *Service) inspect(ctx context.Context, actor contract.Actor, key policy.
 	return out, err
 }
 
+// Name is the display name of a resource as the actor may read it now, "" for
+// an add-on that has no names.
+func (s *Service) Name(ctx context.Context, actor contract.Actor, key policy.ResourceKey) (string, error) {
+	inst, caps, err := s.session(ctx, key.AddonID, 0)
+	if err != nil || caps.Resources == nil || caps.Resources.Inspect == "" {
+		return "", err
+	}
+	v, err := s.inspect(ctx, actor, key, inst, caps.Resources.Inspect)
+	return v.Name, err
+}
+
 // listWidth is how many name reads one listing runs at once: half of the
 // add-on's concurrency budget, and at least one. The runtime refuses a call over
 // the budget, so a listing that took all of it would make every other read of

@@ -242,7 +242,7 @@ var _ = Describe("oci:// gallery verification outcomes", func() {
 		install := func(v *config.GalleryVerification) {
 			GinkgoHelper()
 			galleries := []config.Gallery{{Name: "relative-policy", URL: url, Verification: v}}
-			models, err := AvailableGalleryModels(galleries, systemState)
+			models, _, err := AvailableGalleryModels(galleries, systemState)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(galleryModelNames(models)).To(ConsistOf("relative-entry"))
 			Expect(InstallModelFromGallery(context.Background(), galleries, nil, systemState, nil,

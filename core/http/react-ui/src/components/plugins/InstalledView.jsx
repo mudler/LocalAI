@@ -7,7 +7,6 @@ import { AppIcon } from '../addons/AddonBits'
 import { Button, Callout, EmptyState, LoadError, PaneLayout, SkeletonRows, StatusChip, Switch, Tag } from '../ui'
 import { Sha } from './PluginBits'
 import PluginDetails from './PluginDetails'
-import PluginSettings from './PluginSettings'
 import { errorKey, groupInstalls, installChip, installRights } from './pluginState'
 
 // The installs the person can see, in two groups: for everyone and only for
@@ -21,9 +20,9 @@ import { errorKey, groupInstalls, installChip, installRights } from './pluginSta
 //   list        { status, data, error, retry } of the installs
 //   ops         plugin operations by plugin ID
 //   onChanged() the list is read again
-//   onUpdate(install), onBrowse()
+//   onUpdate(install), onSettings(install), onBrowse()
 //   openId      an install whose details open first (a link from a connector)
-export default function InstalledView({ list, api, isAdmin, userId, ops, onChanged, onUpdate, onBrowse, addToast, openId = '' }) {
+export default function InstalledView({ list, api, isAdmin, userId, ops, onChanged, onUpdate, onSettings, onBrowse, addToast, openId = '' }) {
   const { t } = useTranslation('addons')
   const [busy, setBusy] = useState({})
   const [optimistic, setOptimistic] = useState({})
@@ -33,7 +32,6 @@ export default function InstalledView({ list, api, isAdmin, userId, ops, onChang
   const [toRollback, setToRollback] = useState(null)
   const [pending, setPending] = useState(false)
   const [detail, setDetail] = useState(null)
-  const [settings, setSettings] = useState(null)
 
   const opened = useRef('')
   useEffect(() => {
@@ -50,8 +48,10 @@ export default function InstalledView({ list, api, isAdmin, userId, ops, onChang
     setBusy((b) => ({ ...b, [inst.id]: true }))
     setOptimistic((o) => ({ ...o, [inst.id]: on }))
     try {
-      await api.setMe(inst.id, { enabled: on, ...(again ? { reenable: true } : {}) })
+      const mine = await api.setMe(inst.id, { enabled: on, ...(again ? { reenable: true } : {}) })
       onChanged()
+      // Turned on and it waits for values: ask for them now.
+      if (on && mine?.needsSetup) onSettings(inst)
     } catch (e) {
       if (e?.type === 'needs_reenable' && on && !again) setReenable(inst)
       else setError(say(e))
@@ -94,7 +94,7 @@ export default function InstalledView({ list, api, isAdmin, userId, ops, onChang
     const op = ops.get(inst.plugin)
     const items = [
       { key: 'details', icon: 'info', label: t('plugins.installed.details'), onClick: () => setDetail(inst) },
-      { key: 'settings', icon: 'sliders', label: t('plugins.installed.settings'), onClick: () => setSettings(inst) },
+      { key: 'settings', icon: 'sliders', label: t('plugins.installed.settings'), onClick: () => onSettings(inst) },
       { key: 'rollback', icon: 'undo', label: t('plugins.installed.rollback'), hidden: !rights.rollback, onClick: () => setToRollback(inst) },
       { divider: true, key: 'divider', hidden: !rights.remove },
       { key: 'remove', icon: 'trash', label: t('plugins.installed.remove'), danger: true, hidden: !rights.remove, onClick: () => setToRemove(inst) },
@@ -128,6 +128,14 @@ export default function InstalledView({ list, api, isAdmin, userId, ops, onChang
             onChange={(on) => setEnabled(inst, on)} label={t('plugins.installed.toggle', { name: inst.name || inst.plugin })} testId="plugin-row-switch" />
           <ActionMenu items={items} ariaLabel={t('plugins.installed.menu', { name: inst.name || inst.plugin })} compact />
         </div>
+        {inst.needsSetup && enabled && !inst.needsReenable && (
+          <div className="ao-tile__upgrade">
+            <Callout tone="warn" icon="sliders" title={t('plugins.installed.setupTitle')} testId="plugin-row-setup"
+              actions={<Button size="sm" onClick={() => onSettings(inst)} data-testid="plugin-row-setup-button">{t('plugins.installed.setup')}</Button>}>
+              {t('plugins.installed.setupBody')}
+            </Callout>
+          </div>
+        )}
         {inst.needsReenable && (
           <div className="ao-tile__upgrade">
             <Callout tone="warn" icon="code" title={t('plugins.installed.reenableTitle')} testId="plugin-row-reenable"
@@ -155,8 +163,7 @@ export default function InstalledView({ list, api, isAdmin, userId, ops, onChang
           </section>
         ))}
       </div>
-      {detail && <PluginDetails key={detail.id} install={detail} api={api} onClose={() => setDetail(null)} onSettings={setSettings} />}
-      {settings && <PluginSettings install={settings} api={api} onClose={() => setSettings(null)} />}
+      {detail && <PluginDetails key={detail.id} install={detail} api={api} onClose={() => setDetail(null)} onSettings={onSettings} />}
       <ConfirmDialog
         open={Boolean(reenable)}
         title={reenable ? t('plugins.installed.reenableConfirmTitle', { name: reenable.name || reenable.plugin }) : ''}

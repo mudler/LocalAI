@@ -11,10 +11,10 @@ loader prefetches each tensor it copies out of a lazily populated mapping
 not what is loaded. Drop this patch when the pin contains #32515.
 
 diff --git a/src/llama-mmap.cpp b/src/llama-mmap.cpp
-index 2fcfca30a..163bfedc1 100644
+index 298295689..c0598617d 100644
 --- a/src/llama-mmap.cpp
 +++ b/src/llama-mmap.cpp
-@@ -1253,10 +1253,18 @@ void llama_prefetch(llama_memory_ranges mr) {
+@@ -1255,10 +1255,18 @@ void llama_prefetch(llama_memory_ranges mr) {
      }
  #else
      for (const auto & range : mr) {

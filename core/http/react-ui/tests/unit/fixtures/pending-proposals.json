@@ -1,0 +1,37 @@
+{
+  "proposals": [
+    {
+      "action": "write",
+      "addonId": "sample",
+      "arguments": {
+        "rows": [
+          {
+            "a": 1
+          },
+          {
+            "a": 2
+          }
+        ]
+      },
+      "createdAt": "2026-12-02T15:35:08.816048691+01:00",
+      "digest": "d1802ab90877a1e209210cafca34ab278547440d19895f9ab04a9c42bbe5819d",
+      "effects": {
+        "count": 2,
+        "sample": [
+          "a",
+          "b"
+        ]
+      },
+      "expiresAt": "2026-12-02T15:40:08.816048691+01:00",
+      "generation": 1,
+      "id": "mine-1",
+      "operationId": "mine-1",
+      "resourceId": "rb8d8edb243563dde4a94434eae7795f",
+      "revision": {
+        "data": 1,
+        "schema": 1
+      },
+      "state": "pending"
+    }
+  ]
+}

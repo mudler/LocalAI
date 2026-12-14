@@ -97,6 +97,14 @@ add-on.
 
 Pairing needs only a stable sender ID, so an add-on without roles supports it too.
 
+**This is me.** A verified account can belong to somebody else, such as a colleague.
+Mark the accounts that are your own with the switch **This is me** on a verified
+person, or with `PUT /api/chats/connectors/<id>/paired/<sender>` and `{"me": true}`.
+A marked account can hand work to your other agents from a direct chat. The mark is off by default. Only the owner of the connection can set it,
+signed in to the settings page or the API: a chat message and an agent cannot. It
+ends with the pairing, stays when you verify the same account again to renew the
+pairing, and is gone when you remove the pairing. The API shows it as `paired[].me`.
+
 The host checks these values for every message. A sender may use a capability when
 the capability is in `caps`, no switch is off, and:
 
@@ -168,7 +176,13 @@ channel to `act`, in the form, until you save).
 The access view and the log name the way a sender got a capability: `allowlist`,
 `paired`, `channel` (a member of a channel set to `act`), `agent-connection` (the write
 tools of an add-on the agent is connected to) or `role:<id>`. If several people share one turn, the turn gets only what
-all of them may do.
+all of them may do. A message that waits narrows a turn from the moment
+the turn takes it, not before, and the grant of a waiting message counts for 2 hours:
+a message taken later gets a turn with no capabilities. A message whose sender the
+server cannot name gets a turn with no capabilities too. The grants of waiting messages
+live in the memory of one server process. With several servers, a message queued on one
+and taken by a turn on another gives that turn no rights (it fails closed). A turn
+that carries one sender's messages only gets that sender's rights, as before.
 
 A tool of an add-on that holds your credential and changes something outside
 LocalAI (a comment on an issue, for example) needs `tools.write`. So does a tool
@@ -389,6 +403,40 @@ only post there. **Send my reminders and run results to**
 (`notify_chat`) is a choice among the people and channels the page already knows (the allowed
 people, the people and chats of the sender log, the places above), with a saved ID that the page
 does not know shown as it is and **Another ID...** for a new one. It saves the ID unchanged.
+
+### Where reminders and add-on messages go
+
+**Send my reminders and run results to** (`notify_chat`) has its own **Notifications**
+section on the connection page, always in view. The page of an add-on that writes to you
+links to it (`?binding=<id>&notify=1` on the page of the connection's add-on) and puts the
+focus on the setting.
+
+When you set no chat, the host does not guess in the dark. It takes a chat for a message
+to you only when there is exactly one, and never stores it:
+
+- If any sender is paired, only paired chats count. A pairing is the one proof that a sender
+  is you, and a code is only accepted in a private chat. One pairing with a known private
+  chat gives that chat. Several pairings, or a pairing whose chat the host does not know yet
+  (it learns it from the next direct message), give nothing, and the allowlist is not used.
+- With no pairing, a chat is taken only when the allowlist has exactly one entry and that
+  person wrote to the bot directly. With two or more entries nothing says which one is you
+  (a colleague may be the only one who wrote), so nothing is sent and the page asks you to
+  choose. A group, a channel, an `@username` and a person who never wrote directly are never
+  taken. Nothing proves that the one allowed person is you, so pair your chat or choose it to
+  be sure. When a pairing ends, the same rule applies: a one-entry allowlist still resolves,
+  a longer one does not.
+
+Run results of triggers (which can hold private text) use only a chat you set or a paired
+chat, never a chat that was only allowed. With none or several, messages are refused and the refusal says to open the connection and
+set the chat, or to pair. The add-on page says which chat is in use ("Using your chat X;
+change it in the connection"). `GET /api/chats/connectors/<id>/notify` returns `notify_chat`,
+`using_chat` with `using_source` (`set`, `paired` or `allowed`) and `choices`, the chats the
+host knows (paired, allowed, places the bot may post). A person who wrote to the bot but is
+not allowed is never offered, and the page preselects only a paired chat, or an allowed one
+when it is the only choice. `PUT` on
+the same route with `{"chat": "<one of the choices>"}` sets `notify_chat`. It is a route of
+your own session, like the rest of the connector routes; an add-on has no route to it, and
+any other ID is set by updating the connection.
 
 ### Preview before saving
 

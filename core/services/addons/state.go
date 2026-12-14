@@ -63,6 +63,11 @@ type LifecycleCommand struct {
 	// Downgrade confirms that a local file may install an older version than
 	// the one installed. Without it such a file is refused.
 	Downgrade bool `json:",omitempty"`
+	// MoveFrom turns an install or upgrade into the administrator's move of
+	// the data of an unsigned upload to a signed library package. It is the
+	// fingerprint of the package the confirmation showed as the previous one.
+	// Like Approval it is set only for a person's own browser session.
+	MoveFrom string `json:",omitempty"`
 }
 
 // HostApproval binds an approval to one staged package and one revision of the

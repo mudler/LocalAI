@@ -209,6 +209,12 @@ type SysInfoModel struct {
 	// what each switch of LocalAI's llama.cpp patches does there (llama.cpp
 	// only). Absent when the backend sent none.
 	EngineDefaults *EngineDefaults `json:"engine_defaults,omitempty"`
+	// TokensPerSecond is the generation rate of the model on this machine
+	// over the last 10 s. Absent when the model did not generate.
+	TokensPerSecond *float64 `json:"tokens_per_second,omitempty"`
+	// TTFTP50Ms is the median time to first token of the model on this
+	// machine over the last 5 min. Absent when no request gave one.
+	TTFTP50Ms *float64 `json:"ttft_p50_ms,omitempty"`
 }
 
 // EngineDefaults is what the llama.cpp backend detected for a load and what
@@ -257,7 +263,7 @@ type EngineDrafting struct {
 	// pauses; 0 never pauses. Absent in builds without paged serving.
 	MaxStreams *int `json:"max_streams,omitempty"`
 	// MaxStreamsSetBy is "model" (spec_max_streams), "auto" (automatic mode
-	// chose it for the drafter: 1 for MTP, 0 for the others) or "default".
+	// chose it for the drafter: 0 for every drafter) or "default".
 	MaxStreamsSetBy string `json:"max_streams_set_by,omitempty"`
 }
 

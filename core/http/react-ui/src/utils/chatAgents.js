@@ -154,6 +154,9 @@ export function agentPayload(form, opts) {
       .map(([k, ids]) => [k, [].concat(ids || []).filter((id) => typeof id === 'string' && id.trim()).map((id) => id.trim()).filter((id, i, a) => a.indexOf(id) === i)])
       .filter(([, ids]) => ids.length))
   }
+  // The destinations the agent may send to. Sent once the agent has a list or
+  // the person changed it ([] clears); a write without it keeps the stored one.
+  if (Array.isArray(form.send_to)) body.send_to = form.send_to.map((d) => ({ connection: d.connection, channel: d.channel }))
   // The resources the agent may use for each add-on that scopes them per
   // agent. Sent once the agent has the field or the person changed it ({}
   // clears); a write without it keeps the stored list.
@@ -162,6 +165,9 @@ export function agentPayload(form, opts) {
   // form has the list (an empty one clears it); a write without it keeps
   // the stored ones.
   for (const k of ['takes', 'gives']) if (Array.isArray(form[k])) body[k] = portsPayload(form[k])
+  // Runs at once: a number of 1 or more is the limit, 0 clears it. A form that
+  // never touched it sends nothing, so the stored one stays.
+  if (Number.isInteger(form.runs_at_once) && form.runs_at_once >= 0) body.runs_at_once = form.runs_at_once
   if (opts && 'initialFolders' in opts) {
     const folders = foldersPayload(opts.initialFolders, form.folders)
     if (folders) body.folders = folders

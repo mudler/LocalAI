@@ -14,6 +14,8 @@ import (
 
 type journalOperation struct {
 	ManualApproval *packages.ManualApproval `json:"manualApproval,omitempty"`
+	// Move records an administrator's move of data to a library source.
+	Move *SourceMoveRecord `json:"move,omitempty"`
 	// Populated only after a signed staged package passed operator approval.
 	FixedSources json.RawMessage `json:",omitempty"`
 	Async        bool

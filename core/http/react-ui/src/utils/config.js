@@ -6,6 +6,7 @@ export const API_CONFIG = {
     cancelOperation: (jobID) => `/api/operations/${jobID}/cancel`,
     pauseOperation: (jobID) => `/api/operations/${jobID}/pause`,
     dismissOperation: (jobID) => `/api/operations/${jobID}/dismiss`,
+    retryOperation: (jobID) => `/api/operations/${jobID}/retry`,
 
     // Models gallery
     models: '/api/models',
@@ -58,6 +59,8 @@ export const API_CONFIG = {
 
     // Settings
     settings: '/api/settings',
+    storage: '/api/storage',
+    storageReclaim: '/api/storage/reclaim',
 
     // Disk prompt cache
     promptCache: '/api/prompt-cache',
@@ -113,6 +116,7 @@ export const API_CONFIG = {
     chatMessages: (id) => `/api/chats/${encodeURIComponent(id)}/messages`,
     chatPending: (id, pid) => `/api/chats/${encodeURIComponent(id)}/pending/${encodeURIComponent(pid)}`,
     chatSendNow: (id) => `/api/chats/${encodeURIComponent(id)}/send-now`,
+    chatStopWaiting: (id) => `/api/chats/${encodeURIComponent(id)}/stop-waiting`,
     chatStop: (id) => `/api/chats/${encodeURIComponent(id)}/stop`,
     chatGoal: (id) => `/api/chats/${encodeURIComponent(id)}/goal`,
     chatGoalResume: (id) => `/api/chats/${encodeURIComponent(id)}/goal/resume`,
@@ -233,7 +237,11 @@ export const API_CONFIG = {
     nodeLabelKey: (id, key) => `/api/nodes/${id}/labels/${key}`,
     nodeMaxReplicasPerModel: (id) => `/api/nodes/${id}/max-replicas-per-model`,
     nodeVramBudget: (id) => `/api/nodes/${id}/vram-budget`,
+    nodeWeight: (id) => `/api/nodes/${id}/weight`,
     nodeLimits: (id) => `/api/nodes/${id}/limits`,
+    nodeReclaim: (id) => `/api/nodes/${id}/reclaim`,
+    nodeReclaimSettings: (id) => `/api/nodes/${id}/reclaim/settings`,
+    nodeReclaimRun: (id) => `/api/nodes/${id}/reclaim/run`,
     nodeSplitServer: (id) => `/api/nodes/${id}/split-server`,
     clusterSettings: '/api/cluster/settings',
     clusterJoinTokens: '/api/cluster/join-tokens',

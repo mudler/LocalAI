@@ -58,12 +58,9 @@ export function placeGrants(grants, groups) {
     bySection[s.key] = s.names.filter((n) => byName.has(n)).map((n) => byName.get(n))
     s.names.forEach((n) => used.add(n))
   }
+  // A grant whose group is not listed was not marked used above, so it is here
+  // and is not hidden. It is listed once.
   const other = list(grants).filter((g) => !used.has(g.name))
-  // A grant whose group is not listed is not hidden.
-  for (const [group, names] of Object.entries(GROUP_OPTIONS)) {
-    if (present.has(group)) continue
-    for (const n of names) if (byName.has(n)) other.push(byName.get(n))
-  }
   return { byGroup, bySection, other }
 }
 

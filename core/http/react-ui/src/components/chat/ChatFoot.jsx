@@ -17,7 +17,9 @@ import { goalProgress } from '../../utils/chatGoal'
 import { nodeLabel } from '../../utils/inferenceCall'
 import { levelOf } from '../../utils/chatReach'
 // eslint-disable-next-line no-unused-vars -- used as JSX
-import { PrivacyButton, PrivacyPanel, ShieldGlyph } from './PrivacyShield'
+import { ShieldGlyph } from './PrivacyShield'
+// eslint-disable-next-line no-unused-vars -- used as JSX
+import PrivacyControl from './PrivacyControl'
 
 // How often the line reads the pace of a stream: at most twice a second, so
 // the speed does not jitter with every piece.
@@ -64,10 +66,7 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
   // The privacy panel: opened from the shield, or from the last row of the
   // context box (then it opens over the shield).
   const [privOpen, setPrivOpen] = useState(false)
-  const privAnchor = useRef(null)
-  const privBodyRef = useRef(null)
   const shield = reach && reach.loaded ? levelOf(reach.failed ? null : reach.reach) : null
-  const { isAdmin } = useAuth()
   const running = state.busy && state.key !== 'sending'
   const progress = goalProgress(goal)
   const live = useLiveRate(running, chat.readPace)
@@ -77,11 +76,11 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
   // Escape closes the details and nothing else: the page stops a running turn
   // on Escape, so the key is marked as used before it gets there.
   useEffect(() => {
-    if (!open && !privOpen) return undefined
+    if (!open) return undefined
     const onKey = (e) => { if (e.key === 'Escape') e.preventDefault() }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
-  }, [open, privOpen])
+  }, [open])
 
   // The details take focus when they open, so Tab and Escape work from there.
   useEffect(() => {
@@ -89,13 +88,7 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
     const raf = requestAnimationFrame(() => bodyRef.current?.focus({ preventScroll: true }))
     return () => cancelAnimationFrame(raf)
   }, [open, phone])
-  useEffect(() => {
-    if (!privOpen || phone) return undefined
-    const raf = requestAnimationFrame(() => privBodyRef.current?.focus({ preventScroll: true }))
-    return () => cancelAnimationFrame(raf)
-  }, [privOpen, phone])
   const openPrivacy = () => { setOpen(false); setPrivOpen(true) }
-  const onPrivacyAction = (action) => { setPrivOpen(false); onReachAction?.(action) }
 
   const word = state.key !== 'tool' ? t(`foot.state.${state.key}`)
     : state.verb && state.verb !== 'used' ? t(`foot.tool.${state.verb}`) : t('foot.state.tool', { tool: state.tool })
@@ -149,21 +142,9 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
       onClose={() => setOpen(false)}
     />
   )
-  const privacy = shield && (
-    <PrivacyPanel
-      level={shield}
-      reasons={reach.failed ? [] : reach.reach?.reasons || []}
-      phone={phone}
-      isAdmin={isAdmin}
-      bodyRef={privBodyRef}
-      onClose={() => setPrivOpen(false)}
-      onAction={onPrivacyAction}
-    />
-  )
-
   return (
     <div className="cx-foot" data-testid="chat-foot">
-      {shield && <PrivacyButton level={shield} open={privOpen} buttonRef={privAnchor} onClick={() => setPrivOpen(v => !v)} />}
+      <PrivacyControl level={shield} reasons={reach?.failed ? [] : reach?.reach?.reasons || []} open={privOpen} setOpen={setPrivOpen} onAction={onReachAction} />
       <span className="cx-foot__state" data-testid="chat-state" data-state={state.key} data-tone={state.tone} data-busy={state.busy || undefined} data-quiet={(quiet && !state.busy) || undefined}>
         <span className="cx-foot__mark" aria-hidden="true">
           {state.icon ? <Icon name={state.icon} spin={state.icon === 'spinner'} /> : <i className="cx-foot__dot" />}
@@ -230,16 +211,6 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
       {showMeter && meter && phone && (
         <SidePane open={open} title={t('foot.details.title')} onClose={() => setOpen(false)} className="cx-pop-sheet" testId="chat-meter-sheet">
           {details}
-        </SidePane>
-      )}
-      {shield && !phone && (
-        <Popover anchor={privAnchor} open={privOpen} onClose={() => setPrivOpen(false)} ariaLabel={t(`privacy.level.${shield}.label`)} className="cx-pop-surface">
-          {privacy}
-        </Popover>
-      )}
-      {shield && phone && (
-        <SidePane open={privOpen} title={t(`privacy.level.${shield}.label`)} onClose={() => setPrivOpen(false)} className="cx-pop-sheet" testId="chat-privacy-sheet">
-          {privacy}
         </SidePane>
       )}
     </div>

@@ -48,6 +48,7 @@ type restPluginInstall struct {
 	UpdateSHA     string `json:"updateSha"`
 	Enabled       bool   `json:"enabled"`
 	NeedsReenable bool   `json:"needsReenable"`
+	NeedsSetup    bool   `json:"needsSetup"`
 }
 
 // pluginErrorType returns error.type of an error answer of the API, or "".
@@ -165,6 +166,7 @@ func (c *Client) ListPluginInstalls(ctx context.Context, all bool) ([]localaitoo
 		list = append(list, localaitools.PluginInstall{
 			ID: in.ID, Plugin: in.PluginID, Version: in.Version, Scope: in.Scope, Owner: in.Owner, SHA: in.SHA,
 			RunsCode: in.RunsCode, State: in.State, UpdateSHA: in.UpdateSHA, Enabled: in.Enabled, NeedsReenable: in.NeedsReenable,
+			NeedsSetup: in.NeedsSetup,
 		})
 	}
 	return list, nil
@@ -224,6 +226,7 @@ func (c *Client) SetPluginEnabled(ctx context.Context, installID string, on bool
 		InstallID     string `json:"install"`
 		Enabled       bool   `json:"enabled"`
 		NeedsReenable bool   `json:"needsReenable"`
+		NeedsSetup    bool   `json:"needsSetup"`
 	}
 	err := c.do(ctx, http.MethodPut, routePluginInstalls+"/"+url.PathEscape(installID)+"/me", map[string]bool{"enabled": on}, &raw)
 	if pluginErrorType(err) == "needs_reenable" {
@@ -232,7 +235,7 @@ func (c *Client) SetPluginEnabled(ctx context.Context, installID string, on bool
 	if err != nil {
 		return nil, err
 	}
-	return &localaitools.PluginState{Install: raw.InstallID, Enabled: raw.Enabled, NeedsReenable: raw.NeedsReenable}, nil
+	return &localaitools.PluginState{Install: raw.InstallID, Enabled: raw.Enabled, NeedsReenable: raw.NeedsReenable, NeedsSetup: raw.NeedsSetup}, nil
 }
 
 func (c *Client) RemovePlugin(ctx context.Context, installID string) error {

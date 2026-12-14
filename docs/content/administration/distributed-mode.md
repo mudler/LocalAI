@@ -84,7 +84,23 @@ Every worker reports in its heartbeat the routes it was given, the routes it hol
 
 An MCP tool call that does not name an agent worker goes to an agent worker on NATS first (the queue group), and to an agent worker that holds a tunnel when no agent worker on NATS takes it. A call that names an agent worker goes on the routes of that worker: the NATS subject of the node (`mcp.<node>.tools.execute`, `mcp.<node>.discovery`), or its tunnel.
 
-The Workers page lists every machine of the cluster in one roster, with a chip for each connection it holds: **NATS**, **WebSocket** (the tunnel over a websocket) or **P2P**, each with its state. A P2P chip says the path (direct, hole-punched or relayed, with the round trip when it is known) and is marked *Limited* when the relay limits the data or the time of a connection. A connection that fails is a warning chip with the reason the worker gave. The inspector beside the roster shows the health of each connection of the chosen worker. A model-split worker is a row of the same roster, marked *Model-split*.
+The Workers page lists every machine of the cluster in one list. Each row opens the page of that worker and shows:
+
+- **Worker**: the name, the hardware and, only for an exception, a tag: **split** for a model-split worker, **keeps** or **unloads** for a worker that does not follow the cluster setting [for unloading idle models](#eviction-for-memory).
+- **Status**: one word (**Healthy**, **Degraded**, **Offline**, **Draining**, **Pending**) with the reason under it, for example **NATS down** or the time of a late heartbeat. A connection that works is not mentioned. A pending worker has its **Approve** button there.
+- **Models**: the models loaded on it.
+- **Throughput**: tokens per second now and a bar graph of the last hour. All rows use the same scale.
+- **GPU**, **Memory** and **GPU power**.
+
+Next to **List**, **Map** and **Running models**, the **History** view shows the
+tokens of the cluster for each day, the speed, the time to first token and the
+GPU energy, and a table of the workers over 7, 30 or 90 days.
+
+A value that is not of now is dimmed. When nothing is generating, the throughput is the last rate that was measured, with its age. A dash means that the worker does not report the value. The layout is the same with and without data.
+
+The **Storage** tab on the page of a worker shows what the worker keeps on disk, changes its storage limits without a restart and previews or runs a reclaim. See [the Storage tab of a worker]({{%relref "/administration/storage-reclaim#the-storage-tab-of-a-worker" %}}).
+
+The page of a worker has its status, hardware and version with **Drain**, **Approve** or **Resume**, and **Remove**; four charts (throughput, GPU, memory, GPU power) of the last hour, 6 hours, 24 hours or 7 days, each with a summary of that time, that share one cursor, which also moves with the arrow keys; the figures that have no chart (first token, prompt rate, energy, requests in flight, CPU, RAM, free models disk); and the running models with their rate and median time to first token. Its tabs are **Backends**, **History** (the [stored history](#stored-history) day by day), **Logs** and **Settings**. **Settings** shows the health of each connection (**NATS**, **WebSocket**, the tunnel over a websocket, or **P2P**, with the path, the round trip and *Limited* when the relay limits the connection), the labels, the capacity and limits, and the choice about unloading idle models. A model-split worker has a page of its own with its path, the node it is attached to and its actions.
 
 ## Prerequisites
 
@@ -156,6 +172,27 @@ to it and hold no add-on state. The library sources and the backend library
 installs also go through the owner: a frontend follows the owner's sources and
 installs backends on its own node. See
 [Running the owner as its own workload]({{% relref "/addons/contract-reference/owner#running-the-owner-as-its-own-workload" %}}).
+
+**What works with add-ons in this setup.** The owner holds the state that add-ons
+write: the registry credentials, the branding layer and the setup state. They run
+on the owner in every topology, and a frontend shows the result. A frontend reads
+the branding layer from the owner and applies a change within about 15 seconds
+(see [Owner forwarding]({{% relref "/addons/contract-reference/owner-forwarding#the-branding-route" %}})).
+The setup page opens for an administrator on any frontend. These operations work
+on one node only, so they are not available: `system.info`, `models.recommend`,
+`models.install`, `models.status`, `backends.list`, `backends.install`,
+`backends.upgrade`, `backends.status`, `settings.updates.get` and
+`settings.updates.set`. The install dialog lists them as not available. An
+add-on that requires one cannot be installed here. See
+[Host operations]({{% relref "/addons/contract-reference/host-operations#what-an-add-on-gets-when-an-operation-is-not-available" %}}).
+
+**Private sources.** A signed add-on can declare a library source of its own, and
+the owner can hold a credential for it. A frontend does not register the fixed
+sources that signed add-ons declare. The owner does not send credentials to
+frontends or workers, so a source that needs one is read by the owner only. If a
+frontend cannot read a gallery, it skips that gallery with a warning in the log and
+lists the others. The web UI names the skipped galleries on the Models and
+Backends pages. See [the gallery listing]({{% relref "/models#how-to-install-a-model-from-the-repositories" %}}).
 
 The owner must join distributed mode with the same `--nats-url`, registration token
 and PostgreSQL database as the frontends. Then it takes part in the leader locks and
@@ -542,12 +579,24 @@ This worker holds one route: the WebSocket tunnel to the frontend. Add `--nats-u
 | `--advertise-http-addr` | `LOCALAI_ADVERTISE_HTTP_ADDR` | *(auto)* | HTTP address the frontend uses for file transfer |
 | `--ephemeral-staging-byte-limit` | `LOCALAI_EPHEMERAL_STAGING_BYTE_LIMIT` | `0` (automatic) | Maximum bytes held by request-input staging across the worker's HTTP staging directory and S3 cache. Automatic mode uses the smaller of 10 GiB and 10% of filesystem capacity. |
 | `--ephemeral-staging-min-free-bytes` | `LOCALAI_EPHEMERAL_STAGING_MIN_FREE_BYTES` | `0` (automatic) | Free filesystem space preserved while staging request inputs. Automatic mode uses the larger of 1 GiB and 5% of filesystem capacity. |
+| `--reclaim-interval` | `LOCALAI_RECLAIM_INTERVAL` | `10m` | Time between the storage reclaim checks of this worker. At least `10s`. See [Storage Reclaim]({{%relref "/administration/storage-reclaim#staged-files-staging" %}}) |
+| `--reclaim-staging-enabled` | `LOCALAI_RECLAIM_STAGING_ENABLED` | `false` | Delete the least recently used staged output files of this worker when a limit is passed. Also gives the sweep of stale output files the same time to live |
+| `--reclaim-staging-max-size` | `LOCALAI_RECLAIM_STAGING_MAX_SIZE` | *(empty)* | Most space the staged output files may use, such as `10GB`. Empty is no cap |
+| `--reclaim-staging-min-free` | `LOCALAI_RECLAIM_STAGING_MIN_FREE` | none | Free disk space to keep: a percentage (`10%`) or an amount (`50GB`). `0` is none |
+| `--reclaim-staging-ttl` | `LOCALAI_RECLAIM_STAGING_TTL` | `6h` | Delete staged output files not used for this long, such as `1h`. `0` is none |
+| `--reclaim-staging-policy` | `LOCALAI_RECLAIM_STAGING_POLICY` | `lru` | Order of deletion. Only `lru` is supported |
+| `--reclaim-models-enabled` | `LOCALAI_RECLAIM_MODELS_ENABLED` | `true` | Delete the least recently used staged models of this worker when a limit is passed. The frontend sends a deleted model again at its next load. `false` keeps every staged model. See [Storage Reclaim]({{%relref "/administration/storage-reclaim#staged-models-on-a-worker" %}}) |
+| `--reclaim-models-max-size` | `LOCALAI_RECLAIM_MODELS_MAX_SIZE` | *(empty)* | Most space the staged models may use, such as `200GB`. Empty is no cap |
+| `--reclaim-models-min-free` | `LOCALAI_RECLAIM_MODELS_MIN_FREE` | `10%` | Free disk space to keep: a percentage (`10%`) or an amount (`50GB`). `0` is none |
+| `--reclaim-models-ttl` | `LOCALAI_RECLAIM_MODELS_TTL` | none | Delete staged models not used for this long, such as `7d`. `0` is none |
+| `--reclaim-models-policy` | `LOCALAI_RECLAIM_MODELS_POLICY` | `lru` | Order of deletion. Only `lru` is supported |
 | `--register-to` | `LOCALAI_REGISTER_TO` | *(empty)* | Frontend URL for self-registration. Required unless `--join` is given |
 | `--join` | `LOCALAI_JOIN` | *(empty)* | Join the cluster over P2P with a worker invite link instead of `--register-to` and a registration token. See [Workers over P2P](#workers-over-p2p) |
 | `--p2p-identity` | `LOCALAI_P2P_IDENTITY` | `<models path>/../data/p2p/identity.key` | Key file of the P2P identity of the worker: of a worker that joins with `--join`, and of the host that [model-split workers]({{% relref "/administration/p2p-model-split" %}}#distributed-mode) attached to this node connect to. Keep it: the frontend knows the worker by it |
 | `--split-server` | `LOCALAI_SPLIT_SERVER` | `false` | Declare this worker a split server: it may serve [model-split workers]({{% relref "/administration/p2p-model-split" %}}#split-servers). An administrator can also turn it on or off on the Workers page; that choice wins over the flag |
 | `--p2p-listen` | `LOCALAI_P2P_LISTEN_MADDRS` | TCP and QUIC on every interface, random ports | Listen addresses of the P2P host of the worker. Model-split workers attached to this node connect to it; a fixed, open port gives them a direct path |
-| `--p2p-bootstrap` | `LOCALAI_P2P_BOOTSTRAP_PEERS_MADDRS` | *(public bootstrap peers)* | Peers the P2P host connects to at start, addresses that end in `/p2p/<peer ID>` |
+| `--p2p-bootstrap` | `LOCALAI_P2P_BOOTSTRAP_PEERS_MADDRS` | *(public bootstrap peers while the public DHT is on)* | Peers the P2P host connects to at start, addresses that end in `/p2p/<peer ID>` |
+| `--p2p-no-public-dht` | `LOCALAI_P2P_NO_PUBLIC_DHT` | `false` | Do not use the public DHT, which finds public relays for hole punching, in the P2P host of the worker: of a worker that joins with `--join`, and of a [split server]({{% relref "/administration/p2p-model-split" %}}#split-servers) |
 | `--allow-open-relay` | `LOCALAI_ALLOW_OPEN_RELAY` | `false` | With `--join`: redeem an invite that names an open relay, which anyone can use |
 | `--node-name` | `LOCALAI_NODE_NAME` | hostname | Human-readable node name |
 | `--registration-token` | `LOCALAI_REGISTRATION_TOKEN` | *(empty)* | Shared registration token of the frontend, if it has one. Used to register only |
@@ -820,6 +869,239 @@ equivalents:
 idle cores = cpu_logical_cores * (1 - cpu_usage_percent / 100)
 ```
 
+### Throughput, latency, power and GPU telemetry
+
+`GET /api/nodes` and `GET /api/nodes/:id` carry an optional `telemetry` object
+for each node. Every field is optional. A field that has no reading is left
+out, and the Workers page shows a dash. LocalAI never estimates a value.
+
+| Field | Meaning | Window |
+|-------|---------|--------|
+| `tokens_per_second` | Tokens generated per second by all models of the node | Last 10 s |
+| `prompt_tokens_per_second` | Prompt tokens processed per second | Last 10 s |
+| `ttft_p50_ms`, `ttft_p95_ms` | Time to first token, 50th and 95th percentile, in milliseconds | Last 5 min |
+| `gpu_utilization_percent` | GPU utilisation, 0 to 100. The highest value of all GPUs | Last reading |
+| `power_watts` | GPU power draw. The sum over all GPUs of the node. Shown as **GPU power** | Last reading |
+| `gpu_temperature_c` | GPU temperature. The highest value of all GPUs | Last reading |
+| `sampled_at` | Time of the newest reading (RFC 3339) | |
+
+Each loaded model of `GET /api/nodes/:id/models` and
+`GET /api/nodes/models` has an optional `tokens_per_second` next to
+`in_flight`.
+
+Each loaded model also has an optional `ttft_p50_ms`, its median time to first
+token over the last 5 minutes.
+
+A request is counted when it finishes. The windows are short, so a node that
+served a request a minute ago has no rate and still has a time to first token.
+The Workers page then shows the last measured rate from the history, with its
+age.
+
+**Several frontends.** A heartbeat reaches one frontend, and a request is
+measured by the frontend that serves it. Each frontend publishes what it
+observes on the [broadcast bus](#the-broadcast-buses) (NATS, or PostgreSQL
+without it) and applies what the others publish, so all of them show the same
+readings and history. The messages go out at most twice a second, and
+publishing never delays a request. Delivery is not guaranteed and nothing is
+replayed: a frontend that starts, restarts or loses the bus has no readings and
+no history for that time.
+
+**Where the numbers come from.** The frontend measures throughput and latency
+on each request that it sends to a backend on a worker, from the token counts
+and timings that the backend returns. For a streamed request the time to first
+token is the time to the first reply with content. For a request that is not
+streamed it is the prompt processing time that the backend reports. A backend
+that returns no timings adds nothing. The worker reads the GPU and sends the
+readings in its heartbeat, so you need no change to the backends.
+
+**Power is the reading of the worker itself.** It is what the GPU driver
+reports for the GPU. It is not the power of the whole machine and not an
+estimate. A GPU that reports "N/A" or "Not Supported" for a field gives no
+value for that field.
+
+| Platform | Reported |
+|----------|----------|
+| Linux or Windows with an NVIDIA GPU and `nvidia-smi` | Utilisation, power and temperature (only the fields that the GPU supports) |
+| NVIDIA multi-GPU node | Power is the sum, temperature and utilisation are the highest value |
+| Apple silicon | Not reported yet. The fields are left out |
+| NVIDIA Jetson or another board without `nvidia-smi` | Not reported yet. The fields are left out |
+| AMD, Intel, Vulkan | Not reported yet. The fields are left out |
+| Any platform | Tokens per second and time to first token, when the backend returns timings |
+
+A worker from a release that does not send GPU readings still shows throughput
+and latency. A frontend from a release that does not know the fields ignores
+them.
+
+**History.** `GET /api/nodes/:id/history?window=1h` returns the last points of
+a node, oldest first:
+
+```json
+{
+  "interval_seconds": 30,
+  "points": [
+    {
+      "ts": "2026-12-09T10:00:00Z",
+      "tokens_per_second": 41.5,
+      "power_watts": 212.5,
+      "gpu_utilization_percent": 88,
+      "vram_used_percent": 61.2,
+      "ram_used_percent": 34.5
+    }
+  ]
+}
+```
+
+Each point covers 30 seconds of the clock and `ts` is the end of that time. The
+interval that is still running has no point yet. `tokens_per_second` is the
+tokens generated in the 30 seconds divided by the time in them in which at
+least one request was generating, so a short request is not lost. It is `0`
+when the frontend saw the node and nothing generated. It is `null` for a time
+in which a backend that returns no generation timings served a request, or a
+request failed or was cancelled after it produced output. A time in which the
+node was not observed, because it was offline or the frontend had not started,
+has no point. A request is counted when it finishes, so the points of a running
+generation read `0` until then and are filled in at the end. A point with a
+`null` rate because of missing timings also has `"untimed": true`, so a client
+can tell it from a time in which nothing is known. The other values are the
+average of the readings of the 30 seconds. `ram_used_percent` is the system
+memory in use, for a machine whose GPU has no memory of its own.
+
+`window` is a duration such as `15m`, `1h`, `6h`, `24h` or `7d`. Up to one hour
+the answer has the 30 second points. A longer window reads the
+[stored history](#stored-history) and its points are wider: 5 minutes up to 6
+hours, 15 minutes up to 24 hours, one hour beyond. A window longer than 7 days
+is cut to 7 days, and a value that is not a duration gives 400. A value that was
+not known at that time is `null`. An unknown node gives 404. The route needs
+admin authentication.
+
+Next to the points the answer has `window_seconds` (the time it covers),
+`stored` (whether the server keeps history beyond the last hour; without it a
+longer window answers the last hour) and `summary`:
+
+```json
+{
+  "observed_seconds": 86100,
+  "tokens": 1840000,
+  "average_tokens_per_second": 44.1,
+  "p5_tokens_per_second": 21.3,
+  "requests": 5210,
+  "ttft_p50_ms": 310,
+  "ttft_p95_ms": 1250,
+  "gpu_utilization_percent": { "average": 41, "peak": 100 },
+  "vram_used_percent": { "average": 63, "peak": 91 },
+  "ram_used_percent": { "average": 30, "peak": 44 },
+  "power_watts": { "average": 180, "peak": 412 },
+  "energy_wh": 4305
+}
+```
+
+`average_tokens_per_second` is the rate while generating. 95% of the requests
+were faster than `p5_tokens_per_second`. `energy_wh` is the power readings over
+the observed time. A figure that was not reported is left out. The percentiles
+are read from histograms of all requests of the window and are within 5% of the
+exact value; percentiles of shorter times are never averaged.
+
+**History of all nodes.** `GET /api/nodes/history?window=1h&step=90s` returns
+the history of every node in one answer, downsampled for list graphs, so a
+client does not ask once for each node:
+
+```json
+{
+  "interval_seconds": 90,
+  "nodes": {
+    "<node id>": {
+      "points": [{ "ts": "2026-12-09T10:00:00Z", "tokens_per_second": 41.5 }],
+      "last": {
+        "tokens_per_second": { "ts": "2026-12-09T09:41:00Z", "value": 41.5 }
+      }
+    }
+  },
+  "total": { "points": [], "last": {} }
+}
+```
+
+A point has the same fields as in the history of one node. `step` is rounded up
+to a multiple of 30 seconds, is 90 seconds when you leave it out, and is at most
+one hour; a value that is not a positive duration gives 400. The rate of a step
+is the highest rate in it, so a short generation stays visible; the other values
+are the average. `last` holds the latest value of each reading at the full
+resolution, and for the rate the latest value above zero. `total` is the sum of
+the rates of the nodes. A node with no point is left out. The route needs admin
+authentication.
+
+`GET /api/nodes/summary` adds up the healthy nodes. The node list is a plain
+array, so the totals have their own route:
+
+```json
+{
+  "total_tokens_per_second": 83,
+  "total_power_watts": 425,
+  "power_reporting_nodes": 2,
+  "nodes": 3
+}
+```
+
+`total_tokens_per_second` and `total_power_watts` are left out when no node
+reports them. Compare `power_reporting_nodes` with `nodes` to see if a power
+total misses some nodes.
+
+#### Stored history
+
+The server keeps a row for each worker and 5 minutes, and a row for each worker
+and day, so the history outlives the hour and a restart. A row has counters and
+machine readings only: token counts, generation time, histograms of rate and
+time to first token, GPU use, memory use and power. It has no model name and
+nothing of a request. The rows are in the database of the server: PostgreSQL in
+a cluster; on a single machine the account database when authentication is on,
+else the SQLite file `worker_history.db` under the data path.
+
+| Rows | Kept | Setting | Flag and environment |
+|------|------|---------|----------------------|
+| 5 minutes | 7 days | `worker_history_retention_days` | `--worker-history-retention-days`, `LOCALAI_WORKER_HISTORY_RETENTION_DAYS` |
+| Days | 90 days | `worker_history_daily_retention_days` | `--worker-history-daily-retention-days`, `LOCALAI_WORKER_HISTORY_DAILY_RETENTION_DAYS` |
+
+Each value is 1 to 90 days. A cleanup runs once an hour, so a shorter value
+removes rows within the hour. Days are UTC days. Counting starts when the server
+first runs with this feature; nothing is filled in from before. A restart can
+lose the 5 minutes that were still open. A database that fails costs history
+only: requests are served as before, and the rows are written when it is back,
+as far as the last hour in memory reaches.
+
+**Daily history.** `GET /api/nodes/:id/history/daily?days=30` returns one entry
+for each of the last days (1 to 90), oldest first, and the last 7 days against
+the 7 before:
+
+```json
+{
+  "stored": true,
+  "days": [
+    { "date": "2026-12-09", "partial": false, "summary": null },
+    { "date": "2026-12-10", "partial": true, "summary": { "tokens": 91000 } }
+  ],
+  "last_7_days": { "days_with_data": 1, "summary": { "tokens": 91000 } },
+  "previous_7_days": { "days_with_data": 0, "summary": null }
+}
+```
+
+A `summary` has the fields shown above. It is `null` for a day with no data,
+which is not a day of zeros. `partial` marks the day that is still running and a
+day that was observed for less than 95% of it. `last_7_days` is today and the six
+days before it. `GET /api/nodes/history/daily?days=30` returns the same for all
+workers added up, with `workers` on each day (how many have data) and a
+`workers` list of the totals of each over the range. A removed worker stays in
+these totals, marked `removed`, until its rows expire. The routes need admin
+authentication, and the same figures are the `get_worker_history` tool of the
+LocalAI assistant.
+
+**State and frontends.** The 30 second points live in the memory of the
+frontend, for one hour for each node, and are empty after a restart. Every
+frontend is given the observations of all of them over the broadcast bus, and
+one frontend (the holder of an advisory lock in PostgreSQL) writes the rows of
+the stored history. A write replaces the row of its worker and time, and only
+when it is based on more observations, so a second writer or a new one never
+counts anything twice. Because the bus does not replay, rows written for a time
+in which the writing frontend was not connected can be incomplete.
+
 ### Node Labels
 
 Workers can declare labels at startup for scheduling constraints:
@@ -834,6 +1116,35 @@ The system automatically applies hardware-detected labels on registration:
 - `gpu.vendor` -- GPU vendor (nvidia, amd, intel, vulkan)
 - `gpu.vram` -- GPU VRAM bucket (8GB, 16GB, 24GB, 48GB, 80GB+)
 - `node.name` -- The node's registered name
+
+### Node Weight (Priority)
+
+By default every node matching a model's `node_selector` gets an equal share of
+the traffic. To prefer a faster node, give it a larger weight. The weight is
+optional, per node, and set by the operator on the worker:
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `LOCALAI_NODE_WEIGHT` | Relative routing weight of this node (integer >= 1) | `100` |
+
+The weight is relative (`300` against `100` means about 3x the concurrent
+requests), not a percentage. It acts in three places:
+
+- **Warm replicas:** the replica with the lowest `(in_flight + 1) / weight` serves the request, so
+  a heavier node carries proportionally more in-flight work and a busy
+  heavy node does not starve an idle light one.
+- **Cold placement:** among idle nodes the heaviest gets the new replica first;
+  among loaded nodes the lowest `(in_flight + 1) / weight` wins. VRAM fit stays a hard constraint.
+- **Prefix-cache routing:** the `node_priority` scorer (see
+  [Routing pipeline](#routing-pipeline)) orders replicas with no
+  strong cache hit by weight. A strong prefix match (`min_prefix_match`) still wins
+  and stays on the warm replica even on a low-weight node.
+
+The load guard (`balance_abs_threshold`, `balance_rel_threshold`) remains the
+saturation backstop. When all nodes have the same weight (the default) routing
+is unchanged. Labels (`node_selector`) are not affected: they still decide which nodes may serve
+a model; the weight only orders the nodes they leave. This is unrelated to the
+carrier weights of the transports.
 
 ### How Workers Operate
 
@@ -862,7 +1173,7 @@ The **Running models** view groups replicas by model. Its **View logs…** actio
 
 **Add a node** (`/app/nodes/add`) explains how a machine joins: a registered worker (by the server address or with a P2P invite) or a [model-split worker]({{% relref "/administration/p2p-model-split" %}}). Another LocalAI instance is not a node: add it as a remote and group it under [Federation]({{% relref "/administration/federation" %}}). It prints the command to run on the new machine with a **Copy** button, and updates the page when the machine appears. On a single-node install it starts with the command that turns distributed mode on.
 
-Open a node for node-scoped work. The page shows its state, VRAM, RAM, models disk, CPU and in-flight requests, and has tabs for **Models** (replica logs, unload), **Backends** (update, delete), **Logs**, and **Capacity and labels** (replica capacity, labels). **Drain…** shows what the drain would change before it does anything; **Remove…** asks for the node's name. **Update** in the **Backends** tab is offered only for a backend that has a newer version on this node, and asks first like the bulk button. A node that stopped answering says so and shows the last figures it reported.
+Open a worker for node-scoped work. The **Backends** tab has update and delete, the **Logs** tab and the menu of a running model open the logs of a replica, the menu also unloads it, and the **Settings** tab holds the replica capacity and the labels. **Drain** shows what the drain would change before it does anything; **Remove** asks for the name of the node. **Update** in the **Backends** tab is offered only for a backend that has a newer version on this node, and asks first like the bulk button. A node that stopped answering says so, shows what its loss changes and dims the last figures it reported.
 
 The "what happens if I drain this node" list is a preview worked out in the browser from the node list, the loaded replicas and the placement rules. The server does not compute it, and the scheduler also weighs free memory and disk when it loads a model, so the preview never claims a model will fit.
 
@@ -895,6 +1206,11 @@ Used by the WebUI and admin API consumers. Requires admin authentication.
 | `GET` | `/api/nodes/:id` | Get a single worker by ID |
 | `GET` | `/api/nodes/:id/models` | List models loaded on a worker |
 | `GET` | `/api/nodes/models` | List loaded model replicas on healthy workers |
+| `GET` | `/api/nodes/summary` | Cluster totals of the [telemetry](#throughput-latency-power-and-gpu-telemetry): tokens per second and power |
+| `GET` | `/api/nodes/history` | The downsampled telemetry history of every worker and their sum (`?window=1h&step=90s`) |
+| `GET` | `/api/nodes/:id/history` | The telemetry history of a worker and its summary (`?window=1h`, `6h`, `24h` or `7d`) |
+| `GET` | `/api/nodes/:id/history/daily` | The [stored history](#stored-history) of a worker, day by day (`?days=30`) |
+| `GET` | `/api/nodes/history/daily` | The stored history of all workers added up, with the totals of each (`?days=30`) |
 | `DELETE` | `/api/nodes/:id` | Admin-delete a worker |
 | `POST` | `/api/nodes/:id/drain` | [Drain](#draining-a-node) a worker. `?force=true` removes its models at once; `?timeout=15m` sets the deadline. Answers with `status`, `immediate`, `drain_deadline` and `leaving_replicas` |
 | `POST` | `/api/nodes/:id/resume` | Cancel the drain of a worker: it is `healthy` again and its models stay |
@@ -907,8 +1223,13 @@ Used by the WebUI and admin API consumers. Requires admin authentication.
 | `POST` | `/api/nodes/:id/models/delete` | Delete model files from a worker |
 | `PUT` | `/api/nodes/:id/vram-budget` | Set a VRAM budget for a worker (`{"value":"80%"}`) |
 | `DELETE` | `/api/nodes/:id/vram-budget` | Clear the admin VRAM budget of a worker (the worker's own budget, else the cluster one, applies again) |
+| `PUT` | `/api/nodes/:id/weight` | Set the routing weight of a worker (`{"weight":300}`, integer >= 1, otherwise `400`). Sticky across worker restarts and applied to the next routing decision. Also editable on the node page in the UI. |
+| `DELETE` | `/api/nodes/:id/weight` | Drop the admin weight and restore the default `100`; the worker's `LOCALAI_NODE_WEIGHT` applies again at its next registration |
 | `GET` | `/api/nodes/:id/limits` | The memory limits a worker runs with, and the source of each (`override`, `worker`, `cluster` or `default`) |
 | `PUT` | `/api/nodes/:id/limits` | Override some memory limits of a worker (`max_active_backends`, `vram_budget`, `memory_reclaimer_threshold`, `model_swap`); a key left out keeps its value |
+| `GET` | `/api/nodes/:id/reclaim` | Storage reclaim of a worker: settings and their source, availability, disk usage, staged models. See [Storage Reclaim]({{%relref "/administration/storage-reclaim#control-a-worker-from-the-frontend" %}}) |
+| `PUT`, `DELETE` | `/api/nodes/:id/reclaim/settings` | Set or clear the storage reclaim override of a worker, without a restart |
+| `POST` | `/api/nodes/:id/reclaim/run` | Preview or run a storage reclaim on a worker. `dry_run` defaults to `true` |
 | `DELETE` | `/api/nodes/:id/limits` | Clear every memory limit override of a worker |
 | `PUT` | `/api/nodes/:id/split-server` | Declare a worker a [split server]({{% relref "/administration/p2p-model-split" %}}#split-servers) (`{"split_server":true}`), or clear it, which detaches its model-split workers |
 | `DELETE` | `/api/nodes/:id/split-server` | Hand the split server declaration back to the `--split-server` flag of the worker |
@@ -1152,7 +1473,7 @@ For each candidate node the value in force is: the node's value when it has one,
 
 `GET /api/nodes` shows the value in force of each node as `distributed_memory_eviction: {"allowed": true, "source": "override"}`, where `source` is `override` (an admin set it for the node), `worker` (the worker reported it), or `cluster` (the node follows the cluster switch).
 
-**On the Workers page.** The roster has a column **Make room** with one tag for each node: **Allowed · cluster**, **Allowed · this worker**, **Never · this worker** or **Never · cluster**. The word after the dot says where the value comes from: the cluster switch, or this worker. A tag with the accent colour means the node overrides the cluster. A line above the roster says if the cluster switch is on and how many nodes override it. To change one node, choose it in the roster and use **Unload idle models to make room** in its panel (a bottom sheet on a phone): **Inherit** follows the cluster switch and clears the value an admin set, **Allow** and **Never** set it for this node. The choice is saved as soon as you make it, with a message in the corner. Only an administrator can change it. The panel also says in one sentence why the node has its value, and **What do Inherit, Allow and Never mean?** explains the three choices.
+**On the Workers page.** A line under the list says if the cluster switch is on and how many nodes override it, with a link to the setting. A worker that does not follow the switch has the tag **keeps** or **unloads** beside its name. To change one node, open its page and use **Unload idle models to make room** in the **Settings** tab: **Inherit** follows the cluster switch and clears the value an admin set, **Allow** and **Never** set it for this node. The choice is saved as soon as you make it, with a message in the corner. Only an administrator can change it. The tab also says in one sentence why the node has its value, and **What do Inherit, Allow and Never mean?** explains the three choices.
 
 **Never** only stops the scheduler from unloading a model to make room for a new one on that node. The **Models kept loaded** settings and the other eviction settings still apply there, so a node with **Never** can still unload a model to stay within its limit.
 
@@ -1226,6 +1547,8 @@ This is deliberately a scheduling-time verdict. Without it, a worker with a full
 Workers that predate this feature (or whose disk reading fails) report `total_disk` as `0`. Such nodes are treated as *unknown*, not *full*, and stay in rotation, so a rolling upgrade never empties the candidate pool. A full disk is distinguishable because it reports a non-zero `total_disk` with `available_disk` at `0`.
 
 Low disk does **not** mark a node `unhealthy`. Disk is compared per model rather than against a global threshold, so a node that is too small for one model remains a valid target for smaller ones. The check is also skipped entirely in [shared-models mode](#shared-models-directory), where nothing is staged to the worker at all.
+
+A worker frees space before it accepts a transfer, with [storage reclaim of staged models]({{%relref "/administration/storage-reclaim#staged-models-on-a-worker" %}}), which is on by default. Its heartbeat reports what it could free, and the check counts that space as available. A worker that cannot make enough room within a limit that you set refuses the transfer, and the load fails with a storage limit error. The frontend that got the refusal passes that node over for that model for 5 minutes, if another node can take it.
 
 #### Turning the check off
 
@@ -1343,7 +1666,7 @@ A node is healthy while one of its `nats` or `tunnel` routes is live:
 
 A worker sends no heartbeat while it holds no route, so a worker that loses its only route goes stale and is marked `offline` after `--stale-node-threshold`. Each frontend that runs the health checks counts the grace on its own. A frontend that has not checked the node for three check intervals starts the grace again, which delays the mark.
 
-`GET /api/nodes` and `GET /api/nodes/{id}` return `route_state` for each node: a list of `{route, transport, state, reason}` entries, where `route` is `heartbeat`, `nats` or `tunnel`, `transport` is `websocket` or `p2p` for the tunnel, and `state` is `live`, `reconnecting` or `down`. The LocalAI Assistant tool `list_nodes` returns the same list as `routes`. On the Workers page, the **Connections** column of the roster shows one chip per route with its state, and the reason when you point at it.
+`GET /api/nodes` and `GET /api/nodes/{id}` return `route_state` for each node: a list of `{route, transport, state, reason}` entries, where `route` is `heartbeat`, `nats` or `tunnel`, `transport` is `websocket` or `p2p` for the tunnel, and `state` is `live`, `reconnecting` or `down`. The LocalAI Assistant tool `list_nodes` returns the same list as `routes`. On the Workers page, a route that is not live makes the status of the row **Degraded** or **Offline**, and the **Settings** tab of the worker shows every route with its state and reason.
 
 ### Heartbeat writes and stale-node detection
 
@@ -1517,6 +1840,8 @@ How it works:
 - A chat worker runs at most `LOCALAI_CHAT_WORKER_MAX_TURNS` turns at once (default `32`). Every turn on it counts, also the sub-agents of its turns. When it is full it refuses a start that would begin a turn. A message for a chat whose turn already runs is still taken, because it only waits. The frontend then sends the start to another chat worker; the run fails, with an error that says the worker is full, only when every worker it tried (up to three) is full. Nothing runs on the frontend then.
 - A chat worker that dies leaves its turn claimed. The frontends' reaper ends it as interrupted, as for a frontend that dies, and nothing retries it.
 - A chat worker shows in the node list as an `agent` node with the labels `node.role=chat-worker` and `node.instance` (the instance ID that the frontends reach it by over the peer link), named `chat-` and its instance ID (`LOCALAI_INSTANCE_ID`), or its host name when the ID is generated. It registers itself through the database, is approved at once, sends a heartbeat every 10 seconds and goes offline when it stops. Models are never scheduled on it. Draining it from the node list does not stop it from taking starts: stop the process instead.
+- The turns on a chat worker can send messages and use the connections of the owner, under the same permissions as on a frontend. The worker sends them itself, so it must reach the add-on owner as a frontend does. A message that waits for the rate limit of a bot is queued in the memory of the worker and is lost if the worker stops. Each process counts that limit on its own. The turn of a chat on a chat worker cannot use `attach_file`; the files that the turn changes are still sent with the answer. A sub-agent that works on a [handover job]({{% relref "/features/chats-and-agents/chats-sub-agents" %}}) has `attach_file` there too, when the connection sends files.
+- A chat worker reads the switches of its own process. Set `LOCALAI_DISABLE_CONNECTORS`, `LOCALAI_DISABLE_CONNECTOR_TALKBACK` and `LOCALAI_DISABLE_TRIGGERS` to the same values on the chat workers as on the frontends. A switch that is set only on the frontends does not apply to the turns that a chat worker runs.
 - A chat worker starts no triggers, connectors or jobs and runs no conversion of old data. It still serves the HTTP API: its turns reach the models through it, and the health probes use it. Do not put it behind the load balancer of your users.
 
 What stays on the frontends:
@@ -2226,7 +2551,7 @@ The numbers come from a benchmark of the pgbus and the tunnel on one machine (4 
 
 **Node shows as unhealthy or offline:**
 - The HealthMonitor marks nodes offline when heartbeats are missed. Check network connectivity between worker and frontend.
-- A node that is `unhealthy` with a fresh heartbeat has no live route. Look at its `route_state` (the **Connections** column of the Workers page, or `GET /api/nodes`): the reason of each `down` route is the one the worker reported, for example `nats: connecting` for a NATS server it cannot reach, or a tunnel that is gone. The node becomes `healthy` again as soon as one route is live.
+- A node that is `unhealthy` with a fresh heartbeat has no live route. Look at its `route_state` (the **Settings** tab of the worker, or `GET /api/nodes`): the reason of each `down` route is the one the worker reported, for example `nats: connecting` for a NATS server it cannot reach, or a tunnel that is gone. The node becomes `healthy` again as soon as one route is live.
 - Verify `--heartbeat-interval` is not set too high
 - Offline nodes automatically restore to healthy when they re-register (no re-approval needed)
 
@@ -2300,9 +2625,13 @@ Per-model scheduling fields configure the initial pipeline:
   eligibility filter.
 - `min_prefix_match` controls when prefix affinity contributes the highest
   score.
-- `scorer_weights` enables or weights named scorers. The initial scorer is
-  `prefix_cache`; set `scorer_weights: {prefix_cache: 0}` to disable its
-  contribution while retaining the load filter and deterministic picker.
+- `scorer_weights` enables or weights named scorers: `prefix_cache` (default
+  weight 4) and `node_priority` (default weight 1, see [Node Weight](#node-weight-priority)).
+  Set `scorer_weights: {prefix_cache: 0}` to disable the prefix signal, or
+  `{node_priority: 0}` to ignore node weights, while retaining the load filter
+  and deterministic picker. Keep the `prefix_cache` weight at or above the
+  `node_priority` weight so a strong cache hit outranks node priority.
+  `node_priority` has no effect while all candidate nodes have the same weight.
 
 The pipeline accepts additional independently weighted scorers and alternate
 pickers without coupling them to `SmartRouter`. This is the extension point for

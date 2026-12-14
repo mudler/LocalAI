@@ -103,7 +103,8 @@
       "model-split": "model-split"
     },
     "reason": "Needs attention for",
-    "anyReason": "Any reason"
+    "anyReason": "Any reason",
+    "more": "More actions"
   },
   "pill": {
     "frontends_one": "{{count}} frontend",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "Worker",
-    "state": "State",
-    "connections": "Connections",
-    "load": "Load",
-    "seen": "Seen",
     "splitMark": "Model-split",
     "splitGroup": "Model-split workers",
-    "attachedTo": "attached to {{node}}",
-    "lends": "lends {{memory}}"
+    "status": "Status",
+    "throughput": "Throughput · 1 h",
+    "lendsTo": "lends memory to"
   },
   "conn": {
     "label": "Connections",
@@ -165,8 +163,6 @@
     "limitedHint": "The relay limits the data or the time of this connection. Model files do not go through it."
   },
   "inspector": {
-    "kicker": "Worker",
-    "splitKicker": "Model-split worker",
     "connections": "Connections",
     "noConnections": "This worker has not reported a connection yet.",
     "weight": "Weight {{weight}}",
@@ -319,5 +315,148 @@
       "another": "Add another worker",
       "done": "Done"
     }
+  },
+  "telemetry": {
+    "label": "Live readings",
+    "throughput": "Throughput",
+    "power": "GPU power",
+    "ownReading": "Worker's own reading",
+    "ownReadingHost": "This machine's own reading",
+    "wattsPerTps": "{{value}} W per tok/s",
+    "lastHourTps": "Generated tokens per second",
+    "generatedWindow": "generated, last 10 s",
+    "perRequest": "{{value}} tok/s per request",
+    "hot": "Hot",
+    "nearlyFull": "Nearly full",
+    "lastHourTpsOf": "Generated tokens per second of {{name}}, last hour",
+    "fromMachines": "from {{reporting}} of {{total}} machines",
+    "median": "median, last 5 min",
+    "p95": "p95 {{value}} s · last 5 min"
+  },
+  "age": {
+    "underMinute": "<1 min ago",
+    "minutes": "{{n}} min ago",
+    "hours": "{{n}} h ago",
+    "now": "now"
+  },
+  "reading": {
+    "offline": "offline",
+    "quiet": "none in 1 h",
+    "unreported": "not reported",
+    "idle": "idle, last measured {{age}}",
+    "idleWord": "idle",
+    "noneInFive": "none in 5 min",
+    "noneNow": "nothing generating",
+    "working": "working",
+    "rateWhenDone": "rate when it ends",
+    "used": "used {{age}}"
+  },
+  "status": {
+    "seen": "seen {{age}}",
+    "pending": "Pending",
+    "needsApproval": "needs approval",
+    "replicasLeft_one": "{{count}} replica left",
+    "replicasLeft_other": "{{count}} replicas left",
+    "degraded": "Degraded",
+    "retrying": "{{connection}} retrying",
+    "down": "{{connection}} down",
+    "split": {
+      "online": "Healthy",
+      "offline": "Offline",
+      "slow": "Slow",
+      "notUsed": "Not used",
+      "refused": "Refused",
+      "throughRelay": "through a relay",
+      "publicRelay": "public relay",
+      "nodeOffline": "node offline"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "{{count}} core",
+    "cores_other": "{{count}} cores"
+  },
+  "tag": {
+    "keeps": "keeps",
+    "unloads": "unloads",
+    "split": "split"
+  },
+  "chart": {
+    "hourAgo": "60 min ago",
+    "noReading": "no reading",
+    "alt": "{{name}}, last hour, from {{min}} to {{max}}",
+    "altEmpty": "{{name}}, no readings in the last hour",
+    "vram": "VRAM",
+    "ram": "RAM",
+    "ago": {
+      "6h": "6 h ago",
+      "24h": "24 h ago",
+      "7d": "7 days ago"
+    },
+    "altIn": "{{name}}, {{window}}, from {{min}} to {{max}}",
+    "altEmptyIn": "{{name}}, {{window}}, no readings"
+  },
+  "figure": {
+    "firstToken": "First token",
+    "prompt": "Prompt",
+    "energy": "Energy per 1k tokens",
+    "of": "of {{total}}",
+    "loaded": "Loaded models"
+  },
+  "window": {
+    "label": "Time window",
+    "hourOnly": "This server keeps the last hour only.",
+    "6h": "last 6 hours",
+    "24h": "last 24 hours",
+    "7d": "last 7 days",
+    "short": {
+      "1h": "1h",
+      "6h": "6h",
+      "24h": "24h",
+      "7d": "7d"
+    }
+  },
+  "stat": {
+    "average": "Average",
+    "peak": "Peak",
+    "beaten": "95% of requests above",
+    "tokens": "Tokens",
+    "firstToken": "First token, median",
+    "energy": "Energy"
+  },
+  "history": {
+    "tab": "History",
+    "now": "Now",
+    "tabs": "Views of this machine",
+    "range": "Days shown",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "week": "Last 7 days",
+    "tokens": "Tokens generated",
+    "speed": "Average speed while generating",
+    "firstToken": "First token, median",
+    "energy": "GPU energy",
+    "tokensPerDay": "Tokens per day",
+    "clusterTokens": "Cluster tokens per day",
+    "charts": "Daily history",
+    "day": "Day",
+    "table": "Show as a table",
+    "perWorker": "Per worker",
+    "removed": "removed",
+    "daysWithData_one": "{{count}} day with data",
+    "daysWithData_other": "{{count}} days with data",
+    "noData": "no data",
+    "partial": "part of the day",
+    "noPrevious": "Nothing to compare with in the 7 days before",
+    "change": "{{change}} on the 7 days before ({{before}})",
+    "coverage": "Days with data: {{last}} of the last 7, {{previous}} of the 7 before. Days are UTC days.",
+    "empty": "Nothing is recorded yet. Counting starts when this server first runs with history.",
+    "legend": "A lighter bar is a part of a day. A day without data has no bar.",
+    "loadFailed": "Could not load the history.",
+    "notStored": "This server keeps no history beyond the last hour.",
+    "alt": "{{name}}, one bar for each day, {{n}} of {{total}} days with data",
+    "altEmpty": "{{name}}, no data in this range",
+    "speedShort": "Average speed"
   }
 }

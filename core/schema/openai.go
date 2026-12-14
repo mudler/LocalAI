@@ -321,6 +321,9 @@ type ModelCapabilities struct {
 	// the value is unknown (e.g. a loose file with no config). Clients can use
 	// this to size their context budget for auto-compaction and pruning.
 	ContextSize int `json:"context_size,omitempty"`
+	// Loaded is true when the model is resident now: a request for it does not
+	// wait for a load. In distributed mode it means loaded on a healthy node.
+	Loaded bool `json:"loaded,omitempty"`
 }
 
 // ModelCapabilitiesResponse is the envelope returned by /v1/models/capabilities.

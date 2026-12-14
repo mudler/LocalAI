@@ -18,6 +18,7 @@ var allowed = []string{
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/ext4image",
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/guestagent",
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/ociimage",
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase",
 	"github.com/mudler/LocalAI/core/services/studio/workspace",
 	"github.com/google/go-containerregistry/...",
 }

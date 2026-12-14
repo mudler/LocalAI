@@ -1,14 +1,17 @@
-// Package relayproto holds the wire types and the framing of the two LocalAI
+// Package relayproto holds the wire types and the framing of the three LocalAI
 // relay protocols:
 //
 //   - AdminID (/localai/relay-admin/1): a LocalAI server, authenticated by its
 //     peer ID, manages its own set of members on a gated relay.
 //   - PassID (/localai/relay-pass/1): a peer that holds a relay pass from an
 //     invite asks the relay to admit it as a pending member.
+//   - EnrolID (/localai/relay-enrol/1): a LocalAI server presents an
+//     enrolment token to a relay in token mode and becomes an admin until the
+//     token expires. Only a relay in token mode serves it.
 //
 // Each stream carries one request and one response. A message is an unsigned
 // varint length followed by that many bytes of JSON, at most MaxMessageSize.
-// Inside version 1 the field "v" must be 1 and unknown fields are ignored, so
+// The field "v" is 1 or 2 (see Supported) and unknown fields are ignored, so
 // only additive changes are allowed; a breaking change needs a new protocol ID.
 package relayproto
 
@@ -28,9 +31,20 @@ const (
 	// PassID is the protocol on which a stranger presents a relay pass.
 	PassID protocol.ID = "/localai/relay-pass/1" // #nosec G101 -- a protocol name, not a credential
 
-	// Version is the value of the "v" field of every message.
-	Version = 1
+	// EnrolID is the protocol on which a peer presents an enrolment token.
+	EnrolID protocol.ID = "/localai/relay-enrol/1" // #nosec G101 -- a protocol name, not a credential
+
+	// Version is the value of the "v" field of a message sent by a version 2
+	// peer. Version 2 only adds fields and the enrol protocol, so a version 1
+	// message stays valid on every handler.
+	Version = 2
+	// MinVersion is the oldest version a peer still accepts.
+	MinVersion = 1
 )
+
+// Supported reports whether v is a version of the "v" field that this
+// package understands.
+func Supported(v int) bool { return v >= MinVersion && v <= Version }
 
 // Operations of the admin protocol.
 const (
@@ -186,6 +200,23 @@ type Status struct {
 	UptimeSeconds   int64 `json:"uptime_seconds,omitempty"`
 	// YourAddr is the caller's address as the relay sees it.
 	YourAddr string `json:"your_addr,omitempty"`
+	// Tokens is set when the relay takes enrolment tokens on EnrolID.
+	Tokens bool `json:"tokens,omitempty"`
+}
+
+// EnrolRequest is sent on EnrolID. Token is a secret: never log it.
+type EnrolRequest struct {
+	V     int    `json:"v"`
+	Token string `json:"token"`
+}
+
+// EnrolResponse is the answer on EnrolID.
+type EnrolResponse struct {
+	V   int    `json:"v"`
+	OK  bool   `json:"ok"`
+	Err string `json:"err,omitempty"`
+	// ExpiresUnix is when the enrolment ends unless the peer renews it.
+	ExpiresUnix int64 `json:"expires_unix,omitempty"`
 }
 
 // PassRequest is sent on PassID.

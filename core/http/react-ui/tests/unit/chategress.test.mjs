@@ -143,8 +143,8 @@ test('chat egress: the Custom list is the extra registries then the always-allow
 })
 
 test('chat egress: the settings address of an add-on can name the network section', () => {
-  assert.equal(addonSettingsAddress('sandbox'), '/app/addons?detail=sandbox&view=settings')
-  assert.equal(addonSettingsAddress('sandbox', NETWORK_SECTION), '/app/addons?detail=sandbox&view=settings&section=network')
+  assert.equal(addonSettingsAddress('sandbox'), '/app/addons/sandbox?tab=settings')
+  assert.equal(addonSettingsAddress('sandbox', NETWORK_SECTION), '/app/addons/sandbox?tab=settings&section=network')
 })
 
 test('chat egress: the middle preset is called Custom in every locale, and the id stays registries', () => {

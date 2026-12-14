@@ -12,7 +12,7 @@
 # runs 'make -C backend/go/$(BACKEND) build' and then copies package/), so it
 # has to produce the binary and the package, not just the shared libraries.
 
-NEMO_SPEECH_VERSION?=abb0523d8c9cd47737ebf0f6cbe389e5537ff0f8
+NEMO_SPEECH_VERSION?=8b7087bb0612d0612c2335420408a515b656a267
 NEMO_SPEECH_REPO?=https://github.com/NVIDIA/NeMo-Speech.cpp
 
 GOCMD?=go
@@ -135,6 +135,12 @@ CMAKE_ARGS+=-DNEMO_SPEECH_WITH_NORM=$(WITH_NORM)
 
 ifeq ($(BUILD_TYPE),cublas)
 	CMAKE_ARGS+=-DGGML_CUDA=ON
+  # CUDA_DOCKER_ARCH comes from the image build (cuda-docker-arch in the backend
+  # matrix). Empty keeps ggml's default list. The semicolons are escaped for
+  # the shell that runs cmake.
+  ifneq ($(CUDA_DOCKER_ARCH),)
+	CMAKE_ARGS+=-DCMAKE_CUDA_ARCHITECTURES=$(subst ;,\;,$(CUDA_DOCKER_ARCH))
+  endif
 else ifeq ($(BUILD_TYPE),vulkan)
 	CMAKE_ARGS+=-DGGML_VULKAN=ON
 else ifeq ($(BUILD_TYPE),metal)

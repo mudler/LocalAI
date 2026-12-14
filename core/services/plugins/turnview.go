@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/mudler/xlog"
+
 	"github.com/mudler/LocalAI/core/services/plugins/store"
 )
 
@@ -29,6 +31,8 @@ type ActivePlugin struct {
 	Scope     string
 	RunsCode  bool
 	Model     Model
+	// Settings are the person's userConfig values for the install.
+	Settings Settings `json:"-"`
 }
 
 // TurnViewer gives the plugins of a turn. Studio consumes it (lanes C1 to
@@ -83,13 +87,20 @@ func (s *Service) TurnView(ctx context.Context, principal string, chat ChatRef) 
 		if err != nil {
 			return nil, err
 		}
+		set, err := s.settings(ctx, m, us)
+		if err != nil {
+			// The plugin works without its settings: skills stay, and a
+			// server that needs a value waits for the next turn.
+			xlog.Warn("plugins: read the settings of a plugin", "install", in.ID, "error", err)
+			set = Settings{unread: true}
+		}
 		name := m.Name
 		if name == "" {
 			name = pkg.Name
 		}
 		out = append(out, ActivePlugin{
 			InstallID: in.ID, PluginID: in.PluginID, Name: name, Digest: in.Digest,
-			SourceSHA: in.SourceSHA, Scope: in.Scope, RunsCode: in.RunsCode, Model: m,
+			SourceSHA: in.SourceSHA, Scope: in.Scope, RunsCode: in.RunsCode, Model: m, Settings: set,
 		})
 	}
 	return out, nil

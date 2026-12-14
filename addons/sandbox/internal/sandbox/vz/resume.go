@@ -69,7 +69,7 @@ func (b *Backend) Resume(ctx context.Context, snap sandbox.SnapshotRef, env sand
 	// other crash recovery. The .old files (lower.old, upper.old.ext4) stay:
 	// after such a crash they may be the only copy of the previous layers.
 	// Refresh removes them when it starts.
-	for _, f := range []string{"lower.new", "upper.new.ext4"} {
+	for _, f := range []string{"lower.new", "upper.new.ext4", "scratch"} {
 		if err := os.RemoveAll(filepath.Join(dir, f)); err != nil {
 			return nil, err
 		}

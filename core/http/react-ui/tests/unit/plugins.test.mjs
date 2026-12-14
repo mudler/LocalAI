@@ -1,10 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPluginsApi, PluginsError } from '../../src/utils/pluginsApi.js'
-import {
-  addedReasons, cardAction, categoriesOf, configForm, configPayload, contributions, diffLines, errorKey, groupInstalls,
-  hookHandlerText, installChip, jobLanded, installRights, mcpServerText, marketplaceChip, pluginOps, resolveView, reviewTarget, scopeChoices, shortSha, skippedKey, textOnly, updateReady,
-} from '../../src/components/plugins/pluginState.js'
+import { addedReasons, cardAction, categoriesOf, configForm, configPayload, contributions, diffLines, errorKey, groupInstalls, hookHandlerText, installChip, jobLanded, installRights, mcpServerText, marketplaceChip, pluginOps, resolveView, reviewTarget, scopeChoices, shortSha, skippedKey, textOnly, updateReady, secretsPayload, settingsBlockers, seenAddresses } from '../../src/components/plugins/pluginState.js'
 import { resolveTab, visibleTabs } from '../../src/components/addons/addonState.js'
 
 // A fetch that records each call and answers from a table.
@@ -215,4 +212,28 @@ test('plugins: a queued install has landed when the plugin shows in the list, an
   assert.equal(jobLanded(list, 'fmt@team', 'a'), true)
   assert.equal(jobLanded(list, 'fmt@team', 'b'), false)
   assert.equal(jobLanded(null, 'fmt@team'), false)
+})
+
+test('secrets are sent only when typed or removed', () => {
+  const options = [{ key: 'address' }, { key: 'token', sensitive: true }, { key: 'other', sensitive: true }]
+  assert.deepEqual(secretsPayload(options, {}, {}), {})
+  assert.deepEqual(secretsPayload(options, { token: 't', address: 'x' }, { other: true }), { token: 't', other: '' })
+})
+
+test('a save waits for required values and for secrets a new address needs again', () => {
+  const options = [{ key: 'address', type: 'string', required: true }, { key: 'token', type: 'string', required: true, sensitive: true }]
+  assert.deepEqual(settingsBlockers(options, { address: '' }, {}, []).missing, ['address', 'token'])
+  assert.deepEqual(settingsBlockers(options, { address: 'a' }, {}, ['token']).missing, [])
+  const servers = [{ name: 's', reenter: ['token'] }]
+  assert.deepEqual(settingsBlockers(options, { address: 'a' }, {}, ['token'], {}, servers).reenter, ['token'])
+  assert.deepEqual(settingsBlockers(options, { address: 'a' }, { token: 'n' }, ['token'], {}, servers).reenter, [])
+})
+
+test('only the addresses that can be used are confirmed', () => {
+  assert.deepEqual(seenAddresses([{ name: 'a', address: 'https://a/mcp', state: 'needs_setup' }, { name: 'b', address: 'x', state: 'refused' }]), { a: 'https://a/mcp' })
+})
+
+test('a plugin that is on and waits for settings says so', () => {
+  assert.equal(installChip({ needsSetup: true, enabled: true }).key, 'needsSetup')
+  assert.equal(installChip({ needsSetup: true, enabled: false }), null)
 })

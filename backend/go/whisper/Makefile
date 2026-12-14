@@ -8,7 +8,7 @@ JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || e
 
 # whisper.cpp version
 WHISPER_REPO?=https://github.com/ggml-org/whisper.cpp
-WHISPER_CPP_VERSION?=197887742188b0ca0368e350b6815e57a80e1375
+WHISPER_CPP_VERSION?=c331e9ca30b539cb5104150cabd654b6d6cd011c
 SO_TARGET?=libgowhisper.so
 
 CMAKE_ARGS+=-DBUILD_SHARED_LIBS=OFF
@@ -19,6 +19,12 @@ endif
 
 ifeq ($(BUILD_TYPE),cublas)
 	CMAKE_ARGS+=-DGGML_CUDA=ON
+  # CUDA_DOCKER_ARCH comes from the image build (cuda-docker-arch in the backend
+  # matrix). Empty keeps ggml's default list. The semicolons are escaped for
+  # the shell that runs cmake.
+  ifneq ($(CUDA_DOCKER_ARCH),)
+	CMAKE_ARGS+=-DCMAKE_CUDA_ARCHITECTURES=$(subst ;,\;,$(CUDA_DOCKER_ARCH))
+  endif
 else ifeq ($(BUILD_TYPE),openblas)
 	CMAKE_ARGS+=-DGGML_BLAS=ON -DGGML_BLAS_VENDOR=OpenBLAS
 else ifeq ($(BUILD_TYPE),clblas)

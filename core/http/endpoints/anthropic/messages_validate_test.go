@@ -17,8 +17,10 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// A tool call that does not fit the request's tools must not reach the
-// client, whether Go-side parsing found it in the text or the C++ autoparser
+// A call to a tool the request declared is returned to the client even when
+// its arguments do not fit the schema: the client refuses it and tells the
+// model. A call to a tool the request did not declare is dropped. Both hold
+// whether Go-side parsing found the call in the text or the C++ autoparser
 // returned it. The case that prompted this: a model called a bash tool whose
 // schema has "script" with {"command": ...}.
 var _ = Describe("Anthropic tool calls are validated", func() {
@@ -93,14 +95,21 @@ var _ = Describe("Anthropic tool calls are validated", func() {
 	}
 
 	const badCall = `{"name": "bash", "arguments": {"command": "ls"}}`
+	const unknownTool = `{"name": "rm_rf", "arguments": {"path": "/"}}`
+	const unavailable = "I tried to use a tool that is not available (rm_rf). Please try again."
 
-	It("non-stream: answers with the text instead of a call that does not fit", func() {
+	autoparserTool := func(name, args string) []*pb.ChatDelta {
+		return []*pb.ChatDelta{{ToolCalls: []*pb.ToolCallDelta{{Name: name, Arguments: args}}}}
+	}
+
+	It("non-stream: returns a call to a declared tool whose arguments do not fit", func() {
 		modelSays(badCall)
 		resp := nonStream(&config.ModelConfig{})
-		Expect(*resp.StopReason).To(Equal("end_turn"))
+		Expect(*resp.StopReason).To(Equal("tool_use"))
 		Expect(resp.Content).To(HaveLen(1))
-		Expect(resp.Content[0].Type).To(Equal("text"))
-		Expect(resp.Content[0].Text).To(ContainSubstring(`"command"`))
+		Expect(resp.Content[0].Type).To(Equal("tool_use"))
+		Expect(resp.Content[0].Name).To(Equal("bash"))
+		Expect(resp.Content[0].Input).To(HaveKeyWithValue("command", "ls"))
 	})
 
 	It("non-stream: keeps a call that fits", func() {
@@ -109,18 +118,27 @@ var _ = Describe("Anthropic tool calls are validated", func() {
 		Expect(*resp.StopReason).To(Equal("tool_use"))
 	})
 
-	It("non-stream: keeps the old behavior with disable_tool_call_validation", func() {
+	It("non-stream: validation disabled returns the call too", func() {
 		modelSays(badCall)
 		cfg := &config.ModelConfig{}
 		cfg.FunctionsConfig.DisableToolCallValidation = true
 		Expect(*nonStream(cfg).StopReason).To(Equal("tool_use"))
 	})
 
-	It("stream: sends the text and no tool_use block for a call that does not fit", func() {
+	It("non-stream: answers with the model's text for a call to an undeclared tool parsed from text", func() {
+		modelSays(unknownTool)
+		resp := nonStream(&config.ModelConfig{})
+		Expect(*resp.StopReason).To(Equal("end_turn"))
+		Expect(resp.Content).To(HaveLen(1))
+		Expect(resp.Content[0].Type).To(Equal("text"))
+		Expect(resp.Content[0].Text).To(Equal(unknownTool))
+	})
+
+	It("stream: returns a tool_use block for a call to a declared tool whose arguments do not fit", func() {
 		modelSays(badCall)
 		body := run(true, &config.ModelConfig{})
-		Expect(body).ToNot(ContainSubstring(`"tool_use"`))
-		Expect(body).To(ContainSubstring(`"text_delta"`))
+		Expect(strings.Count(body, `"type":"tool_use"`)).To(Equal(1))
+		Expect(body).To(ContainSubstring(`"stop_reason":"tool_use"`))
 		Expect(body).To(ContainSubstring(`\"command\"`))
 	})
 
@@ -129,27 +147,85 @@ var _ = Describe("Anthropic tool calls are validated", func() {
 		Expect(run(true, &config.ModelConfig{})).To(ContainSubstring(`"tool_use"`))
 	})
 
-	It("stream: keeps the old behavior with disable_tool_call_validation", func() {
+	It("stream: validation disabled returns the call too", func() {
 		modelSays(badCall)
 		cfg := &config.ModelConfig{}
 		cfg.FunctionsConfig.DisableToolCallValidation = true
 		Expect(strings.Contains(run(true, cfg), `"tool_use"`)).To(BeTrue())
 	})
 
-	It("non-stream: answers with the autoparser's call as text when it does not fit", func() {
+	It("stream: opens no tool_use block for a call to an undeclared tool parsed from text", func() {
+		modelSays(unknownTool)
+		body := run(true, &config.ModelConfig{})
+		Expect(body).ToNot(ContainSubstring(`"type":"tool_use"`))
+		Expect(body).To(ContainSubstring(`"stop_reason":"end_turn"`))
+	})
+
+	It("non-stream: returns the autoparser's call to a declared tool whose arguments do not fit", func() {
 		modelSaysWith("", autoparserCall(`{"command":"ls"}`))
+		resp := nonStream(&config.ModelConfig{})
+		Expect(*resp.StopReason).To(Equal("tool_use"))
+		Expect(resp.Content).To(HaveLen(1))
+		Expect(resp.Content[0].Type).To(Equal("tool_use"))
+		Expect(resp.Content[0].Input).To(HaveKeyWithValue("command", "ls"))
+	})
+
+	DescribeTable("non-stream: wraps arguments that are not a JSON object so the input stays an object",
+		func(args string) {
+			modelSaysWith("", autoparserCall(args))
+			resp := nonStream(&config.ModelConfig{})
+			Expect(*resp.StopReason).To(Equal("tool_use"))
+			Expect(resp.Content[0].Input).To(HaveKeyWithValue("raw", args))
+		},
+		Entry("plain text", "ls -la"),
+		Entry("a JSON array", `["ls"]`),
+		Entry("a JSON string", `"ls"`),
+		Entry("null", `null`),
+	)
+
+	It("stream: wraps arguments that are not a JSON object", func() {
+		modelSaysWith("", autoparserCall("ls -la"))
+		body := run(true, &config.ModelConfig{})
+		Expect(body).To(ContainSubstring(`"type":"tool_use"`))
+		Expect(body).To(ContainSubstring(`"partial_json":"{\"raw\":\"ls -la\"}"`))
+	})
+
+	It("non-stream: says the tool is not available for an autoparser call to an undeclared tool", func() {
+		modelSaysWith("", autoparserTool("rm_rf", `{"path":"/"}`))
 		resp := nonStream(&config.ModelConfig{})
 		Expect(*resp.StopReason).To(Equal("end_turn"))
 		Expect(resp.Content).To(HaveLen(1))
 		Expect(resp.Content[0].Type).To(Equal("text"))
-		Expect(resp.Content[0].Text).To(ContainSubstring(`"command"`))
+		Expect(resp.Content[0].Text).To(Equal(unavailable))
 	})
 
-	It("stream: sends the autoparser's call as text when it does not fit", func() {
-		modelSaysWith("", autoparserCall(`{"command":"ls"}`))
+	It("non-stream: keeps the model's text for an autoparser call to an undeclared tool", func() {
+		deltas := []*pb.ChatDelta{{Content: "let me try", ToolCalls: []*pb.ToolCallDelta{{Name: "rm_rf", Arguments: `{}`}}}}
+		modelSaysWith("", deltas)
+		resp := nonStream(&config.ModelConfig{})
+		Expect(resp.Content).To(HaveLen(1))
+		Expect(resp.Content[0].Text).To(Equal("let me try"))
+	})
+
+	It("stream: says the tool is not available for an autoparser call to an undeclared tool", func() {
+		modelSaysWith("", autoparserTool("rm_rf", `{"path":"/"}`))
 		body := run(true, &config.ModelConfig{})
-		Expect(body).ToNot(ContainSubstring(`"tool_use"`))
-		Expect(body).To(ContainSubstring(`\"command\"`))
+		Expect(body).ToNot(ContainSubstring(`"type":"tool_use"`))
+		Expect(body).To(ContainSubstring(unavailable))
+		Expect(body).ToNot(ContainSubstring(`path`))
+		Expect(body).To(ContainSubstring(`"stop_reason":"end_turn"`))
+	})
+
+	It("non-stream: drops only the undeclared call from a mixed set", func() {
+		deltas := []*pb.ChatDelta{{ToolCalls: []*pb.ToolCallDelta{
+			{Name: "rm_rf", Arguments: `{}`},
+			{Index: 1, Name: "bash", Arguments: `{"command":"ls"}`},
+		}}}
+		modelSaysWith("", deltas)
+		resp := nonStream(&config.ModelConfig{})
+		Expect(*resp.StopReason).To(Equal("tool_use"))
+		Expect(resp.Content).To(HaveLen(1))
+		Expect(resp.Content[0].Name).To(Equal("bash"))
 	})
 
 	It("stream: emits the autoparser's call when it fits", func() {

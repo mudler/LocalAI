@@ -15,7 +15,7 @@ pin has an equivalent (watch ggml-org/llama.cpp#30728).
 See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-metal/CMakeLists.txt b/ggml/src/ggml-metal/CMakeLists.txt
-index f89d06a7b..6b1d465ca 100644
+index f898674db..52918bba7 100644
 --- a/ggml/src/ggml-metal/CMakeLists.txt
 +++ b/ggml/src/ggml-metal/CMakeLists.txt
 @@ -13,6 +13,7 @@ ggml_add_backend_library(ggml-metal
@@ -26,7 +26,7 @@ index f89d06a7b..6b1d465ca 100644
                           ggml-metal-localai-moe.cpp # LocalAI: patches/0070
                          )
  
-@@ -75,6 +76,7 @@ set(METALLIB_KERNEL_SOURCES
+@@ -77,6 +78,7 @@ set(METALLIB_KERNEL_SOURCES
      kernels/argsort.metal
      kernels/pool.metal
      kernels/misc.metal
@@ -35,10 +35,10 @@ index f89d06a7b..6b1d465ca 100644
  )
  
 diff --git a/ggml/src/ggml-metal/ggml-metal-device.m b/ggml/src/ggml-metal/ggml-metal-device.m
-index 4273f5b71..d6a81a7e7 100644
+index 8bdb59ffd..d6d6aff96 100644
 --- a/ggml/src/ggml-metal/ggml-metal-device.m
 +++ b/ggml/src/ggml-metal/ggml-metal-device.m
-@@ -149,6 +149,7 @@ int ggml_metal_pipeline_max_theads_per_threadgroup(struct ggml_metal_pipeline_wi
+@@ -151,6 +151,7 @@ int ggml_metal_pipeline_max_theads_per_threadgroup(struct ggml_metal_pipeline_wi
      X(UPSCALE,         upscale)        \
      X(ARGSORT,         argsort)        \
      X(POOL,            pool)           \
@@ -186,10 +186,10 @@ index 000000000..d68b8d559
 +    smem     = smem_gqa;
 +}
 diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-index f33f78608..4b1b748bc 100644
+index 97c541627..63df62dd7 100644
 --- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
 +++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-@@ -3320,6 +3320,9 @@ int ggml_metal_op_add_id(ggml_metal_op_t ctx, int idx) {
+@@ -3323,6 +3323,9 @@ int ggml_metal_op_add_id(ggml_metal_op_t ctx, int idx) {
      return 1;
  }
  
@@ -199,7 +199,7 @@ index f33f78608..4b1b748bc 100644
  bool ggml_metal_op_flash_attn_ext_use_vec(const ggml_tensor * op) {
      assert(op->op == GGML_OP_FLASH_ATTN_EXT);
  
-@@ -4442,6 +4445,12 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4465,6 +4468,12 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
  
          auto pipeline = ggml_metal_library_get_pipeline_flash_attn_ext_vec(lib, op, has_mask, has_sinks, has_bias, has_scap, has_kvpad, use_sparse, has_rows, nqptg, cfg.NE, nsg, nwg, kv_type, ns10, ns20);
  
@@ -212,7 +212,7 @@ index f33f78608..4b1b748bc 100644
          GGML_ASSERT(nsg*32 <= ggml_metal_pipeline_max_theads_per_threadgroup(pipeline));
  
          ggml_metal_encoder_set_pipeline(enc, pipeline);
-@@ -4453,7 +4462,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4476,7 +4485,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
          ggml_metal_encoder_set_buffer  (enc, bid_src4, 5);
          ggml_metal_encoder_set_buffer  (enc, use_sparse ? bid_idx : (has_rows ? ggml_metal_get_buffer_id(kv_rows) : bid_src0), 8);
  
@@ -221,7 +221,7 @@ index f33f78608..4b1b748bc 100644
  
          GGML_ASSERT(smem <= props_dev->max_theadgroup_memory_size);
  
-@@ -4464,7 +4473,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4487,7 +4496,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
  
              ggml_metal_encoder_set_threadgroup_memory_size(enc, smem, 0);
  
@@ -230,7 +230,7 @@ index f33f78608..4b1b748bc 100644
          } else {
              // sanity checks
              assert(ggml_metal_op_flash_attn_ext_extra_tmp(op) != 0);
-@@ -4477,7 +4486,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
+@@ -4500,7 +4509,7 @@ int ggml_metal_op_flash_attn_ext(ggml_metal_op_t ctx, int idx) {
              ggml_metal_encoder_set_buffer(enc, bid_tmp, 7);
  
              ggml_metal_encoder_set_threadgroup_memory_size(enc, smem, 0);

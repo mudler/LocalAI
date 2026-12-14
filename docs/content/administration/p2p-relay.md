@@ -24,7 +24,9 @@ connects.
 
 ## Start a relay
 
-Use the `localai/relay` image. It holds one small program and nothing else.
+Use the `localai/relay` image. It holds one small program and nothing else, for
+`linux/amd64` and `linux/arm64`. The same image is at
+`quay.io/go-skynet/local-ai-relay`.
 
 ```bash
 docker run -d --name localai-relay --restart unless-stopped --network host \
@@ -53,8 +55,21 @@ docker run -d --name localai-relay --restart unless-stopped \
 ```
 
 The `relay` folder of the source tree has a Dockerfile, a Compose file, a systemd
-unit and a cloud-init file. The image is not published yet: build it with
-`docker build -f relay/Dockerfile -t localai/relay .`.
+unit and a cloud-init file.
+
+### Image tags
+
+| Tag | Content |
+|---|---|
+| `latest` | The newest release. |
+| `v<version>` | One release, for example `v5.0.0`. |
+| `master` | The development version. |
+
+To build the image from a source tree, run this command in its root folder:
+
+```bash
+docker build -f relay/Dockerfile -t localai/relay .
+```
 
 ### Ports and the firewall
 
@@ -315,9 +330,156 @@ are not part of the limits that a server can change.
 | `--public-ip <address>` | `LOCALAI_RELAY_PUBLIC_IP` | Public IPv4 address to announce. |
 | `--announce <multiaddr>` | `LOCALAI_RELAY_ANNOUNCE` | Exact addresses to announce. |
 | `--open` | `LOCALAI_RELAY_OPEN` | Open mode. See below. |
+| `--issuer-keys`, `--deny-tenants`, `--token-skew`, `--max-token-life` | | Token mode. See the options in [Token mode](#token-mode). |
 | `--allow-private-addrs` | | Hand out private addresses too. For a relay on a local network. It turns on by itself when the relay has no public address. |
 | `--reset-admins` | | Forget the admins and their lists, and start unclaimed. |
 | `--json` | | Print the banner as one JSON line. |
+
+## Token mode
+
+In **token mode**, the relay admits only servers that present a short-lived
+enrolment token. You run an **issuer**: a service of yours that signs tokens
+with a private key. The relay holds only the matching public keys, so it can
+check a token but cannot make one. A token names one **tenant** (the party the
+server belongs to), one peer ID and an expiry time. A server enrols by sending
+its token to the relay. The relay then treats that server as an admin with its
+own list of devices, as described above, and applies the quotas of the tenant.
+Because the token names one peer, a token that is copied to another machine is
+refused. The server renews its token before it expires, and again each time it
+starts.
+
+Start the relay with the key file and at least one operator:
+
+```bash
+docker run -d --name localai-relay --network host -v localai-relay:/data \
+  -v /etc/relay/issuer.keys:/etc/relay/issuer.keys:ro \
+  localai/relay --admin <peer ID of your server> --issuer-keys /etc/relay/issuer.keys
+```
+
+Token mode and open mode exclude each other. Token mode needs `--admin`: the
+operator is the only server that can change the limits of the relay. A server
+that enrols with a token never changes them. The relay never prints or
+makes a claim code in token mode, and the banner says `token mode`
+(`"tokens": true` with `--json`). The banner shows no `local-ai p2p relays add`
+command, because a plain add without a token is refused. Servers enrol with a
+token from your issuer.
+
+| Option | Environment variable | Meaning |
+|---|---|---|
+| `--issuer-keys <file>` | `LOCALAI_RELAY_ISSUER_KEYS` | File of issuer public keys. This turns token mode on. |
+| `--deny-tenants <file>` | `LOCALAI_RELAY_DENY_TENANTS` | File of tenant ids that the relay refuses. |
+| `--token-skew <duration>` | `LOCALAI_RELAY_TOKEN_SKEW` | Clock difference to tolerate when the relay checks a token. Default 2m. It widens the start of the validity window only. A token is never valid after its expiry time. |
+| `--max-token-life <duration>` | `LOCALAI_RELAY_MAX_TOKEN_LIFE` | Longest time from now to the expiry of a token that the relay accepts. Default 168h (7 days). A token that lives longer is refused. At start, the relay drops the enrolments that last longer than this. |
+
+### Tenants are kept apart
+
+A peer belongs to one tenant at a time. A server cannot add the peer ID of a
+server or a device of another tenant to its list: a single add is refused,
+and a full list leaves that peer out (the server then shows that its list
+differs). Two servers of the same tenant can share a device. When a server
+enrols, it leaves the lists of other tenants. When a device uses a pass, it
+leaves the lists of other tenants and joins the tenant of the pass. A server
+whose token names a new tenant starts with an empty list. So a tenant cannot
+reach, slow down or disconnect the peers of another tenant.
+
+### The token format
+
+The `core/services/p2prelay/relaytoken` package of LocalAI signs and checks
+tokens; an issuer written in Go can use it. An issuer in another language
+writes the same form:
+
+- A token is `base64url(payload) "." base64url(signature)`, both without
+  padding.
+- The payload is a JSON object with these fields and no others: `v` (always
+  `1`), `iss` (the name of the issuer), `kid` (the key id, required), `ten`
+  (the tenant id, required), `peer` (the peer ID of the server, required),
+  `iat` and `exp` (the issue and expiry times, in Unix seconds), and the
+  optional quotas `mm` (devices), `mp` (open passes), `mc` (circuits at
+  once) and `rate` (bytes per second for each circuit). A quota of 0 or a
+  missing quota means the default of the relay.
+- The signature is the Ed25519 signature of the bytes
+  `localai-relay-enrolment-v1` and a newline, followed by the payload bytes
+  exactly as they are sent.
+
+The relay refuses a token with an unknown field, an unknown key id, an
+expiry that is not after the issue time, or an expiry further away than
+`--max-token-life`.
+
+### The key file
+
+One key for each line: a key id, a space, and the base64 of the 32-byte Ed25519
+public key. A line that starts with `#` and an empty line are ignored. The
+relay refuses to start when the file is missing, has no key, repeats a key id
+or has a key of the wrong size. It reads the file only at start: restart the
+relay after a change.
+
+```text
+# issuer keys
+2026-12 dFdBSYeYwZhasxDCBhSF1bJg0k0tLsz8jNE1C8TjeAM=
+```
+
+Never put a private key in this file.
+
+### Rotate keys
+
+The id in the token selects the key that checks it. To rotate without a break:
+
+1. Add the new public key under a new id (for example `2027-01`) next to the old
+   one, and restart the relay.
+2. Make the issuer sign with the new key.
+3. Wait until the last token that the old key signed has expired. That is the
+   lifetime your issuer sets, up to the maximum of the relay
+   (`--max-token-life`). Servers renew their tokens by themselves.
+4. Remove the old id from the file and restart the relay. A token that names a
+   removed id is refused.
+
+To retire a key at once, for example after a leak, remove its id right away and
+restart the relay. The relay records the key id of each enrolment, and at start
+it drops the enrolments of a key that is no longer in the file, with their
+devices. The servers that hold a token of this key must enrol again with a new
+one. Because of `--max-token-life`, a token that a leaked key signed cannot
+outlive that time, even if it names a later expiry.
+
+### Refuse a tenant
+
+Put one tenant id on each line of the deny file. `#` starts a comment.
+
+```text
+# stopped on 2026-12-01
+tenant-a
+```
+
+The relay re-reads the file when its modification time changes. It looks at most
+every 30 seconds. If the new file cannot be read, the relay keeps the last good
+list and logs a warning. With `--deny-tenants`, the file must exist when the
+relay starts. `--deny-tenants` without `--issuer-keys` is an error, because
+only token mode has tenants. A refused tenant cannot enrol, and its servers
+lose their membership.
+
+### Quotas and limits
+
+The token can carry quotas for its tenant: the number of devices in the list of
+a server, the number of open passes, the number of circuits at once and a speed
+limit for each circuit. The relay applies them to that tenant only. The
+relay-wide limits above still apply to everyone.
+
+A quota can only lower a limit of the relay, never raise it. The number of
+devices and the number of open passes count over all the servers of the
+tenant together, and without a quota the per-admin limit of the relay
+(`--max-peers-per-admin` devices, 64 open passes) is that total. So a tenant
+with three servers shares one total between them, while a claimed admin has it
+alone. Give the quota in the token if a tenant needs more servers. The circuit
+quota also counts over the whole tenant. One device can hold at most half of a
+small circuit quota (at least one circuit, at most four) in connections that
+are still opening, so that one device cannot keep the others out.
+
+Tenant ids are not tied to a key id: two keys that sign the same tenant id
+name the same tenant. Use one issuer for each relay.
+
+The relay has **no cap on the total bandwidth of a tenant** in this version. A
+rate limit is for each connection (`--rate-limit`) or for the whole relay
+(`--total-rate-limit`). Use the quotas for the number of devices and
+connections, and the limits above for speed.
 
 ## Open mode
 

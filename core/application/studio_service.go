@@ -127,8 +127,10 @@ func (a *Application) initStudioService() {
 		Allowed:      a.studioFeatureAllowed,
 		// The tools of an agent run that an add-on started are read from the
 		// delegation at each turn and at each call.
-		AddonRunPolicy: a.addonRunPolicy,
-		AddonRunLimit:  a.applicationConfig.EffectiveChatsTriggerRunLimit,
+		AddonRunPolicy:   a.addonRunPolicy,
+		AddonDelegations: a.addonDelegationsOrNil(),
+		AddonRunLimit:    a.applicationConfig.EffectiveChatsTriggerRunLimit,
+		AgentRunsAtOnce:  a.applicationConfig.EffectiveChatsAgentRunsAtOnce,
 		// Read at each turn, so the runtime setting applies at once.
 		SuggestionsDefault: func() bool { return !a.applicationConfig.DisableChatSuggestions },
 		StateDir:           stateDir,
@@ -240,6 +242,13 @@ func (a *Application) initStudioService() {
 		}
 	}
 	deps.WorkFolderOn = func() bool { return !a.applicationConfig.DisableChatsWorkFolder }
+	deps.ToolFilesTotalMB = a.applicationConfig.EffectiveChatsMCPResultTotalMB
+	if db := a.authDB; a.Distributed() != nil && db != nil {
+		// Parallel saves of one chat on different frontends take one lock.
+		deps.ToolFilesLock = func(ctx context.Context, chatID string, fn func() error) error {
+			return advisorylock.WithLockCtx(ctx, db, advisorylock.KeyFromString("studio-tool-files:"+chatID), fn)
+		}
+	}
 	deps.GoalLimits = func() (int, int) {
 		return a.applicationConfig.EffectiveChatsGoalMaxTurns(), a.applicationConfig.EffectiveChatsGoalMaxSteps()
 	}
@@ -265,21 +274,27 @@ func (a *Application) initStudioService() {
 	if err := a.RegisterShareKinds(svc); err != nil {
 		xlog.Warn("Chats: saved agents cannot be shared", "error", err)
 	}
-	a.startStudioReaper(svc)
 	a.startStudioEgressPrune(svc)
+	// Before the return of a chat worker: its turns write handover jobs.
+	a.startStudioHandover(svc)
+	// Before the return of a chat worker: its turns write to connections.
+	a.startStudioConnectors(svc)
+	// After the connectors: a turn that is reaped may hold messages whose
+	// senders must be told.
+	a.startStudioReaper(svc)
 	if a.applicationConfig.Distributed.ChatWorker {
 		// The hosts that start unattended runs keep their leader locks on the
 		// frontends; this process runs the turns they send (StartChatWorker).
 		xlog.Info("Chats: this is a chat worker; triggers, connectors and agent jobs start on the frontends")
 		return
 	}
-	a.startStudioConnectors(svc)
 	if a.ownsAddonsOnly() {
 		xlog.Info("Chats: this is the add-on owner; connectors, triggers, loops and agent jobs run on the frontends")
 	} else {
 		a.startStudioTriggers(svc)
 		a.startStudioLoops(svc)
 		a.startStudioJobs(svc)
+		a.driveStudioHandover()
 	}
 	a.prepareStudioConversion(svc)
 }
@@ -329,7 +344,12 @@ func (a *Application) startStudioReaper(svc *studio.Service) {
 	// The same tick resumes the interrupted turns that are due (see
 	// studio.Service.SweepResumes). The store's claim keeps two sweeps from
 	// starting one turn twice, and the lock keeps the work on one frontend.
+	// It also starts the runs that wait for a free place of an agent (runs at
+	// once), in case the end of a run on another frontend did not.
 	sweep := func() {
+		if _, err := svc.SweepWaitLine(ctx); err != nil {
+			xlog.Warn("Chats: could not start the runs that wait for an agent", "error", err)
+		}
 		n, err := svc.SweepResumes(ctx)
 		if err != nil {
 			xlog.Warn("Chats: could not resume interrupted turns", "error", err)
@@ -340,9 +360,7 @@ func (a *Application) startStudioReaper(svc *studio.Service) {
 	if a.authDB == nil {
 		// The JSON store settles its own claims when it loads, so nothing is
 		// left to reap; the turns it interrupted may still resume.
-		if a.applicationConfig.ChatsAutoResume {
-			a.everyStudioTick(ctx, sweep)
-		}
+		a.everyStudioTick(ctx, sweep)
 		return
 	}
 	step := func() { reap(); sweep() }

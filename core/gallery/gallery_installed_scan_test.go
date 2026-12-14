@@ -83,7 +83,7 @@ var _ = Describe("Gallery cache installed status", func() {
 		// Both the blocking first load and the cached path set the flag, and
 		// they must agree.
 		for range 2 {
-			models, err := gallery.AvailableGalleryModelsCached(galleries, state)
+			models, _, err := gallery.AvailableGalleryModelsCached(galleries, state)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(installed(models)).To(Equal(map[string]bool{
 				"plain":    true,
@@ -96,22 +96,22 @@ var _ = Describe("Gallery cache installed status", func() {
 	})
 
 	It("picks up a config written after the gallery was cached", func() {
-		_, err := gallery.AvailableGalleryModelsCached(galleries, state)
+		_, _, err := gallery.AvailableGalleryModelsCached(galleries, state)
 		Expect(err).ToNot(HaveOccurred())
 
 		Expect(os.WriteFile(filepath.Join(modelsDir, "later.yaml"), []byte("name: later\n"), 0o644)).To(Succeed())
 
-		models, err := gallery.AvailableGalleryModelsCached(galleries, state)
+		models, _, err := gallery.AvailableGalleryModelsCached(galleries, state)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(installed(models)).To(HaveKeyWithValue("later", true))
 	})
 
 	It("reports nothing installed when the models directory is gone", func() {
-		_, err := gallery.AvailableGalleryModelsCached(galleries, state)
+		_, _, err := gallery.AvailableGalleryModelsCached(galleries, state)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(os.RemoveAll(modelsDir)).To(Succeed())
 
-		models, err := gallery.AvailableGalleryModelsCached(galleries, state)
+		models, _, err := gallery.AvailableGalleryModelsCached(galleries, state)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(installed(models)).To(HaveEach(BeFalse()))
 	})
@@ -126,7 +126,7 @@ var _ = Describe("Gallery cache installed status", func() {
 		for range 8 {
 			wg.Go(func() {
 				defer GinkgoRecover()
-				models, err := gallery.AvailableGalleryModelsCached(galleries, state)
+				models, _, err := gallery.AvailableGalleryModelsCached(galleries, state)
 				Expect(err).ToNot(HaveOccurred())
 				Expect(models).To(HaveLen(5))
 			})

@@ -124,6 +124,46 @@ type ChatsSubAgent struct {
 	// Loop is the loop or wait that keeps the run going, when it has one. The
 	// run shows as running while it is set.
 	Loop *ChatsLoop `json:"loop,omitempty"`
+	// Handover is the job of a saved agent that the server runs in this run,
+	// when it is one.
+	Handover *ChatsHandover `json:"handover,omitempty"`
+}
+
+// ChatsHandover is a job of a saved agent and what it asks the person.
+type ChatsHandover struct {
+	Code string `json:"code"`
+	// State is running, waiting_answer, waiting_approval, done, failed,
+	// stopped or expired.
+	State string `json:"state"`
+	// Requests are what waits for the person now.
+	Requests []ChatsHandoverRequest `json:"requests"`
+}
+
+// ChatsHandoverRequest is one question of a job, or one change it asks to
+// make. Text comes from an agent or an add-on: show it as text only.
+type ChatsHandoverRequest struct {
+	Code string `json:"code"`
+	// Kind is question, approval or web. web is a change that no messaging
+	// chat can decide; this API can.
+	Kind string `json:"kind"`
+	Text string `json:"text"`
+	// Connection is the name of the connection a change runs on, if known.
+	Connection string `json:"connection,omitempty"`
+	// Status is open, or answering while a decision runs.
+	Status  string    `json:"status"`
+	Expires time.Time `json:"expires"`
+}
+
+// ChatsSubAgentAnswer answers a question of a job.
+type ChatsSubAgentAnswer struct {
+	Request string `json:"request"`
+	Text    string `json:"text"`
+}
+
+// ChatsSubAgentApproval approves or denies a change that a job asks to make.
+type ChatsSubAgentApproval struct {
+	Request string `json:"request"`
+	Approve *bool  `json:"approve"`
 }
 
 // ChatsSubAgentList lists the sub-agent runs of a chat.

@@ -425,6 +425,11 @@ type ConnectorMessage struct {
 	// Direct tells that Chat is a conversation with one person. A message in a
 	// group is logged and never answered, unless Mention is set.
 	Direct bool `json:"direct,omitempty"`
+	// Group identifies a group conversation eligible for owner follow-ups.
+	// Set it only for known groups, including on their action callbacks.
+	// Leave it false for channels and unknown destinations. It excludes Direct
+	// and requires ConnectorGroupFeatureLevel.
+	Group bool `json:"group,omitempty"`
 	// Mention tells that a message in a group conversation is addressed to the
 	// bot: it names the bot, or it answers in a thread that the bot follows.
 	// The host answers it like a direct message.

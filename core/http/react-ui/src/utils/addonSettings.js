@@ -1,18 +1,49 @@
-// Where the settings of an add-on live, as pure rules (no React), so the
-// Settings page, the Add-ons details and the add-on page shell agree on one
+// Where the parts of an add-on's page live, as pure rules (no React), so the
+// Add-ons list, the Settings page and the add-on page shell agree on one
 // address for each.
 //
-// An add-on's settings are drawn on the Settings tab of its details:
-// /app/addons?detail=<id>&view=settings. That tab holds its own settings
-// section (its settings.sections contribution) and the host controls the
-// apps list draws for it (ui.controls; see addons/hostControls.js), such as
-// the network of the commands it runs.
+// The page of an add-on is /app/addons/<id>, with its tabs in ?tab=. Its
+// Settings tab holds its own settings section (its settings.sections
+// contribution) and the host controls the apps list draws for it
+// (ui.controls; see addons/hostControls.js), such as the network of the
+// commands it runs.
 
-export const SETTINGS_VIEW = 'settings'
+export const ADDON_TABS = ['overview', 'setup', 'permissions', 'settings', 'updates']
+
+const ADDON_ID = /^[a-z][a-z0-9-]{0,63}$/
+
+export function addonHref(addonId, tab = 'overview', extra = {}) {
+  const params = new URLSearchParams()
+  if (tab && tab !== 'overview') params.set('tab', tab)
+  for (const [key, value] of Object.entries(extra)) if (value) params.set(key, value)
+  const query = params.toString()
+  return `/app/addons/${encodeURIComponent(addonId)}${query ? `?${query}` : ''}`
+}
 
 export function addonSettingsAddress(addonId, section = '') {
-  const base = `/app/addons?detail=${encodeURIComponent(addonId)}&view=${SETTINGS_VIEW}`
-  return section ? `${base}&section=${encodeURIComponent(section)}` : base
+  return addonHref(addonId, 'settings', { section })
+}
+
+// The old addresses of the details beside the list: ?detail=<id>[&view=settings]
+// and the management link ?manage=<id>. They open the page of the add-on.
+export function legacyDetailTarget(params, isAdmin) {
+  const detail = params.get('detail') || ''
+  if (ADDON_ID.test(detail)) {
+    // An add-on asking for its setup on a host page (sdk.delegation.openSetup).
+    if (params.get('setup') === '1') return addonHref(detail, 'setup', { setup: '1', role: params.get('role') || '' })
+    return params.get('view') === 'settings' ? addonSettingsAddress(detail, params.get('section') || '') : addonHref(detail)
+  }
+  const manage = isAdmin ? params.get('manage') || '' : ''
+  return ADDON_ID.test(manage) ? addonHref(manage, 'updates') : ''
+}
+
+// The tab to show of the ones this person has. A link to Settings by someone
+// who has none (not an administrator, or the add-on has no server settings)
+// meant their own choices.
+export function resolveAddonTab(requested, available) {
+  if (available.includes(requested)) return requested
+  if (requested === 'settings' && available.includes('setup')) return 'setup'
+  return 'overview'
 }
 
 // The section of the Settings tab to scroll to (the section query parameter),
@@ -39,10 +70,3 @@ export function legacySectionTarget(hash, addonIds = []) {
   const cut = rest.lastIndexOf('-')
   return cut > 0 ? rest.slice(0, cut) : rest
 }
-
-// The pane view a search string asks for: the Settings tab only when the
-// add-on has one to show.
-export function paneView(params, hasSettings) {
-  return hasSettings && params.get('view') === SETTINGS_VIEW ? SETTINGS_VIEW : 'overview'
-}
-

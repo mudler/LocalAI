@@ -71,3 +71,11 @@ func validID(name string) bool {
 	_, err := hex.DecodeString(name)
 	return err == nil
 }
+
+// ownsState reports whether this process holds the lock of stateDir.
+func ownsState(stateDir string) bool {
+	sweptMu.Lock()
+	defer sweptMu.Unlock()
+	_, ok := swept[stateDir]
+	return ok
+}

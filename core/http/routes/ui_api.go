@@ -27,6 +27,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/pkg/enginesettings/builtin"
 	"github.com/mudler/LocalAI/pkg/model"
@@ -87,6 +88,15 @@ func parseContextSizes(raw string) []uint32 {
 		return []uint32{config.DefaultEstimateContextSize}
 	}
 	return sizes
+}
+
+// warningsOrEmpty is the list of gallery sources that could not be read, as an
+// empty list rather than null when every source was read.
+func warningsOrEmpty(f []gallery.SourceFailure) []gallery.SourceFailure {
+	if f == nil {
+		return []gallery.SourceFailure{}
+	}
+	return f
 }
 
 // getDirectorySize calculates the total size of files in a directory
@@ -213,7 +223,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			// still a backend op even when this host cannot run it. The
 			// capability-filtered listing misclassified those as model ops.
 			if !isBackend && !isAddon && !isPlugin {
-				backends, _ := gallery.AvailableBackendsUnfiltered(appConfig.BackendGalleries, appConfig.SystemState)
+				backends, _, _ := gallery.AvailableBackendsUnfiltered(appConfig.BackendGalleries, appConfig.SystemState)
 				for _, b := range backends {
 					backendID := fmt.Sprintf("%s@%s", b.Gallery.Name, b.Name)
 					if backendID == galleryID || b.Name == galleryID {
@@ -295,6 +305,11 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 					opData["fileCount"] = status.FileCount
 				}
 			}
+			// What the operation noted without failing, such as a GGUF scan
+			// finding: the UI shows it as a warning on the card.
+			if status != nil && len(status.Warnings) > 0 {
+				opData["warnings"] = status.Warnings
+			}
 			if status != nil && status.Error != nil {
 				opData["error"] = status.Error.Error()
 				if isAddon && galleryop.IsAddonAttention(status.Error) {
@@ -309,6 +324,9 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 				}
 				if status.ErrorKey != "" {
 					opData["errorKey"] = status.ErrorKey
+				}
+				if status.StorageLimit != nil {
+					opData["storageLimit"] = status.StorageLimit
 				}
 			}
 			// Expose the per-node breakdown when the Phase 4 progress sink
@@ -504,6 +522,45 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 		})
 	}, adminMiddleware)
 
+	// Retry a failed model install as it was asked. The request is stored with
+	// the operation, so a URL or URI import replays from the config it
+	// resolved (and the URLs in it), and a gallery install from the element,
+	// variant and overrides it had. 404 means nothing is stored (an operation
+	// from before requests were kept, or not a model install); the client then
+	// falls back to installing by name.
+	app.POST("/api/operations/:jobID/retry", func(c echo.Context) error {
+		jobID := c.Param("jobID")
+		req, ok := galleryService.RetryRequest(jobID)
+		if !ok {
+			return c.JSON(http.StatusNotFound, map[string]any{
+				"error": "no stored install request for this operation",
+			})
+		}
+		xlog.Debug("API request to retry operation", "jobID", jobID, "element", req.GalleryElementName)
+
+		id, err := uuid.NewUUID()
+		if err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		}
+		uid := id.String()
+
+		// Retire the failed entry first, so it reaches the record before the
+		// retry takes over its opcache key.
+		opcache.DeleteUUID(jobID)
+		opcache.Set(req.GalleryElementName, uid)
+
+		ctx, cancelFunc, pauseFunc := galleryop.NewUserCancellableContext(context.Background())
+		req.ID = uid
+		req.Context, req.CancelFunc, req.PauseFunc = ctx, cancelFunc, pauseFunc
+		galleryService.StoreCancellationActions(uid, cancelFunc, pauseFunc)
+		galleryService.EnqueueModelOp(req)
+
+		return c.JSON(200, map[string]any{
+			"jobID":   uid,
+			"message": "Installation started",
+		})
+	}, adminMiddleware)
+
 	// Finished operations. Separate from /api/operations on purpose: that
 	// endpoint is polled once a second by every open tab, so the record does
 	// not ride along with it.
@@ -543,7 +600,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			items = "9"
 		}
 
-		models, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
+		models, sourceFailures, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
 		if err != nil {
 			xlog.Error("could not list models from galleries", "error", err)
 			return c.JSON(http.StatusInternalServerError, map[string]any{
@@ -852,6 +909,8 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			"totalPages":       totalPages,
 			"prevPage":         prevPage,
 			"nextPage":         nextPage,
+			// Sources that could not be read; the rest of the listing is still served.
+			"warnings": warningsOrEmpty(sourceFailures),
 		}
 
 		// The ram* fields above stay the controller's own, so nothing that
@@ -895,6 +954,11 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			// with nil reports "no loaded replicas" vs. nil reports "not in
 			// cluster mode" — the frontend treats both as "no distribution info".
 			LoadedOn []loadedOn `json:"loaded_on,omitempty"`
+			// Loaded is true when the model is resident now, in this process
+			// or, in distributed mode, on a healthy node. Clients that pick a
+			// model for the user prefer a loaded one: another may take
+			// minutes to start.
+			Loaded bool `json:"loaded,omitempty"`
 			// Source="registry-only" marks models adopted from the cluster that
 			// have no local config yet (ghosts that the reconciler discovered).
 			Source string `json:"source,omitempty"`
@@ -969,6 +1033,10 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			}
 		}
 
+		resident := map[string]bool{}
+		for _, m := range ml.ListLoadedModels() {
+			resident[m.ID] = true
+		}
 		result := make([]modelCapability, 0, len(modelConfigs)+len(modelsWithoutConfig))
 		seen := make(map[string]bool, len(modelConfigs)+len(modelsWithoutConfig))
 		for _, cfg := range modelConfigs {
@@ -1007,6 +1075,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			entry.ContextSize = corebackend.EffectiveRequestContextSize(sized)
 			entry.VoiceCloning = config.VoiceCloningForModel(effective)
 			entry.LoadedOn = loadedByModel[effective.Name]
+			entry.Loaded = resident[effective.Name] || len(entry.LoadedOn) > 0
 			entry.MCP = !appConfig.DisableMCP && effective.MCP.HasMCPServers()
 			result = append(result, entry)
 		}
@@ -1016,6 +1085,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 				ID:           name,
 				Capabilities: []string{},
 				LoadedOn:     loadedByModel[name],
+				Loaded:       resident[name] || len(loadedByModel[name]) > 0,
 			})
 		}
 		// Emit entries for cluster models that have no local config — these
@@ -1030,6 +1100,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 				ID:           name,
 				Capabilities: []string{},
 				LoadedOn:     loc,
+				Loaded:       true,
 				Source:       "registry-only",
 			})
 		}
@@ -1092,7 +1163,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 		contextSizes := parseContextSizes(c.QueryParam("contexts"))
 
 		// Look up the model from the gallery to build the estimate input.
-		models, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
+		models, _, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		}
@@ -1152,7 +1223,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			return c.JSON(http.StatusBadRequest, map[string]any{"error": "invalid model ID"})
 		}
 
-		models, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
+		models, _, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		}
@@ -1206,6 +1277,10 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			return c.JSON(http.StatusBadRequest, map[string]any{"error": err.Error()})
 		}
 		xlog.Debug("API job submitted to install", "galleryID", galleryID, "variant", variant, "context_size", contextSize)
+
+		if refused, err := localai.RefuseUnknownModel(c, appConfig.Galleries, appConfig.SystemState, galleryID); refused {
+			return err
+		}
 
 		if refused, err := localai.RefuseModelWithoutBackend(c, appConfig, appConfig.Galleries, galleryID, variant, galleryService.BackendManager().BackendAvailable); refused {
 			return err
@@ -1410,6 +1485,9 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 		if status.Error != nil {
 			response["error"] = status.Error.Error()
 		}
+		if status.StorageLimit != nil {
+			response["storage_limit"] = status.StorageLimit
+		}
 
 		if status.Progress == 100 && status.Processed && status.Message == "completed" {
 			opcache.DeleteUUID(jobUID)
@@ -1432,7 +1510,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			items = "9"
 		}
 
-		backends, err := gallery.AvailableBackendsUnfiltered(appConfig.BackendGalleries, appConfig.SystemState)
+		backends, sourceFailures, err := gallery.AvailableBackendsUnfiltered(appConfig.BackendGalleries, appConfig.SystemState)
 		if err != nil {
 			xlog.Error("could not list backends from galleries", "error", err)
 			return c.JSON(http.StatusInternalServerError, map[string]any{
@@ -1628,6 +1706,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			"nextPage":                  nextPage,
 			"systemCapability":          detectedCapability,
 			"preferDevelopmentBackends": appConfig.PreferDevelopmentBackends,
+			"warnings":                  warningsOrEmpty(sourceFailures),
 		})
 	}, adminMiddleware)
 
@@ -1975,6 +2054,12 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			response["disk"] = diskInfo
 		}
 
+		// The live throughput, latency, power and GPU reading of this machine.
+		// Left out when no field has a value: a dash on the page, not a zero.
+		if t := hosttelemetry.Local().Telemetry(hosttelemetry.LocalID); t != nil {
+			response["telemetry"] = t
+		}
+
 		// An additional field, never a rewrite of the local aggregate above:
 		// the resource monitor reports this controller's genuine own usage, and
 		// only the model-sizing surfaces read the cluster block.
@@ -1984,6 +2069,11 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 		return c.JSON(200, response)
 	}, adminMiddleware)
+
+	// The history behind the telemetry of /api/resources: the same shape as
+	// GET /api/nodes/:id/history, for the machine that runs this server.
+	app.GET("/api/resources/history", localai.ResourcesHistoryEndpoint(applicationInstance.WorkerHistory), adminMiddleware)
+	app.GET("/api/resources/history/daily", localai.ResourcesDailyHistoryEndpoint(applicationInstance.WorkerHistory), adminMiddleware)
 
 	if !appConfig.DisableRuntimeSettings {
 		// Settings API

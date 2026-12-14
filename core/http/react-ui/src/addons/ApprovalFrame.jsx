@@ -5,6 +5,7 @@ import { addonsApi } from '../utils/addonsClient'
 import { RegistryContext } from './registryContext'
 import { localizedText } from '../components/addons/addonState'
 import { approvalState, cancelCall, confirmCall, rendererProps } from './approval'
+import { announceProposalSettled } from '../utils/proposalSettled'
 import { rendererFor, resultText } from './slots'
 import SlotBoundary from './SlotBoundary'
 
@@ -51,7 +52,10 @@ export default function ApprovalFrame({ addonId, proposalId, onClose }) {
     setBusy(true)
     try {
       const next = await addonsApi.call(call.path, { method: call.method, headers: call.headers, body: call.body })
-      if (next && next.id === proposalId) setProposal(next)
+      if (next && next.id === proposalId) {
+        setProposal(next)
+        announceProposalSettled(next)
+      }
       setPhase('ready')
     } catch {
       setPhase('rejected')

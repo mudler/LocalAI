@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   normalizePreview, initialTicks, approvedOps, approvalBody, groupOps, installBlock, tickable,
   normalizeOverview, editedOps, opEditable, blanketHolders, pendingApprovals, approvalStage, awaitingApproval, blanketBody, confirmMatches,
-  BLANKET_CONFIRM, withDenyRule, validateDenyDraft, denyRows, hostErrorKey, sourceOf, needsStep,
+  BLANKET_CONFIRM, familyName, withDenyRule, validateDenyDraft, denyRows, hostErrorKey, sourceOf, needsStep,
 } from '../../src/components/addons/hostGrantsState.js'
 import { createHostGrantsApi, classifyHostGrants } from '../../src/utils/hostGrantsApi.js'
 import { createAddonsApi, AddonsError } from '../../src/utils/addonsApi.js'
@@ -290,4 +290,33 @@ test('fixed library sources need explicit approval and an unlocked preview', () 
   assert.equal(approvalBody(preview, [], {}).approve.approveLibrarySources, undefined)
   assert.equal(approvalBody(preview, [], { approveLibrarySources: true }).approve.approveLibrarySources, true)
   assert.equal(approvalBody({ ...preview, locked: true }, [], { approveLibrarySources: true }).approve.approveLibrarySources, undefined)
+})
+
+test('familyName gives an untranslated group a readable sentence-case name', () => {
+  assert.equal(familyName('files'), 'Files')
+  assert.equal(familyName('registry'), 'Registry')
+  assert.equal(familyName('fine_tuning'), 'Fine tuning')
+  assert.equal(familyName('my-new.group'), 'My new group')
+  assert.equal(familyName('  '), '')
+  assert.equal(familyName(''), '')
+})
+
+test('hostgrants: operations this deployment cannot run are listed apart and a required one blocks the install', () => {
+  const none = normalizePreview(PREVIEW)
+  assert.deepEqual(none.unavailable, [])
+  assert.equal(installBlock(none), null)
+
+  const optional = normalizePreview({ ...PREVIEW, unavailable: [{ op: 'egress.check', reason: 'single node only' }] })
+  assert.deepEqual(optional.unavailable, [{ op: 'egress.check', reason: 'single node only', required: false }])
+  assert.equal(installBlock(optional), null)
+
+  const required = normalizePreview({ ...PREVIEW, canInstall: false, unavailable: [{ op: 'workspace.commit', reason: 'single node only' }] })
+  assert.deepEqual(installBlock(required), { kind: 'unavailable', ops: ['workspace.commit'] })
+
+  // A preview that only lists unavailable operations still has a step to show.
+  assert.equal(needsStep(normalizePreview({ unavailable: [{ op: 'egress.check', reason: 'x' }] })), true)
+  assert.equal(hostErrorKey({ type: 'operation_unavailable' }), 'operation_unavailable')
+  assert.equal(classifyHostGrants(409, { error: { type: 'operation_unavailable', message: 'm' } }).kind, 'invalid')
+  const t = (k, o) => `${k}|${o?.ops ?? ''}`
+  assert.equal(describeError({ type: 'operation_unavailable', operation: 'egress.check' }, t), 'hostAccess.cannotInstallUnavailable|egress.check')
 })

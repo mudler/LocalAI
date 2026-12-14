@@ -37,7 +37,7 @@ index 7fb81bc9c..7cc2e040e 100644
      llama-model-saver.cpp
      llama-model.cpp
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index eb7424933..958eac853 100644
+index f5c305cc9..749dc2ccd 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
 @@ -10,6 +10,7 @@
@@ -48,23 +48,25 @@ index eb7424933..958eac853 100644
  #include "llama-ext.h"
  #include "llama-sampler.h"
  #include "llama.h"
-@@ -3499,7 +3500,8 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3507,7 +3508,9 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
                  e++;
                  continue;
              }
--            if (next < e) {
-+            // LocalAI: the streaming engine reads file-backed experts (patches/0082)
-+            if (next < e && !localai_moe_stream_defer(lctx->model, backend, src, dst, next*expert_size, (e - next)*expert_size)) {
+-            if (next < e && !lctx->moe_cache->upload_experts(src, dst, next*expert_size, (e - next)*expert_size)) {
++            // LocalAI: the streaming engine reads file-backed experts (patches/0082), the others go through the upstream reader
++            if (next < e && !localai_moe_stream_defer(lctx->model, backend, src, dst, next*expert_size, (e - next)*expert_size) &&
++                !(lctx->moe_cache && lctx->moe_cache->upload_experts(src, dst, next*expert_size, (e - next)*expert_size))) {
                  ggml_backend_tensor_set_async(backend, dst, (const uint8_t *) src->data + next*expert_size, next*expert_size, (e - next)*expert_size);
              }
              e   += n;
-@@ -3510,13 +3512,16 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3518,13 +3521,16 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
          const size_t offset  = next*expert_size;
          const size_t padding = last < n_expert - 1 ? std::min<size_t>(expert_size, 512) : 0;
          const size_t size    = (last + 1 - next)*expert_size + padding;
--        if (size > 0) {
-+        // LocalAI: the streaming engine reads file-backed experts (patches/0082)
-+        if (size > 0 && !localai_moe_stream_defer(lctx->model, backend, src, dst, offset, size)) {
+-        if (size > 0 && !(lctx->moe_cache && lctx->moe_cache->upload_experts(src, dst, offset, size))) {
++        // LocalAI: the streaming engine reads file-backed experts (patches/0082), the others go through the upstream reader
++        if (size > 0 && !localai_moe_stream_defer(lctx->model, backend, src, dst, offset, size) &&
++            !(lctx->moe_cache && lctx->moe_cache->upload_experts(src, dst, offset, size))) {
              ggml_backend_tensor_set_async(backend, dst, (const uint8_t *) src->data + offset, offset, size);
          }
  
@@ -72,10 +74,24 @@ index eb7424933..958eac853 100644
      }
  
 +    localai_moe_stream_flush(backend); // LocalAI: patches/0082
-+
-     return true;
- }
+     if (lctx->moe_cache) {
+         lctx->moe_cache->flush_uploads(backend);
+     }
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+index cb1b96778..f8d45dd64 100644
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -889,6 +889,10 @@ struct moe_cache_pins {
+         if (model.load_mode() != LLAMA_LOAD_MODE_AUTO || model.no_host() || mappings.empty()) {
+             return 0;
+         }
++        // LocalAI: with the host tier the experts are read from the files on demand, pinning them would load them all (patches/0082)
++        if (model.moe_cache_host_size() > 0) {
++            return 0;
++        }
  
+         auto * pin_fn   = (bool (*)(void *, size_t)) ggml_backend_reg_get_proc_address(reg, "ggml_backend_register_host_buffer");
+         auto * unpin_fn = (void (*)(void *))         ggml_backend_reg_get_proc_address(reg, "ggml_backend_unregister_host_buffer");
 diff --git a/src/localai-moe-stream.cpp b/src/localai-moe-stream.cpp
 new file mode 100644
 index 000000000..87c5d2cb1

@@ -258,11 +258,11 @@ for (const accountSwitch of [false, true]) test(`Apps registry: late list cannot
  let auth = { user:{id:'alice'}, sessionEpoch:1, isAdmin:true, hasFeature:() => true }
  const reads = []
  const api = { apps:{ read:() => { const d = deferred(); reads.push(d); return d.promise.then(apps => ({ apps })) } } }
- const h = hookHarness('../../src/components/addons/AppsView.jsx', 'AppsView', {
+ const h = hookHarness('../../src/components/addons/useAppsList.js', 'listState', {
   useAuth:() => auth, useContext:() => registry, RegistryContext:{}, useTranslation:() => ({t:x=>x,i18n:{}}),
   FEATURE_ADDONS:'addons', pollDelay:() => 1000, setTimeout:()=>1, clearTimeout:()=>{},
- }, s => s.replace('export default function', 'function').split('  // The installed record')[0] + 'return state\n}')
- const render = () => h.render({api})
+ }, s => `${s}\nfunction listState(api) { return useAppsList(api).state }`)
+ const render = () => h.render(api)
  render(); h.flush()
  const staleIngest = registry.ingest
  auth = {...auth, user:{id:accountSwitch ? 'bob' : 'alice'},sessionEpoch:2}

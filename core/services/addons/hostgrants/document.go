@@ -51,8 +51,8 @@ var (
 
 var (
 	addonIDPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
-	opNamePattern   = regexp.MustCompile(`^[a-z]+(\.[a-z]+)+$`)
-	prefixPattern   = regexp.MustCompile(`^[a-z]+\.([a-z]+\.)*$`)
+	opNamePattern   = regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$`)
+	prefixPattern   = regexp.MustCompile(`^[a-z][a-z0-9]*\.([a-z][a-z0-9]*\.)*$`)
 	hexDigestFormat = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 

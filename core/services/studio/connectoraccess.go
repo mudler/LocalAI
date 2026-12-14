@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -591,7 +592,16 @@ type heldGrant struct {
 type accessState struct {
 	mu     sync.Mutex
 	grants map[string]heldGrant // by chat
-	log    []AccessEvent
+	// waiting holds the grant of each message that waits for a turn, by chat
+	// and then by the ID of the waiting message (see hold).
+	waiting map[string]map[string]heldGrant
+	// expected holds the grant of a message that is being queued: from before
+	// the store takes the message until its ID is known. A turn that takes
+	// the message in that gap finds its grant here, by sender.
+	expected map[string][]expectation
+	// subs ties the chat of a sub-agent to the turn that started it.
+	subs map[string]subGrant
+	log  []AccessEvent
 	// tools holds the latest outcomes of the tool calls of add-ons, at most
 	// ToolOutcomesPerBinding for each binding and ToolOutcomeLogSize in all.
 	tools []AccessEvent
@@ -614,6 +624,193 @@ func (a *accessState) set(chat string, g turnGrant) {
 	a.grants[chat] = heldGrant{turnGrant: g, at: now}
 }
 
+// hold keeps the grant of the sender with a message that waits for a turn. The
+// turn that takes the message holds what this grant allows and no more, so a
+// message never runs under the grant of another sender (see carried).
+func (a *accessState) hold(chat, id string, g turnGrant) {
+	now := time.Now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.waiting == nil {
+		a.waiting = map[string]map[string]heldGrant{}
+	}
+	for c, m := range a.waiting {
+		for i, h := range m {
+			if now.Sub(h.at) > grantTTL {
+				delete(m, i)
+			}
+		}
+		if len(m) == 0 {
+			delete(a.waiting, c)
+		}
+	}
+	if a.waiting[chat] == nil {
+		a.waiting[chat] = map[string]heldGrant{}
+	}
+	a.waiting[chat][id] = heldGrant{turnGrant: g, at: now}
+}
+
+type expectation struct {
+	sender string
+	heldGrant
+}
+
+// expect keeps the grant of a message that is about to be queued, before the
+// message can be taken. The caller calls the returned function once hold has
+// the message ID, or when the queue failed.
+func (a *accessState) expect(chat, sender string, g turnGrant) func() {
+	e := expectation{sender: sender, heldGrant: heldGrant{turnGrant: g, at: time.Now()}}
+	a.mu.Lock()
+	if a.expected == nil {
+		a.expected = map[string][]expectation{}
+	}
+	a.expected[chat] = append(a.expected[chat], e)
+	a.mu.Unlock()
+	released := false
+	return func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if released {
+			return
+		}
+		released = true
+		for i, x := range a.expected[chat] {
+			if x.at == e.at && x.sender == e.sender {
+				a.expected[chat] = slices.Delete(a.expected[chat], i, i+1)
+				break
+			}
+		}
+		if len(a.expected[chat]) == 0 {
+			delete(a.expected, chat)
+		}
+	}
+}
+
+// forget drops what the state keeps for a chat that is gone.
+func (a *accessState) forget(chat string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.waiting, chat)
+	delete(a.grants, chat)
+	delete(a.expected, chat)
+}
+
+// drop forgets the grants of waiting messages that a turn has taken.
+func (a *accessState) drop(chat string, ids []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, id := range ids {
+		delete(a.waiting[chat], id)
+	}
+	if len(a.waiting[chat]) == 0 {
+		delete(a.waiting, chat)
+	}
+}
+
+// carried is the grant of a turn that carries the waiting messages taken and,
+// when own is true, one message of its own. It is the intersection of the
+// grants of the senders of all these messages. A message of a connector whose
+// grant is not known here (it waited on another process, or before a restart,
+// or its grant expired) gives the empty grant: the turn fails closed. So does
+// a message that names no sender in a turn that also carries a message of a
+// connector. It reports false when no message of the turn comes from a
+// connector, and the grant of the chat is not this function's to decide then.
+func (a *accessState) carried(chat string, own bool, ownGrant *turnGrant, ownSender *session.Sender, taken []store.Pending) (turnGrant, bool) {
+	now := time.Now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var gs []turnGrant
+	connector, unknown := false, false
+	judge := func(g *heldGrant, sender *session.Sender) {
+		switch {
+		case g != nil && now.Sub(g.at) <= grantTTL:
+			connector = true
+			gs = append(gs, g.turnGrant)
+		case g != nil || sender != nil:
+			connector, unknown = true, true
+		default:
+			unknown = true
+		}
+	}
+	for _, t := range taken {
+		var g *heldGrant
+		if h, ok := a.waiting[chat][t.ID]; ok {
+			g = &h
+		} else if t.Sender != nil {
+			// The message is taken before its grant has its ID: use what is
+			// expected for the sender, all of it when there are several. The
+			// match is by sender, so an earlier message of the same sender
+			// that has no stored grant borrows the grant of that sender's
+			// newer message. Both are the same sender's, so no other sender's
+			// rights are involved.
+			for _, e := range a.expected[chat] {
+				if e.sender != t.Sender.ID {
+					continue
+				}
+				if g == nil {
+					h := e.heldGrant
+					g = &h
+				} else {
+					g.turnGrant = g.turnGrant.merge(e.turnGrant)
+				}
+			}
+		}
+		judge(g, t.Sender)
+	}
+	if own {
+		var g *heldGrant
+		if ownGrant != nil {
+			g = &heldGrant{turnGrant: *ownGrant, at: now}
+		}
+		judge(g, ownSender)
+	}
+	if !connector {
+		return turnGrant{}, false
+	}
+	if unknown || len(gs) == 0 {
+		out := turnGrant{}
+		if len(gs) > 0 {
+			out.Binding, out.Kind = gs[0].Binding, gs[0].Kind
+		}
+		return out, true
+	}
+	out := gs[0]
+	for _, g := range gs[1:] {
+		out = out.merge(g)
+	}
+	return out, true
+}
+
+// subGrant is what the chat that started a sub-agent held at that moment.
+type subGrant struct {
+	parent string
+	heldGrant
+}
+
+// inherit ties the sub-agent chat to the grant of parent. From then on the
+// sub-agent holds what its parent holds now and also held at this call, so a
+// later sender of the chat adds nothing. A parent with no grant gives none. The
+// tie is in memory only: after a restart, or on another process, the sub-agent
+// holds nothing.
+func (a *accessState) inherit(child, parent string) {
+	g, ok := a.get(parent)
+	if !ok {
+		return
+	}
+	now := time.Now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.subs == nil {
+		a.subs = map[string]subGrant{}
+	}
+	for id, h := range a.subs {
+		if now.Sub(h.at) > grantTTL {
+			delete(a.subs, id)
+		}
+	}
+	a.subs[child] = subGrant{parent: parent, heldGrant: heldGrant{turnGrant: g, at: now}}
+}
+
 func (a *accessState) clear(chat string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -624,9 +821,16 @@ func (a *accessState) get(chat string) (turnGrant, bool) {
 	now := time.Now()
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	sub, child := a.subs[chat]
+	if child {
+		chat = sub.parent
+	}
 	h, ok := a.grants[chat]
 	if !ok || now.Sub(h.at) > grantTTL {
 		return turnGrant{}, false
+	}
+	if child {
+		return sub.merge(h.turnGrant), true
 	}
 	return h.turnGrant, true
 }

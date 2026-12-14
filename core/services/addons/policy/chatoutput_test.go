@@ -399,3 +399,101 @@ var _ = It("rejects unsafe output names, excessive counts and missing handles wi
 		Expect(doc.Files[0].SavedBytes).To(BeZero())
 	}
 })
+
+// A plain write (no chat outputs) that the chat left waiting and the person
+// confirms in the browser is noted in the chat that made the call, once, as an
+// applied change with the operation ID of the held one: the card draws the
+// operation as applied, and the next turn tells the model. Before, the card kept
+// saying it waits. The note is best effort: when it fails, the write stays made.
+func plainWriteCaps() contract.Capabilities {
+	c := reportCaps()
+	c.ToolDefinitions[0].ChatOutputs = false
+	c.ToolDefinitions[0].Name, c.Tools = "update", []string{"update"}
+	return c
+}
+
+var _ = DescribeTable("notes a held plain write confirmed in the browser in the chat that made it", func(noteFails bool) {
+	ctx := context.Background()
+	chats, err := chatstore.NewJSON(GinkgoT().TempDir())
+	Expect(err).NotTo(HaveOccurred())
+	b := hostops.Binding{Principal: "owner", ChatID: "source-chat"}
+	Expect(chats.CreateChat(ctx, studiosession.ChatRecord{Principal: b.Principal, ID: b.ChatID})).To(Succeed())
+	rt := &captureReply{fixtureRuntime: newFixtureRuntime()}
+	notes, delivered := 0, 0
+	f := openBrokerFixture(ModeNamedUser, GinkgoT().TempDir(), rt.fixtureRuntime, &fixtureInstances{gen: 1, rt: rt}, &clock{t: time.Now()}, &account{blocked: map[string]bool{}}, func(o *BrokerOptions) {
+		o.Tools = manifestTools{caps: plainWriteCaps()}
+		o.Credentials = &bindingSource{mode: gateway.WritePropose, repos: []string{"owner@fixture"}, token: "owner:fixture"}
+		o.DeliverOutput = func(context.Context, contract.Actor, hostops.Binding, string, string, string, string, json.RawMessage) error {
+			delivered++
+			return nil
+		}
+		o.NoteApplied = func(ctx context.Context, a contract.Actor, chat hostops.Binding, op, addon, tool, resource string, payload json.RawMessage) error {
+			notes++
+			Expect(chat).To(Equal(b))
+			Expect(tool).To(Equal("update"))
+			if noteFails {
+				return io.ErrUnexpectedEOF
+			}
+			return chats.AppendOutputOnce(ctx, a.UserID, chat.ChatID, op, addontools.ToolName(addon, tool)+": confirmed\n"+addontools.AppliedOutputResult(addon, tool, op, resource, payload))
+		}
+	})
+	DeferCleanup(f.close)
+	p, e := f.broker.Propose(hostops.WithBinding(ctx, b), named("owner"), contract.Request{AddonID: "reports", OperationID: "held-write", Generation: 1, Action: "write", Arguments: json.RawMessage(`{"tool":"update","command":"fixture","host":"owner@fixture"}`)})
+	Expect(e).NotTo(HaveOccurred())
+	person := named("owner")
+	person.CredentialID = "session:owner"
+	for range 2 {
+		view, err := f.broker.Gateway().Confirm(ctx, person, p.ID, p.Digest)
+		Expect(err).NotTo(HaveOccurred(), "a note in the chat decided the confirmation")
+		Expect(view.State).To(Equal(gateway.ProposalApplied))
+	}
+	Expect(rt.executions).To(Equal(1))
+	Expect(delivered).To(Equal(0), "a plain write went through the output delivery")
+	Expect(notes).To(Equal(1), "the note is written once, by the confirmation that applied the write")
+	entries, err := chats.Entries(ctx, b.ChatID, 0, 10)
+	Expect(err).NotTo(HaveOccurred())
+	if noteFails {
+		Expect(entries).To(BeEmpty())
+		return
+	}
+	Expect(entries).To(HaveLen(1))
+	_, doc, _ := strings.Cut(entries[0].Text, "\n")
+	var got struct {
+		Kind    string `json:"kind"`
+		Applied struct {
+			ID string `json:"id"`
+		} `json:"applied"`
+		Note string `json:"note"`
+	}
+	Expect(json.Unmarshal([]byte(doc), &got)).To(Succeed())
+	Expect(got.Kind).To(Equal("applied"))
+	Expect(got.Applied.ID).To(Equal(p.ID), "the note does not name the held operation, so the card cannot draw it as applied")
+	Expect(got.Note).To(HavePrefix(addontools.ConfirmedNote))
+}, Entry("noted", false), Entry("the note fails and the write stays made", true))
+
+var _ = It("does not note a held plain write in a chat when a chat turn confirms it", func() {
+	ctx := context.Background()
+	b := hostops.Binding{Principal: "owner", ChatID: "source-chat"}
+	rt := &captureReply{fixtureRuntime: newFixtureRuntime()}
+	notes := 0
+	f := openBrokerFixture(ModeNamedUser, GinkgoT().TempDir(), rt.fixtureRuntime, &fixtureInstances{gen: 1, rt: rt}, &clock{t: time.Now()}, &account{blocked: map[string]bool{}}, func(o *BrokerOptions) {
+		o.Tools = manifestTools{caps: plainWriteCaps()}
+		o.Credentials = &bindingSource{mode: gateway.WriteAuto, repos: []string{"owner@fixture"}, token: "owner:fixture"}
+		o.NoteApplied = func(context.Context, contract.Actor, hostops.Binding, string, string, string, string, json.RawMessage) error {
+			notes++
+			return nil
+		}
+	})
+	DeferCleanup(f.close)
+	// A change made at once in the chat is the chat's own tool result; the
+	// confirmation runs bound to that chat.
+	bound := hostops.WithBinding(ctx, b)
+	p, e := f.broker.Propose(bound, named("owner"), contract.Request{AddonID: "reports", OperationID: "at-once", Generation: 1, Action: "write", Arguments: json.RawMessage(`{"tool":"update","command":"fixture","host":"owner@fixture"}`)})
+	Expect(e).NotTo(HaveOccurred())
+	person := named("owner")
+	person.CredentialID = "session:owner"
+	_, err := f.broker.Gateway().Confirm(bound, person, p.ID, p.Digest)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(rt.executions).To(Equal(1))
+	Expect(notes).To(Equal(0), "a confirmation bound to the chat was noted a second time")
+})

@@ -144,7 +144,6 @@ export default function Activity() {
 
   return (
     <AdminPage
-      width="full"
       className="op-page activity-page"
       title={t('activity.title')}
       supporting={supporting}
@@ -213,6 +212,9 @@ export default function Activity() {
                 <span className="activity-row__name">
                   {record.name}
                   <small>{recordSummary(record, t)}</small>
+                  {Array.isArray(record.warnings) && record.warnings.map((line) => (
+                    <small key={line} className="activity-row__warn" data-testid="activity-row-warning">{line}</small>
+                  ))}
                 </span>
                 <span className="activity-row__when">{timeOfDay(record.finishedAt)}</span>
                 <span className="activity-row__acts">

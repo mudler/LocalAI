@@ -81,7 +81,7 @@ var _ = Describe("stageModelFiles hash sidecars", func() {
 
 		// The progress bar counts what will actually be uploaded; counting
 		// sidecars strands it short of 100%.
-		Expect(countStageableFiles(modelDir)).To(Equal(2))
+		Expect(stageableFiles(modelDir)).To(HaveLen(2))
 	})
 
 	It("still stages a model file whose own name ends in .sha256", func() {

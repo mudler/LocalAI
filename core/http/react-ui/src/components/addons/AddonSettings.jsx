@@ -9,7 +9,7 @@ import HostControlsForm from '../hostcontrols/HostControlsForm'
 import OAuthClientSettings from '../hostcontrols/OAuthClientSettings'
 import { controlsOf, hasOAuthLogin, networkControlRestricted } from '../../addons/hostControls'
 
-// The Settings tab of an add-on's details: the add-on's own settings section
+// The Settings tab of an add-on's page: the add-on's own settings section
 // (its settings.sections contribution, drawn here and nowhere else), then the
 // host controls the apps list draws for it (ui.controls), which the host
 // draws with its own components and binds to its own settings, and, for an
@@ -17,7 +17,7 @@ import { controlsOf, hasOAuthLogin, networkControlRestricted } from '../../addon
 // Administrators
 // only: the server refuses every change to anyone else, and the tab is not
 // offered to them.
-export default function AddonSettings({ app, title }) {
+export default function AddonSettings({ app, title, extraDirty = false }) {
   const { t } = useTranslation(['addons', 'admin'])
   const context = useMemo(() => ({ addonId: app.id }), [app.id])
   const own = declaresSlot(app, 'settings.sections')
@@ -32,7 +32,7 @@ export default function AddonSettings({ app, title }) {
           {t('admin:settings.egress.controlUnavailable')}
         </Callout>
       )}
-      {controls.length > 0 && <HostControlsForm app={app} />}
+      {controls.length > 0 && <HostControlsForm app={app} extraDirty={extraDirty} />}
       {hasOAuthLogin(app) && <OAuthClientSettings app={app} />}
     </div>
   )

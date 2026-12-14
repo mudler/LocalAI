@@ -2,10 +2,16 @@ package nibharness
 
 import (
 	"context"
+	"encoding/json"
 	"regexp"
+	"slices"
 
 	"github.com/mudler/cogito"
+	"github.com/mudler/xlog"
 	"github.com/sashabaranov/go-openai"
+
+	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/pkg/jsonorder"
 )
 
 // nib appends text about itself to every system prompt, whatever the prompt
@@ -26,8 +32,34 @@ func withoutNibText(s string) string {
 	return s
 }
 
-// hostPromptLLM cuts nib's own text from the system messages of each request.
-type hostPromptLLM struct{ cogito.LLM }
+// hostPromptLLM prepares each request for the host: it cuts nib's own text from
+// the system messages and gives the host tools their property order back.
+type hostPromptLLM struct {
+	cogito.LLM
+	schemas map[string]json.RawMessage // of the host tools, by name
+}
+
+// inOrder returns tools with the keys of each host tool's schema in the order
+// the host wrote them. The in-memory MCP client between the host and the tool
+// loop decodes every schema into a map, which loses the order, and the model
+// server lets the model write optional properties only in the order it gets.
+func (l hostPromptLLM) inOrder(tools []openai.Tool) []openai.Tool {
+	out := slices.Clone(tools)
+	for i, t := range out {
+		if t.Function == nil || l.schemas[t.Function.Name] == nil {
+			continue
+		}
+		parameters, err := jsonorder.Marshal(t.Function.Parameters, l.schemas[t.Function.Name])
+		if err != nil {
+			xlog.Warn("nib: tool schema left in sorted order", "tool", t.Function.Name, "error", err)
+			continue
+		}
+		fn := *t.Function
+		fn.Parameters = parameters
+		out[i].Function = &fn
+	}
+	return out
+}
 
 func clean(msgs []openai.ChatCompletionMessage) []openai.ChatCompletionMessage {
 	out := make([]openai.ChatCompletionMessage, len(msgs))
@@ -46,7 +78,7 @@ func (l hostPromptLLM) Ask(ctx context.Context, f cogito.Fragment) (cogito.Fragm
 }
 
 func (l hostPromptLLM) CreateChatCompletion(ctx context.Context, req openai.ChatCompletionRequest) (cogito.LLMReply, cogito.LLMUsage, error) {
-	req.Messages = clean(req.Messages)
+	req.Messages, req.Tools = clean(req.Messages), l.inOrder(req.Tools)
 	return l.LLM.CreateChatCompletion(ctx, req)
 }
 
@@ -57,14 +89,19 @@ type hostPromptStreamingLLM struct {
 }
 
 func (l hostPromptStreamingLLM) CreateChatCompletionStream(ctx context.Context, req openai.ChatCompletionRequest) (<-chan cogito.StreamEvent, error) {
-	req.Messages = clean(req.Messages)
+	req.Messages, req.Tools = clean(req.Messages), l.inOrder(req.Tools)
 	return l.stream.CreateChatCompletionStream(ctx, req)
 }
 
-// forHost wraps llm so that its requests carry the host's prompt only.
-func forHost(llm cogito.LLM) cogito.LLM {
-	if s, ok := llm.(cogito.StreamingLLM); ok {
-		return hostPromptStreamingLLM{hostPromptLLM: hostPromptLLM{llm}, stream: s}
+// forHost wraps llm so that its requests carry the host's prompt only, and the
+// host tools' schemas in the order they were written.
+func forHost(llm cogito.LLM, tools []session.Tool) cogito.LLM {
+	host := hostPromptLLM{LLM: llm, schemas: make(map[string]json.RawMessage, len(tools))}
+	for _, t := range tools {
+		host.schemas[t.Name] = t.Schema
 	}
-	return hostPromptLLM{llm}
+	if s, ok := llm.(cogito.StreamingLLM); ok {
+		return hostPromptStreamingLLM{hostPromptLLM: host, stream: s}
+	}
+	return host
 }

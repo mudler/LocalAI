@@ -49,4 +49,14 @@ var _ = Describe("the capabilities of a binding", func() {
 		Expect(b.IsPaired("1", at.Add(91*24*time.Hour))).To(BeFalse())
 		Expect(b.IsPaired("2", at)).To(BeFalse())
 	})
+	It("counts an account as this is me only while paired and marked", func() {
+		at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+		b := base()
+		b.Paired = []connectors.PairedSender{{SenderID: "1", At: at}}
+		Expect(b.IsMe("1", at)).To(BeFalse(), "off by default")
+		b.Paired[0].Me = true
+		Expect(b.IsMe("1", at.Add(89*24*time.Hour))).To(BeTrue())
+		Expect(b.IsMe("1", at.Add(91*24*time.Hour))).To(BeFalse(), "the mark ends with the pairing")
+		Expect(b.IsMe("2", at)).To(BeFalse())
+	})
 })

@@ -48,7 +48,11 @@ func (f *fakeCache) PrepareImage(ctx context.Context, ref string) error {
 	err := f.failing[ref]
 	f.mu.Unlock()
 	if g != nil {
-		<-g
+		select {
+		case <-g:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	if err != nil {
 		return err

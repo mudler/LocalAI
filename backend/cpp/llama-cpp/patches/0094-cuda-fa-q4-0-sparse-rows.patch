@@ -1,0 +1,137 @@
+Upstream-Author: nvmmonkey (@nvmmonkey)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/34075
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (regenerated against the pin; added a runtime switch and a row in the patch report of 0090)
+
+Backport of ggml-org/llama.cpp#34075 (open), "CUDA: sparse flash attention
+decode for a q4_0 K/V cache": ggml_get_to_fp16_rows_cuda gets a q4_0 row
+converter, the same contract as the q8_0 one of #33682 (already in the pin).
+The sparse flash attention decode of the qwen4exp layers (the n_kv_max hint)
+then converts only the listed rows of a q4_0 K/V cache to f16 and takes the
+sparse MMA kernel, where it took the dense vec kernel that reads every cell.
+The converter is a generic rows variant of dequantize_block; it falls back
+to the full conversion when the row list covers about as much as the cache.
+The test cases of the pull request are not part of it.
+
+Switch: LLAMA_LOCALAI_FA_Q4_0_ROWS, read once. Unset or 1 = on, 0 = no q4_0
+converter, as upstream. New header
+ggml/src/ggml-cuda/localai-fa-q4-0-rows.cuh; the hook in convert.cu carries
+a "LocalAI:" comment, and a row in the patch report of 0090. Drop this patch
+when the pin contains #34075. See backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/convert.cu b/ggml/src/ggml-cuda/convert.cu
+index 4d8bb792d..a4f92c6b8 100644
+--- a/ggml/src/ggml-cuda/convert.cu
++++ b/ggml/src/ggml-cuda/convert.cu
+@@ -1,5 +1,6 @@
+ #include "convert.cuh"
+ #include "dequantize.cuh"
++#include "localai-fa-q4-0-rows.cuh" // LocalAI: switch of the q4_0 row converter (0094)
+ 
+ #include <cstdint>
+ 
+@@ -305,6 +306,50 @@ static void dequantize_block_q8_0_f16_rows_cuda(const void * vx, half * y, const
+     }
+ }
+ 
++// generic rows converter for the simple block types: block (x, y) converts part y of row rows[x]
++// (row 0 for x == n_rows, nothing for negative entries), the same contract as dequantize_block_q8_0_f16 with has_rows
++template <int qk, int qr, dequantize_kernel_t dequantize_kernel>
++static __global__ void dequantize_block_f16_rows(const void * __restrict__ vx, half * __restrict__ y, const int64_t ne00,
++        const int32_t * __restrict__ rows, const int64_t n_rows) {
++    const int64_t i01 = blockIdx.x < n_rows ? rows[blockIdx.x] : 0;
++    if (i01 < 0) {
++        return; // padding
++    }
++
++    const int64_t i00 = 2 * (int64_t(blockDim.x)*blockIdx.y + threadIdx.x);
++    if (i00 >= ne00) {
++        return;
++    }
++
++    const int64_t ib       = i01*(ne00/qk) + i00/qk; // block index
++    const int64_t iqs      = (i00%qk)/qr;            // quant index
++    const int64_t iybs     = i00 - i00%qk;           // y block start index
++    const int64_t y_offset = qr == 1 ? 1 : qk/2;
++
++    float2 v;
++    dequantize_kernel(vx, ib, iqs, v);
++
++    const int64_t iy0 = i01*ne00 + iybs + iqs;
++    y[iy0 + 0]        = __float2half(v.x);
++    y[iy0 + y_offset] = __float2half(v.y);
++}
++
++template<typename dst_t>
++static void dequantize_row_q4_0_cuda(const void * vx, dst_t * y, const int64_t k, cudaStream_t stream);
++
++// for ne01 contiguous rows of ne00 elements, converts only the rows in rows[0..n_rows) and row 0
++static void dequantize_block_q4_0_f16_rows_cuda(const void * vx, half * y, const int64_t ne00, const int64_t ne01,
++        const int32_t * rows, const int64_t n_rows, cudaStream_t stream) {
++    const int64_t nparts = (ne00 + 2*CUDA_DEQUANTIZE_BLOCK_SIZE - 1) / (2*CUDA_DEQUANTIZE_BLOCK_SIZE);
++    // convert all of the data if the row list covers about as much, or the grid would not fit
++    if ((n_rows + 1)*ne00 >= ne00*ne01 || nparts > 65535 || ne00 % QK4_0 != 0) {
++        dequantize_row_q4_0_cuda(vx, y, ne00*ne01, stream);
++        return;
++    }
++    const dim3 num_blocks(n_rows + 1, nparts, 1);
++    dequantize_block_f16_rows<QK4_0, QR4_0, dequantize_q4_0><<<num_blocks, CUDA_DEQUANTIZE_BLOCK_SIZE, 0, stream>>>(vx, y, ne00, rows, n_rows);
++}
++
+ template<typename dst_t>
+ static void dequantize_row_q2_K_cuda(const void * vx, dst_t * y, const int64_t k, cudaStream_t stream) {
+     const int nb = k / QK_K;
+@@ -707,6 +752,9 @@ to_fp16_rows_cuda_t ggml_get_to_fp16_rows_cuda(ggml_type type) {
+     if (type == GGML_TYPE_Q8_0 && fp16_available(ggml_cuda_info().devices[ggml_cuda_get_device()].cc)) {
+         return dequantize_block_q8_0_f16_rows_cuda;
+     }
++    if (type == GGML_TYPE_Q4_0 && localai_fa_q4_0_rows_enabled()) { // LocalAI: 0094 switch
++        return dequantize_block_q4_0_f16_rows_cuda;
++    }
+     return nullptr;
+ }
+ 
+diff --git a/ggml/src/ggml-cuda/localai-fa-q4-0-rows.cuh b/ggml/src/ggml-cuda/localai-fa-q4-0-rows.cuh
+new file mode 100644
+index 000000000..50138b827
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-fa-q4-0-rows.cuh
+@@ -0,0 +1,16 @@
++#pragma once
++
++// LocalAI: switch of the q4_0 row converter of the sparse flash attention decode (0094).
++//
++// Switch: LLAMA_LOCALAI_FA_Q4_0_ROWS, read once. Unset or 1 = on, 0 = ggml_get_to_fp16_rows_cuda has no q4_0
++// converter, as upstream, and a q4_0 K/V cache takes the dense vec kernel.
++
++#include <cstdlib>
++
++static inline bool localai_fa_q4_0_rows_enabled() {
++    static const bool on = [] {
++        const char * env = getenv("LLAMA_LOCALAI_FA_Q4_0_ROWS");
++        return env == nullptr || atoi(env) != 0;
++    }();
++    return on;
++}
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 124ac07e5..101902414 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -9,6 +9,7 @@
+ #include "localai-mmvq-split-gate.cuh"   // 0024
+ #include "localai-mmvq-small-k-limit.cuh" // 0025
+ #include "localai-mmq-fused-iq.cuh"   // 0092
++#include "localai-fa-q4-0-rows.cuh"   // 0094
+ #include "localai-rdna35-q6k.cuh"     // 0040
+ #include "localai-rdna35-fa.cuh"      // 0041
+ 
+@@ -148,6 +149,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+                     !hw ? "not_used" : localai_mmq_fused_iq_enabled() ? "on" : "off");
+             }
+ 
++            // 0094: NVIDIA only (measured there); on unless switched off.
++            localai_report_switch(out, first, "localai_fa_q4_0_rows",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_fa_q4_0_rows_enabled() ? "on" : "off");
++
+             // 0040 and 0041: RDNA3.5 only, the same test as their hooks in mmq.cu and fattn.cu.
+             {
+                 const bool rdna35 = GGML_CUDA_CC_IS_RDNA3_5(cc);

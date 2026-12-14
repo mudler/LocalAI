@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext'
 import { useActivitySummary } from '../hooks/useActivityFeed'
 import { useOperations } from '../hooks/useOperations'
 import { useInbox } from '../hooks/useInbox'
+import { useWaitingAddonChanges } from '../hooks/useWaitingAddonChanges'
+import { RegistryContext } from '../addons/registryContext'
 import { badgeText, entryVisible, failed as inboxFailed, hasUnreadFailure } from '../utils/inbox'
 import { emitSound } from '../utils/soundBus'
 import { recentRecords } from '../utils/opsActivity'
@@ -42,6 +44,12 @@ export function InboxProvider({ features, children }) {
   const chatsOn = features !== null && hasFeature('chats') && features.chats !== false
   const enabled = features !== null && (features.notifications ?? chatsOn) !== false
   const inbox = useInbox({ enabled })
+  // The add-on changes that wait for the person's confirmation count in the
+  // badge with the unread messages and head the panel: they run out after five
+  // minutes, so they must be seen at once. They are asked for only where the
+  // person may use add-ons.
+  const addonsAllowed = Boolean(useContext(RegistryContext)?.allowed)
+  const addonWaiting = useWaitingAddonChanges({ enabled: addonsAllowed })
   // Operations are a part of the inbox for an administrator: a ring on the
   // entry while they run, a red one with a dot after a failure. They never
   // touch the unread count, which stays the messages'.
@@ -82,7 +90,7 @@ export function InboxProvider({ features, children }) {
 
   const visible = inboxGone
     ? opsEntry
-    : entryVisible({ enabled, off: inbox.off, loaded, isAdmin, total: inbox.total, everHad, open })
+    : entryVisible({ enabled, off: inbox.off, loaded, isAdmin, total: inbox.total + addonWaiting.count, everHad, open })
 
   // The panel goes with the entry when the inbox turns off under it, unless
   // the operations keep the entry.
@@ -132,18 +140,20 @@ export function InboxProvider({ features, children }) {
   }, [ops.failedCount, t])
 
   const unread = inbox.unread
+  const waiting = inboxGone ? 0 : addonWaiting.count
   const value = useMemo(() => ({
     visible,
     open,
     unread,
-    badge: badgeText(unread),
+    waiting,
+    badge: badgeText(unread + waiting),
     failed: hasUnreadFailure(inbox.items),
     ops,
     opsOnly: inboxGone,
     chatsOn,
     toggle,
     refresh: inbox.refresh,
-  }), [visible, open, unread, ops, inboxGone, chatsOn, inbox.items, toggle, inbox.refresh])
+  }), [visible, open, unread, waiting, ops, inboxGone, chatsOn, inbox.items, toggle, inbox.refresh])
 
   return (
     <InboxContext.Provider value={value}>
@@ -151,7 +161,7 @@ export function InboxProvider({ features, children }) {
       {visible && <div className="sr-only" role="status" aria-live="polite" data-testid="inbox-live">{announce}</div>}
       {open && visible && (
         <Suspense fallback={null}>
-          <InboxPanel inbox={inbox} anchorEl={anchorEl} onClose={close} opsOnly={inboxGone} chatsOn={chatsOn} />
+          <InboxPanel inbox={inbox} addonWaiting={inboxGone ? [] : addonWaiting.rows} anchorEl={anchorEl} onClose={close} opsOnly={inboxGone} chatsOn={chatsOn} />
         </Suspense>
       )}
     </InboxContext.Provider>
@@ -160,7 +170,7 @@ export function InboxProvider({ features, children }) {
 
 // The inbox state for a trigger or a page. Outside the provider (a test of one
 // component) the entry is simply not there.
-const NONE = { visible: false, open: false, unread: 0, badge: '', failed: false, ops: NO_OPS, opsOnly: false, chatsOn: false, toggle: () => {}, refresh: () => {} }
+const NONE = { visible: false, open: false, unread: 0, waiting: 0, badge: '', failed: false, ops: NO_OPS, opsOnly: false, chatsOn: false, toggle: () => {}, refresh: () => {} }
 export function useInboxEntry() {
   return useContext(InboxContext) || NONE
 }

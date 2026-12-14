@@ -109,6 +109,7 @@ export function installRights(install, { isAdmin = false, userId = '' } = {}) {
 // The state chip of an install.
 export function installChip(install) {
   if (install?.needsReenable) return { key: 'needsReenable', tone: 'warn' }
+  if (install?.needsSetup && install?.enabled) return { key: 'needsSetup', tone: 'warn' }
   if (install?.state === 'update_available') return { key: 'update', status: 'update-available' }
   if (install?.state === 'blocked') return { key: 'blocked', tone: 'error' }
   return null
@@ -139,7 +140,7 @@ export function textOnly(items, on) {
 const ERROR_TYPES = new Set([
   'invalid_token', 'needs_admin', 'code_for_everyone', 'blocked', 'not_human_surface', 'forbidden', 'not_found',
   'conflict', 'instance_installed', 'no_update', 'needs_reenable', 'unsupported', 'content_refused', 'limit_reached',
-  'fetch_failed', 'plugins_unavailable', 'network', 'rate_limited',
+  'fetch_failed', 'plugins_unavailable', 'network', 'rate_limited', 'confirm_address', 'secret_again',
 ])
 export function errorKey(err) {
   const type = err && typeof err.type === 'string' ? err.type : ''
@@ -213,6 +214,39 @@ export function configPayload(options, form) {
     if (v === '' || v === undefined) continue
     out[o.key] = o.type === 'number' && Number.isFinite(Number(v)) ? Number(v) : v
   }
+  return out
+}
+
+// The secrets a form sends: what was typed, and "" for a removed one. A
+// field left empty is not sent, which keeps the saved value.
+export function secretsPayload(options, typed = {}, cleared = {}) {
+  const out = {}
+  for (const o of options || []) {
+    if (!o.sensitive) continue
+    if (typed[o.key]) out[o.key] = typed[o.key]
+    else if (cleared[o.key]) out[o.key] = ''
+  }
+  return out
+}
+
+// What stops a save: required settings left empty (a secret that is saved or
+// being removed is not "empty"), and saved secrets that a new address needs
+// typed again.
+export function settingsBlockers(options, form = {}, typed = {}, saved = [], cleared = {}, servers = []) {
+  const set = new Set((saved || []).filter((k) => !cleared[k]))
+  const missing = (options || []).filter((o) => {
+    if (!o.required || o.type === 'boolean') return false
+    if (o.sensitive) return !typed[o.key] && !set.has(o.key) && !cleared[o.key] && o.default === undefined
+    return form[o.key] === '' || form[o.key] === undefined
+  }).map((o) => o.key)
+  const reenter = [...new Set((servers || []).flatMap((s) => s.reenter || []))].filter((k) => !typed[k] && !cleared[k])
+  return { missing, reenter }
+}
+
+// The addresses on screen, by server, which a save sends back.
+export function seenAddresses(servers) {
+  const out = {}
+  for (const s of servers || []) if (s.state !== 'refused') out[s.name] = s.address
   return out
 }
 

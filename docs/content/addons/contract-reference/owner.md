@@ -166,15 +166,46 @@ The three roles split the work of a LocalAI process as follows.
 |---|---|---|---|
 | Add-on processes, the gateway and the host operations | Yes, in this process | Yes | No. It forwards to the owner. |
 | The carrier | Loopback, with keys made at each start | Served on the network | Client only |
-| Chat turns | Yes | No | Yes |
+| Chat turns | Yes | No. Agent runs, conversation posts and model calls of add-ons go to a frontend. | Yes |
 | Model loading | In this process, or on workers in distributed mode | No models. In distributed mode it routes loads to workers. | In this process, or on workers in distributed mode |
 | Connector polling (Telegram, Slack, Discord) | Yes | No | Yes, on the one leader frontend |
 | Triggers, loops and agent jobs | Yes | No | Yes |
 | API and UI for users | Yes | No. Send users to a frontend. | Yes |
+| Registry credentials, branding layer and setup state | In this process | Held here | Not held. It reads the branding layer from the owner and shows the setup state the owner reports. |
+| Node-bound host operations (`system.info`, `models.*`, `backends.*`, `settings.updates.*`) | Yes, on a single node | Not available | Not available |
 
 A single node is `combined`: the add-ons run in the same process as the chats and
 the models, and nothing else is needed. Use `owner` and `frontend` only when you
 run several frontend replicas.
+
+### Add-on state of the owner
+
+The owner holds the state that the registry credential, branding and setup
+operations write, in every topology. A frontend holds none of it. Where the files
+live depends on how the owner runs:
+
+| Owner | Credentials | Setup state | Branding layer | Account limit |
+|---|---|---|---|---|
+| A dedicated owner (`owner` role with its own add-on root) | `<add-on root>/instance/addon-credentials.yaml` | `<add-on root>/instance/addon-setup.json` | `<add-on root>/instance/branding/layer.json` | `<add-on root>/instance/addon-user-limit.json` |
+| Any other owner, including a combined process in distributed mode | `addon-credentials.yaml` in the data folder | `addon-setup.json` in the data folder | `branding/addon/layer.json` in the dynamic configuration folder | `addon-user-limit.json` in the data folder |
+
+The account limit (`users.limit.set`) is kept in the same place, but the process
+that runs the add-ons is the one that enforces it. In a deployment where
+separate frontend processes serve the sign-ups, the limit is not enforced on
+those frontends yet. Carrying the value from the owner to them is not built.
+
+A dedicated owner never falls back to the data or configuration folder, because
+they can be disks that are thrown away. Without an add-on root, it logs one
+warning and keeps none of this state. Put the add-on root on a volume that
+survives a restart of the owner.
+
+The operations that read or change one node (`system.info`, `models.*`,
+`backends.*`, `settings.updates.*`) are not available in distributed mode or with
+separate roles. See [Host operations]({{% relref "/addons/contract-reference/host-operations#system-operations" %}}).
+
+A frontend skips the fixed library sources that signed add-ons declare, because
+they can need a credential that only the owner holds. See
+[Distributed mode]({{% relref "/administration/distributed-mode#add-ons" %}}).
 
 ### The owner in distributed mode
 

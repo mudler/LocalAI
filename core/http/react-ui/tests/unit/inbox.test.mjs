@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import i18next from 'i18next'
 import {
   badgeText, sourceOf, toneOf, iconOf, targetOf, reasonText, bodyOf, dayOf, groupByDay, filterItems,
-  hasUnreadFailure, entryVisible, inboxOff, streamWanted, textOf, WATCH_CODES, linkDisabled, runProgressOf, runItemKind,
+  hasUnreadFailure, entryVisible, addonOf, inboxOff, streamWanted, textOf, WATCH_CODES, linkDisabled, runProgressOf, runItemKind,
 } from '../../src/utils/inbox.js'
 
 const note = (extra = {}) => ({ id: 1, kind: 'run_ended', status: 'ok', title: 'T', body: '', link: '', read: false, created: '', ...extra })
@@ -411,4 +411,23 @@ test('inbox: the request of an automation is worded from its code, in the langua
       for (const text of [out.title, out.body]) assert.ok(text && !/\{\{|inbox\.codes/.test(text), `${lng} ${code}: ${text}`)
     }
   }
+})
+
+test('inbox: an add-on item is from the add-on the server named', () => {
+  const n = note({ source: 'addon', title: 'LocalAI', params: { addon: 'notes', name: 'Order notes' } })
+  assert.equal(sourceOf(n), 'addon')
+  assert.equal(iconOf(n), 'puzzle')
+  assert.deepEqual(addonOf(n), { id: 'notes', name: 'Order notes' })
+  assert.deepEqual(addonOf(note({ source: 'addon', params: { addon: '../x' } })), { id: '', name: '' })
+  assert.equal(addonOf(note({ source: 'system', params: { addon: 'notes' } })), null)
+})
+
+test('inbox: an add-on item opens only a page of that add-on', () => {
+  const n = (link) => note({ source: 'addon', kind: 'needs_attention', link, params: { addon: 'notes', name: 'N' } })
+  assert.equal(targetOf(n('/app/addons/notes/orders/A-1?tab=2')), '/app/addons/notes/orders/A-1?tab=2')
+  for (const link of [
+    '', '/app/addons/notes', '/app/addons/notes/', '/app/addons/other/orders', '/app/chats/c1', '/app/settings',
+    'https://example.com/x', '//example.com', 'javascript:alert(1)', '/app/addons/notes/../other/x',
+    '/app/addons/notes/%2e%2e/x', '/app/addons/notes/a\\..\\x', '/app/addons/notes/a//b',
+  ]) assert.equal(targetOf(n(link)), '', link)
 })

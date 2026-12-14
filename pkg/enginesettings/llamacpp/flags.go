@@ -351,12 +351,24 @@ var flags = []es.Flag{
 	{
 		Key: "moe_cache_cpu_share", Target: es.TargetOption, Path: "options", Option: "moe_cache_cpu_share",
 		CLI: []string{"--moe-cache-cpu-share"}, Type: es.TypeFloat, Min: es.F64(0), Max: es.F64(1), Default: "0", Group: GroupAdvanced,
-		Doc: "With the MoE expert cache: share of cache misses the CPU computes instead of copying the experts to the GPU.",
+		Doc: "With the MoE expert cache: once the cache is full, the share of cache misses the CPU computes instead of copying the experts to the GPU. " +
+			"It can help when the CPU reads the experts in system memory faster than the GPU gets them, for example with fast RAM, PCIe 4, or experts that are not pinned. " +
+			"Not verified together with the host tier (moe_cache_host_mib).",
 	},
 	{
 		Key: "moe_cache_host_mib", Target: es.TargetOption, Path: "options", Option: "moe_cache_host_mib",
-		CLI: []string{"--moe-cache-host-mib"}, Type: es.TypeInt, Min: es.F64(0), Default: "0", Group: GroupAdvanced,
-		Doc: "With the MoE expert cache: MiB of pinned RAM the experts are read into from the model file, which then is not loaded. Disk streaming sets it by itself.",
+		CLI: []string{"--moe-cache-host-mib"}, Type: es.TypeString, Min: es.F64(0), Default: "auto", Group: GroupAdvanced,
+		Named: []es.Named{{Value: "0", Word: "off"}},
+		Doc: "With the MoE expert cache: MiB of pinned RAM the experts are read into from the model file, which then is not loaded. " +
+			"Left unset, disk streaming sizes it by itself. " +
+			"The backend ignores a number here when there is no GPU expert cache and the memory fit is off.",
+	},
+	{
+		Key: "no_host", Target: es.TargetOption, Path: "options", Option: "no_host",
+		CLI: []string{"--no-host"}, Type: es.TypeBool, Default: "off", Group: GroupAdvanced,
+		BareOption: true,
+		Doc: "Keep the weights in pageable memory instead of the pinned host buffer of the GPU. " +
+			"Disk streaming sets it by itself when it reads the experts from the SSD, whatever is set here.",
 	},
 	{
 		Key: "lazy_mode", Target: es.TargetOption, Path: "options", Option: "lazy_mode",
@@ -478,15 +490,15 @@ var flags = []es.Flag{
 	},
 	{
 		Key: "spec_type", Target: es.TargetOption, Path: "options", Option: "spec_type",
-		CLI: []string{"--spec-type"}, Type: es.TypeString, Default: "none, or draft-simple with a draft model", Group: GroupSpeculative,
+		CLI: []string{"--spec-type"}, Type: es.TypeString, Default: "unset: draft-simple with a draft model, else text drafting; none turns drafting off", Group: GroupSpeculative,
 		OptionAliases: []string{"speculative_type"},
 		Doc:           "Kind of speculative decoding, or several comma-separated: draft-simple, draft-mtp, draft-eagle3, ngram-simple, ngram-mod and others.",
 	},
 	{
 		Key: "spec_max_streams", Target: es.TargetOption, Path: "options", Option: "spec_max_streams",
-		Type: es.TypeInt, Min: es.F64(0), Default: "on Automatic 1 for MTP and 0 for other drafters, else 4", Group: GroupSpeculative, LocalAIOnly: true,
+		Type: es.TypeInt, Min: es.F64(0), Default: "on Automatic 0, else 4", Group: GroupSpeculative, LocalAIOnly: true,
 		Doc: "Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. 0 never pauses. " +
-			"With spec_mode auto (the default) LocalAI drafts with MTP for one request at a time and leaves other drafters unpaused; set a higher number to let more requests draft, or spec_mode off to stop drafting.",
+			"With spec_mode auto (the default) LocalAI pauses no drafter (MTP and the DFlash family draft a short fixed length while it pays; MTP keeps one request when the model sets spec_p_min above 0), except the text drafter it adds on its own to a mixture-of-experts model, which drafts for one request at a time; set a number to pause drafting above it, or spec_mode off to stop drafting.",
 	},
 	{
 		Key: "spec_mode", Target: es.TargetOption, Path: "options", Option: "spec_mode",

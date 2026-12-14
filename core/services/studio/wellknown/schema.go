@@ -165,6 +165,7 @@ func Validate(n Name, data []byte) (map[string]any, []string) {
 		// The schema says the same, but its message names a keyword; these
 		// say what to change. They are checked even when the schema passes.
 		errs = append(errs, pageWidgetErrors(obj)...)
+		errs = append(errs, addonWidgetErrors(obj)...)
 		errs = append(errs, pageAreaErrors(obj)...)
 		errs = append(errs, templateErrors("headline", obj["headline"], identityPlaceholders)...)
 	}
@@ -400,11 +401,12 @@ func setupErrors(obj map[string]any) []string {
 }
 
 // NavBuiltinIDs are the sidebar entries nav.json can move, rename and hide, in
-// the order the sidebar shows them without a nav.json. The server fixes the
+// the order the sidebar shows them without a nav.json: Home, the Workspace
+// group, the Build group, then Models at the bottom. The server fixes the
 // list: an id that is not here is ignored by the sidebar, so a file written
 // for a newer or an older version still loads. New chat, Chats, the settings
 // entries and the search are not here on purpose: nav.json cannot touch them.
-var NavBuiltinIDs = []string{"home", "files", "projects", "pages", "agents", "connections", "memory", "skills", "models", "addons"}
+var NavBuiltinIDs = []string{"home", "projects", "files", "pages", "memory", "agents", "skills", "connections", "addons", "models"}
 
 // NavAlwaysShown are the built-in entries nav.json can move and rename but not
 // hide: Home is where a chat starts. The UI keeps the same list
@@ -663,6 +665,33 @@ func pageWidgetErrors(obj map[string]any) []string {
 	}
 	if count > MaxPageWidgets {
 		out = append(out, fmt.Sprintf("widgets: Home shows at most %d page widgets, because each one runs its page; this layout has %d, so remove %d", MaxPageWidgets, count, count-MaxPageWidgets))
+	}
+	return out
+}
+
+var (
+	addonIDRE       = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+	addonWidgetIDRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+)
+
+// addonWidgetErrors says, in words, what is wrong with the add-on widgets of
+// home.json. Only the form is checked: whether the add-on is installed and
+// the user may use it is decided when Home draws the widget, so that removing
+// an add-on never makes the whole file invalid.
+func addonWidgetErrors(obj map[string]any) []string {
+	widgets, _ := obj["widgets"].([]any)
+	var out []string
+	for i, it := range widgets {
+		m, _ := it.(map[string]any)
+		if m["type"] != "addon" {
+			continue
+		}
+		if id, ok := m["addon"].(string); !ok || !addonIDRE.MatchString(id) {
+			out = append(out, fmt.Sprintf("widgets[%d].addon: an add-on widget names its add-on by id, such as \"notes\"", i))
+		}
+		if id, ok := m["widget"].(string); !ok || !addonWidgetIDRE.MatchString(id) {
+			out = append(out, fmt.Sprintf("widgets[%d].widget: an add-on widget names the widget of the add-on by id, such as \"overview\"", i))
+		}
 	}
 	return out
 }

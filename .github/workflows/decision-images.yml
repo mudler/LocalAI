@@ -44,19 +44,27 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y g++ python3 python3-pil cmake make curl ca-certificates zlib1g-dev libjpeg-dev
-      # Only two vendor headers are needed: no backend build or model download.
+      # Only the JSON header and the image decoder sources are needed: no backend build or model download.
       - name: Fetch pinned upstream headers
         run: |
           backend=backend/cpp/llama-cpp
           pin=$(sed -n 's/^LLAMA_VERSION?=//p' "$backend/Makefile")
           [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
-          for header in nlohmann/json.hpp stb/stb_image.h; do
-            dest="$backend/llama.cpp/vendor/$header"
+          raw=https://raw.githubusercontent.com/ggerganov/llama.cpp/$pin/vendor
+          fetch() {
+            dest="$backend/llama.cpp/vendor/$1"
             mkdir -p "$(dirname "$dest")"
-            curl --fail --location --retry 3 \
-              "https://raw.githubusercontent.com/ggerganov/llama.cpp/$pin/vendor/$header" \
-              --output "$dest"
-          done
+            curl --fail --location --retry 3 "$raw/$1" --output "$dest"
+          }
+          fetch nlohmann/json.hpp
+          # Pins after 2fff9e6 vendor wuffs instead of stb.
+          if curl --fail --silent --head --location "$raw/wuffs/wuffs-image.h" >/dev/null; then
+            for header in wuffs-image.h wuffs-image.c wuffs-v0.4-impl.c wuffs-v0.4.c wuffs-config.h; do
+              fetch "wuffs/$header"
+            done
+          else
+            fetch stb/stb_image.h
+          fi
       - name: Verify native image validation and Go limit parity
         run: bash backend/cpp/llama-cpp/tests/verify-decision-images.sh
       - name: Verify production decoder build wiring

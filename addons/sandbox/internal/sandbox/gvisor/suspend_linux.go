@@ -57,7 +57,7 @@ func (s *sbx) Suspend(ctx context.Context) (sandbox.SnapshotRef, error) {
 		return sandbox.SnapshotRef{}, err
 	}
 	defer unlock()
-	if _, _, err := s.checkpoint(ctx, "Checkpoint before suspend", false); err != nil {
+	if _, _, err := s.checkpoint(ctx, "Checkpoint before suspend", false, true); err != nil {
 		return sandbox.SnapshotRef{}, err
 	}
 	snap := filepath.Join(s.dir, "checkpoint")
@@ -226,7 +226,7 @@ func (b *Backend) Resume(ctx context.Context, snap sandbox.SnapshotRef, env sand
 	// other crash recovery. The .old folders stay: after such a crash they may
 	// be the only copy of the previous layers. Refresh removes them when it
 	// starts.
-	for _, f := range []string{"lower.new", "upper.new", "stage"} {
+	for _, f := range []string{"lower.new", "upper.new", "delta.new", "delta.old", "stage"} {
 		if err := removeAll(filepath.Join(dir, f)); err != nil {
 			return nil, err
 		}

@@ -40,7 +40,7 @@ const (
 
 // DiskRequirementFor returns the free bytes a node must have on its models
 // filesystem before it may be handed a model whose staged payload is
-// payloadBytes (as computed by modelPayloadBytes).
+// payloadBytes (as computed by stagingPayloadBytes).
 //
 // The requirement is derived from the ACTUAL model size rather than from a
 // fixed percentage of the node's disk. A percentage threshold would take a
@@ -73,7 +73,9 @@ func (n BackendNode) reportsDisk() bool { return n.TotalDisk > 0 }
 func nodesWithDiskHeadroom(candidates []BackendNode, required uint64) []BackendNode {
 	fit := make([]BackendNode, 0, len(candidates))
 	for _, n := range candidates {
-		if !n.reportsDisk() || n.AvailableDisk >= required {
+		// A worker with storage reclaim of its staged models frees space
+		// before it accepts a transfer, so that space counts too.
+		if !n.reportsDisk() || n.AvailableDisk+n.ReclaimableDisk >= required {
 			fit = append(fit, n)
 		}
 	}

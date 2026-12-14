@@ -37,6 +37,16 @@ func runOut(host *studiosvc.Triggers, user string, r triggers.Run) schema.ChatsT
 		Due: r.Due.UTC(), Started: utcPtr(r.Started), Ended: utcPtr(r.Ended), Tokens: r.Tokens}
 }
 
+// runOutWaiting is runOut with the place of a run that waits for a free run of
+// the trigger's agent.
+func runOutWaiting(ctx context.Context, host *studiosvc.Triggers, user string, r triggers.Run) schema.ChatsTriggerRun {
+	out := runOut(host, user, r)
+	if r.Status == triggers.StatusRunning && r.ChatID != "" {
+		out.Waiting = waitOut(host.RunWait(ctx, user, r.ChatID))
+	}
+	return out
+}
+
 // costRuns is how many recent runs the average cost of a trigger reads.
 const costRuns = 10
 
@@ -396,7 +406,7 @@ func (h *Handlers) TriggerRuns(c echo.Context) error {
 	}
 	out := schema.ChatsTriggerRunList{Runs: make([]schema.ChatsTriggerRun, 0, len(runs))}
 	for _, r := range runs {
-		out.Runs = append(out.Runs, runOut(host, userID(c), r))
+		out.Runs = append(out.Runs, runOutWaiting(c.Request().Context(), host, userID(c), r))
 	}
 	return c.JSON(http.StatusOK, out)
 }

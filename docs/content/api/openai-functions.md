@@ -288,24 +288,31 @@ A tool's schema does not always constrain the arguments the model writes:
 
 So unless LocalAI sends its own grammar, it checks every tool call against
 the request's tools, in the chat completions, Anthropic messages and Responses
-endpoints, streaming and non-streaming. A call is dropped when:
+endpoints, streaming and non-streaming.
 
-- the tool is not in the request,
-- an argument is not in the tool's schema (unless the schema sets
-  `additionalProperties` to `true` or to a schema), or
-- a required argument is missing.
+A call to a tool that is in the request is always returned to the client, even
+when its arguments do not fit the schema (a required argument is missing, an
+argument is not in the tool's schema unless the schema sets
+`additionalProperties` to `true` or to a schema, or the arguments are not a JSON
+object). The arguments are not changed. The client runs the tool, refuses the
+call and hands its error back to the model, which can try again. Arguments that
+are not valid JSON go out as the raw text in the `arguments` string. The
+Anthropic endpoint needs an object, so it puts such arguments under a `raw` key
+of the tool input. The server log carries a warning with the reason and the
+unknown or missing argument names.
 
-When every call is dropped, the response answers with the model's text as
-normal content (a text block for Anthropic, an `output_text` message for
-Responses). A call returned by llama.cpp's autoparser is not in the model's
-text, so it is written out as `{"name": ..., "arguments": ...}`. The server log
-names the tool and the unknown or missing arguments.
+A call to a tool that is not in the request cannot be run by any client. It is
+dropped and logged. When nothing else is left to answer with (no other call and
+no text), the response is one sentence saying that the model tried to use a
+tool that is not available, with the tool's name. The model's text is kept when
+there is some.
 
 Calls to tools that LocalAI runs itself (MCP servers and add-on tools) are not
-dropped. LocalAI runs them, and when the arguments are wrong the tool's error
+checked. LocalAI runs them, and when the arguments are wrong the tool's error
 goes back to the model, which can call the tool again.
 
-To keep every call, as older versions did:
+To turn the check off, so that every call is returned as it is, even one to a
+tool that is not in the request, as older versions did:
 
 ```yaml
 function:

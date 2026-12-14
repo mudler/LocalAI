@@ -183,6 +183,9 @@ func (m *Manager) Installed(ctx context.Context, actor contract.Actor) ([]apps.I
 	list := apps.BuildInstalled(snaps)
 	for i := range list {
 		id := list[i].ID
+		if receipt, ok := currentReceipt(v.addons[id]); ok && receipt.PlainUpload() && !m.grantsLocked.Load() && m.recovery != nil {
+			list[i].MoveTargets = m.moveTargets(ctx, receipt)
+		}
 		list[i].Generations = generations[id]
 		list[i].Restarts = restarts[id]
 		list[i].Storage = m.scanner.size(ctx, dirs[id])

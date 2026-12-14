@@ -20,7 +20,7 @@ type OutputFile struct {
 // GenerateImageRequest is the input for generate_image.
 type GenerateImageRequest struct {
 	Prompt         string `json:"prompt"                    jsonschema:"What the image shows."`
-	Model          string `json:"model,omitempty"           jsonschema:"From list_models."`
+	Model          string `json:"model,omitempty"           jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	Size           string `json:"size,omitempty"            jsonschema:"WIDTHxHEIGHT."`
 	NegativePrompt string `json:"negative_prompt,omitempty" jsonschema:"What to leave out."`
 	Steps          int    `json:"steps,omitempty"`
@@ -46,14 +46,14 @@ type EditImageRequest struct {
 	Prompt string `json:"prompt"          jsonschema:"What to paint."`
 	Image  string `json:"image"           jsonschema:"Image file."`
 	Mask   string `json:"mask"            jsonschema:"Mask file. White is repainted."`
-	Model  string `json:"model,omitempty" jsonschema:"From list_models."`
+	Model  string `json:"model,omitempty" jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	Steps  int    `json:"steps,omitempty"`
 }
 
 // SpeakRequest is the input for speak.
 type SpeakRequest struct {
 	Text         string   `json:"text"`
-	Model        string   `json:"model,omitempty"        jsonschema:"From list_models."`
+	Model        string   `json:"model,omitempty"        jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	Voice        string   `json:"voice,omitempty"        jsonschema:"Speaker id, or the voice of a voice_profile."`
 	Language     string   `json:"language,omitempty"`
 	Format       string   `json:"format,omitempty"       jsonschema:"wav, mp3, opus or flac."`
@@ -72,7 +72,7 @@ type AudioResult struct {
 // TranscribeAudioRequest is the input for transcribe_audio.
 type TranscribeAudioRequest struct {
 	Audio    string `json:"audio"              jsonschema:"Audio file."`
-	Model    string `json:"model,omitempty"    jsonschema:"From list_models."`
+	Model    string `json:"model,omitempty"    jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	Language string `json:"language,omitempty"`
 	Prompt   string `json:"prompt,omitempty"   jsonschema:"Expected words."`
 }
@@ -103,7 +103,7 @@ type DescribeImageResult struct {
 // EmbedRequest is the input for embed.
 type EmbedRequest struct {
 	Input []string `json:"input"           jsonschema:"The texts to embed."`
-	Model string   `json:"model,omitempty" jsonschema:"From list_models."`
+	Model string   `json:"model,omitempty" jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 }
 
 // EmbedResult is the result of embed. The vectors go to a JSON file, because
@@ -120,7 +120,7 @@ type EmbedResult struct {
 // DetectRequest is the input for detect.
 type DetectRequest struct {
 	Image     string  `json:"image"               jsonschema:"Image file."`
-	Model     string  `json:"model,omitempty"     jsonschema:"From list_models."`
+	Model     string  `json:"model,omitempty"     jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	Prompt    string  `json:"prompt,omitempty"    jsonschema:"What to find."`
 	Threshold float32 `json:"threshold,omitempty" jsonschema:"Minimum, 0 to 1."`
 	// Points and Boxes are prompts for segmentation models, as the API takes
@@ -151,7 +151,7 @@ type RerankRequest struct {
 	Query     string   `json:"query"`
 	Documents []string `json:"documents"`
 	TopN      int      `json:"top_n,omitempty"  jsonschema:"Best N only."`
-	Model     string   `json:"model,omitempty"  jsonschema:"From list_models."`
+	Model     string   `json:"model,omitempty"  jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 }
 
 // RerankItem is one ranked document.
@@ -181,7 +181,7 @@ type VideoRefInput struct {
 // seconds times fps becomes num_frames, steps becomes step).
 type GenerateVideoRequest struct {
 	Prompt         string          `json:"prompt"`
-	Model          string          `json:"model,omitempty"           jsonschema:"From list_models."`
+	Model          string          `json:"model,omitempty"           jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	Size           string          `json:"size,omitempty"            jsonschema:"WIDTHxHEIGHT."`
 	Seconds        string          `json:"seconds,omitempty"         jsonschema:"Length. fps defaults to 24."`
 	FPS            int             `json:"fps,omitempty"`
@@ -208,7 +208,7 @@ type VideoResult struct {
 type UpscaleImageRequest struct {
 	Image string `json:"image"           jsonschema:"Image file."`
 	Scale int    `json:"scale"           jsonschema:"Model's factor, e.g. 4."`
-	Model string `json:"model,omitempty" jsonschema:"From list_models."`
+	Model string `json:"model,omitempty" jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 }
 
 // TransformAudioRequest is the input for transform_audio. The fields are the
@@ -216,7 +216,7 @@ type UpscaleImageRequest struct {
 type TransformAudioRequest struct {
 	Audio      string            `json:"audio"                     jsonschema:"Audio file."`
 	Reference  string            `json:"reference,omitempty"`
-	Model      string            `json:"model,omitempty"           jsonschema:"From list_models."`
+	Model      string            `json:"model,omitempty"           jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	Format     string            `json:"response_format,omitempty" jsonschema:"wav, mp3, ogg, flac."`
 	SampleRate int               `json:"sample_rate,omitempty"     jsonschema:"Hz."`
 	Params     map[string]string `json:"params,omitempty"          jsonschema:"noise_gate, noise_gate_threshold_dbfs, stem, language, text, target_text."`
@@ -243,7 +243,7 @@ type TransformAudioResult struct {
 // leaves out on purpose.
 type GenerateSoundRequest struct {
 	Text            string   `json:"text"                       jsonschema:"Sound or music wanted."`
-	Model           string   `json:"model,omitempty"            jsonschema:"From list_models."`
+	Model           string   `json:"model,omitempty"            jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	Duration        *float32 `json:"duration_seconds,omitempty" jsonschema:"Length in seconds."`
 	Lyrics          string   `json:"lyrics,omitempty"           jsonschema:"Lyrics, for song models."`
 	Instrumental    *bool    `json:"instrumental,omitempty"     jsonschema:"Music with no voice."`
@@ -256,14 +256,14 @@ type GenerateSoundRequest struct {
 	Think           *bool    `json:"think,omitempty"`
 	DoSample        *bool    `json:"do_sample,omitempty"`
 	PromptInfluence *float32 `json:"prompt_influence,omitempty" jsonschema:"Sampling temperature."`
-	ExpansionModel  string   `json:"expansion_model,omitempty"  jsonschema:"From list_models."`
+	ExpansionModel  string   `json:"expansion_model,omitempty"  jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 }
 
 // VoiceVerifyRequest is the input for voice with action verify.
 type VoiceVerifyRequest struct {
 	Audio1    string  `json:"audio1"              jsonschema:"First recording."`
 	Audio2    string  `json:"audio2"              jsonschema:"Second recording."`
-	Model     string  `json:"model,omitempty"     jsonschema:"From list_models."`
+	Model     string  `json:"model,omitempty"     jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	Threshold float32 `json:"threshold,omitempty" jsonschema:"Distance."`
 	// AntiSpoofing asks the model to check that the recording is live.
 	AntiSpoofing bool `json:"anti_spoofing,omitempty"`
@@ -287,7 +287,7 @@ type VerifyResult struct {
 // IdentifyVoiceRequest is the input for voice with action identify.
 type IdentifyVoiceRequest struct {
 	Audio     string  `json:"audio"               jsonschema:"Audio file."`
-	Model     string  `json:"model,omitempty"     jsonschema:"From list_models."`
+	Model     string  `json:"model,omitempty"     jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	TopK      int     `json:"top_k,omitempty"     jsonschema:"How many matches."`
 	Threshold float32 `json:"threshold,omitempty" jsonschema:"Distance."`
 }
@@ -312,7 +312,7 @@ type IdentifyResult struct {
 type VerifyFaceRequest struct {
 	Image1       string  `json:"image1"              jsonschema:"First image."`
 	Image2       string  `json:"image2"              jsonschema:"Second image."`
-	Model        string  `json:"model,omitempty"     jsonschema:"From list_models."`
+	Model        string  `json:"model,omitempty"     jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	Threshold    float32 `json:"threshold,omitempty" jsonschema:"Distance."`
 	AntiSpoofing bool    `json:"anti_spoofing,omitempty"`
 }
@@ -320,7 +320,7 @@ type VerifyFaceRequest struct {
 // IdentifyFaceRequest is the input for face with action identify.
 type IdentifyFaceRequest struct {
 	Image     string  `json:"image"               jsonschema:"Image file."`
-	Model     string  `json:"model,omitempty"     jsonschema:"From list_models."`
+	Model     string  `json:"model,omitempty"     jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	TopK      int     `json:"top_k,omitempty"     jsonschema:"How many matches."`
 	Threshold float32 `json:"threshold,omitempty" jsonschema:"Distance."`
 }
@@ -331,7 +331,7 @@ type IdentifyFaceRequest struct {
 // (GenerateImage and EditImage); only the tool merges them.
 type GenerateImageToolInput struct {
 	Prompt         string   `json:"prompt"                    jsonschema:"What to show or paint."`
-	Model          string   `json:"model,omitempty"           jsonschema:"From list_models."`
+	Model          string   `json:"model,omitempty"           jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	Size           string   `json:"size,omitempty"            jsonschema:"WIDTHxHEIGHT."`
 	NegativePrompt string   `json:"negative_prompt,omitempty" jsonschema:"What to leave out."`
 	Steps          int      `json:"steps,omitempty"`
@@ -380,7 +380,7 @@ type VoiceToolInput struct {
 	Action       string  `json:"action"              jsonschema:"verify: audio, audio2; identify: audio."`
 	Audio        string  `json:"audio"               jsonschema:"Audio file."`
 	Audio2       string  `json:"audio2,omitempty"    jsonschema:"Second recording; verify."`
-	Model        string  `json:"model,omitempty"     jsonschema:"From list_models."`
+	Model        string  `json:"model,omitempty"     jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	TopK         int     `json:"top_k,omitempty"     jsonschema:"Count; identify."`
 	Threshold    float32 `json:"threshold,omitempty" jsonschema:"Distance."`
 	AntiSpoofing bool    `json:"anti_spoofing,omitempty" jsonschema:"Liveness; verify."`
@@ -391,7 +391,7 @@ type FaceToolInput struct {
 	Action       string  `json:"action"              jsonschema:"verify: image, image2; identify: image."`
 	Image        string  `json:"image"               jsonschema:"Image file."`
 	Image2       string  `json:"image2,omitempty"    jsonschema:"Second image; verify."`
-	Model        string  `json:"model,omitempty"     jsonschema:"From list_models."`
+	Model        string  `json:"model,omitempty"     jsonschema:"Omit for default. Prefer one loaded (list_models)."`
 	TopK         int     `json:"top_k,omitempty"     jsonschema:"Count; identify."`
 	Threshold    float32 `json:"threshold,omitempty" jsonschema:"Distance."`
 	AntiSpoofing bool    `json:"anti_spoofing,omitempty" jsonschema:"Liveness; verify."`
@@ -453,6 +453,9 @@ type ModelInfo struct {
 	Name         string   `json:"name"`
 	Capabilities []string `json:"capabilities,omitempty"`
 	Description  string   `json:"description,omitempty"`
+	// Loaded is true when the model is resident now. A model that is not loaded
+	// can take minutes to start, or fail to start.
+	Loaded bool `json:"loaded,omitempty"`
 }
 
 // ModelList is the result of list_models, by name.

@@ -26,8 +26,9 @@ type fakeMCPConnectors struct {
 	conns map[string][]mcpconns.Connector // by user
 	tools map[string][]string             // tool names by connector id
 	out   string
-	asked []string // the refs of every Resolve, flattened
-	calls []string // connector id + "/" + tool
+	files []mcpconns.File // what every tool embeds in its result
+	asked []string        // the refs of every Resolve, flattened
+	calls []string        // connector id + "/" + tool
 }
 
 func (f *fakeMCPConnectors) List(_ context.Context, user string) ([]mcpconns.Connector, error) {
@@ -43,7 +44,7 @@ func (f *fakeMCPConnectors) Resolve(_ context.Context, user string, refs []strin
 	use := func(c mcpconns.Connector) {
 		for _, name := range f.tools[c.ID] {
 			id := c.ID
-			tools = append(tools, mcpconns.Tool{ConnectorID: id, Connector: c.Name, Name: name, Schema: json.RawMessage(`{"type":"object"}`),
+			tool := mcpconns.Tool{ConnectorID: id, Connector: c.Name, Name: name, Schema: json.RawMessage(`{"type":"object"}`),
 				Run: func(context.Context, json.RawMessage) (string, error) {
 					f.mu.Lock()
 					f.calls = append(f.calls, id+"/"+name)
@@ -52,7 +53,15 @@ func (f *fakeMCPConnectors) Resolve(_ context.Context, user string, refs []strin
 						return f.out, nil
 					}
 					return "from " + id, nil
-				}})
+				}}
+			if f.files != nil {
+				run := tool.Run
+				tool.RunFiles = func(ctx context.Context, args json.RawMessage) (string, []mcpconns.File, error) {
+					out, err := run(ctx, args)
+					return out, f.files, err
+				}
+			}
+			tools = append(tools, tool)
 		}
 	}
 	if all {

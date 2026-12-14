@@ -71,6 +71,9 @@
       needs: changes
       if: github.repository == 'mudler/LocalAI' && needs.changes.outputs.build == 'true'
       uses: ./.github/workflows/image_build.yml
+      permissions:
+        contents: read
+        packages: write
       with:
         tag-latest: ${{ matrix.tag-latest }}
         tag-suffix: ${{ matrix.tag-suffix }}
@@ -105,6 +108,9 @@
       needs: changes
       if: github.repository == 'mudler/LocalAI' && needs.changes.outputs.build == 'true'
       uses: ./.github/workflows/image_build.yml
+      permissions:
+        contents: read
+        packages: write
       with:
         tag-latest: ${{ matrix.tag-latest }}
         tag-suffix: ${{ matrix.tag-suffix }}
@@ -215,6 +221,10 @@
       if: ${{ !cancelled() && github.repository == 'mudler/LocalAI' && needs.changes.outputs.build == 'true' }}
       needs: [changes, core-image-build]
       uses: ./.github/workflows/image_merge.yml
+      permissions:
+        actions: read
+        contents: read
+        packages: write
       with:
         tag-latest: 'auto'
         tag-suffix: ''
@@ -228,6 +238,10 @@
       if: ${{ !cancelled() && github.repository == 'mudler/LocalAI' && needs.changes.outputs.build == 'true' }}
       needs: [changes, core-image-build]
       uses: ./.github/workflows/image_merge.yml
+      permissions:
+        actions: read
+        contents: read
+        packages: write
       with:
         tag-latest: 'auto'
         tag-suffix: '-gpu-vulkan'
@@ -247,6 +261,10 @@
       if: ${{ !cancelled() && github.repository == 'mudler/LocalAI' && needs.changes.outputs.build == 'true' }}
       needs: [changes, core-image-build]
       uses: ./.github/workflows/image_merge.yml
+      permissions:
+        actions: read
+        contents: read
+        packages: write
       with:
         tag-latest: 'auto'
         tag-suffix: '-gpu-nvidia-cuda-12'
@@ -260,6 +278,10 @@
       if: ${{ !cancelled() && github.repository == 'mudler/LocalAI' && needs.changes.outputs.build == 'true' }}
       needs: [changes, core-image-build]
       uses: ./.github/workflows/image_merge.yml
+      permissions:
+        actions: read
+        contents: read
+        packages: write
       with:
         tag-latest: 'auto'
         tag-suffix: '-gpu-nvidia-cuda-13'
@@ -273,6 +295,10 @@
       if: ${{ !cancelled() && github.repository == 'mudler/LocalAI' && needs.changes.outputs.build == 'true' }}
       needs: [changes, core-image-build]
       uses: ./.github/workflows/image_merge.yml
+      permissions:
+        actions: read
+        contents: read
+        packages: write
       with:
         tag-latest: 'auto'
         tag-suffix: '-gpu-intel'
@@ -286,6 +312,10 @@
       if: ${{ !cancelled() && github.repository == 'mudler/LocalAI' && needs.changes.outputs.build == 'true' }}
       needs: [changes, hipblas-jobs]
       uses: ./.github/workflows/image_merge.yml
+      permissions:
+        actions: read
+        contents: read
+        packages: write
       with:
         tag-latest: 'auto'
         tag-suffix: '-gpu-hipblas'
@@ -299,6 +329,10 @@
       if: ${{ !cancelled() && github.repository == 'mudler/LocalAI' && needs.changes.outputs.build == 'true' }}
       needs: [changes, gh-runner]
       uses: ./.github/workflows/image_merge.yml
+      permissions:
+        actions: read
+        contents: read
+        packages: write
       with:
         tag-latest: 'auto'
         tag-suffix: '-nvidia-l4t-arm64'
@@ -312,6 +346,10 @@
       if: ${{ !cancelled() && github.repository == 'mudler/LocalAI' && needs.changes.outputs.build == 'true' }}
       needs: [changes, gh-runner]
       uses: ./.github/workflows/image_merge.yml
+      permissions:
+        actions: read
+        contents: read
+        packages: write
       with:
         tag-latest: 'auto'
         tag-suffix: '-nvidia-l4t-arm64-cuda-13'
@@ -325,6 +363,9 @@
       needs: changes
       if: github.repository == 'mudler/LocalAI' && needs.changes.outputs.build == 'true'
       uses: ./.github/workflows/image_build.yml
+      permissions:
+        contents: read
+        packages: write
       with:
         tag-latest: ${{ matrix.tag-latest }}
         tag-suffix: ${{ matrix.tag-suffix }}

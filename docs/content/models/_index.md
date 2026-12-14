@@ -7,7 +7,7 @@ description = "Browse and install models from the model gallery, with the web in
 keywords = ["models","gallery","install model"]
 +++
 
-The model gallery is a curated collection of models configurations for [LocalAI](https://github.com/go-skynet/LocalAI) that enables one-click install of models directly from the LocalAI Web interface.
+The model gallery is a curated collection of models configurations for [LocalAI](https://github.com/mudler/LocalAI) that enables one-click install of models directly from the LocalAI Web interface.
 
 To see what the models can do, such as text, speech, images and video, see [What models can do]({{% relref "/models/capabilities" %}}). For engines with their own page, see [Engines]({{% relref "/models/engines" %}}). To fine-tune or quantize a model, see [Train and quantize]({{% relref "/models/training" %}}).
 
@@ -834,6 +834,14 @@ curl http://localhost:8080/models/available | jq '.[] | .name | select(contains(
 
 curl http://localhost:8080/models/available | jq '.[] | .urls | select(. != null) | add | select(contains("orca"))'
 ```
+
+If one of several configured galleries cannot be read, it is skipped and the
+others are still listed. The answer is still `200`. The skipped galleries are
+named in the `X-Gallery-Warnings` response header, a JSON list of `source` and
+`reason`; the web UI shows them as "Could not read: name" on the Models and
+Backends pages (`/api/models` and `/api/backends` carry the same list in a
+`warnings` field). The call fails only when every gallery failed and nothing
+was found. The same holds for `/backends/available`.
 
 ### How to install a model from the repositories
 

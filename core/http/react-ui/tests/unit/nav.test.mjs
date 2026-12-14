@@ -101,6 +101,22 @@ test('nav: without a list the rows are the default sidebar, and a default edit s
   assert.deepEqual(sections([], { available: ALL }).flatMap(s => s.entries.map(e => e.id)), [...NAV_BUILTIN_IDS])
 })
 
+test('nav: the default rows are the default sidebar, groups included', () => {
+  const rows = defaultRows({ workspace: 'W', build: 'B' })
+  assert.deepEqual(rows.map(r => r.id || r.group), ['home', 'W', 'projects', 'files', 'pages', 'memory', 'B', 'agents', 'skills', 'connections', 'addons', 'models'])
+  assert.deepEqual(editorRows([], { workspace: 'W', build: 'B' }).rows, rows)
+})
+
+// A file written before the default order changed keeps its sidebar: what it
+// does not list is still added in the order of that time.
+test('nav: a written file draws the same sidebar as before', () => {
+  const ids = (items) => sections(readItems({ items }), { available: ALL }).flatMap(s => s.entries.map(e => e.id))
+  assert.deepEqual(ids([{ id: 'skills' }]), ['skills', 'home', 'files', 'projects', 'pages', 'agents', 'connections', 'memory', 'models', 'addons'])
+  const full = ['home', 'files', 'projects', 'pages', 'agents', 'connections', 'memory', 'skills', 'models', 'addons']
+  assert.deepEqual(ids(full.map(id => ({ id }))), full)
+  assert.deepEqual(cleanRows(editorRows(readItems({ items: full.map(id => ({ id })) })).rows), full.map(id => ({ id })))
+})
+
 test('nav: the editor rows list every built-in entry and keep what this version does not know', () => {
   const { rows, extras } = editorRows(readItems({ items: [{ id: 'skills' }, { id: 'future-thing', label: 'x' }, { group: 'G' }] }))
   assert.equal(rows[0].id, 'skills')
@@ -111,7 +127,7 @@ test('nav: the editor rows list every built-in entry and keep what this version 
 })
 
 test('nav: reorder, rename, hide, group and link produce the list the file needs', () => {
-  let rows = editorRows([]).rows
+  let rows = editorRows(readItems({ items: [{ id: 'home' }] })).rows
   rows = move(rows, 4, 0) // agents first
   rows = rename(rows, 0, ' Bots ')
   rows = setHidden(rows, 1, true) // home: never

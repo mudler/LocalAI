@@ -167,7 +167,55 @@ func (r VersionRange) isHostAPI() bool {
 // an event of type resource or with a path.
 // Level 22: capabilities.toolDefinitions[].execution.customProfiles (the
 // provider runs profiles an administrator added).
-const HostFeatureLevel uint64 = 23
+// Level 23: librarySources.
+// Level 24: several delegated agents (DelegationView.Agents and
+// AgentRunRequest.AgentID) and the tools of each (DelegationAgentRef.Tools).
+// Not a manifest field: an add-on declares the level to be given several
+// agents, see DelegatedAgentsFeatureLevel.
+// Level 25: tool.call, conversation.get and conversation.post. Not a manifest
+// field, see ConversationToolsFeatureLevel.
+// Level 26: inbox.post. Not a manifest field, see InboxFeatureLevel.
+// Level 27: capabilities.delegation (agentSetup, agentRoles, notifyPurposes),
+// with the purpose of connector.notify and the role of agent.run, see
+// AgentSetupFeatureLevel.
+// Level 28: agent runs that wait for a free place of their agent (agent.run
+// and agent.result answer "waiting", with a place in line), and
+// DelegationAgentRef.RunsAtOnce. Not a manifest field, see
+// AgentRunWaitFeatureLevel.
+// Level 29: workspace.export.chat and DelegationView.ChatExport, and the files
+// of connector.notify and conversation.post with DelegationView.MessageFiles.
+// Not a manifest field, see FileHandoffFeatureLevel.
+// Level 30: capabilities.events[].recipients, detail and overdue (reminder
+// sources) and the {dot.path} placeholders of a link, see
+// RemindersFeatureLevel.
+// Level 31: capabilities.ui.widgets (components a person may add to Home), see
+// WidgetsFeatureLevel.
+// Level 32: users.limit.set, users.limit.clear and users.limit.status. Not a
+// manifest field, see UserLimitFeatureLevel.
+// Level 33: capabilities.resources.agentDefault (an agent with no list may use
+// every resource), and, not manifest fields, Request.AgentLimit,
+// DelegationAgentRef.Limit, resources.register and resources.release, and
+// NotifyRequest.ResourceID, see AgentScopeFeatureLevel.
+// Level 34: p2p.relays.set, p2p.relays.credential.set,
+// p2p.relays.credential.delete and p2p.status. Not a manifest field, see
+// P2PRelaysFeatureLevel.
+// Level 35: the key argument of workspace.materialize, which answers with the
+// key of the content of the view. Not a manifest field, see
+// ViewKeyFeatureLevel.
+// Level 36: connectionId on delegation.get connections and connector.notify.
+// Level 37: explicit group destinations on connector messages and actions.
+// Level 38: opt-in notification defaults and scoped destinations.
+const HostFeatureLevel uint64 = 38
+
+// NotificationDestinationsFeatureLevel lets an add-on target an approved
+// destination within one delegated connection.
+const NotificationDestinationsFeatureLevel uint64 = 38
+
+// ConnectorGroupFeatureLevel lets connectors identify group conversations.
+const ConnectorGroupFeatureLevel uint64 = 37
+
+// NotifyConnectionFeatureLevel lets an add-on address one delegated connection.
+const NotifyConnectionFeatureLevel uint64 = 36
 
 // CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
 const CustomProfilesFeatureLevel uint64 = 22
@@ -212,6 +260,18 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if r := m.Capabilities.Resources; r != nil && r.AgentDefault != "" {
+		return AgentScopeFeatureLevel
+	}
+	if u := m.Capabilities.UI; u != nil && u.Widgets != nil {
+		return WidgetsFeatureLevel
+	}
+	if slices.ContainsFunc(m.Capabilities.Events, func(d EventDeclaration) bool { return d.usesReminders() || d.usesLinkPaths() }) {
+		return RemindersFeatureLevel
+	}
+	if m.Capabilities.Delegation != nil {
+		return AgentSetupFeatureLevel
+	}
 	if m.LibrarySources != nil {
 		return 23
 	}
@@ -448,6 +508,11 @@ type Capabilities struct {
 	// reacts to (see eventsubscribe.go). The host delivers them with the op
 	// events.deliver of the /events route. Feature level 21.
 	Subscribes []EventSubscription `json:"subscribes,omitempty"`
+
+	// Delegation declares what the add-on suggests for the agent that works
+	// for it, the roles of its delegated agents and the purposes of its
+	// messages (see agentsetup.go). Feature level 27.
+	Delegation *DelegationCapability `json:"delegation,omitempty"`
 }
 
 // ResourceTools maps the host's UI-only resource management operations to
@@ -466,6 +531,11 @@ type ResourceTools struct {
 	// needs feature level 2 and a List mapping, because the host builds the
 	// choices from the list tool.
 	AgentScoped bool `json:"agentScoped,omitempty"`
+	// AgentDefault says what an agent with no list of this add-on gets. The
+	// only value is "all": the agent may then use every resource. Empty keeps
+	// the rule that no list means no resource. A list always limits. It needs
+	// AgentScoped and feature level 33.
+	AgentDefault string `json:"agentDefault,omitempty"`
 	// Create is a tool of Tools whose definition has the kind create.
 	Create string `json:"create,omitempty"`
 	// Rename is a tool of Tools whose definition has the kind schema and takes
@@ -528,6 +598,9 @@ func validateResourceTools(c Capabilities) error {
 	if r.AgentScoped && r.List == nil {
 		return fmt.Errorf("agentScoped resources need a list mapping")
 	}
+	if r.AgentDefault != "" && (r.AgentDefault != AgentDefaultAll || !r.AgentScoped) {
+		return fmt.Errorf("agentDefault must be %q and needs agentScoped", AgentDefaultAll)
+	}
 	for _, want := range []struct{ name, kind, label string }{
 		{r.Create, ToolKindCreate, "create"}, {r.Rename, ToolKindSchema, "rename"}, {r.Inspect, ToolKindRead, "inspect"},
 	} {
@@ -571,6 +644,9 @@ type UI struct {
 	// the approval card or the result of one of the addon's own tools.
 	Slots     []SlotContribution `json:"slots,omitempty"`
 	Renderers []Renderer         `json:"renderers,omitempty"`
+	// Widgets are components a person may add to Home (see widgets.go).
+	// Feature level 31.
+	Widgets []Widget `json:"widgets,omitempty"`
 	// Controls are host controls the add-on asks the host to draw for it, by
 	// ID from HostControls (see hostcontrols.go). The host draws them with its
 	// own components and settings, and only those EntitledControls admits.
@@ -776,6 +852,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 	if e := validateUserSettings(c.UserSettings); e != nil {
 		return e
 	}
+	if e := validateDelegation(c); e != nil {
+		return e
+	}
 	if e := validateApprovalSettings(c.ToolDefinitions, c.UserSettings, len(c.Credentials) > 0); e != nil {
 		return e
 	}
@@ -853,6 +932,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 			}
 		}
 		if e := validateContributions(u, c.Tools); e != nil {
+			return e
+		}
+		if e := validateWidgets(u.Widgets); e != nil {
 			return e
 		}
 		if e := validateControls(u.Controls); e != nil {

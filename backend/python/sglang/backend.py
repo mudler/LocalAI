@@ -40,7 +40,7 @@ import grpc
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'common'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'common'))
-from python_utils import attach_media_parts
+from python_utils import attach_media_parts, wants_json_object
 from grpc_auth import get_auth_interceptors
 from model_utils import resolve_model_reference
 
@@ -512,7 +512,9 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
             sampling_params[sgl_key] = value
 
         # Grammar → JSON schema or EBNF structured decoding.
-        if getattr(request, "Grammar", ""):
+        if wants_json_object(request):
+            sampling_params["json_schema"] = '{"type": "object"}'
+        elif getattr(request, "Grammar", ""):
             grammar = request.Grammar
             try:
                 json.loads(grammar)

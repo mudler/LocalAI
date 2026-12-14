@@ -36,10 +36,16 @@ type agentRow struct {
 	// Plugins came later: empty for the agents made before, which grant no
 	// plugin, so AutoMigrate is its migration.
 	Plugins string
+	// SendTo came later: empty for the agents made before, which have no list
+	// of destinations, so AutoMigrate is its migration.
+	SendTo  string
 	Network string `gorm:"size:16"`
 	// SandboxProfile came later: empty for the agents made before, which use
 	// the default profile, so AutoMigrate is its migration.
 	SandboxProfile string `gorm:"size:32"`
+	// RunsAtOnce came later: zero for the agents made before, which have no
+	// limit of their own, so AutoMigrate is its migration.
+	RunsAtOnce int `gorm:"not null;default:0"`
 	// Memory came later: empty for the agents made before, which read as
 	// "as before".
 	Memory string `gorm:"size:16"`
@@ -146,6 +152,14 @@ func connectionsJSON(m connsets.Sets) string {
 	return string(raw)
 }
 
+func sendToJSON(l []SendTarget) string {
+	if len(l) == 0 {
+		return ""
+	}
+	raw, _ := json.Marshal(l)
+	return string(raw)
+}
+
 func resourcesJSON(m resourcesets.Sets) string {
 	if len(m) == 0 {
 		return ""
@@ -176,7 +190,7 @@ func listFromJSON(s string) ([]string, error) {
 
 func (r agentRow) agent(folders []folderRow) (Agent, error) {
 	a := Agent{ID: r.ID, Principal: r.Principal, Name: r.Name, Description: r.Description,
-		Instructions: r.Instructions, Model: r.Model, Network: r.Network, SandboxProfile: r.SandboxProfile, Memory: r.Memory, MemorySave: r.MemorySave, ProjectID: r.ProjectID, FolderID: r.FolderID, FolderMode: r.FolderMode, ShareRef: r.ShareRef, Created: r.Created, Updated: r.Updated}
+		Instructions: r.Instructions, Model: r.Model, Network: r.Network, SandboxProfile: r.SandboxProfile, RunsAtOnce: r.RunsAtOnce, Memory: r.Memory, MemorySave: r.MemorySave, ProjectID: r.ProjectID, FolderID: r.FolderID, FolderMode: r.FolderMode, ShareRef: r.ShareRef, Created: r.Created, Updated: r.Updated}
 	if r.MovedAtNano != 0 {
 		a.MovedAt = time.Unix(0, r.MovedAtNano).UTC()
 	}
@@ -184,6 +198,11 @@ func (r agentRow) agent(folders []folderRow) (Agent, error) {
 		a.Folders = append(a.Folders, AgentFolder{Node: f.Node, Mode: f.Mode})
 	}
 	var err error
+	if r.SendTo != "" {
+		if err = json.Unmarshal([]byte(r.SendTo), &a.SendTo); err != nil {
+			return a, err
+		}
+	}
 	if r.Connections != "" {
 		if err = json.Unmarshal([]byte(r.Connections), &a.Connections); err != nil {
 			return a, err
@@ -278,9 +297,9 @@ func (s *gormStore) Put(ctx context.Context, a Agent) error {
 		row := agentRow{ID: a.ID, Principal: a.Principal, NameKey: NameKey(a.Name), Name: a.Name,
 			Description: a.Description, Instructions: a.Instructions, Model: a.Model,
 			MCPServers: listJSON(a.MCPServers), Addons: listJSON(a.Addons),
-			Collections: listJSON(a.Collections), Skills: listJSON(a.Skills), Plugins: listJSON(a.Plugins), Network: a.Network, SandboxProfile: a.SandboxProfile, Memory: a.Memory, MemorySave: a.MemorySave, ProjectID: a.ProjectID,
+			Collections: listJSON(a.Collections), Skills: listJSON(a.Skills), Plugins: listJSON(a.Plugins), Network: a.Network, SandboxProfile: a.SandboxProfile, RunsAtOnce: a.RunsAtOnce, Memory: a.Memory, MemorySave: a.MemorySave, ProjectID: a.ProjectID,
 			FolderID: a.FolderID, FolderMode: a.FolderMode, BuiltinsOff: listJSON(a.BuiltinsOff), BuiltinsOn: listJSON(a.BuiltinsOn), Builtins: listJSON(a.Builtins),
-			Connections: connectionsJSON(a.Connections), Resources: resourcesJSON(a.Resources),
+			SendTo: sendToJSON(a.SendTo), Connections: connectionsJSON(a.Connections), Resources: resourcesJSON(a.Resources),
 			Inputs: fieldsJSON(a.Inputs), Outputs: fieldsJSON(a.Outputs),
 			Created: a.Created, Updated: a.Updated}
 		if !a.MovedAt.IsZero() {
