@@ -3326,10 +3326,11 @@ batch of 512 tokens, T s` gives the result.
 
 - No new read: the batch reads its experts in any case (0082), so the fill
   costs the batch and the device copies.
-- The same share of slots for each layer keeps the fill from evicting the
-  experts it just put in another layer.
-- The experts of the warmup run (one or two tokens, through the slots) stay
-  unless the fill needs their slots.
+- The fill can reuse slots occupied by the initial one- or two-token
+  warmup. Each successful plan marks the host state as newer so the next
+  in-graph lookup uploads the updated slot map and LRU. Otherwise a warmup
+  expert can point to a slot that now holds a different expert. Run
+  `bash tests/moe-cache-preload.sh` after `prepare.sh` to check this on CPU.
 - Batches of 32 tokens or less go through the slots, not the copy callback,
   so a preload size of 32 or less skips the fill.
 - Skipped with an encoder, and when the model has no decoder.
