@@ -428,6 +428,10 @@ message PredictOptions {
   // (see core/promptcache), never from request Metadata.
   string PromptCacheSalt = 57;
 
+  // Opt in to PredictStream progress. Older clients must never receive
+  // extra replies for tokens buffered by the chat parser.
+  bool ReportTokenProgress = 58;
+
   // 24 was never assigned; reserve it so it is not silently reused.
   reserved 24;
 }
@@ -459,6 +463,12 @@ message Reply {
   bytes logprobs = 7;  // JSON-encoded logprobs data matching OpenAI format
   repeated ChatDelta chat_deltas = 8;       // Parsed chat deltas from C++ autoparser (streaming + non-streaming)
   int32 cached_tokens = 9;                  // Prompt tokens served from the backend KV/prompt cache
+
+  // Cumulative accepted completion tokens on a partial reply, or zero
+  // when unavailable. Final usage remains in tokens.
+  int32 progress_tokens = 10;
+  // A metadata-only reply must never reach output or usage callbacks.
+  bool progress_only = 11;
 }
 
 message GrammarTrigger {

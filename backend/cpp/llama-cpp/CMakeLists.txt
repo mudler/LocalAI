@@ -251,6 +251,11 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(stream_peer_test PRIVATE cxx_std_17)
     add_test(NAME stream_peer_test COMMAND stream_peer_test)
 
+    add_executable(stream_replies_test stream_replies_test.cpp stream_replies.h)
+    target_link_libraries(stream_replies_test PRIVATE ${_LLAMA_COMMON_TARGET})
+    target_compile_features(stream_replies_test PRIVATE cxx_std_17)
+    add_test(NAME stream_replies_test COMMAND stream_replies_test)
+
     # The memory fit report and the gpu_layers mapping (nlohmann/json only).
     if (EXISTS "${CMAKE_SOURCE_DIR}/common/engram_placement.h")
         if (EXISTS "${CMAKE_SOURCE_DIR}/common/localai-fit-auto.cpp")

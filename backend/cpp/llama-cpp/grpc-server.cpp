@@ -98,6 +98,7 @@
 #include "passthrough_options.h"
 #include "cached_tokens.h"
 #include "stream_peer.h"
+#include "stream_replies.h"
 #include "realtime_session.h"
 #include "tts_request_options.h"
 #include "transcription_prompt.h"
@@ -4501,7 +4502,7 @@ public:
         // Lambda to build a Reply from JSON + attach chat deltas from a result.
         // Handles both native format ({"content": "..."}) and OAI chat format
         // ({"choices": [{"delta": {"content": "...", "reasoning": "..."}}]}).
-        auto build_reply_from_json = [](const json & res_json, server_task_result * raw_result) -> backend::Reply {
+        auto build_reply_from_json = [](const json & res_json) -> backend::Reply {
             backend::Reply reply;
             std::string completion_text;
 
@@ -4568,46 +4569,30 @@ public:
             }
         };
 
-        // Process first result.
-        // When TASK_RESPONSE_TYPE_OAI_CHAT is used, the first token may
-        // produce a JSON array with a role-init element followed by the
-        // actual content element. We must only attach chat deltas to the
-        // content element — attaching to both would duplicate the first
-        // token since oaicompat_msg_diffs is the same for both.
-        json first_res_json = first_result->to_json();
-        // Upstream llama.cpp (ggml-org/llama.cpp#23884) now emits an initial
-        // "begin" partial whose to_json() returns null, used only to signal the
-        // HTTP layer to flush 200 status headers before any token. gRPC has no
-        // such concept, so there is nothing to emit — the real tokens arrive in
-        // the loop below. Feeding this null into build_reply_from_json would
-        // throw (uncaught) and surface as a generic RPC error.
-        // A write that returns false means the peer is gone for good. Track it
-        // so the loop below stops decoding instead of feeding a dead stream —
-        // see stream_peer.h for why that matters to everyone else's requests.
         llama_grpc::StreamPeer peer;
-
-        if (first_res_json.is_null()) {
-            // skip the begin-of-stream marker
-        } else if (first_res_json.is_array()) {
-            for (const auto & res : first_res_json) {
-                auto reply = build_reply_from_json(res, first_result.get());
-                // Skip chat deltas for role-init elements (have "role" in
-                // delta but no content/reasoning diffs of their own).
-                bool is_role_init = res.contains("choices") && !res["choices"].empty() &&
-                                    res["choices"][0].value("delta", json::object()).contains("role");
-                if (!is_role_init) {
-                    attach_chat_deltas(reply, first_result.get());
+        auto write_result = [&](server_task_result * result) {
+            // The chat serializer omits tokens_predicted. Use accepted tokens
+            // from the raw partial and leave final usage to the normal path.
+            auto * partial = dynamic_cast<server_task_result_cmpl_partial *>(result);
+            const int32_t progress = request->reporttokenprogress() && partial && !partial->is_progress
+                                   ? partial->n_decoded : 0;
+            llama_grpc::write_stream_replies(result->to_json(), progress,
+                    [&](const json * chunk, int32_t count, bool attach) {
+                backend::Reply reply;
+                if (chunk) {
+                    reply = build_reply_from_json(*chunk);
+                    if (attach) {
+                        attach_chat_deltas(reply, result);
+                    }
+                } else {
+                    reply.set_progress_only(true);
                 }
+                reply.set_progress_tokens(count);
                 peer.observe_write(writer->Write(reply));
-                if (peer.gone()) {
-                    break;
-                }
-            }
-        } else {
-            auto reply = build_reply_from_json(first_res_json, first_result.get());
-            attach_chat_deltas(reply, first_result.get());
-            peer.observe_write(writer->Write(reply));
-        }
+                return peer.alive();
+            });
+        };
+        write_result(first_result.get());
 
         // Process subsequent results
         while (rd.has_next()) {
@@ -4621,28 +4606,7 @@ public:
                 break;
             }
 
-            json res_json = result->to_json();
-            if (res_json.is_null()) {
-                // begin-of-stream marker (see note above) — nothing to emit
-                continue;
-            } else if (res_json.is_array()) {
-                for (const auto & res : res_json) {
-                    auto reply = build_reply_from_json(res, result.get());
-                    bool is_role_init = res.contains("choices") && !res["choices"].empty() &&
-                                        res["choices"][0].value("delta", json::object()).contains("role");
-                    if (!is_role_init) {
-                        attach_chat_deltas(reply, result.get());
-                    }
-                    peer.observe_write(writer->Write(reply));
-                    if (peer.gone()) {
-                        break;
-                    }
-                }
-            } else {
-                auto reply = build_reply_from_json(res_json, result.get());
-                attach_chat_deltas(reply, result.get());
-                peer.observe_write(writer->Write(reply));
-            }
+            write_result(result.get());
         }
 
         // Returning here is what releases the slot: ~server_response_reader()
