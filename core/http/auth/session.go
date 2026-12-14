@@ -10,6 +10,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -23,7 +24,40 @@ const (
 // plaintext token (64-char hex string). The stored session ID is the
 // HMAC-SHA256 hash of the token.
 func CreateSession(db *gorm.DB, userID, hmacSecret string) (string, error) {
-	return createSession(db, userID, nil, hmacSecret)
+	var token string
+	err := db.Transaction(func(tx *gorm.DB) error {
+		user, err := lockSessionUser(tx, userID)
+		if err != nil {
+			return err
+		}
+		token, err = createSession(tx, userID, nil, user.CredentialVersion, hmacSecret)
+		return err
+	})
+	return token, err
+}
+
+// ErrCredentialsChanged means the password changed after it was verified.
+var ErrCredentialsChanged = errors.New("credentials changed during authentication")
+
+// CreatePasswordSession creates a session only if the password generation
+// observed before the expensive password check is still current.
+func CreatePasswordSession(db *gorm.DB, userID string, credentialVersion uint64, hmacSecret string) (string, error) {
+	var token string
+	err := db.Transaction(func(tx *gorm.DB) error {
+		user, err := lockSessionUser(tx, userID)
+		if err != nil {
+			return err
+		}
+		if user.CredentialVersion != credentialVersion {
+			return ErrCredentialsChanged
+		}
+		if user.Provider != ProviderLocal || user.Status != StatusActive {
+			return ErrCredentialsChanged
+		}
+		token, err = createSession(tx, userID, nil, credentialVersion, hmacSecret)
+		return err
+	})
+	return token, err
 }
 
 // CreateDeviceSession creates a session for userID that a paired P2P device
@@ -38,11 +72,14 @@ func CreateDeviceSession(db *gorm.DB, userID, deviceID, hmacSecret string) (stri
 	}
 	var token string
 	err := db.Transaction(func(tx *gorm.DB) error {
+		user, err := lockSessionUser(tx, userID)
+		if err != nil {
+			return err
+		}
 		if err := DeleteDeviceSessions(tx, deviceID); err != nil {
 			return fmt.Errorf("failed to end the earlier sessions of the device: %w", err)
 		}
-		var err error
-		token, err = createSession(tx, userID, &deviceID, hmacSecret)
+		token, err = createSession(tx, userID, &deviceID, user.CredentialVersion, hmacSecret)
 		return err
 	})
 	if err != nil {
@@ -60,7 +97,15 @@ func DeleteDeviceSessions(db *gorm.DB, deviceID string) error {
 	return db.Where("device_id = ?", deviceID).Delete(&Session{}).Error
 }
 
-func createSession(db *gorm.DB, userID string, deviceID *string, hmacSecret string) (string, error) {
+func lockSessionUser(tx *gorm.DB, userID string) (*User, error) {
+	var user User
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&user, "id = ?", userID).Error; err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+func createSession(db *gorm.DB, userID string, deviceID *string, credentialVersion uint64, hmacSecret string) (string, error) {
 	b := make([]byte, sessionIDBytes)
 	if _, err := rand.Read(b); err != nil {
 		return "", fmt.Errorf("failed to generate session ID: %w", err)
@@ -71,11 +116,12 @@ func createSession(db *gorm.DB, userID string, deviceID *string, hmacSecret stri
 
 	now := time.Now()
 	session := Session{
-		ID:        hash,
-		UserID:    userID,
-		ExpiresAt: now.Add(sessionDuration),
-		RotatedAt: now,
-		DeviceID:  deviceID,
+		ID:                hash,
+		UserID:            userID,
+		CredentialVersion: credentialVersion,
+		ExpiresAt:         now.Add(sessionDuration),
+		RotatedAt:         now,
+		DeviceID:          deviceID,
 	}
 
 	if err := db.Create(&session).Error; err != nil {
@@ -97,6 +143,9 @@ func ValidateSession(db *gorm.DB, token, hmacSecret string) (*User, *Session) {
 		return nil, nil
 	}
 	if session.User.Status != StatusActive {
+		return nil, nil
+	}
+	if session.CredentialVersion != session.User.CredentialVersion {
 		return nil, nil
 	}
 	return &session.User, &session
@@ -136,10 +185,11 @@ func RotateSession(db *gorm.DB, oldSession *Session, hmacSecret string) (string,
 
 	now := time.Now()
 	newSession := Session{
-		ID:        hash,
-		UserID:    oldSession.UserID,
-		ExpiresAt: oldSession.ExpiresAt,
-		RotatedAt: now,
+		ID:                hash,
+		UserID:            oldSession.UserID,
+		CredentialVersion: oldSession.CredentialVersion,
+		ExpiresAt:         oldSession.ExpiresAt,
+		RotatedAt:         now,
 		// The new session keeps the device, so a revoke still finds it.
 		DeviceID: oldSession.DeviceID,
 	}
@@ -148,6 +198,13 @@ func RotateSession(db *gorm.DB, oldSession *Session, hmacSecret string) (string,
 	// session that a revoke or a logout deleted after the middleware loaded
 	// it must not come back as a new row.
 	err := db.Transaction(func(tx *gorm.DB) error {
+		user, err := lockSessionUser(tx, oldSession.UserID)
+		if err != nil {
+			return err
+		}
+		if user.CredentialVersion != oldSession.CredentialVersion || user.Status != StatusActive {
+			return errSessionGone
+		}
 		res := tx.Where("id = ?", oldSession.ID).Delete(&Session{})
 		if res.Error != nil {
 			return res.Error
@@ -162,6 +219,25 @@ func RotateSession(db *gorm.DB, oldSession *Session, hmacSecret string) (string,
 	}
 
 	return plaintext, nil
+}
+
+// RevokeUserSessions replaces every session of a user with one fresh session.
+// Session creators take the same user-row lock, so none can appear between the
+// delete and the replacement.
+func RevokeUserSessions(db *gorm.DB, userID, hmacSecret string) (string, error) {
+	var token string
+	err := db.Transaction(func(tx *gorm.DB) error {
+		user, err := lockSessionUser(tx, userID)
+		if err != nil {
+			return err
+		}
+		if err := DeleteUserSessions(tx, userID); err != nil {
+			return err
+		}
+		token, err = createSession(tx, userID, nil, user.CredentialVersion, hmacSecret)
+		return err
+	})
+	return token, err
 }
 
 // MaybeRotateSession checks if the session should be rotated and does so if needed.

@@ -849,6 +849,49 @@ go build ./cmd/local-ai
 The `auth` build tag is only left on some tests. The pure-Go driver reads and
 writes the file format of SQLite, so an existing `database.db` opens as it is.
 
+## Recover a password from the server
+
+An operator with access to the auth database can reset an existing local account,
+including the only administrator, without a login session, the old password, or
+SMTP:
+
+```bash
+local-ai auth reset-password --email admin@example.com
+```
+
+The command prompts for the new password twice with input hidden and applies the
+normal password-strength requirements. For automation, read a single password
+from standard input (an optional final LF or CRLF is removed):
+
+```bash
+local-ai auth reset-password --email admin@example.com --password-stdin < /run/secrets/new-password
+```
+
+Run it with the server's database configuration and filesystem permissions. It
+uses `--auth-database-url` (`LOCALAI_AUTH_DATABASE_URL`, or `DATABASE_URL`) when
+set; otherwise it opens `database.db` under `--data-path` (`LOCALAI_DATA_PATH`,
+default `BASEPATH/data`, the same default as the server). For example:
+
+```bash
+local-ai auth reset-password --data-path /srv/localai/data --email admin@example.com
+```
+
+SQLite and PostgreSQL are supported. The command opens an existing database
+without creating or migrating tables; use a binary matching the server version.
+For a container deployment, run it inside the container or with the same data
+volume and database environment. In a cluster, point it at the shared auth
+database. The command can run while the server is live: password changes and
+session creation are ordered through the shared database, so a login that
+verified the old password cannot create a session after the reset.
+
+A successful reset increments the account's credential generation and revokes
+all sessions and outstanding password-reset tokens in the same transaction as
+the password update. Sessions carry that generation and are rejected when it no
+longer matches, even if a stale session row remains. Roles, account
+status, API keys, and account data are preserved; a disabled account stays
+disabled. No account is created. GitHub/OIDC accounts must reset their password
+with their identity provider. An email matching multiple accounts is rejected.
+
 ## Password reset and invite emails
 
 LocalAI can send email through an SMTP server for two things: password reset links for local accounts, and invite links. Set the SMTP server and the external base URL of the instance:

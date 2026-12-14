@@ -25,10 +25,13 @@ type User struct {
 	Provider     string `gorm:"size:50"`  // ProviderLocal, ProviderGitHub, ProviderOIDC
 	Subject      string `gorm:"size:255"` // provider-specific user ID
 	PasswordHash string `json:"-"`        // bcrypt hash, empty for OAuth-only users
-	Role         string `gorm:"size:20;default:user"`
-	Status       string `gorm:"size:20;default:active"` // "active", "pending"
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// CredentialVersion orders password changes against session creation. A
+	// session is valid only while it carries the user's current version.
+	CredentialVersion uint64 `gorm:"not null;default:0" json:"-"`
+	Role              string `gorm:"size:20;default:user"`
+	Status            string `gorm:"size:20;default:active"` // "active", "pending"
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 	// LastActiveAt is when the person last made an authenticated request, to
 	// the minute-scale of LastActiveThrottle. Only admins can read it. Nil
 	// means no activity was recorded yet.
@@ -37,11 +40,12 @@ type User struct {
 
 // Session represents a user login session.
 type Session struct {
-	ID        string `gorm:"primaryKey;size:64"` // HMAC-SHA256 hash of session token
-	UserID    string `gorm:"size:36;index"`
-	ExpiresAt time.Time
-	RotatedAt time.Time
-	CreatedAt time.Time
+	ID                string `gorm:"primaryKey;size:64"` // HMAC-SHA256 hash of session token
+	UserID            string `gorm:"size:36;index"`
+	CredentialVersion uint64 `gorm:"not null;default:0"`
+	ExpiresAt         time.Time
+	RotatedAt         time.Time
+	CreatedAt         time.Time
 	// DeviceID is the P2P device whose credential made the session; nil for
 	// a session made by a sign-in. Revoking the device ends its sessions.
 	DeviceID *string `gorm:"size:64;index"`
