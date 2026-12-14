@@ -59,9 +59,9 @@ func isSharedMemoryGPU(g GPUMemoryInfo) bool {
 
 // ClassifyMemory returns the memory kind of a host from its GPUs, and the
 // GPU it was read from. tegra is true on an NVIDIA Jetson, whose GPU may
-// not report a name. A discrete GPU wins over an integrated one: llama.cpp
-// uses an integrated GPU only when there is no discrete one.
+// not report a name. When all devices are selected, describe the discrete cards.
 func ClassifyMemory(gpus []GPUMemoryInfo, tegra bool) (kind, device string) {
+	gpus = selectedAccelerators(gpus)
 	var shared *GPUMemoryInfo
 	for i := range gpus {
 		if isSharedMemoryGPU(gpus[i]) {

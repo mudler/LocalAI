@@ -104,7 +104,34 @@ static void test_keep_parsable_flags_drops_only_bad_ones() {
     check(dropped.size() == 2 && dropped[0][0] == "--spec-ngram-size-n" && dropped[1][0] == "--bogus", "bad flags reported");
 }
 
+static void test_hybrid_gpu_selection() {
+    using flags = std::vector<llama_grpc::passthrough_flag>;
+    using llama_grpc::apply_hybrid_gpu_selection;
+    const std::vector<llama_grpc::gpu_device> devices = {
+        {"Vulkan2", false}, {"Vulkan0", true}, {"Vulkan1", false}};
+    flags opts = {{"--jinja"}};
+    apply_hybrid_gpu_selection(opts, "discrete", devices);
+    check(opts.size() == 1, "discrete already matches the default");
+    apply_hybrid_gpu_selection(opts, "integrated", {{"CUDA0", false}});
+    apply_hybrid_gpu_selection(opts, "all", {{"ROCm0", true}});
+    check(opts.size() == 1, "single-class backends keep their default");
+    apply_hybrid_gpu_selection(opts, "integrated", devices);
+    check(opts == flags{{"--jinja"}, {"--device", "Vulkan0"}}, "use the backend's integrated device ID");
+
+    opts.clear();
+    apply_hybrid_gpu_selection(opts, "all", devices);
+    check(opts == flags{{"--device", "Vulkan2,Vulkan0,Vulkan1"}}, "one list in backend order");
+
+    for (const auto * key : {"--device", "-dev", "--device=none", "--main-gpu", "-mg", "--tensor-split", "-ts", "--rpc"}) {
+        const flags explicit_opts = {{key, "Vulkan2"}};
+        opts = explicit_opts;
+        apply_hybrid_gpu_selection(opts, "integrated", devices);
+        check(opts == explicit_opts, "explicit placement wins");
+    }
+}
+
 int main() {
+    test_hybrid_gpu_selection();
 #ifndef _WIN32
     test_env_scrub_hides_and_restores();
 #endif
