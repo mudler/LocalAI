@@ -120,6 +120,7 @@ type RuntimeSettings struct {
 	ChatsVisionModel           *string `json:"chats_vision_model,omitempty"`        // model that describes images for the chats
 	ChatsTranscriptionModel    *string `json:"chats_transcription_model,omitempty"` // model that transcribes audio for the chats
 	CollectionsEmbeddingModel  *string `json:"collections_embedding_model,omitempty"`
+	CollectionsRerankerModel   *string `json:"collections_reranker_model,omitempty"`
 	CollectionsMaxChunkingSize *int    `json:"collections_max_chunking_size,omitempty"`
 	CollectionsChunkOverlap    *int    `json:"collections_chunk_overlap,omitempty"`
 	CollectionsDBPath          *string `json:"collections_db_path,omitempty"`

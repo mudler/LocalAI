@@ -83,6 +83,7 @@ var launcherRuntimeFlags = map[string]string{
 	"collections-db-path":                  "collections_db_path",
 	"collections-default-model":            "collections_default_model",
 	"collections-embedding-model":          "collections_embedding_model",
+	"collections-reranker-model":           "collections_reranker_model",
 	"collections-max-chunking-size":        "collections_max_chunking_size",
 	"collections-vector-engine":            "collections_vector_engine",
 	"context-size":                         "context_size",

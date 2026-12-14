@@ -154,6 +154,7 @@ Set these as environment variables or flags. Most can also be set in the
 | `LOCALAI_COLLECTIONS_VECTOR_ENGINE` | `chromem` | The vector engine: `chromem` (files on disk) or `postgres`. |
 | `LOCALAI_COLLECTIONS_DATABASE_URL` | empty | The PostgreSQL URL. Used with the `postgres` engine. |
 | `LOCALAI_COLLECTIONS_EMBEDDING_MODEL` | `granite-embedding-107m-multilingual` | The model that makes the embeddings. |
+| `LOCALAI_COLLECTIONS_RERANKER_MODEL` | empty | A reranker model. A search then takes more candidates from the vector engine and returns the best of them in the order of the reranker. Empty: no reranking. The runtime setting `collections_reranker_model` sets it too; it takes effect after a restart. |
 | `LOCALAI_COLLECTIONS_MAX_CHUNKING_SIZE` | `400` | The largest size of a chunk. |
 | `LOCALAI_COLLECTIONS_CHUNK_OVERLAP` | `0` | How much neighbouring chunks overlap. |
 | `LOCALAI_COLLECTIONS_API_URL` | The LocalAI API of this server | The API that the embedding calls go to. Set it only with a key: the calls then leave the process. |

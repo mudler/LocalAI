@@ -70,7 +70,7 @@ var clusterSettingKeys = []string{
 	// The history of the workers is one for the cluster, and so is its cleanup.
 	"worker_history_retention_days", "worker_history_daily_retention_days",
 	// Collections.
-	"collections_enabled", "collections_default_model", "collections_embedding_model",
+	"collections_enabled", "collections_default_model", "collections_embedding_model", "collections_reranker_model",
 	"collections_max_chunking_size", "collections_chunk_overlap",
 	"collections_vector_engine", "collections_database_url",
 	// Chats: models, tools, network, limits and sharing.

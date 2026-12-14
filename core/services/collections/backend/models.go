@@ -31,6 +31,9 @@ func (b *backendInProcess) settings(name string) (CollectionModelSettings, error
 	if settings.EmbeddingModel == "" {
 		settings.EmbeddingModel = b.cfg.EmbeddingModel
 	}
+	if settings.RerankerModel == "" {
+		settings.RerankerModel = b.cfg.RerankerModel
+	}
 	return settings, nil
 }
 

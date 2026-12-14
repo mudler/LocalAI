@@ -135,6 +135,33 @@ var _ = Describe("Per-collection model settings", func() {
 		Expect(fake.lastModel()).To(Equal("changed"))
 	})
 
+	It("reranks with the server-wide reranker when the collection names none", func() {
+		selected := CollectionModelSettings{}
+		b, _, fake := newModelBackend(&selected)
+		b.cfg.RerankerModel = "server-ranker"
+		Expect(storeText(b, "notes", "a source document")).To(Succeed())
+
+		_, err := b.Search(context.Background(), "notes", "query", 1)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(fake.wasReranked()).To(BeTrue(), "the server-wide reranker was not called")
+		Expect(fake.rerankModel).To(Equal("server-ranker"))
+
+		selected.RerankerModel = "own-ranker"
+		_, err = b.Search(context.Background(), "notes", "query", 1)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(fake.rerankModel).To(Equal("own-ranker"), "the reranker of the collection must win")
+	})
+
+	It("does not rerank when neither the server nor the collection names a reranker", func() {
+		selected := CollectionModelSettings{}
+		b, _, fake := newModelBackend(&selected)
+		Expect(storeText(b, "notes", "a source document")).To(Succeed())
+
+		_, err := b.Search(context.Background(), "notes", "query", 1)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(fake.wasReranked()).To(BeFalse())
+	})
+
 	It("keeps the identity file inside its directory", func() {
 		b := &backendInProcess{cfg: &Config{CollectionDBPath: GinkgoT().TempDir()}}
 		Expect(b.identityPath("../../outside")).To(HavePrefix(b.cfg.CollectionDBPath + "/embedding-models/"))

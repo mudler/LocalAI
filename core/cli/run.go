@@ -251,6 +251,7 @@ type RunCMD struct {
 	CollectionsStateDir        string `env:"LOCALAI_COLLECTIONS_STATE_DIR" help:"State directory of the collections" group:"collections"`
 	CollectionsVectorEngine    string `env:"LOCALAI_COLLECTIONS_VECTOR_ENGINE" help:"Vector engine of the collections: chromem or postgres (default chromem)" group:"collections"`
 	CollectionsEmbeddingModel  string `env:"LOCALAI_COLLECTIONS_EMBEDDING_MODEL" help:"Embedding model of the collections (default granite-embedding-107m-multilingual)" group:"collections"`
+	CollectionsRerankerModel   string `env:"LOCALAI_COLLECTIONS_RERANKER_MODEL" help:"Reranker model that reorders the results of a collection search (default none)" group:"collections"`
 	CollectionsDatabaseURL     string `env:"LOCALAI_COLLECTIONS_DATABASE_URL" help:"Database URL of the collections, for the postgres vector engine" group:"collections"`
 	CollectionsMaxChunkingSize int    `env:"LOCALAI_COLLECTIONS_MAX_CHUNKING_SIZE" help:"Maximum chunking size for collection documents (default 400)" group:"collections"`
 	CollectionsChunkOverlap    int    `env:"LOCALAI_COLLECTIONS_CHUNK_OVERLAP" help:"Chunk overlap size for collection documents (default 0)" group:"collections"`
@@ -911,6 +912,9 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	}
 	if r.CollectionsEmbeddingModel != "" {
 		opts = append(opts, config.WithCollectionsEmbeddingModel(r.CollectionsEmbeddingModel))
+	}
+	if r.CollectionsRerankerModel != "" {
+		opts = append(opts, config.WithCollectionsRerankerModel(r.CollectionsRerankerModel))
 	}
 	if r.CollectionsDatabaseURL != "" {
 		opts = append(opts, config.WithCollectionsDatabaseURL(r.CollectionsDatabaseURL))
