@@ -91,7 +91,7 @@ class Session {
             response.set_pcm(tts_pcm_f32_to_s16(audio));
             response.set_sample_rate(24000);
         } else {
-            response.set_meta(meta.dump());
+            response.set_meta(meta.dump(-1, ' ', false, Json::error_handler_t::replace));
         }
         if (!stream.Write(response)) {
             closed = true;
@@ -137,6 +137,8 @@ class Session {
     }
 
     bool speak(const std::string & text, const Cancelled & stop) {
+        if (stop()) return false;
+        bool emitted = false;
         auto reader = talker.get_response_reader();
         server_task task(SERVER_TASK_TYPE_TTS);
         task.id = reader.get_new_id();
@@ -155,8 +157,14 @@ class Session {
             if (result->is_error()) throw std::runtime_error(result->to_json().dump());
             auto * part = dynamic_cast<server_task_result_tts *>(result.get());
             if (!part) throw std::runtime_error("unexpected Sophon speech result");
-            if (!part->audio.empty()) send("response.audio.delta", {}, part->audio);
-            if (part->final) return true;
+            if (!part->audio.empty()) {
+                send("response.audio.delta", {}, part->audio);
+                emitted = true;
+            }
+            if (part->final) {
+                if (!emitted) throw std::runtime_error("Sophon produced no speech");
+                return !stop();
+            }
         }
         return false;
     }
@@ -194,26 +202,39 @@ class Session {
     }
 
     void respond(uint64_t id, const Json & data) {
+        if (buffer.blocked()) throw std::invalid_argument("Sophon needs a valid new input");
         const auto opts = options(data);
         dialogue.tools = opts.tool_choice == rts::ToolChoice::None ? "" : tools;
         dialogue.max_tokens = opts.max_output_tokens;
-        Cancelled stop = [&] { return closed || turns.cancelled(id) || context.IsCancelled(); };
+        Cancelled cancelled = [&] { return closed || turns.cancelled(id) || context.IsCancelled(); };
         std::string transcript;
+        SpeechQueue speech(cancelled, [&](const std::string & text, const Cancelled & stop) {
+            if (!speak(text, stop) || stop()) return false;
+            // Publish only clauses the talker actually finished. A queued
+            // or interrupted clause must not appear as completed speech.
+            send("response.audio_transcript.delta", {{"delta", text}});
+            transcript += text;
+            return !stop();
+        });
+        Cancelled stop = [&] { return speech.stopped(); };
         const bool ok = dialogue.reply(
             [&](const Request & req, Token token) { return generate(req, token, stop); },
             [&](const std::string & text) {
                 if (stop()) return false;
-                const bool text_only = opts.out_mode == rts::OutMode::Text;
-                send(text_only ? "response.text.delta" : "response.audio_transcript.delta", {{"delta", text}});
+                if (opts.out_mode != rts::OutMode::Text) return speech.submit(text);
+                send("response.text.delta", {{"delta", text}});
                 transcript += text;
-                return text_only || speak(text, stop);
+                return !stop();
             },
             [&](const ToolCall & call) {
                 if (!stop()) send("response.function_call_arguments.done",
                     {{"call_id", call.id}, {"return_call_id", true}, {"name", call.name}, {"arguments", call.arguments}});
-            }, stop);
-        if (!ok && !stop()) throw std::invalid_argument("Sophon needs user input or a pending tool result");
-        send("response.done", {{"status", stop() ? "cancelled" : "completed"}, {"text", transcript}});
+            }, stop, [&] { return speech.drain(); });
+        // Early returns can bypass the history commit callback. Join even
+        // then so a decoder failure reaches the client before response.done.
+        if (!speech.drain() && !cancelled()) throw std::runtime_error("Sophon speech interrupted");
+        if (!ok && !cancelled()) throw std::invalid_argument("Sophon needs user input or a pending tool result");
+        send("response.done", {{"status", cancelled() ? "cancelled" : "completed"}, {"text", transcript}});
     }
 
     void handle(const backend::AudioToAudioRequest & req, uint64_t id) {
@@ -243,10 +264,16 @@ class Session {
         const auto & name = ctl.event();
         const auto data = ctl.payload().empty() ? Json::object() : Json::parse(ctl.payload());
         if (req.has_frame() || name == "input_audio_buffer.commit") {
-            dialogue.hear(buffer.commit());
+            try {
+                dialogue.hear(buffer.commit());
+            } catch (const std::invalid_argument &) {
+                dialogue.discard_pending();
+                throw;
+            }
             send("input_audio_buffer.committed", Json::object());
         } else if (name == "input_audio_buffer.clear") {
-            buffer = {};
+            buffer.clear();
+            if (buffer.blocked()) dialogue.discard_pending();
         } else if (name == "session.update") {
             update(data, false);
         } else if (name == "response.create") {
@@ -256,12 +283,19 @@ class Session {
                 if (!dialogue.tool_result(data.at("call_id"), data.at("output"))) {
                     throw std::invalid_argument("unexpected function result");
                 }
+                buffer.accept_item();
             } else if (data.at("type") == "message" && data.at("role") == "user") {
                 std::string text;
                 for (const auto & part : data.at("content")) {
                     if (part.at("type") == "input_text") text += part.at("text").get<std::string>();
                 }
-                dialogue.type(text);
+                try {
+                    dialogue.type(text);
+                } catch (const std::invalid_argument &) {
+                    dialogue.discard_pending();
+                    throw;
+                }
+                if (!text.empty()) buffer.accept_item();
             } else {
                 throw std::invalid_argument("unsupported conversation item");
             }
@@ -284,8 +318,8 @@ public:
         } catch (const std::exception & e) {
             return {grpc::StatusCode::INVALID_ARGUMENT, e.what()};
         }
-        // Only this worker mutates dialogue state or writes events. The RPC
-        // thread continues reading barge-in audio and cancellation controls.
+        // The worker owns dialogue state and hands off writes to the speech
+        // queue during synthesis. The RPC thread keeps reading controls.
         std::mutex mutex;
         std::condition_variable ready;
         std::deque<std::pair<backend::AudioToAudioRequest, uint64_t>> pending;

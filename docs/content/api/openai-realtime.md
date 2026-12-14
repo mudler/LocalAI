@@ -545,13 +545,18 @@ Open Realtime in the web UI and select `sophon`, or connect to
 `/v1/realtime?model=sophon`. The two brain slots serve one conversation
 at a time. Choose `chelsie` (default) or `brand` for English, or
 `chelsie_zh` or `brand_zh` for Chinese. This configuration uses built-in
-voices only. The backend accepts up to 120 seconds of audio per turn.
+voices only. A pending turn can contain up to 128 KiB of text and 120 seconds
+of audio. Each recording rounds up to the next 160 ms. If audio is malformed
+or too long, the backend rejects the turn. Submit a new input before you
+request another response.
 
 For manual turns, send `input_audio_buffer.commit` and then `response.create`.
 For automatic turns, install `silero-vad-ggml` and set `pipeline.vad` to
 `silero-vad-ggml`. LocalAI decides when to commit in both cases. This
 integration skips Sophon's separate turn judge. Use `response.cancel` to
 interrupt speech. The backend continues to receive audio while replying.
+The model can prepare the next clause while the current clause plays.
+The transcript includes each clause after the talker finishes it.
 
 For client tools, send the function definitions in `session.update`.
 Use `tool_choice: auto` to let the model choose a function or `none` to disable calls.
