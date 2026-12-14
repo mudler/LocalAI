@@ -1481,6 +1481,24 @@ func (a *Application) startAddons() error {
 		}
 		rec, rerr := recovery.New(recovery.Config{
 			Root: c.Root, Host: m.RecoveryHost(), Admin: c.AdminCheck, Account: account,
+			Bindings: a.PortableBindings,
+			Access: func(ctx context.Context, user, id string) error {
+				allow, e := auth.AddonFeatureAccessOf(ctx, a.authDB, user)
+				if e != nil {
+					return e
+				}
+				return allow(id)
+			},
+			Agent: func(ctx context.Context, user, id string) error {
+				if a.studioAgents == nil {
+					return recovery.ErrUnavailable
+				}
+				if user == auth.AddonLocalOwnerID {
+					user = "anonymous"
+				}
+				_, err := a.studioAgents.Get(ctx, user, id)
+				return err
+			},
 			SelectionsDir: filepath.Join(c.Root, "selections"),
 			Retention:     recovery.Retention{Keep: c.BackupKeep, MaxAge: c.BackupMaxAge},
 		})

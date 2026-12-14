@@ -118,10 +118,17 @@ type ForwardVerifier struct {
 }
 
 func (v *ForwardVerifier) Verify(ctx context.Context, peer PeerIdentity, message ForwardedRequest) (contract.Actor, error) {
+	return v.verify(ctx, peer, message, false)
+}
+func (v *ForwardVerifier) verify(ctx context.Context, peer PeerIdentity, message ForwardedRequest, portable bool) (contract.Actor, error) {
+	limit := int(contract.DefaultLimits().EnvelopeBytes)
+	if portable {
+		limit = PortableWireLimit
+	}
 	denied := func() (contract.Actor, error) { return contract.Actor{}, ErrForbidden }
 	now := time.Now()
 	key := v.Keys[peer.ID]
-	if ctx.Err() != nil || !peer.Verified || peer.ID == "" || peer.ID != message.PeerID || v.OwnerID == "" || message.Audience != v.OwnerID || len(key) != ed25519.PublicKeySize || len(message.Body) > int(contract.DefaultLimits().EnvelopeBytes) || len(message.Body) == 0 || len(message.Nonce) < 1 || len(message.Nonce) > 128 || message.OperationID == "" || len(message.OperationID) > 256 || !message.ExpiresAt.After(now) || message.ExpiresAt.After(now.Add(time.Minute)) || !ed25519.Verify(key, message.signingBytes(), message.Signature) {
+	if ctx.Err() != nil || !peer.Verified || peer.ID == "" || peer.ID != message.PeerID || v.OwnerID == "" || message.Audience != v.OwnerID || len(key) != ed25519.PublicKeySize || len(message.Body) > limit || len(message.Body) == 0 || len(message.Nonce) < 1 || len(message.Nonce) > 128 || message.OperationID == "" || len(message.OperationID) > 256 || !message.ExpiresAt.After(now) || message.ExpiresAt.After(now.Add(time.Minute)) || !ed25519.Verify(key, message.signingBytes(), message.Signature) {
 		return denied()
 	}
 	if message.Chat != nil && !message.Chat.Valid() {
@@ -146,15 +153,15 @@ func (v *ForwardVerifier) Verify(ctx context.Context, peer PeerIdentity, message
 	// The signature above covers the body, so the call it names is the one
 	// the frontend sent.
 	check := v.Revalidate
-	if v.Account != nil && forwardedSharing(message.Body) {
+	if !portable && v.Account != nil && forwardedSharing(message.Body) {
 		check = v.Account
 	}
 	// Publisher management retains the named credential even on a host whose
 	// other add-on actions use the synthetic local owner.
-	if v.PublisherAdmin != nil && forwardedPublisher(message.Body) {
+	if !portable && v.PublisherAdmin != nil && forwardedPublisher(message.Body) {
 		check = v.PublisherAdmin
 	}
-	if v.ReminderPerson != nil && a.Mode == "named-user" && forwardedReminderTest(message.Body) {
+	if !portable && v.ReminderPerson != nil && a.Mode == "named-user" && forwardedReminderTest(message.Body) {
 		check = v.ReminderPerson
 	}
 	if err := ClassifyCheck(check(ctx, a)); err != nil {

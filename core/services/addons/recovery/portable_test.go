@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: MIT
+package recovery_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+
+	"github.com/mudler/LocalAI/core/services/addons/policy"
+	"github.com/mudler/LocalAI/core/services/addons/recovery"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+var _ = Describe("portable recovery", func() {
+	ctx := context.Background()
+	request := func() recovery.PortableRequest {
+		return recovery.PortableRequest{IDs: []string{addon}, Passphrase: "a long test passphrase"}
+	}
+	It("transfers WAL rows, files and ownership to a fresh owner exactly once", func() {
+		src := newRig(policy.ModeNamedUser, "alice")
+		dst := newRig(policy.ModeNamedUser, "bob")
+		src.seed(3)
+		key := src.register("alice")
+		q := request()
+		export, err := src.rec.Portable(ctx, src.admin(), "export", q)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(export.Archive).NotTo(ContainSubstring("alice"))
+		Expect(src.host.info.Running).To(BeTrue())
+		q.Archive = export.Archive
+		preview, err := dst.rec.Portable(ctx, dst.admin(), "preview", q)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(preview.Users).To(ContainElement("alice"))
+		Expect(preview.Blockers).NotTo(BeEmpty())
+		q.RestoreID = preview.RestoreID
+		_, err = dst.rec.Portable(ctx, dst.admin(), "restore", q)
+		Expect(err).To(HaveOccurred())
+		q.Users = map[string]string{"alice": "bob"}
+		_, err = dst.rec.Portable(ctx, dst.admin(), "restore", q)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(dst.rowsIn(dst.dbPath())).To(Equal(3))
+		state, err := dst.port.Export(ctx, addon)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(state.Policy)).To(ContainSubstring(key.ResourceID))
+		Expect(string(state.Policy)).To(ContainSubstring("bob"))
+		Expect(filepath.Join(dst.host.data, "exports", "scratch.csv")).NotTo(BeAnExistingFile())
+		dst.addRow("edit")
+		dst.newRecovery()
+		Expect(dst.rec.Reconcile(ctx)).To(Succeed())
+		_, err = dst.rec.Portable(ctx, dst.admin(), "restore", q)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(dst.rowsIn(dst.dbPath())).To(Equal(4))
+	})
+	It("rejects bad archives, revoked mappings and incompatible packages before writes and rolls back an interrupted swap", func() {
+		src := newRig(policy.ModeNamedUser, "alice")
+		dst := newRig(policy.ModeNamedUser, "bob")
+		src.seed(2)
+		src.register("alice")
+		dst.seed(1)
+		dst.closeDBs()
+		q := request()
+		out, e := src.rec.Portable(ctx, src.admin(), "export", q)
+		Expect(e).NotTo(HaveOccurred())
+		q.Archive = out.Archive
+		q.Passphrase += "!"
+		_, e = dst.rec.Portable(ctx, dst.admin(), "preview", q)
+		Expect(e).To(HaveOccurred())
+		q.Passphrase = request().Passphrase
+		q.Archive[20] ^= 1
+		_, e = dst.rec.Portable(ctx, dst.admin(), "preview", q)
+		Expect(e).To(HaveOccurred())
+		q.Archive[20] ^= 1
+		q.Users = map[string]string{"alice": "bob"}
+		p, e := dst.rec.Portable(ctx, dst.admin(), "preview", q)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(p.Conflicts).NotTo(BeEmpty())
+		q.RestoreID = p.RestoreID
+		restore := func() error { _, err := dst.rec.Portable(ctx, dst.admin(), "restore", q); return err }
+		Expect(restore()).To(HaveOccurred())
+		q.Replace = true
+		dst.accounts.gone["bob"] = true
+		Expect(restore()).To(HaveOccurred())
+		delete(dst.accounts.gone, "bob")
+		dst.host.info.Receipt.Manifest.Version = "0.0.1"
+		Expect(restore()).To(HaveOccurred())
+		dst.host.info.Receipt.Manifest.Version = "0.1.0"
+		dst.rec.SetFailpoint(func(phase string) error {
+			if phase == "restore-swap-mid" {
+				return errors.New("interrupt")
+			}
+			return nil
+		})
+		Expect(restore()).To(HaveOccurred())
+		Expect(dst.rowsIn(dst.dbPath())).To(Equal(1))
+		dst.rec.SetFailpoint(nil)
+		Expect(restore()).To(Succeed())
+		Expect(dst.rowsIn(dst.dbPath())).To(Equal(2))
+	})
+	It("resumes the source even when capture fails", func() {
+		src := newRig(policy.ModeNamedUser, "alice")
+		src.seed(1)
+		src.rec.SetFailpoint(func(string) error { return errors.New("disk full") })
+		_, e := src.rec.Portable(ctx, src.admin(), "export", request())
+		Expect(e).To(HaveOccurred())
+		Expect(src.host.info.Running).To(BeTrue())
+		_, e = os.Stat(src.dbPath())
+		Expect(e).NotTo(HaveOccurred())
+	})
+})

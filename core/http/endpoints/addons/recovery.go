@@ -323,3 +323,47 @@ func PurgeAddon(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFun
 			}{r.Scope, r.Confirm}
 		})
 }
+
+// PortableRecovery handles encrypted archives on the administrator's own tab.
+// @Summary Move add-on data between instances
+// @Description Browser session only. Send X-LocalAI-Confirm equal to operationId. Recheck mappings with preview before restore. Only confirm handoff after stopping source listeners.
+// @Tags Addons
+// @Accept json
+// @Produce json
+// @Param request body recovery.PortableRequest true "Portable backup request"
+// @Success 200 {object} recovery.PortableResult
+// @Failure 400,403,409,503 {object} AddonErrorResponse
+// @Router /api/addons/recovery/portable/inventory [post]
+// @Router /api/addons/recovery/portable/export [post]
+// @Router /api/addons/recovery/portable/preview [post]
+// @Router /api/addons/recovery/portable/restore [post]
+// @Router /api/addons/recovery/portable/handoff [post]
+func PortableRecovery(g *gateway.Gateway, db *gorm.DB, action string, opts ...Option) echo.HandlerFunc {
+	s := resolve(opts)
+	return func(c echo.Context) error {
+		privateHeaders(c)
+		a, e := actor(c, db, s)
+		if e != nil {
+			return denied(c, e)
+		}
+		if e = administrator(c, db, a, s); e != nil {
+			return failure(c, 403, "Addon administration required")
+		}
+		var q recovery.PortableRequest
+		limit := int64(2 << 20)
+		if action == "restore" || action == "preview" {
+			limit = gateway.PortableWireLimit
+		}
+		if decodeWithLimit(c, &q, limit) != nil || q.OperationID == "" || len(q.OperationID) > 256 {
+			return failure(c, 400, "Invalid portable recovery request")
+		}
+		if !humanSurface(c, s, a, q.OperationID) {
+			return failure(c, 403, "This action requires your own browser session")
+		}
+		if g == nil {
+			return failure(c, 503, "Addons unavailable")
+		}
+		c.SetRequest(c.Request().WithContext(gateway.WithHumanSurface(c.Request().Context())))
+		return recoveryCall(c, g, a, "", q.OperationID, gateway.ActionPortable, gateway.PortableCall{Action: action, Request: q})
+	}
+}

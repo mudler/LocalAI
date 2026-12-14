@@ -170,7 +170,20 @@ func (s *Store) restoreAddon(ctx context.Context, snap addonSnapshot, o recovery
 	if !snap.Created.IsZero() && (since.IsZero() || snap.Created.Before(since)) {
 		since = snap.Created
 	}
-	err := s.mutate(func(d *document) error {
+	// Do not use the source clock to decide which destination revocations count.
+	if o.Portable {
+		since = time.Time{}
+	}
+	mutate := s.mutate
+	if o.Preview {
+		mutate = func(f func(*document) error) error {
+			s.mu.Lock()
+			snapshot := s.doc.clone()
+			s.mu.Unlock()
+			return f(snapshot)
+		}
+	}
+	err := mutate(func(d *document) error {
 		rep = recovery.RestoreReport{}
 		// Lowerings older than the floor may have been dropped from the log.
 		// Nothing in the backup can then be shown to be still allowed: the
@@ -179,6 +192,9 @@ func (s *Store) restoreAddon(ctx context.Context, snap addonSnapshot, o recovery
 		rep.HistoryTruncated = truncated
 		for id, r := range d.Resources {
 			if r.Kind == addonKind(snap.AddonID) {
+				if o.Portable && r.State != stateActive {
+					return recovery.ErrBusy
+				}
 				delete(d.Resources, id)
 			}
 		}
@@ -189,6 +205,9 @@ func (s *Store) restoreAddon(ctx context.Context, snap addonSnapshot, o recovery
 		sort.Strings(ids)
 		for _, id := range ids {
 			sr := snap.Resources[id]
+			if o.Portable && d.Deleted[id] != nil {
+				return recovery.ErrForbidden
+			}
 			if other, taken := d.Resources[id]; taken && other.Kind != addonKind(snap.AddonID) {
 				rep.ResourcesSkipped = append(rep.ResourcesSkipped, id)
 				continue
@@ -249,6 +268,9 @@ func (s *Store) restoreAddon(ctx context.Context, snap addonSnapshot, o recovery
 			}
 			d.Resources[id] = &record{Kind: addonKind(snap.AddonID), AddonID: snap.AddonID, Owner: owner, State: stateActive, Grants: grants}
 			rep.ResourcesRestored++
+		}
+		if o.Portable && (len(rep.ResourcesSkipped) > 0 || rep.GrantsDropped > 0 || rep.Revoked > 0) {
+			return recovery.ErrForbidden
 		}
 		return nil
 	})
@@ -424,6 +446,9 @@ func (r *RecoveryPort) Restore(ctx context.Context, addonID string, state recove
 			return rep, err
 		}
 		return rep, err
+	}
+	if o.Preview {
+		return rep, nil
 	}
 	if r.Broker != nil {
 		c, u, err := r.Broker.afterRestore(addonID)

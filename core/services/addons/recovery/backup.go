@@ -97,8 +97,9 @@ type Recovery struct {
 }
 
 type lockSet struct {
-	mu   sync.Mutex
-	busy map[string]bool
+	portable sync.Mutex
+	mu       sync.Mutex
+	busy     map[string]bool
 }
 
 // New returns a Recovery. Config.Root must be an absolute path.
