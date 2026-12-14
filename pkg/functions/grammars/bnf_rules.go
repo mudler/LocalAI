@@ -1,8 +1,10 @@
 package grammars
 
 import (
+	"bytes"
 	"encoding/json"
 	"regexp"
+	"strings"
 )
 
 var (
@@ -57,10 +59,15 @@ const (
   )? "]"`
 )
 
+// jsonString returns the JSON encoding of v, as the model must write it.
+// HTML characters are kept as they are: json.Marshal would write & as \u0026,
+// which the escaped grammar literal would then force the model to type.
 func jsonString(v any) (string, error) {
-	b, err := json.Marshal(v)
-	if err != nil {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
 		return "", err
 	}
-	return string(b), nil
+	return strings.TrimSuffix(buf.String(), "\n"), nil
 }
