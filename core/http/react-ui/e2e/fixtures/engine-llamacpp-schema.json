@@ -2004,7 +2004,7 @@
       "option": "localai_split_gate",
       "type": "bool",
       "default": "auto",
-      "doc": "The fused matrix-vector kernel reads gate weights in a separate loop for short rows. Auto enables this on Jetson Thor and for dense Q4_K rows of 1536 values on NVIDIA Ampere or newer. On enables it wherever the kernel supports short rows. Off uses the upstream loop.",
+      "doc": "The fused matrix-vector kernel reads gate weights in a separate loop for short rows. Auto enables this on Jetson Thor and for dense Q4_K rows of 1536 values or dense Q3_K rows of 2048 values on NVIDIA Ampere or newer. On enables it wherever the kernel supports short rows. Off uses the upstream loop.",
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_SPLIT_GATE",
