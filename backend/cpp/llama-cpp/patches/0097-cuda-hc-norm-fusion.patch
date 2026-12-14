@@ -19,9 +19,9 @@ diff --git a/ggml/src/ggml-cuda/common.cuh b/ggml/src/ggml-cuda/common.cuh
 index bab0d8d24..efd643ddd 100644
 --- a/ggml/src/ggml-cuda/common.cuh
 +++ b/ggml/src/ggml-cuda/common.cuh
-@@ -1470,9 +1470,22 @@ struct ggml_cuda_stream_context;
- // defined in internal-ops.cuh
- struct ggml_cuda_internal_async;
+@@ -1490,9 +1490,22 @@ static inline ggml_tensor * ggml_cuda_convert_scratch(const ggml_tensor * producer) {
+     return scratch;
+ }
  
 +// LocalAI 0097: the fused norm of a hyper-connection mix, see localai-hc-norm.cuh. The RMS_NORM and MUL nodes
 +// are skipped, so the normalised stream is never written; the MUL_MAT that reads it quantises it from the raw
