@@ -75,6 +75,7 @@ export function localModelRows(systemInfo) {
         cpu_percent: finite(proc?.cpu_percent),
         started_at: proc?.started_at || null,
         // Optional: null when the server reports no rate for the model.
+        ...(model.live ? { live: model.live } : {}),
         tokens_per_second: readModelTps(model),
         ttft_p50_ms: readModelTtft(model),
       }

@@ -10,14 +10,15 @@ import { weightsInForce } from '../utils/connectionWeights'
 import { hardwareOf, statusOf } from '../utils/workerStatus'
 import { ageText, summarizeHistory } from '../utils/readings'
 import { usePolling } from '../hooks/usePolling'
-import { useTelemetryHistory } from '../hooks/useTelemetryHistory'
+import { useReadingClock, useTelemetryHistory } from '../hooks/useTelemetryHistory'
 import { useChartWindow } from '../hooks/useChartWindow'
+import LiveThroughput from '../components/swarm/LiveThroughput'
 import WindowPicker from '../components/swarm/WindowPicker'
 import DaysHistory from '../components/swarm/DaysHistory'
 import { useClusterSettings } from '../hooks/useClusterSettings'
 import { useAuth } from '../context/AuthContext'
 import { useOperateSummary } from '../contexts/OperateSummaryContext'
-import { NO_VALUE, readNodeList, readTelemetry } from '../utils/nodeTelemetry'
+import { LIVE_POLL_MS, NO_VALUE, readNodeList, readTelemetry } from '../utils/nodeTelemetry'
 import { useUpdates } from '../contexts/UpdatesContext'
 import { entriesFromPairs, entryOf } from '../utils/nodeUpdates'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
@@ -118,11 +119,12 @@ export default function NodeDetail() {
   // Another worker must not show what the last one had.
   useEffect(() => { setModels([]); setBackends({ list: [], error: '' }); refresh() }, [refresh])
   useEffect(() => { setStorageDrafts(NO_DRAFTS) }, [id])
-  usePolling(() => refresh({ quiet: true }), 10_000, { immediate: false, enabled: !!node })
+  usePolling(() => refresh({ quiet: true }), LIVE_POLL_MS, { immediate: false, enabled: !!node })
 
   // The last hour of this worker's readings, while the page is open, and the
   // window the charts show.
   const measured = Boolean(node) && node?.node_type !== 'agent'
+  const now = useReadingClock(Boolean(node?.telemetry?.live))
   const history = useTelemetryHistory(id, { enabled: measured })
   const charts = useChartWindow(id, history, { enabled: measured })
 
@@ -228,7 +230,6 @@ export default function NodeDetail() {
   const replicaCounts = {}
   models.forEach(m => { replicaCounts[m.model_name] = (replicaCounts[m.model_name] || 0) + 1 })
   const logTarget = (m) => `/app/node-backend-logs/${encodeURIComponent(id)}/${encodeURIComponent(`${m.model_name}#${m.replica_index ?? 0}`)}`
-  const now = Date.now()
   const telemetry = readTelemetry(node, { down, now })
   const seen = node.last_heartbeat ? timeAgo(node.last_heartbeat) : t('detail.never')
   const age = ts => ageText(ts, tc, now)
@@ -256,7 +257,7 @@ export default function NodeDetail() {
   const notReported = (key, label) => figure(key, label, NO_VALUE, tc('reading.unreported'))
   const figures = [
     ...(isAgent ? [] : rateFigures({ reading: telemetry, history, down, t: tc, now })),
-    figure('flight', t('detail.inFlight'), String(node.in_flight_count || 0)),
+    figure('flight', t('detail.inFlight'), telemetry.live ? String(telemetry.live.inFlight ?? NO_VALUE) : String(node.in_flight_count || 0)),
     cpuPercent === null
       ? notReported('cpu', 'CPU')
       : figure('cpu', 'CPU', String(Math.round(cpuPercent)), [
@@ -338,6 +339,7 @@ export default function NodeDetail() {
 
       {!isAgent && (
         <div className="wk-section">
+          <LiveThroughput reading={telemetry} history={history} now={now} />
           <WindowPicker value={charts.window} onChange={charts.setWindow} stored={charts.stored} />
           <MachineBand
             lastSeen={Date.parse(node.last_heartbeat)}

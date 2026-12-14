@@ -316,6 +316,23 @@
       "done": "Listo"
     }
   },
+  "live": {
+    "total": "Salida total",
+    "perStream": "Por flujo",
+    "generating": "Flujos activos",
+    "streams": "Flujos",
+    "prefill": "Procesamiento inicial",
+    "window": "Últimos 10 s",
+    "age": "Hace {{n}} s",
+    "minute": "Último minuto",
+    "unavailable": "Tasa en vivo no disponible",
+    "waiting": "Esperando la salida",
+    "completed": "Solicitudes completadas",
+    "history": "Salida durante la generación",
+    "partial": "Parcial · {{reporting}}/{{total}}",
+    "help": "Cómo interpretar las tasas",
+    "explanation": "La salida total incluye los segundos de inactividad. La tasa por flujo divide la salida por la suma de los tiempos de generación de todos los flujos. El procesamiento inicial mide los prompts de las solicitudes que terminaron en los últimos 10 segundos. Los huecos indican que faltan datos. Usa las flechas para consultar cada segundo."
+  },
   "telemetry": {
     "label": "Lecturas en vivo",
     "throughput": "Rendimiento",

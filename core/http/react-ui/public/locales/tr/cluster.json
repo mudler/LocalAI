@@ -316,6 +316,23 @@
       "done": "Bitti"
     }
   },
+  "live": {
+    "total": "Toplam çıktı",
+    "perStream": "Akış başına",
+    "generating": "Etkin akışlar",
+    "streams": "Akışlar",
+    "prefill": "Ön doldurma",
+    "window": "Son 10 sn",
+    "age": "{{n}} sn önce",
+    "minute": "Son dakika",
+    "unavailable": "Anlık hız kullanılamıyor",
+    "waiting": "Çıktı bekleniyor",
+    "completed": "Tamamlanan istekler",
+    "history": "Üretim sırasındaki çıktı",
+    "partial": "Kısmi · {{reporting}}/{{total}}",
+    "help": "Hızları okuma",
+    "explanation": "Toplam çıktı boşta geçen saniyeleri içerir. Akış başına hız, çıktının tüm akışların toplam üretim süresine bölümüdür. Ön doldurma, son 10 saniyede biten isteklerin istem işleme hızını ölçer. Boşluklar eksik verileri gösterir. Her saniyeyi incelemek için ok tuşlarını kullanın."
+  },
   "telemetry": {
     "label": "Canlı ölçümler",
     "throughput": "Verim",

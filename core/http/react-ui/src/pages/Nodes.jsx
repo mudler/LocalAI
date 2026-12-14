@@ -7,7 +7,7 @@ import { DRAINABLE_STATUSES, paginateNodes, runBounded, sortNodes } from '../uti
 import { DISTRIBUTED_COMMAND, attentionOf, isDown, memoryOf, updateTargets } from '../utils/swarm'
 import { chipCounts, isSplit, matchesChip, matchesQuery, rosterSummary, splitAsRow } from '../utils/workerRoster'
 import { useNodeList, usePhone, useReplicas } from '../hooks/useSwarm'
-import { useFleetHistory } from '../hooks/useTelemetryHistory'
+import { useFleetHistory, useReadingClock } from '../hooks/useTelemetryHistory'
 import { fleetTelemetry } from '../utils/nodeTelemetry'
 import { brokenConnections } from '../utils/workerStatus'
 import { useClusterSettings } from '../hooks/useClusterSettings'
@@ -131,7 +131,8 @@ export default function Nodes() {
   const strip = useMemo(() => rosterSummary(allRows, reasons, modelsByNode), [allRows, reasons, modelsByNode])
   // The readings of now for the totals of the strip, and the last hour of every
   // worker in one request for the graphs.
-  const fleet = useMemo(() => fleetTelemetry(nodes, aggregates, { isDown }), [nodes, aggregates])
+  const now = useReadingClock(nodes.some(node => node.telemetry?.live))
+  const fleet = fleetTelemetry(nodes, aggregates, { isDown, now })
   const batch = useFleetHistory({ enabled: loadStatus === 'ready' })
   const runningCount = useMemo(() => {
     if (replicas.state !== 'loaded') return nodes.reduce((sum, node) => sum + (node.model_count || 0), 0)
@@ -246,7 +247,6 @@ export default function Nodes() {
 
   const evictionCluster = clusterEviction(clusterSettings, nodes)
   const evictionTotals = evictionCounts(nodes)
-  const now = Date.now()
 
   const updateLabel = targets.backends.length === 1
     ? t('update.named', { backend: targets.backends[0], count: targets.nodeIds.length })

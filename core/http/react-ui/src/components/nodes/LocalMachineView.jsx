@@ -9,8 +9,9 @@ import { hostAsNode } from '../../utils/localHost'
 import { readTelemetry } from '../../utils/nodeTelemetry'
 import { summarizeHistory } from '../../utils/readings'
 import { memoryOf } from '../../utils/swarm'
-import { useTelemetryHistory } from '../../hooks/useTelemetryHistory'
+import { useReadingClock, useTelemetryHistory } from '../../hooks/useTelemetryHistory'
 import { useChartWindow } from '../../hooks/useChartWindow'
+import LiveThroughput from '../swarm/LiveThroughput'
 import WindowPicker from '../swarm/WindowPicker'
 import DaysHistory from '../swarm/DaysHistory'
 import { Tabs, TabPanel } from '../ui'
@@ -49,7 +50,7 @@ export default function LocalMachineView({ addToast, scaleOut, extra }) {
     else next.set('tab', value)
     return next
   }, { replace: true })
-  const now = Date.now()
+  const now = useReadingClock(Boolean(machine.resources?.telemetry?.live))
   const reading = readTelemetry(machine.resources, { now })
   const memory = memoryOf(hostAsNode(machine.resources) || {})
   const hour = history === undefined ? undefined : summarizeHistory(history)
@@ -86,6 +87,7 @@ export default function LocalMachineView({ addToast, scaleOut, extra }) {
         </TabPanel>
       ) : (
         <TabPanel idPrefix="machine" value="now" flush className="wk-section wk-machine__now">
+          <LiveThroughput reading={reading} history={history} now={now} />
           <WindowPicker value={charts.window} onChange={charts.setWindow} stored={charts.stored} />
           <MachineBand reading={reading} memory={memory} history={history} plotted={charts.plotted} window={charts.window} now={now} host />
           <FigureRow items={figures} label={tc('telemetry.label')} />

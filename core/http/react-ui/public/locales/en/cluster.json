@@ -316,6 +316,23 @@
       "done": "Done"
     }
   },
+  "live": {
+    "total": "Total output",
+    "perStream": "Per stream",
+    "generating": "Generating now",
+    "streams": "Streams",
+    "prefill": "Prefill",
+    "window": "Last 10 s",
+    "age": "{{n}} s ago",
+    "minute": "Last minute",
+    "unavailable": "Live rate unavailable",
+    "waiting": "Waiting for output",
+    "completed": "Completed requests",
+    "history": "Output while generating",
+    "partial": "Partial · {{reporting}}/{{total}}",
+    "help": "How to read these rates",
+    "explanation": "Total output includes idle seconds. For the per-stream rate, divide the output by the total time all streams spent generating. Prefill measures prompt processing for requests that finished in the last 10 seconds. Gaps mean missing data. Use the arrow keys to inspect each second."
+  },
   "telemetry": {
     "label": "Live readings",
     "throughput": "Throughput",

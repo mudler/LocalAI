@@ -316,6 +316,23 @@
       "done": "Selesai"
     }
   },
+  "live": {
+    "total": "Total keluaran",
+    "perStream": "Per aliran",
+    "generating": "Aliran aktif",
+    "streams": "Aliran",
+    "prefill": "Pengisian awal",
+    "window": "10 dtk terakhir",
+    "age": "{{n}} dtk lalu",
+    "minute": "Menit terakhir",
+    "unavailable": "Laju langsung tidak tersedia",
+    "waiting": "Menunggu keluaran",
+    "completed": "Permintaan selesai",
+    "history": "Keluaran selama pembuatan",
+    "partial": "Sebagian · {{reporting}}/{{total}}",
+    "help": "Cara membaca laju",
+    "explanation": "Total keluaran mencakup detik tanpa aktivitas. Laju per aliran membagi keluaran dengan jumlah waktu pembuatan semua aliran. Pengisian awal mengukur pemrosesan prompt untuk permintaan yang selesai dalam 10 detik terakhir. Celah menunjukkan data yang hilang. Gunakan tombol panah untuk memeriksa setiap detik."
+  },
   "telemetry": {
     "label": "Pembacaan langsung",
     "throughput": "Throughput",

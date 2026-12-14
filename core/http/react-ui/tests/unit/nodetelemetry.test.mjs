@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  TPS_FLOOR, energyPerKTokens, fleetTelemetry, formatRate, hasTelemetry, readBatch, readHistory, readModelTps, readModelTtft, readNodeList, readSummary,
+  TPS_FLOOR, liveMinute, readLive, energyPerKTokens, fleetTelemetry, formatRate, hasTelemetry, readBatch, readHistory, readModelTps, readModelTtft, readNodeList, readSummary,
   readTelemetry, tempLevel, vramLevel, wattsPerTps,
 } from '../../src/utils/nodeTelemetry.js'
 import { ageOf, barSlots, chartRuns, niceMax, pointAt, readingOf, summarizeHistory } from '../../src/utils/readings.js'
@@ -206,4 +206,52 @@ test('a machine that stopped reporting has no reading younger than its last repo
   assert.equal(readingOf({ key: 'gpu', summary: { last: { gpu: { value: 5, ts: now } }, seen: {} }, lastSeen: now - 5_000, now }).ts, now)
   assert.deepEqual(ageOf(lastSeen, now), { key: 'minutes', n: 4 })
   assert.deepEqual(ageOf(now - 4 * 60_000 - 50_000, now), { key: 'minutes', n: 4 })
+})
+
+const live = (delta = 0, fields = {}) => ({
+  as_of: new Date(NOW + delta).toISOString(), window_seconds: 10, output_tps: 80, per_stream_tps: 20,
+  generating: 4, in_flight: 5, coverage: 'complete', ...fields,
+})
+
+test('live output: a fresh zero is distinct from a stale or missing rate', () => {
+  const reading = readTelemetry({ telemetry: { live: live(), tokens_per_second: 123 } }, { now: NOW })
+  assert.equal(reading.live.output, 80)
+  assert.equal(reading.live.perStream, 20)
+  assert.equal(reading.live.generating, 4)
+  assert.equal(reading.live.inFlight, 5)
+  assert.equal(reading.tps, 123)
+  assert.equal(readModelTps({ live: live(), tokens_per_second: 123 }, NOW), 80)
+  assert.equal(readModelTps({ live: live(-10_000), tokens_per_second: 123 }, NOW), null)
+  assert.equal(readLive(live(-9999, { output_tps: 0 }), NOW).output, 0)
+  assert.equal(readLive(live(-10_000), NOW).generating, null)
+  assert.equal(readLive(live(0, { as_of: 'broken' }), NOW).output, null)
+  assert.equal(readTelemetry({ telemetry: { live: live() } }, { down: true, now: NOW }).live.output, null)
+})
+
+test('live output: incomplete rates never hide an independently observed count', () => {
+  for (const coverage of ['warming', 'partial', 'unavailable']) {
+    const sample = readLive(live(0, { coverage }), NOW)
+    assert.deepEqual([sample.output, sample.perStream, sample.generating], [null, null, 4])
+  }
+  assert.equal(readLive(live(0, { generating: null }), NOW).generating, null)
+})
+
+test('fleet: sum each reporting worker once and ignore legacy totals when live readings exist', () => {
+  const a = { id: 'a', telemetry: { live: live() } }
+  const b = { id: 'b', telemetry: { tokens_per_second: 13 } }
+  const c = { id: 'c', telemetry: { live: live(-10_000) } }
+  const d = { id: 'd', telemetry: { live: live(0, { output_tps: 0 }) } }
+  const sum = fleetTelemetry([a, a, b, c, d], { tps: 45, nodes: 1 }, { now: NOW })
+  assert.deepEqual([sum.tps, sum.tpsReporting, sum.liveTotal], [80, 2, 4])
+  assert.equal(fleetTelemetry([b, c], { tps: 45 }, { now: NOW }).tps, null)
+})
+
+test('live history: keep every second in the minute, with gaps and no stale cutoff for earlier points', () => {
+  const history = readHistory({ points: null, live: [live(-59_000), live(-1000, { coverage: 'partial' }), live()] })
+  const slots = liveMinute(history.live, NOW)
+  assert.equal(slots.length, 60)
+  assert.deepEqual(slots.map(p => p.output).slice(0, 2), [80, null])
+  assert.equal(slots.at(-2).perStream, null)
+  assert.equal(slots.at(-2).generating, 4)
+  assert.equal(slots.at(-1).perStream, 20)
 })
