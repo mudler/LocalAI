@@ -562,12 +562,15 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 					Defs:  d.JsonSchema.Schema.Defs,
 				}
 				g, err := config.SchemaGrammar(*fs)
-				if err == nil {
-					input.Grammar = g
-					responseFormatGrammar = true
-				} else {
+				if err != nil {
+					// Without the grammar the model would answer with
+					// unconstrained text, which the client takes for JSON
+					// that follows its schema.
 					xlog.Error("Failed generating grammar", "error", err)
+					return echo.NewHTTPError(http.StatusBadRequest, "response_format: cannot build a grammar from the json_schema: "+err.Error())
 				}
+				input.Grammar = g
+				responseFormatGrammar = true
 			}
 		}
 
