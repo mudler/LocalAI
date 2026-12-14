@@ -1302,6 +1302,7 @@ func (a *Application) StartCollections() {
 		return
 	}
 	a.collectionsService.Store(svc)
+	a.warnUnownedCollections()
 }
 
 // collectionsOptions makes the collections reach the embeddings route inside the

@@ -26,6 +26,10 @@ const (
 	KindConnector = "connector"
 )
 
+// ReasonNoOwner is the reason of an item of no user on a server with accounts
+// and no legacy owner (LOCALAI_AUTH_LEGACY_OWNER): nobody can see it.
+const ReasonNoOwner = "the item has no owner: make it again in the new pages"
+
 // Statuses of an item.
 const (
 	StatusConverted = "converted"
@@ -61,6 +65,17 @@ func (r Report) Counts() map[string]int {
 		c[i.Status]++
 	}
 	return c
+}
+
+// Unowned returns how many items were left because they have no owner.
+func (r Report) Unowned() int {
+	n := 0
+	for _, i := range r.Items {
+		if i.User == "" && i.Reason == ReasonNoOwner {
+			n++
+		}
+	}
+	return n
 }
 
 // ForUser returns the items of one user, as a report.
