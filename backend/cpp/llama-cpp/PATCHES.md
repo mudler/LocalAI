@@ -76,7 +76,7 @@ description. `patch` ignores all of it.
 | `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
 | `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
 | `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
-| `0108-greedy-rows.patch` | On a single SM120 CUDA GPU, copy only the winning token IDs for eligible greedy decode batches. Shares the switch for 0021. Set `LLAMA_LOCALAI_FAST_SAMPLE=0` or `localai_fast_sample:false` to disable both. |
+| `0108-greedy-rows.patch` | On a single SM80 or SM120 CUDA GPU, copy only the winning token IDs for eligible greedy decode batches. Shares the switch for 0021. Set `LLAMA_LOCALAI_FAST_SAMPLE=0` or `localai_fast_sample:false` to disable both. |
 | `0109-cuda-ssm-conv-prefill.patch` | CUDA prompt processing for state space models. Read the input and convolution state in one kernel. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to use the upstream path. |
 | `0110-resident-experts.patch` | With automatic memory fitting, keep Qwen4 Q8_0 experts in RAM when the mapped embedding table would otherwise trigger disk streaming. See "Rules for 0110" for GPU, memory and context limits. |
 | `0111-auto-mtp-fit.patch` | When LocalAI detects an embedded MTP head at load time, prefer the placement from 0110 if it fits. Explicit drafting settings take priority. |
@@ -2429,8 +2429,8 @@ It leaves ordinary llama.cpp callers and the public logits API unchanged.
 
 - The batch must contain four to eight independent text tokens, one per
   generating slot, in a single microbatch in output order. The model
-  must use one GPU. Only CUDA compute capability 12.0 and contiguous
-  float32 rows with this vocabulary size qualify.
+  must use one CUDA GPU with compute capability 8.0 or 12.0.
+  The rows must be contiguous float32 values with this vocabulary size.
 - Every sampler must qualify for the 0021 greedy shortcut at temperature
   zero. Prompts, active speculation, embeddings, grammars, logit biases,
   probability requests and backend sampling all use the usual path.
@@ -2456,11 +2456,31 @@ It leaves ordinary llama.cpp callers and the public logits API unchanged.
   must exclude its requests before decode.
 
 After `prepare.sh`, run `bash tests/greedy-rows.sh llama.cpp sm_120` on
-an RTX 5090. The test compares both reductions with the CPU argmax in
+an RTX 5090 or use `sm_80` on an A100. The test compares both reductions with the CPU argmax in
 0021 for all five batch sizes. Include a server test with simultaneous
 greedy requests, then repeat with log probabilities and nonzero
 temperature to check the fallback. The switch report covers 0021 on all
 backends. It does not indicate whether a specific batch ran on CUDA.
+
+### A100 check for 0108
+
+On an A100 SXM4 40 GB, we compared 0108 with the CPU shortcut in 0021.
+We used one instrumented build of `llama-server` at `d6affb538d63`.
+Qwen4-35B-A3B APEX I-Balanced v2 kept the per-layer token embedding on
+the CPU. Eight slots shared an 8,192-token context. Drafting was off.
+Each request used a 128-token prompt and generated 96 tokens at
+temperature zero. We reversed launch order for the second pair.
+
+| Streams | Entire burst (tokens/s) | Median paired change | Per-stream decode change |
+|---|---|---|---|
+| 4 | 192.97 → 201.09 | +3.62% | +5.39% |
+| 8 | 256.68 → 271.82 | +5.42% | +10.00% |
+
+All six bursts per setting improved after warmup. Independent bursts
+can change request order. Responses varied even across repeated CPU
+runs. With fixed request order, all 1,152 IDs at four streams and 2,304
+at eight matched. A separate check compared 1,316 GPU selections with
+the CPU argmax on the same logits. All matched.
 
 ### RTX 5090 check for 0108
 

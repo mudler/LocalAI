@@ -57,10 +57,10 @@ index c930637..325e2c9 100644
  // generalized version of common_sampler_sample
  //
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index 83eedc0..81d8568 100644
+index 83eedc0..8a03dc9 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
-@@ -4896,7 +4896,99 @@ static ggml_backend_feature * ggml_backend_cuda_get_features(ggml_backend_reg_t
+@@ -4896,7 +4896,100 @@ static ggml_backend_feature * ggml_backend_cuda_get_features(ggml_backend_reg_t
      GGML_UNUSED(reg);
  }
 
@@ -133,7 +133,8 @@ index 83eedc0..81d8568 100644
 +        return false;
 +    }
 +    auto & ctx = *static_cast<ggml_backend_cuda_context *>(backend->context);
-+    if (ggml_cuda_info().devices[ctx.device].cc != 1200 || !t->buffer ||
++    const int cc = ggml_cuda_info().devices[ctx.device].cc;
++    if ((cc != GGML_CUDA_CC_AMPERE && cc != GGML_CUDA_CC_BLACKWELL) || !t->buffer ||
 +            t->buffer->buft != ggml_backend_cuda_buffer_type(ctx.device)) {
 +        return false;
 +    }
