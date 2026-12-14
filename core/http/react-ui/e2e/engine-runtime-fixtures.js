@@ -64,45 +64,54 @@ export const METADATA = {
 // The engine_defaults object of a loaded model (loaded_models in GET /system):
 // what llama.cpp detected and what each LocalAI speed patch does for the load.
 export const sw = (option, state, set_by = 'default', detail) => ({ option: `localai_${option}`, state, set_by, ...(detail ? { detail } : {}) })
+// These reports assume a Linux build with PDL and a model loaded without mmap.
+const switches = (state, ...options) => options.map(option => sw(option, state))
+const common = [
+  ...switches('on', 'fast_sample', 'graph_arenas', 'moe_stream', 'moe_prefetch', 'moe_cache_preload', 'ngram_auto', 'mtp_lookup'),
+  ...switches('not_used', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'),
+]
+const nvidia = [
+  ...common,
+  ...switches('on', 'mmq_fused_iq', 'fa_q4_0_rows', 'split_gate', 'gdn_mma'),
+]
+const integrated = [
+  ...nvidia,
+  ...switches('on', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'li_small_tile', 'hc_norm', 'mmq_group'),
+]
 export const GB10_DEFAULTS = {
   devices: [{ name: 'NVIDIA GB10', backend: 'CUDA', memory: 'shared', generation: 'sm_121' }],
   switches: [
-    sw('mmq_stream_k_order', 'on'), sw('fa_ncols2', 'on'),
-    sw('pdl_stage', 'on'), sw('mmq_few_start', 'on'), sw('moe_group_small', 'on', 'default', 'mxfp4,q5_0'),
-    sw('drop_page_cache', 'on'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('rdna35_q6k_mmq', 'not_used'),
-    sw('rdna35_fa_wmma_nogqa', 'not_used'), sw('metal_moe_fewrow', 'not_used'), sw('metal_fa_gqa', 'not_used'), sw('moe_stream', 'on'),
-    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('fa_q4_0_rows', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'on'), sw('hc_norm', 'on'),
-    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'on'), sw('hc_norm', 'on'),
-    sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('ngram_auto', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'on'), sw('hc_norm', 'on'),
+    ...integrated,
+    ...switches('on', 'mmq_stream_k_order', 'fa_ncols2'),
+    sw('moe_group_small', 'on', 'default', 'q5_0,mxfp4'),
+    ...switches('off', 'small_k_inclusive', 'mmvq_geom'),
   ],
 }
-// A card with memory of its own where most patches have nothing to change.
 export const DISCRETE_DEFAULTS = {
   devices: [{ name: 'AMD Radeon RX 7900 XTX', backend: 'ROCm', memory: 'separate', generation: 'gfx1100' }],
   switches: [
-    ...['mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'moe_group_small', 'drop_page_cache', 'split_gate', 'small_k_inclusive', 'mmvq_geom', 'mmq_fused_iq', 'fa_q4_0_rows', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'].map(o => sw(o, 'not_used')),
-    sw('li_small_tile', 'off'), sw('hc_norm', 'off'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'),
-    ...['mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'moe_group_small', 'drop_page_cache', 'split_gate', 'small_k_inclusive', 'mmvq_geom', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'].map(o => sw(o, 'not_used')),
-    sw('li_small_tile', 'off'), sw('hc_norm', 'off'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'), sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('ngram_auto', 'on'),
+    ...common,
+    ...switches('off', 'moe_group_small', 'mmvq_geom', 'li_small_tile'),
+    ...switches('not_used', 'mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'drop_page_cache',
+      'split_gate', 'small_k_inclusive', 'hc_norm', 'mmq_fused_iq', 'fa_q4_0_rows', 'mmq_group', 'gdn_mma'),
   ],
 }
-// An NVIDIA card with its own memory: the two prompt switches that run only on
-// GB10 are off by Automatic, and the page cache one does not apply to it.
 export const NVIDIA_DEFAULTS = {
   devices: [{ name: 'NVIDIA RTX 4090', backend: 'CUDA', memory: 'separate', generation: 'sm_89' }],
   switches: [
-    sw('mmq_stream_k_order', 'off'), sw('fa_ncols2', 'off'), sw('pdl_stage', 'not_used'), sw('mmq_few_start', 'not_used'),
-    sw('moe_group_small', 'off'), sw('drop_page_cache', 'not_used'), sw('fast_sample', 'on'), sw('graph_arenas', 'on'),
-    ...['rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'].map(o => sw(o, 'not_used')),
-    sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('fa_q4_0_rows', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'), sw('hc_norm', 'off'),
-    sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('mmq_fused_iq', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'), sw('hc_norm', 'off'),
-    sw('moe_stream', 'on'), sw('moe_prefetch', 'on'), sw('moe_cache_preload', 'on'), sw('ngram_auto', 'on'), sw('split_gate', 'off'), sw('small_k_inclusive', 'off'), sw('mmvq_geom', 'off'), sw('li_small_tile', 'off'), sw('hc_norm', 'off'),
+    ...nvidia,
+    ...switches('off', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'small_k_inclusive',
+      'mmvq_geom', 'li_small_tile', 'hc_norm', 'mmq_group'),
+    ...switches('not_used', 'pdl_stage', 'mmq_few_start', 'drop_page_cache'),
   ],
 }
-// Jetson Thor: the two short-row mat-vec switches are on by Automatic.
 export const THOR_DEFAULTS = {
   devices: [{ name: 'NVIDIA Thor', backend: 'CUDA', memory: 'shared', generation: 'sm_110' }],
-  switches: [sw('split_gate', 'on'), sw('small_k_inclusive', 'on'), sw('mmvq_geom', 'on'), sw('li_small_tile', 'on'), sw('hc_norm', 'on'), sw('fast_sample', 'on')],
+  switches: [
+    ...integrated,
+    ...switches('off', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small'),
+    ...switches('on', 'small_k_inclusive', 'mmvq_geom'),
+  ],
 }
 
 // The drafting member the report has only for a model with a drafter.
