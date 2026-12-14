@@ -104,6 +104,8 @@ func (e *loadWaitCanceledError) Error() string { return e.err.Error() }
 func (e *loadWaitCanceledError) Unwrap() error { return e.err }
 
 type ModelLoader struct {
+	leaseMu                  sync.Mutex
+	leases                   map[string]*modelLease
 	ModelPath                string
 	mu                       sync.Mutex
 	store                    ModelStore
