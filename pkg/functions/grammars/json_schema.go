@@ -132,6 +132,21 @@ type JSONSchemaConverter struct {
 	depth int
 }
 
+// subschema returns the schema object at a oneOf/anyOf alternative or a
+// property. JSON Schema also allows boolean schemas (true / false), and a
+// client can send any JSON value there; the converters only understand schema
+// objects, so anything else is reported as an error for this request instead of
+// panicking on the type assertion.
+func subschema(v any, where string) (map[string]any, error) {
+	if m, ok := v.(map[string]any); ok {
+		return m, nil
+	}
+	if _, ok := v.(bool); ok {
+		return nil, fmt.Errorf("unsupported boolean schema at %s: use a schema object", where)
+	}
+	return nil, fmt.Errorf("invalid schema at %s: expected an object, got %T", where, v)
+}
+
 func NewJSONSchemaConverter(propOrder string) *JSONSchemaConverter {
 	propOrderSlice := strings.Split(propOrder, ",")
 	propOrderMap := make(map[string]int)
@@ -219,7 +234,11 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 
 		if oneOfExists {
 			for i, altSchema := range oneOfSchemas {
-				alternative, err := sc.visit(altSchema.(map[string]any), fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
+				alt, err := subschema(altSchema, fmt.Sprintf("oneOf[%d]", i))
+				if err != nil {
+					return "", err
+				}
+				alternative, err := sc.visit(alt, fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
 				if err != nil {
 					return "", err
 				}
@@ -227,7 +246,11 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 			}
 		} else if anyOfExists {
 			for i, altSchema := range anyOfSchemas {
-				alternative, err := sc.visit(altSchema.(map[string]any), fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
+				alt, err := subschema(altSchema, fmt.Sprintf("anyOf[%d]", i))
+				if err != nil {
+					return "", err
+				}
+				alternative, err := sc.visit(alt, fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
 				if err != nil {
 					return "", err
 				}
@@ -277,11 +300,15 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 			propSchema map[string]any
 		}
 
-		for propName, propSchema := range properties {
+		for propName, rawPropSchema := range properties {
+			propSchema, err := subschema(rawPropSchema, fmt.Sprintf("properties.%s", propName))
+			if err != nil {
+				return "", err
+			}
 			propPairs = append(propPairs, struct {
 				propName   string
 				propSchema map[string]any
-			}{propName: propName, propSchema: propSchema.(map[string]any)})
+			}{propName: propName, propSchema: propSchema})
 		}
 
 		slices.SortFunc(propPairs, func(a, b struct {
