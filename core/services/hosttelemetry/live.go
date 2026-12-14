@@ -98,6 +98,7 @@ type liveState struct {
 	overflow       bool
 	seconds        [liveRing]liveSecond
 	peers          map[string]bool
+	membershipAt   int64
 	latest         map[string]int64
 }
 
@@ -109,6 +110,7 @@ func (l *liveState) init(now time.Time) {
 	}
 	l.open = make(map[scope]*accumulator)
 	l.peers = map[string]bool{}
+	l.membershipAt = l.current
 	l.latest = make(map[string]int64)
 }
 
@@ -348,6 +350,18 @@ func (h *Hub) SetLivePeers(ids []string) {
 			peers[id] = true
 		}
 	}
+	// The membership snapshot has no join timestamp. A new member could
+	// have served requests at any time since the previous lookup, even
+	// when its first broadcast was lost. Keep the local batch publishable.
+	for id := range peers {
+		if !l.peers[id] {
+			for end := max(l.membershipAt+1, l.current-liveRing+1); end <= l.current; end++ {
+				l.second(end).expected = nil
+			}
+			break
+		}
+	}
+	l.membershipAt = l.current
 	l.peers = peers
 	for id := range l.latest {
 		if !peers[id] {
@@ -367,7 +381,16 @@ func (h *Hub) MergeLive(batch LiveBatch) {
 		return
 	}
 	b := l.second(batch.End)
-	if b.end != batch.End || !b.expected[batch.Origin] || !l.peers[batch.Origin] {
+	if b.end != batch.End || batch.Origin == "" {
+		return
+	}
+	if !b.expected[batch.Origin] {
+		// A broadcast can outrun the membership lookup. Its counters are
+		// unverified, but we can no longer claim complete coverage.
+		b.expected = nil
+		return
+	}
+	if !l.peers[batch.Origin] {
 		return
 	}
 	l.latest[batch.Origin] = batch.End

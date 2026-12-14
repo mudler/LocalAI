@@ -226,6 +226,41 @@ var _ = Describe("Live worker throughput", func() {
 		tick()
 		check(b.Live("w", ""), 0, 0, 2)
 	})
+	DescribeTable("marks the uncertain interval when a frontend joins after warmup", func(early bool) {
+		h.SetLivePeers([]string{})
+		c.add(10 * time.Second)
+		h.SetLivePeers([]string{})
+		Expect(h.Live("w", "").Coverage).To(Equal("complete"))
+		b := NewWithClock(c.now)
+		b.StartLive("w", "m").Observe(999, false)
+		tick()
+		if early {
+			h.MergeLive(b.LiveBatch("b"))
+			p := h.Live("w", "")
+			Expect(p.Coverage).To(Equal("partial"))
+			Expect(p.OutputTPS).To(BeNil())
+			Expect(p.Generating).To(BeNil())
+			Expect(h.LiveBatch("a").Rows).To(BeEmpty())
+		}
+		c.add(4 * time.Second)
+		h.SetLivePeers([]string{"b"})
+		history := h.LiveHistory("w")
+		Expect(history[54].Coverage).To(Equal("complete"))
+		for _, p := range history[55:] {
+			Expect(p.Coverage).To(Equal("partial"))
+			Expect(p.OutputTPS).To(BeNil())
+		}
+		s := b.StartLive("w", "m")
+		s.Observe(100, false)
+		for range 9 {
+			tick()
+			h.MergeLive(b.LiveBatch("b"))
+			Expect(h.Live("w", "").OutputTPS).To(BeNil())
+		}
+		tick()
+		h.MergeLive(b.LiveBatch("b"))
+		check(h.Live("w", ""), 10, 5, 2)
+	}, Entry("before membership refresh", true), Entry("without an early heartbeat", false))
 	It("gives only the newest batch a second to arrive, including the chart", func() {
 		h.SetLivePeers([]string{"b"})
 		for range 10 {
