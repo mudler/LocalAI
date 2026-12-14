@@ -200,8 +200,8 @@ var PatchSwitches = []PatchSwitch{
 	},
 	{
 		Option: "localai_ssm_conv_prefill", Env: "LLAMA_LOCALAI_SSM_CONV_PREFILL",
-		Patch: "0109-cuda-ssm-conv-prefill.patch", Default: PatchOn, Hardware: "NVIDIA CUDA, SM120, SM121 and integrated SM110",
-		Doc: "Read the prompt and convolution state in one pass for eligible state space models. This applies to batches of 512 to 2,048 tokens per sequence on SM120, SM121 and integrated SM110 GPUs. Off keeps the upstream implementation.",
+		Patch: "0109-cuda-ssm-conv-prefill.patch", Default: PatchOn, Hardware: "NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110",
+		Doc: "Read the prompt and convolution state in one pass for eligible state space models. This applies to batches of 512 to 2,048 tokens per sequence on SM80, SM120, SM121 and integrated SM110 GPUs. Off keeps the upstream implementation.",
 	},
 }
 

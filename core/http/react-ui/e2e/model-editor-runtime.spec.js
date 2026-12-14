@@ -240,7 +240,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
       localai_mtp_lookup: 'Every backend with native MTP',
       localai_mmq_group: 'NVIDIA CUDA',
       localai_gdn_mma: 'NVIDIA CUDA',
-      localai_ssm_conv_prefill: 'NVIDIA CUDA, SM120, SM121 and integrated SM110',
+      localai_ssm_conv_prefill: 'NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110',
     }
     for (const [option, text] of Object.entries(hardware)) {
       await expect(field(page, `options-${option}-hardware`), option).toHaveText(text)

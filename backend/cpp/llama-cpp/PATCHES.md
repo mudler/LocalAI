@@ -101,7 +101,7 @@ switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible integrated GPUs and prompt shapes.
 0107 automatically includes integrated SM87 and SM110 GPUs. Set
 `false` to use the autoregressive kernel on all NVIDIA GPUs.
-0109 is on for eligible shapes on SM120, SM121 and integrated SM110 GPUs.
+0109 is on for eligible shapes on SM80, SM120, SM121 and integrated SM110 GPUs.
 0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
@@ -4044,7 +4044,7 @@ Qwen4 concatenates three columns of recurrent state with the transposed
 projection before each four-tap convolution. At 2,048 tokens and 8,192
 channels, each concatenation writes over 64 MiB. Patch 0109 reads the
 projection directly and applies SiLU in the same kernel. It runs on
-NVIDIA SM120 and SM121 GPUs and on integrated SM110 GPUs. The switch
+NVIDIA SM80, SM120 and SM121 GPUs and on integrated SM110 GPUs. The switch
 cannot enable it on other devices.
 
 - The CUDA graph must match `ggml_cuda_try_fuse_ssm_conv_state`.
@@ -4097,6 +4097,18 @@ final patch reduced median time to first token from 1,310 to 1,274 ms
 at 16,384 tokens. The 512-token control split into 508 and 4 tokens.
 Neither microbatch qualified. Median paired decode rates on both
 long prompts changed by less than 1% on each device.
+
+On an A100 SXM4 40 GB, an instrumented `llama-server` at the same pin
+logged the first eligible dispatch. We used one slot and a 2,048-token
+warmup per process. Four greedy pairs per length improved prefill by
+a median of 1.56% at 4,096 tokens and 1.88% at 16,384. Every pair
+improved. All 1,152 output IDs matched, including a 4,096-token prompt
+at temperature 0.65 with seed 1.
+
+With eight slots and one active request, we reversed launch order
+for the second pair. Four greedy comparisons per length gave +1.57%
+at 2,048 tokens and +2.20% at 4,096. Two sampled 2,048-token comparisons
+gave −3.46% and +2.26%. All 1,152 IDs matched in these runs too.
 
 ## Vulkan checks on Strix Halo (December 2026)
 

@@ -62,10 +62,10 @@ index 76b9d5c15..c5baa52b7 100644
                  const int mode = localai_gdn_mma_mode();
 diff --git a/ggml/src/ggml-cuda/localai-ssm-conv-policy.cuh b/ggml/src/ggml-cuda/localai-ssm-conv-policy.cuh
 new file mode 100644
-index 000000000..38f5b07c7
+index 000000000..098a84f1e
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-ssm-conv-policy.cuh
-@@ -0,0 +1,26 @@
+@@ -0,0 +1,27 @@
 +#pragma once
 +
 +#include "common.cuh"
@@ -79,7 +79,8 @@ index 000000000..38f5b07c7
 +    return false;
 +#else
 +    const auto & info = ggml_cuda_info().devices[device];
-+    return info.cc == GGML_CUDA_CC_GB10 || info.cc == GGML_CUDA_CC_BLACKWELL ||
++    return info.cc == GGML_CUDA_CC_AMPERE || info.cc == GGML_CUDA_CC_GB10 ||
++           info.cc == GGML_CUDA_CC_BLACKWELL ||
 +           (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU);
 +#endif
 +}
