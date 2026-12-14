@@ -8,6 +8,6 @@ devbuild = "feature"
 aliases = ["/features/engines/"]
 +++
 
-These backends have their own page because they need a hardware list, extra setup or an explanation of changes to the upstream engine.
+Choose an engine to check hardware requirements and setup instructions. The [llama.cpp guide]({{% relref "/models/engines/llama-cpp-patches" %}}) covers concurrent chats, repeated prompts and large mixture-of-experts models.
 
 {{% pages description="true" display="tree" orderby="weight" %}}

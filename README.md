@@ -132,7 +132,7 @@ LocalAI has more than 80 backends. Hardware acceleration covers NVIDIA (CUDA 12 
 
 ## Backends we build
 
-LocalAI maintains its own patch series on a pinned llama.cpp commit for features such as paged serving, disk prompt caching and expert streaming. The [llama.cpp patch inventory](docs/content/models/engines/llama-cpp-patches.md) explains what changes, which workloads benefit and how to review a version bump.
+LocalAI adds [paged serving, disk prompt caching and expert streaming](docs/content/models/engines/llama-cpp-patches.md) to llama.cpp. These features help keep concurrent chats responsive, reuse long prompts after a model reload and run large mixture-of-experts models on supported GPUs with limited memory.
 
 Most backends wrap an upstream engine such as llama.cpp or vLLM. We wrote 18 of them ourselves: native C, C++ and GGML engines with no Python at inference.
 
