@@ -1118,6 +1118,12 @@ var _ = Describe("JSON schema grammar literal escaping", func() {
 		expectJSONLiterals(grammarRule(grammar, "root"), values)
 	})
 
+	It("keeps HTML characters as written instead of \\u escapes", func() {
+		grammar, err := NewJSONSchemaConverter("").Grammar(map[string]any{"enum": []any{"R&D", "<b>"}})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(gbnfLiterals(grammarRule(grammar, "root"))).To(Equal([]string{`"R&D"`, `"<b>"`}))
+	})
+
 	It("emits const values that decode back to the same string", func() {
 		for _, v := range values {
 			grammar, err := NewJSONSchemaConverter("").Grammar(map[string]any{"const": v})
