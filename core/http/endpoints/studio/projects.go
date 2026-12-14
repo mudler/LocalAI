@@ -114,7 +114,7 @@ func (h *Handlers) projectOwner(c echo.Context) (string, bool) {
 		}
 	}
 	if !known {
-		_ = fail(c, http.StatusNotFound, typeNotFound, "user not found")
+		_ = fail(c, http.StatusNotFound, typeUserNotFound, "user not found")
 		return "", false
 	}
 	// Same audit line as the other routes that honor ?user_id=, written once

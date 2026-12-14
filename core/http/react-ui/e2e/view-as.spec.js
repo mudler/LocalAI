@@ -172,7 +172,7 @@ test.describe('View as', () => {
     await setupViewAs(page)
     await page.route(/\/api\/chats\/projects(\?.*)?$/, (route) => {
       if (new URL(route.request().url()).searchParams.get('user_id')) {
-        return route.fulfill({ status: 404, json: { error: { message: 'user not found', code: 404, type: 'not_found_error' } } })
+        return route.fulfill({ status: 404, json: { error: { message: 'user not found', code: 404, type: 'user_not_found' } } })
       }
       return route.fallback()
     })
