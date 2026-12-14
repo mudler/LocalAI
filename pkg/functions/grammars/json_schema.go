@@ -388,21 +388,34 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 	}
 }
 func (sc *JSONSchemaConverter) resolveReference(ref string, rootSchema map[string]any) (map[string]any, error) {
-	if !strings.HasPrefix(ref, "#/$defs/") {
+	return resolveLocalReference(ref, rootSchema)
+}
+
+// resolveLocalReference resolves a "$ref" that points into the same document,
+// such as "#/$defs/Item" or "#/definitions/Item". "definitions" is what draft-07
+// and older generators emit (Pydantic v1, many OpenAPI-derived tool schemas),
+// and the llguidance backend already accepts it, so the GBNF converters follow
+// the reference as a JSON Pointer (RFC 6901) instead of only accepting $defs.
+func resolveLocalReference(ref string, rootSchema map[string]any) (map[string]any, error) {
+	if !strings.HasPrefix(ref, "#/") {
 		return nil, fmt.Errorf("invalid reference format: %s", ref)
 	}
-
-	defKey := strings.TrimPrefix(ref, "#/$defs/")
-	definitions, exists := rootSchema["$defs"].(map[string]any)
-	if !exists {
-		return nil, fmt.Errorf("no definitions found in the schema: %s", rootSchema)
+	var node any = rootSchema
+	for _, token := range strings.Split(strings.TrimPrefix(ref, "#/"), "/") {
+		// RFC 6901: "~1" is "/" and "~0" is "~", decoded in that order.
+		token = strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")
+		parent, ok := node.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("definition not found: %s", ref)
+		}
+		if node, ok = parent[token]; !ok {
+			return nil, fmt.Errorf("definition not found: %s", ref)
+		}
 	}
-
-	def, exists := definitions[defKey].(map[string]any)
-	if !exists {
-		return nil, fmt.Errorf("definition not found: %s %+v", defKey, definitions)
+	def, ok := node.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("reference %s does not point to a schema object", ref)
 	}
-
 	return def, nil
 }
 
