@@ -2962,14 +2962,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
-    - drafting
     - command-line
     - tensor-placement
+    - drafting
     type: string
     x-enum-varnames:
-    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
+    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -7073,6 +7073,8 @@ definitions:
         type: string
       provider:
         type: string
+      revision:
+        type: string
       seeders:
         type: integer
       size_bytes:
@@ -7082,6 +7084,8 @@ definitions:
           type: string
         type: array
       title:
+        type: string
+      upstream:
         type: string
       uri:
         description: |-

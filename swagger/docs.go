@@ -32100,14 +32100,14 @@ const docTemplate = `{
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
-                "drafting",
                 "command-line",
-                "tensor-placement"
+                "tensor-placement",
+                "drafting"
             ],
             "x-enum-varnames": [
-                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement"
+                "CapabilityTensorPlacement",
+                "CapabilityDrafting"
             ]
         },
         "enginesettings.Choice": {
@@ -37385,6 +37385,9 @@ const docTemplate = `{
                 "provider": {
                     "type": "string"
                 },
+                "revision": {
+                    "type": "string"
+                },
                 "seeders": {
                     "type": "integer"
                 },
@@ -37398,6 +37401,9 @@ const docTemplate = `{
                     }
                 },
                 "title": {
+                    "type": "string"
+                },
+                "upstream": {
                     "type": "string"
                 },
                 "uri": {
