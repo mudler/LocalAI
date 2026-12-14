@@ -74,6 +74,8 @@ type Result struct {
 	Magnet string `json:"magnet,omitempty"`
 	// URL is a page a person can open.
 	URL         string   `json:"url,omitempty"`
+	Upstream    string   `json:"upstream,omitempty"`
+	Revision    string   `json:"revision,omitempty"`
 	SizeBytes   int64    `json:"size_bytes,omitempty"`
 	Downloads   int64    `json:"downloads,omitempty"`
 	Likes       int64    `json:"likes,omitempty"`

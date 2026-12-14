@@ -1,0 +1,18 @@
+id: "{{addon}}"
+name: NostrFace search
+description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+version: "{{version}}"
+channel: "{{channel}}"
+artifact: "oci://{{repository}}:{{tag}}"
+digest: "{{digest}}"
+os: "{{os}}"
+arch: "{{arch}}"
+policy:
+  requireSignature: true
+  issuer: "{{issuer}}"
+  identity: "{{identity}}"
+ui:
+  title: "NostrFace search"
+  description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+  mainPage: "{{main_page}}"
+  icon: "{{icon}}"

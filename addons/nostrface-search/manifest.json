@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "id": "nostrface-search",
+  "version": "0.1.0",
+  "executable": "nostrface-search",
+  "os": "linux",
+  "arch": "amd64",
+  "host": {
+    "min": 1,
+    "max": 1
+  },
+  "api": {
+    "min": 2,
+    "max": 2
+  },
+  "protocol": {
+    "min": 1,
+    "max": 1
+  },
+  "dataFormat": {
+    "min": 1,
+    "max": 1
+  },
+  "featureLevel": 9,
+  "capabilities": {
+    "tools": [
+      "search"
+    ],
+    "toolDefinitions": [
+      {
+        "name": "search",
+        "description": "Search the NostrFace archive index locally for models and datasets shared over BitTorrent. Returns model metadata, seed counts and magnet links.",
+        "kind": "read",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "q": {
+              "type": "string",
+              "description": "Search text.",
+              "maxLength": 200
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Most results wanted.",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "sort": {
+              "type": "string",
+              "description": "Sort of the host. The site keeps its own order, so it is ignored.",
+              "maxLength": 20
+            },
+            "format": {
+              "type": "string",
+              "description": "Filter by a listed file format, or use any for all formats.",
+              "maxLength": 20
+            },
+            "filters": {
+              "type": "object",
+              "description": "Values of the filters of this source, by filter ID."
+            }
+          },
+          "required": [
+            "q"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "provides": [
+      {
+        "slot": "model-search",
+        "slotVersion": 1,
+        "roles": {
+          "search": "search"
+        }
+      }
+    ],
+    "modelSearch": {
+      "source": {
+        "id": "nostrface",
+        "title": "NostrFace",
+        "icon": "cloud",
+        "listsLatest": false,
+        "hasVariants": false,
+        "p2p": true
+      },
+      "sorts": [],
+      "filters": [
+        {
+          "id": "min-seeders",
+          "type": "range",
+          "label": "Minimum seeders",
+          "help": "Hide archives that fewer peers share.",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "unit": "seeds"
+        }
+      ]
+    }
+  }
+}

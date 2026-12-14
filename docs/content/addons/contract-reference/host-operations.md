@@ -2169,13 +2169,14 @@ The host calls the `search` tool with:
 
 `filters` holds only the filters of this source, typed. A filter that declares a `default` and that the request leaves out is sent with that default, so the value the panel shows and the value the add-on gets are the same. The values are: a string for an enum or a text,
 a boolean, a number for a range. The tool answers with `{"results": [...]}`. A row has the
-fields `id`, `title`, `uri`, `magnet`, `url`, `size_bytes`, `downloads`, `likes`,
+fields `id`, `title`, `uri`, `magnet`, `url`, `upstream`, `revision`, `size_bytes`, `downloads`, `likes`,
 `seeders`, `tags`, `pipeline_tag`, `license`, `gated` and `last_modified`. The host checks
 every row (`search-result-validation`):
 
 - `uri` must start with a scheme that the importer accepts: `huggingface://`,
   `pirateface://`, `magnet:` or `https://`. A row that fails is dropped.
-- `id` is at most 200 bytes, `title` 300, `url` and `magnet` 2048, and a row has at most
+- Optional `upstream` is the HTTPS URL of the original repository. The host limits `revision` to 200 bytes.
+- `id` is at most 200 bytes, `title` 300, `url`, `upstream` and `magnet` 2048, and a row has at most
   32 tags of at most 64 bytes. A row over a cap is dropped.
 - At most `MaxLimit` (50) rows are read.
 - The host sets `provider` to the source ID, whatever the row says. It computes
