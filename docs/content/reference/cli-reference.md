@@ -271,6 +271,27 @@ The collections service is the knowledge base that the chats search. The old
 
 See [Authentication & Authorization]({{%relref "/administration/authentication" %}}) for full documentation.
 
+## Password recovery command
+
+`local-ai auth reset-password --email admin@example.com` resets an existing local
+account through direct database access. It prompts twice with password input
+hidden, validates password strength, and revokes the account's sessions and reset
+tokens. It does not require SMTP or the old password.
+
+| Parameter | Default | Description | Environment Variable |
+|-----------|---------|-------------|----------------------|
+| `--email` | Required | Email of the existing local account | |
+| `--password-stdin` | `false` | Read one password from stdin instead of prompting; strips an optional final LF or CRLF | |
+| `--data-path` | `BASEPATH/data` | Server data directory containing `database.db` | `$LOCALAI_DATA_PATH` |
+| `--auth-database-url` | | PostgreSQL URL or SQLite file; overrides `--data-path` | `$LOCALAI_AUTH_DATABASE_URL`, `$DATABASE_URL` |
+
+Use the server's database configuration. The command is safe to run against a
+live server: a login verified against the old password cannot create a usable
+session after the reset.
+See [Recover a password from the server]({{% relref "/administration/authentication" %}}#recover-a-password-from-the-server)
+for automation and container examples. Roles, API keys, account status and data
+are preserved. GitHub/OIDC passwords are managed by their identity provider.
+
 ## Chats Flags
 
 | Parameter | Default | Description | Environment Variable |
