@@ -191,7 +191,7 @@ var PatchSwitches = []PatchSwitch{
 	{
 		Option: "localai_mmq_group", Env: "LLAMA_LOCALAI_MMQ_GROUP",
 		Patch: "0106-mmq-group.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
-		Doc: "Process the last rows of a prompt with smaller tiles for eligible experts. Auto selects supported shapes on integrated NVIDIA GPUs with compute capability 11.0 or later. On also tries other compatible NVIDIA GPUs and shapes.",
+		Doc: "Process the last rows of a prompt with smaller tiles for eligible experts. Auto selects supported shapes on SM80 or integrated NVIDIA GPUs with compute capability 11.0 or later. On also tries other compatible NVIDIA GPUs and shapes.",
 	},
 	{
 		Option: "localai_gdn_mma", Env: "LLAMA_LOCALAI_GDN_MMA",

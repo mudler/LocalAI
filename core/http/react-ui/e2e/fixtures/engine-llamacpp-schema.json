@@ -2212,7 +2212,7 @@
       "option": "localai_mmq_group",
       "type": "bool",
       "default": "auto",
-      "doc": "Process the last rows of a prompt with smaller tiles for eligible experts. Auto selects supported shapes on integrated NVIDIA GPUs with compute capability 11.0 or later. On also tries other compatible NVIDIA GPUs and shapes.",
+      "doc": "Process the last rows of a prompt with smaller tiles for eligible experts. Auto selects supported shapes on SM80 or integrated NVIDIA GPUs with compute capability 11.0 or later. On also tries other compatible NVIDIA GPUs and shapes.",
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MMQ_GROUP",

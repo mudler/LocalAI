@@ -74,7 +74,7 @@ description. `patch` ignores all of it.
 | `0097-cuda-hc-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, models with hyper-connection residual streams (qwen4exp): the RMS_NORM and MUL in front of each mix are not run. The matmul quantises its input straight from the raw stream and the DSV4_HC_PRE computes the norm again. Same arithmetic, bit-identical output. On GB10, Qwen4-35B-A3B read 4K, 16K and 100K token prompts 4% to 5% faster; on Thor, 4K and 16K prompts about 2% faster. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_HC_NORM=0` or the model option `localai_hc_norm:false` turns it off, `LLAMA_LOCALAI_HC_NORM=1` or `localai_hc_norm:true` turns it on for every NVIDIA GPU. Rules below. |
 | `0101-checkpoint-fork.patch` | RAM prompt cache, models that restore from context checkpoints (hybrid, recurrent, SWA): a request that leaves a cached conversation before its last checkpoint (another conversation with the same system prompt) saves or keeps that conversation instead of overwriting it. Switch: `LLAMA_LOCALAI_CKPT_FORK=0`. See "Rules for 0101" below. |
 | `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
-| `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
+| `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on SM80 or integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
 | `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits SM80, Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on SM80, Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
 | `0108-greedy-rows.patch` | On a single SM80 or SM120 CUDA GPU, copy only the winning token IDs for eligible greedy decode batches. Shares the switch for 0021. Set `LLAMA_LOCALAI_FAST_SAMPLE=0` or `localai_fast_sample:false` to disable both. |
 | `0109-cuda-ssm-conv-prefill.patch` | CUDA prompt processing for state space models. Read the input and convolution state in one kernel. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to use the upstream path. |
@@ -99,7 +99,7 @@ An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
 0024, 0025, 0026, 0096 and 0097 are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
-0106 automatically selects eligible integrated GPUs and prompt shapes.
+0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
 `false` to use the autoregressive kernel on all NVIDIA GPUs.
 0109 is on for eligible shapes on SM80, SM120, SM121 and integrated SM110 GPUs.
@@ -3902,12 +3902,12 @@ the other grid computes. This keeps the Stream-K boundaries and the order
 of the partial sums. The extra launch costs time on batches with few short
 tiles.
 
-Automatic mode requires an integrated NVIDIA GPU with compute capability
-11.0 or later. It matches 256 experts, 8 active per token, 512 by 2048
+Automatic mode requires SM80 or an integrated NVIDIA GPU with compute
+capability 11.0 or later. It matches 256 experts, 8 active per token, 512 by 2048
 weights in either orientation, and IQ2_XXS, IQ2_S or Q3_K weights. The
 batch must have 2048 or 1792 tokens, or four fewer if the server splits
 the prompt. These are the Qwen3.6-35B-A3B shapes tested on Thor and GB10.
-Discrete GPUs stay off by default. An RTX 5090 did not show a consistent
+Other discrete GPUs stay off by default. An RTX 5090 did not show a consistent
 gain.
 
 `LLAMA_LOCALAI_MMQ_GROUP=1` bypasses these restrictions. Both modes require
@@ -3981,6 +3981,25 @@ for 4K code, +0.89% for 4K JSON and +0.52% for 32K prose. With ten
 layers of experts in host memory and a 512 MiB GPU expert cache, the
 changes over three pairs were −0.47%, −1.33% and −0.58% respectively.
 All generated IDs and top-three log probabilities matched between modes.
+
+### A100 check for 0106
+
+We compared grouped and regular tiles on an A100 SXM4 40 GB with
+Qwen3.6-35B-A3B APEX MTP I-Nano. Drafting and GDN MMA were off.
+We used one slot, a batch and microbatch of 2048 tokens and reversed
+the launch order for the second run. Each pair used the same code prompt.
+
+For 128-token greedy outputs, median paired prompt throughput rose
+2.02% at 2048 tokens (six pairs) and 1.55% at 4096 tokens (eight pairs).
+Decode throughput changed by +0.16% and −0.03%, respectively.
+Two additional 2048-token pairs stopped after one token in both modes.
+We excluded them from timing. Two seeded 64-token pairs at 2048 tokens
+gave +1.38% for prompt processing and −1.23% for decode. In a separate
+check of 8 full-length seeded pairs, these changes were +2.50% and −0.27%.
+Four more sampled pairs stopped after one or two tokens in both modes.
+We excluded them from timing.
+All generated IDs and top-three log probabilities matched. All 24 raw
+matmul outputs matched byte for byte with automatic and disabled selection.
 
 ## Rules for 0107 (CUDA GDN prompt processing)
 
