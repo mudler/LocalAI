@@ -49,7 +49,7 @@
          return out;
      }
  };
-@@ -16874,6 +16883,17 @@
+@@ -16874,6 +16883,26 @@
      }
      test_cases.emplace_back(new test_ssm_conv_state(10240, 1, 1, false, false));
      test_cases.emplace_back(new test_ssm_conv_state(256,   3, 5, false, false));
@@ -58,6 +58,15 @@
 +    test_cases.emplace_back(new test_ssm_conv_state(8192, 2044, 1, false, false, 12288));
 +    test_cases.emplace_back(new test_ssm_conv_state(8192,  512, 4, false, false));
 +    test_cases.emplace_back(new test_ssm_conv_state(8192,  513, 3, false, false, 12288));
++    // HIP gfx1151. Match the state-only shape and exercise partial tiles.
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  128, 1, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  130, 2, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144, 2048, 1, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  127, 1, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144, 2049, 1, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  513, 3, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  512, 1, false, false, 8192));
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  512, 1, false, false, 0, true));
 +    // Fallback: short or long prefill, unexpected stride, extra reader, rollback.
 +    test_cases.emplace_back(new test_ssm_conv_state(8192,  511, 1, false, false));
 +    test_cases.emplace_back(new test_ssm_conv_state(8192, 2049, 1, false, false));

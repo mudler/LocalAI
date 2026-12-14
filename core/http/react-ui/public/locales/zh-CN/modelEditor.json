@@ -689,7 +689,7 @@
             "options_localai_mtp_lookup": "使用单个槽位和自动 MTP 时，模型会验证复制的后续词元。若未节省时间，则恢复使用 MTP。",
             "options_localai_mmq_group": "自动模式为 SM80 或计算能力 11.0 及以上的集成 NVIDIA GPU 选择合适的形状。开启后还会尝试其他兼容的形状和 NVIDIA GPU。",
             "options_localai_gdn_mma": "自动模式还支持 SM80、Jetson AGX Orin 和 Thor。关闭后，所有 NVIDIA GPU 均不使用此内核。",
-            "options_localai_ssm_conv_prefill": "对于兼容的状态空间模型，一次读取提示词和卷积状态。适用于 SM80、SM120、SM121 和集成式 SM110 GPU 上每条序列含 512 至 2048 个词元的批次。关闭后沿用原始实现。",
+            "options_localai_ssm_conv_prefill": "对于兼容的状态空间模型，一次读取提示词和卷积状态。适用于 SM80、SM120、SM121 和集成式 SM110 GPU 上每条序列含 512 至 2048 个词元的批次。AMD gfx1151 上每条序列需包含 128 至 2048 个词元。关闭后沿用原始实现。",
       "options_localai_ngram_auto": "没有草稿模型也没有 MTP 时，服务器直接从文本本身提出候选词元：它复制当前词语上一次出现之后的内容，模型会校验每个候选词元，因此输出不变。它会测量起草的代价，并在不划算的地方停止，所以部分从磁盘运行的模型不会受损。在 GB10 上用 Qwen3-8B、1 路并发时，重复输入内容的回答（代码修改、引用）快了 2.7 到 5.4 倍；其他文本与不开启时的速度相差在 1% 以内。设置了 spec_type: none 的模型永远不会得到这种起草，即使此开关打开。关闭则保持 llama.cpp 的行为：没有草稿模型就不起草。"
     },
     "fieldHints": {

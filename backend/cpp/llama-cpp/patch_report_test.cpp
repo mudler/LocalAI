@@ -127,11 +127,12 @@ int main() {
     // RDNA 3.5 permits both mat-vec overrides. HIP excludes the norm fusion.
     {
         const auto rep = nlohmann::json::parse(R"({"devices":[{"index":0,"name":"AMD Radeon 8060S Graphics","arch":"gfx1151",
-            "switches":{"localai_moe_group_small":{"state":"on"},"localai_mmvq_geom":{"state":"on"},"localai_hc_norm":{"state":"not_used"}}}]})");
+            "switches":{"localai_ssm_conv_prefill":{"state":"on"},"localai_moe_group_small":{"state":"on"},"localai_mmvq_geom":{"state":"on"},"localai_hc_norm":{"state":"not_used"}}}]})");
         const auto r = build_engine_defaults({{"ROCm0", "ROCm", "AMD Radeon 8060S Graphics", true}}, rep,
             {{"localai_moe_group_small", "model"}, {"localai_mmvq_geom", "model"}, {"localai_hc_norm", "model"}},
             env_of({{"LLAMA_LOCALAI_MOE_GROUP_SMALL", "1"}, {"LLAMA_LOCALAI_MMVQ_GEOM", "1"}, {"LLAMA_LOCALAI_HC_NORM", "1"}}));
         EXPECT(r["devices"][0]["generation"] == "gfx1151");
+        EXPECT(state_of(r, "localai_ssm_conv_prefill") == "on");
         EXPECT(state_of(r, "localai_moe_group_small") == "on");
         EXPECT(state_of(r, "localai_mmvq_geom") == "on");
         EXPECT(state_of(r, "localai_hc_norm") == "not_used");

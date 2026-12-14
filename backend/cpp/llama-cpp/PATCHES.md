@@ -81,6 +81,7 @@ description. `patch` ignores all of it.
 | `0110-resident-experts.patch` | With automatic memory fitting, keep Qwen4 Q8_0 experts in RAM when the mapped embedding table would otherwise trigger disk streaming. See "Rules for 0110" for GPU, memory and context limits. |
 | `0111-auto-mtp-fit.patch` | When LocalAI detects an embedded MTP head at load time, prefer the placement from 0110 if it fits. Explicit drafting settings take priority. |
 | `0112-short-mtp.patch` | Pause automatic MTP for eight short greedy requests on the SM120 configuration below. Explicit drafting and fast sampling settings take priority. |
+| `0113-hip-ssm-conv-prefill.patch` | HIP prefill convolution on AMD gfx1151. The switch is shared with 0109. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to disable it. |
 
 ## Runtime switches
 
@@ -103,6 +104,7 @@ switches, `true` requests the kernel and `false` disables it.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
 `false` to use the autoregressive kernel on all NVIDIA GPUs.
 0109 is on for eligible shapes on SM80, SM120, SM121 and integrated SM110 GPUs.
+0113 uses the same switch on AMD gfx1151 with a different shape check.
 0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
@@ -4095,8 +4097,8 @@ Qwen4 concatenates three columns of recurrent state with the transposed
 projection before each four-tap convolution. At 2,048 tokens and 8,192
 channels, each concatenation writes over 64 MiB. Patch 0109 reads the
 projection directly and applies SiLU in the same kernel. It runs on
-NVIDIA SM80, SM120 and SM121 GPUs and on integrated SM110 GPUs. The switch
-cannot enable it on other devices.
+NVIDIA SM80, SM120 and SM121 GPUs and on integrated SM110 GPUs.
+For the HIP implementation and its restrictions, see 0113.
 
 - The CUDA graph must match `ggml_cuda_try_fuse_ssm_conv_state`.
   Preserve the upstream checks for other consumers, memory overlap,
@@ -5189,3 +5191,59 @@ eight streams to one. All 800 token choices and hidden-state rows
 matched ordinary decoding. Patch 0108 handled 752 rows. The remaining
 48 rows used the ordinary path. Repeated concurrent HTTP requests
 could produce different text even before 0112.
+
+## Rules for 0113 (HIP convolution during prefill)
+
+[llama.cpp PR 34386](https://github.com/ggml-org/llama.cpp/pull/34386)
+splits a long convolution into 64-token tiles. On gfx1151, the kernel from
+0109 can use that tile size with 6,144 channels. This keeps the original
+decode, replay and rollback paths intact.
+
+- Require one or two sequences with 128 to 2,048 tokens each. Each token
+  must occupy 6,144 contiguous floats. Keep the alignment, overlap and
+  state checks from 0109. The original CUDA shape limits still apply to CUDA.
+- Check the exact device code in `localai-ssm-conv-policy.cuh`. Other RDNA3.5
+  GPUs must report `not_used`. On gfx1151 the report shows whether the
+  device can use the kernel. Each graph must also pass the shape checks.
+- Apply the test diff shown in 0109. Run `test-backend-ops test -b ROCm0
+  -o SSM_CONV_STATE` with the switch off and on. Compare outputs and updated
+  state for full and partial tiles. Test fallback with an extra reader,
+  padded stride, three sequences and inputs outside the token limits.
+- On a pin update, check whether upstream already tiles the state kernel.
+  Compare against upstream before keeping this specialization.
+
+### Prefill measurements for 0113
+
+Radeon 8060S (gfx1151), ROCm 7.2.4, Qwen3.5 0.8B Artemis Q4_K_M,
+flash attention on, `-ngl 99`. Each pair used the same
+release binary with `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` and with the
+variable unset. The first arm alternated across six pairs. The table
+shows median tokens per second from `llama-bench` and the median of
+the six paired changes. Each arm ran two repetitions per pair.
+
+| Microbatch | Workload | Off | Default | Paired change |
+|---:|---|---:|---:|---:|
+| 512 | 128 prompt tokens | 6,402 | 6,780 | +6.65% |
+| 512 | 512 prompt tokens | 9,713 | 10,462 | +7.27% |
+| 512 | 2,048 prompt tokens | 9,768 | 10,524 | +7.68% |
+| 512 | 32 generated tokens | 243.64 | 243.32 | -0.18% |
+| 2,048 | 128 prompt tokens | 6,786 | 7,199 | +6.13% |
+| 2,048 | 512 prompt tokens | 9,878 | 10,915 | +9.23% |
+| 2,048 | 2,048 prompt tokens | 7,252 | 8,713 | +20.65% |
+| 2,048 | 32 generated tokens | 241.54 | 232.40 | -0.38% |
+
+The default processed prompts faster in all 36 pairs. Decode rates
+varied between runs. Both settings passed all 108 convolution tests.
+A separate HIP trace for a 128-token prompt showed 18 calls to
+`localai_ssm_conv::prefill` by default and none with the switch off.
+
+For the HTTP check, each arm started a fresh `llama-server` with one slot,
+4,096 context tokens and no speculation or prompt cache. After a warmup,
+all 60 paired responses matched exactly, including 4,224 greedy tokens
+and 1,152 tokens at temperature 0.7 with seed 42. For a 2,048-token
+prompt and 96 greedy output tokens, the paired median gain in output
+tokens per second over the entire request was 2.07% at microbatch 512
+and 7.72% at microbatch 2,048. The 128-token prompt showed no consistent
+HTTP gain. Median decode changes ranged from -0.67% to +0.45%. One run
+at microbatch 512 slowed by 36% during decode with a 512-token prompt.
+The other five pairs did not reproduce that loss.

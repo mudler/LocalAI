@@ -2238,11 +2238,11 @@
       "option": "localai_ssm_conv_prefill",
       "type": "bool",
       "default": "on",
-      "doc": "Read the prompt and convolution state in one pass for eligible state space models. This applies to batches of 512 to 2,048 tokens per sequence on SM80, SM120, SM121 and integrated SM110 GPUs. Off keeps the upstream implementation.",
+      "doc": "Read the prompt and convolution state in one pass for eligible state space models. This applies to batches of 512 to 2,048 tokens per sequence on SM80, SM120, SM121 and integrated SM110 GPUs. On AMD gfx1151, batches must contain 128 to 2,048 tokens per sequence. Off keeps the upstream implementation.",
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_SSM_CONV_PREFILL",
-      "hardware": "NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110"
+      "hardware": "NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110, or AMD ROCm gfx1151"
     }
   ],
   "groups": [
