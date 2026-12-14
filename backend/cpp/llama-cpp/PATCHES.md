@@ -76,6 +76,7 @@ description. `patch` ignores all of it.
 | `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
 | `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
 | `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
+| `0111-cuda-fp4-routes.patch` | Research only. Set `LLAMA_LOCALAI_FP4_ROUTES=1` to reuse expert routes. Off by default. |
 | `0112-cuda-fp4-token-gather.patch` | Research only. Set `LLAMA_LOCALAI_FP4_GATHER=1` to gather broadcast FP4 rows. Off by default. |
 | `0113-cuda-fp4-down-bf16.patch` | Research only. Set `LLAMA_LOCALAI_FP4_DOWN_BF16=1` to round routed inputs before FP4 packing. Off by default. |
 
@@ -3873,37 +3874,6 @@ layers of experts in host memory and a 512 MiB GPU expert cache, the
 changes over three pairs were −0.47%, −1.33% and −0.58% respectively.
 All generated IDs and top-three log probabilities matched between modes.
 
-### Experimental FP4 route reuse (0111)
-
-`0111-cuda-fp4-routes.patch` is off by default. Set
-`LLAMA_LOCALAI_FP4_ROUTES=1` for a backend comparison. The first broadcast
-FP4 expert operation with at least 32 tokens reserves pool space for
-the destination map and tile list. Their lifetime ends with graph dispatch.
-A CUDA graph replay runs the recorded grouping kernel again with fresh IDs.
-
-For packed down inputs, the forward source index equals the destination
-index from the broadcast projection. Both are `token * used + slot`.
-Reuse requires the same ID tensor, storage, stride, expert count, token
-count, slot count, tile width and stream. A write that overlaps the IDs
-invalidates the entry. Concurrent graphs and other layouts use normal
-grouping. A separate kernel clears skipped rows on a hit.
-
-After a pin change, check the map equations in `mmid.cu`. Apply
-`patches/tests/0111-fp4-routes-tests.diff` to the patched llama.cpp tree.
-Build `test-fp4-routes` with CUDA and tests enabled. Run these commands
-from the directory that contains the binary on Blackwell.
-
-```sh
-LLAMA_LOCALAI_FP4_ROUTES=0 ./test-fp4-routes > off.bin
-LLAMA_LOCALAI_FP4_ROUTES=1 LLAMA_LOCALAI_FP4_ROUTES_TRACE=1 ./test-fp4-routes > on.bin 2> trace.log
-grep 'LocalAI FP4 routes: hit' trace.log
-cmp off.bin on.bin
-```
-
-Check for at least one hit and identical output. The test changes IDs
-on every evaluation, poisons skipped rows and includes a second ID tensor
-to exercise the fallback.
-
 ## Rules for 0107 (CUDA GDN prompt processing)
 
 Upstream limits the chunked tensor core kernel to architectures on which
@@ -4815,6 +4785,61 @@ build `test-backend-ops` with Metal and run `-o MUL_MAT_ID` and
 the pad buffer order: a change there builds fine but gives wrong results, so
 run these tests after every bump that touches `ggml-metal-ops.cpp`.
 
+## Qwen4 FP4 expert tests on RTX 5090 (0111–0113)
+
+All three experiments remain off by default. The largest paired prefill
+gain was 1.01%. BF16 rounding changed every measured response.
+
+The [Qwen4 routed expert tests](https://github.com/mudler/qwen4-benchmarks/blob/main/reports/experts.md)
+used one llama-server stream, a 32,768-token context and no drafting.
+The batch and microbatch limits were 2,048 tokens. The table shows
+paired prefill changes against the same binary with all switches off.
+Each prompt length had nine requests across three process starts.
+The model used NVFP4 gate and up weights and down weights converted
+from Q5_K to NVFP4.
+
+| Switch | 512 tokens | 4,096 tokens | 16,384 tokens | Identical responses |
+|---|---:|---:|---:|---:|
+| Reuse routes (0111) | +0.40% | +0.53% | +1.01% | 27/27 |
+| Gather by token (0112) | −0.51% | −0.20% | +0.14% | 27/27 |
+| Round to BF16 (0113) | −0.27% | −0.04% | +0.01% | 0/27 |
+
+A separate trace recorded 78 route hits per 4,096-token request.
+The original Q5_K down projections had zero hits. The raw output test
+matched the disabled run for both route reuse and gathering. BF16
+rounding increased perplexity from 2.9998 to 3.0423 on one passage.
+These checks cover only the measured inputs.
+
+## Experimental FP4 route reuse (0111)
+
+`0111-cuda-fp4-routes.patch` is off by default. Set
+`LLAMA_LOCALAI_FP4_ROUTES=1` for a backend comparison. The first broadcast
+FP4 expert operation with at least 32 tokens reserves pool space for
+the destination map and tile list. Their lifetime ends with graph dispatch.
+A CUDA graph replay runs the recorded grouping kernel again with fresh IDs.
+
+For packed down inputs, the forward source index equals the destination
+index from the broadcast projection. Both are `token * used + slot`.
+Reuse requires the same ID tensor, storage, stride, expert count, token
+count, slot count, tile width and stream. A write that overlaps the IDs
+invalidates the entry. Concurrent graphs and other layouts use normal
+grouping. A separate kernel clears skipped rows on a hit.
+
+After a pin change, check the map equations in `mmid.cu`. Apply
+`patches/tests/0111-fp4-routes-tests.diff` to the patched llama.cpp tree.
+Build `test-fp4-routes` with CUDA and tests enabled. Run these commands
+from the directory that contains the binary on Blackwell.
+
+```sh
+LLAMA_LOCALAI_FP4_ROUTES=0 ./test-fp4-routes > off.bin
+LLAMA_LOCALAI_FP4_ROUTES=1 LLAMA_LOCALAI_FP4_ROUTES_TRACE=1 ./test-fp4-routes > on.bin 2> trace.log
+grep 'LocalAI FP4 routes: hit' trace.log
+cmp off.bin on.bin
+```
+
+Check for at least one hit and identical output. The test changes IDs
+on every evaluation, poisons skipped rows and includes a second ID tensor
+to exercise the fallback.
 
 ## Gather broadcast FP4 rows (0112)
 

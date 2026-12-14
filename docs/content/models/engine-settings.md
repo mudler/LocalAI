@@ -537,6 +537,12 @@ variable from the option before it loads the model. A change applies the next
 time the model loads. A variable that is already set in the environment of
 LocalAI wins over the option.
 
+**CUDA FP4 experiment 0111.** On Blackwell, `LLAMA_LOCALAI_FP4_ROUTES=1`
+lets the down projection reuse the expert assignments and tiles from the
+gate or up projection. This backend variable defaults to off and has no model option.
+Set `LLAMA_LOCALAI_FP4_ROUTES_TRACE=1` to log each reuse during graph
+capture or direct execution. Unset the trace variable before timing.
+
 **CUDA FP4 experiment 0112.** On Blackwell, `LLAMA_LOCALAI_FP4_GATHER=1`
 shares packed activations across experts that receive the same input token.
 This backend variable defaults to off and has no model option.
@@ -665,17 +671,6 @@ patterns contain no comma, because `llama-server` splits the value on commas.
 
 When you open a model, the editor shows the picker for a pattern that LocalAI
 generated. Any other pattern is shown as raw text.
-
-### Experimental CUDA FP4 route reuse
-
-Set `LLAMA_LOCALAI_FP4_ROUTES=1` before starting the llama.cpp backend to
-test route reuse during prompt processing. This experiment is off by default.
-It applies to native FP4 expert layers on Blackwell GPUs. If the down
-projection uses the same expert assignments and a compatible layout, it
-can reuse the row order and tiles from the gate or up projection.
-
-Set `LLAMA_LOCALAI_FP4_ROUTES_TRACE=1` to log each reuse during graph
-construction or direct execution. Unset the trace variable before timing.
 
 ## API
 
