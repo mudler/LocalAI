@@ -28377,3 +28377,189 @@
   uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-avatarforcing-cpp
+- name: skintokenscpp
+  alias: skintokenscpp
+  license: apache-2.0
+  description: Native rigging, learned skinning weights and compatible SOMA30 motion application.
+  urls:
+    - https://github.com/localai-org/skin-tokens.cpp
+  tags:
+    - 3d-animation
+    - rigging
+    - skinning
+    - CPU
+    - Vulkan
+  capabilities:
+    amd: vulkan-skintokenscpp
+    default: cpu-skintokenscpp
+    intel: vulkan-skintokenscpp
+    metal: cpu-darwin-arm64-skintokenscpp
+    nvidia: vulkan-skintokenscpp
+    nvidia-cuda-12: vulkan-skintokenscpp
+    nvidia-cuda-13: vulkan-skintokenscpp
+    vulkan: vulkan-skintokenscpp
+- name: cpu-skintokenscpp
+  alias: skintokenscpp
+  license: apache-2.0
+  description: Native rigging, learned skinning weights and compatible SOMA30 motion application.
+  urls:
+    - https://github.com/localai-org/skin-tokens.cpp
+  tags:
+    - 3d-animation
+    - rigging
+    - skinning
+    - CPU
+    - Vulkan
+  capabilities:
+    amd: vulkan-skintokenscpp
+    default: cpu-skintokenscpp
+    intel: vulkan-skintokenscpp
+    metal: cpu-darwin-arm64-skintokenscpp
+    nvidia: vulkan-skintokenscpp
+    nvidia-cuda-12: vulkan-skintokenscpp
+    nvidia-cuda-13: vulkan-skintokenscpp
+    vulkan: vulkan-skintokenscpp
+  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-skintokenscpp
+  mirrors:
+    - localai/localai-backends:latest-cpu-skintokenscpp
+- name: vulkan-skintokenscpp
+  alias: skintokenscpp
+  license: apache-2.0
+  description: Native rigging, learned skinning weights and compatible SOMA30 motion application.
+  urls:
+    - https://github.com/localai-org/skin-tokens.cpp
+  tags:
+    - 3d-animation
+    - rigging
+    - skinning
+    - CPU
+    - Vulkan
+  capabilities:
+    amd: vulkan-skintokenscpp
+    default: cpu-skintokenscpp
+    intel: vulkan-skintokenscpp
+    metal: cpu-darwin-arm64-skintokenscpp
+    nvidia: vulkan-skintokenscpp
+    nvidia-cuda-12: vulkan-skintokenscpp
+    nvidia-cuda-13: vulkan-skintokenscpp
+    vulkan: vulkan-skintokenscpp
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-vulkan-skintokenscpp
+  mirrors:
+    - localai/localai-backends:latest-gpu-vulkan-skintokenscpp
+- name: cpu-darwin-arm64-skintokenscpp
+  alias: skintokenscpp
+  license: apache-2.0
+  description: Native rigging, learned skinning weights and compatible SOMA30 motion application.
+  urls:
+    - https://github.com/localai-org/skin-tokens.cpp
+  tags:
+    - 3d-animation
+    - rigging
+    - skinning
+    - CPU
+    - Vulkan
+  capabilities:
+    amd: vulkan-skintokenscpp
+    default: cpu-skintokenscpp
+    intel: vulkan-skintokenscpp
+    metal: cpu-darwin-arm64-skintokenscpp
+    nvidia: vulkan-skintokenscpp
+    nvidia-cuda-12: vulkan-skintokenscpp
+    nvidia-cuda-13: vulkan-skintokenscpp
+    vulkan: vulkan-skintokenscpp
+  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-darwin-arm64-skintokenscpp
+  mirrors:
+    - localai/localai-backends:latest-cpu-darwin-arm64-skintokenscpp
+- name: skintokenscpp-development
+  alias: skintokenscpp
+  license: apache-2.0
+  description: Native rigging, learned skinning weights and compatible SOMA30 motion application.
+  urls:
+    - https://github.com/localai-org/skin-tokens.cpp
+  tags:
+    - 3d-animation
+    - rigging
+    - skinning
+    - CPU
+    - Vulkan
+  capabilities:
+    amd: vulkan-skintokenscpp-development
+    default: cpu-skintokenscpp-development
+    intel: vulkan-skintokenscpp-development
+    metal: cpu-darwin-arm64-skintokenscpp-development
+    nvidia: vulkan-skintokenscpp-development
+    nvidia-cuda-12: vulkan-skintokenscpp-development
+    nvidia-cuda-13: vulkan-skintokenscpp-development
+    vulkan: vulkan-skintokenscpp-development
+- name: cpu-skintokenscpp-development
+  alias: skintokenscpp
+  license: apache-2.0
+  description: Native rigging, learned skinning weights and compatible SOMA30 motion application.
+  urls:
+    - https://github.com/localai-org/skin-tokens.cpp
+  tags:
+    - 3d-animation
+    - rigging
+    - skinning
+    - CPU
+    - Vulkan
+  capabilities:
+    amd: vulkan-skintokenscpp-development
+    default: cpu-skintokenscpp-development
+    intel: vulkan-skintokenscpp-development
+    metal: cpu-darwin-arm64-skintokenscpp-development
+    nvidia: vulkan-skintokenscpp-development
+    nvidia-cuda-12: vulkan-skintokenscpp-development
+    nvidia-cuda-13: vulkan-skintokenscpp-development
+    vulkan: vulkan-skintokenscpp-development
+  uri: quay.io/go-skynet/local-ai-backends:master-cpu-skintokenscpp
+  mirrors:
+    - localai/localai-backends:master-cpu-skintokenscpp
+- name: vulkan-skintokenscpp-development
+  alias: skintokenscpp
+  license: apache-2.0
+  description: Native rigging, learned skinning weights and compatible SOMA30 motion application.
+  urls:
+    - https://github.com/localai-org/skin-tokens.cpp
+  tags:
+    - 3d-animation
+    - rigging
+    - skinning
+    - CPU
+    - Vulkan
+  capabilities:
+    amd: vulkan-skintokenscpp-development
+    default: cpu-skintokenscpp-development
+    intel: vulkan-skintokenscpp-development
+    metal: cpu-darwin-arm64-skintokenscpp-development
+    nvidia: vulkan-skintokenscpp-development
+    nvidia-cuda-12: vulkan-skintokenscpp-development
+    nvidia-cuda-13: vulkan-skintokenscpp-development
+    vulkan: vulkan-skintokenscpp-development
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-vulkan-skintokenscpp
+  mirrors:
+    - localai/localai-backends:master-gpu-vulkan-skintokenscpp
+- name: cpu-darwin-arm64-skintokenscpp-development
+  alias: skintokenscpp
+  license: apache-2.0
+  description: Native rigging, learned skinning weights and compatible SOMA30 motion application.
+  urls:
+    - https://github.com/localai-org/skin-tokens.cpp
+  tags:
+    - 3d-animation
+    - rigging
+    - skinning
+    - CPU
+    - Vulkan
+  capabilities:
+    amd: vulkan-skintokenscpp-development
+    default: cpu-skintokenscpp-development
+    intel: vulkan-skintokenscpp-development
+    metal: cpu-darwin-arm64-skintokenscpp-development
+    nvidia: vulkan-skintokenscpp-development
+    nvidia-cuda-12: vulkan-skintokenscpp-development
+    nvidia-cuda-13: vulkan-skintokenscpp-development
+    vulkan: vulkan-skintokenscpp-development
+  uri: quay.io/go-skynet/local-ai-backends:master-cpu-darwin-arm64-skintokenscpp
+  mirrors:
+    - localai/localai-backends:master-cpu-darwin-arm64-skintokenscpp

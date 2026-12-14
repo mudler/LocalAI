@@ -145,6 +145,7 @@ var defaultImporters = []Importer{
 	&Trellis2CppImporter{},
 	&GemXCppImporter{},
 	&KimodoCppImporter{},
+	&SkinTokensCppImporter{},
 	// LongCat repositories carry generic Diffusers metadata, so this exact
 	// owner/repo matcher must run before DiffuserImporter.
 	&LongCatVideoImporter{},

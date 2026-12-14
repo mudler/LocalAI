@@ -473,6 +473,12 @@ var BackendCapabilities = map[string]BackendCapability{
 	},
 
 	// --- 3D generation backends ---
+	"skintokenscpp": {
+		GRPCMethods:      []GRPCMethod{MethodAnimate3D},
+		PossibleUsecases: []string{Usecase3DAnimation},
+		DefaultUsecases:  []string{Usecase3DAnimation},
+		Description:      "SkinTokens native rigging, learned skinning weights and compatible SOMA30 motion retargeting",
+	},
 	"gemxcpp": {GRPCMethods: []GRPCMethod{MethodMotionStream}, PossibleUsecases: []string{UsecaseMotion}, DefaultUsecases: []string{UsecaseMotion}, Description: "GEM-X live human motion on CPU/Vulkan; SOMA-77 and SMPL-24 pose streams"},
 	"kimodocpp": {
 		LoadsLocalModelFile: true,

@@ -96,6 +96,7 @@
           gnumake
           pkg-config
           cmake
+          nlohmann_json
           ccache
           protobuf
           go-protobuf
