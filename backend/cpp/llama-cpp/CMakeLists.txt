@@ -294,6 +294,9 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(realtime_session_test PRIVATE cxx_std_17)
     add_test(NAME realtime_session_test COMMAND realtime_session_test)
 
+    add_executable(sophon_session_test sophon_session_test.cpp sophon_session.h)
+    add_test(NAME sophon_session_test COMMAND sophon_session_test)
+
     add_executable(sophon_dialogue_test sophon_dialogue_test.cpp sophon_dialogue.h)
     target_link_libraries(sophon_dialogue_test PRIVATE ${_LLAMA_COMMON_TARGET} Threads::Threads)
     add_test(NAME sophon_dialogue_test COMMAND sophon_dialogue_test)

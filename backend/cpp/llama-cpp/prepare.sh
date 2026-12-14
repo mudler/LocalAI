@@ -161,6 +161,7 @@ cp -r stream_peer_test.cpp llama.cpp/tools/grpc-server/
 # standalone unit test, and the check against the real LFM3 chat template
 # (ctest only, see CMakeLists.txt).
 cp -r realtime_session.h llama.cpp/tools/grpc-server/
+cp sophon_session.h sophon_runtime.h sophon_dialogue.h sophon_session_test.cpp sophon_dialogue_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_session_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_chat_check.cpp llama.cpp/tools/grpc-server/
 cp -r prompt_cache_disk_check.cpp llama.cpp/tools/grpc-server/
