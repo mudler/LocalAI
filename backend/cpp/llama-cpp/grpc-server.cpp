@@ -3886,6 +3886,9 @@ public:
             params.speculative.types.size() == 1 && params.speculative.types.front() == COMMON_SPECULATIVE_TYPE_DRAFT_MTP &&
             !params.speculative.has_dft() && !params.load_mtp && !params.embedding && params.mmproj.path.empty() &&
             !params.score_enabled) {
+#if LOCALAI_HAS_SHORT_MTP
+            params.short_mtp = !std::getenv("LLAMA_LOCALAI_FAST_SAMPLE");
+#endif
             common_params trial = params;
             trial.speculative.types = { COMMON_SPECULATIVE_TYPE_NONE };
             trial.speculative.draft.vocab_auto = false;

@@ -80,6 +80,7 @@ description. `patch` ignores all of it.
 | `0109-cuda-ssm-conv-prefill.patch` | CUDA prompt processing for state space models. Read the input and convolution state in one kernel. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to use the upstream path. |
 | `0110-resident-experts.patch` | With automatic memory fitting, keep Qwen4 Q8_0 experts in RAM when the mapped embedding table would otherwise trigger disk streaming. See "Rules for 0110" for GPU, memory and context limits. |
 | `0111-auto-mtp-fit.patch` | When LocalAI detects an embedded MTP head at load time, prefer the placement from 0110 if it fits. Explicit drafting settings take priority. |
+| `0112-short-mtp.patch` | Pause automatic MTP for eight short greedy requests on the SM120 configuration below. Explicit drafting and fast sampling settings take priority. |
 
 ## Runtime switches
 
@@ -2438,7 +2439,7 @@ It leaves ordinary llama.cpp callers and the public logits API unchanged.
   qualify. If you send protobuf requests directly, use `TypicalP=1` to
   match LocalAI. A zero value enables another sampler and excludes 0021
   from the greedy shortcut.
-- A configured drafter excludes the batch, with one exception. The
+- A configured drafter excludes the batch unless it pauses. The
   automatic n-gram drafter from 0093 can pause while multiple streams
   generate. Only its direct mode qualifies, with no draft context and no
   pending draft tokens, probabilities or verification indices on any
@@ -2446,6 +2447,9 @@ It leaves ordinary llama.cpp callers and the public logits API unchanged.
   model with resident experts and no explicit drafter takes this pause
   by default above one stream. To test without drafting, set
   `spec_type:none`.
+- Patch 0112 also permits greedy IDs while automatic MTP pauses for
+  eight short requests. The target still writes the hidden states.
+  See "Rules for 0112" for the conditions.
 - The two CUDA reductions compare ordered float bits to preserve
   subnormal values with fast math enabled. Positive and negative zero
   compare equal. A tie for first place, a nonfinite winner or any NaN
@@ -5096,3 +5100,73 @@ tokens. Some logits differed after the four-token tail. Assigning the
 first 13 routed layers to the CPU instead of the last 13 changed one
 top token in the uncached comparison. Treat a different placement as
 a change that can affect generated text.
+
+## Rules for 0112 (short greedy requests with automatic MTP)
+
+When streams accept different numbers of proposals, they finish at
+different times. The last few tokens can require many small verification
+batches. Patch 0112 pauses automatic MTP when eight short requests start
+together. It uses the existing idle and wake transitions in `draft_policy`.
+
+The pause requires all of the following.
+
+- The backend sees one discrete CUDA SM120 device with 170 streaming
+  multiprocessors. Unified memory is off.
+- The model uses the Qwen4 experimental architecture, 40 routed layers,
+  one embedded MTP layer, 256 experts and eight experts per token.
+  The GPU holds all routed down projections. Layers 0–4 and 36–39 use
+  Q6_K. Layers 5–35 use Q5_K.
+- LocalAI detects the embedded head at load time (0111). Eight slots
+  run ordinary greedy completions. No request needs probabilities,
+  embeddings or a grammar. No speculative proposal or replay is pending.
+- Each prompt has at most 1,024 tokens. All eight requests have the same
+  generation limit, at most 256 tokens. Each request has generated at
+  most eight tokens when the pause starts.
+
+When the first request finishes, the pause continues only for the same
+tasks with at most eight tokens left. A new task cannot inherit a pause.
+During the pause, 0108 can return token IDs for four to eight independent
+decode rows. The target still saves the hidden states for MTP.
+
+Set `spec_type:draft-mtp` to retain the previous drafting policy. Any
+explicit setting of `localai_fast_sample` or `LLAMA_LOCALAI_FAST_SAMPLE`
+also prevents this pause. The server logs `pausing automatic MTP for eight
+short requests` when it starts a pause.
+
+Changing the verification batch shape can change greedy output. For
+reproducibility, check generated text as well as throughput on your workload.
+
+### RTX 5090 check for 0112
+
+The LocalAI HTTP test used Qwen4 35B APEX-I-Balanced-v2 with a
+32,768-token context, FP16 KV cache and 2,048-token batches.
+The GPU held the model layers. The CPU held the per-layer embedding
+table. Each request used 512 prompt tokens, 128 generated tokens,
+temperature zero and seed 1. The default configuration let LocalAI
+detect MTP. The control with drafting off used `spec_type:none`.
+
+The table gives aggregate output tokens per second, including prompt
+processing. Each value is the median of three warm bursts after a
+separate cold burst. The two values in each cell come from fresh
+server launches. The control with drafting off used one launch.
+
+| Streams | Automatic MTP before 0112 | Automatic MTP with 0112 | Drafting off |
+|---|---:|---:|---:|
+| 1 | 264.8, 264.1 | 258.4, 258.1 | 207.1 |
+| 4 | 449.0, 434.3 | 452.4, 449.1 | 457.3 |
+| 8 | 487.3, 515.2 | 579.1, 573.6 | 611.5 |
+| 8, distinct prompt bodies | 475.3, 464.0 | 566.3, 559.6 | 598.3 |
+
+The pause stayed off at one and four streams. The one-stream runs
+with the patch were slightly slower. A third launch of the original
+backend after these tests reached 261.5 tokens/s. Its median time to
+first token was 103 ms, as in both launches with the patch.
+
+At eight streams the standard prompts share most of their text.
+The other eight-stream test used different text in each slot.
+
+A separate replay forced the same prefixes as the batch shrank from
+eight streams to one. All 800 token choices and hidden-state rows
+matched ordinary decoding. Patch 0108 handled 752 rows. The remaining
+48 rows used the ordinary path. Repeated concurrent HTTP requests
+could produce different text even before 0112.
