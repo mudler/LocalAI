@@ -13,6 +13,7 @@ import (
 	"github.com/hpcloud/tail"
 	"github.com/mudler/LocalAI/pkg/grpc/grpcerrors"
 	"github.com/mudler/LocalAI/pkg/signals"
+	"github.com/mudler/LocalAI/pkg/xsysinfo"
 	process "github.com/mudler/go-processmanager"
 	"github.com/mudler/xlog"
 )
@@ -326,6 +327,11 @@ func (ml *ModelLoader) startProcess(grpcProcess, id string, serverAddress string
 	}
 
 	env = withNodeEnv(env, ml.nodeBackendEnv())
+	// Resolve this on the node launching the backend. A distributed frontend
+	// can have a different GPU inventory, and only ggml knows its device names.
+	env = withNodeEnv(env, map[string]string{
+		"LOCALAI_LLAMA_GPU_SELECTION": xsysinfo.HybridGPUPreference(),
+	})
 
 	env = vulkanICDEnv(workDir, env)
 	// Platform hook: on Windows this puts the backend's lib directory on PATH.

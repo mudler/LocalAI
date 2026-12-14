@@ -618,6 +618,7 @@ This worker holds one route: the WebSocket tunnel to the frontend. Add `--nats-u
 | `--backends-path` | `LOCALAI_BACKENDS_PATH` | `./backends` | Path to backend binaries |
 | `--models-path` | `LOCALAI_MODELS_PATH` | `./models` | Path to model files |
 | `--vram-budget` | `LOCALAI_VRAM_BUDGET` | *(empty)* | Cap the VRAM this node advertises for model placement, as a percentage (e.g. `80%`) or an absolute amount (e.g. `12GB`). Empty uses all detected VRAM. See [Per-node VRAM budget](#per-node-vram-budget). |
+| — | `LOCALAI_GPU_PREFERENCE` | *(automatic)* | Choose `discrete`, `integrated` or `all` on a worker with both discrete and integrated GPUs. See [Per-node VRAM budget](#per-node-vram-budget). |
 | `--vram-total` | `LOCALAI_VRAM_TOTAL` | *(empty)* | Total VRAM this node reports, as an absolute amount (e.g. `40GB`). Replaces GPU detection; use it when the detected VRAM is wrong. `LOCALAI_VRAM_BUDGET` is then resolved against this total. Empty uses detection. See [Per-node VRAM budget](#per-node-vram-budget). |
 | `--max-active-backends` | `LOCALAI_MAX_ACTIVE_BACKENDS` | *(empty)* | Models kept loaded on this node (`0` = no limit). Empty uses the cluster setting. See [Per-node memory limits](#per-node-memory-limits). |
 | `--model-swap` | `LOCALAI_MODEL_SWAP` | *(empty)* | `true` or `false`: unload the least recently used idle model on this node to make room for another. Empty uses the cluster setting. |
@@ -1525,9 +1526,11 @@ The value accepts the same formats as the standalone budget: a percentage (`80%`
 
 The Nodes page draws the VRAM bar of a node with a budget against the budget, and shows the detected total next to it, so an idle node with a `40GB` budget reads 0 of 40 GB in use, not 148 of 188 GB.
 
+Each hybrid worker chooses its own GPUs and reports memory for that selection. By default it prefers discrete cards unless an integrated GPU has at least twice the usable free memory of the best discrete card. The worker uses its startup budget to compare GPUs. It reports the selected total and current free memory without deducting that budget. The frontend enforces the allocation limit once, including any admin override. Set `LOCALAI_GPU_PREFERENCE=discrete`, `integrated` or `all` on the worker to override it. A model's explicit llama.cpp device setting still wins. See [Choosing GPUs on hybrid hosts]({{%relref "/models/vram-management#choosing-gpus-on-hybrid-hosts" %}}).
+
 **Budget and total are different settings.** `LOCALAI_VRAM_BUDGET` is the share of the node's VRAM that LocalAI may use. `LOCALAI_VRAM_TOTAL` is how much VRAM the node has, and replaces what GPU detection found. Use the total when detection is wrong (see [Troubleshooting]({{%relref "/administration/troubleshooting#wrong-vram-total-detected" %}})), and the budget to keep headroom. With both set, the budget applies to the total: `LOCALAI_VRAM_TOTAL=40GB` with `LOCALAI_VRAM_BUDGET=80%` offers 32 GB for placement.
 
-Runtime state: none is added. The worker reads the total at start and reports it on registration; the frontend stores it in the node registry with the other node fields, so every frontend sees the same figure.
+Each worker process caches its GPU choice across model loads and refreshes memory counters on every heartbeat. Changing the budget on the frontend affects placement without switching the worker’s GPUs. All frontends read the reported total from the shared node registry.
 
 ### Disk headroom
 

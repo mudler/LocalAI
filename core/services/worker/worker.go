@@ -41,6 +41,8 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	xlog.Info("Starting worker", "advertise", cfg.advertiseAddr(), "basePort", cfg.effectiveBasePort())
 	// Before any detection (system state, registration, heartbeats), so the
 	// total the frontend sees is the operator's.
+	xsysinfo.SetWorkerGPUSelectionBudget(cfg.VRAMBudget)
+	defer xsysinfo.SetWorkerGPUSelectionBudget("")
 	xsysinfo.ApplyVRAMTotalSetting(cfg.VRAMTotal)
 	if err := cfg.validateFrontend(); err != nil {
 		return err

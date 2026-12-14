@@ -2081,6 +2081,26 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         }
     }
 
+    // Resolve the node's selection after collecting explicit device options.
+    // Leave RPC placement alone since its devices are outside the local pool.
+    const char * selection = std::getenv("LOCALAI_LLAMA_GPU_SELECTION");
+    if (selection && (!strcmp(selection, "integrated") || !strcmp(selection, "all")) &&
+        params.n_gpu_layers != 0 && request->maingpu().empty() && request->tensorsplit().empty() &&
+        grpc_servers_option.empty() && !std::getenv("LLAMACPP_GRPC_SERVERS")) {
+        if (!ggml_backend_reg_count()) {
+            ggml_backend_load_all();
+        }
+        std::vector<llama_grpc::gpu_device> devices;
+        for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+            auto * dev = ggml_backend_dev_get(i);
+            const auto type = ggml_backend_dev_type(dev);
+            if (type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+                devices.push_back({ggml_backend_dev_name(dev), type == GGML_BACKEND_DEVICE_TYPE_IGPU});
+            }
+        }
+        llama_grpc::apply_hybrid_gpu_selection(extra_flags, selection, devices);
+    }
+
     // Add kv_overrides
     if (request->overrides_size() > 0) {
         for (int i = 0; i < request->overrides_size(); i++) {

@@ -128,7 +128,8 @@ var _ = Describe("aggregateGPUInfo with an implausible device", func() {
 var _ = Describe("aggregateGPUInfo on a host with a discrete GPU and an APU", func() {
 	const gib = uint64(1) << 30
 
-	It("counts only the discrete GPU, not the APU's shared memory", func() {
+	It("counts only the discrete GPU when requested", func() {
+		GinkgoT().Setenv("LOCALAI_GPU_PREFERENCE", "discrete")
 		// An RTX 5050 (8 GB) next to a Ryzen iGPU whose 2 GB VRAM and ~48 GB
 		// GTT aperture are folded into one shared-memory figure. Summing both
 		// advertised ~55 GiB on the 8 GB card and the scheduler overfilled it.
