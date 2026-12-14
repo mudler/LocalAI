@@ -99,12 +99,12 @@ func (s *Service) collectionTools(ctx context.Context, a workspace.Actor, sc *sc
 		},
 		{
 			Name:        "search_collection",
-			Description: "Search one of your collections and get the passages that match best.",
+			Description: "Search your collections and get the passages that match best. Name a collection, or leave it out to search all of them at once.",
 			Schema: json.RawMessage(`{"type":"object","properties":{` +
-				`"collection":{"type":"string","description":"The collection's name, from list_collections."},` +
+				`"collection":{"type":"string","description":"The collection's name, from list_collections. Leave it out to search every collection you can see."},` +
 				`"query":{"type":"string","description":"What to look for."},` +
 				`"limit":{"type":"integer","description":"How many passages, 1 to 20. Default 5."}},` +
-				`"required":["collection","query"]}`),
+				`"required":["query"]}`),
 			Run: func(ctx context.Context, raw json.RawMessage) (string, error) {
 				var args struct {
 					Collection string `json:"collection"`
@@ -114,14 +114,17 @@ func (s *Service) collectionTools(ctx context.Context, a workspace.Actor, sc *sc
 				if err := json.Unmarshal(raw, &args); err != nil {
 					return "", fmt.Errorf("bad arguments: %w", err)
 				}
-				if strings.TrimSpace(args.Collection) == "" || strings.TrimSpace(args.Query) == "" {
-					return "", errors.New("collection and query are required")
+				if strings.TrimSpace(args.Query) == "" {
+					return "", errors.New("query is required")
 				}
 				limit := args.Limit
 				if limit <= 0 {
 					limit = collectionDefaultHits
 				}
 				limit = min(limit, collectionMaxHits)
+				if strings.TrimSpace(args.Collection) == "" {
+					return searchAllCollections(ctx, c, a.Principal, visible, args.Query, limit)
+				}
 				if !visible(args.Collection) {
 					return "", errors.New("collection not found")
 				}
@@ -137,6 +140,54 @@ func (s *Service) collectionTools(ctx context.Context, a workspace.Actor, sc *sc
 		},
 	}
 	return tools, missing
+}
+
+// searchAllCollections searches every collection the chat can see and merges
+// the hits by similarity, best first. Each hit names its collection in the
+// metadata key "collection", so the model can cite it and search it again.
+// A collection that fails is left out; the search fails only when all do.
+func searchAllCollections(ctx context.Context, c Collections, user string, visible func(string) bool, query string, limit int) (string, error) {
+	names, err := c.List(ctx, user)
+	if err != nil {
+		return "", fmt.Errorf("could not list collections: %w", err)
+	}
+	var hits []CollectionHit
+	searched, failed := 0, 0
+	var lastErr error
+	for _, n := range names {
+		if !visible(n) {
+			continue
+		}
+		searched++
+		found, err := c.Search(ctx, user, n, query, limit)
+		if err != nil {
+			failed++
+			lastErr = err
+			continue
+		}
+		for _, h := range found {
+			meta := make(map[string]string, len(h.Metadata)+1)
+			for k, v := range h.Metadata {
+				meta[k] = v
+			}
+			meta["collection"] = n
+			h.Metadata = meta
+			hits = append(hits, h)
+		}
+	}
+	if searched > 0 && failed == searched {
+		return "", fmt.Errorf("the search failed: %w", lastErr)
+	}
+	slices.SortStableFunc(hits, func(x, y CollectionHit) int {
+		switch {
+		case x.Similarity > y.Similarity:
+			return -1
+		case x.Similarity < y.Similarity:
+			return 1
+		}
+		return 0
+	})
+	return collectionAnswer(hits, limit), nil
 }
 
 // collectionAnswer renders hits as JSON within the bounds above.
