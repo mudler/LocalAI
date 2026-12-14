@@ -153,18 +153,20 @@ func (r *Runner) Apply(ctx context.Context, principal, resource, operation strin
 
 	key := resource + "/" + cmd.Branch
 	if cmd.Action == CancelCommand {
-		// Cancellation is an explicit command, recorded before signalling the
-		// worker. A stale browser cannot cancel a newer configuration.
+		// A receipt replay skips the mutation. Only signal the worker captured
+		// by a fresh cancellation, and only after the transaction commits.
+		var target *activeRun
 		w, err := r.store.Update(ctx, resource, operation, revision, cmd, func(w *Workspace) error {
 			b, err := w.Branch(cmd.Branch)
 			if err != nil {
 				return err
 			}
 
+			target = r.runs[key]
 			return b.appendEvents(CancellingKind, "Cancellation requested; waiting for the backend", time.Now())
 		})
-		if err == nil && r.runs[key] != nil {
-			r.runs[key].cancel()
+		if err == nil && target != nil {
+			target.cancel()
 		}
 
 		return w, err
