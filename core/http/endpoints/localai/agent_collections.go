@@ -17,14 +17,14 @@ import (
 
 // ListCollectionsEndpoint handles /api/collections (GET).
 // @Summary List your collections.
-// @Description The knowledge-base collections of the caller. shared lists the collections other people shared with the caller: name is the name to use in the other calls (the collection's own name, or shared:<id> when the caller has a collection of that name or two people share one under it), title its own name, owner the display name of the person who shared it and role viewer (search and read) or editor (also add and remove entries). shares gives, for each of the caller's own collections that was made shareable, its resource_id in /api/shares/collection and shared_with, the number of grants. sharing is false when this server cannot share collections (no named accounts). An administrator can add all_users=true to also get the other users' collections in user_groups. embedding_model names the model that indexes and searches the collections (collections_embedding_model), and embedding_model_installed says whether this server has it: without it, adding files and searching fail. search_mode says how a search finds passages: semantic (by meaning only) or hybrid (by meaning and by keyword). max_chunk_size and chunk_overlap are the chunking of a text in characters: a text of N characters becomes about N / (max_chunk_size - chunk_overlap) passages, and each passage is embedded once. Needs the collections feature.
+// @Description The knowledge-base collections of the caller. shared lists the collections other people shared with the caller: name is the name to use in the other calls (the collection's own name, or shared:<id> when the caller has a collection of that name or two people share one under it), title its own name, owner the display name of the person who shared it and role viewer (search and read) or editor (also add and remove entries). shares gives, for each of the caller's own collections that was made shareable, its resource_id in /api/shares/collection and shared_with, the number of grants. sharing is false when this server cannot share collections (no named accounts). An administrator can add all_users=true to also get the other users' collections in user_groups, or user_id=<id> to list that user's collections instead (all_users is then ignored). embedding_model names the model that indexes and searches the collections (collections_embedding_model), and embedding_model_installed says whether this server has it: without it, adding files and searching fail. search_mode says how a search finds passages: semantic (by meaning only) or hybrid (by meaning and by keyword). max_chunk_size and chunk_overlap are the chunking of a text in characters: a text of N characters becomes about N / (max_chunk_size - chunk_overlap) passages, and each passage is embedded once. Needs the collections feature.
 // @Tags collections
 // @Success 200 {object} schema.CollectionList "The collections"
 // @Router /api/collections [get]
 func ListCollectionsEndpoint(app *application.Application) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		svc := app.CollectionsService()
-		userID := getUserID(c)
+		userID, viewing := collectionsOwner(c)
 		cols, err := svc.ListForUser(userID)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -53,8 +53,9 @@ func ListCollectionsEndpoint(app *application.Application) echo.HandlerFunc {
 			"chunk_overlap":             app.ApplicationConfig().Collections.ChunkOverlap,
 		}
 
-		// Admin cross-user aggregation
-		if wantsAllUsers(c) {
+		// Admin cross-user aggregation. Not while viewing another user: the
+		// answer is then that user's own list.
+		if wantsAllUsers(c) && !viewing {
 			{
 				userIDs, _ := svc.UserIDs()
 				userGroups := map[string]any{}
@@ -90,7 +91,7 @@ func collectionSearchMode(engine string) string {
 
 // CreateCollectionEndpoint handles /api/collections (POST).
 // @Summary Create a collection.
-// @Description Makes an empty collection under the name in the body.
+// @Description Makes an empty collection under the name in the body. An administrator can add user_id=<id> to make it for that user.
 // @Tags collections
 // @Param request body schema.CollectionCreateRequest true "The name of the collection"
 // @Success 201 {object} schema.CollectionStatus "Created"
@@ -98,7 +99,7 @@ func collectionSearchMode(engine string) string {
 func CreateCollectionEndpoint(app *application.Application) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		svc := app.CollectionsService()
-		userID := getUserID(c)
+		userID, _ := collectionsOwner(c)
 		var payload struct {
 			Name string `json:"name"`
 		}
