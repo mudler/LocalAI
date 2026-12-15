@@ -2,7 +2,7 @@
 #
 # Upstream pin lives below as DS4_VERSION?=99548747f7f05032182c660a87fd469537d78625
 # (.github/bump_deps.sh) can find and update it - matches the
-# llama-cpp / ik-llama-cpp / turboquant convention.
+# llama-cpp / ik-llama-cpp convention.
 
 DS4_VERSION?=99548747f7f05032182c660a87fd469537d78625
 DS4_REPO?=https://github.com/antirez/ds4

@@ -230,7 +230,7 @@ type Importer interface {
 
 // KnownBackendEntry describes one backend advertised by an importer.
 // Importers that host drop-in replacements (e.g. llama-cpp hosting
-// ik-llama-cpp and turboquant) return additional entries via
+// ik-llama-cpp and vllm-cpp) return additional entries via
 // AdditionalBackendsProvider so the endpoint can surface them without
 // registering separate importers.
 type KnownBackendEntry struct {

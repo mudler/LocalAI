@@ -890,7 +890,7 @@ package_intel_libs() {
     # The programs sit one level above the target directory, in package/, next to
     # the run.sh that starts them. Every backend that builds for Intel GPUs is
     # covered by looking at all of them, rather than at one set of names, because
-    # llama.cpp, turboquant and bonsai all come through here.
+    # llama.cpp and bonsai both come through here.
     local pkg_dir="$TARGET_LIB_DIR/.."
     local bin
     for bin in "$pkg_dir"/*; do

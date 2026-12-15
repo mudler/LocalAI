@@ -27,7 +27,7 @@ RESET := \033[0m
 # fork.
 #
 # The Q1_0/Q2_0 additions are model *weight* types decoded inside libllama, transparent
-# to the reused gRPC server, so (unlike turboquant's KV-cache types) no grpc-server.cpp
+# to the reused gRPC server, so no grpc-server.cpp
 # allow-list patch is needed. The fork branched from upstream before a few API changes
 # the shared grpc-server.cpp depends on; those are carried as patch files under
 # backend/cpp/bonsai/patches/ and applied to the cloned fork by apply-patches.sh.

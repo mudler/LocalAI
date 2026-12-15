@@ -68,7 +68,7 @@ target_include_directories(${TARGET} PRIVATE ../llava)
 target_include_directories(${TARGET} PRIVATE ${CMAKE_SOURCE_DIR})
 
 # Upstream llama.cpp renamed the `common` helpers library to `llama-common`.
-# Forks that branched before the rename (e.g. llama-cpp-turboquant) still
+# Forks that branched before the rename still
 # expose it as `common`. Detect which one is present so the same CMakeLists
 # drives both builds — otherwise an unresolved name silently degrades to a
 # plain `-l` flag and the PUBLIC include dir (where common.h lives) is lost.

@@ -1077,7 +1077,6 @@ func resolveBackendCapability(backend string) (*BackendCapability, string) {
 // the hardware prefix and the release-channel suffix are stripped.
 var localModelFileForks = map[string]struct{}{
 	"ik-llama-cpp": {},
-	"turboquant":   {},
 	"bonsai":       {},
 	"ds4":          {},
 }

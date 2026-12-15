@@ -114,7 +114,7 @@ and the e2e spec with `BACKEND_BINARY` pointing at its `run.sh`.
 
 | Backend | State | Cost to adopt |
 |---|---|---|
-| `turboquant`, `bonsai` (llama.cpp forks) | They build the same `grpc-server.cpp` and `prepare.sh`, so the request handling, `Free()` and the policy header are already in. Their Makefiles drop `patches/` (the fork trees differ), so 0006 and 0007 are not applied: `LOCALAI_HAS_PROMPT_CACHE_DISK` is 0 and the tier stays off. | Small to medium per fork: port 0006 and 0007 into the fork's own `patches/`. Feasible when the fork's server has `server-slot-sched.*`; the fork must be old enough for 0006 (which no longer needs upstream's prefix hash chain, removed by #34449) to apply. |
+| `bonsai` (llama.cpp fork) | It builds the same `grpc-server.cpp` and `prepare.sh`, so the request handling, `Free()` and the policy header are already in. Its Makefile drops `patches/` (its source tree differs), so 0006 and 0007 are not applied: `LOCALAI_HAS_PROMPT_CACHE_DISK` is 0 and the tier stays off. | Small to medium: port 0006 and 0007 into the fork's own `patches/`. Feasible when the fork's server has `server-slot-sched.*`; the fork must be old enough for 0006 (which no longer needs upstream's prefix hash chain, removed by #34449) to apply. |
 | `ik-llama-cpp` | Its own `grpc-server.cpp` and server; no disk tier. | Medium: the fork's server predates the upstream prompt cache layout, so 0006 does not apply; follow this contract with its slot save/restore API. |
 | vLLM, SGLang | Python engines with their own prefix caches. | Separate effort: an LMCache-style connector that maps the salt to the cache key and writes under the layout above. |
 | Other backends | No prompt cache. | Not applicable. |

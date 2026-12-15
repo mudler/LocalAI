@@ -108,7 +108,7 @@ download_files:
 
 #### Direct URLs and single-file backends
 
-Backends that open one local file named by `model` cannot use a plain `http://` or `https://` URL there. These are llama.cpp and its builds and forks (`ik-llama-cpp`, `turboquant`, `bonsai`, `ds4`), `whisper`, `stablediffusion-ggml`, and the other native backends that load a GGUF, ONNX or ggml file, such as `piper`, `silero-vad`, `parakeet-cpp` and the `*-tts-cpp` backends. LocalAI does not download such a URL, so the config is refused when it is loaded, with an error that shows the form to use:
+Backends that open one local file named by `model` cannot use a plain `http://` or `https://` URL there. These are llama.cpp and its builds and forks (`ik-llama-cpp`, `bonsai`, `ds4`), `whisper`, `stablediffusion-ggml`, and the other native backends that load a GGUF, ONNX or ggml file, such as `piper`, `silero-vad`, `parakeet-cpp` and the `*-tts-cpp` backends. LocalAI does not download such a URL, so the config is refused when it is loaded, with an error that shows the form to use:
 
 ```yaml
 # Refused: backend llama-cpp loads a local file
@@ -502,7 +502,7 @@ The option needs a llama.cpp build that has `--lazy-mode`.
 | `n_draft` | int32 | Maximum number of draft tokens per speculative step (default: 16) |
 | `quantization` | string | Quantization format |
 | `load_format` | string | Model load format |
-| `numa` | bool | Enable NUMA (Non-Uniform Memory Access) support. On the llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`, `turboquant`) `true` sets the `distribute` strategy, which spreads threads evenly over the NUMA nodes, as llama.cpp's `--numa` flag does. For best results drop the page cache before the first load. |
+| `numa` | bool | Enable NUMA (Non-Uniform Memory Access) support. On the llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`) `true` sets the `distribute` strategy, which spreads threads evenly over the NUMA nodes, as llama.cpp's `--numa` flag does. For best results drop the page cache before the first load. |
 | `rms_norm_eps` | float32 | RMS normalization epsilon |
 | `ngqa` | int32 | Natural question generation parameter |
 | `rope_scaling` | string | RoPE scaling configuration |
@@ -1018,7 +1018,7 @@ vLLM's default random seed behavior.
 | `disable_log_stats` | bool | Disable logging statistics |
 | `dtype` | string | Data type (e.g., `float16`, `bfloat16`) |
 | `flash_attention` | string | Flash attention configuration |
-| `cache_type_k` | string | Key cache quantization type. Maps to llama.cpp's `-ctk`. Accepted values for llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`, `turboquant`): `f16`, `f32`, `q8_0`, `q4_0`, `q4_1`, `q5_0`, `q5_1`. The `turboquant` backend additionally accepts `turbo2`, `turbo3`, `turbo4` - the fork's TurboQuant KV-cache schemes. `turbo3`/`turbo4` auto-enable flash_attention. |
+| `cache_type_k` | string | Key cache quantization type. Maps to llama.cpp's `-ctk`. Accepted values for llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`): `f16`, `f32`, `q8_0`, `q4_0`, `q4_1`, `q5_0`, `q5_1`. |
 | `cache_type_v` | string | Value cache quantization type. Maps to llama.cpp's `-ctv`. Same accepted values as `cache_type_k`. Note: any quantized V cache requires flash_attention to be enabled. |
 | `limit_mm_per_prompt` | object | Limit multimodal content per prompt: `{image: int, video: int, audio: int}` |
 

@@ -198,7 +198,7 @@ var _ = Describe("LlamaCPPImporter speculative drafters", func() {
 	})
 
 	It("does not write the drafter for the llama.cpp forks", func() {
-		cfg, names := imp(`{"name":"m","backend":"turboquant"}`, files("m-Q4_K_M.gguf", "dspark-m-Q8_0.gguf"))
+		cfg, names := imp(`{"name":"m","backend":"ik-llama-cpp"}`, files("m-Q4_K_M.gguf", "dspark-m-Q8_0.gguf"))
 
 		Expect(names).To(Equal([]string{dir + "m/m-Q4_K_M.gguf"}))
 		Expect(cfg).ToNot(ContainSubstring("draft_model"))

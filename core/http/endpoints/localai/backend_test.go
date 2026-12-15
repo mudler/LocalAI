@@ -122,10 +122,10 @@ var _ = Describe("Backend Endpoints", func() {
 			Expect(ik.AutoDetect).To(BeFalse())
 			Expect(ik.Modality).To(Equal("text"))
 
-			tq, ok := byName["turboquant"]
-			Expect(ok).To(BeTrue(), "turboquant must be present")
-			Expect(tq.AutoDetect).To(BeFalse())
-			Expect(tq.Modality).To(Equal("text"))
+			vllm, ok := byName["vllm-cpp"]
+			Expect(ok).To(BeTrue(), "vllm-cpp must be present")
+			Expect(vllm.AutoDetect).To(BeFalse())
+			Expect(vllm.Modality).To(Equal("text"))
 		})
 
 		It("includes curated pref-only backends with AutoDetect=false", func() {

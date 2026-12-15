@@ -24,7 +24,6 @@ REPO_ROOT=$(dirname "$(dirname "$(dirname "$(realpath "$0")")")")
 
 RUN_SCRIPTS=(
     "backend/cpp/llama-cpp/run.sh llama-cpp"
-    "backend/cpp/turboquant/run.sh turboquant"
     "backend/cpp/bonsai/run.sh bonsai"
 )
 

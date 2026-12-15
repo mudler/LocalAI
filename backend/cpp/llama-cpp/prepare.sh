@@ -59,7 +59,7 @@ cp -r engram_placement.h llama.cpp/common/
 ## INTERFACE so it travels to whoever links the static library.
 ##
 ## Guarded on the marker so a second prepare.sh over the same checkout is a no-op, and on
-## GGML_RPC_RDMA_APPLE so forks that branched before the Apple RDMA transport (turboquant,
+## GGML_RPC_RDMA_APPLE so forks that branched before the Apple RDMA transport (such as
 ## bonsai) are left alone.
 RPC_CMAKE=llama.cpp/ggml/src/ggml-rpc/CMakeLists.txt
 if [ -f "$RPC_CMAKE" ] && grep -q "GGML_RPC_RDMA_APPLE" "$RPC_CMAKE" && ! grep -q "LOCALAI_RDMA_IFACE" "$RPC_CMAKE"; then
@@ -187,7 +187,7 @@ cp -rfv llama.cpp/vendor/cpp-httplib/httplib.h llama.cpp/tools/grpc-server/
 
 ## Fork-skew probe. Upstream folded common_params::use_mmap / use_mlock /
 ## use_direct_io into a single `load_mode` enum (ggml-org/llama.cpp#20834).
-## turboquant and bonsai compile this very same grpc-server.cpp against forks
+## bonsai compiles the same grpc-server.cpp against a fork
 ## that branched before that change, so the field set is decided from the
 ## checkout in front of us rather than from a per-fork build flag: the flavor
 ## targets disagree on whether they forward CMAKE_ARGS or EXTRA_CMAKE_ARGS, and

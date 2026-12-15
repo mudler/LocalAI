@@ -289,10 +289,6 @@
       "path": "backend/python/trl/",
       "os": ["linux", "darwin"]
     },
-    "turboquant": {
-      "path": "backend/cpp/turboquant/",
-      "os": ["linux"]
-    },
     "valkey-store": {
       "path": "backend/go/valkey-store/",
       "os": ["linux", "darwin"]

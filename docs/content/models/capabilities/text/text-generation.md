@@ -935,7 +935,7 @@ Notes:
 - Embedding and rerank models run with paged serving too: their requests need no output reserve, and admission only waits when the pool is full.
 - `parallel` is the limit of requests in flight, waiting or running. Each slot can use the whole pool unless `kv_unified_per_slot` caps it.
 - The backend logs every admission wait (`waits = N`), every preemption (`preemptions = N`), how long a preempted request waited (`resuming after waiting`), and every last-resort abort (`aborts = N`).
-- Builds of the forks that do not carry LocalAI's llama.cpp patches (for example turboquant) run without paged serving; they warn only when a model sets `paged_kv:true` or `prefill_budget`.
+- Builds of the forks that do not carry LocalAI's llama.cpp patches (for example bonsai) run without paged serving; they warn only when a model sets `paged_kv:true` or `prefill_budget`.
 
 ##### Server-side prompt cache (repeated system prompts)
 
@@ -1054,57 +1054,6 @@ Flash attention is on by default, as in ik_llama.cpp itself. ik_llama.cpp has no
 #### Reference
 
 - [ik_llama.cpp](https://github.com/ikawrakow/ik_llama.cpp)
-
-
-### turboquant (llama.cpp fork with TurboQuant KV-cache)
-
-[llama-cpp-turboquant](https://github.com/TheTom/llama-cpp-turboquant) is a `llama.cpp` fork that adds the **TurboQuant KV-cache** quantization scheme. It reuses the upstream `llama.cpp` codebase and ships as a drop-in alternative backend inside LocalAI, sharing the same gRPC server sources as the stock `llama-cpp` backend - so any GGUF model that runs on `llama-cpp` also runs on `turboquant`.
-
-You would pick `turboquant` when you want **smaller KV-cache memory pressure** (longer contexts on the same VRAM) or to experiment with the fork's quantized KV representations on top of the standard `cache_type_k` / `cache_type_v` knobs already supported by upstream `llama.cpp`.
-
-#### Features
-
-- Drop-in GGUF compatibility with upstream `llama.cpp`.
-- TurboQuant KV-cache quantization (see fork README for the current set of accepted `cache_type_k` / `cache_type_v` values).
-- Same feature surface as the `llama-cpp` backend: text generation, embeddings, tool calls, multimodal via mmproj.
-- Available on CPU (AVX/AVX2/AVX512/fallback), NVIDIA CUDA 12/13, AMD ROCm/HIP, Intel SYCL f32/f16, Vulkan, and NVIDIA L4T.
-
-#### Setup
-
-`turboquant` ships as a separate container image in the LocalAI backend gallery. Install it like any other backend:
-
-```bash
-local-ai backends install turboquant
-```
-
-Or pick a specific flavor for your hardware (example tags: `cpu-turboquant`, `cuda12-turboquant`, `cuda13-turboquant`, `rocm-turboquant`, `intel-sycl-f16-turboquant`, `vulkan-turboquant`).
-
-#### YAML configuration
-
-To run a model with `turboquant`, set the backend in your model YAML and optionally pick quantized KV-cache types:
-
-```yaml
-name: my-model
-backend: turboquant
-parameters:
-  # Relative to the models path
-  model: file.gguf
-# Use TurboQuant's own KV-cache quantization schemes. The fork accepts
-# the standard llama.cpp types (f16, f32, q8_0, q4_0, q4_1, q5_0, q5_1)
-# and adds three TurboQuant-specific ones: turbo2, turbo3, turbo4.
-# turbo3 / turbo4 auto-enable flash_attention (required for turbo K/V)
-# and offer progressively more aggressive compression.
-cache_type_k: turbo3
-cache_type_v: turbo3
-context_size: 8192
-```
-
-The `cache_type_k` / `cache_type_v` fields map to llama.cpp's `-ctk` / `-ctv` flags. The stock `llama-cpp` backend only accepts the standard llama.cpp types - to use `turbo2` / `turbo3` / `turbo4` you need this `turboquant` backend, which is where the fork's TurboQuant code paths actually take effect. Pick `q8_0` here and you're just running stock llama.cpp KV quantization; pick `turbo*` and you're running TurboQuant.
-
-#### Reference
-
-- [llama-cpp-turboquant](https://github.com/TheTom/llama-cpp-turboquant)
-- [Tracked branch: `feature/turboquant-kv-cache`](https://github.com/TheTom/llama-cpp-turboquant/tree/feature/turboquant-kv-cache)
 
 
 ### vLLM
