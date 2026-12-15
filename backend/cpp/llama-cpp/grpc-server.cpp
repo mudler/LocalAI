@@ -4506,7 +4506,11 @@ public:
                     // The chat template renders a media marker that is new for each
                     // request, so only the session knows it. Splitting the rendered
                     // text on the default marker finds no media and mtmd rejects it.
+#if LOCALAI_HAS_TOKENIZE_CHAT_PROMPT
+                    inputs.push_back(tokenize_chat_prompt(ctx_server.impl->vocab, ctx_server.impl->mctx, chat_session, files, params_base.chat_input_special, ctx_server.impl->init_opt));
+#else
                     inputs.push_back(process_mtmd_chat_prompt(ctx_server.impl->mctx, chat_session, files, ctx_server.impl->init_opt));
+#endif
                 } else
 #endif
                 inputs.push_back(process_mtmd_prompt(ctx_server.impl->mctx, prompt_str, files LOCALAI_MTMD_INIT_OPT_ARG(ctx_server.impl->init_opt)));
@@ -5082,7 +5086,11 @@ public:
                     // The chat template renders a media marker that is new for each
                     // request, so only the session knows it. Splitting the rendered
                     // text on the default marker finds no media and mtmd rejects it.
+#if LOCALAI_HAS_TOKENIZE_CHAT_PROMPT
+                    inputs.push_back(tokenize_chat_prompt(ctx_server.impl->vocab, ctx_server.impl->mctx, chat_session, files, params_base.chat_input_special, ctx_server.impl->init_opt));
+#else
                     inputs.push_back(process_mtmd_chat_prompt(ctx_server.impl->mctx, chat_session, files, ctx_server.impl->init_opt));
+#endif
                 } else
 #endif
                 inputs.push_back(process_mtmd_prompt(ctx_server.impl->mctx, prompt_str, files LOCALAI_MTMD_INIT_OPT_ARG(ctx_server.impl->init_opt)));

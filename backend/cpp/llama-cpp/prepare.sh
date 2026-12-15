@@ -302,8 +302,14 @@ else
     HAS_CHAT_SESSION=0
 fi
 # Chat requests carry a media marker that is new for each request; only the
-# session knows it, so the media must be split with process_mtmd_chat_prompt.
-if grep -q "process_mtmd_chat_prompt" llama.cpp/tools/server/server-common.h; then
+# session knows it, so the media must be split with the session. Upstream
+# renamed process_mtmd_chat_prompt to tokenize_chat_prompt, which also takes
+# the vocab and the chat_input_special flag.
+HAS_TOKENIZE_CHAT_PROMPT=0
+if grep -q "tokenize_chat_prompt" llama.cpp/tools/server/server-common.h; then
+    HAS_TOKENIZE_CHAT_PROMPT=1
+fi
+if [ "$HAS_TOKENIZE_CHAT_PROMPT" = 1 ] || grep -q "process_mtmd_chat_prompt" llama.cpp/tools/server/server-common.h; then
     HAS_MTMD_CHAT_PROMPT=1
 else
     HAS_MTMD_CHAT_PROMPT=0
@@ -459,6 +465,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_LOAD_MODE_AUTO ${HAS_LOAD_MODE_AUTO}
 #define LOCALAI_HAS_CHAT_SESSION ${HAS_CHAT_SESSION}
 #define LOCALAI_HAS_MTMD_CHAT_PROMPT ${HAS_MTMD_CHAT_PROMPT}
+#define LOCALAI_HAS_TOKENIZE_CHAT_PROMPT ${HAS_TOKENIZE_CHAT_PROMPT}
 #define LOCALAI_HAS_SERVER_METRICS ${HAS_SERVER_METRICS}
 #define LOCALAI_HAS_MTMD_INIT_OPT ${HAS_MTMD_INIT_OPT}
 #define LOCALAI_HAS_N_CPU_FFN_HELPER ${HAS_N_CPU_FFN_HELPER}
