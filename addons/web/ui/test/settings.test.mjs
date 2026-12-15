@@ -15,6 +15,7 @@ const status = (over = {}) => ({
       { name: 'tavily', keyed: true, keySet: false, ready: false, missing: 'no key' },
       { name: 'google', keyed: true, keySet: false, ready: false, missing: 'no key and no search engine ID' },
       { name: 'keenable', keyed: true, keySet: false, ready: true },
+      { name: 'sofya', keyed: true, keySet: false, ready: false, missing: 'no key' },
       { name: 'searxng', keyed: false, keySet: false, ready: false, missing: 'no address' },
       { name: 'duckduckgo', keyed: false, keySet: false, ready: true },
     ],
@@ -35,7 +36,7 @@ test('settings: the providers of the order come first, in order', async () => {
   const { settingsModel, draftOf, rows, move, toggle } = await lib()
   const m = settingsModel(status())
   let d = draftOf(m)
-  assert.deepEqual(rows(m, d).map(r => [r.name, r.on]), [['brave', true], ['duckduckgo', true], ['tavily', false], ['google', false], ['keenable', false], ['searxng', false]])
+  assert.deepEqual(rows(m, d).map(r => [r.name, r.on]), [['brave', true], ['duckduckgo', true], ['tavily', false], ['google', false], ['keenable', false], ['sofya', false], ['searxng', false]])
   d = move(d, 'duckduckgo', -1)
   assert.deepEqual(d.order, ['duckduckgo', 'brave'])
   assert.deepEqual(move(d, 'duckduckgo', -1).order, ['duckduckgo', 'brave'], 'the first stays first')
@@ -78,6 +79,8 @@ test('settings: the view draws the order, the key state as text and no saved key
   assert.match(html, /A key is set\./)
   assert.match(html, /data-testid="web-clear-brave"/)
   assert.match(html, /type="password"/)
+  assert.match(html, /data-testid="web-key-sofya"/)
+  assert.ok(!html.includes('data-testid="web-clear-sofya"'), 'no key of Sofya is set')
   assert.ok(html.indexOf('data-provider="duckduckgo"') < html.indexOf('data-provider="tavily"'))
   assert.equal(renderToString(React.createElement(View, { model: { hidden: true } })), '')
 })
