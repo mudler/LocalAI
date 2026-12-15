@@ -150,6 +150,7 @@ func (a *Application) startStudioWorkflows(svc *studio.Service, lead func(contex
 	}
 	cfg := a.applicationConfig
 	w, err := studio.NewWorkflows(svc, studio.WorkflowOptions{Store: st, Lead: lead, CallAddon: a.callAddonForWorkflow,
+		Extract: a.extractForWorkflow, Decide: a.decideForWorkflow,
 		ApprovalsOff: func() bool { return cfg.AutomationsSkipApprovals }})
 	if err != nil {
 		xlog.Warn("Workflows disabled: failed to start", "error", err)

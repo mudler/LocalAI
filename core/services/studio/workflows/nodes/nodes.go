@@ -7,6 +7,8 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/workflows/node"
 	"github.com/mudler/LocalAI/core/services/studio/workflows/nodes/addon"
 	"github.com/mudler/LocalAI/core/services/studio/workflows/nodes/agent"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/nodes/decision"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/nodes/extractor"
 	"github.com/mudler/LocalAI/core/services/studio/workflows/nodes/filter"
 	"github.com/mudler/LocalAI/core/services/studio/workflows/nodes/inbox"
 	"github.com/mudler/LocalAI/core/services/studio/workflows/nodes/paths"
@@ -22,6 +24,8 @@ func Registry() *node.Registry {
 	node.Register(r, addon.New())
 	node.Register(r, paths.New())
 	node.Register(r, filter.New())
+	node.Register(r, extractor.New())
+	node.Register(r, decision.New())
 	node.Register(r, inbox.New())
 	node.Register(r, send.New())
 	return r

@@ -1,0 +1,419 @@
+Upstream-PR: none (LocalAI kernel)
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (written for LocalAI; follows 0097)
+
+"CUDA: gated residual update, norm and quantise in one kernel". In a qwen4exp
+layer the DSV4_HC_POST that ends a block is followed by the norm of the next
+mix, which 0097 already turns into one quantise kernel. That kernel read the
+stream the DSV4_HC_POST had just written. This patch runs both in one kernel:
+it computes the gate, the new stream (x*p + residual), writes the stream, and
+in the same pass takes the row scale of the norm and writes the q8_1 blocks
+for the MUL_MAT. The DSV4_HC_PRE that follows reads the scale from the kernel.
+Same arithmetic in the same order, bit-identical output. Prompts of 32 tokens
+or more only; it needs 0097 to be on.
+
+Switch: LLAMA_LOCALAI_HC_POST, read once: unset = the policy of 0097
+(LLAMA_LOCALAI_HC_NORM and the model option localai_hc_norm), 0 = the
+separate kernels of 0097. It is an A/B switch with no model option of its
+own. See backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/common.cuh b/ggml/src/ggml-cuda/common.cuh
+index e544e07..e3d9157 100644
+--- a/ggml/src/ggml-cuda/common.cuh
++++ b/ggml/src/ggml-cuda/common.cuh
+@@ -1500,12 +1500,22 @@ struct ggml_cuda_hc_norm_state {
+     const ggml_tensor * x       = nullptr;
+     const ggml_tensor * w       = nullptr;
+     float               eps     = 0.0f;
++    // LocalAI 0116: the stream row was formed by the hc_post that precedes the norm, in the kernel that also quantised it:
++    // the q8_1 blocks and the row scales are in buffers of the context and the MUL_MAT does not quantise
++    bool                q8_ready = false;
++    const void *        q8       = nullptr;
++    const float *       scales   = nullptr; // null: the row scales are in mul->data
+ };
+ 
+ struct ggml_backend_cuda_context {
+     int device;
+     std::string name;
+     ggml_cuda_hc_norm_state hc_norm;
++    // LocalAI 0116: buffers of the fused hc_post and norm (q8_1 blocks, row scales), grown when a larger batch arrives
++    void *  hc_post_q8          = nullptr;
++    size_t  hc_post_q8_size     = 0;
++    float * hc_post_scales      = nullptr;
++    size_t  hc_post_scales_size = 0;
+     cudaEvent_t copy_event = nullptr;
+ 
+     cudaStream_t streams[GGML_CUDA_MAX_DEVICES][GGML_CUDA_MAX_STREAMS] = {};
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index 314a40d..56d4548 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -3255,11 +3255,18 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+     }
+ 
+     if (ggml_cuda_can_fuse(cgraph, i, { GGML_OP_SCALE, GGML_OP_UNARY, GGML_OP_SCALE, GGML_OP_DSV4_HC_POST }, { GGML_UNARY_OP_SIGMOID })) {
++        // LocalAI 0116: the hc_post, the norm of the next mix and its quantiser in one kernel
++        if (int n = ggml_cuda_try_fuse_hc_post_norm(cuda_ctx, cgraph, i + 3, node, cgraph->nodes[i + 2])) {
++            return 3 + n;
++        }
+         ggml_cuda_op_dsv4_hc_post(*cuda_ctx, cgraph->nodes[i + 3], node, cgraph->nodes[i + 2]);
+         return 3;
+     }
+ 
+     if (ggml_cuda_can_fuse(cgraph, i, { GGML_OP_UNARY, GGML_OP_SCALE, GGML_OP_DSV4_HC_POST }, { GGML_UNARY_OP_SIGMOID })) {
++        if (int n = ggml_cuda_try_fuse_hc_post_norm(cuda_ctx, cgraph, i + 2, nullptr, cgraph->nodes[i + 1])) {
++            return 2 + n;
++        }
+         ggml_cuda_op_dsv4_hc_post(*cuda_ctx, cgraph->nodes[i + 2], nullptr, cgraph->nodes[i + 1]);
+         return 2;
+     }
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index 44fd16d..f593ba1 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -1008,6 +1008,12 @@ ggml_backend_cuda_context::~ggml_backend_cuda_context() {
+     if (copy_event != nullptr) {
+         CUDA_CHECK(cudaEventDestroy(copy_event));
+     }
++    // LocalAI 0116: buffers of the fused hc_post and norm
++    if (hc_post_q8 != nullptr || hc_post_scales != nullptr) {
++        ggml_cuda_set_device(device);
++        CUDA_CHECK(cudaFree(hc_post_q8));
++        CUDA_CHECK(cudaFree(hc_post_scales));
++    }
+     for (int i = 0; i < GGML_CUDA_MAX_DEVICES; ++i) {
+         for (int j = 0; j < GGML_CUDA_MAX_STREAMS; ++j) {
+             if (streams[i][j] != nullptr) {
+diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cu b/ggml/src/ggml-cuda/localai-hc-norm.cu
+index 654e02d..6e70fac 100644
+--- a/ggml/src/ggml-cuda/localai-hc-norm.cu
++++ b/ggml/src/ggml-cuda/localai-hc-norm.cu
+@@ -8,6 +8,7 @@
+ #include "mmvq.cuh"
+ 
+ #include <algorithm>
++#include <cstdio>
+ 
+ // The kernels below repeat the arithmetic of rms_norm_f32 (norm.cu, the float4 path with a block of one row), of
+ // the MUL that follows it, of quantize_mmq_q8_1 (quantize.cu, layout D4) and of dsv4_hc_pre<gated> (dsv4-hc.cu),
+@@ -160,6 +161,120 @@ void ggml_cuda_hc_norm_quantize(ggml_backend_cuda_context & ctx, void * q8, cuda
+     CUDA_CHECK(cudaGetLastError());
+ }
+ 
++// LocalAI 0116: the hc_post that feeds the norm. The stream row is formed as dsv4_hc_post<has_comb = false, gated>
++// does it (x*p + residual, in that order), written to dst for the DSV4_HC_PRE and the next hc_post, and the row
++// then goes through the norm and the q8_1 quantiser above from registers, instead of being read back from memory.
++template <int block_size, int vpt>
++static __global__ void localai_hc_post_norm_quantize(
++        const float * blk, const float * res, const float * raw, const float * w, float * dst, block_q8_1_mmq * y, float * scales,
++        const int ncols, const int64_t n_tokens, const float eps,
++        const int64_t sb1, const int64_t sp0, const int64_t sp1, const float gate_in, const float gate_out) {
++    ggml_cuda_pdl_lc();
++    const int hc    = gridDim.x;
++    const int row   = blockIdx.x;
++    const int token = blockIdx.y;
++    const int tid   = threadIdx.x;
++
++    __shared__ float s_sum[32];
++
++    ggml_cuda_pdl_sync();
++
++    const int64_t base = ((int64_t) token*hc + row)*ncols;
++    const float4 * b4      = (const float4 *) (blk + token*sb1);
++    const float4 * r4      = (const float4 *) (res + base);
++    float4 *       d4      = (float4 *) (dst + base);
++    const float4 * w4      = (const float4 *) (w + (int64_t) row*ncols);
++    const int      ncols4  = ncols / 4;
++
++    // dsv4_hc_post: p = gate_scale_out*sigmoid(gate_scale_in*post)
++    float p = raw[row*sp0 + token*sp1];
++    p = gate_out * (1.0f / (1.0f + expf(-(gate_in * p))));
++
++    float4 xs[vpt];
++    float  tmp = 0.0f;
++
++#pragma unroll
++    for (int k = 0; k < vpt; k++) {
++        const int i = tid + k*block_size;
++        if (i < ncols4) {
++            const float4 bv = b4[i];
++            const float4 rv = r4[i];
++            float sx = bv.x * p; sx += rv.x;
++            float sy = bv.y * p; sy += rv.y;
++            float sz = bv.z * p; sz += rv.z;
++            float sw = bv.w * p; sw += rv.w;
++            xs[k] = make_float4(sx, sy, sz, sw);
++            d4[i] = xs[k];
++            tmp += xs[k].x*xs[k].x + xs[k].y*xs[k].y + xs[k].z*xs[k].z + xs[k].w*xs[k].w;
++        }
++    }
++    tmp = block_reduce<block_reduce_method::SUM, block_size>(tmp, s_sum);
++    const float scale = rsqrtf(tmp / ncols + eps);
++
++    if (tid == 0) {
++        scales[row + (int64_t) hc*token] = scale;
++    }
++
++#pragma unroll
++    for (int k = 0; k < vpt; k++) {
++        const int  i     = tid + k*block_size;
++        const bool valid = i < ncols4;
++
++        float4 r = make_float4(0.0f, 0.0f, 0.0f, 0.0f);
++        if (valid) {
++            r = make_float4(scale*xs[k].x, scale*xs[k].y, scale*xs[k].z, scale*xs[k].w);
++            const float4 m = w4[i];
++            r.x *= m.x;
++            r.y *= m.y;
++            r.z *= m.z;
++            r.w *= m.w;
++        }
++
++        float amax = fabsf(r.x);
++        amax = fmaxf(amax, fabsf(r.y));
++        amax = fmaxf(amax, fabsf(r.z));
++        amax = fmaxf(amax, fabsf(r.w));
++#pragma unroll
++        for (int offset = 32/8; offset > 0; offset >>= 1) {
++            amax = fmaxf(amax, ggml_cuda_shfl_xor(amax, offset, WARP_SIZE));
++        }
++
++        const float d_inv = 127.0f / amax;
++        char4 q;
++        q.x = roundf(r.x*d_inv);
++        q.y = roundf(r.y*d_inv);
++        q.z = roundf(r.z*d_inv);
++        q.w = roundf(r.w*d_inv);
++        const float d = 1.0f / d_inv;
++
++        if (valid) {
++            const int64_t i0  = (int64_t) row*ncols + 4*i;
++            const int64_t ib  = (i0 / QK8_1_MMQ)*n_tokens + token;
++            const int     iqs = i0 % QK8_1_MMQ;
++
++            ((char4 *) y[ib].qs)[iqs/4] = q;
++            if (iqs % 32 == 0) {
++                y[ib].d4[iqs/32] = d;
++            }
++        }
++    }
++}
++
++template <int block_size, int vpt>
++static void localai_hc_post_norm_launch(ggml_backend_cuda_context & ctx, const ggml_tensor * post, const ggml_tensor * raw,
++        const ggml_tensor * w, float eps, float gate_in, float gate_out) {
++    const ggml_tensor * blk = post->src[0];
++    const ggml_tensor * res = post->src[1];
++    const dim3 grid((unsigned) res->ne[1], (unsigned) res->ne[2], 1);
++    const ggml_cuda_kernel_launch_params launch_params(grid, dim3(block_size, 1, 1), 0, ctx.stream());
++    ggml_cuda_kernel_launch(localai_hc_post_norm_quantize<block_size, vpt>, launch_params,
++        (const float *) blk->data, (const float *) res->data, (const float *) raw->data, (const float *) w->data,
++        (float *) post->data, (block_q8_1_mmq *) ctx.hc_post_q8, ctx.hc_post_scales,
++        (int) res->ne[0], res->ne[2], eps,
++        (int64_t) (blk->nb[1] / sizeof(float)), (int64_t) (raw->nb[0] / sizeof(float)), (int64_t) (raw->nb[1] / sizeof(float)),
++        gate_in, gate_out);
++}
++
+ // does the node at i start a norm that this patch can fuse, and where are its two users
+ static bool localai_hc_norm_match(const ggml_backend_cuda_context * ctx, const ggml_cgraph * cgraph, const int i,
+         const bool alloced, int & mm_idx, int & pre_idx) {
+@@ -193,6 +308,15 @@ static bool localai_hc_norm_match(const ggml_backend_cuda_context * ctx, const g
+     if (ncols % 128 != 0 || ncols/4 > 4096 || (hc*ncols) % MATRIX_ROW_PADDING != 0) {
+         return false;
+     }
++    // Widths whose float4 count fills the block of the norm (128, 256, 512 or 1024) or is a multiple of 512 above 1024
++    // gave the same bits as the unfused nodes in the op tests; a row that leaves part of the single block idle (for
++    // example n_embd 1152 or 1536) did not, so the unfused nodes run for it.
++    {
++        const int64_t n4 = ncols/4;
++        if (!(n4 == 128 || n4 == 256 || n4 == 512 || n4 == 1024 || (n4 > 1024 && n4 % 512 == 0))) {
++            return false;
++        }
++    }
+     if (x->type != GGML_TYPE_F32 || rms->type != GGML_TYPE_F32 || mul->type != GGML_TYPE_F32 || w->type != GGML_TYPE_F32) {
+         return false;
+     }
+@@ -270,6 +394,10 @@ static bool localai_hc_norm_match(const ggml_backend_cuda_context * ctx, const g
+     if (alloced && src0->buffer && ggml_backend_buffer_get_usage(src0->buffer) == GGML_BACKEND_BUFFER_USAGE_COMPUTE) {
+         return false;
+     }
++    // a weight that a backend splits across devices keeps its own data layout in `extra`; the kernels read plain rows
++    if (src0->extra != nullptr) {
++        return false;
++    }
+ 
+     const int cc        = ggml_cuda_info().devices[ctx->device].cc;
+     const int warp_size = ggml_cuda_info().devices[ctx->device].warp_size;
+@@ -333,6 +461,113 @@ void ggml_cuda_hc_norm_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml
+     }
+ }
+ 
++// LocalAI 0116: at the DSV4_HC_POST node `post_idx`, followed by the RMS_NORM and MUL of the next mix that the 0097 match
++// takes: run the hc_post and the norm and quantise in one kernel. Returns the number of nodes after post_idx that were
++// consumed (the RMS_NORM and the MUL), 0 for none; the hc_post has run only when the result is not 0.
++int ggml_cuda_try_fuse_hc_post_norm(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int post_idx,
++        const ggml_tensor * gate_scale_in, const ggml_tensor * gate_scale_out) {
++#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
++    GGML_UNUSED(cuda_ctx); GGML_UNUSED(cgraph); GGML_UNUSED(post_idx); GGML_UNUSED(gate_scale_in); GGML_UNUSED(gate_scale_out);
++    return 0;
++#else
++    if (!localai_hc_post_enabled(cuda_ctx->device) || cuda_ctx->hc_norm.pending || post_idx + 2 >= cgraph->n_nodes || !gate_scale_out) {
++        return 0;
++    }
++    const ggml_tensor * post = cgraph->nodes[post_idx];
++    const ggml_tensor * rms  = cgraph->nodes[post_idx + 1];
++    if (post->op != GGML_OP_DSV4_HC_POST || rms->op != GGML_OP_RMS_NORM || rms->src[0] != post || post->src[3] != nullptr) {
++        return 0;
++    }
++
++    int mm  = -1;
++    int pre = -1;
++    if (!localai_hc_norm_match(cuda_ctx, cgraph, post_idx + 1, /*alloced =*/ true, mm, pre)) {
++        return 0;
++    }
++
++    const ggml_tensor * blk = post->src[0];
++    const ggml_tensor * res = post->src[1];
++    const ggml_tensor * raw = gate_scale_in != nullptr ? gate_scale_in->src[0] : gate_scale_out->src[0]->src[0];
++    const ggml_tensor * mul = cgraph->nodes[post_idx + 2];
++    const ggml_tensor * w   = mul->src[1];
++
++    const int64_t ncols = res->ne[0];
++    const int64_t hc    = res->ne[1];
++    const int64_t T     = res->ne[2];
++
++    // the plain case of the unfused kernel: contiguous F32 rows of 16 byte aligned float4, a stream and its output of one shape
++    if (post->type != GGML_TYPE_F32 || blk->type != GGML_TYPE_F32 || res->type != GGML_TYPE_F32 || raw->type != GGML_TYPE_F32 ||
++            !ggml_is_contiguous(post) || !ggml_is_contiguous(res) || !ggml_are_same_shape(post, res) ||
++            blk->nb[0] != sizeof(float) || blk->ne[0] != ncols || blk->ne[1] != T || blk->ne[2] != 1 || blk->nb[1] % 16 != 0 ||
++            raw->ne[0] != hc || raw->ne[1] != T || raw->ne[2] != 1) {
++        return 0;
++    }
++    for (const ggml_tensor * t : { blk, res, post }) {
++        if (reinterpret_cast<uintptr_t>(t->data) % 16 != 0) {
++            return 0;
++        }
++    }
++    cudaStream_t stream = cuda_ctx->stream();
++    cudaStreamCaptureStatus capture = cudaStreamCaptureStatusNone;
++    CUDA_CHECK(cudaStreamIsCapturing(stream, &capture));
++    if (capture != cudaStreamCaptureStatusNone) {
++        return 0;
++    }
++
++    const size_t q8_bytes     = (size_t) (hc*ncols/QK8_1_MMQ) * T * sizeof(block_q8_1_mmq) + (1u << 20); // the tile padding of the matmul
++    const size_t scales_bytes = (size_t) hc * T * sizeof(float);
++    if (cuda_ctx->hc_post_q8_size < q8_bytes || cuda_ctx->hc_post_scales_size < scales_bytes) {
++        ggml_cuda_set_device(cuda_ctx->device);
++        CUDA_CHECK(cudaStreamSynchronize(stream));
++        if (cuda_ctx->hc_post_q8_size < q8_bytes) {
++            CUDA_CHECK(cudaFree(cuda_ctx->hc_post_q8));
++            cuda_ctx->hc_post_q8 = nullptr;
++            CUDA_CHECK(cudaMalloc(&cuda_ctx->hc_post_q8, q8_bytes));
++            cuda_ctx->hc_post_q8_size = q8_bytes;
++        }
++        if (cuda_ctx->hc_post_scales_size < scales_bytes) {
++            CUDA_CHECK(cudaFree(cuda_ctx->hc_post_scales));
++            cuda_ctx->hc_post_scales = nullptr;
++            CUDA_CHECK(cudaMalloc((void **) &cuda_ctx->hc_post_scales, scales_bytes));
++            cuda_ctx->hc_post_scales_size = scales_bytes;
++        }
++    }
++
++    const float eps      = ggml_get_op_params_f32(rms, 0);
++    const float gate_in  = gate_scale_in != nullptr ? ggml_get_op_params_f32(gate_scale_in, 0) : 1.0f;
++    const float gate_out = ggml_get_op_params_f32(gate_scale_out, 0);
++
++    // the choice of rms_norm_f32_dispatch for a vectorised row, as in ggml_cuda_hc_norm_quantize
++    const int n4 = (int) (ncols / 4);
++    if (n4 <= 32) {
++        localai_hc_post_norm_launch<32, 1>(*cuda_ctx, post, raw, w, eps, gate_in, gate_out);
++    } else if (n4 <= 128) {
++        localai_hc_post_norm_launch<128, 1>(*cuda_ctx, post, raw, w, eps, gate_in, gate_out);
++    } else if (n4 <= 256) {
++        localai_hc_post_norm_launch<256, 1>(*cuda_ctx, post, raw, w, eps, gate_in, gate_out);
++    } else if (n4 <= 512) {
++        localai_hc_post_norm_launch<512, 1>(*cuda_ctx, post, raw, w, eps, gate_in, gate_out);
++    } else if (n4 <= 1024) {
++        localai_hc_post_norm_launch<1024, 1>(*cuda_ctx, post, raw, w, eps, gate_in, gate_out);
++    } else {
++        localai_hc_post_norm_launch<1024, 4>(*cuda_ctx, post, raw, w, eps, gate_in, gate_out);
++    }
++    CUDA_CHECK(cudaGetLastError());
++
++    ggml_cuda_hc_norm_state & st = cuda_ctx->hc_norm;
++    st.pending  = true;
++    st.done_q   = false;
++    st.mul      = mul;
++    st.x        = post;
++    st.w        = w;
++    st.eps      = eps;
++    st.q8_ready = true;
++    st.q8       = cuda_ctx->hc_post_q8;
++    st.scales   = cuda_ctx->hc_post_scales;
++    return 2;
++#endif
++}
++
+ static bool localai_hc_norm_is(const ggml_cuda_hc_norm_state & st, const ggml_tensor * t) {
+     return st.pending && t && (t == st.mul || t->view_src == st.mul);
+ }
+@@ -365,7 +600,7 @@ bool ggml_cuda_hc_norm_hc_pre(ggml_backend_cuda_context & ctx, ggml_tensor * dst
+     const dim3 grid_dims((nr + block_size - 1) / block_size, 1, 1);
+     const ggml_cuda_kernel_launch_params launch_params(grid_dims, dim3(block_size, 1, 1), 0, ctx.stream());
+     ggml_cuda_kernel_launch(localai_hc_norm_pre, launch_params,
+-        (const float *) st.x->data, (const float *) st.w->data, (const float *) st.mul->data,
++        (const float *) st.x->data, (const float *) st.w->data, st.scales ? st.scales : (const float *) st.mul->data,
+         (const float *) gate->data, (float *) dst->data,
+         n_embd, hc, n_tokens,
+         (int64_t) (gate->nb[0] / sizeof(float)), (int64_t) (gate->nb[1] / sizeof(float)), (int64_t) (gate->nb[2] / sizeof(float)),
+diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cuh b/ggml/src/ggml-cuda/localai-hc-norm.cuh
+index 3bef677..983f3eb 100644
+--- a/ggml/src/ggml-cuda/localai-hc-norm.cuh
++++ b/ggml/src/ggml-cuda/localai-hc-norm.cuh
+@@ -42,6 +42,21 @@ static inline bool localai_hc_norm_enabled(const int device) {
+     return thor || info.cc == GGML_CUDA_CC_GB10;
+ }
+ 
++// LocalAI 0116: the hc_post in front of the norm of the next mix. LLAMA_LOCALAI_HC_POST, read once: unset = the policy of
++// the norm fusion switch, 0 = the hc_post and the norm run as two kernels, 1 = on wherever the norm fusion runs.
++static inline bool localai_hc_post_enabled(const int device) {
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_HC_POST");
++        return env != nullptr ? (atoi(env) != 0 ? 1 : 0) : -1;
++    }();
++    return mode != 0 && localai_hc_norm_enabled(device);
++}
++
++// at node post_idx (a DSV4_HC_POST) followed by the RMS_NORM and MUL of the next mix: run the three in one kernel; returns
++// the number of nodes after post_idx that it consumed, 0 for none. gate_scale_in/out: the fused [SCALE ->] SIGMOID -> SCALE chain
++int ggml_cuda_try_fuse_hc_post_norm(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int post_idx,
++        const ggml_tensor * gate_scale_in, const ggml_tensor * gate_scale_out);
++
+ // at node i (an RMS_NORM): fuse the norm of a hyper-connection mix; returns the number of nodes to skip, 0 for none
+ int ggml_cuda_try_fuse_hc_norm(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i);
+ 
+diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
+index 4bff8a9..c24f2b5 100644
+--- a/ggml/src/ggml-cuda/mmq.cu
++++ b/ggml/src/ggml-cuda/mmq.cu
+@@ -391,7 +391,10 @@ bool ggml_cuda_mul_mat_q(
+             const int64_t s11 = src1->nb[1] / ts_src1;
+             const int64_t s12 = src1->nb[2] / ts_src1;
+             const int64_t s13 = src1->nb[3] / ts_src1;
+-            if (hc_norm) {
++            if (hc_norm && hc_norm->q8_ready) {
++                // LocalAI 0116: the hc_post kernel before the norm quantised the stream already
++                GGML_ASSERT(!use_native_fp4 && ne12 == 1 && ne13 == 1 && ne10 == ne10_padded);
++            } else if (hc_norm) {
+                 // LocalAI 0097: the row scale, the norm weight and the q8_1 quantiser in one kernel
+                 GGML_ASSERT(!use_native_fp4 && ne12 == 1 && ne13 == 1 && ne10 == ne10_padded);
+                 ggml_cuda_hc_norm_quantize(ctx, src1_q8_1.get(), stream);
+@@ -416,7 +419,7 @@ bool ggml_cuda_mul_mat_q(
+         const int64_t s13 = ne12*s12;
+ 
+         const mmq_args args = {
+-            src0_d, src0->type, (const int *) src1_q8_1.ptr, nullptr, nullptr, dst_d,
++            src0_d, src0->type, (const int *) (hc_norm && hc_norm->q8_ready ? hc_norm->q8 : (const void *) src1_q8_1.ptr), nullptr, nullptr, dst_d,
+             src0->type == GGML_TYPE_NVFP4 && use_native_fp4 ? src1_scale.ptr : nullptr,
+             ne00, ne01, ne1, s01, ne11, s1,
+             ne02, ne12, s02, s12, s2,

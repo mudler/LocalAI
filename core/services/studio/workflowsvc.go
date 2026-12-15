@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
 	"github.com/mudler/LocalAI/core/services/studio/workflows"
@@ -61,6 +62,12 @@ type WorkflowOptions struct {
 	// CallAddon runs one tool of an add-on as the owner, outside any chat,
 	// and returns its result as JSON. Nil: add-on steps cannot run.
 	CallAddon func(ctx context.Context, owner, addonID, tool string, args json.RawMessage, key string) (json.RawMessage, error)
+	// Extract runs the model call of a JSON Extractor step, constrained to
+	// its schema. Nil: extractor steps cannot run.
+	Extract func(ctx context.Context, r node.ExtractRequest) (string, error)
+	// Decide runs a native decision call on the named model for a Decision
+	// step. Nil: decision steps cannot run.
+	Decide func(ctx context.Context, model string, req *schema.SystemOneRequest) (*schema.SystemOneResponse, error)
 	// ApprovalsOff reports the server switch that turns the approvals off,
 	// also of the steps that asked for one. Nil: never off.
 	ApprovalsOff func() bool

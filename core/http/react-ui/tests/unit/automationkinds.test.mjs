@@ -48,3 +48,51 @@ test('a kind cleans its config for the server', () => {
   assert.deepEqual(kindOf('agent').clean({ agent: 'ag', model: 'm' }), { agent: 'ag' })
   assert.deepEqual(kindOf('paths').clean({ paths: [{ id: 'a', when: [{ path: ' x ' }, { path: '' }] }] }), { paths: [{ id: 'a', when: [{ path: 'x' }] }] })
 })
+
+test('a JSON extractor gives a typed port for each field of its schema and the whole record', () => {
+  const step = { config: { model: 'm', schema: [
+    { name: 'title', type: 'text', required: true },
+    { name: 'type', type: 'text', enum: ['bug', 'feature'] },
+    { name: 'steps', type: 'list', items: 'record', fields: [{ name: 'done', type: 'yesno' }] },
+  ] } }
+  const { takes, gives } = kindOf('extractor').ports(step)
+  assert.deepEqual(takes.map((f) => [f.path, f.type]), [['text', 'text']])
+  assert.deepEqual(gives.map((f) => [f.path, f.type]), [['title', 'text'], ['type', 'text'], ['steps', 'list'], ['record', 'record']])
+  assert.deepEqual(gives[2].fields.map((f) => [f.path, f.type]), [['done', 'yesno']])
+  assert.equal(gives[3].fields.length, 3)
+})
+
+test('a JSON extractor names the schema problems the server blocks on', () => {
+  const { problems } = kindOf('extractor')
+  const codes = (schema) => problems({ config: { model: 'm', schema } }).map((p) => p.code)
+  assert.deepEqual(codes([{ name: 'a', type: 'text' }]), [])
+  assert.deepEqual(codes([{ name: '', type: 'text' }]), ['extractor.unnamed'])
+  assert.deepEqual(codes([{ name: 'a', type: 'text' }, { name: 'a', type: 'number' }]), ['extractor.duplicate'])
+  assert.deepEqual(codes([{ name: 'a', type: 'text', enum: [] }]), ['extractor.empty_enum'])
+  assert.deepEqual(codes([{ name: 'record', type: 'text' }]), ['extractor.reserved'])
+  assert.deepEqual(codes([{ name: 'a', type: 'record', fields: [] }]), ['extractor.no_fields'])
+  assert.deepEqual(problems({ config: { schema: [] } }).map((p) => p.code), ['extractor.no_model', 'extractor.no_schema'])
+})
+
+test('a decision takes any input and gives its answers, the merged json and the details', () => {
+  const step = { config: { model: 'm', questions: [
+    { id: 'route', type: 'choice', instructions: 'where', options: [{ key: 'bug' }, { key: 'feature' }] },
+    { id: 'urgency', type: 'score', instructions: 'how', levels: ['low', 'high'] },
+    { id: 'who', type: 'extract', instructions: 'the reporter' },
+  ] } }
+  const { takes, gives } = kindOf('decision').ports(step)
+  assert.deepEqual(takes.map((f) => [f.path, f.type]), [['input', 'any']])
+  assert.deepEqual(gives.map((f) => [f.path, f.type]), [['route', 'text'], ['urgency', 'number'], ['who', 'text'], ['json', 'record'], ['details', 'record']])
+  assert.deepEqual(gives[4].fields.map((f) => f.path), ['route', 'urgency', 'who'])
+  assert.deepEqual(kindOf('decision').problems(step), [])
+})
+
+test('a decision names the problems the server blocks on', () => {
+  const { problems } = kindOf('decision')
+  const q = (extra) => ({ config: { model: 'm', questions: [{ id: 'a', type: 'extract', instructions: 'x', ...extra }] } })
+  assert.deepEqual(problems(q({})), [])
+  assert.deepEqual(problems(q({ id: 'json' })).map((p) => p.code), ['decision.reserved'])
+  assert.deepEqual(problems(q({ type: 'choice', options: [{ key: 'one' }] })).map((p) => p.code), ['decision.few_options'])
+  assert.deepEqual(problems(q({ type: 'score', levels: ['low'] })).map((p) => p.code), ['decision.few_levels'])
+  assert.deepEqual(problems({ config: { questions: [] } }).map((p) => p.code), ['decision.no_model', 'decision.no_question'])
+})

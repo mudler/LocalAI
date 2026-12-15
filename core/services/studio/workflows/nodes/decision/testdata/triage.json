@@ -1,0 +1,17 @@
+{
+  "name": "an agent answer is wrapped as JSON, answered, and merged into a copy",
+  "config": {
+    "model": "decide-model",
+    "questions": [
+      {"id": "route", "type": "choice", "instructions": "Where does this go?", "options": [{"key": "bug", "description": "a defect"}, {"key": "feature"}]},
+      {"id": "urgency", "type": "score", "instructions": "How urgent?", "levels": ["not urgent", "urgent"]}
+    ]
+  },
+  "in": {"input": "The app crashes on save."},
+  "out": {
+    "route": "bug",
+    "urgency": 0,
+    "json": {"input": "The app crashes on save.", "route": "bug", "urgency": 0},
+    "details": {"route": {"confidence": 0.9}, "urgency": {"confidence": 0}}
+  }
+}

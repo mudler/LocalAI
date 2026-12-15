@@ -85,6 +85,8 @@ description. `patch` ignores all of it.
 | `0113-hip-ssm-conv-prefill.patch` | HIP prefill convolution on AMD gfx1151. The switch is shared with 0109. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to disable it. |
 | `0114-direct-pack.patch` | On one NVIDIA GB10, RTX 5090 or RTX PRO 6000 Blackwell, pack routed SwiGLU activations for a Q5_K down projection. Set `LLAMA_LOCALAI_DIRECT_PACK=0` or `localai_direct_pack:false` to disable it. |
 | `0115-sophon.patch` | Load the DuplexJev audio projector, checkpoint audio and reasoning prefixes, and stream Sophon-TTS-Flash voices. |
+| `0116-cuda-hc-post-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, qwen4exp: the gated residual update that ends a block, the norm of the next mix and its q8_1 quantisation run in one kernel. Same arithmetic, bit-identical output. Follows the policy of 0097 (`localai_hc_norm`); `LLAMA_LOCALAI_HC_POST=0` goes back to the kernels of 0097. Rules below. |
+| `0117-cuda-hc-gate-fusion.patch` | CUDA, prompts of 32 tokens or more, qwen4exp: the gate matmul of a hyper-connection mix is computed inside the `DSV4_HC_PRE` kernel with dp4a, so the gate never reaches memory. Same arithmetic, bit-identical output. Follows the policy of 0097 (`localai_hc_norm`); `LLAMA_LOCALAI_HC_GATE=0` runs the matmul. On GB10, Qwen4-35B-A3B read 4K and 16K prompts 8% to 9% faster with 0116 and 0117 together. Rules below. |
 
 ## Runtime switches
 
@@ -101,7 +103,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096 and 0097 are automatic when unset. For these
+0024, 0025, 0026, 0096, 0097, 0116 and 0117 are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -255,6 +257,38 @@ Measured and not carried (do not add them back without new numbers):
   part measured here, so it is not carried either. Probe: look for
   `add_scratch` users in `ggml/src/ggml-cuda/ggml-cuda.cu` once the pull
   request is split and merged; re-measure on a discrete GPU first.
+
+- Fusing the gate of the shared expert into the end of the MoE layer
+  (Qwen4-35B-A3B, CUDA; the idea of the public engine ALDRISE v8.1.0, which
+  overlaps the shared expert and defers its gate). The graph runs, per layer,
+  a gate mat-vec (F32, 2048 columns, one value per token), a sigmoid, a MUL of
+  the shared output by the gate and an ADD into the routed sum. The best case
+  of a fusion is one kernel that does sigmoid, MUL and ADD (bit-identical when
+  it keeps the two roundings), or the same work done inside the weighted
+  reduction or the `DSV4_HC_POST` kernel. It removes the sigmoid, the MUL and
+  the ADD and adds one read of the shared output. Not built: the bound is under
+  2% of both prompt and decode time, which is the line this series uses to
+  stop before writing a kernel. Measured with Nsight Systems on Thor (sm_110a),
+  `llama-bench -fa 1 -ub 2048`, kernels with 2048 output columns, one pass
+  after the warm-up pass (both are in the nsys file, so halve the totals):
+  at pp4096 the four kernels take 66 ms of 5,139 ms of kernel time (1.29%),
+  at pp16384 261 ms of 21,109 ms (1.24%). Per kernel at 16K: mat-vec 72.7 us
+  (624 calls), sigmoid 33.8 us (strided kernel, shared by other sigmoids),
+  MUL 120.0 us, ADD 157.5 us. The part a fusion can remove (sigmoid, MUL,
+  ADD, minus one extra read of the shared output, about 25% of the ADD) is
+  about 0.7% of Thor prompt time. At decode (tg128, 129 steps) a layer spends
+  2.6 us in the mat-vec, 1.5 us in the sigmoid, 1.8 us in the MUL and 1.8 us
+  in the ADD: 7.6 us of about 500 us per layer; removing all four gives 1.5%
+  and the fusable three give 0.7%. GB10 (not profiled again for this entry;
+  the GB10 profile of 0116 and 0117 gives 6.1% of 16K prompt time to all
+  element-wise kernels together): these kernels move the same bytes at the same
+  273 GB/s, so on the faster GB10 their share is larger, at most about 1.6%
+  for the group and about 1.2% for the fusable part at 16K, and under 1% at
+  decode. No setting reaches the 2% line. Do not redo this without a new
+  reason: a device or graph with more element-wise time (a model whose shared
+  expert is larger than the routed one, say). Probe: profile the shared-gate kernels
+  (grid 8 x 2048 MUL and 16384 ADD, 128 threads) and check that they are more
+  than 3% of the prompt.
 
 - Lean MTP prefill (the `qwen35` and `qwen35moe` MTP draft graphs keep only
   the output rows after the MTP attention; 12 lines in each of
@@ -4282,6 +4316,35 @@ to zero on GB10, all nine paired responses matched. The two Japanese
 speed changes then ranged from −39.81% to +27.22%. Each workload used
 one prompt, so the results do not predict performance for a language.
 
+## Measured and not carried (QSA indexer pool update, December 2026)
+
+Fusing the pool update of the QSA indexer layers of Qwen4-35B-A3B into one
+kernel cannot pay. We profiled the pin with patches 0001 to 0117 (`llama-bench`
+with `-fa 1 -ub 2048`, and `llama-server` with 8 slots; nsys, graph nodes
+traced one by one). A QSA layer (10 of 40) updates the pool with 12 kernels:
+`fill`, `concat`, `set_rows` (raw key store), `get_rows` (member keys), three
+`add` (sum of the 4 members), `scale`, `rms_norm`, `rope_multi`, `set_rows`
+(pooled key store), and `get_rows` (read of all pooled keys for the scorer).
+Every one of them runs on a few thousand floats, so at prompt time they take
+a few microseconds each and at decode time they cost launches, not bytes.
+
+| GPU | Test | Pool ops per QSA layer | Share of GPU kernel time | Upper bound of a fusion |
+|---|---|---:|---:|---:|
+| Thor | pp4096 | 152 us | 0.12% | under 0.1% |
+| Thor | pp16384 | 196 us | 0.15% | under 0.15% |
+| Thor | tg128, 1 stream | 24.5 us (chain 17.6 us) | 1.20% | about 0.7% |
+| Thor | 8 streams, 128 tokens each (server) | 34.5 us (chain 19.7 us) | 0.70% | about 0.4% |
+
+The upper bound at decode assumes one fused kernel of about 4 us replaces the
+12 and keeps the whole difference of the measured chain (the wall time of the
+11 update kernels, 17.6 us, less 4 us, over 10 layers). At prompt time the
+bytes are 0.1% of the step and the kernels already run at launch cost. Both
+are far below the 2% needed to carry a patch and the 5% needed to start one.
+The public engine loopy (`update_pool_fused`) has this fusion, but we did not
+measure it. Re-open only if the pool ops grow (a smaller compress ratio, or a
+very large `n_new` per ubatch) or if the top-k and attention kernels that
+follow them get much faster.
+
 ## Measured and not carried (small upstream pull requests, December 2026)
 
 GB10, Qwen3.8 Flash-Next IQ3_XXS unless said, greedy, three alternating runs,
@@ -5564,3 +5627,150 @@ c++ -std=c++17 -Illama.cpp/include -Illama.cpp/ggml/include \
     -Illama.cpp/tools/mtmd tests/sophon.cpp -o llama.cpp/sophon-test
 llama.cpp/sophon-test
 ```
+
+## Rules for 0116 and 0117 (the rest of the hyper-connection chain)
+
+0097 left three passes over the residual streams of a qwen4exp prompt. Per
+ubatch of 2048 tokens a stream is 67 MB, and each pass runs at about 240 GB/s
+on GB10, close to what the memory gives, so only fewer bytes help.
+
+- Before: `DSV4_HC_POST` writes the new stream; the 0097 kernel reads it for
+  the row scale and writes q8_1; the gate matmul writes the gate G (4 streams
+  of `n_embd` floats per token); `DSV4_HC_PRE` reads G, the stream and `w`.
+- 0116 runs the `DSV4_HC_POST` arithmetic (`p = scale_out * sigmoid(scale_in *
+  raw)`, `x = bv * p; x += rv`) in the quantise kernel of 0097, so the stream is
+  not read again. The kernel writes the stream, the row scales and the q8_1
+  blocks into buffers of the CUDA context. The `RMS_NORM` and `MUL` nodes after
+  the post are skipped as in 0097.
+- 0117 quantises the input of the gate matmul, skips the matmul, and the
+  `DSV4_HC_PRE` kernel computes G with dp4a. A block of 256 threads takes 32
+  values of the row and 32 tokens of the four streams. Each output is the sum
+  over the 8 blocks of 32, in ascending order, of `float(int dot) * dA * dB`,
+  as in the MMQ kernel; integer dot products are exact, so G has the same bits.
+  It needs a Q8_0 weight of 256 columns, four streams, a gate that nothing else
+  reads, a matmul that would take the MMQ path, and no weight scale. Otherwise
+  the matmul runs.
+
+Both follow the policy of 0097: on for GB10 and Thor unless
+`LLAMA_LOCALAI_HC_NORM=0` or `localai_hc_norm:false`. `LLAMA_LOCALAI_HC_POST=0`
+and `LLAMA_LOCALAI_HC_GATE=0` turn each one off for A/B tests. They have no
+model option (the test of `patches.go` lists them as not switches). Decode is
+not changed. The kernels repeat the arithmetic of `quantize_mmq_q8_1`, of the
+MMQ Q8_0 dot product and of `dsv4_hc_pre`; when a pin bump changes one of
+them, change the copy too, or `HC_POST_NORM_EXACT` and `HC_NORM_MIX_EXACT`
+fail.
+
+### Profile before the change (GB10, 16K prompt, 6.0 s)
+
+Kernel time per prompt from `nsys`, `llama-bench -ub 2048`, master with 0097,
+0109 and 0114. Kernel sum 5.95 s, wall 6.04 s.
+
+| Group | ms | Share |
+|---|---|---|
+| Q5_K and Q6_K matmuls (experts and dense) | 2418 | 40.7% |
+| Q8_0 matmuls (mix down and up, shared expert) | 475 | 8.0% |
+| `DSV4_HC_PRE` | 398 | 6.7% |
+| `DSV4_HC_POST` | 395 | 6.6% |
+| attention | 385 | 6.5% |
+| elementwise | 360 | 6.1% |
+| q8_1 quantisation | 305 | 5.1% |
+| GDN recurrence | 267 | 4.5% |
+| MoE reduction and routing | 237 | 4.0% |
+| norm and quantise of 0097 | 232 | 3.9% |
+| `RMS_NORM` | 171 | 2.9% |
+| SSM convolution | 144 | 2.4% |
+| other matmul, copies | 160 | 2.6% |
+
+The 4K prompt has the same shares (hc chain 6.9% + 6.9% + 4.0%). Host gaps
+are 1.5% (16K) and 1.7% (4K). The hc passes and the mix matmuls are 25% of the
+prompt.
+
+### Measurements on GB10 (0116 and 0117 on, against both off)
+
+`llama-bench -ub 2048`, 3 repeats per round, 3 rounds, arms alternated, tokens
+per second, median of the 3 rounds (range of the round medians):
+
+| Test | Off | On | Change |
+|---|---|---|---|
+| pp1024 | 2681 | 2684 | +0.1% (see below) |
+| pp4096 | 2765 | 3016 | +9.1% |
+| pp16384 | 2695 | 2924 | +8.5% |
+| tg128 | 66.27 | 66.39 | +0.2%, noise |
+| 8 streams of 4.6K tokens, `-np 8` | 2339 | 2479 | +6.0% |
+| 1 stream of 3.9K tokens | 2344 | 2508 | +7.0% |
+
+The numbers are from the final code (run after the review fixes). Neither patch
+fuses while a CUDA graph is being captured, and `llama-bench` repeats pp1024
+with the same graph, so pp1024 runs unfused there. An earlier run of the code
+that still fused during capture gave +4.5% at pp1024 (2697 to 2820), +7.7% at
+pp4096 and +8.2% at pp16384. A server rarely repeats a prompt graph.
+
+### Measurements on Thor (0116 and 0117 on, against both off)
+
+Same method and the same build as the GB10 table (graph capture rule
+included), 3 rounds of 3 repeats, arms alternated, median of the 3 rounds:
+
+| Test | Off | On | Change |
+|---|---|---|---|
+| pp1024 | 1351 | 1357 | +0.4% (unfused under graph capture) |
+| pp4096 | 1538 | 1612 | +4.8% |
+| pp16384 | 1492 | 1557 | +4.3% |
+| tg128 | 58.00 | 58.07 | +0.1%, noise |
+| 8 streams of 4.6K tokens, `-np 8` | 1361 | 1412 | +3.7% |
+| 1 stream of 3.9K tokens | 1419 | 1478 | +4.2% |
+
+The gain at 4K and 16K stays above 2% on Thor with the capture rule, so the
+default stays on for Thor. Server text, token counts and top 3 log
+probabilities of the 5 prompts below are equal on Thor, and the logit files of
+`llama-perplexity` (two runs off, one on) are byte-identical on Thor too.
+
+0116 alone (first A/B, same method): +1.9% at 18K tokens in the server, +2.6% at
+pp4096 and +2.2% to +2.5% at pp16384, nothing at pp1024 (within noise). 0117
+brings the rest.
+
+### Exactness
+
+- `HC_POST_NORM_EXACT` (32, 257, 2048 tokens), `HC_NORM_MIX_EXACT` (32, 257,
+  2048), `HC_POST_NORM`, `HC_NORM_MIX` and `DSV4_HC_POST` pass with each switch
+  on and off, on GB10 and Thor. The `EXACT` cases build a fused and an unfused
+  copy in one graph and fail on any value that differs.
+- Server, greedy, 5 prompts of 982, 2632, 4635, 10613 and 18457 tokens: text,
+  token counts and the top 3 log probabilities are equal with the switches on
+  and off.
+- `llama-perplexity --kl-divergence`, 4 chunks of 2048 tokens: the logit files
+  of two runs with the switches off and one with them on are byte-identical.
+
+The cases are in `patches/tests/0116-cuda-hc-post-norm-fusion-tests.diff`.
+
+```sh
+patch -d llama.cpp -p1 --fuzz=0 < patches/tests/0097-cuda-hc-norm-fusion-tests.diff
+patch -d llama.cpp -p1 --fuzz=0 < patches/tests/0116-cuda-hc-post-norm-fusion-tests.diff
+cd llama.cpp && cmake -B build -DGGML_CUDA=ON && cmake --build build --target test-backend-ops
+LLAMA_LOCALAI_HC_NORM=1 LLAMA_LOCALAI_HC_POST=1 LLAMA_LOCALAI_HC_GATE=1 build/bin/test-backend-ops test -o HC_POST_NORM_EXACT
+```
+
+`LLAMA_LOCALAI_HC_NORM=1` is needed on a card other than GB10 and Thor: without it the
+tests run the unfused path and pass for the wrong reason. Run each case once with the
+three variables at `1` and once at `0`.
+
+### Left over
+
+After this, `DSV4_HC_PRE` reads the stream once, and the post kernel reads and
+writes it once. The Q8_0 down-inject matmul (106 ms) still reads the
+normalised input as q8_1. The gate kernel is not tuned past a first tile
+(32 values by 32 tokens); a larger tile is untried.
+
+### Safety rules
+
+- Neither patch fuses while a CUDA graph is being captured: both persistent
+  buffers (`hc_post_*`, `hc_gate_q8`) are only grown outside capture, so a
+  captured graph never holds a pointer that a later prompt frees.
+- A weight with `extra` set (a tensor that a backend splits across devices) is not
+  fused. This pin has no CUDA row-split buffer; the shape checks also reject
+  tensors that tensor parallelism splits.
+- The fused norm runs only for a float4 count per row (`n_embd / 4`) of 128,
+  256, 512 or 1024, or a multiple of 512 above 1024. Other widths (for example
+  `n_embd` 640, 1152 or 1536) gave different bits from the unfused nodes in the
+  op tests, with 0097 alone, so they run unfused. Qwen4 (2048) is not affected.
+- The op tests also run `n_embd` 512, 1024, 4096, 6144, 8192 and 10240 (fused)
+  and 640, 1152 and 1184 (refused, same bits), and 1, 33 and 1000 tokens.
