@@ -202,6 +202,9 @@ jobs:
 
   plan:
     name: plan the event
+    # The rolling dev-master pre-release is not a release of the add-ons: its
+    # publish event must not start a run.
+    if: github.event_name != 'release' || github.event.release.tag_name != 'dev-master'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

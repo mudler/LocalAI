@@ -6,7 +6,8 @@ on:
 
 jobs:
   notify-discord:
-    if: github.repository == 'mudler/LocalAI'
+    # The rolling dev-master pre-release is published again and again; it is not announced.
+    if: github.repository == 'mudler/LocalAI' && github.event.release.tag_name != 'dev-master'
     runs-on: ubuntu-latest
     env:
         RELEASE_BODY: ${{ github.event.release.body }}
