@@ -31,11 +31,13 @@ import agent from './agent/model.js'
 import addon from './addon/model.js'
 import paths from './paths/model.js'
 import filter from './filter/model.js'
+import extractor from './extractor/model.js'
+import decision from './decision/model.js'
 import send from './send/model.js'
 import inbox from './inbox/model.js'
 import remind from './remind/model.js'
 
-export const KINDS = [start, agent, addon, paths, filter, send, inbox, remind]
+export const KINDS = [start, agent, addon, paths, filter, extractor, decision, send, inbox, remind]
 
 const byKind = new Map(KINDS.map((k) => [k.kind, k]))
 
@@ -45,7 +47,7 @@ export function kindOf(kind) {
 }
 
 /** The kinds a person adds from the Add step menu, in its order. */
-export const ADDABLE = ['agent', 'addon', 'paths', 'filter', 'send', 'inbox']
+export const ADDABLE = ['agent', 'extractor', 'decision', 'addon', 'paths', 'filter', 'send', 'inbox']
 
 /**
  * What a step takes and gives. A step that asks first and sends a rejection
