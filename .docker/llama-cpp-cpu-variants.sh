@@ -9,7 +9,7 @@
 #
 # Usage: llama-cpp-cpu-variants.sh <Makefile with the pin> <output dir> [<apply-patches.sh> <patches dir>]
 #
-# Backends that build a llama.cpp fork (turboquant, bonsai, olala) have their own pin and
+# Backends that build a llama.cpp fork (turboquant, bonsai) have their own pin and
 # repository, and the variants must come from exactly that source. Select them with
 #   CPU_VARIANTS_VERSION_VAR   Makefile variable of the pin (default LLAMA_VERSION)
 #   CPU_VARIANTS_ARGS_VAR      Makefile variable of extra CMake flags that shape the CPU

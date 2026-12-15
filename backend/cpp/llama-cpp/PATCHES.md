@@ -4498,7 +4498,7 @@ Open, if someone asks again:
   modes. `prefill_long` (1024) matters only while a budget is on.
 - `grpc-server.cpp` checks `LOCALAI_HAS_SERVING_POLICY` (a `prepare.sh` probe
   for `paged_serving` in `common.h`). Forks that drop `patches/` (bonsai,
-  turboquant, olala) still build and run without paged serving. They warn
+  turboquant) still build and run without paged serving. They warn
   only when a model sets `paged_kv:true` or `prefill_budget`.
 
 ## Disk prompt cache (0006, 0007)

@@ -181,10 +181,6 @@
       "path": "backend/python/neutts/",
       "os": ["linux"]
     },
-    "olala": {
-      "path": "backend/cpp/olala/",
-      "os": ["linux"]
-    },
     "omnivoice-cpp": {
       "path": "backend/go/omnivoice-cpp/",
       "os": ["linux", "darwin"]

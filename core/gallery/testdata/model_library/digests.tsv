@@ -1014,10 +1014,6 @@ nvidia_acereason-nemotron-14b	e8adb062b1d58f04	f4ea7ee8041d41e3
 nvidia_nemotron-research-reasoning-qwen-1.5b	115a9049cc9a25f7	2a32db7eb95e59eb
 occamy-1.0-q4	6a56e39aa7927cbc	344e0422fe3e9c2e
 occamy-1.0-q8	0cfbd97dac051d28	4b33ac5c30ea5b7b
-olala-v1.0-mini-7a1b-bf16	278017216b1892fe	1ed698877c7a4468
-olala-v1.0-mini-7a1b-q5-k-m	115093919b8b0913	efceeaa4945642d1
-olala-v1.0-mini-7a1b-q6-k	7a833efa92216922	84664f8db0d4feed
-olala-v1.0-mini-7a1b-q8-0	984e6a87eeb04039	c5658258abda107b
 omega-qwen3-atom-8b	ce80c63e32f15a3d	801f89a29ae90dc9
 omnilingual-0.3b-ctc-q8-sherpa	6d5203f8d68e713a	a53f2a3134aa40ed
 omnivoice-cpp	0da91e583566caa4	5b8d4f19c5ce8fdb
