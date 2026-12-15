@@ -2004,7 +2004,9 @@ func (r *SmartRouter) narrowByDiskHeadroom(ctx context.Context, modelID string, 
 	requiredDisk := DiskRequirementFor(r.stagingPayloadBytes(modelID, modelOpts))
 	diskCandidates, diskErr := r.registry.NarrowByDiskHeadroom(ctx, candidateNodeIDs, requiredDisk)
 	if errors.Is(diskErr, ErrInsufficientDisk) && r.diskHeadroomEnabled() {
-		if required, ok := r.stagedDiskRequirement(ctx, modelID, modelOpts); ok {
+		// Tag the size probes with the model, as stageModelFiles does, so the
+		// worker keeps the files it holds for this model alive.
+		if required, ok := r.stagedDiskRequirement(withStagingModel(ctx, modelID), modelID, modelOpts); ok {
 			staged, stagedErr := r.registry.NarrowByDiskHeadroomFor(ctx, candidateNodeIDs, required)
 			switch {
 			case ctx.Err() != nil:

@@ -388,6 +388,14 @@ var _ = Describe("scheduling a model onto a node that already holds its files", 
 		Expect(stager.sizedKeys).To(BeEmpty())
 	})
 
+	It("tags the size probes with the model being placed", func() {
+		stager.held = 70 << 30
+
+		Expect(route()).To(Succeed())
+		Expect(stager.models).ToNot(BeEmpty())
+		Expect(stager.models).To(HaveEach("big"))
+	})
+
 	It("keeps the refusal when the registry cannot be read for the recheck", func() {
 		stager.held = 70 << 30
 		reg.diskForErr = errors.New("connection reset")
@@ -425,9 +433,11 @@ type sizingFileStager struct {
 	err       error
 	onSize    func()
 	sizedKeys []string
+	models    []string
 }
 
-func (s *sizingFileStager) RemoteFileSize(_ context.Context, _, key string) (int64, error) {
+func (s *sizingFileStager) RemoteFileSize(ctx context.Context, _, key string) (int64, error) {
+	s.models = append(s.models, stagingModel(ctx))
 	s.sizedKeys = append(s.sizedKeys, key)
 	if s.onSize != nil {
 		s.onSize()
