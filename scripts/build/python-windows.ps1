@@ -32,6 +32,9 @@ param(
     # local-ai.exe used only to assemble the OCI tar.
     [string]$LocalAIExe,
 
+    # protoc release used when the build has to compile local-ai.exe itself.
+    [string]$ProtocVersion = "37.0",
+
     [switch]$KeepStage
 )
 
@@ -119,11 +122,50 @@ if (-not $LocalAIExe) {
     if (-not (Test-Path -LiteralPath $LocalAIExe)) {
         $go = Get-Command go -ErrorAction SilentlyContinue
         if (-not $go) { throw "local-ai.exe not found and Go is not installed; pass -LocalAIExe" }
-        New-Item -ItemType Directory -Force -Path (Join-Path $RepoRoot "core\http\react-ui\dist") | Out-Null
-        $stub = Join-Path $RepoRoot "core\http\react-ui\dist\index.html"
-        if (-not (Test-Path -LiteralPath $stub)) { New-Item -ItemType File -Path $stub | Out-Null }
+
+        # cmd/local-ai imports pkg/motion and pkg/grpc, whose .pb.go files are
+        # gitignored. Generate them first, as scripts/build/golang-windows.sh
+        # does, or the build fails on undefined motionpb types.
+        $protoc = Get-Command protoc -ErrorAction SilentlyContinue
+        if (-not $protoc) {
+            $protocDir = Join-Path $RepoRoot "build\tools\protoc"
+            $protocExe = Join-Path $protocDir "bin\protoc.exe"
+            if (-not (Test-Path -LiteralPath $protocExe)) {
+                $zip = Join-Path $env:TEMP "protoc-$ProtocVersion-win64.zip"
+                Write-Host "==> downloading protoc $ProtocVersion"
+                Invoke-WebRequest -Uri "https://github.com/protocolbuffers/protobuf/releases/download/v$ProtocVersion/protoc-$ProtocVersion-win64.zip" -OutFile $zip
+                New-Item -ItemType Directory -Force -Path $protocDir | Out-Null
+                Expand-Archive -Path $zip -DestinationPath $protocDir -Force
+            }
+            $env:PATH = "$(Split-Path -Parent $protocExe);$env:PATH"
+        }
+
+        $goBin = Join-Path (& go env GOPATH) "bin"
+        if (-not (Test-Path -LiteralPath (Join-Path $goBin "protoc-gen-go.exe"))) {
+            & go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.34.2
+            if ($LASTEXITCODE -ne 0) { throw "go install protoc-gen-go failed" }
+        }
+        if (-not (Test-Path -LiteralPath (Join-Path $goBin "protoc-gen-go-grpc.exe"))) {
+            & go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@1958fcbe2ca8bd93af633f11e97d44e567e945af
+            if ($LASTEXITCODE -ne 0) { throw "go install protoc-gen-go-grpc failed" }
+        }
+        $env:PATH = "$goBin;$env:PATH"
+
         Push-Location $RepoRoot
         try {
+            New-Item -ItemType Directory -Force -Path "pkg\grpc\proto", "pkg\motion\proto" | Out-Null
+            protoc --experimental_allow_proto3_optional -Ibackend/ `
+                --go_out=pkg/grpc/proto/ --go_opt=paths=source_relative `
+                --go-grpc_out=pkg/grpc/proto/ --go-grpc_opt=paths=source_relative `
+                backend/backend.proto
+            if ($LASTEXITCODE -ne 0) { throw "protoc backend.proto failed" }
+            protoc -Ipkg/motion/proto --go_out=pkg/motion/proto --go_opt=paths=source_relative pkg/motion/proto/motion.proto
+            if ($LASTEXITCODE -ne 0) { throw "protoc motion.proto failed" }
+
+            New-Item -ItemType Directory -Force -Path "core\http\react-ui\dist" | Out-Null
+            $stub = "core\http\react-ui\dist\index.html"
+            if (-not (Test-Path -LiteralPath $stub)) { New-Item -ItemType File -Path $stub | Out-Null }
+
             $env:CGO_ENABLED = "0"
             & go build -o local-ai.exe ./cmd/local-ai
             if ($LASTEXITCODE -ne 0) { throw "go build local-ai.exe failed" }
