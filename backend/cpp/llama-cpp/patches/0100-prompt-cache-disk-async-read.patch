@@ -1,0 +1,542 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 151ccc4..98c38cc 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -388,6 +388,8 @@ struct server_slot {
+     int64_t      paged_t_prompt = 0;          // when its prompt (or the recompute after a preemption) started to wait (us)
+     int64_t      paged_t_decode = 0;          // when it started to decode (us), 0 = unknown
+     bool         paged_cache_load = false; // load the RAM prompt cache at admission, not at launch
++    // the disk prompt that is being read for this slot, the slot waits for it without cells
++    std::shared_ptr<server_prompt_cache_disk_read> paged_disk_read;
+     int          paged_src   = -1;            // slot this one copied its prompt from
+     int          paged_src_task = -1;         // task of that slot at the copy (-2: idle)
+     int64_t      paged_src_n = 0;             // cells copied from it
+@@ -439,8 +441,8 @@ struct server_slot {
+         return true;
+     }
+ 
+-    bool prompt_load(server_prompt_cache & prompt_cache, const server_tokens & tokens, const std::vector<common_adapter_lora_info> & lora_new) {
+-        bool res = prompt_cache.load(prompt, tokens, lora_new, ctx_tgt, ctx_dft, id, n_ctx);
++    bool prompt_load(server_prompt_cache & prompt_cache, const server_tokens & tokens, const std::vector<common_adapter_lora_info> & lora_new, bool use_disk = true) {
++        bool res = prompt_cache.load(prompt, tokens, lora_new, ctx_tgt, ctx_dft, id, n_ctx, use_disk);
+         if (!res) {
+             SLT_WRN(*this, "%s", "failed to load prompt from cache\n");
+         }
+@@ -552,6 +554,7 @@ struct server_slot {
+         std::vector<uint8_t>().swap(paged_stash_tgt);
+         std::vector<uint8_t>().swap(paged_stash_dft);
+         paged_cache_load = false;
++        paged_disk_read.reset();
+         paged_src        = -1;
+         paged_src_n      = 0;
+         paged_src_task   = -1;
+@@ -2162,6 +2165,12 @@ private:
+ 
+     // LocalAI paged serving: admission, preemption and resume by recompute over the unified KV cache.
+     // The policy is in serving_policy.h. Only called when params_base.paged_serving is set.
++    // LocalAI: LLAMA_LOCALAI_DISK_ASYNC_READ=0 reads disk prompts on the server loop again
++    const bool disk_read_async = [] {
++        const char * v = std::getenv("LLAMA_LOCALAI_DISK_ASYNC_READ");
++        return !(v && std::string(v) == "0");
++    }();
++
+     int64_t n_paged_wait = 0, n_paged_preempt = 0, n_paged_abort = 0, n_paged_stash = 0;
+ 
+     // cells of one slot, an estimate that counts cells shared with other slots once per slot
+@@ -2453,6 +2462,16 @@ private:
+         return true;
+     }
+ 
++    // LocalAI: a stream that a blocking disk read would stall
++    bool other_slot_generating(const server_slot & slot) const {
++        for (const auto & other : slots) {
++            if (other.id != slot.id && other.state == SLOT_STATE_GENERATING && !other.paged_wait) {
++                return true;
++            }
++        }
++        return false;
++    }
++
+     // true when the slot may start (or resume) filling n_tokens cells now
+     bool paged_admit(server_slot & slot, int64_t n_tokens) {
+         while (true) {
+@@ -2478,6 +2497,21 @@ private:
+                                                               : serving_policy::slot_claim(n_tokens, paged_reserve(slot), slot.stats.n_gen);
+             const auto res = serving_policy::admit(v, n_need);
+             if (res == serving_policy::admit_result::ADMIT) {
++                // LocalAI: read the disk prompt off the server loop, the other slots go on decoding.
++                // The slot keeps its place in the admission order and holds no cells meanwhile
++                // With no stream to protect, the read on the loop gives the first token sooner
++                bool disk_looked_up = false;
++                if (slot.paged_cache_load && prompt_cache && disk_read_async &&
++                    (slot.paged_disk_read || other_slot_generating(slot))) {
++                    disk_looked_up = true;
++                    if (!slot.paged_disk_read) {
++                        slot.paged_disk_read = prompt_cache->start_disk_read(slot.prompt, slot.task->tokens, get_task_lora(*slot.task), slot.n_ctx);
++                    }
++                    if (slot.paged_disk_read && !prompt_cache->disk->read_done(*slot.paged_disk_read)) {
++                        slot.paged_wait = true;
++                        return false;
++                    }
++                }
+                 for (auto & other : slots) {
+                     // count the waiters this request overtook, for the overtake cap
+                     if (other.id != slot.id && other.is_processing() && (other.state == SLOT_STATE_STARTED || other.paged_wait) &&
+@@ -2492,7 +2526,11 @@ private:
+                 if (slot.paged_cache_load && prompt_cache) {
+                     // the cache load was held back at launch, so a waiting request holds no cells
+                     slot.paged_cache_load = false;
+-                    if (!slot.prompt_load(*prompt_cache, slot.task->tokens, get_task_lora(*slot.task))) {
++                    if (slot.paged_disk_read) {
++                        prompt_cache->finish_disk_read(*slot.paged_disk_read);
++                        slot.paged_disk_read.reset();
++                    }
++                    if (!slot.prompt_load(*prompt_cache, slot.task->tokens, get_task_lora(*slot.task), !disk_looked_up)) {
+                         slot.prompt_clear();
+                     }
+                     prompt_cache->update();
+@@ -4630,6 +4668,15 @@ private:
+         try {
+             scoped_timer t(t_pre_decode, n_pre_decode);
+             pre_decode();
++            // LocalAI: nothing to decode while a disk prompt is read, do not spin
++            if (batch.size() == 0) {
++                for (auto & slot : slots) {
++                    if (slot.paged_disk_read) {
++                        prompt_cache->disk->read_done(*slot.paged_disk_read, 1000);
++                        break;
++                    }
++                }
++            }
+         } catch (const std::exception & e) {
+             SRV_ERR("pre_decode() failed: %s\n", e.what());
+             abort_all_slots("pre_decode() failed: " + std::string(e.what()));
+diff --git a/tools/server/server-slot-sched.cpp b/tools/server/server-slot-sched.cpp
+index 8f661a3..3aa2bbe 100644
+--- a/tools/server/server-slot-sched.cpp
++++ b/tools/server/server-slot-sched.cpp
+@@ -194,7 +194,29 @@ server_prompt_cache_disk::server_prompt_cache_disk(const std::string & dir, cons
+             this->dir.string().c_str(), n_usable, entries.size() - n_usable, size() / (1024.0 * 1024.0), limit_size / (1024.0 * 1024.0));
+ }
+ 
++struct server_prompt_cache_disk_read {
++    // a copy of the fields the thread needs, the list can change while the file is read
++    std::string                    name;
++    std::string                    ns;
++    size_t                         size     = 0;
++    size_t                         n_tokens = 0;
++    prompt_cache_policy::salt_t    salt = {};
++    server_prompt_cache_state      state;
++    bool                           ok = false;
++    std::atomic<bool>              done { false };
++};
++
+ server_prompt_cache_disk::~server_prompt_cache_disk() {
++    if (reader.joinable()) {
++        {
++            std::lock_guard<std::mutex> lk(r_mtx);
++            r_stop = true;
++            reads.clear();
++        }
++        r_cv.notify_all();
++        reader.join();
++    }
++
+     if (writer.joinable()) {
+         {
+             std::lock_guard<std::mutex> lk(q_mtx);
+@@ -840,6 +862,34 @@ server_prompt_cache_disk::entry_list::iterator server_prompt_cache_disk::find(co
+     return it_best;
+ }
+ 
++server_prompt_cache_disk::entry_list::iterator server_prompt_cache_disk::lookup(const server_tokens & tokens, size_t n_prefix_min, size_t n_tokens_max) {
++    size_t n_prefix = 0;
++
++    // the files that are known so far must have a match
++    if (find(tokens, n_prefix_min, n_tokens_max, n_prefix) == entries.end()) {
++        return entries.end();
++    }
++
++    refresh();
++
++    const auto it = find(tokens, n_prefix_min, n_tokens_max, n_prefix);
++    if (it == entries.end()) {
++        return entries.end();
++    }
++
++    // LocalAI: read only when it is faster than computing the tokens the file adds
++    if (!prompt_cache_policy::should_read(it->size, n_prefix, n_prefix_min, speeds())) {
++        SRV_TRC(" - prompt on disk with length %zu skipped, reading %.3f MiB would be slower than computing it\n",
++                it->tokens.size(), it->size / (1024.0 * 1024.0));
++        stats.n_skipped++;
++        return entries.end();
++    }
++
++    SRV_TRC(" - found better prompt on disk with length %zu\n", it->tokens.size());
++
++    return it;
++}
++
+ bool server_prompt_cache_disk::load(const server_tokens & tokens, size_t n_prefix_min, size_t n_tokens_max, server_prompt_cache_state & state) {
+     // LocalAI: a zero-retention request does not read a persistent cache either
+     if (!tokens.get_persist()) {
+@@ -853,81 +903,198 @@ bool server_prompt_cache_disk::load(const server_tokens & tokens, size_t n_prefi
+         return false;
+     }
+ 
++    // the directory lock is taken only if the known files have a match
+     size_t n_prefix = 0;
+-
+-    // the lock is taken only if the files that are known so far have a match
+     if (find(tokens, n_prefix_min, n_tokens_max, n_prefix) == entries.end()) {
+         return false;
+     }
+ 
+     server_cache_disk_lock guard(lock);
+-    refresh();
+ 
+-    const auto it = find(tokens, n_prefix_min, n_tokens_max, n_prefix);
+-    if (it == entries.end()) {
+-        return false;
++    const auto it = lookup(tokens, n_prefix_min, n_tokens_max);
++
++    return it != entries.end() && read(it, tokens.get_salt(), state);
++}
++
++std::shared_ptr<server_prompt_cache_disk_read> server_prompt_cache_disk::start_read(const server_tokens & tokens, size_t n_prefix_min, size_t n_tokens_max) {
++    if (!tokens.get_persist()) {
++        return nullptr;
+     }
+ 
+-    // LocalAI: read only when it is faster than computing the tokens the file adds
+-    if (!prompt_cache_policy::should_read(it->size, n_prefix, n_prefix_min, speeds())) {
+-        SRV_TRC(" - prompt on disk with length %zu skipped, reading %.3f MiB would be slower than computing it\n",
+-                it->tokens.size(), it->size / (1024.0 * 1024.0));
+-        stats.n_skipped++;
++    auto job = std::make_shared<server_prompt_cache_disk_read>();
++    {
++        std::unique_lock<std::mutex> lk(mtx, std::try_to_lock);
++        if (!lk.owns_lock()) {
++            SRV_TRC("%s", " - disk prompt cache busy, lookup skipped\n");
++            return nullptr;
++        }
++
++        size_t n_prefix = 0;
++        if (find(tokens, n_prefix_min, n_tokens_max, n_prefix) == entries.end()) {
++            return nullptr;
++        }
++
++        server_cache_disk_lock guard(lock);
++
++        const auto it = lookup(tokens, n_prefix_min, n_tokens_max);
++        if (it == entries.end()) {
++            return nullptr;
++        }
++
++        job->name     = it->name;
++        job->ns       = it->ns;
++        job->size     = it->size;
++        job->n_tokens = it->tokens.size();
++        job->salt     = tokens.get_salt();
++    }
++
++    {
++        std::lock_guard<std::mutex> lk(r_mtx);
++        reads.push_back(job);
++        if (!reader.joinable()) {
++            reader = std::thread([this]() { reader_loop(); });
++        }
++    }
++    r_cv.notify_one();
++
++    return job;
++}
++
++bool server_prompt_cache_disk::read_done(const server_prompt_cache_disk_read & job, int64_t wait_us) {
++    if (wait_us > 0) {
++        std::unique_lock<std::mutex> lk(r_mtx);
++        r_done_cv.wait_for(lk, std::chrono::microseconds(wait_us), [&]() { return job.done.load(); });
++    }
++
++    return job.done.load();
++}
++
++bool server_prompt_cache_disk::take_read(server_prompt_cache_disk_read & job, server_prompt_cache_state & state) {
++    if (!job.done.load() || !job.ok) {
+         return false;
+     }
++    state = std::move(job.state);
++    return true;
++}
+ 
+-    SRV_TRC(" - found better prompt on disk with length %zu\n", it->tokens.size());
++void server_prompt_cache_disk::reader_loop() {
++    while (true) {
++        std::shared_ptr<server_prompt_cache_disk_read> job;
++        {
++            std::unique_lock<std::mutex> lk(r_mtx);
++            r_cv.wait(lk, [this]() { return r_stop || !reads.empty(); });
++            if (r_stop) {
++                return;
++            }
++            job = std::move(reads.front());
++            reads.pop_front();
++        }
+ 
+-    return read(it, tokens.get_salt(), state);
++        // the request that asked for it is gone
++        if (job.use_count() > 1) {
++            const int64_t t_start = ggml_time_us();
++
++            std::string error;
++            bool no_mem = false;
++            try {
++                read_file(job->name, job->ns, job->size, job->salt, job->state);
++                job->ok = true;
++            } catch (const std::bad_alloc & e) {
++                SRV_ERR("failed to allocate memory for '%s': %s\n", job->name.c_str(), e.what());
++                no_mem = true;
++            } catch (const std::exception & e) {
++                error = e.what();
++            }
++
++            // the server takes the state from here on, the bookkeeping below may wait for a write
++            {
++                std::lock_guard<std::mutex> lk(r_mtx);
++                job->done = true;
++            }
++            r_done_cv.notify_all();
++
++            // the bookkeeping of read(), this thread may wait for the lock
++            try {
++                std::lock_guard<std::mutex> lk(mtx);
++                server_cache_disk_lock guard(lock);
++
++                const auto it = std::find_if(entries.begin(), entries.end(), [&](const auto & e) { return e.name == job->name; });
++                if (job->ok) {
++                    SRV_INF("loaded prompt with %zu tokens from disk, %.3f MiB, '%s'\n", job->n_tokens, job->size / (1024.0 * 1024.0), job->name.c_str());
++                    stats.n_loads++;
++                    stats.size_loaded += job->size;
++                    stats.t_load      += ggml_time_us() - t_start;
++                    if (it != entries.end()) {
++                        touch(it);
++                    }
++                } else if (!no_mem) {
++                    SRV_WRN("removing '%s': %s\n", job->name.c_str(), error.c_str());
++                    if (it != entries.end()) {
++                        remove(it);
++                    }
++                }
++            } catch (const std::exception & e) {
++                SRV_WRN("disk prompt cache: %s\n", e.what());
++            }
++        }
++    }
+ }
+ 
+-bool server_prompt_cache_disk::read(entry_list::iterator it, const prompt_cache_policy::salt_t & salt, server_prompt_cache_state & state) {
++void server_prompt_cache_disk::read_file(const std::string & name, const std::string & ns, size_t size, const prompt_cache_policy::salt_t & salt, server_prompt_cache_state & state) const {
+     server_prompt_cache_state res;
+ 
+-    const int64_t t_start = ggml_time_us();
++    std::ifstream in(dir / name, std::ios::binary);
+ 
+-    try {
+-        std::ifstream in(dir / it->name, std::ios::binary);
++    server_prompt_cache_disk_entry cur;
++    cur.name = name;
++    cur.ns   = ns;
++    cur.size = size;
++    const auto header = read_header(in, compat, has_mtmd, cur);
+ 
+-        server_prompt_cache_disk_entry cur;
+-        cur.name = it->name;
+-        cur.ns   = it->ns;
+-        cur.size = it->size;
+-        const auto header = read_header(in, compat, has_mtmd, cur);
++    res.prompt.tokens = std::move(cur.tokens);
+ 
+-        res.prompt.tokens = std::move(cur.tokens);
++    // LocalAI: the file belongs to the namespace of the request, so the prompt takes its salt and can be persisted
++    res.prompt.tokens.set_cache_key(salt, true, 0);
+ 
+-        // LocalAI: the file belongs to the namespace of the request, so the prompt takes its salt and can be persisted
+-        res.prompt.tokens.set_cache_key(salt, true, 0);
++    res.data.main.resize(header.size_main);
++    res.data.drft.resize(header.size_drft);
++    read_bytes(in, res.data.main.data(), header.size_main);
++    read_bytes(in, res.data.drft.data(), header.size_drft);
+ 
+-        res.data.main.resize(header.size_main);
+-        res.data.drft.resize(header.size_drft);
+-        read_bytes(in, res.data.main.data(), header.size_main);
+-        read_bytes(in, res.data.drft.data(), header.size_drft);
++    uint64_t size_checkpoints = 0;
++    for (uint64_t i = 0; i < header.n_checkpoints; i++) {
++        server_cache_disk_checkpoint ckpt_header;
++        read_bytes(in, &ckpt_header, sizeof(ckpt_header));
+ 
+-        uint64_t size_checkpoints = 0;
+-        for (uint64_t i = 0; i < header.n_checkpoints; i++) {
+-            server_cache_disk_checkpoint ckpt_header;
+-            read_bytes(in, &ckpt_header, sizeof(ckpt_header));
++        size_checkpoints += sizeof(ckpt_header) + ckpt_header.size_tgt + ckpt_header.size_dft + ckpt_header.size_spec;
++        if (size_checkpoints > header.size_checkpoints) {
++            throw std::runtime_error("invalid checkpoint size");
++        }
+ 
+-            size_checkpoints += sizeof(ckpt_header) + ckpt_header.size_tgt + ckpt_header.size_dft + ckpt_header.size_spec;
+-            if (size_checkpoints > header.size_checkpoints) {
+-                throw std::runtime_error("invalid checkpoint size");
+-            }
++        auto ckpt = std::make_shared<common_prompt_checkpoint>();
++        ckpt->n_tokens = ckpt_header.n_tokens;
++        ckpt->pos_min  = ckpt_header.pos_min;
++        ckpt->pos_max  = ckpt_header.pos_max;
++        ckpt->data_tgt.resize(ckpt_header.size_tgt);
++        ckpt->data_dft.resize(ckpt_header.size_dft);
++        ckpt->data_spec.resize(ckpt_header.size_spec);
++        read_bytes(in, ckpt->data_tgt.data(), ckpt_header.size_tgt);
++        read_bytes(in, ckpt->data_dft.data(), ckpt_header.size_dft);
++        read_bytes(in, ckpt->data_spec.data(), ckpt_header.size_spec);
+ 
+-            auto ckpt = std::make_shared<common_prompt_checkpoint>();
+-            ckpt->n_tokens = ckpt_header.n_tokens;
+-            ckpt->pos_min  = ckpt_header.pos_min;
+-            ckpt->pos_max  = ckpt_header.pos_max;
+-            ckpt->data_tgt.resize(ckpt_header.size_tgt);
+-            ckpt->data_dft.resize(ckpt_header.size_dft);
+-            ckpt->data_spec.resize(ckpt_header.size_spec);
+-            read_bytes(in, ckpt->data_tgt.data(), ckpt_header.size_tgt);
+-            read_bytes(in, ckpt->data_dft.data(), ckpt_header.size_dft);
+-            read_bytes(in, ckpt->data_spec.data(), ckpt_header.size_spec);
++        res.prompt.checkpoints.push_back(std::move(ckpt));
++    }
+ 
+-            res.prompt.checkpoints.push_back(std::move(ckpt));
+-        }
++    state = std::move(res);
++}
++
++bool server_prompt_cache_disk::read(entry_list::iterator it, const prompt_cache_policy::salt_t & salt, server_prompt_cache_state & state) {
++    server_prompt_cache_state res;
++
++    const int64_t t_start = ggml_time_us();
++
++    try {
++        read_file(it->name, it->ns, it->size, salt, res);
+     } catch (const std::bad_alloc & e) {
+         SRV_ERR("failed to allocate memory for '%s': %s\n", it->name.c_str(), e.what());
+         return false;
+@@ -1246,8 +1413,29 @@ bool server_prompt_cache::has_better(const server_prompt & prompt, const server_
+     return find_better(prompt, tokens_new, lora_new, lcp) != states.cend();
+ }
+ 
+-bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot, int32_t n_ctx_slot) {
+-    if (disk) {
++std::shared_ptr<server_prompt_cache_disk_read> server_prompt_cache::start_disk_read(const server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, int32_t n_ctx_slot) {
++    // the same conditions as load_from_disk
++    if (!disk || lora_should_clear_cache(lora_disk, lora_new) || !tokens_new.get_persist()) {
++        return nullptr;
++    }
++
++    int lcp_best = 0;
++    find_better(prompt, tokens_new, lora_new, lcp_best);
++
++    return disk->start_read(tokens_new, lcp_best, n_ctx_slot);
++}
++
++void server_prompt_cache::finish_disk_read(server_prompt_cache_disk_read & job) {
++    server_prompt_cache_state state;
++    if (server_prompt_cache_disk::take_read(job, state)) {
++        SRV_DBG("%s", "__TEST_TAG_PROMPT_CACHE_DISK_LOAD__\n");
++        state.prompt.lora = lora_disk;
++        states.push_back(std::move(state));
++    }
++}
++
++bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot, int32_t n_ctx_slot, bool use_disk) {
++    if (disk && use_disk) {
+         load_from_disk(prompt, tokens_new, lora_new, n_ctx_slot);
+     }
+ 
+diff --git a/tools/server/server-slot-sched.h b/tools/server/server-slot-sched.h
+index bd5d3e2..979dca2 100644
+--- a/tools/server/server-slot-sched.h
++++ b/tools/server/server-slot-sched.h
+@@ -105,6 +105,9 @@ struct server_prompt_cache_state {
+     }
+ };
+ 
++// LocalAI: one disk prompt read that runs on the reader thread, the server loop goes on meanwhile
++struct server_prompt_cache_disk_read;
++
+ // prompt cache on disk, one file per prompt in a flat directory: {compat}-{prompt hash}.cache
+ // file: header | tokens | state | draft state | checkpoints
+ // the directory can be shared by many servers, every operation holds a lock on it
+@@ -159,6 +162,17 @@ struct server_prompt_cache_disk {
+     // LocalAI: returns false at once while the writer thread holds the directory, a request never waits for a write
+     bool load(const server_tokens & tokens, size_t n_prefix_min, size_t n_tokens_max, server_prompt_cache_state & state);
+ 
++    // LocalAI: load() in two halves. The lookup runs on the caller, the file is read on the reader
++    // thread. nullptr: nothing on disk is worth reading (or the directory is busy), as when load()
++    // returns false
++    std::shared_ptr<server_prompt_cache_disk_read> start_read(const server_tokens & tokens, size_t n_prefix_min, size_t n_tokens_max);
++
++    // LocalAI: true once the read ended, waits at most wait_us for it
++    bool read_done(const server_prompt_cache_disk_read & job, int64_t wait_us = 0);
++
++    // LocalAI: the result of a read that ended, false if the file could not be read
++    static bool take_read(server_prompt_cache_disk_read & job, server_prompt_cache_state & state);
++
+     // LocalAI: hands a state that leaves the RAM cache to the writer thread, the caller does not wait
+     // the oldest queued states are dropped when the queue is full, a drop is a later miss, never a stall
+     // writes synchronously when there is no writer thread
+@@ -205,6 +219,14 @@ private:
+     // LocalAI: n_prefix gets the common prefix of the best one
+     entry_list::iterator find(const server_tokens & tokens, size_t n_prefix_min, size_t n_tokens_max, size_t & n_prefix);
+ 
++    // the entry to load for these tokens, entries.end() if none is worth it; mtx and the directory lock must be held
++    entry_list::iterator lookup(const server_tokens & tokens, size_t n_prefix_min, size_t n_tokens_max);
++
++    // reads one file, touches nothing but its arguments, so the reader thread runs it without a lock
++    void read_file(const std::string & name, const std::string & ns, size_t size, const prompt_cache_policy::salt_t & salt, server_prompt_cache_state & state) const;
++
++    void reader_loop();
++
+     // a file that cannot be read is removed
+     // LocalAI: the tokens of the state take the salt of the request
+     bool read(entry_list::iterator it, const prompt_cache_policy::salt_t & salt, server_prompt_cache_state & state);
+@@ -257,6 +279,14 @@ private:
+     bool               q_stop       = false;
+     std::thread        writer;
+ 
++    // LocalAI: the reads that wait for the reader thread, started on the first one
++    std::mutex                                                 r_mtx;
++    std::condition_variable                                    r_cv;
++    std::condition_variable                                    r_done_cv;
++    std::deque<std::shared_ptr<server_prompt_cache_disk_read>> reads;
++    bool                                                       r_stop = false;
++    std::thread                                                reader;
++
+     std::atomic<int64_t> deadline_us { 0 };
+     std::atomic<double>  prefill_tps { 0 };
+     prompt_cache_policy::prefill_meter meter;
+@@ -308,7 +338,14 @@ struct server_prompt_cache {
+ 
+     // restore the result of find_better into the slot `id_slot`
+     // n_ctx_slot: longer prompts are not loaded from the disk
+-    bool load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot, int32_t n_ctx_slot);
++    // LocalAI: use_disk false when the disk was already looked up with start_disk_read
++    bool load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot, int32_t n_ctx_slot, bool use_disk = true);
++
++    // LocalAI: the disk lookup of load() with the file read on another thread, nullptr when the disk has nothing better
++    std::shared_ptr<server_prompt_cache_disk_read> start_disk_read(const server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, int32_t n_ctx_slot);
++
++    // LocalAI: moves the state of a read that ended to the RAM cache, call load() right after
++    void finish_disk_read(server_prompt_cache_disk_read & job);
+ 
+     void update();
+ 

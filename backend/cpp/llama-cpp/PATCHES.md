@@ -72,6 +72,7 @@ description. `patch` ignores all of it.
 | `0095-dflash2-attn-mix-tap.patch` | DFlash2 drafter for Qwen4-35B-A3B: the target layers it reads are tapped at the gated attention pre-mix (`attn_mix.cur`), the tensor the drafter was trained on, instead of the plain mean of the hyper-connection streams. Same layers, same extraction path; about 15 lines in `src/models/qwen4exp.cpp`. Ideas of ggml-org/llama.cpp#33695 and #33879 (both open), without their other parts. On Thor, code drafts of 7 were accepted at a mean length of 5.0 instead of 3.5, and 92 instead of 65 tokens per second. On by default; `LLAMA_LOCALAI_DFLASH_TAP=mean` taps the stream mean as upstream (no model option). Drop it when the pin contains #33695 or #33879. Rules below. |
 | `0096-cuda-lightning-indexer-small-tile.patch` | **Changes output: greedy results can differ from upstream (keys rounded to half precision for batches of 2 to 7 tokens); seen on GB10 with MTP at 8K and 100K.** Backport of ggml-org/llama.cpp#33993 (open): for 2 to 7 tokens (a speculative verify window, several decoding sequences) the 4-head lightning indexer of the qwen4exp layers runs the tile kernel, which reads the keys once for several tokens. The prompt path does not change. On Thor, Qwen4-35B-A3B decoding 4 or 6 sequences at a 32K context was 2.6% to 4.8% faster, and 4 sequences at 100K 11% faster; with MTP, one stream, 0% to 1.6%. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_LI_SMALL_TILE=0` or the model option `localai_li_small_tile:false` turns it off, `LLAMA_LOCALAI_LI_SMALL_TILE=1` or `localai_li_small_tile:true` turns it on for every GPU. On GB10, 6 sequences decoded 5% faster at 32K and 34% faster at 100K, 4 sequences 18% faster at 100K. Drop it when the pin contains #33993. Rules below. |
 | `0097-cuda-hc-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, models with hyper-connection residual streams (qwen4exp): the RMS_NORM and MUL in front of each mix are not run. The matmul quantises its input straight from the raw stream and the DSV4_HC_PRE computes the norm again. Same arithmetic, bit-identical output. On GB10, Qwen4-35B-A3B read 4K, 16K and 100K token prompts 4% to 5% faster; on Thor, 4K and 16K prompts about 2% faster. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_HC_NORM=0` or the model option `localai_hc_norm:false` turns it off, `LLAMA_LOCALAI_HC_NORM=1` or `localai_hc_norm:true` turns it on for every NVIDIA GPU. Rules below. |
+| `0100-prompt-cache-disk-async-read.patch` | Disk prompt cache with paged serving: the cache file is read on a reader thread, so the other slots decode while a prompt is restored. Same state, same output. On GB10 with 8 decoding streams, the longest gap between two tokens during a restore went from 0.69 s to 0.22 s at 16K tokens and from 3.5 s to 1.0 s at 128K (file not in the page cache); on Thor from 0.43 s to 0.18 s and from 1.8 s to 0.45 s. The restored request gets its first token later (up to 0.2 s on Thor, 1.2 s at 128K on GB10). A request alone reads on the server loop as before. On by default; `LLAMA_LOCALAI_DISK_ASYNC_READ=0` reads on the server loop again. Rules below. |
 | `0101-checkpoint-fork.patch` | RAM prompt cache, models that restore from context checkpoints (hybrid, recurrent, SWA): a request that leaves a cached conversation before its last checkpoint (another conversation with the same system prompt) saves or keeps that conversation instead of overwriting it. Switch: `LLAMA_LOCALAI_CKPT_FORK=0`. See "Rules for 0101" below. |
 | `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
 | `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on SM80 or integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
@@ -4528,6 +4529,97 @@ a plain `llama-server` built from the patched tree behaves as upstream with
 | D6 | `opts.ttl_s`, `opts.ns_quota` | Files unused for longer than the ttl are deleted on the next scan and never matched. A namespace over its quota loses its own oldest files first. |
 | D7 | `should_read`, `observe_prefill` | A file is read only if reading it beats computing the tokens it adds (`LOCALAI_PROMPT_CACHE_READ_MBPS` from LocalAI's probe, the prompt speed measured on this model and kept in `.speed` across restarts). Unknown speeds do not block. |
 | D8 | `flush_prompt_cache(int64_t deadline_us)`, `flushed` | The save on stop is bounded (3 s in `destroy()`), once per loaded model. `Free()` in `grpc-server.cpp` stops the server loop, saves within 3 s (`drain`, then the RAM entries newest first; a write past the deadline is abandoned) and answers Unimplemented so LocalAI still stops the process. |
+| D9 | `start_read`, `reader_loop`, `paged_disk_read` (0100) | See "Rules for 0100" below. |
+
+## Rules for 0100 (disk prompt restores off the server loop)
+
+A restore from the disk tier read the whole cache file inside
+`paged_admit`, so no slot decoded until the read ended. The files are large:
+about 27 MiB per 1000 tokens for Qwen4-35B-A3B, 3.4 GiB at 128K.
+
+- The lookup (`find`, `refresh`, the read-or-recompute gate) stays on the
+  server thread. Only the file read moves to one reader thread. It copies what
+  it needs from the entry and takes no lock while it reads; `touch`, the
+  statistics and the removal of a bad file run afterwards under the locks.
+- The slot waits as for free cells: it holds no cells and it keeps its place
+  in the admission order, so a younger request does not pass it. The restore
+  into the context (`llama_state_seq_set_data_ext`) stays on the server loop.
+- A request that goes away drops its read; a queued read is skipped.
+- The thread reads only when another slot is generating at the moment the
+  request is admitted. A restored request that is alone gets its first token
+  sooner from the blocking read: the thread read took 0.1 to 0.2 s longer on
+  GB10 for nothing, and nobody gained from it.
+- Only paged serving. Without it the launch path reads on the server loop, as
+  before.
+- `LLAMA_LOCALAI_DISK_ASYNC_READ=0` turns it off. There is no model option.
+
+Measured with Qwen4-35B-A3B Q4, 8 decoding streams, the cache file on the
+local disk, one restore per run, 3 runs, medians in milliseconds. "Gap" is the
+longest time between two tokens of a stream during the restore (median
+stream). "Cold" drops the file from the page cache first.
+
+GB10, `grpc-server` with the default paged serving, cold:
+
+| Prompt tokens | Gap, off | Gap, on | First token of the restored request, off | on |
+|---|---|---|---|---|
+| 16384 | 687 | 220 | 728 | 917 |
+| 131072 | 3545 | 1012 | 3686 | 4853 |
+
+The GB10 runs above read on the thread also when the request was alone; the
+alone case is in the Thor table below. With 8 streams the code path is the
+same as measured.
+
+Thor, `grpc-server` with the default paged serving, cold, 3 runs, medians
+[range], with the gate (a run of the rebased series on the pin of 2026-12-15
+gave the same, within 10%): "off" is `LLAMA_LOCALAI_DISK_ASYNC_READ=0`.
+
+| Prompt tokens | Streams | Gap, off | Gap, on | First token, off | First token, on | Read, off | Read, on |
+|---|---|---|---|---|---|---|---|
+| 16384 | 0 | - | - | 421 [417-443] | 405 [398-407] | 292 | 281 |
+| 16384 | 8 | 398 [394-398] | 169 [168-171] | 449 [434-453] | 504 [483-538] | 271 | 270 |
+| 131072 | 0 | - | - | 1963 [1933-2003] | 1945 [1944-1948] | 1491 | 1475 |
+| 131072 | 8 | 1858 [1837-1872] | 448 [440-454] | 1953 [1950-1976] | 2138 [2064-2139] | 1426 | 1534 |
+
+Alone, "on" took the blocking path (the log shows `read:`, not `reader_loop:`),
+so the first token is the same as with the switch off. With 8 streams the read
+on the thread was 0.1 s slower at 128K on Thor and 1.1 s slower on GB10, where
+the streams and the read compete for the same memory; that is the whole extra
+first-token time and it cannot be removed without stalling the streams again.
+Ways to shorten it, not measured: several threads reading chunks of the file,
+and a buffer that is not zero-filled before the read.
+
+Thor, `llama-server` with the same paged serving settings. "Before" is the
+build without the patch. The median gap without a restore was 55 ms, and the
+admission of a small new request alone made a gap of about 210 ms.
+
+| Prompt tokens | State MiB | Read on the loop, cold / warm | Gap before, cold / warm | Gap after, cold / warm | First token before, cold / warm | After, cold / warm |
+|---|---|---|---|---|---|---|
+| 4096 | 289 | 162 / 53 | 279 / 177 | 133 / 133 | 317 / 192 | 310 / 238 |
+| 16384 | 590 | 289 / 87 | 428 / 233 | 180 / 180 | 467 / 265 | 504 / 339 |
+| 65536 | 1793 | 752 / 217 | 1011 / 469 | 297 / 292 | 1078 / 563 | 1178 / 657 |
+| 131072 | 3396 | 1353 / 377 | 1793 / 774 | 449 / 450 | 1890 / 899 | 2084 / 1091 |
+
+The price: the restored request gets its first token later, because its read
+now shares the machine with 8 decoding streams: up to 0.2 s later on Thor, and
+on GB10 0.2 s at 16K and 1.2 s at 128K. The other streams get tokens in that
+time. What is left of the gap includes the copy of the state to the GPU, which
+stays on the server loop (16 ms at 4K and 0.23 to 0.27 s at 128K on Thor).
+
+Outputs of a restored request were the same with the switch on and off: greedy
+on GB10 and Thor at 16K and 128K through `grpc-server`; greedy and temperature
+0.8 (fixed seed) on Thor at all four sizes, also against the build without the
+patch, and for two restores in flight at once. A file that fails in the reader
+thread (a checkpoint size that does not fit, found only when the file is read)
+and truncated files were removed and the prompt was computed again. A client that left during a 128K read did
+not disturb the server.
+
+With 0101 (`LLAMA_LOCALAI_CKPT_FORK`) on the same build, on Thor with one
+stream generating: a fork of a conversation on the disk was restored on the
+thread and the next turn of the first conversation then computed 100 tokens
+(2148 with the fork rule off); counts, disk loads and outputs were the same
+with the thread and with the blocking read, with the fork rule on and off.
+
+Not measured: discrete GPUs, Metal.
 
 ## Rules for 0093 (n-gram drafting by default, with a self-off rule)
 
