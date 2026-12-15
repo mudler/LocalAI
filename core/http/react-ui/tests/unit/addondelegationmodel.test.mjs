@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { delegationRequest, toolOptions } from '../../src/addons/delegationCalls.js'
 import {
-  attentionItems, choiceSignature, copiedTicks, draftChanges, draftOf, filterTools, groupTools, needsConfirm, setupStatus, tick, tickCounts, toolFacts, undoCall,
+  addOtherAgent, assignRole, attentionItems, canAddOther, choiceSignature, copiedTicks, draftCall, draftChanges, draftOf, takeRole, filterTools, groupTools, needsConfirm, setupStatus, tick, tickCounts, toolFacts, undoCall,
 } from '../../src/addons/delegationModel.js'
 import { forgetSetupPrompt, noteSetupPrompt, setupPrompts } from '../../src/utils/setupPrompt.js'
 import { trackApprovals } from '../../src/utils/setupPage.js'
@@ -118,4 +118,50 @@ test('after an install: the prompt waits for new add-ons only, until it is dismi
   assert.deepEqual(setupPrompts(), ['fresh'])
   forgetSetupPrompt('fresh')
   assert.deepEqual(setupPrompts(), [])
+})
+
+const roleView = (agents, over = {}) => stored({
+  roles: [{ id: 'worker', title: 'Does the work', required: true }, { id: 'checker', title: 'Checks' }],
+  agents: [{ id: 'a1', name: 'Writer' }, { id: 'a2', name: 'Reader' }],
+  delegatedAgents: agents,
+  ...over,
+})
+
+test('setup: an agent stored without a role is an other agent of an add-on with roles', () => {
+  const view = roleView([{ agent: 'a1', agentTools: [], roles: ['worker'] }, { agent: 'a2', agentTools: [], roles: [] }])
+  assert.deepEqual(draftOf(view, choices).agents.map(a => Boolean(a.extra)), [false, true])
+  // Without declared roles there are no others.
+  assert.equal('extra' in draftOf(stored(), choices).agents[0], false)
+})
+
+test('setup: taking the last role keeps an other agent and removes the rest', () => {
+  const rows = [{ key: 1, agent: 'a1', agentTools: [], roles: ['worker'] }, { key: 2, agent: 'a2', agentTools: [], roles: ['checker'], extra: true }]
+  assert.deepEqual(takeRole(rows, 1, 'worker').map(r => r.agent), ['a2'])
+  assert.deepEqual(takeRole(rows, 2, 'checker').map(r => [r.agent, r.roles]), [['a1', ['worker']], ['a2', []]])
+  // A role that moves to another agent treats its former holder the same way.
+  assert.deepEqual(assignRole(rows, 'checker', 'a1', () => null).map(r => [r.agent, r.roles]), [['a1', ['worker', 'checker']], ['a2', []]])
+  assert.deepEqual(assignRole(rows, 'worker', 'a2', () => null).map(r => r.agent), ['a2'])
+})
+
+test('setup: an other agent can be added while there is room for one', () => {
+  const view = roleView([])
+  const empty = [{ key: 1, agent: '', agentTools: [], roles: [] }]
+  assert.equal(canAddOther(view, empty), true)
+  const added = addOtherAgent(empty, () => ({ key: 2, agent: '', agentTools: [], roles: [] }))
+  assert.deepEqual(added.map(r => [r.key, r.extra]), [[2, true]])
+  assert.equal(canAddOther(view, added), false, 'one empty choice at a time')
+  assert.equal(canAddOther(view, [{ agent: 'a1', roles: ['worker'] }, { agent: 'a2', roles: [], extra: true }]), false, 'no agent is left')
+  assert.equal(canAddOther({ ...view, severalAgents: false }, empty), false)
+  assert.equal(canAddOther(stored(), empty), false, 'without roles the plain button does this')
+  const many = Array.from({ length: 17 }, (_, i) => ({ id: `a${i}` }))
+  assert.equal(canAddOther({ ...view, agents: many }, many.slice(0, 16).map(a => ({ agent: a.id, roles: [] }))), false)
+})
+
+test('setup: an other agent is saved with an empty list of roles', () => {
+  const view = roleView([{ agent: 'a1', agentTools: ['web_search'], roles: ['worker'] }])
+  const draft = draftOf(view, choices)
+  draft.agents.push({ agent: 'a2', agentTools: [], roles: [], extra: true })
+  assert.deepEqual(draftChanges(view, draft, choices), [{ kind: 'agentAdded', agent: 'a2' }])
+  const body = delegationRequest(draftCall('notes', view, draft, choices, asks)).body
+  assert.deepEqual(body.delegatedAgents.map(a => [a.agent, a.roles]), [['a1', ['worker']], ['a2', []]])
 })

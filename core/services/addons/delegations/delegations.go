@@ -264,6 +264,19 @@ func (d Delegation) AgentWithRole(role string) (DelegatedAgent, bool) {
 	return DelegatedAgent{}, false
 }
 
+// CompareRoleHolders orders the agents that hold one of the add-on's roles
+// before those that hold none, for slices.SortStableFunc. The first agent is
+// what a client that reads only one gets, so it should be one with a role.
+func CompareRoleHolders(a, b []string) int {
+	switch {
+	case (len(a) > 0) == (len(b) > 0):
+		return 0
+	case len(a) > 0:
+		return -1
+	}
+	return 1
+}
+
 // DelegatedAgent is one agent the person chose, with the tools its runs may
 // call and the act grants it held then.
 type DelegatedAgent struct {
