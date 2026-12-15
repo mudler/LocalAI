@@ -313,6 +313,29 @@ var _ = Describe("the delegation routes", func() {
 		`{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend"]},` +
 		`{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"w"}}]}`
 
+	It("reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one", func() {
+		var kept, fresh int
+		inner := deps.AgentTools
+		deps.AgentTools = func(ctx context.Context, o, ag string) (AgentToolChoices, error) {
+			fresh++
+			return inner(ctx, o, ag)
+		}
+		deps.AgentToolsRead = func(ctx context.Context, o, ag string) (AgentToolChoices, error) {
+			kept++
+			return inner(ctx, o, ag)
+		}
+		build()
+		code, _, body := req(http.MethodPut, "runner", two)
+		Expect(code).To(Equal(200), body)
+		Expect(fresh).To(BeNumerically(">", 0), "a choice is checked against a list built now")
+		fresh, kept = 0, 0
+		code, out, body := req(http.MethodGet, "runner", "")
+		Expect(code).To(Equal(200), body)
+		Expect(out.DelegatedAgents).To(HaveLen(2))
+		Expect(kept).To(BeNumerically(">=", 2), "each delegated agent, and the list the person picks from")
+		Expect(fresh).To(BeZero())
+	})
+
 	It("keeps an agent the caller did not review waiting when they save another", func() {
 		code, _, body := req(http.MethodPut, "runner", two)
 		Expect(code).To(Equal(200), body)

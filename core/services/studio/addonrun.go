@@ -660,10 +660,13 @@ func (s *Service) addonRunBuild(ctx context.Context, owner, agentID, originID st
 	if s.d.Agents == nil {
 		return fail(ErrAgentsOff)
 	}
+	steps := newBuildSteps()
+	defer func() { steps.log(s, agentID) }()
 	ag, err := s.ownAgent(ctx, owner, agentID)
 	if err != nil {
 		return fail(err)
 	}
+	steps.mark("agent")
 	if changed, ok := previewAgent(ctx, principal(owner), agentID); ok {
 		ag = changed
 	}
@@ -675,10 +678,12 @@ func (s *Service) addonRunBuild(ctx context.Context, owner, agentID, originID st
 			return fail(err)
 		}
 	}
+	steps.mark("home")
 	model, err := s.runModel(ctx, ag)
 	if err != nil {
 		return fail(err)
 	}
+	steps.mark("model")
 	rec, err := s.draftRecord(ctx, owner, model, ag.ID)
 	if err != nil {
 		return fail(err)
@@ -690,6 +695,7 @@ func (s *Service) addonRunBuild(ctx context.Context, owner, agentID, originID st
 	// chatScopes would write it to a chat that is not stored.
 	rec.ProjectID = ag.ProjectID
 	rec.ScopedAgent = fencedAgent(ag) || slices.Contains(ag.BuiltinsOff, builtins.GroupFiles)
+	steps.mark("record")
 	ctx = context.WithValue(ctx, addonRunPreviewKey{}, true)
 	ctx = context.WithValue(ctx, previewChatKey{}, rec)
 	ctx, closeScope := s.executionScope(ctx, rec.Principal, rec.ID)
@@ -698,11 +704,13 @@ func (s *Service) addonRunBuild(ctx context.Context, owner, agentID, originID st
 		closeScope()
 		return fail(err)
 	}
+	steps.mark("access")
 	tt, err := s.chatTools(ctx, x)
 	if err != nil {
 		closeScope()
 		return fail(err)
 	}
+	steps.mark("tools")
 	return ctx, rec, tt.Tools, closeScope, nil
 }
 
@@ -735,14 +743,6 @@ func (s *Service) previewAccess(ctx context.Context, rec session.ChatRecord) (se
 		work = sc.primary().path
 	}
 	return session.NewAccess(actor, workspace.View{Mounts: []workspace.Mount{{Path: work, At: session.GuestHome, Mode: workspace.ModeRead}}})
-}
-
-// AddonRunTools lists the tools a run of the owner's agent for an add-on can
-// be given: the tools a turn of such a run builds, before the person's
-// choice cuts them, with the act grants the agent holds. The person picks
-// from this list; nothing else can be allowed.
-func (s *Service) AddonRunTools(ctx context.Context, owner, agentID string) (AddonRunChoices, error) {
-	return s.addonRunChoices(ctx, owner, agentID)
 }
 
 // AddonRunToolsWith is AddonRunTools for the agent as it would be after the
@@ -902,7 +902,7 @@ func (s *Service) AddonRunEffectiveTools(ctx context.Context, owner, delegationI
 	if !ok || pol.AgentID != agentID || len(pol.Tools) == 0 {
 		return out, nil
 	}
-	_, tools, err := s.addonRunPreview(ctx, owner, agentID, delegationID)
+	tools, err := s.addonRunPreviewKept(ctx, owner, agentID, delegationID, pol)
 	if err != nil {
 		return nil, err
 	}
@@ -966,4 +966,35 @@ func (s *Service) runModel(ctx context.Context, ag agents.Agent) (string, error)
 		return "", ErrNoModel
 	}
 	return m, nil
+}
+
+// buildSteps times the steps of addonRunBuild, to say where a slow build
+// spends its time. It logs at debug level, or at info when a build is slow.
+type buildSteps struct {
+	start, last time.Time
+	steps       []any
+}
+
+func newBuildSteps() *buildSteps {
+	now := time.Now()
+	return &buildSteps{start: now, last: now}
+}
+
+func (b *buildSteps) mark(name string) {
+	now := time.Now()
+	b.steps = append(b.steps, name+"_ms", now.Sub(b.last).Milliseconds())
+	b.last = now
+}
+
+// slowAddonRunBuild is the time over which a build is worth an info line.
+const slowAddonRunBuild = time.Second
+
+func (b *buildSteps) log(s *Service, agentID string) {
+	total := time.Since(b.start)
+	args := append([]any{"agent", agentID, "total_ms", total.Milliseconds()}, b.steps...)
+	if total >= slowAddonRunBuild {
+		s.log.Info("studio: a slow build of the tools of an add-on run", args...)
+		return
+	}
+	s.log.Debug("studio: built the tools of an add-on run", args...)
 }

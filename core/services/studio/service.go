@@ -484,6 +484,9 @@ type Service struct {
 	// few seconds (see projectattached.go). Per instance by design: it is a
 	// cache, and the manifest is the record.
 	attached attachedCache
+	// addonViews keeps the tool lists that the reads of a delegation use for
+	// a few seconds (see addonrunview.go). Per instance by design.
+	addonViews addonRunViews
 	// incognito holds the incognito chats and their privacy levels.
 	incognito *store.Incognito
 	// builtins holds the built-in chat tools an add-on may replace.

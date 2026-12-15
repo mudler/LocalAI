@@ -315,6 +315,10 @@ type DelegationDeps struct {
 	// AgentTools lists the tools that a run of the owner's agent can be
 	// given. ErrNoAgent means the agent is not the owner's.
 	AgentTools func(ctx context.Context, owner, agent string) (AgentToolChoices, error)
+	// AgentToolsRead is AgentTools for a read that only shows the state of a
+	// delegation and may be a few seconds old. Nil: AgentTools is used.
+	// A read that stores the person's choice must use AgentTools.
+	AgentToolsRead func(ctx context.Context, owner, agent string) (AgentToolChoices, error)
 	// AgentToolsWith is AgentTools for the agent as it would be after changes
 	// that are not saved. It writes nothing. Nil when the owner cannot set an
 	// agent up.
@@ -394,6 +398,14 @@ func (r *DelegationResponse) first() {
 	r.AgentTools, r.ToolsChanged, r.Reconfirm, r.AgentGone = f.AgentTools, f.ToolsChanged, f.Reconfirm, f.AgentGone
 }
 
+// agentToolsRead is the read of the tools of an agent for what the page shows.
+func (d DelegationDeps) agentToolsRead() func(ctx context.Context, owner, agent string) (AgentToolChoices, error) {
+	if d.AgentToolsRead != nil {
+		return d.AgentToolsRead
+	}
+	return d.AgentTools
+}
+
 // delegatedAgentState reads one delegated agent against the agent as it is
 // now: an allowed tool that changed is off until the caller allows it again.
 func delegatedAgentState(ctx context.Context, deps DelegationDeps, owner string, ag delegations.DelegatedAgent, own []DelegationAgentOption, roles []string) DelegatedAgentState {
@@ -402,7 +414,7 @@ func delegatedAgentState(ctx context.Context, deps DelegationDeps, owner string,
 		st.AgentGone = true
 		return st
 	}
-	now, err := deps.AgentTools(ctx, owner, ag.Agent)
+	now, err := deps.agentToolsRead()(ctx, owner, ag.Agent)
 	if err != nil && !errors.Is(err, ErrNoAgent) {
 		// One agent that cannot be read does not take the page away: the
 		// person still sees the others, changes them and can stop.
@@ -485,7 +497,9 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 		pick = d.Agent
 	}
 	if pick != "" && slices.ContainsFunc(out.Agents, func(o DelegationAgentOption) bool { return o.ID == pick }) {
-		read := deps.AgentTools
+		// What the person is shown may be a few seconds old: the choice they
+		// save is checked against a list built then (checkAgentChoice).
+		read := deps.agentToolsRead()
 		if changes := previewChanges(c, id); len(changes) > 0 {
 			// The tools the agent would have: only for changes that a setup
 			// may apply now, so a preview shows nothing an apply could not.

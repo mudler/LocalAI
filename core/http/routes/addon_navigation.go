@@ -166,6 +166,9 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 		deps.AgentTools = func(ctx context.Context, owner, agent string) (endpoints.AgentToolChoices, error) {
 			return choices(svc.AddonRunTools(ctx, owner, agent))
 		}
+		deps.AgentToolsRead = func(ctx context.Context, owner, agent string) (endpoints.AgentToolChoices, error) {
+			return choices(svc.AddonRunToolsRead(ctx, owner, agent))
+		}
 		deps.AgentToolsWith = func(ctx context.Context, owner, agent string, changes []endpoints.AgentSetupChange) (endpoints.AgentToolChoices, error) {
 			return choices(svc.AddonRunToolsWith(ctx, owner, agent, setupChanges(changes)))
 		}
