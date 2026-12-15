@@ -1452,7 +1452,12 @@
           "gives every translated connector kind of kubernetes the fields of its English kind, and no others",
           "has consistent package files for kubernetes",
           "rejects a glyph that is not an image of its type",
-          "installs git in the requirements stage that every runtime image inherits, for git plugin sources"
+          "installs git in the requirements stage that every runtime image inherits, for git plugin sources",
+          "translates the title and the description of talking-head in every main language",
+          "gives every translated connector kind of talking-head the fields of its English kind, and no others",
+          "lists every release platform with its runner",
+          "enables a platform exactly when its native check is recorded",
+          "has a catalog template"
         ]
       },
       {

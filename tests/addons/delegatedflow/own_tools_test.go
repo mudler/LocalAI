@@ -582,9 +582,13 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 		phone := out["id"].(string)
 		code, out = send(http.MethodPut, "/api/chats/connectors/"+phone+"/notify", map[string]any{"chat": "11"})
 		Expect(code).To(Equal(200), "%v", out)
-		code, out = send(http.MethodPut, "/api/addons/"+addonID+"/delegation", map[string]any{"binding": phone, "delegatedAgents": []any{
-			choice(courier, attachTool, "write_file"),
-		}, "showToolNames": true})
+		code, out = send(http.MethodPut, "/api/addons/"+addonID+"/delegation", map[string]any{
+			// The attachment is sent without a destination, so the phone must
+			// be opted into automatic delivery.
+			"connections":     []map[string]any{{"binding": phone, "default": true, "purposes": []string{"results"}}},
+			"delegatedAgents": []any{choice(courier, attachTool, "write_file")},
+			"showToolNames":   true,
+		})
 		Expect(code).To(Equal(200), "%v", out)
 		use(map[string]any{"tool": "link"})
 		model.mu.Lock()
