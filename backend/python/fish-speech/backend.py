@@ -436,8 +436,8 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
                 flush=True,
             )
 
-            # Save output
-            sf.write(request.dst, audio_data, sample_rate)
+            # Staging destinations use .tmp, so soundfile cannot infer the format.
+            sf.write(request.dst, audio_data, sample_rate, format="WAV")
             print(f"Saved {audio_duration:.2f}s audio to {request.dst}", file=sys.stderr)
 
         except Exception as err:
