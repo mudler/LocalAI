@@ -392,25 +392,40 @@ kept, but it does not make the data it could not read readable again.
 
 ### Portable backups
 
-Use **Add-ons → Details → Data recovery → Portable backups** to move selected add-ons to another instance.
+Portable backups move add-ons and their data to another instance in one encrypted file.
+There are two entry points. Both use the same panel and the same safety checks.
+
+- **One add-on.** Open **Add-ons → Details → Data recovery → Portable backups**. The panel exports and
+  restores that add-on only. It shows the add-on, its dependencies and its exclusions, and no list of other add-ons.
+  It restores only an archive that holds exactly that add-on. If the archive also holds other add-ons, the panel
+  refuses the restore and names them. The owner restores every add-on in an archive and cannot pick one, so
+  restoring such a file here would replace the others without you choosing them. If the archive does not hold the
+  add-on at all, the panel refuses it too. To restore an archive of many add-ons, use the entry point below.
+- **All add-ons.** On the **Add-ons** page, choose **Back up / restore all add-ons**. The sheet lists the installed
+  add-ons with their state, version, dependencies and exclusions. Use **Select all** or pick add-ons one by one.
+  Add-ons that cannot move in a file, such as Sandbox, are listed and stay disabled. One file holds up to 64 add-ons.
+  Select fewer and export again for the rest. If you select an add-on without one it requires, the list warns you.
+
 Use a trusted browser and an administrator session on each instance. Keep the passphrase separate from the download.
 LocalAI cannot recover a lost passphrase. Anyone with both the file and passphrase can read the credentials inside.
+The passphrase field hides the text by default and has a **Show** button. A length bar helps you choose a longer
+passphrase. The only rule the owner enforces is 12 characters.
 
 1. Install compatible packages on the destination. Match the source, channel, publisher and data format.
    Packages without a verified publisher identity must match the package digest.
-2. On the source, select the add-ons. Review dependencies and exclusions. Enter a passphrase of at least 12 characters.
+2. On the source, choose the add-ons (or open the one add-on). Review dependencies and exclusions. Enter a passphrase of at least 12 characters.
    Export briefly stops the selected add-ons, snapshots SQLite databases and regular files, and resumes the add-ons.
    Pending proposals and instance keys stay on the source.
-3. On the destination, open the file, enter its passphrase and preview the restore.
+3. On the destination, choose the file (drop it on the target or pick it), enter its passphrase and preview the restore.
    Map every required account and agent to a distinct destination ID, even when the IDs match.
    For an installation without accounts, use `local-owner`. Import missing agents first, then preview again.
    The owner checks account access and grant revocations. Missing required references block the restore.
-4. Review the conflicts. Confirm replacement only if you want to replace the listed data and resource access rules.
+4. Review the conflicts. The panel lists them in a warning. Confirm replacement only if you want to replace the listed data and resource access rules.
    The owner stages and verifies the files before it swaps directories. It retains the previous directories under
    `recovery/<id>/previous-<operation>` and records the restore under `portable`. Retrying the same encrypted file
    returns the recorded result. To migrate later edits, export a new file.
-5. Check each restored add-on. Keep the connector packages running for validation. Stop listeners on the source,
-   then confirm handoff on the destination. A disabled bot stays disabled. Send a test message and check for one reply.
+5. Check each restored add-on. Keep the connector packages running for validation. The panel then lists the paused
+   connectors and the steps to finish. Stop listeners on the source, then confirm handoff on the destination. A disabled bot stays disabled. Send a test message and check for one reply.
    If the connector rejects a token, the entire batch stays paused. Renew the credentials on the source
    and export a new file. Renew OAuth authorizations and re-enter registry or relay credentials when prompted.
 
