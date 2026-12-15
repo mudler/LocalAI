@@ -12,6 +12,7 @@ import LibrariesView from '../components/addons/LibrariesView'
 import HostAccessView from '../components/addons/HostAccessView'
 import TrustedPublishers from '../components/addons/TrustedPublishers'
 import PluginsView from '../components/plugins/PluginsView'
+import PortableSheet from '../components/addons/PortableSheet'
 import InstallFromFile, { FileInstallBanner } from '../components/addons/InstallFromFile'
 import { useFileInstall } from '../components/addons/useFileInstall'
 import InstallDialog from '../components/addons/InstallDialog'
@@ -47,6 +48,8 @@ function AddonsList() {
   const [summary, setSummary] = useState(null)
   // A file install changes the list; the list is read again.
   const [listKey, setListKey] = useState(0)
+  // The portable backup sheet belongs to the page: a reloaded list keeps it open.
+  const [portableOpen, setPortableOpen] = useState(false)
   const [params, setParams] = useSearchParams()
   const manage = resolveManage(params, isAdmin)
   const plugins = hasFeature('plugins')
@@ -105,6 +108,7 @@ function AddonsList() {
           <>
             {showFind && <Button variant="primary" icon="store" to="/app/addons?tab=browse" data-testid="addons-add">{t('drawer.add')}</Button>}
             <InstallFromFile install={fileInstall} />
+            {showFind && <Button icon="hard-drive" onClick={() => setPortableOpen(true)} data-testid="addons-portable">{t('portable.entry')}</Button>}
           </>
         ) : null}
       />
@@ -136,6 +140,7 @@ function AddonsList() {
         {tab === 'access' && status === 'signed-in' && !stale && user?.browserSession === true && user.role === 'admin' && <TrustedPublishers key={sessionEpoch} />}
         {tab === 'plugins' && <PluginsView />}
       </div>
+      {isAdmin && portableOpen && <PortableSheet api={addonsApi} refresh={() => setListKey(n => n + 1)} onClose={() => setPortableOpen(false)} />}
       {isAdmin && (
         <InstallDialog
           entry={queue.current}
