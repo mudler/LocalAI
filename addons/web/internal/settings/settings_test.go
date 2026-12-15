@@ -27,7 +27,7 @@ var _ = Describe("Store", func() {
 	var dir string
 	BeforeEach(func() { dir = GinkgoT().TempDir() })
 
-	It("starts with every provider but Keenable in order and only the keyless ones ready", func() {
+	It("starts with every provider but Keenable and Sofya in order and only the keyless ones ready", func() {
 		s, err := settings.Open(dir)
 		Expect(err).NotTo(HaveOccurred())
 		v := s.View()
@@ -47,6 +47,28 @@ var _ = Describe("Store", func() {
 		got, _ := s.Get()
 		Expect(got.Keys).To(BeEmpty())
 		Expect(got.Order).To(Equal([]string{"keenable", "duckduckgo"}))
+	})
+
+	It("skips Sofya until its key is set, and takes and clears the key", func() {
+		const sofyaKey = "sofya_live_test"
+		s, _ := settings.Open(dir)
+		Expect(s.Apply(settings.Change{Order: []string{"sofya", "duckduckgo"}})).To(Succeed())
+		Expect(s.View().Providers[4]).To(Equal(settings.ProviderView{Name: "sofya", Keyed: true, Missing: "no key"}))
+		Expect(s.Apply(settings.Change{Keys: map[string]string{"sofya": sofyaKey}})).To(Succeed())
+		Expect(s.View().Providers[4]).To(Equal(settings.ProviderView{Name: "sofya", Keyed: true, KeySet: true, Ready: true}))
+		raw, _ := json.Marshal(s.View())
+		Expect(string(raw)).NotTo(ContainSubstring(sofyaKey))
+
+		again, err := settings.Open(dir)
+		Expect(err).NotTo(HaveOccurred())
+		got, _ := again.Get()
+		Expect(got.Keys["sofya"]).To(Equal(sofyaKey))
+		Expect(got.Order).To(Equal([]string{"sofya", "duckduckgo"}))
+
+		Expect(s.Apply(settings.Change{Clear: []string{"sofya"}})).To(Succeed())
+		got, _ = s.Get()
+		Expect(got.Keys).To(BeEmpty())
+		Expect(s.View().Providers[4].Ready).To(BeFalse())
 	})
 
 	It("saves a key in a private file and never shows it", func() {
@@ -84,7 +106,7 @@ var _ = Describe("Store", func() {
 		Expect(s.Apply(settings.Change{GoogleEngine: ptr("abc:123"), SearXNGURL: ptr("https://searx.example.org")})).To(Succeed())
 		v := s.View()
 		Expect(v.Providers[2].Ready).To(BeTrue())
-		Expect(v.Providers[4].Ready).To(BeTrue())
+		Expect(v.Providers[5].Ready).To(BeTrue())
 	})
 
 	It("counts the revisions", func() {
