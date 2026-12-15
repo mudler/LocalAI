@@ -30,6 +30,25 @@ func (a *Application) adapterConfig(modelName string) *config.ModelConfig {
 	return cfg
 }
 
+// resolvedAdapterConfig is adapterConfig plus a single alias hop: an alias
+// name (e.g. the model an automation node references) resolves to its target's
+// full config, the same way LoadResolvedModelConfig does, so inference does
+// not fail downstream on the alias stub's empty Backend. Non-alias names are
+// returned unchanged, with the same loader default options (threads, context
+// size, f16, debug, ModelPath). Like adapterConfig it returns nil for unknown
+// names, and it re-resolves on every call so edits take effect at once.
+func (a *Application) resolvedAdapterConfig(modelName string) *config.ModelConfig {
+	cfg := a.adapterConfig(modelName)
+	if cfg == nil {
+		return nil
+	}
+	resolved, _, err := a.backendLoader.ResolveAlias(cfg)
+	if err != nil || resolved == nil || resolved.Name == "" {
+		return nil
+	}
+	return resolved
+}
+
 // ModelConfigLookup is the lookup the router middleware's classifier validator
 // uses to confirm classifier_model declares FLAG_SCORE before binding it.
 func (a *Application) ModelConfigLookup() func(modelName string) *config.ModelConfig {
