@@ -1,9 +1,9 @@
 # llama.cpp patches
 
-The llama-cpp backend builds the llama.cpp commit pinned in `Makefile`
-(`LLAMA_VERSION`). `prepare.sh` applies every `patches/*.patch` file to that
-checkout, in name order, before the build. A patch that does not apply stops
-the build, so a llama.cpp bump fails loudly on the bump pull request.
+The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
+`467be7e230bcba3ba9464fd6b3e594b3c6ed1beb`. Before the build, `prepare.sh`
+applies all 53 patches through `0108-greedy-rows.patch` in filename order.
+If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
 patches alive. Other files in `patches/` are not applied.
@@ -54,7 +54,7 @@ description. `patch` ignores all of it.
 | `0061-fit-auto.patch` | fit_stream, the host-memory part of the memory fit: sizes the MoE cache from the GPU memory the fit left free, and when the host weights do not fit in the available RAM, loads them from the mapped file (mmap, no repack, no pinned host buffer) with random access advice and expert-keyed read-ahead instead of running out of memory. Model option `fit_stream` (auto by default), `LLAMA_LOCALAI_FIT_STREAM`. Rules below. |
 | `0070-metal-moe-fewrow.patch` | Metal: below 32 tokens, the tokens routed to the same expert share one read of its Q8_0 weights in `MUL_MAT_ID` (speculative verify windows, several decoding sequences). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_MOE_FEWROW=0`, or the model option `localai_metal_moe_fewrow:false`, runs the upstream code. Rules below. |
 | `0071-metal-fa-gqa-rows.patch` | Metal: single-token decode flash attention over a long KV reads and dequantizes each K/V element once for several query heads of a GQA group (Q8_0 K/V, or F16 with head size 64 and 8 or more heads per KV head). New kernel and dispatch files plus small hooks; `LLAMA_LOCALAI_METAL_FA_GQA=0`, or the model option `localai_metal_fa_gqa:false`, runs the upstream code. Rules below. |
-| `0080-moe-cache-disk-host.patch` | Backport of ggml-org/llama.cpp#33248 (open, draft), rebased on the pin: a RAM tier under the MoE expert cache. With `--moe-cache-host-mib N` (and `--moe-cache-mib`), the routed expert tensors are not loaded; the cache reads them from the GGUF files with `pread` into pinned host memory and uploads them to the device cache from there. Off (0) by default. Drop it when the pin contains #33248. See "MoE streaming backports" below. |
+| `0080-moe-cache-disk-host.patch` | Backport of ggml-org/llama.cpp#33248 (open). With `--moe-cache-host-mib N` and `--moe-cache-mib`, the cache reads host-placed routed expert weights of GPU layers from GGUF files on demand. A RAM tier serves device-cache misses. Device weights keep their placement. Off (0) by default. Drop it when the pin contains #33248. See "MoE streaming backports" below. |
 | `0081-mmap-readahead.patch` | Backport of ggml-org/llama.cpp#32515 (open), unmodified: on Linux the loader reads ahead each tensor it copies out of a lazily populated mapping, in 128 KiB `MADV_WILLNEED` steps. No switch. Drop it when the pin contains #32515. See "MoE streaming backports" below. |
 | `0082-moe-stream-prefill.patch` | MoE streaming engine, prompt path: with the host tier of the MoE cache (0080) on, ubatches above 32 tokens no longer fault the experts in from the lazy mapping on one thread. `src/localai-moe-stream.cpp` takes their uploads from the scheduler copy callback (two hooks), reads the ranges with a pool of threads (`pread`, or direct I/O when the page cache cannot hold the experts) into two pinned staging buffers and uploads from there. Same bytes, same result. `LLAMA_LOCALAI_MOE_STREAM=0`, or the model option `localai_moe_stream:false`, runs the upstream upload and turns off 0083. Rules below. |
 | `0083-moe-stream-fit-tiers.patch` | MoE streaming engine, fit: when fit_stream (0061) streams a MoE model with a GPU and a MoE cache, `common/localai-moe-stream-fit.cpp` turns on the host tier of the MoE cache instead of the plain mapping, sizes the host and device tiers from the measured memory, and raises the prompt ubatch to 4096. The decisions are in `moe_stream_policy.h`, unit tested here. Same switch as 0082. Rules below. |
@@ -451,29 +451,29 @@ separate small fix-up patch after them.
 
 | Patch | Pull request | Head commit | Files (lines added / removed) |
 |---|---|---|---|
-| 0080 | #33248 `llama_moe_cache: add disk-backed host cache` | `f2c2b94e6e` | `src/llama-moe-cache.cpp` 299/17, `src/llama-mmap.cpp` 128/0, `src/llama-model.cpp` 44/0, `src/llama-model.h` 11/0, `common/arg.cpp` 13/0, `src/llama-model-loader.{h,cpp}` 7/6, small lines in `common/common.{h,cpp}`, `common/speculative.cpp`, `include/llama.h`, `docs/moe-cache.md`; tests `test-arg-parser.cpp`, `test-llama-archs.cpp`, `test-llama-mmap.cpp` 93/7 |
+| 0080 | #33248 `llama_moe_cache: add disk-backed host cache` | `d16dbacf3c` | `src/llama-moe-cache.cpp` 405/26, `src/llama-mmap.{h,cpp}` 129/0, `src/llama-model.{h,cpp}` 55/2, `src/llama-model-loader.{h,cpp}` 28/8, `common/arg.cpp` 13/0, `common/common.{h,cpp}` 2/0, `common/speculative.cpp` 2/1, `include/llama.h` 2/0, `docs/moe-cache.md` 6/1, tests `test-arg-parser.cpp`, `test-llama-archs.cpp`, `test-llama-mmap.cpp` 117/12 |
 | 0081 | #32515 `llama : read ahead offloaded tensors when the mapping is not populated` | `540ab0953d` | `src/llama-mmap.cpp` 12/4, `src/llama-model-loader.cpp` 6/0 |
 
-0080 is rebased, not byte-identical to the pull request: the pin added a
-`pos_invariant` argument to `get_model` in `tests/test-llama-archs.cpp`, so
-the new argument of the pull request now follows it.
-
-The pin also looks up and fills the MoE cache within the graph for ubatches of
-up to 8 tokens (`in_graph`, `LLAMA_MOE_CACHE_IN_GRAPH`). That path reads the
-experts from host memory, so 0080 keeps it off for a group with a host cache
-(`file_backed`, `--moe-cache-host-mib`): those experts are read from the GGUF
-files and the host tier keeps its own lookup, as before the bump.
+0080 carries the upstream diff unchanged. It already passes `pos_invariant`
+to `get_model` in `tests/test-llama-archs.cpp`.
 
 What 0080 does when `moe_cache_host_size` is above 0:
 
-- Every routed expert tensor of a layer that the MoE cache serves becomes a
-  forced-lazy tensor: it is never read at load. The model keeps the GGUF
-  files open and records each expert tensor's file, offset and stride
-  (`llama_model::moe_cache_source`).
-- On a device-cache miss, inside the scheduler copy callback, a second
-  ClassLRU plans the host tier, a pool of 6 threads reads the missing experts
-  with `pread`, and the host slots are uploaded to the device slots. The
-  callback waits for the reads.
+- The loader resolves placement first. On GPU and integrated GPU layers,
+  `TENSOR_READ_LAZY_CPU` makes routed expert weights file-backed only when
+  they land in a host or CPU buffer. Both the fit pass and real load record
+  the lazy tensors. The model keeps their GGUF files, offsets and strides
+  (`llama_model::moe_cache_source`). With no such sources the host tier is off.
+- 0086 keeps the explicit buffer override check and fit accounting for
+  per-layer embeddings on the separate `TENSOR_READ_LAZY` path.
+- On a device-cache miss a second LRU checks the host tier. For a host miss
+  the upstream direct I/O reader can fill the host slot and upload the same
+  bytes to the device. Otherwise six workers read the missing ranges with
+  `pread` before upload. A step that exceeds the host slots uses the original
+  weights.
+- In-graph lookup for up to eight tokens still requires each expert to be
+  in the device's host buffer (`supports_in_graph`). File-backed experts in
+  the lazy CPU buffer use the scheduler copy callback.
 - Only ubatches of 32 tokens or fewer use the slot path. Larger ubatches
   (prompt processing) upload uncached experts from the lazy mapping.
 - The MoE cache needs a GPU backend; CPU-only builds compile the code and
@@ -532,12 +532,13 @@ the host tier and the streaming engine, so three rules hold:
   on); every other upload goes to the upstream reader as before.
 - `moe_cache_pins::pin` returns 0 when the host tier is on (0082): pinning
   would load every expert of the lazy mapping, which the tier avoids.
-- 0080 no longer adds `no_host()`: upstream has it. It keeps its own
+- 0080 moves the existing `no_host()` definition and adds
   `moe_cache_host_size()` and `moe_cache_source()`.
 
 The direct I/O rule of the upstream reader (more than 1.2 times the available
 memory) and the page-cache rule of 0087 are separate: the first applies to
 uploads the upstream reader takes, the second to the reads of the engine.
+On macOS enable uncached reads explicitly with `LLAMA_MOE_CACHE_DIRECT_IO=1`.
 
 ## Rules for 0082 and 0083 (MoE streaming engine)
 

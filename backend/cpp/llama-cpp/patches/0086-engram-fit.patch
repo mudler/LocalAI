@@ -169,10 +169,10 @@ index 2dbe9fa2d..276547095 100644
  LLAMA_API std::vector<llm_arch> llama_arch_all();
  
 diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
-index 837c73ea6..3fb7e98b7 100644
+index 4c069ddf1..4fef3dd6a 100644
 --- a/src/llama-model-loader.cpp
 +++ b/src/llama-model-loader.cpp
-@@ -1218,6 +1218,13 @@ struct ggml_tensor * llama_model_loader::create_tensor(
+@@ -1226,6 +1226,13 @@ struct ggml_tensor * llama_model_loader::create_tensor(
      // set below, before buft_for_tensor() runs
      bool is_lazy = false;
  
@@ -186,7 +186,7 @@ index 837c73ea6..3fb7e98b7 100644
      auto ctx_for_buft = [&](ggml_backend_buffer_type_t buft) -> ggml_context * {
          const ctx_key key { buft, is_lazy };
  
-@@ -1387,32 +1394,24 @@ struct ggml_tensor * llama_model_loader::create_tensor(
+@@ -1395,32 +1402,24 @@ struct ggml_tensor * llama_model_loader::create_tensor(
  
          ggml_backend_buffer_type_t buft = nullptr;
  
@@ -199,7 +199,7 @@ index 837c73ea6..3fb7e98b7 100644
 -                    if (overrides->buft == ggml_backend_cpu_buffer_type()) {
 -                        // when overriding to a CPU buffer, consider the extra buffer types
 -                        buft = select_weight_buft(hparams, t_meta, scale_meta, op, buft_list_cpu);
--                        if (use_mmap) {
+-                        if (use_mmap && !(flags & TENSOR_READ_LAZY_CPU)) {
 -                            static std::once_flag once;
 -                            std::call_once(once, [] {
 -                                LLAMA_LOG_WARN("llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance\n");
@@ -218,7 +218,7 @@ index 837c73ea6..3fb7e98b7 100644
 +            if (override->buft == ggml_backend_cpu_buffer_type()) {
 +                // when overriding to a CPU buffer, consider the extra buffer types
 +                buft = select_weight_buft(hparams, t_meta, scale_meta, op, buft_list_cpu);
-+                if (use_mmap) {
++                if (use_mmap && !(flags & TENSOR_READ_LAZY_CPU)) {
 +                    static std::once_flag once;
 +                    std::call_once(once, [] {
 +                        LLAMA_LOG_WARN("llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance\n");
@@ -235,19 +235,19 @@ index 837c73ea6..3fb7e98b7 100644
          }
  
          if (!buft) {
-@@ -1501,7 +1500,14 @@ struct ggml_tensor * llama_model_loader::create_tensor(
+@@ -1520,7 +1519,14 @@ struct ggml_tensor * llama_model_loader::create_tensor(
  
-     if (flags & (TENSOR_READ_LAZY | TENSOR_READ_LAZY_FORCE)) {
+     if (flags & TENSOR_READ_LAZY) {
          // the decision must not depend on the load mode, or the memory-fit pass (no_alloc, no mmap)
--        is_lazy = lazy.add(tn.str(), cur, no_alloc ? nullptr : &require_weight(tn.str().c_str()), flags & TENSOR_READ_LAZY_FORCE);
+-        is_lazy = lazy.add(tn.str(), cur, no_alloc ? nullptr : &require_weight(tn.str().c_str()), false);
 +        // A lazy CPU context is selected before normal buffer placement. Do not
 +        // register a lazy range when a different buffer was explicitly requested.
-+        // Forced expert reads are a separate policy (0080).
-+        const auto * override = (flags & TENSOR_READ_LAZY_FORCE) ? nullptr : find_override();
++        // 0080 handles expert weights after buffer placement.
++        const auto * override = find_override();
 +        if (!override || !override->buft || override->buft == ggml_backend_cpu_buffer_type()) {
-+            is_lazy = lazy.add(tn.str(), cur, no_alloc ? nullptr : &require_weight(tn.str().c_str()), flags & TENSOR_READ_LAZY_FORCE);
++            is_lazy = lazy.add(tn.str(), cur, no_alloc ? nullptr : &require_weight(tn.str().c_str()), false);
 +        }
-+        if (no_alloc && is_lazy && (flags & TENSOR_READ_LAZY)) fit_lazy.insert(tn.str());
++        if (no_alloc && is_lazy) fit_lazy.insert(tn.str());
      }
  
      ggml_tensor t_meta = *cur;
