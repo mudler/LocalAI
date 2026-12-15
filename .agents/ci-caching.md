@@ -346,19 +346,7 @@ Root image builds publish the whole matrix, so a newer **build** on master can
 supersede an older one. Keep the lock at workflow entry: independent `changes`
 jobs can finish out of order, so taking the lock after that job could let an
 older commit cancel a newer publish.
-Backend builds are covered in the next section.
-
-### Backend publish concurrency
-
-`backend.yml` publishes a partial matrix chosen from the files a push changed. It used to group every run by its own SHA, so each master commit queued a run and a burst of merges left many runs waiting for hours.
-
-Master pushes now share one group with `cancel-in-progress: false`. GitHub keeps one running and one pending run, and a newer push replaces the pending one. The running build is not cancelled: a full build takes hours, pushes land more often, and cancelling the running build each time could starve the publish.
-
-Replacing a pending run is safe only because the change filter no longer looks at one commit. With `DIFF_BASE_WORKFLOW=backend.yml`, `scripts/changed-backends.js` diffs the pushed commit against the head commit of the newest earlier completed `backend.yml` push run on master whose `generate-matrix` job succeeded, so the run builds the union of every commit since the last run that selected backends. If no such run is found (or the API fails) it falls back to the commit before the push, as before. If the union is 300 files or more, the existing fallback builds the whole matrix.
-
-- Tag pushes, the Sunday cron and manual runs group by SHA and are never replaced. They build the full matrix.
-- A failed run counts as consumed, as before: a backend that failed to build is not retried by the next push. Only a run whose matrix step failed is skipped as a base.
-- To cancel the running build as well, set `cancel-in-progress` to true for master pushes in the group expression. The union diff makes that safe for correctness. The cost is starvation when pushes come faster than a build.
+Backend builds select a partial matrix from each push and keep per-SHA groups.
 
 ## Self-warming, no separate populator
 

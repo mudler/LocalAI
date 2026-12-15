@@ -24,29 +24,14 @@ on:
     - cron: '0 6 * * 0'  # Sundays 06:00 UTC
   workflow_dispatch:
 
-# Master pushes share one group, so there is at most one running and one pending
-# run. A newer push replaces the pending run (GitHub cancels it) and waits for
-# the running one, which publishes its backends. That is safe because the matrix
-# step diffs against the head commit of the last run that got through it
-# (DIFF_BASE_WORKFLOW below), not against the commit before the push: the run
-# that replaces a pending one builds the union of the commits since then. The
-# running build is not cancelled, because a full build takes hours and pushes
-# land more often than that, so cancelling it could starve the publish. Tag
-# pushes, the weekly cron and manual runs group by their own SHA and never join
-# the master group. See .agents/ci-caching.md, "Backend publish concurrency".
 concurrency:
-  group: ci-backends-${{ (github.event_name == 'push' && github.ref == 'refs/heads/master' && 'master') || format('{0}-{1}-{2}', github.event_name, github.ref, github.sha) }}-${{ github.repository }}
-  cancel-in-progress: false
+  group: ci-backends-${{ github.ref }}-${{ github.event.pull_request.number || github.sha }}-${{ github.repository }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   generate-matrix:
     if: github.repository == 'mudler/LocalAI'
     runs-on: ubuntu-latest
-    # The matrix step lists earlier runs of this workflow (actions) and diffs
-    # commits (contents).
-    permissions:
-      contents: read
-      actions: read
     outputs:
       matrix-multiarch: ${{ steps.set-matrix.outputs['matrix-multiarch'] }}
       matrix-darwin: ${{ steps.set-matrix.outputs['matrix-darwin'] }}
@@ -98,7 +83,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_EVENT_PATH: ${{ github.event_path }}
           FORCE_ALL: ${{ startsWith(github.ref, 'refs/tags/') && 'true' || 'false' }}
-          DIFF_BASE_WORKFLOW: backend.yml
         run: bun run scripts/changed-backends.js
 
   # Multi-arch backends — entries with a `platform-tag` set, paired with a
