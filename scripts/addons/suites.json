@@ -1462,7 +1462,12 @@
           "translates the title and the description of asset-pipeline in every main language",
           "gives every translated connector kind of asset-pipeline the fields of its English kind, and no others",
           "loads exactly the shipped grants through the actual host loader",
-          "audits actual host calls and strict package contract for asset-pipeline"
+          "audits actual host calls and strict package contract for asset-pipeline",
+          "translates the title and the description of talking-head in every main language",
+          "gives every translated connector kind of talking-head the fields of its English kind, and no others",
+          "lists every release platform with its runner",
+          "enables a platform exactly when its native check is recorded",
+          "has a catalog template"
         ]
       },
       {
@@ -8183,7 +8188,14 @@
       "go: loads exactly the shipped grants through the actual host loader",
       "go: audits actual host calls and strict package contract for asset-pipeline",
       "package.sh refuses a foreign platform without an executable: asset-pipeline",
-      "package.sh enables CGO only for Asset Pipeline"
+      "package.sh enables CGO only for Asset Pipeline",
+      "go: lists every release platform with its runner",
+      "go: enables a platform exactly when its native check is recorded",
+      "go: has a catalog template",
+      "go: installs git in the requirements stage that every runtime image inherits, for git plugin sources",
+      "go: translates the title and the description of talking-head in every main language",
+      "go: gives every translated connector kind of talking-head the fields of its English kind, and no others",
+      "package.sh refuses a foreign platform without an executable: talking-head"
     ]
   },
   "updates": {
@@ -9139,7 +9151,9 @@
       "for an agent named by role",
       "lists an agent that holds a role before one that holds none, and names it first",
       "runs an agent without a role only when the add-on names it",
-      "counts the tools a run has for an agent that follows its tools, not the stored list"
+      "counts the tools a run has for an agent that follows its tools, not the stored list",
+      "returns the new execution branch after a per-node rerun and Run all",
+      "uses envelope resource scope, revision checks and durable operation replay"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
