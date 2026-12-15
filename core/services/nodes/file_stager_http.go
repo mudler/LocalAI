@@ -459,6 +459,7 @@ func (h *HTTPFileStager) RemoteFileSize(ctx context.Context, nodeID, key string)
 	if h.token != "" {
 		req.Header.Set("Authorization", "Bearer "+h.token)
 	}
+	setStagingHeader(req, ctx)
 	resp, err := h.do(nodeID, req)
 	if err != nil {
 		return 0, err
