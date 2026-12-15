@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
@@ -142,52 +143,91 @@ func (s *Service) collectionTools(ctx context.Context, a workspace.Actor, sc *sc
 	return tools, missing
 }
 
+// searchAllCollectionsParallel bounds how many collections are searched at
+// once: each search costs one embedding call.
+const searchAllCollectionsParallel = 4
+
 // searchAllCollections searches every collection the chat can see and merges
-// the hits by similarity, best first. Each hit names its collection in the
-// metadata key "collection", so the model can cite it and search it again.
-// A collection that fails is left out; the search fails only when all do.
+// the hits. Each hit names its collection in the metadata key "collection", so
+// the model can cite it and search it again. A collection that fails is left
+// out; the search fails only when all do.
+//
+// Hits are ordered by their rank inside their own collection first and by
+// similarity second. Collections can use different embedding models, and
+// their raw scores are not comparable, so a score never moves a hit ahead of
+// a better-ranked hit of another collection. The best hit of every collection
+// comes before the second hit of any.
 func searchAllCollections(ctx context.Context, c Collections, user string, visible func(string) bool, query string, limit int) (string, error) {
 	names, err := c.List(ctx, user)
 	if err != nil {
 		return "", fmt.Errorf("could not list collections: %w", err)
 	}
-	var hits []CollectionHit
-	searched, failed := 0, 0
-	var lastErr error
+	var searchable []string
 	for _, n := range names {
-		if !visible(n) {
-			continue
+		if visible(n) {
+			searchable = append(searchable, n)
 		}
-		searched++
-		found, err := c.Search(ctx, user, n, query, limit)
-		if err != nil {
+	}
+	type outcome struct {
+		hits []CollectionHit
+		err  error
+	}
+	results := make([]outcome, len(searchable))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, searchAllCollectionsParallel)
+	for i, n := range searchable {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			results[i].hits, results[i].err = c.Search(ctx, user, n, query, limit)
+		}()
+	}
+	wg.Wait()
+
+	type ranked struct {
+		hit  CollectionHit
+		rank int
+	}
+	var hits []ranked
+	failed := 0
+	var lastErr error
+	for i, r := range results {
+		if r.err != nil {
 			failed++
-			lastErr = err
+			lastErr = r.err
 			continue
 		}
-		for _, h := range found {
+		for rank, h := range r.hits {
 			meta := make(map[string]string, len(h.Metadata)+1)
 			for k, v := range h.Metadata {
 				meta[k] = v
 			}
-			meta["collection"] = n
+			meta["collection"] = searchable[i]
 			h.Metadata = meta
-			hits = append(hits, h)
+			hits = append(hits, ranked{h, rank})
 		}
 	}
-	if searched > 0 && failed == searched {
+	if len(searchable) > 0 && failed == len(searchable) {
 		return "", fmt.Errorf("the search failed: %w", lastErr)
 	}
-	slices.SortStableFunc(hits, func(x, y CollectionHit) int {
+	slices.SortStableFunc(hits, func(x, y ranked) int {
 		switch {
-		case x.Similarity > y.Similarity:
+		case x.rank != y.rank:
+			return x.rank - y.rank
+		case x.hit.Similarity > y.hit.Similarity:
 			return -1
-		case x.Similarity < y.Similarity:
+		case x.hit.Similarity < y.hit.Similarity:
 			return 1
 		}
 		return 0
 	})
-	return collectionAnswer(hits, limit), nil
+	out := make([]CollectionHit, len(hits))
+	for i, h := range hits {
+		out[i] = h.hit
+	}
+	return collectionAnswer(out, limit), nil
 }
 
 // collectionAnswer renders hits as JSON within the bounds above.

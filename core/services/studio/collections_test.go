@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"sync"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -18,6 +19,7 @@ import (
 type fakeCollections struct {
 	mine    map[string]map[string][]studio.CollectionHit
 	blocked map[string]bool
+	mu      sync.Mutex
 	asked   []string
 }
 
@@ -33,7 +35,9 @@ func (f *fakeCollections) List(_ context.Context, user string) ([]string, error)
 }
 
 func (f *fakeCollections) Search(_ context.Context, user, collection, query string, limit int) ([]studio.CollectionHit, error) {
+	f.mu.Lock()
 	f.asked = append(f.asked, user+"|"+collection+"|"+query)
+	f.mu.Unlock()
 	hits, ok := f.mine[user][collection]
 	if !ok {
 		return nil, studio.ErrNoCollection
@@ -122,6 +126,40 @@ var _ = Describe("collections", func() {
 		for _, a := range fc.asked {
 			Expect(a).To(HavePrefix(alice+"|"), "the backend was asked as %q", a)
 		}
+	})
+
+	It("a search without a collection ranks inside each collection, not by raw score across them", func() {
+		// Two collections may use different embedding models, so 0.9 in one is not
+		// better than 0.3 in the other. Every collection's best hit comes before
+		// any collection's second hit.
+		fc := &fakeCollections{mine: map[string]map[string][]studio.CollectionHit{
+			alice: {
+				"a": {{Content: "a1", Similarity: 0.95}, {Content: "a2", Similarity: 0.90}},
+				"b": {{Content: "b1", Similarity: 0.30}, {Content: "b2", Similarity: 0.20}},
+			},
+		}}
+		svc, h := collectionChat(fc, func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{
+				{Tool: "search_collection", Args: `{"query":"q"}`},
+				{Say: "done"},
+			}
+		})
+		id := create(svc, alice)
+		sent(svc, alice, id, "go")
+		idle(svc, alice, id)
+		found := h.ResultsFor("search_collection")
+		Expect(found).To(HaveLen(1))
+		var all struct {
+			Results []struct {
+				Content string `json:"content"`
+			} `json:"results"`
+		}
+		Expect(json.Unmarshal([]byte(found[0].Out), &all)).To(Succeed(), "answer %q", found[0].Out)
+		var order []string
+		for _, r := range all.Results {
+			order = append(order, r.Content)
+		}
+		Expect(order).To(Equal([]string{"a1", "b1", "a2", "b2"}))
 	})
 
 	It("a search without a collection still needs a query, and fails only when every collection fails", func() {
