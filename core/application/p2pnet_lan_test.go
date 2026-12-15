@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"strconv"
 	"time"
 
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
@@ -117,5 +118,32 @@ var _ = Describe("LAN pairing on the P2P identity owner", func() {
 		_, _, ok := x.lan.begin(x.host.ID(), remote, "other", "1", "", na, nb)
 		Expect(ok).To(BeFalse())
 		Expect(a.P2P().ListDevices(ctx, "")).To(BeEmpty())
+	})
+
+	It("caps the comparisons that wait for a decision per source and in total", func() {
+		a, _ := shareServer()
+		x := enable(a)
+		na, nb := nonces()
+		finishes := []func(bool){}
+		begin := func(source string) bool {
+			_, finish, ok := x.lan.begin(x.host.ID(), hintPeer(), "other", "1", source, na, nb)
+			if ok {
+				finishes = append(finishes, finish)
+			}
+			return ok
+		}
+		for range maxLANPendingPerSource {
+			Expect(begin("192.168.1.2")).To(BeTrue())
+		}
+		Expect(begin("192.168.1.2")).To(BeFalse())
+		for i := range maxLANPending - maxLANPendingPerSource {
+			Expect(begin("192.168.2." + strconv.Itoa(i/maxLANPendingPerSource))).To(BeTrue())
+		}
+		Expect(begin("192.168.9.9")).To(BeFalse())
+		state, err := a.P2P().LAN(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(state.Peers).To(HaveLen(maxLANPending))
+		finishes[0](false)
+		Expect(begin("192.168.9.9")).To(BeTrue())
 	})
 })

@@ -25,7 +25,16 @@ type lanSessions struct {
 	pending map[string]*lanSession
 }
 
+// A rate limit alone lets one LAN host that makes up peer IDs queue prompts
+// on every administrator screen for as long as it keeps connecting. Cap the
+// comparisons that wait for a decision, per source address and in total.
+const (
+	maxLANPendingPerSource = 2
+	maxLANPending          = 8
+)
+
 type lanSession struct {
+	source   string
 	view     p2papi.LANPeer
 	decision chan bool
 	decided  bool
@@ -57,11 +66,20 @@ func (l *lanSessions) begin(local, remote p2pnet.ID, name, version, source strin
 	if l.pending[id] != nil {
 		return nil, nil, false
 	}
+	perSource := 0
+	for _, other := range l.pending {
+		if other.source == source {
+			perSource++
+		}
+	}
+	if perSource >= maxLANPendingPerSource || len(l.pending) >= maxLANPending {
+		return nil, nil, false
+	}
 	ok, refund := l.limit.Attempt(remote, source)
 	if !ok {
 		return nil, nil, false
 	}
-	session := &lanSession{decision: make(chan bool, 1), view: p2papi.LANPeer{
+	session := &lanSession{source: source, decision: make(chan bool, 1), view: p2papi.LANPeer{
 		PeerID: id, Name: name, Version: version, SessionID: uuid.NewString(), Words: lanWords(local, remote, localNonce, remoteNonce),
 	}}
 	l.pending[id] = session
