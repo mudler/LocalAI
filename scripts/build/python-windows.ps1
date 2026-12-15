@@ -22,6 +22,10 @@ param(
     [string]$PythonPatch = "16",
     [string]$PythonTag = "20261211",
 
+    # SHA-256 of the portable Python archive. The default is pinned for the
+    # default version above; pass your own when you change the version.
+    [string]$PythonSha256,
+
     [string]$OutputTar,
     [string]$ImageName,
 
@@ -32,6 +36,12 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# cpython-3.12.16+20261211-x86_64-pc-windows-msvc-install_only.tar.gz
+$DefaultPythonSha256 = "f9dad5bbd14035202bf9598e2032ac15d3036b6ab3e1acaaa13d3f9986168b82"
+if (-not $PythonSha256 -and $PythonVersion -eq "3.12" -and $PythonPatch -eq "16" -and $PythonTag -eq "20261211") {
+    $PythonSha256 = $DefaultPythonSha256
+}
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if (-not $BackendDir) { $BackendDir = Join-Path $RepoRoot "backend\python\$Backend" }
@@ -76,6 +86,13 @@ if ($PythonDir) {
     $archive = Join-Path $Stage $filename
     Write-Host "==> downloading portable Python: $filename"
     Invoke-WebRequest -Uri $url -OutFile $archive
+    if ($PythonSha256) {
+        $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -ne $PythonSha256.ToLowerInvariant()) {
+            Remove-Item -LiteralPath $archive -Force
+            throw "portable Python SHA256 mismatch: expected $PythonSha256, got $actual"
+        }
+    }
     Write-Host "==> extracting portable Python"
     tar -xzf $archive -C $Stage
     Remove-Item -LiteralPath $archive -Force
