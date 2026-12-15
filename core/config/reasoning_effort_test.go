@@ -98,6 +98,15 @@ var _ = Describe("ModelConfig.MapReasoningEffort", func() {
 		Expect(c.MapReasoningEffort("medium")).To(Equal("high"))
 	})
 
+	It("prefers an exact key, then the smallest key that differs only by case", func() {
+		c := &config.ModelConfig{ReasoningEffortMap: map[string]string{"Medium": "a", "MEDIUM": "b", "medium": "c"}}
+		for range 50 {
+			Expect(c.MapReasoningEffort("medium")).To(Equal("c"))
+			Expect(c.MapReasoningEffort("MEDIUM")).To(Equal("b"))
+			Expect(c.MapReasoningEffort("mEdIuM")).To(Equal("b"))
+		}
+	})
+
 	It("is the identity without a map", func() {
 		c := &config.ModelConfig{}
 		Expect(c.MapReasoningEffort("none")).To(Equal("none"))

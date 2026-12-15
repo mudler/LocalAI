@@ -1480,10 +1480,21 @@ func (c *ModelConfig) MapReasoningEffort(effort string) string {
 	if effort == "" || len(c.ReasoningEffortMap) == 0 {
 		return effort
 	}
-	for k, v := range c.ReasoningEffortMap {
-		if strings.EqualFold(k, effort) {
-			return v
+	// An exact key wins. Otherwise keys match without regard to case; when
+	// several keys differ only by case, the smallest one wins, so the result
+	// does not depend on map iteration order.
+	if v, ok := c.ReasoningEffortMap[effort]; ok {
+		return v
+	}
+	match := ""
+	found := false
+	for k := range c.ReasoningEffortMap {
+		if strings.EqualFold(k, effort) && (!found || k < match) {
+			match, found = k, true
 		}
+	}
+	if found {
+		return c.ReasoningEffortMap[match]
 	}
 	return effort
 }
