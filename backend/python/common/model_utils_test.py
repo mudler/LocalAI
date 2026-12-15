@@ -51,7 +51,6 @@ class MigratedBackendSourceTest(unittest.TestCase):
             "fish-speech",
             "nemo",
             "voxcpm",
-            "qwen-tts",
             "vllm",
             "vllm-omni",
             "sglang",

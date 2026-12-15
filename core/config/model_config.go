@@ -2860,7 +2860,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 		"whisper", "piper", "kokoro",
 		"diffusers", "stablediffusion", "stablediffusion-ggml",
 		"rerankers", "silero-vad", "rfdetr", "insightface", "speaker-recognition",
-		"transformers-musicgen", "ace-step", "acestep-cpp", "timestral-cpp",
+		"transformers-musicgen", "acestep-cpp", "timestral-cpp",
 	}
 
 	if (u & FLAG_CHAT) == FLAG_CHAT {
@@ -3008,7 +3008,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 	}
 
 	if (u & FLAG_SOUND_GENERATION) == FLAG_SOUND_GENERATION {
-		soundGenBackends := []string{"transformers-musicgen", "ace-step", "acestep-cpp", "mock-backend"}
+		soundGenBackends := []string{"transformers-musicgen", "acestep-cpp", "mock-backend"}
 		if !slices.Contains(soundGenBackends, c.Backend) {
 			return false
 		}

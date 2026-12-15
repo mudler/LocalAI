@@ -356,7 +356,7 @@ pipeline:
 			Expect(configLoader.LoadModelConfigsFromPath(tempDir)).To(Succeed())
 
 			// PATCH with a small change to the pipeline
-			body := bytes.NewBufferString(`{"pipeline": {"tts": "vibevoice"}}`)
+			body := bytes.NewBufferString(`{"pipeline": {"tts": "vibevoice-cpp"}}`)
 			req := httptest.NewRequest(http.MethodPatch, "/api/models/config-json/gpt-realtime", body)
 			req.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
@@ -370,7 +370,7 @@ pipeline:
 			fileContent := string(data)
 
 			// The patched value should be present
-			Expect(fileContent).To(ContainSubstring("vibevoice"))
+			Expect(fileContent).To(ContainSubstring("vibevoice-cpp"))
 
 			// Runtime-only defaults from SetDefaults() should NOT be in the file
 			Expect(fileContent).NotTo(ContainSubstring("top_p"))

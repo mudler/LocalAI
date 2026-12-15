@@ -1,10 +1,6 @@
 {
   "_comment": "Index of the backends the CI builds. Consumed by scripts/changed-backends.js (via scripts/lib/backend-filter.mjs). For each backend: `path` is the source tree whose changes retrigger its builds, `os` lists the matrices in .github/backend-matrix.yml it appears in (linux = include, darwin = includeDarwin, windows = includeWindows). Adding a backend means one entry here plus its matrix entries; scripts/lib/backend-filter_test.mjs checks the two files agree.",
   "backends": {
-    "ace-step": {
-      "path": "backend/python/ace-step/",
-      "os": ["linux", "darwin"]
-    },
     "acestep-cpp": {
       "path": "backend/go/acestep-cpp/",
       "os": ["linux", "darwin"]
@@ -177,10 +173,6 @@
       "path": "backend/go/nemo-speech-cpp/",
       "os": ["linux", "darwin"]
     },
-    "neutts": {
-      "path": "backend/python/neutts/",
-      "os": ["linux"]
-    },
     "omnivoice-cpp": {
       "path": "backend/go/omnivoice-cpp/",
       "os": ["linux", "darwin"]
@@ -188,10 +180,6 @@
     "opus": {
       "path": "backend/go/opus/",
       "os": ["linux", "darwin"]
-    },
-    "outetts": {
-      "path": "backend/python/outetts/",
-      "os": ["linux"]
     },
     "parakeet-cpp": {
       "path": "backend/go/parakeet-cpp/",
@@ -215,10 +203,6 @@
     },
     "qwen-asr": {
       "path": "backend/python/qwen-asr/",
-      "os": ["linux", "darwin"]
-    },
-    "qwen-tts": {
-      "path": "backend/python/qwen-tts/",
       "os": ["linux", "darwin"]
     },
     "qwen3-tts-cpp": {
@@ -291,10 +275,6 @@
     },
     "valkey-store": {
       "path": "backend/go/valkey-store/",
-      "os": ["linux", "darwin"]
-    },
-    "vibevoice": {
-      "path": "backend/python/vibevoice/",
       "os": ["linux", "darwin"]
     },
     "vibevoice-cpp": {

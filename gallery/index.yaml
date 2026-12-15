@@ -30424,28 +30424,6 @@
     tts:
       voice_cloning: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: neutts-air
-  description: |
-    NeuTTS Air is the world's first super-realistic, on-device TTS speech language model with instant voice cloning. Built on a 0.5B LLM backbone, it brings natural-sounding speech, real-time performance, and speaker cloning to local devices.
-  license: apache-2.0
-  urls:
-    - https://github.com/neuphonic/neutts-air
-  tags:
-    - tts
-    - text-to-speech
-    - voice-cloning
-    - cpu
-    - gpu
-  size: 1.5GB
-  overrides:
-    backend: neutts
-    known_usecases:
-      - tts
-    parameters:
-      model: neuphonic/neutts-air
-    tts:
-      voice_cloning: true
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: vllm-omni-z-image-turbo
   description: |
     Z-Image-Turbo via vLLM-Omni - A distilled version of Z-Image optimized for speed with only 8 NFEs. Offers sub-second inference latency on enterprise-grade H800 GPUs and fits within 16GB VRAM. Excels in photorealistic image generation, bilingual text rendering (English & Chinese), and robust instruction adherence.
@@ -31911,46 +31889,6 @@
     parameters:
       model: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: ace-step-turbo
-  description: |
-    ACE-Step 1.5 Turbo is a music generation model that can create music from text descriptions,
-    lyrics, or audio samples. Supports both simple text-to-music and advanced music generation
-    with metadata like BPM, key scale, and time signature.
-  license: mit
-  urls:
-    - https://huggingface.co/ACE-Step/Ace-Step1.5
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/6209bb6ede1c3ff3ec37620c/xk4TNYgu3UPz74tAgzTrA.jpeg
-  tags:
-    - music
-    - audio
-    - music-generation
-    - tts
-    - sound-generation
-    - ace-step
-    - ace-step-1.5
-    - ace-step-1.5-turbo
-  overrides:
-    backend: ace-step
-    known_usecases:
-      - sound_generation
-    name: ace-step-turbo
-    options:
-      - device:auto
-      - use_flash_attention:true
-      - offload_to_cpu:false
-      - offload_dit_to_cpu:false
-      - init_lm:true
-      - lm_model_path:acestep-5Hz-lm-0.6B
-      - lm_backend:pt
-      - temperature:0.85
-      - top_p:0.9
-      - lm_cfg_scale:2.0
-      - inference_steps:8
-      - guidance_scale:7.0
-      - batch_size:1
-    parameters:
-      model: acestep-v15-turbo
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: acestep-cpp-turbo
   description: |
     ACE-Step 1.5 Turbo (C++ / GGML) — native C++ music generation from text descriptions and lyrics.
@@ -33174,56 +33112,6 @@
     template:
       use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: qwen3-tts-1.7b-custom-voice
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  license: apache-2.0
-  urls:
-    - https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  tags:
-    - text-to-speech
-    - tts
-  overrides:
-    artifacts:
-      - name: model
-        source:
-          repo: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
-          type: huggingface
-        target: model
-    backend: qwen-tts
-    known_usecases:
-      - tts
-    parameters:
-      model: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
-    tts:
-      voice: Aiden
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: qwen3-tts-0.6b-custom-voice
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  license: apache-2.0
-  urls:
-    - https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  tags:
-    - text-to-speech
-    - tts
-  overrides:
-    artifacts:
-      - name: model
-        source:
-          repo: Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-          type: huggingface
-        target: model
-    backend: qwen-tts
-    known_usecases:
-      - tts
-    parameters:
-      model: Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-    tts:
-      voice: Aiden
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: fish-speech-s2-pro
   description: |
     Fish Speech S2-Pro is a high-quality text-to-speech model supporting voice cloning via reference audio. Uses a two-stage pipeline: text to semantic tokens (LLaMA-based) then semantic to audio (DAC decoder).
@@ -34127,34 +34015,6 @@
       model: llama-cpp/models/GLM-4.5V.i1-Q4_K_M.gguf
     template:
       use_tokenizer_template: true
-- url: github:mudler/LocalAI/gallery/vibevoice.yaml@master
-  name: vibevoice
-  license: mit
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  icon: https://github.com/microsoft/VibeVoice/raw/main/Figures/VibeVoice_logo_white.png
-  tags:
-    - text-to-speech
-    - tts
-  files:
-    - filename: voices/streaming_model/en-Frank_man.pt
-      sha256: acaa8f1a4f46a79f8f5660cfb7a3af06ef473389319df7debc07376fdc840e47
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Frank_man.pt
-    - filename: voices/streaming_model/en-Grace_woman.pt
-      sha256: 5f0ef02a3f3cace04cf721608b65273879466bb15fe4044e46ec6842190f6bb1
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Grace_woman.pt
-    - filename: voices/streaming_model/en-Mike_man.pt
-      sha256: afb64b580fbc6fab09af04572bbbd2b3906ff8ed35a28731a90b8681e47bdc89
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Mike_man.pt
-    - filename: voices/streaming_model/en-Emma_woman.pt
-      sha256: 75b15c481e0d848991f1789620aa9929c583ec2c5f701f8152362cf74498bbf8
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Emma_woman.pt
-    - filename: voices/streaming_model/en-Carter_man.pt
-      sha256: a7bfdf1cd4939c22469bcfc6f427ae9c4467b3df46c2c14303a39c294cfc6897
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Carter_man.pt
-    - filename: voices/streaming_model/en-Davis_man.pt
-      sha256: 67561d63bfa2153616e4c02fd967007c182593fc53738a6ad94bf5f84e8832ac
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Davis_man.pt
 - url: github:mudler/LocalAI/gallery/pocket-tts.yaml@master
   name: pocket-tts
   license: mit
@@ -37590,24 +37450,6 @@
     parameters:
       model: nari-labs/Dia-1.6B-0626
     type: DiaForConditionalGeneration
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: outetts
-  license: apache-2.0
-  urls:
-    - https://github.com/edwko/OuteTTS
-  tags:
-    - tts
-    - gpu
-    - text-to-speech
-  overrides:
-    backend: outetts
-    description: OuteTTS is a 1.6B parameter text to speech model created by OuteAI.
-    known_usecases:
-      - tts
-    name: outetts
-    parameters:
-      model: OuteAI/OuteTTS-0.3-1B
-    type: OuteTTS
 - url: github:mudler/LocalAI/gallery/chatml.yaml@master
   name: arcee-ai_afm-4.5b
   description: |

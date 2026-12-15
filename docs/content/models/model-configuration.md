@@ -176,7 +176,7 @@ Configurations without `artifacts` keep the existing lazy repository-ID
 behavior.
 
 The initially migrated backend families are `transformers` and its aliases,
-`diffusers`, `qwen-asr`, `fish-speech`, `nemo`, `voxcpm`, `qwen-tts`,
+`diffusers`, `qwen-asr`, `fish-speech`, `nemo`, `voxcpm`,
 `vllm`, `vllm-omni`, and `sglang`. Automatic imports add
 artifact declarations only for this set. Compatible external backends may opt
 in by declaring the artifact explicitly.

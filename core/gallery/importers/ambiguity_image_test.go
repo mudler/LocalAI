@@ -15,7 +15,7 @@ var _ = Describe("Image ambiguity", func() {
 	// scheduler_config.json (rules out diffusers), no .gguf (rules out
 	// llama-cpp and stablediffusion-ggml), no tokenizer.json (rules out
 	// vllm/transformers), owner is not mlx-community (rules out mlx), and
-	// the repo owner/name contain no ace-step/flux/sd1.5/sdxl/sd3/
+	// the repo owner/name contain no flux/sd1.5/sdxl/sd3/
 	// stable-diffusion arch token at the URI level — so none of the
 	// Batch-3 Image/Video importers match either. Because text-to-image
 	// is whitelisted as an ambiguous modality, DiscoverModelConfig must

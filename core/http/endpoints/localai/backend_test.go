@@ -156,7 +156,6 @@ var _ = Describe("Backend Endpoints", func() {
 			expectPrefOnly("whisperx", "asr")
 			expectPrefOnly("crispasr", "asr")
 			expectPrefOnly("kokoros", "tts")
-			expectPrefOnly("qwen-tts", "tts")
 			expectPrefOnly("qwen3-tts-cpp", "tts")
 			expectPrefOnly("avatarforcing-cpp", "video")
 			expectPrefOnly("magpie-tts-cpp", "tts")
