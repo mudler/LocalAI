@@ -1485,7 +1485,9 @@
       "inbox": "받은 편지함으로 보내기",
       "remind": "알려 주기",
       "unknown": "단계",
-      "filter": "필터"
+      "filter": "필터",
+      "extractor": "JSON Extractor",
+      "decision": "Decision"
     },
     "add": {
       "agent": "내 에이전트 중 하나가 데이터를 처리합니다",
@@ -1493,7 +1495,9 @@
       "paths": "조건에 따라 갈 길을 정합니다",
       "send": "승인한 채널로 보내는 메시지",
       "inbox": "받은 편지함의 한 줄",
-      "filter": "조건이 맞을 때만 계속하거나, 목록에서 맞는 항목만 남깁니다"
+      "filter": "조건이 맞을 때만 계속하거나, 목록에서 맞는 항목만 남깁니다",
+      "extractor": "Turn text into JSON that matches a schema",
+      "decision": "A decision model answers questions about an agent answer or a JSON record"
     },
     "agent": {
       "which": "어떤 에이전트",
@@ -1623,7 +1627,33 @@
       "filter_no_condition": "조건이 없습니다.",
       "filter_bad_condition": "올바르지 않은 조건이 있습니다.",
       "filter_bad_items": "목록 경로가 올바르지 않습니다.",
-      "filter_too_many": "조건이 20개를 넘습니다."
+      "filter_too_many": "조건이 20개를 넘습니다.",
+      "extractor_no_model": "needs a model.",
+      "extractor_no_schema": "needs at least one field.",
+      "extractor_unnamed": "has a field with no name.",
+      "extractor_bad_name": "has a field name with a dot or edge spaces.",
+      "extractor_duplicate": "has two fields with the same name.",
+      "extractor_reserved": "uses “record” as a field name.",
+      "extractor_empty_enum": "has a field with a list of values and no value.",
+      "extractor_no_fields": "has a record with no fields.",
+      "extractor_too_deep": "nests fields too deep.",
+      "extractor_too_big": "has too many fields.",
+      "extractor_bad_type": "has a field of an unknown type.",
+      "extractor_bad_items": "has a list of a type that is not supported.",
+      "extractor_bad_enum": "has a field whose values are blank, repeated or not on a text.",
+      "extractor_bad_fields": "has fields on a field that holds no records.",
+      "decision_no_model": "needs a decision model.",
+      "decision_no_question": "needs at least one question.",
+      "decision_too_many": "has too many questions.",
+      "decision_bad_id": "has a question with no valid id.",
+      "decision_reserved": "uses an id that is a port of the step.",
+      "decision_duplicate": "has two questions with the same id.",
+      "decision_no_instructions": "has a question with no instructions.",
+      "decision_few_options": "has a choice with fewer than two options.",
+      "decision_bad_option": "has options that are blank or repeated.",
+      "decision_few_levels": "has a score with fewer than two levels.",
+      "decision_bad_level": "has a level with no description.",
+      "decision_bad_type": "has a question of an unknown type."
     },
     "about": {
       "description": "설명(선택)",
@@ -1846,6 +1876,50 @@
         "text": "웹 주소로 호출이 오면 단계가 확인하고 에이전트가 처리하며, 받은편지함에 한 줄이 남습니다.",
         "prompt": "요청을 읽고 내가 확인할 수 있는 짧은 답을 써 주세요."
       }
+    },
+    "extractor": {
+      "model": "Model",
+      "instructions": "What to extract (optional)",
+      "instructionsHint": "Say in words what to look for. The text comes from the step before.",
+      "schema": "Fields of the JSON",
+      "name": "Name",
+      "type": "Type",
+      "items": "Items",
+      "required": "Required",
+      "enum": "One of",
+      "enumPlaceholder": "Values to choose from, separated by commas",
+      "addField": "Add field",
+      "remove": "Remove",
+      "types": {
+        "text": "Text",
+        "number": "Number",
+        "yesno": "Yes/no",
+        "time": "Time",
+        "list": "List",
+        "record": "Record"
+      },
+      "force": "Force the model to follow the schema",
+      "repair": "Ask again with the error when the result does not match (up to twice)"
+    },
+    "decision": {
+      "model": "Decision model",
+      "modelHint": "A model that declares the decisions usecase.",
+      "id": "Id (the name of its output)",
+      "type": "Type",
+      "types": {
+        "choice": "Choice",
+        "score": "Score",
+        "extract": "Extraction"
+      },
+      "instructions": "Instructions",
+      "optionKey": "Option",
+      "optionDescription": "What it means",
+      "addOption": "Add option",
+      "levels": "One level per line, from lowest to highest",
+      "levelsHint": "The score is a number along the levels; 0 is the first.",
+      "required": "Fail the step when nothing is found",
+      "remove": "Remove",
+      "addQuestion": "Add question"
     }
   },
   "admin": {
