@@ -101,8 +101,8 @@ static void fill_params(qt_tts_params *tp, const char *text, const char *lang,
 float *qt3_tts(const char *text, const char *lang, const char *instruct,
                const char *speaker, const float *ref_samples, int ref_n,
                const char *ref_text, long long seed, float temperature,
-               int top_k, float top_p, float repetition_penalty,
-               int max_new_tokens, int *out_n) {
+               long long top_k, float top_p, float repetition_penalty,
+               long long max_new_tokens, int *out_n) {
     if (out_n)
         *out_n = 0;
     if (!g_ctx) {
@@ -145,8 +145,8 @@ float *qt3_tts(const char *text, const char *lang, const char *instruct,
 int qt3_tts_stream(const char *text, const char *lang, const char *instruct,
                    const char *speaker, const float *ref_samples, int ref_n,
                    const char *ref_text, long long seed, float temperature,
-                   int top_k, float top_p, float repetition_penalty,
-                   int max_new_tokens, qt3_chunk_cb cb, void *user_data) {
+                   long long top_k, float top_p, float repetition_penalty,
+                   long long max_new_tokens, qt3_chunk_cb cb, void *user_data) {
     if (!g_ctx) {
         fprintf(stderr, "[qwen3-tts-cpp] ERROR: model not loaded\n");
         return 1;
@@ -212,8 +212,8 @@ static bool live_audio_chunk(const float *samples, int n_samples, void *opaque) 
 
 int qt3_tts_live(const char *lang, const char *instruct, const char *speaker,
                 const float *ref_samples, int ref_n, const char *ref_text,
-                long long seed, float temperature, int top_k, float top_p,
-                float repetition_penalty, int max_new_tokens,
+                long long seed, float temperature, long long top_k, float top_p,
+                float repetition_penalty, long long max_new_tokens,
                 qt_text_input_cb next_text, qt3_chunk_cb cb, void *user_data) {
     if (!g_ctx || !cb || !next_text) return 1;
     qt_tts_params tp;

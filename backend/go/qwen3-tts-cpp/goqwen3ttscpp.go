@@ -22,12 +22,12 @@ var (
 	// qt3_tts(text, lang, instruct, speaker, ref_samples, ref_n, ref_text,
 	//         seed, temperature, top_k, top_p, rep_pen, max_new, out_n) -> float*
 	CppTTS func(text, lang, instruct, speaker string, refSamples unsafe.Pointer,
-		refN int, refText string, seed int64, temperature float32, topK int,
-		topP, repPen float32, maxNew int, outN unsafe.Pointer) uintptr
+		refN int, refText string, seed int64, temperature float32, topK int64,
+		topP, repPen float32, maxNew int64, outN unsafe.Pointer) uintptr
 	// qt3_tts_stream(..., cb, user) int
 	CppTTSStream func(text, lang, instruct, speaker string, refSamples unsafe.Pointer,
-		refN int, refText string, seed int64, temperature float32, topK int,
-		topP, repPen float32, maxNew int, cb uintptr, user uintptr) int
+		refN int, refText string, seed int64, temperature float32, topK int64,
+		topP, repPen float32, maxNew int64, cb uintptr, user uintptr) int
 	CppPCMFree func(ptr uintptr)
 	CppUnload  func()
 )
@@ -211,7 +211,7 @@ func (q *Qwen3TtsCpp) TTS(req *pb.TTSRequest) error {
 
 	var n int32
 	ptr := CppTTS(req.Text, lang, instruct, speaker, refPtr, len(ref), refText,
-		s.seed, s.temperature, s.topK, s.topP, s.repPen, s.maxNew, unsafe.Pointer(&n))
+		s.seed, s.temperature, int64(s.topK), s.topP, s.repPen, int64(s.maxNew), unsafe.Pointer(&n))
 	runtimeKeepAlive(ref)
 	if ptr == 0 {
 		return fmt.Errorf("qwen3-tts: synthesis failed")
@@ -362,7 +362,7 @@ func (q *Qwen3TtsCpp) TTSStream(req *pb.TTSRequest, results chan []byte) error {
 		close(forwarded)
 	}()
 	rc := CppTTSStream(req.Text, lang, instruct, speaker, refPtr, len(ref), refText,
-		s.seed, s.temperature, s.topK, s.topP, s.repPen, s.maxNew, streamCbPtr, id)
+		s.seed, s.temperature, int64(s.topK), s.topP, s.repPen, int64(s.maxNew), streamCbPtr, id)
 	unregisterStreamRoute(id)
 	route.close()
 	<-forwarded // every chunk is in results before the deferred close
