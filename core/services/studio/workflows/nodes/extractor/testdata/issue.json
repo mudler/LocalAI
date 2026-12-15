@@ -1,0 +1,21 @@
+{
+  "name": "an agent's free text becomes a record of the schema, with a port per field",
+  "config": {
+    "model": "extract-model",
+    "force": true,
+    "schema": [
+      {"name": "title", "type": "text", "required": true},
+      {"name": "type", "type": "text", "required": true, "enum": ["bug", "feature", "question"]},
+      {"name": "urgency", "type": "text", "enum": ["low", "high"]},
+      {"name": "reporter", "type": "record", "fields": [{"name": "name", "type": "text"}, {"name": "karma", "type": "number"}]}
+    ]
+  },
+  "in": {"text": "Crash when saving a workflow. Sam (karma 3) says it is urgent."},
+  "out": {
+    "title": "Crash when saving",
+    "type": "bug",
+    "urgency": "high",
+    "reporter": {"name": "Sam", "karma": 3},
+    "record": {"title": "Crash when saving", "type": "bug", "urgency": "high", "reporter": {"name": "Sam", "karma": 3}}
+  }
+}

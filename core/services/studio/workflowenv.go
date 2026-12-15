@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/mudler/LocalAI/core/privacy"
+	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -27,8 +28,35 @@ import (
 // env is the engine's Env: the host interfaces. The engine adds the grants
 // and the start trigger of the workflow version.
 func (w *Workflows) env(workflows.Run) node.Env {
-	return node.Env{Inbox: workflowInbox{w}, Start: workflowStart{w}, Agents: workflowAgents{w},
+	e := node.Env{Inbox: workflowInbox{w}, Start: workflowStart{w}, Agents: workflowAgents{w},
 		Addons: workflowAddons{w}, Messages: workflowMessages{w}}
+	// A nil interface means the host has none; a nil func must not become a
+	// non-nil interface.
+	if w.o.Extract != nil {
+		e.Extractor = workflowExtractor{w.o.Extract}
+	}
+	if w.o.Decide != nil {
+		e.Decider = workflowDecider{w.o.Decide}
+	}
+	return e
+}
+
+// --- the models -----------------------------------------------------------------
+
+type workflowExtractor struct {
+	f func(context.Context, node.ExtractRequest) (string, error)
+}
+
+func (e workflowExtractor) Extract(ctx context.Context, r node.ExtractRequest) (string, error) {
+	return e.f(ctx, r)
+}
+
+type workflowDecider struct {
+	f func(context.Context, string, *schema.SystemOneRequest) (*schema.SystemOneResponse, error)
+}
+
+func (d workflowDecider) Decide(ctx context.Context, model string, req *schema.SystemOneRequest) (*schema.SystemOneResponse, error) {
+	return d.f(ctx, model, req)
 }
 
 // --- the start ------------------------------------------------------------------

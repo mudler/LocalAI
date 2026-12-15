@@ -22,6 +22,6 @@ var _ = Describe("Registry", func() {
 			ids[i] = k.Kind
 			Expect(k.Label).To(HavePrefix("automations.kinds."))
 		}
-		Expect(ids).To(Equal([]string{"addon", "agent", "filter", "inbox", "paths", "send", "start"}))
+		Expect(ids).To(Equal([]string{"addon", "agent", "decision", "extractor", "filter", "inbox", "paths", "send", "start"}))
 	})
 })
