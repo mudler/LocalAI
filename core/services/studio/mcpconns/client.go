@@ -138,7 +138,7 @@ func (s *Service) openConn(reqCtx context.Context, c Connector, sec Secrets) (*c
 	defer lcancel()
 	var tools []*mcp.Tool
 	cursor := ""
-	for {
+	for page := 0; ; page++ {
 		res, lerr := cs.ListTools(lctx, &mcp.ListToolsParams{Cursor: cursor})
 		if lerr != nil {
 			_ = cs.Close()
@@ -146,7 +146,7 @@ func (s *Service) openConn(reqCtx context.Context, c Connector, sec Secrets) (*c
 			return nil, s.withCommandOutput(lerr, c, sec, tail, "list the tools of")
 		}
 		tools = append(tools, res.Tools...)
-		if res.NextCursor == "" || len(tools) >= maxTools {
+		if res.NextCursor == "" || len(tools) >= maxTools || page+1 >= maxListPages {
 			break
 		}
 		cursor = res.NextCursor
