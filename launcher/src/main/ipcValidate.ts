@@ -349,7 +349,7 @@ export function updateChannel(v: unknown): UpdateChannelName {
   return oneOf(v, ['stable', 'rc', 'dev'] as const, 'channel')
 }
 
-const SHELL_SCREENS: readonly ShellScreen[] = ['logs', 'settings', 'connect']
+const SHELL_SCREENS: readonly ShellScreen[] = ['logs', 'settings', 'connect', 'install']
 
 /** A shell screen name, or null for "none". */
 export function shellScreen(v: unknown): ShellScreen | null {

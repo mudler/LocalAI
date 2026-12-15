@@ -136,10 +136,14 @@ export function Shell({ now }: { now?: number }) {
   }, [base])
 
   // The main process hides the WebUI view (alive, not reloaded) while a bar screen covers it.
+  // The install and update screen (also a failed install or check) is a base
+  // screen, and it covers the view the same way. The main process forgets the
+  // screen when the server is switched, so it is sent again when it differs.
+  const sentScreen = data?.webui?.screen
   useEffect(() => {
-    const covering: ShellScreen | null = screen === 'worker-settings' ? 'settings' : screen
+    const covering: ShellScreen | null = screen === 'worker-settings' ? 'settings' : screen ?? (base === 'installing' ? 'install' : null)
     void b.setShellScreen?.(covering)
-  }, [b, screen])
+  }, [b, screen, base, sentScreen])
 
   // A popover of the bar opens upward over the WebUI: the main process raises the shell meanwhile.
   useEffect(() => {

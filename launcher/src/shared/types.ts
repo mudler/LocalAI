@@ -455,7 +455,7 @@ export type LayoutMode = 'shell-only' | 'webui'
 export type DotTone = 'ok' | 'busy' | 'failed' | 'stopped'
 
 /** Shell screens that cover the WebUI view (which stays alive underneath). */
-export type ShellScreen = 'logs' | 'settings' | 'connect'
+export type ShellScreen = 'logs' | 'settings' | 'connect' | 'install'
 
 /**
  * Where the WebUI is shown. `browser`: the user chose the system browser
