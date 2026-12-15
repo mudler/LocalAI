@@ -666,7 +666,10 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 			Delta: &schema.AnthropicStreamDelta{
 				StopReason: &stopReason,
 			},
+			// message_start goes out before the prompt is tokenized, so this is
+			// the only event that can carry the real prompt size.
 			Usage: &schema.AnthropicUsage{
+				InputTokens:  tokenUsage.Prompt,
 				OutputTokens: tokenUsage.Completion,
 			},
 		})
