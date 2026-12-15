@@ -1719,7 +1719,7 @@
       "remind": "মনে করিয়ে দিন",
       "unknown": "ধাপ",
       "filter": "ফিল্টার",
-      "extractor": "JSON Extractor",
+      "extractor": "Data extractor",
       "decision": "Decision"
     },
     "add": {
@@ -1729,8 +1729,8 @@
       "send": "আপনার অনুমোদিত চ্যানেলে একটি বার্তা",
       "inbox": "আপনার ইনবক্সে একটি সারি",
       "filter": "শর্ত পূরণ হলে তবেই এগোন, অথবা তালিকার মিলে যাওয়া আইটেম রাখুন",
-      "extractor": "Turn text into JSON that matches a schema",
-      "decision": "A decision model answers questions about an agent answer or a JSON record"
+      "extractor": "Turn text into the fields you define",
+      "decision": "A decision model answers questions about an agent answer or a record"
     },
     "agent": {
       "which": "কোন এজেন্ট",
@@ -2114,7 +2114,7 @@
       "model": "Model",
       "instructions": "What to extract (optional)",
       "instructionsHint": "Say in words what to look for. The text comes from the step before.",
-      "schema": "Fields of the JSON",
+      "schema": "Fields to extract",
       "name": "Name",
       "type": "Type",
       "items": "Items",
@@ -2131,7 +2131,7 @@
         "list": "List",
         "record": "Record"
       },
-      "force": "Force the model to follow the schema",
+      "force": "Force the model to give exactly these fields",
       "repair": "Ask again with the error when the result does not match (up to twice)"
     },
     "decision": {
