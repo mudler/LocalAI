@@ -3548,6 +3548,35 @@ Mean length is predicted tokens per target step. Plain decoding
   (54.9 against 53.5).
 - The default draft length and `p_min` are not changed by 0095.
 
+### Tap A/B: the Strata block-input tap rejected (Thor, our runs)
+
+One stream, greedy, DFlash2 drafter in BF16 on Thor: target
+Strata-0.2.30-Mathstral-Q4_K_M with DFlash2 draft-Mathstral-Q8_0. Three tap
+variants compared: the tap 0095 carries (`attn_mix.cur`), the Strata
+block-input tap (the hidden state after the tapped layer, post-norm), and a
+mean-tap variant. `len2` is the mean accepted draft length.
+
+| Tap | Code len2 / acc_rate / tps_median | Prose len2 / tps_median |
+|---|---|---|
+| `attn_mix.cur` (0095) | 5.05 / 0.578 / 97.5 | 2.25 / 44.7 |
+| Strata block-input (layer+1, post-norm) | 2.76 / 0.252 / 54.1 | 1.78 / 35.6 |
+| mean-tap variant | 3.44 / 0.349 / 67.7 | 1.96 |
+
+- The current 0095 tap wins clearly in every cell: the acceptance rate on
+  code is 0.578 against 0.252 for the block-input tap and 0.349 for the
+  mean-tap variant, and code decode runs at 97.5 against 54.1 and 67.7 tok/s.
+- **Keep the 0095 tap as is. Do not adopt the Strata block-input tap; no
+  patch is needed for it.**
+
+### Drafter quantization: a model-file choice, not a patch
+
+The drafter quantization is a choice of drafter model file; no patch change
+follows from it.
+
+- The Q4_0 drafter keeps the acceptance of the BF16 drafter (mean accepted
+  draft length about 5.15 against 5.05) and saves about 540 MiB of VRAM.
+- Q8_0 measures between the two and is a middle option.
+
 ### Exactness
 
 The target verifies every token, but the greedy text of a drafting arm
