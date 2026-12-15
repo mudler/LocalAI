@@ -167,9 +167,13 @@ func (g connGater) InterceptSecured(d network.Direction, p peer.ID, c network.Co
 		return true
 	}
 	if !g.gate.AdmitConn(p) && (g.hints == nil || !g.hints.punchingFor(p)) {
-		// This exception applies only to a recently advertised peer and IP.
-		// Application listeners still enforce AdmitStream independently.
-		if g.lan != nil && g.lan.matches(p, c.RemoteMultiaddr()) {
+		// An mDNS advert is unauthenticated: any host on the LAN can publish
+		// one for a peer ID it made up. So this is a bounded exception, not
+		// trust. It admits only the lower peer ID (the side that dials), at
+		// most a few connections at a time, and the host closes them when
+		// the discovery exchange ends. Application listeners still enforce
+		// AdmitStream independently.
+		if g.lan != nil && g.lan.admit(p, c.RemoteMultiaddr()) {
 			return true
 		}
 		xlog.Debug("p2p: refused inbound connection from an unknown peer", "peer", p.String())

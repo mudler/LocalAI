@@ -34,19 +34,39 @@ type sighting struct {
 
 // Sightings and approvals belong only to this host's identity.
 type lanDiscovery struct {
-	cfg    LANPairing
-	mu     sync.Mutex
-	seen   map[peer.ID]*sighting
-	active int
+	cfg  LANPairing
+	self peer.ID
+	// dropLater closes an unpaired connection that admit let in.
+	dropLater func(peer.ID)
+	mu        sync.Mutex
+	seen      map[peer.ID]*sighting
+	admitted  []admission
+	active    int
 }
 
-func newLANDiscovery(cfg LANPairing) *lanDiscovery {
+// admission records one unpaired inbound connection that admit let in.
+type admission struct {
+	ip string
+	at time.Time
+}
+
+const (
+	// Unpaired inbound connections admitted at once, in total and per
+	// source address. A flood of made-up peer IDs from one host cannot
+	// fill the whole budget.
+	maxUnpairedConns         = 8
+	maxUnpairedConnsPerIP    = 2
+	unpairedConnWindow       = 30 * time.Second
+	unpairedConnIdleLifetime = 15 * time.Second
+)
+
+func newLANDiscovery(cfg LANPairing, self peer.ID) *lanDiscovery {
 	cfg.Name = lanLabel(cfg.Name)
 	if cfg.Name == "" {
 		cfg.Name = "LocalAI"
 	}
 	cfg.Version = lanLabel(cfg.Version)
-	return &lanDiscovery{cfg: cfg, seen: make(map[peer.ID]*sighting)}
+	return &lanDiscovery{cfg: cfg, self: self, seen: make(map[peer.ID]*sighting)}
 }
 
 func (n *Host) paired(id peer.ID) bool {
@@ -66,6 +86,66 @@ func (l *lanDiscovery) matches(id peer.ID, a ma.Multiaddr) bool {
 		other, _ := AddrIP(addr)
 		return ip.Equal(other)
 	})
+}
+
+// admit decides whether an unpaired inbound connection may stay at
+// connection level. The advert match only filters noise: it proves nothing,
+// because anyone on the LAN can advertise a peer ID of its own. The limits
+// are what bound the exposure. Only a lower peer ID is admitted (the higher
+// one never dials), and the connection is dropped once the exchange is over.
+func (l *lanDiscovery) admit(id peer.ID, a ma.Multiaddr) bool {
+	if l.self == "" || id >= l.self || !l.matches(id, a) {
+		return false
+	}
+	ip, err := AddrIP(a)
+	if err != nil {
+		return false
+	}
+	l.mu.Lock()
+	now := time.Now()
+	l.admitted = slices.DeleteFunc(l.admitted, func(x admission) bool { return now.Sub(x.at) > unpairedConnWindow })
+	perIP := 0
+	for _, x := range l.admitted {
+		if x.ip == ip.String() {
+			perIP++
+		}
+	}
+	ok := len(l.admitted) < maxUnpairedConns && perIP < maxUnpairedConnsPerIP
+	if ok {
+		l.admitted = append(l.admitted, admission{ip: ip.String(), at: now})
+	}
+	drop := l.dropLater
+	l.mu.Unlock()
+	if ok && drop != nil {
+		drop(id)
+	}
+	return ok
+}
+
+// dropUnpaired closes the connection of a peer that did not pair, once no
+// discovery exchange runs for it. It runs from the gater, before the host
+// holds the connection, so it waits and checks from its own goroutine.
+func (n *Host) dropUnpaired(id peer.ID) {
+	go func() {
+		for {
+			select {
+			case <-n.ctx.Done():
+				return
+			case <-time.After(unpairedConnIdleLifetime):
+			}
+			if n.paired(id) {
+				return
+			}
+			n.lan.mu.Lock()
+			p := n.lan.seen[id]
+			busy := p != nil && p.active
+			n.lan.mu.Unlock()
+			if !busy {
+				_ = n.h.Network().ClosePeer(id)
+				return
+			}
+		}
+	}()
 }
 
 func (l *lanDiscovery) remember(ai peer.AddrInfo) bool {
@@ -154,6 +234,9 @@ func (n *Host) startDiscovery(id peer.ID, open func() network.Stream) bool {
 			_ = s.Reset()
 		} else {
 			_ = s.Close()
+		}
+		if !n.paired(id) {
+			_ = n.h.Network().ClosePeer(id)
 		}
 		l.mu.Lock()
 		p.retry = time.Now().Add(2 * time.Minute)

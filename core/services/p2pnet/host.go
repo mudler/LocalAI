@@ -182,7 +182,13 @@ func New(ctx context.Context, cfg Config) (*Host, error) {
 		listeners:    map[protocol.ID]*listener{},
 	}
 	if cfg.MDNS && cfg.LANPair != nil && cfg.LANPair.Begin != nil {
-		n.lan = newLANDiscovery(*cfg.LANPair)
+		self, err := peer.IDFromPrivateKey(key)
+		if err != nil {
+			cancel()
+			return nil, fmt.Errorf("p2pnet: peer ID: %w", err)
+		}
+		n.lan = newLANDiscovery(*cfg.LANPair, self)
+		n.lan.dropLater = n.dropUnpaired
 	}
 	cm, err := connmgr.NewConnManager(connLowWater, connHighWater, connmgr.WithGracePeriod(connGracePeriod))
 	if err != nil {
