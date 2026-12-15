@@ -5382,6 +5382,31 @@ per launch, the 36 paired bursts showed median changes of +0.06% in
 aggregate throughput, +0.01% in decode and −0.15% in first-token
 latency. The earlier drop did not repeat.
 
+### RTX 5090 Q5_K down projection
+
+On discrete SM120 with 170 streaming multiprocessors only, one thread
+block handles both Q5_K blocks in a row of 512 weights. The kernel
+reuses the 64-column routing map. It uses 32-column arithmetic for tiles
+with at most 32 active columns. Both variants require 128 rows, 256
+threads and enough shared memory. Other configurations use the existing
+down projection. The same 0114 switch disables both optimizations.
+
+We compared this kernel with direct packing in LocalAI `eddf425eef` on
+the same RTX 5090 and mixed GGUF as above. Four launch pairs ran three
+measured requests per length after warmup. We replaced one pair because
+the control read from disk on both attempts. At 4K and 16K, median paired
+prefill improved by 0.75% and 1.39%. First-token latency fell by 0.51%
+and 1.44%. Decode changed by +0.09% and +0.27%. All 32 single-stream
+response hashes matched including warmups. Separate traces showed that
+the 312 down projection launches at 16K took 91.1 ms before and 77.0 ms
+after the change.
+
+With 512-token inputs, aggregate throughput changed by +1.12% at four
+streams and +1.32% at eight over six paired bursts each. These short
+controls do not establish a kernel benefit. Across one, four and eight
+streams, all 3,584 ordered greedy and 3,584 ordered sampled token IDs
+matched. Independent concurrent requests could produce different text.
+
 ### RTX PRO 6000 Blackwell Server Edition measurements for 0114
 
 We tested a discrete SM120 GPU with 188 streaming multiprocessors using
