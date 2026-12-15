@@ -1,6 +1,6 @@
 Author: Ettore Di Giacinto <mudler@localai.io>
 
-CUDA: pack routed SwiGLU directly for Q5_K down projections on GB10.
+CUDA: pack routed SwiGLU directly for Q5_K down projections on GB10 and RTX 5090.
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
 index 8d535553b..bf98c1297 100644
@@ -86,10 +86,10 @@ index 8d535553b..bf98c1297 100644
          }
 diff --git a/ggml/src/ggml-cuda/localai-direct-pack.cuh b/ggml/src/ggml-cuda/localai-direct-pack.cuh
 new file mode 100644
-index 000000000..b18823db6
+index 000000000..242e5ccc3
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-direct-pack.cuh
-@@ -0,0 +1,26 @@
+@@ -0,0 +1,29 @@
 +#pragma once
 +#include "common.cuh"
 +#include <cstdlib>
@@ -100,8 +100,11 @@ index 000000000..b18823db6
 +#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA) && CUDART_VERSION >= 12080
 +    const auto & info = ggml_cuda_info();
 +    const auto & gpu  = info.devices[device];
++    const bool gb10 = gpu.cc == GGML_CUDA_CC_GB10 && gpu.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
++    const bool rtx5090 = gpu.cc == 1200 && gpu.nsm == 170 && gpu.type == GGML_BACKEND_DEVICE_TYPE_GPU &&
++                         !std::getenv("GGML_CUDA_ENABLE_UNIFIED_MEMORY");
 +    return info.device_count == 1 && info.physical_device_count == 1 &&
-+           gpu.cc == GGML_CUDA_CC_GB10 && gpu.type == GGML_BACKEND_DEVICE_TYPE_IGPU && blackwell_mma_available(gpu.cc);
++           (gb10 || rtx5090) && blackwell_mma_available(gpu.cc);
 +#else
 +    GGML_UNUSED(device);
 +    return false;

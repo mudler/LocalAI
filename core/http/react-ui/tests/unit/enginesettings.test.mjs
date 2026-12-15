@@ -132,7 +132,7 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_mmq_group': 'NVIDIA CUDA',
     'options.localai_gdn_mma': 'NVIDIA CUDA',
     'options.localai_ssm_conv_prefill': 'NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110, or AMD ROCm gfx1151',
-    'options.localai_direct_pack': 'NVIDIA GB10, one visible CUDA device',
+    'options.localai_direct_pack': 'One visible CUDA device, GB10 or discrete SM120 with 170 SMs',
   })
   const fewrow = byId['options.localai_metal_moe_fewrow']
   assert.equal(fewrow.type, 'bool')

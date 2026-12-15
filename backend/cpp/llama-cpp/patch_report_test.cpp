@@ -157,6 +157,19 @@ int main() {
         EXPECT(state_of(r, "localai_rdna35_q6k_mmq") == "not_used");
     }
 
+    // SM120 alone does not determine eligibility. Preserve the device report.
+    {
+        auto rep = nlohmann::json::parse(R"({"devices":[{"index":0,"name":"NVIDIA GeForce RTX 5090","arch":"sm_120","integrated":false,
+            "switches":{"localai_direct_pack":{"state":"on"}}}]})");
+        const std::vector<report_device> devices = {{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}};
+        for (const char * state : {"on", "off", "not_used"}) {
+            rep["devices"][0]["switches"]["localai_direct_pack"]["state"] = state;
+            const auto r = build_engine_defaults(devices, rep, {}, env_of({}));
+            EXPECT(r["devices"][0]["generation"] == "sm_120");
+            EXPECT(state_of(r, "localai_direct_pack") == state);
+        }
+    }
+
     // Two GPUs: a patch on for one of them is on for the load.
     {
         const auto rep = nlohmann::json::parse(R"({"devices":[

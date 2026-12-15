@@ -241,14 +241,14 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
       localai_mmq_group: 'NVIDIA CUDA',
       localai_gdn_mma: 'NVIDIA CUDA',
       localai_ssm_conv_prefill: 'NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110, or AMD ROCm gfx1151',
-      localai_direct_pack: 'NVIDIA GB10, one visible CUDA device',
+      localai_direct_pack: 'One visible CUDA device, GB10 or discrete SM120 with 170 SMs',
     }
     for (const [option, text] of Object.entries(hardware)) {
       await expect(field(page, `options-${option}-hardware`), option).toHaveText(text)
     }
     await expect(field(page, 'options-localai_pdl_stage-field')).toContainText('Faster replies on newer NVIDIA GPUs')
     await expect(field(page, 'options-localai_ssm_conv_prefill-field')).toContainText('Process SSM convolutions in one pass')
-    await expect(field(page, 'options-localai_direct_pack-field')).toContainText('Pack expert activations directly on GB10')
+    await expect(field(page, 'options-localai_direct_pack-field')).toContainText('Pack expert activations directly')
     await expect(field(page, 'options-localai_pdl_stage-')).toHaveText('Default (On)')
     await expect(field(page, 'options-localai_mtp_lookup-')).toHaveText('Default (On)')
     await expect(field(page, 'options-localai_ssm_conv_prefill-')).toHaveText('Default (On)')
@@ -410,6 +410,21 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await page.getByTestId('rt-switches-unused-toggle').click()
     await expect(label(page, 'ssm_conv_prefill')).toHaveText('Automatic: not used here')
     await expect(label(page, 'direct_pack')).toHaveText('Automatic: not used here')
+  })
+
+  test('an eligible RTX 5090 reports direct packing and accepts the model opt-out', async ({ page }) => {
+    const report = {
+      devices: [{ name: 'NVIDIA GeForce RTX 5090', backend: 'CUDA', memory: 'separate', generation: 'sm_120' }],
+      switches: [sw('direct_pack', 'on')],
+    }
+    const state = await open(page, MODEL, { loaded: loadedModel(report) })
+    await ready(page)
+    await openSwitches(page)
+    await expect(label(page, 'direct_pack')).toHaveText('Automatic: on for this GPU')
+    await field(page, 'options-localai_direct_pack-false').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).options).toContain('localai_direct_pack:false')
   })
 
   test('a Jetson Thor runs the short-row switches on Automatic', async ({ page }) => {

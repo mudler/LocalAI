@@ -82,7 +82,7 @@ description. `patch` ignores all of it.
 | `0111-auto-mtp-fit.patch` | When LocalAI detects an embedded MTP head at load time, prefer the placement from 0110 if it fits. Explicit drafting settings take priority. |
 | `0112-short-mtp.patch` | Pause automatic MTP for eight short greedy requests on the SM120 configuration below. Explicit drafting and fast sampling settings take priority. |
 | `0113-hip-ssm-conv-prefill.patch` | HIP prefill convolution on AMD gfx1151. The switch is shared with 0109. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to disable it. |
-| `0114-direct-pack.patch` | On a single NVIDIA GB10, pack routed SwiGLU activations for a Q5_K down projection. Set `LLAMA_LOCALAI_DIRECT_PACK=0` or `localai_direct_pack:false` to disable it. |
+| `0114-direct-pack.patch` | On one NVIDIA GB10 or RTX 5090, pack routed SwiGLU activations for a Q5_K down projection. Set `LLAMA_LOCALAI_DIRECT_PACK=0` or `localai_direct_pack:false` to disable it. |
 | `0115-sophon.patch` | Load the DuplexJev audio projector, checkpoint audio and reasoning prefixes, and stream Sophon-TTS-Flash voices. |
 
 ## Runtime switches
@@ -107,7 +107,7 @@ switches, `true` requests the kernel and `false` disables it.
 `false` to use the autoregressive kernel on all NVIDIA GPUs.
 0109 is on for eligible shapes on SM80, SM120, SM121 and integrated SM110 GPUs.
 0113 uses the same switch on AMD gfx1151 with a different shape check.
-0114 is on for eligible NVFP4 and Q5_K projections on a single NVIDIA GB10.
+0114 is on for eligible NVFP4 and Q5_K projections on one NVIDIA GB10 or RTX 5090.
 0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
@@ -5252,7 +5252,7 @@ HTTP gain. Median decode changes ranged from -0.67% to +0.45%. One run
 at microbatch 512 slowed by 36% during decode with a 512-token prompt.
 The other five pairs did not reproduce that loss.
 
-## Rules for 0114 (direct activation packing on GB10)
+## Rules for 0114 (direct activation packing on GB10 and RTX 5090)
 
 The NVFP4 gate and up projections already share a CUDA kernel. On a
 matching graph, this kernel now packs its SwiGLU result in Q8_1 format
@@ -5260,9 +5260,12 @@ for the Q5_K down projection. The down projection reuses the same expert
 order. Weights, the gate and up matrix products, and the down matrix
 product retain their original formats and reductions.
 
-- Require one visible physical and logical CUDA device, an integrated
-  SM121 GPU with native FP4 support. The patch report indicates device
-  eligibility. Actual dispatch also requires all the checks below.
+- Require one visible physical and logical CUDA device with native FP4
+  support. Use integrated SM121 (GB10) or discrete SM120 with 170
+  streaming multiprocessors (RTX 5090). For SM120, leave
+  `GGML_CUDA_ENABLE_UNIFIED_MEMORY` unset. Setting it to any value
+  excludes this path. The patch report indicates device eligibility.
+  Actual dispatch also requires all the checks below.
 - Require eight of 256 experts, a width of 2,048 and an expert width of
   512. The microbatch must contain exactly 2,044 or 2,048 tokens. The
   smaller size occurs when the server holds back a four-token tail.
@@ -5291,7 +5294,7 @@ llama.cpp/build/bin/test-backend-ops test -b CUDA0 -o LOCALAI_DIRECT_PACK
 LLAMA_LOCALAI_DIRECT_PACK=0 llama.cpp/build/bin/test-backend-ops test -b CUDA0 -o LOCALAI_DIRECT_PACK
 ```
 
-### Prefill measurements for 0114
+### GB10 measurements for 0114
 
 We compared the default with `LLAMA_LOCALAI_DIRECT_PACK=0` in the same
 llama-server binary on GB10, with CUDA 13.0 and llama.cpp `d6affb538`.
@@ -5332,6 +5335,51 @@ reversed between launch pairs. Separate traces of these short workloads
 showed no direct packing. With the same prompts assigned to the same slots on
 fresh servers, all 1,536 greedy and 1,536 sampled token IDs matched.
 Independent bursts could return different text, even with 0114 off.
+
+### RTX 5090 measurements for 0114
+
+We compared the previous selector with the new default on an RTX 5090
+using CUDA 13.2 and llama.cpp `467be7e230`. We used the same GGUF,
+32K context, batch sizes and sampling settings as in the GB10 test.
+We set load mode to `none` and lazy mode to `off`. We excluded server
+launches with disk reads during timed requests or process swap.
+
+All 24 single-stream prefill measurements improved across four launch
+pairs. All 32 response hashes matched, including warmups. Each change
+below is the median of 12 paired ratios with 128 output tokens.
+
+| Prompt tokens | Prefill change | First token latency change | Decode change | End-to-end output rate change |
+| ---: | ---: | ---: | ---: | ---: |
+| 4,096 | +1.79% | −2.04% | +0.36% | +0.92% |
+| 16,384 | +1.68% | −1.60% | +0.43% | +1.19% |
+
+A separate run on llama.cpp `d6affb538` improved prefill by 1.65%
+at 4,096 tokens and 1.32% at 16,384. Decode changed by −0.24% and
++0.12%, respectively.
+
+On the newer pin, a 16,384-token CUDA trace showed 312 direct launches.
+Routing launches fell from 624 to 312. There were no direct launches
+during decode. All eight operator cases passed in both switch modes.
+With 512 output tokens after a 4,096-token prompt, the median paired
+prefill change was +2.04%, decode −0.16% and end-to-end rate +0.51%
+across four measured pairs.
+
+For 512-token inputs and 128 output tokens, six paired bursts gave
++0.17% aggregate throughput at four streams and −1.01% at eight.
+With fixed request order and matching slots across one, four and
+eight streams, all 3,584 greedy and 3,584 sampled token IDs matched.
+Independent bursts could return different text.
+
+Separate CUDA traces showed no direct packing for these short bursts
+at either concurrency. With the four-token checkpoint tail, the largest
+steady microbatch had 2,032 tokens at four streams and 1,968 at eight.
+Both sizes fall below the 2,044-token minimum. We repeated the
+eight-stream test with one binary, comparing the default with
+`LLAMA_LOCALAI_DIRECT_PACK=0`. We randomized the order across six
+launch pairs, with each mode first three times. After seven warmups
+per launch, the 36 paired bursts showed median changes of +0.06% in
+aggregate throughput, +0.01% in decode and −0.15% in first-token
+latency. The earlier drop did not repeat.
 
 ## Rules for 0115 (Sophon Realtime v2)
 

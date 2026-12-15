@@ -205,8 +205,8 @@ var PatchSwitches = []PatchSwitch{
 	},
 	{
 		Option: "localai_direct_pack", Env: "LLAMA_LOCALAI_DIRECT_PACK",
-		Patch: "0114-direct-pack.patch", Default: PatchOn, Hardware: "NVIDIA GB10, one visible CUDA device",
-		Doc: "Pack SwiGLU output directly into Q8_1 for the Q5_K down projection. This requires a single visible GB10, native NVFP4 gate and up projections, 8 of 256 experts and a microbatch of 2,044 or 2,048 tokens. Off runs the packing step separately.",
+		Patch: "0114-direct-pack.patch", Default: PatchOn, Hardware: "One visible CUDA device, GB10 or discrete SM120 with 170 SMs",
+		Doc: "Pack SwiGLU output directly into Q8_1 for the Q5_K down projection. Use one visible GB10 or a discrete SM120 GPU with 170 streaming multiprocessors, such as the RTX 5090. On SM120, leave GGML_CUDA_ENABLE_UNIFIED_MEMORY unset. This requires native NVFP4 gate and up projections, 8 of 256 experts and a microbatch of 2,044 or 2,048 tokens. Off runs the packing step separately.",
 	},
 }
 
