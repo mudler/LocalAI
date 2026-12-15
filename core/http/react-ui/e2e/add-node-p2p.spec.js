@@ -21,23 +21,22 @@ function routedNodes() {
 }
 
 test.describe('The connections of each worker', () => {
-  test('the page of each worker says NATS, WebSocket or P2P with its path, or that nothing is reported', async ({ page }) => {
-    await mockSwarm(page, { nodes: routedNodes() })
-    const connections = async id => {
+  // Each worker requires a full navigation. Give each its own page and timeout.
+  for (const [id, labels] of [
+    ['n-gpu1', ['NATS']],
+    ['n-agent', ['WebSocket']],
+    ['n-edge', ['P2P', 'relayed', 'Limited']],
+    ['n-gpu3', ['hole-punched']],
+    ['n-gpu2', ['has not reported a connection yet']],
+  ]) {
+    test(`shows the connection details for ${id}`, async ({ page }) => {
+      await mockSwarm(page, { nodes: routedNodes() })
       await page.goto(`/app/nodes/${id}?tab=settings`)
       const panel = page.getByTestId('inspector-connections')
       await expect(panel).toBeVisible({ timeout: 15_000 })
-      return panel
-    }
-    await expect(await connections('n-gpu1')).toContainText('NATS')
-    await expect(await connections('n-agent')).toContainText('WebSocket')
-    const edge = await connections('n-edge')
-    await expect(edge).toContainText('P2P')
-    await expect(edge).toContainText('relayed')
-    await expect(edge).toContainText('Limited')
-    await expect(await connections('n-gpu3')).toContainText('hole-punched')
-    await expect(await connections('n-gpu2')).toContainText('has not reported a connection yet')
-  })
+      for (const label of labels) await expect(panel).toContainText(label)
+    })
+  }
 })
 
 test.describe('The Share dialog in distributed mode', () => {

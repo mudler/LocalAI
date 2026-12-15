@@ -220,13 +220,17 @@ test.describe('The file viewer of an add-on page', () => {
   })
 
   test('a file that expires while it is shown calls onGone once and takes the content away', async ({ page }) => {
-    await open(page, { statuses: [{ json: record('a.txt', 6, { expiresAt: new Date(Date.now() + 5000).toISOString() }) }], body: 'SECRET' })
+    // Advance past expiry only once the initial render has been verified.
+    const now = Date.now()
+    await page.clock.install({ time: now })
+    await open(page, { statuses: [{ json: record('a.txt', 6, { expiresAt: new Date(now + 60_000).toISOString() }) }], body: 'SECRET' })
     await expect(page.getByTestId('artifact-viewer-text')).toHaveText('SECRET')
     expect(await gone(page)).toEqual([])
+    await page.clock.fastForward(60_000)
     await expect.poll(() => gone(page), { timeout: 10_000 }).toEqual([ID])
     await expect(page.getByTestId('artifact-viewer-unavailable')).toBeVisible()
     await expect(viewer(page)).not.toContainText('SECRET')
-    await page.waitForTimeout(700)
+    await page.clock.fastForward(700)
     expect(await gone(page)).toEqual([ID])
   })
 
