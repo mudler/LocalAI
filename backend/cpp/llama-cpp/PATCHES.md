@@ -2,7 +2,7 @@
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `467be7e230bcba3ba9464fd6b3e594b3c6ed1beb`. Before the build, `prepare.sh`
-applies all 53 patches through `0108-greedy-rows.patch` in filename order.
+applies all 60 patches through `0115-sophon.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -83,6 +83,7 @@ description. `patch` ignores all of it.
 | `0112-short-mtp.patch` | Pause automatic MTP for eight short greedy requests on the SM120 configuration below. Explicit drafting and fast sampling settings take priority. |
 | `0113-hip-ssm-conv-prefill.patch` | HIP prefill convolution on AMD gfx1151. The switch is shared with 0109. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to disable it. |
 | `0114-direct-pack.patch` | On a single NVIDIA GB10, pack routed SwiGLU activations for a Q5_K down projection. Set `LLAMA_LOCALAI_DIRECT_PACK=0` or `localai_direct_pack:false` to disable it. |
+| `0115-sophon.patch` | Load the DuplexJev audio projector, checkpoint audio and reasoning prefixes, and stream Sophon-TTS-Flash voices. |
 
 ## Runtime switches
 
@@ -5331,3 +5332,29 @@ reversed between launch pairs. Separate traces of these short workloads
 showed no direct packing. With the same prompts assigned to the same slots on
 fresh servers, all 1,536 greedy and 1,536 sampled token IDs matched.
 Independent bursts could return different text, even with 0114 off.
+
+## Rules for 0115 (Sophon Realtime v2)
+
+This patch adapts the [Sophon runtime changes](https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/blob/1e638bc95868c1a267dda6e6da1fc9edfb650420/patches/llama.cpp-sophon.patch)
+for preconverted GGUF files. Keep the Apache 2.0 license in
+`patches/0115-LICENSE` with the patch. The backend uses the existing
+`prepare.sh` patch loop. The patched mtmd header defines
+`MTMD_LOCALAI_SOPHON` so unpatched forks can omit the extension.
+
+- DuplexJev uses a Qwen3-ASR encoder with a stacked projector. Require both
+  RMSNorm tensors on that path. Ordinary Qwen3-ASR still requires both biases.
+- Only DuplexJev completion tasks add checkpoints around audio and before
+  the reasoning tail. Preserve the score boundary and paged prefill limits.
+- Sophon-TTS-Flash r15 identifies itself as `Talker`. Check for the
+  `chelsie` and `brand_en` codec tokens before enabling named voices.
+  Each request owns its voice. Stream the first eight frames, then ten
+  at a time. Flush any remainder when generation ends. Other Qwen3-TTS
+  requests keep the full decoder window.
+
+After `prepare.sh`, run this check from the backend directory.
+
+```sh
+c++ -std=c++17 -Illama.cpp/include -Illama.cpp/ggml/include \
+    -Illama.cpp/tools/mtmd tests/sophon.cpp -o llama.cpp/sophon-test
+llama.cpp/sophon-test
+```

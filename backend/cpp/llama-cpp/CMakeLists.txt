@@ -294,6 +294,14 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(realtime_session_test PRIVATE cxx_std_17)
     add_test(NAME realtime_session_test COMMAND realtime_session_test)
 
+    add_executable(sophon_session_test sophon_session_test.cpp sophon_session.h)
+    target_link_libraries(sophon_session_test PRIVATE Threads::Threads)
+    add_test(NAME sophon_session_test COMMAND sophon_session_test)
+
+    add_executable(sophon_dialogue_test sophon_dialogue_test.cpp sophon_dialogue.h)
+    target_link_libraries(sophon_dialogue_test PRIVATE ${_LLAMA_COMMON_TARGET} Threads::Threads)
+    add_test(NAME sophon_dialogue_test COMMAND sophon_dialogue_test)
+
     # The same logic against the real LFM3 chat template from the llama.cpp tree.
     if(EXISTS "${CMAKE_SOURCE_DIR}/models/templates/LFM3.jinja")
         add_executable(realtime_chat_check realtime_chat_check.cpp realtime_session.h)
