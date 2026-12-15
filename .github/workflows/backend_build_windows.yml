@@ -153,7 +153,7 @@ jobs:
       # Keep in sync with WINDOWS_BESPOKE_BUILDERS in
       # scripts/lib/backend-filter.mjs and with the includeWindows matrix.
       - name: Check backend is supported
-        if: inputs.backend != 'llama-cpp' && inputs.backend != 'localai-proxy'
+        if: inputs.backend != 'llama-cpp' && inputs.backend != 'localai-proxy' && inputs.lang != 'python'
         run: |
           echo "::error::no windows build path for backend '${{ inputs.backend }}'"
           exit 1
@@ -210,6 +210,13 @@ jobs:
         run: |
           export PATH="$PATH:$(cygpath -u "$GO_TOOLCHAIN_ROOT")/bin"
           bash scripts/build/golang-windows.sh
+
+      # Python backends: the build downloads its own portable CPython, creates
+      # the venv and packages libbackend.ps1 + run.ps1 into the OCI tar, so it
+      # needs no MSYS2 and no setup-python. Runs in the default pwsh shell.
+      - name: Build ${{ inputs.backend }} (Python)
+        if: inputs.lang == 'python' && inputs.backend != 'llama-cpp' && inputs.backend != 'localai-proxy'
+        run: .\scripts\build\python-windows.ps1 -Backend ${{ inputs.backend }}
 
       - name: ccache stats
         if: inputs.backend == 'llama-cpp'
