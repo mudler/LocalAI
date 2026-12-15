@@ -87,6 +87,7 @@ description. `patch` ignores all of it.
 | `0115-sophon.patch` | Load the DuplexJev audio projector, checkpoint audio and reasoning prefixes, and stream Sophon-TTS-Flash voices. |
 | `0116-cuda-hc-post-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, qwen4exp: the gated residual update that ends a block, the norm of the next mix and its q8_1 quantisation run in one kernel. Same arithmetic, bit-identical output. Follows the policy of 0097 (`localai_hc_norm`); `LLAMA_LOCALAI_HC_POST=0` goes back to the kernels of 0097. Rules below. |
 | `0117-cuda-hc-gate-fusion.patch` | CUDA, prompts of 32 tokens or more, qwen4exp: the gate matmul of a hyper-connection mix is computed inside the `DSV4_HC_PRE` kernel with dp4a, so the gate never reaches memory. Same arithmetic, bit-identical output. Follows the policy of 0097 (`localai_hc_norm`); `LLAMA_LOCALAI_HC_GATE=0` runs the matmul. On GB10, Qwen4-35B-A3B read 4K and 16K prompts 8% to 9% faster with 0116 and 0117 together. Rules below. |
+| `0118-skip-resident-prefetch.patch` | Models with per-layer token embeddings (Qwen4, Gemma 4, DeepSeek 4.1, Hy V4) hint the system with `madvise(MADV_WILLNEED)` for every row of the table before each token: about 64 system calls and 0.2 ms before the first kernel of a decode step. When `mincore()` shows that 99.9% or more of the table is in memory, the hints are skipped. Linux only. The output is unchanged. On an RTX PRO 6000, Qwen4-35B-A3B decode is 5% to 10% faster. Rules below. |
 
 ## Runtime switches
 
@@ -112,6 +113,7 @@ switches, `true` requests the kernel and `false` disables it.
 0113 uses the same switch on AMD gfx1151 with a different shape check.
 0114 is on for eligible NVFP4 and Q5_K projections on one NVIDIA GB10, RTX 5090 or RTX PRO 6000 Blackwell.
 0014 also reads `2` from the environment, which the option never writes.
+0118 has no model option. `LLAMA_LOCALAI_SKIP_PREFETCH=0` always issues the read-ahead hints of a per-layer embedding table, for A/B tests.
 
 After a load the backend reports what each switch does on the model's
 devices (`engine_defaults`, `patch_report.h`, "Rules for 0090" below): on, off
@@ -5803,3 +5805,107 @@ normalised input as q8_1. The gate kernel is not tuned past a first tile
   op tests, with 0097 alone, so they run unfused. Qwen4 (2048) is not affected.
 - The op tests also run `n_embd` 512, 1024, 4096, 6144, 8192 and 10240 (fused)
   and 640, 1152 and 1184 (refused, same bits), and 1, 33 and 1000 tokens.
+
+## Rules for 0118 (skip the read-ahead hints of a table that is in memory)
+
+`llama_prefetch_rows` hints the system about the rows of a large table that
+the CPU will read next (the per-layer token embeddings, 11.5 GB for
+Qwen4-35B-A3B, kept in the page cache). Each row is one
+`madvise(MADV_WILLNEED)` call. Qwen4 reads 64 rows for every token, so the
+calls cost about 0.2 ms per token, and they run before the first GPU kernel
+of the step can start.
+
+- `llama_table_resident` measures the residency with `mincore()` over the
+  whole table on the first call and again every 8192 calls. A call is one
+  ubatch, so one token when decoding (about 40 s at 200 tokens per second),
+  not one row. At 99.9% or more pages in memory the hints are skipped. One
+  check costs about 14 ms per GiB of table (about 160 ms for the 11.5 GB of
+  Qwen4-35B-A3B), paid on the first token and then every 8192 ubatches, on
+  the server thread. A table that is less resident (a
+  cold start, a page cache that was dropped, a model larger than the memory)
+  keeps its hints, so the first tokens after a restart behave as before.
+- The gate is the measured residency, not the card or the model. It applies
+  to every caller of `llama_prefetch_rows`.
+- If the system evicts pages between two checks, the next reads of those
+  rows fault one page at a time until the next check (at most 8192 calls).
+- The output is unchanged: the patch only drops a hint.
+- Linux only (`__linux__`). macOS and Windows keep the hints.
+- The state is one entry per table, keyed by address and size. A freed model leaves its entry behind, so the map is cleared above 16 entries.
+- `LLAMA_LOCALAI_SKIP_PREFETCH=0` always issues the hints.
+
+### Measured on an RTX PRO 6000
+
+Only Qwen4-35B-A3B was measured: on an RTX PRO 6000 (gain) and on GB10 and
+Thor (no change, see below). Gemma 4, DeepSeek 4.1 and Hy V4 use the same
+function and were not run, and neither were the RTX 5090, AMD or Apple. The saved time is host time (64 system calls per
+token), so the gain should be general. It should be larger in relative terms
+on a slow host CPU (the Jetson cores) and on a fast decode step, and smaller
+on a slow step.
+
+RTX PRO 6000 Blackwell Server Edition (188 SMs, sm_120), Qwen4-35B-A3B APEX
+I-Balanced v2, `llama-server` with `-np 8 -fa on --kv-unified`, no drafting,
+greedy (`temperature 0`, `top_k 1`), 3 prompts of 128 tokens per cell, 4
+repeats with the arm order rotated, medians of the repeat means (tokens per
+second). Per stream is the mean of the decode speeds of the streams.
+
+| Streams | Without 0118 | With 0118 | Change (per stream) | Change (aggregate) |
+|---|---|---|---|---|
+| 1 | 194.2 | 204.0 | +5.0% | +4.9% |
+| 4 | 120.8 | 132.6 | +9.8% | +8.1% |
+| 8 | 94.0 | 103.5 | +10.1% | +8.0% |
+
+The four repeats of each cell do not overlap between the arms. At one
+stream all outputs (4 repeats, 3 prompts, 4 arms) are token for token the
+same as without the patch. At 4 and 8 streams the request order changes
+between runs, so outputs are compared only at one stream, as in the checks
+for 0108.
+
+A later check of the switch on the final series (0001 to 0118 applied in order
+at the pin, 0 failures; `LLAMA_LOCALAI_SKIP_PREFETCH` on against `0`, same
+binary, 3 alternated repeats on a shared box): per stream +7.4% at 1 stream,
++11.5% at 4 and +6.0% at 8 (medians), the one-stream outputs token for token
+the same. One repeat showed only +1.5% at 1 stream (another job was on the
+host), so read the first table for the size of the gain.
+
+### GB10 and Thor: the skip never runs
+
+Same model and harness, `llama-server` built from the series 0001 to 0118
+with one extra log line in the check (sm_121 on GB10, sm_110 on Thor), 3
+alternated repeats of the switch on against `LLAMA_LOCALAI_SKIP_PREFETCH=0`,
+per-stream decode (tokens per second, medians):
+
+| Card | 1 stream (on / off) | 4 streams | 8 streams |
+|---|---|---|---|
+| GB10 | 63.2 / 63.5 (-0.4%) | 37.1 / 37.7 (-1.7%) | 28.5 / 28.4 (+0.5%) |
+| Thor | 57.7 / 57.5 (+0.2%) | 30.2 / 30.0 (+0.6%) | 20.3 / 20.3 (+0.3%) |
+
+The one-stream outputs are token for token the same. The residency check
+never ran on either card: the six server logs of each card hold no line from
+the check (neither a residency figure nor a failed `mincore`), so
+`llama_prefetch_rows` was never reached or returned before the check (probably
+the table is not in a host buffer there; the cause was not looked up). The patch is a no-op on GB10 and
+Thor, and the differences above are run-to-run noise between two identical code
+paths (the -1.7% at 4 streams on GB10 included). Nothing is slower. Its default
+stays on, and acts only where `mincore()` reports the table resident. It was
+not measured whether the cost of one check (about 14 ms per GiB) matters on a
+unified-memory card, because it is never paid there. The 5090, AMD and Apple
+were not measured.
+
+Where the time goes (CUPTI trace of one stream, 100 steady decode steps,
+2,046 kernels per step): about 1.0 ms of each 5.8 ms step is a host gap
+between the last kernel of one token and the first of the next. About 0.2 ms
+of it is the hints of this patch (the gain of 5% at one stream, about 0.25 ms of 5.2 ms, is a little more than that, from an earlier GPU start) and about 0.4 ms is sampling.
+
+## Measured and not carried (RTX PRO 6000, one-row greedy IDs, December 2026)
+
+- Taking the greedy token ID on the GPU for one row (0108 with the
+  `rows >= 4` and `n_outputs >= 4` bounds lowered to 1; the reductions
+  already work for one row, only the three bounds change). Outputs are
+  identical (all one-stream outputs). Speed, same setup and repeats as for
+  0118, per stream: 1 stream +1.0%, 4 streams +1.0%, 8 streams +0.6%.
+  Together with 0118 it adds +1.9% at one stream. This is below the 2% in
+  two settings of the carry rule, so it stays out. The host argmax costs
+  less on the critical path than a timer around the sampling call suggested.
+  For any later test: a request with `ignore_eos` carries a logit bias,
+  which turns off the fast sampling shortcut of 0021 and with it 0108, so
+  such a request never reaches this path.
