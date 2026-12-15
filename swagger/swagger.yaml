@@ -2962,14 +2962,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
+    - drafting
     - command-line
     - tensor-placement
-    - drafting
     type: string
     x-enum-varnames:
+    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
-    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -7532,6 +7532,8 @@ definitions:
         type: string
       label:
         type: string
+      lan_paired:
+        type: boolean
       last_seen_at:
         type: string
       models:
@@ -7612,6 +7614,43 @@ definitions:
       status:
         description: Status is pending, used, expired or canceled.
         type: string
+    type: object
+  p2p.LANDecision:
+    properties:
+      approve:
+        type: boolean
+      peer_id:
+        type: string
+      session_id:
+        type: string
+    type: object
+  p2p.LANPeer:
+    properties:
+      approved:
+        type: boolean
+      name:
+        type: string
+      peer_id:
+        type: string
+      session_id:
+        type: string
+      version:
+        type: string
+      words:
+        items:
+          type: string
+        type: array
+    type: object
+  p2p.LANState:
+    properties:
+      enabled:
+        type: boolean
+      name:
+        type: string
+      peers:
+        items:
+          $ref: '#/definitions/p2p.LANPeer'
+        type: array
     type: object
   p2p.MintRequest:
     properties:
@@ -16102,6 +16141,10 @@ definitions:
     type: object
   schema.ChatsProject:
     properties:
+      access:
+        allOf:
+        - $ref: '#/definitions/schema.ChatsProjectAccess'
+        description: Access declares OIDC group access grants for the project.
       agent_count:
         description: AgentCount is the number of saved agents that belong to the project.
         type: integer
@@ -16156,6 +16199,21 @@ definitions:
           is broken.
         type: string
       updated:
+        type: string
+    type: object
+  schema.ChatsProjectAccess:
+    properties:
+      groups:
+        items:
+          $ref: '#/definitions/schema.ChatsProjectAccessGrant'
+        type: array
+    type: object
+  schema.ChatsProjectAccessGrant:
+    properties:
+      mode:
+        description: read or write
+        type: string
+      name:
         type: string
     type: object
   schema.ChatsProjectAgent:
@@ -16339,6 +16397,8 @@ definitions:
     type: object
   schema.ChatsProjectWrite:
     properties:
+      access:
+        $ref: '#/definitions/schema.ChatsProjectAccess'
       attached:
         $ref: '#/definitions/schema.ChatsProjectDefaults'
       defaults:
@@ -37656,8 +37716,9 @@ paths:
         each of the caller''s own collections that was made shareable, its resource_id
         in /api/shares/collection and shared_with, the number of grants. sharing is
         false when this server cannot share collections (no named accounts). An administrator
-        can add all_users=true to also get the other users'' collections in user_groups.
-        embedding_model names the model that indexes and searches the collections
+        can add all_users=true to also get the other users'' collections in user_groups,
+        or user_id=<id> to list that user''s collections instead (all_users is then
+        ignored). embedding_model names the model that indexes and searches the collections
         (collections_embedding_model), and embedding_model_installed says whether
         this server has it: without it, adding files and searching fail. search_mode
         says how a search finds passages: semantic (by meaning only) or hybrid (by
@@ -37674,7 +37735,8 @@ paths:
       tags:
       - collections
     post:
-      description: Makes an empty collection under the name in the body.
+      description: Makes an empty collection under the name in the body. An administrator
+        can add user_id=<id> to make it for that user.
       parameters:
       - description: The name of the collection
         in: body
@@ -40691,6 +40753,39 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: Cancel a P2P invite
+      tags:
+      - p2p
+  /api/p2p/lan:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/p2p.LANState'
+      summary: List pending LAN peers and their four confirmation words
+      tags:
+      - p2p
+  /api/p2p/lan/decision:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Session and explicit decision
+        in: body
+        name: decision
+        required: true
+        schema:
+          $ref: '#/definitions/p2p.LANDecision'
+      responses:
+        "204":
+          description: Decision recorded
+        "400":
+          description: Incomplete request
+        "409":
+          description: Session closed, disabled or already decided
+      summary: Approve or reject a LAN comparison after checking both screens
       tags:
       - p2p
   /api/p2p/me:
