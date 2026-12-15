@@ -54,9 +54,10 @@ type P2PSettings struct {
 	RelayRateLimit int64
 	// DisableMDNS turns off local network discovery (setting p2p_mdns).
 	DisableMDNS bool
-	// Startup-only. Disabling LAN pairing keeps mDNS for paired peers.
-	DisableLANPairing bool
-	LANName           string
+	// Startup-only and off by default. LAN pairing needs mDNS and advertises
+	// the instance name and version to the local network.
+	LANPairing bool
+	LANName    string
 	// ListenAddrs are the listen multiaddrs of mode share; empty uses the
 	// defaults of the host. Startup only (--p2p-listen).
 	ListenAddrs []string
@@ -167,10 +168,10 @@ func WithP2PBootstrapPeers(addrs []string) AppOption {
 	return func(o *ApplicationConfig) { o.P2P.BootstrapPeers = addrs }
 }
 
-// WithP2PLANPairing controls discovery of new peers in share mode.
-func WithP2PLANPairing(name string, disabled bool) AppOption {
+// WithP2PLANPairing opts in to discovery of new peers in share mode.
+func WithP2PLANPairing(name string, enabled bool) AppOption {
 	return func(o *ApplicationConfig) {
-		o.P2P.LANName, o.P2P.DisableLANPairing = name, disabled
+		o.P2P.LANName, o.P2P.LANPairing = name, enabled
 	}
 }
 

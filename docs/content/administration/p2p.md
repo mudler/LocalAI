@@ -81,8 +81,9 @@ of remotes over P2P. See [Moving from the old P2P network]({{% relref "/administ
 
 ## Pair two LocalAI instances on the same LAN
 
-Turn on authentication and choose **Connect and share** on both machines.
-Leave `p2p_mdns` enabled. Each machine advertises its peer ID, addresses,
+LAN pairing is off by default. Start both servers with `--p2p-lan-pairing`
+(`LOCALAI_P2P_LAN_PAIRING=true`), turn on authentication and choose **Connect
+and share** on both machines. Leave `p2p_mdns` enabled. Each machine advertises its peer ID, addresses,
 instance name and version on the local network. Choose a public label with
 `--p2p-name` if several machines have the default name.
 
@@ -95,9 +96,9 @@ authenticated P2P stream. Repeated unsuccessful comparisons are rate limited.
 
 Under **P2P settings → Network**, you can review pending comparisons and
 turn off **Show pairing prompts in this browser** for your account. Other
-administrators can still see prompts. To disable new LAN pairing for everyone
-while keeping mDNS for paired peers, start the server with
-`--disable-p2p-lan-pairing`. Turning off `p2p_mdns` stops both.
+administrators can still see prompts. To stop new LAN pairing for everyone
+while keeping mDNS for paired peers, start the server without
+`--p2p-lan-pairing`. Turning off `p2p_mdns` stops both.
 
 After both approvals, check **Devices** on each machine. Each saves the
 other as a device with P2P access. You still need to sign in to use the API.
@@ -376,7 +377,7 @@ Command-line flags, read at start:
 | `--p2p-listen` | `LOCALAI_P2P_LISTEN_MADDRS` | Addresses to listen on in mode `share`. The default is TCP and QUIC on every interface, on random ports. Mode `connect`, `local-ai p2p pair` and the Android app always use the default. |
 | `--p2p-bootstrap` | `LOCALAI_P2P_BOOTSTRAP_PEERS_MADDRS` | Bootstrap peers at start (setting `p2p_bootstrap_peers`). |
 | `--p2p-name` | `LOCALAI_P2P_NAME` | Public LAN pairing name, up to 64 bytes. Defaults to `LocalAI`. |
-| `--disable-p2p-lan-pairing` | `LOCALAI_DISABLE_P2P_LAN_PAIRING` | Disable LAN pairing independently of mDNS. Defaults to false. |
+| `--p2p-lan-pairing` | `LOCALAI_P2P_LAN_PAIRING` | Discover and pair new instances on the LAN in mode `share`. Needs mDNS. Defaults to false. |
 | `--p2p-identity` | `LOCALAI_P2P_IDENTITY` | The identity key file. The default is `p2p/identity.key` under the data path. |
 
 ## HTTP API

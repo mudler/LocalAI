@@ -562,7 +562,7 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 		return nil, mode, err
 	}
 	var lan *lanSessions
-	if mode == config.P2PModeShare && pc.MDNS && !s.DisableLANPairing {
+	if mode == config.P2PModeShare && pc.MDNS && s.LANPairing {
 		lan = newLANSessions(cmp.Or(strings.TrimSpace(s.LANName), "LocalAI"))
 		pc.LANPair = &p2pnet.LANPairing{Name: lan.name, Version: internal.Version, Begin: lan.begin}
 	}

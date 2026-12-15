@@ -24,12 +24,12 @@ var _ = Describe("LAN pairing on the P2P identity owner", func() {
 	// Exercise the real share host without advertising the test on the LAN.
 	enable := func(a *Application) *p2pRuntime {
 		cfg := &a.ApplicationConfig().P2P
-		cfg.DisableMDNS = false
+		cfg.DisableMDNS, cfg.LANPairing = false, true
 		cfg.LANName = "desk"
 		factory := a.p2p().newHost
 		a.p2p().newHost = func(ctx context.Context, pc p2pnet.Config) (*p2pnet.Host, error) {
 			Expect(pc.MDNS).To(BeTrue())
-			if cfg.DisableLANPairing {
+			if !cfg.LANPairing {
 				Expect(pc.LANPair).To(BeNil())
 			} else {
 				Expect(pc.LANPair).NotTo(BeNil())
@@ -81,7 +81,7 @@ var _ = Describe("LAN pairing on the P2P identity owner", func() {
 			Expect(code).To(Equal(http.StatusOK))
 			Expect(body).To(Equal("main"))
 		}
-		a.ApplicationConfig().P2P.DisableLANPairing = true
+		a.ApplicationConfig().P2P.LANPairing = false
 		Expect(a.RestartP2PNet()).To(Succeed())
 		state, err := a.P2P().LAN(ctx)
 		Expect(err).NotTo(HaveOccurred())
