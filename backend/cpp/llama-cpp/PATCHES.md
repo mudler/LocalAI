@@ -4316,6 +4316,35 @@ to zero on GB10, all nine paired responses matched. The two Japanese
 speed changes then ranged from −39.81% to +27.22%. Each workload used
 one prompt, so the results do not predict performance for a language.
 
+## Measured and not carried (QSA indexer pool update, December 2026)
+
+Fusing the pool update of the QSA indexer layers of Qwen4-35B-A3B into one
+kernel cannot pay. We profiled the pin with patches 0001 to 0117 (`llama-bench`
+with `-fa 1 -ub 2048`, and `llama-server` with 8 slots; nsys, graph nodes
+traced one by one). A QSA layer (10 of 40) updates the pool with 12 kernels:
+`fill`, `concat`, `set_rows` (raw key store), `get_rows` (member keys), three
+`add` (sum of the 4 members), `scale`, `rms_norm`, `rope_multi`, `set_rows`
+(pooled key store), and `get_rows` (read of all pooled keys for the scorer).
+Every one of them runs on a few thousand floats, so at prompt time they take
+a few microseconds each and at decode time they cost launches, not bytes.
+
+| GPU | Test | Pool ops per QSA layer | Share of GPU kernel time | Upper bound of a fusion |
+|---|---|---:|---:|---:|
+| Thor | pp4096 | 152 us | 0.12% | under 0.1% |
+| Thor | pp16384 | 196 us | 0.15% | under 0.15% |
+| Thor | tg128, 1 stream | 24.5 us (chain 17.6 us) | 1.20% | about 0.7% |
+| Thor | 8 streams, 128 tokens each (server) | 34.5 us (chain 19.7 us) | 0.70% | about 0.4% |
+
+The upper bound at decode assumes one fused kernel of about 4 us replaces the
+12 and keeps the whole difference of the measured chain (the wall time of the
+11 update kernels, 17.6 us, less 4 us, over 10 layers). At prompt time the
+bytes are 0.1% of the step and the kernels already run at launch cost. Both
+are far below the 2% needed to carry a patch and the 5% needed to start one.
+The public engine loopy (`update_pool_fused`) has this fusion, but we did not
+measure it. Re-open only if the pool ops grow (a smaller compress ratio, or a
+very large `n_new` per ubatch) or if the top-k and attention kernels that
+follow them get much faster.
+
 ## Measured and not carried (small upstream pull requests, December 2026)
 
 GB10, Qwen3.8 Flash-Next IQ3_XXS unless said, greedy, three alternating runs,
