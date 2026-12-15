@@ -67,6 +67,17 @@ var _ = Describe("Node disk headroom", func() {
 			Expect(short).To(HaveLen(1))
 			Expect(short[0]).To(HavePrefix("worker-empty needs"))
 		})
+
+		It("does not count the space a worker could reclaim", func() {
+			// The reclaimable figure can include the files of the model being
+			// placed, which the requirement already counts as held.
+			n := BackendNode{ID: "a", Name: "worker-reclaims", TotalDisk: 100 * gb, AvailableDisk: 5 * gb, ReclaimableDisk: 60 * gb}
+
+			fit, short := nodesWithDiskHeadroomFor([]BackendNode{n}, func(BackendNode) uint64 { return 10 * gb })
+
+			Expect(fit).To(BeEmpty())
+			Expect(short).To(HaveLen(1))
+		})
 	})
 
 	Describe("nodesWithDiskHeadroom", func() {
