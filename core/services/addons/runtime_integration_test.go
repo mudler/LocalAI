@@ -292,12 +292,16 @@ var _ = Describe("Runtime startup of many add-ons", func() {
 		DeferCleanup(m.Close)
 		// Each add-on takes a second to be ready, as a real one that opens a
 		// database or probes the host does.
+		// The supervisor starts fixtures with a restricted PATH. On NixOS,
+		// sleep is only available via the test process's PATH.
+		sleep, err := exec.LookPath("sleep")
+		Expect(err).NotTo(HaveOccurred())
 		const count, boot = 8, time.Second
 		for i := range count {
 			id := fmt.Sprintf("slow%d", i)
 			pkg := filepath.Join(dir, id)
 			Expect(os.Mkdir(pkg, 0o700)).To(Succeed())
-			script := fmt.Sprintf("#!/bin/sh\nsleep %d\nexec %q \"$@\"\n", int(boot.Seconds()), real)
+			script := fmt.Sprintf("#!/bin/sh\n%q %d\nexec %q \"$@\"\n", sleep, int(boot.Seconds()), real)
 			Expect(os.WriteFile(filepath.Join(pkg, "fixture"), []byte(script), 0o700)).To(Succeed())
 			manifest := base
 			manifest.ID, manifest.Executable = id, "fixture"
@@ -596,7 +600,9 @@ var _ = Describe("upgrade isolation", func() {
 		// The child signals before it reads the startup handshake. It cannot
 		// become ready until the unrelated client has received a real reply.
 		entered, release := filepath.Join(dir, "entered"), filepath.Join(dir, "release")
-		gate := fmt.Sprintf("#!/bin/sh\ntouch %q\nwhile [ ! -f %q ]; do sleep .01; done\n", entered, release)
+		sleep, err := exec.LookPath("sleep")
+		Expect(err).NotTo(HaveOccurred())
+		gate := fmt.Sprintf("#!/bin/sh\n: > %q\nwhile [ ! -f %q ]; do %q .01; done\n", entered, release, sleep)
 		if outcome == "rollback" {
 			launch = "exit 3\n"
 		}
