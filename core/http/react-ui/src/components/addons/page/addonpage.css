@@ -120,6 +120,8 @@
 .ao-savebar__acts { display: flex; gap: var(--sp-2); margin-inline-start: auto; }
 
 .ao-agents { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.ao-others { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.ao-others__title { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--font-weight-semibold); color: var(--dk-text); }
 .ao-agent--empty .ao-agent__head { align-self: stretch; }
 .ao-tool__private { color: var(--dk-text); }
 
