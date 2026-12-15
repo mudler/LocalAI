@@ -400,6 +400,7 @@ export const S = {
     'auth-api-key-hmac-secret': { label: 'Key hashing secret', help: 'Generated for you if empty.' },
     'git-hub-client-id': { label: 'GitHub client ID', help: 'From your GitHub OAuth app. Turns sign-in on.' },
     'git-hub-client-secret': { label: 'GitHub client secret', help: 'From the same app.' },
+    'github-allowed-orgs': { label: 'Allowed GitHub organizations', help: 'Only members of these organizations can sign in with GitHub. Empty allows everyone.' },
     'oidc-issuer': { label: 'Provider address', help: 'The issuer URL. LocalAI discovers the rest.' },
     'oidc-client-id': { label: 'Client ID', help: 'Turns sign-in on.' },
     'oidc-client-secret': { label: 'Client secret', help: 'From your identity provider.' },

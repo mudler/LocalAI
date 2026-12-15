@@ -281,6 +281,9 @@ type RunCMD struct {
 	SMTPFrom             string `env:"LOCALAI_SMTP_FROM" help:"Sender email address for outbound auth emails" group:"auth"`
 	SMTPTLS              string `env:"LOCALAI_SMTP_TLS" default:"starttls" help:"Outbound SMTP TLS mode: starttls, tls, or none" group:"auth"`
 
+	// GitHub sign-in limited to members of GitHub orgs.
+	GitHubAllowedOrgs []string `name:"github-allowed-orgs" env:"LOCALAI_GITHUB_ALLOWED_ORGS" help:"Allow GitHub sign-in only to active members of at least one of these GitHub orgs (comma-separated logins, case-insensitive). Checked at every sign-in. Adds the read:org scope. Empty allows every GitHub user" group:"auth"`
+
 	// Distributed / Horizontal Scaling
 	Distributed                  bool   `env:"LOCALAI_DISTRIBUTED" default:"false" help:"Enable distributed mode (requires PostgreSQL; NATS is optional)" group:"distributed"`
 	InstanceID                   string `env:"LOCALAI_INSTANCE_ID" help:"Unique instance ID for distributed mode (auto-generated UUID if empty)" group:"distributed"`
@@ -960,6 +963,9 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		if r.GitHubClientID != "" {
 			opts = append(opts, config.WithAuthGitHubClientID(r.GitHubClientID))
 			opts = append(opts, config.WithAuthGitHubClientSecret(r.GitHubClientSecret))
+			if len(r.GitHubAllowedOrgs) > 0 {
+				opts = append(opts, config.WithAuthGitHubAllowedOrgs(r.GitHubAllowedOrgs))
+			}
 		}
 		if r.OIDCClientID != "" {
 			opts = append(opts, config.WithAuthOIDCIssuer(r.OIDCIssuer))

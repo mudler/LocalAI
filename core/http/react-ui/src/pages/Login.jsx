@@ -75,12 +75,15 @@ export default function Login() {
   }, [urlInviteCode])
 
   // An OAuth redirect can come back with an error (invite_required,
-  // user_limit_reached, or local_account_exists when a local account already has the email).
+  // user_limit_reached, local_account_exists when a local account already has the email,
+  // or github_org_required / github_org_check_failed when GitHub sign-in is limited to orgs).
   useEffect(() => {
     const code = searchParams.get('error')
     if (code === 'invite_required') setError(t('login.errors.inviteRequired'))
     else if (code === 'user_limit_reached') setError(t('login.errors.userLimit'))
     else if (code === 'local_account_exists') setError(t('login.errors.localAccountExists'))
+    else if (code === 'github_org_required') setError(t('login.errors.githubOrgRequired'))
+    else if (code === 'github_org_check_failed') setError(t('login.errors.githubOrgCheckFailed'))
   }, [searchParams, t])
 
   useEffect(() => {

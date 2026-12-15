@@ -1377,6 +1377,15 @@
     "secret": true
   },
   {
+    "flag": "github-allowed-orgs",
+    "env": [
+      "LOCALAI_GITHUB_ALLOWED_ORGS"
+    ],
+    "type": "list",
+    "group": "auth",
+    "help": "Allow GitHub sign-in only to active members of at least one of these GitHub orgs (comma-separated logins, case-insensitive). Checked at every sign-in. Adds the read:org scope. Empty allows every GitHub user"
+  },
+  {
     "flag": "hf-token",
     "env": [
       "HF_TOKEN"
