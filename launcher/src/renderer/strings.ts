@@ -378,6 +378,8 @@ export const S = {
     'p2p-listen': { label: 'Listen addresses', help: 'One multiaddress per line.', defaultText: 'TCP and QUIC on every network' },
     'p2p-bootstrap': { label: 'Starting peers', help: 'Peers that help to find others. One multiaddress per line.', defaultText: 'public bootstrap peers' },
     'p2p-identity': { label: 'Identity key file', help: 'Keep it to stay the same peer.', defaultText: 'inside the data folder' },
+    'p2p-lan-pairing': { label: 'Pair with computers on this network', help: 'Finds other LocalAI computers on your network and asks you to approve each one. Off by default.' },
+    'p2p-name': { label: 'Name shown to nearby computers', help: 'Shown on the other computer when you pair.', defaultText: 'LocalAI' },
     'machine-tag': { label: 'Name of this computer in replies', help: 'Adds a Machine-Tag header.' },
     'allow-insecure-public-bind': { label: 'Allow a public address without any sign-in', help: 'LocalAI normally refuses this.' },
     'disable-api-key-requirement-for-http-get': { label: 'Require the key to read pages', help: 'Turn off to let some pages load without a key.' },

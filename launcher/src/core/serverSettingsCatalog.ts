@@ -30,6 +30,8 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'p2p-listen', category: 'access', type: 'list', section: 'peer-sharing-details' },
   { flag: 'p2p-bootstrap', category: 'access', type: 'list', section: 'peer-sharing-details' },
   { flag: 'p2p-identity', category: 'access', type: 'file', section: 'peer-sharing-details' },
+  { flag: 'p2p-lan-pairing', category: 'access', type: 'bool', section: 'peer-sharing-details' },
+  { flag: 'p2p-name', category: 'access', type: 'text', section: 'peer-sharing-details', example: 'studio-pc' },
   { flag: 'machine-tag', category: 'access', type: 'text', section: 'peer-sharing-details', example: 'studio-pc' },
   { flag: 'allow-insecure-public-bind', category: 'access', type: 'bool', section: 'hardening', warning: 'public' },
   { flag: 'disable-api-key-requirement-for-http-get', category: 'access', type: 'bool', section: 'hardening', inverted: true, warning: 'getexempt' },

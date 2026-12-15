@@ -1974,6 +1974,15 @@
     "help": "Key file of the P2P peer identity (default: <data path>/p2p/identity.key). It must survive a restart: every paired device and remote knows this server by it"
   },
   {
+    "flag": "p2p-lan-pairing",
+    "env": [
+      "LOCALAI_P2P_LAN_PAIRING"
+    ],
+    "type": "bool",
+    "group": "p2p",
+    "help": "Discover and pair new LocalAI instances on the LAN in share mode (off by default; requires mDNS)"
+  },
+  {
     "flag": "p2p-listen",
     "env": [
       "LOCALAI_P2P_LISTEN_MADDRS"
@@ -1997,6 +2006,15 @@
     "group": "p2p",
     "help": "P2P mode: off, connect (dial out to remotes over P2P, accept nobody; needs no authentication) or share (connect, and accept paired devices; needs authentication)",
     "runtimeKey": "p2p_mode"
+  },
+  {
+    "flag": "p2p-name",
+    "env": [
+      "LOCALAI_P2P_NAME"
+    ],
+    "type": "string",
+    "group": "p2p",
+    "help": "Instance name announced for LAN pairing in share mode (default LocalAI, up to 64 bytes)"
   },
   {
     "flag": "p2p-relay",
