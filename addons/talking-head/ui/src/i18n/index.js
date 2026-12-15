@@ -12,5 +12,6 @@ import ko from './head.ko.json'
 import bn from './head.bn.json'
 import pt_BR from './head.pt-BR.json'
 import zh_CN from './head.zh-CN.json'
+import tr from './head.tr.json'
 
-export const locales = { en, it, de, es, fr, id, ko, bn, 'pt-BR': pt_BR, 'zh-CN': zh_CN }
+export const locales = { en, it, de, es, fr, id, ko, bn, 'pt-BR': pt_BR, 'zh-CN': zh_CN, tr }
