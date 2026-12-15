@@ -6,7 +6,7 @@ aliases:
   - "/getting-started/windows/"
 ---
 
-LocalAI runs natively on Windows. It uses pre-built backend images packaged as OCI tarballs, so you do not need WSL, Docker Desktop or MSYS2 to run it. The llama.cpp backend runs models on this computer. To use models on another server instead, such as OpenAI, Anthropic or another LocalAI, add a [remote]({{% relref "/administration/remotes" %}}): its backends (`cloud-proxy` and `localai-proxy`) have a native Windows build too. Other backends are not available on Windows yet.
+LocalAI runs natively on Windows. It uses pre-built backend images packaged as OCI tarballs, so you do not need WSL, Docker Desktop or MSYS2 to run it. The llama.cpp backend runs models on this computer. To use models on another server instead, such as OpenAI, Anthropic or another LocalAI, add a [remote]({{% relref "/administration/remotes" %}}): its backends (`cloud-proxy` and `localai-proxy`) have a native Windows build too. The Python `faster-whisper` backend also has a native Windows build. Other backends are not available on Windows yet.
 
 To install and run LocalAI with a window and a tray icon instead of PowerShell, use the [desktop app]({{% relref "/start/install/desktop" %}}#install-on-windows). It downloads `local-ai.exe` for you, checks its checksum, starts it and updates it.
 
@@ -115,7 +115,7 @@ $env:LOCALAI_BASE_PATH = 'D:\LocalAI'
 
 - The Sandbox add-on in the library. On Windows it runs in WSL 2 (see [Sandbox add-on](#sandbox-add-on)), but its Windows package is not published yet. Until it is, chat commands that need the Sandbox add-on are not available.
 - The worker commands for backends without a Windows build: `local-ai worker mlx-distributed`, `vllm` and `ds4-distributed` stop at once with an error. See [Distributed mode and workers on Windows](#distributed-mode-and-workers-on-windows) for what works.
-- Backends other than llama.cpp.
+- Backends other than llama.cpp and the Python backends that ship a Windows build (currently `faster-whisper`).
 - The built-in bash tool of the chat. It needs a POSIX shell and process groups. It is not a fallback for the Sandbox add-on: without the Sandbox add-on, the chat has no tool that runs commands on Windows.
 
 ## Distributed mode and workers on Windows

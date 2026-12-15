@@ -85,14 +85,26 @@ Multi-arch backends are NOT a single matrix entry with `platforms: 'linux/amd64,
 
 Entries whose `dockerfile` is `./backend/Dockerfile.{llama-cpp,ik-llama-cpp,bonsai}` must also set a `builder-base-image` field pointing at a prebuilt base from `quay.io/go-skynet/ci-cache:base-grpc-*` (CI builds these via `.github/workflows/base-images.yml`). The mapping is by `(build-type, platforms)` — see existing entries for the pattern. CI uses these prebuilt bases to skip the gRPC compile (~25–35 min cold). Local `make backends/<name>` ignores `builder-base-image` and uses the from-source path inside the Dockerfile, so you don't need quay access for local builds.
 
-### Cover every OS the project supports (Linux **and** Darwin)
+### Cover every OS the project supports (Linux, Windows **and** Darwin)
 
-`.github/backend-matrix.yml` has two matrices, and they are the source of truth for which OS a backend ships on:
+`.github/backend-matrix.yml` has three matrices, and they are the source of truth for which OS a backend ships on:
 
 - `include:` — the **Linux** matrix (x86_64 + arm64; CPU and CUDA / ROCm / SYCL / Vulkan).
+- `includeWindows:` — the **Windows / amd64** matrix (native builds under MSYS2, no WSL or Docker; see `backend_build_windows.yml`).
 - `includeDarwin:` — the **macOS / Apple Silicon** matrix (arm64; Metal where the engine supports it, otherwise a native arm64 CPU build).
 
-**A new backend must target every OS it can build for — do not ship Linux-only by default.** A backend that appears only under `include:` is silently unavailable on macOS even when its code would run there. Most C/C++/GGML engines build on Darwin out of the box (ggml defaults `GGML_METAL=ON` on Apple, so a plain build is Metal-enabled), and many Python backends do too (CPU / MPS wheels). If a backend genuinely cannot support an OS (e.g. CUDA-only, no CPU variant), state that in the PR description instead of omitting it silently.
+**A new backend must target every OS it can build for — do not ship Linux-only by default.** A backend that appears only under `include:` is silently unavailable on macOS and Windows even when its code would run there.
+
+Wiring a backend into `includeWindows:` is more than a matrix entry:
+
+1. **`includeWindows:` entry** with `tag-suffix: "-windows-amd64-<backend>"` and the `lang` of its build.
+2. **A `run.ps1` launcher** next to `run.sh` (the Windows mirror of the runtime script; `pkg/model/process_launcher_windows.go` starts it through PowerShell). Keep a `run.sh` stub for gallery discovery.
+3. **A Windows build path** in `.github/workflows/backend_build_windows.yml`: pure-Go backends use `scripts/build/golang-windows.sh`, Python backends use `scripts/build/python-windows.ps1`, C/C++ ones get a bespoke script.
+4. **The backend library** (step 3) — add `windows:` to the backend's `capabilities` map (main and `-development`) and concrete `windows-<backend>` / `windows-<backend>-development` image entries pointing at the `-windows-amd64-<backend>` images. A Windows host never falls back to a Linux image: the capability must be explicit.
+5. **`.github/backend-index.json`** — add `"windows"` to the backend's `os` list, or the path filter never dispatches its Windows job.
+6. **Python backends** also need `run.ps1` / `install.ps1` in the backend directory and a `requirements-windows.txt` when the Windows wheels differ from the Linux pins; `backend/python/common/libbackend.ps1` is the launcher library.
+
+The CI path filter only builds a backend on a PR when a file under its directory changes, so a windows-only YAML edit builds nothing — touch a file under `backend/<lang>/<backend>/` (a one-line comment is enough) in the same PR. Most C/C++/GGML engines build on Darwin out of the box (ggml defaults `GGML_METAL=ON` on Apple, so a plain build is Metal-enabled), and many Python backends do too (CPU / MPS wheels). If a backend genuinely cannot support an OS (e.g. CUDA-only, no CPU variant), state that in the PR description instead of omitting it silently.
 
 Wiring a backend into `includeDarwin:` is more than the matrix entry:
 
@@ -300,7 +312,7 @@ After adding a new backend, verify:
 
 - [ ] Backend directory structure is complete with all necessary files
 - [ ] Build configurations added to `.github/backend-matrix.yml` for all desired platforms (per-arch entries with `platform-tag` for multi-arch; `builder-base-image` for llama-cpp / ik-llama-cpp / bonsai)
-- [ ] **OS coverage considered**: added to `includeDarwin:` (macOS/Apple Silicon) if the backend can build there — with the `metal:` capability in the backend library + `metal-<backend>` image entries, a `run.sh` Darwin/DYLD branch and `inferBackendPathDarwin` case (in `scripts/lib/backend-filter.mjs`) for C++ backends — or the PR explains why an OS is unsupported. Do not ship Linux-only by default.
+- [ ] **OS coverage considered**: added to `includeDarwin:` (macOS/Apple Silicon) and `includeWindows:` (Windows/amd64) if the backend can build there — with the `metal:`/`windows:` capabilities in the backend library, `metal-<backend>`/`windows-<backend>` image entries, a `run.ps1` launcher and the `"windows"` entry in `.github/backend-index.json` for Windows, a `run.sh` Darwin/DYLD branch and `inferBackendPathDarwin` case (in `scripts/lib/backend-filter.mjs`) for C++ backends — or the PR explains why an OS is unsupported. Do not ship Linux-only by default.
 - [ ] Meta definition and image entries added to the backend library with `backendcatalog --add`, for all build variants (latest + development), and `backend/index.yaml` regenerated (never edited by hand)
 - [ ] Tag suffixes match between the workflow file and the library entries
 - [ ] Makefile updated with all 6 required changes (`.NOTPARALLEL`, `prepare-test-extra`, `test-extra`, backend definition, docker-build target eval, `docker-build-backends`)

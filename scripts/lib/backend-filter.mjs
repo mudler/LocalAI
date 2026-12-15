@@ -106,13 +106,16 @@ const isDarwinGo = item =>
   isDarwinGenericGo(item) || DARWIN_BESPOKE_GO.has(item.backend);
 
 // backend_build_windows.yml builds llama-cpp through
-// `make backends/llama-cpp-windows` -> scripts/build/llama-cpp-windows.sh; every
-// other Windows entry is a pure-Go backend built by
+// `make backends/llama-cpp-windows` -> scripts/build/llama-cpp-windows.sh,
+// Python backends through scripts/build/python-windows.ps1 (libbackend.ps1),
+// and every other Windows entry is a pure-Go backend built by
 // scripts/build/golang-windows.sh (the backend's own run.ps1 is its launcher).
 // Keep this set, and the backends that workflow accepts, in sync.
 const WINDOWS_BESPOKE_BUILDERS = new Set(["llama-cpp"]);
+const isWindowsPython = item =>
+  item.lang === "python" && !WINDOWS_BESPOKE_BUILDERS.has(item.backend);
 const isWindowsGenericGo = item =>
-  !!item.lang && !WINDOWS_BESPOKE_BUILDERS.has(item.backend);
+  !!item.lang && item.lang !== "python" && !WINDOWS_BESPOKE_BUILDERS.has(item.backend);
 
 const isLinuxPython = item => item.dockerfile.endsWith("python");
 
@@ -313,12 +316,13 @@ export const SHARED_BUILD_INPUTS = [
     windows: always,
   },
   {
-    // COPY'd into every Python image (Dockerfile.python) and into every Darwin
-    // Python build (scripts/build/python-darwin.sh).
+    // COPY'd into every Python image (Dockerfile.python), into every Darwin
+    // Python build (scripts/build/python-darwin.sh) and into every Windows
+    // Python backend (libbackend.ps1 next to the backend's run.ps1).
     matches: file => file.startsWith("backend/python/common/"),
     linux: isLinuxPython,
     darwin: isDarwinPython,
-    windows: never,
+    windows: isWindowsPython,
   },
   {
     // Compiled into every Go backend binary (see GO_BACKEND_PKG_PREFIXES).
@@ -439,6 +443,14 @@ export const SHARED_BUILD_INPUTS = [
     linux: never,
     darwin: never,
     windows: isWindowsGenericGo,
+  },
+  {
+    // Native Windows Python backend image: libbackend.ps1, the bundled
+    // portable CPython and the venv go into one windows/amd64 OCI tar.
+    matches: file => file === "scripts/build/python-windows.ps1",
+    linux: never,
+    darwin: never,
+    windows: isWindowsPython,
   },
   {
     // Catch-all, deliberately last and deliberately broad: anything else under

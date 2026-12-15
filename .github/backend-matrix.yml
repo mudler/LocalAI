@@ -29,8 +29,11 @@
 # .github/backend-index.json so the path filter actually builds it).
 #
 # Windows builds: llama-cpp builds via a bespoke make target + MSYS2 build script
-# (see scripts/build/llama-cpp-windows.sh); pure-Go backends (CGO_ENABLED=0, e.g.
-# localai-proxy, cloud-proxy) build via scripts/build/golang-windows.sh and need only a
+# Windows builds: llama-cpp builds via a bespoke make target + MSYS2 build script
+# (see scripts/build/llama-cpp-windows.sh); Python backends build via
+# scripts/build/python-windows.ps1 (a bundled portable CPython, a venv and
+# libbackend.ps1); pure-Go backends (CGO_ENABLED=0, e.g. localai-proxy,
+# cloud-proxy) build via scripts/build/golang-windows.sh and need only a
 # run.ps1 launcher next to run.sh. Every entry also needs the
 # index.yaml `windows:` capability + `windows-<backend>` image entries, a
 # run-windows launcher next to run.sh, and the "windows" entry in os of
@@ -6734,3 +6737,6 @@ includeWindows:
   - backend: "cloud-proxy"
     tag-suffix: "-windows-amd64-cloud-proxy"
     lang: "go"
+  - backend: "faster-whisper"
+    tag-suffix: "-windows-amd64-faster-whisper"
+    lang: "python"
