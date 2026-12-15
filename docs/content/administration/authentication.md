@@ -889,8 +889,9 @@ all sessions and outstanding password-reset tokens in the same transaction as
 the password update. Sessions carry that generation and are rejected when it no
 longer matches, even if a stale session row remains. Roles, account
 status, API keys, and account data are preserved; a disabled account stays
-disabled. No account is created. GitHub/OIDC accounts must reset their password
-with their identity provider. An email matching multiple accounts is rejected.
+disabled. No account is created. Users who sign in through an external
+provider reset their password with that provider. An email matching multiple
+accounts is rejected.
 
 ## Password reset and invite emails
 

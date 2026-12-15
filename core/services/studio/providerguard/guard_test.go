@@ -74,6 +74,11 @@ var allowed = []entry{
 	// Third-party services: the login, the release source, the token issuer.
 	{"core/cli/run.go", "GitHub OAuth App", "help of the GitHub OAuth login: GitHub the service, not the add-on"},
 	{"core/http/endpoints/studio/triggerhook.go", `github`, "the source of an event that carries the GitHub delivery header: the sender, not the add-on"},
+	{"core/cli/run.go", "github-allowed-orgs", "organization membership policy for OAuth login"},
+	{"core/http/auth/oauth.go", "GitHub sign-in refused:", "OAuth login refusal logs"},
+	{"core/http/auth/oauth_github_orgs.go", "GitHub refused the org membership check", "OAuth organization lookup error"},
+	{locales, "login.errors.githubOrgRequired =", "OAuth sign-in requires organization membership"},
+	{locales, "login.errors.githubOrgCheckFailed =", "OAuth organization lookup failed"},
 	{"core/http/auth/models.go", `github`, "the id of the GitHub OAuth login provider"},
 	{"core/services/plugins/store/types.go", `github`, "the kind of a plugin marketplace hosted on GitHub: the service, not the add-on"},
 	{"core/services/plugins/fetch/fetch.go", `github`, "the kind of a plugin marketplace hosted on GitHub: the service, not the add-on"},

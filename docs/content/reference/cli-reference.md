@@ -290,7 +290,8 @@ live server: a login verified against the old password cannot create a usable
 session after the reset.
 See [Recover a password from the server]({{% relref "/administration/authentication" %}}#recover-a-password-from-the-server)
 for automation and container examples. Roles, API keys, account status and data
-are preserved. GitHub/OIDC passwords are managed by their identity provider.
+are preserved. For externally managed accounts, reset the password with the
+identity provider.
 
 ## Chats Flags
 
