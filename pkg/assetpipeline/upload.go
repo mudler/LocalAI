@@ -100,7 +100,7 @@ func (s *Store) replayUpload(ctx context.Context, resource, result string, offse
 	if err != nil {
 		return Artifact{}, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	if int64(offset+len(data)) > artifact.Bytes {
 		return Artifact{}, ErrConflict
