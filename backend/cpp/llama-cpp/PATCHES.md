@@ -5644,6 +5644,25 @@ with the same graph, so pp1024 runs unfused there. An earlier run of the code
 that still fused during capture gave +4.5% at pp1024 (2697 to 2820), +7.7% at
 pp4096 and +8.2% at pp16384. A server rarely repeats a prompt graph.
 
+### Measurements on Thor (0116 and 0117 on, against both off)
+
+Same method and the same build as the GB10 table (graph capture rule
+included), 3 rounds of 3 repeats, arms alternated, median of the 3 rounds:
+
+| Test | Off | On | Change |
+|---|---|---|---|
+| pp1024 | 1351 | 1357 | +0.4% (unfused under graph capture) |
+| pp4096 | 1538 | 1612 | +4.8% |
+| pp16384 | 1492 | 1557 | +4.3% |
+| tg128 | 58.00 | 58.07 | +0.1%, noise |
+| 8 streams of 4.6K tokens, `-np 8` | 1361 | 1412 | +3.7% |
+| 1 stream of 3.9K tokens | 1419 | 1478 | +4.2% |
+
+The gain at 4K and 16K stays above 2% on Thor with the capture rule, so the
+default stays on for Thor. Server text, token counts and top 3 log
+probabilities of the 5 prompts below are equal on Thor, and the logit files of
+`llama-perplexity` (two runs off, one on) are byte-identical on Thor too.
+
 0116 alone (first A/B, same method): +1.9% at 18K tokens in the server, +2.6% at
 pp4096 and +2.2% to +2.5% at pp16384, nothing at pp1024 (within noise). 0117
 brings the rest.
