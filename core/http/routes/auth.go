@@ -1323,7 +1323,8 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		}
 
 		if err := auth.ReplacePassword(db, targetID, hash); err != nil {
-			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update password"})
+			status, msg := adminPasswordResetError(err)
+			return c.JSON(status, map[string]string{"error": msg})
 		}
 
 		return c.JSON(http.StatusOK, map[string]string{"message": "password reset successfully"})
@@ -1627,4 +1628,19 @@ func isValidLegacyKey(token string, appConfig *config.ApplicationConfig) bool {
 		}
 	}
 	return false
+}
+
+// adminPasswordResetError maps a failed administrative password reset to its
+// HTTP status and message. The account can be deleted or switch to another
+// provider between the route's checks and the reset transaction.
+func adminPasswordResetError(err error) (int, string) {
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		return http.StatusNotFound, "user not found"
+	case errors.Is(err, auth.ErrPasswordAccountNotLocal):
+		return http.StatusBadRequest, "password reset is only available for local accounts"
+	case errors.Is(err, auth.ErrCredentialsChanged):
+		return http.StatusConflict, "the account changed during the reset, try again"
+	}
+	return http.StatusInternalServerError, "failed to update password"
 }
