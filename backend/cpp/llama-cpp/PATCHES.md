@@ -258,6 +258,38 @@ Measured and not carried (do not add them back without new numbers):
   `add_scratch` users in `ggml/src/ggml-cuda/ggml-cuda.cu` once the pull
   request is split and merged; re-measure on a discrete GPU first.
 
+- Fusing the gate of the shared expert into the end of the MoE layer
+  (Qwen4-35B-A3B, CUDA; the idea of the public engine ALDRISE v8.1.0, which
+  overlaps the shared expert and defers its gate). The graph runs, per layer,
+  a gate mat-vec (F32, 2048 columns, one value per token), a sigmoid, a MUL of
+  the shared output by the gate and an ADD into the routed sum. The best case
+  of a fusion is one kernel that does sigmoid, MUL and ADD (bit-identical when
+  it keeps the two roundings), or the same work done inside the weighted
+  reduction or the `DSV4_HC_POST` kernel. It removes the sigmoid, the MUL and
+  the ADD and adds one read of the shared output. Not built: the bound is under
+  2% of both prompt and decode time, which is the line this series uses to
+  stop before writing a kernel. Measured with Nsight Systems on Thor (sm_110a),
+  `llama-bench -fa 1 -ub 2048`, kernels with 2048 output columns, one pass
+  after the warm-up pass (both are in the nsys file, so halve the totals):
+  at pp4096 the four kernels take 66 ms of 5,139 ms of kernel time (1.29%),
+  at pp16384 261 ms of 21,109 ms (1.24%). Per kernel at 16K: mat-vec 72.7 us
+  (624 calls), sigmoid 33.8 us (strided kernel, shared by other sigmoids),
+  MUL 120.0 us, ADD 157.5 us. The part a fusion can remove (sigmoid, MUL,
+  ADD, minus one extra read of the shared output, about 25% of the ADD) is
+  about 0.7% of Thor prompt time. At decode (tg128, 129 steps) a layer spends
+  2.6 us in the mat-vec, 1.5 us in the sigmoid, 1.8 us in the MUL and 1.8 us
+  in the ADD: 7.6 us of about 500 us per layer; removing all four gives 1.5%
+  and the fusable three give 0.7%. GB10 (not profiled again for this entry;
+  the GB10 profile of 0116 and 0117 gives 6.1% of 16K prompt time to all
+  element-wise kernels together): these kernels move the same bytes at the same
+  273 GB/s, so on the faster GB10 their share is larger, at most about 1.6%
+  for the group and about 1.2% for the fusable part at 16K, and under 1% at
+  decode. No setting reaches the 2% line. Do not redo this without a new
+  reason: a device or graph with more element-wise time (a model whose shared
+  expert is larger than the routed one, say). Probe: profile the shared-gate kernels
+  (grid 8 x 2048 MUL and 16384 ADD, 128 threads) and check that they are more
+  than 3% of the prompt.
+
 - Lean MTP prefill (the `qwen35` and `qwen35moe` MTP draft graphs keep only
   the output rows after the MTP attention; 12 lines in each of
   `src/models/qwen35.cpp` and `qwen35moe.cpp`, the same crop the
