@@ -1,9 +1,14 @@
 package nodes
 
 import (
+	"cmp"
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/xlog"
@@ -73,4 +78,61 @@ func existingFiles(paths []string, nodeName, trackingKey string) []string {
 // is no way to size that from here.
 func (r *SmartRouter) stagingPayloadBytes(trackingKey string, opts *pb.ModelOptions) int64 {
 	return r.planStaging(trackingKey, opts).bytes()
+}
+
+// diskHeadroomSizeTimeout bounds how long scheduling waits for one node to
+// report the files it holds. A file it has not reported by then counts in full,
+// as it did before nodes were asked at all.
+const diskHeadroomSizeTimeout = 5 * time.Second
+
+// stagedDiskRequirement returns, for each node, the free bytes it needs when
+// the files it already holds are counted: for every file, what its local size
+// exceeds the size of the file the node holds under the same key, plus the
+// margin (diskRequirementForMissing). An upload replaces the file under its
+// key, so a stale or partial copy gives its space back as it is overwritten;
+// sizes are enough, no hashing is needed. A file whose size the node does not
+// report counts in full. ok is false when there is nothing to size or the
+// stager cannot report sizes at all.
+func (r *SmartRouter) stagedDiskRequirement(ctx context.Context, trackingKey string, opts *pb.ModelOptions) (required func(BackendNode) uint64, ok bool) {
+	sizer, isSizer := r.fileStager.(RemoteFileSizer)
+	if !isSizer {
+		return nil, false
+	}
+	files := r.planStaging(trackingKey, opts).sizedFiles(trackingKey)
+	if len(files) == 0 {
+		return nil, false
+	}
+	// Largest first, so a node that cannot store what it is missing anyway is
+	// asked no further.
+	slices.SortFunc(files, func(a, b sizedFile) int { return cmp.Compare(b.size, a.size) })
+	unsupported := false
+	return func(n BackendNode) uint64 {
+		sizeCtx, cancel := context.WithTimeout(ctx, diskHeadroomSizeTimeout)
+		defer cancel()
+		var missing int64
+		asked := 0
+		for _, f := range files {
+			var held int64
+			if !unsupported && sizeCtx.Err() == nil && uint64(missing) <= n.AvailableDisk {
+				asked++
+				size, err := sizer.RemoteFileSize(sizeCtx, n.ID, f.key)
+				switch {
+				case errors.Is(err, errors.ErrUnsupported):
+					// The route cannot report sizes (S3 staging): no node can.
+					unsupported = true
+				case err != nil:
+					xlog.Debug("Could not read the size of a staged file on the node; counting it in full", "node", n.Name, "key", f.key, "error", err)
+				default:
+					held = size
+				}
+			}
+			if held < f.size {
+				missing += f.size - held
+			}
+		}
+		if asked < len(files) {
+			xlog.Debug("Stopped asking the node for the files it holds; the rest count in full", "node", n.Name, "asked", asked, "files", len(files), "error", sizeCtx.Err())
+		}
+		return diskRequirementForMissing(missing)
+	}, true
 }

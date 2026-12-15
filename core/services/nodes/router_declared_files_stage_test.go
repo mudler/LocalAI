@@ -118,6 +118,75 @@ var _ = Describe("stageModelFiles declared model files", func() {
 		Expect(stagedPaths()).To(ConsistOf(shards[0], shards[1], shards[2]))
 	})
 
+	It("sizes every file under the key staging uploads it under, and nothing else", func() {
+		// A directory model with the checksum sidecar the frontend writes beside
+		// every file it stages, plus a LoRA adapter, a LoRA base and a declared
+		// file outside the fields.
+		Expect(os.WriteFile(shards[0]+hashSidecarSuffix, []byte("hash"), 0o644)).To(Succeed())
+		extra := filepath.Join(filepath.Dir(mmproj), "extra.bin")
+		adapter := filepath.Join(filepath.Dir(mmproj), "adapter.gguf")
+		base := filepath.Join(filepath.Dir(mmproj), "base.gguf")
+		for _, p := range []string{extra, adapter, base} {
+			Expect(os.WriteFile(p, []byte(p), 0o644)).To(Succeed())
+		}
+		declared["dir"] = []string{extra}
+		o := &pb.ModelOptions{
+			Model: "llama-cpp/models/big", ModelFile: modelDir,
+			LoraAdapters: []string{adapter}, LoraBase: base,
+		}
+
+		var sized []string
+		for _, f := range router.planStaging("dir", o).sizedFiles("dir") {
+			sized = append(sized, f.key)
+		}
+		_, err := router.stageModelFiles(context.Background(), node, o, "dir")
+		Expect(err).ToNot(HaveOccurred())
+		var staged []string
+		for _, c := range stager.ensureCalls {
+			staged = append(staged, c.key)
+		}
+
+		Expect(sized).To(ConsistOf(staged))
+	})
+
+	It("sizes the option files and companions under the keys staging uploads them under", func() {
+		// A piper voice with its .onnx.json companion, option files relative
+		// to the model and to the models dir, an option directory, and an
+		// override outside the models dir.
+		root := GinkgoT().TempDir()
+		voiceDir := filepath.Join(root, "piper", "voice")
+		Expect(os.MkdirAll(filepath.Join(voiceDir, "espeak", "sub"), 0o755)).To(Succeed())
+		outside := GinkgoT().TempDir()
+		files := []string{
+			filepath.Join(voiceDir, "voice.onnx"), filepath.Join(voiceDir, "voice.onnx.json"),
+			filepath.Join(voiceDir, "tokens.txt"), filepath.Join(voiceDir, "espeak", "a"),
+			filepath.Join(voiceDir, "espeak", "sub", "b"), filepath.Join(root, "vae.bin"),
+			filepath.Join(outside, "extra.bin"),
+		}
+		for _, f := range files {
+			Expect(os.WriteFile(f, []byte(f), 0o644)).To(Succeed())
+		}
+		o := &pb.ModelOptions{
+			Model: "piper/voice/voice.onnx", ModelFile: files[0],
+			Options:   []string{"tokens:tokens.txt", "data:espeak", "vae:vae.bin"},
+			Overrides: []string{"extra:" + files[6]},
+		}
+
+		var sized []string
+		for _, f := range router.planStaging("voice", o).sizedFiles("voice") {
+			sized = append(sized, f.key)
+		}
+		_, err := router.stageModelFiles(context.Background(), node, o, "voice")
+		Expect(err).ToNot(HaveOccurred())
+		var staged []string
+		for _, c := range stager.ensureCalls {
+			staged = append(staged, c.key)
+		}
+
+		Expect(sized).To(HaveLen(len(files)))
+		Expect(sized).To(ConsistOf(staged))
+	})
+
 	It("stages only the named files for a model that declares none", func() {
 		_, err := router.stageModelFiles(context.Background(), node, opts(), "handwritten")
 		Expect(err).ToNot(HaveOccurred())
