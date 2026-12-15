@@ -740,7 +740,8 @@ type AuthConfig struct {
 	DatabaseURL         string // "postgres://..." or file path for SQLite
 	GitHubClientID      string
 	GitHubClientSecret  string
-	OIDCIssuer          string // OIDC issuer URL for auto-discovery (e.g. https://accounts.google.com)
+	GitHubAllowedOrgs   []string // GitHub sign-in needs an active membership of one of these orgs; empty: no limit
+	OIDCIssuer          string   // OIDC issuer URL for auto-discovery (e.g. https://accounts.google.com)
 	OIDCClientID        string
 	OIDCClientSecret    string
 	AdminEmail          string // auto-promote a verified OAuth/OIDC email on login
@@ -1693,6 +1694,14 @@ func WithAuthRegistrationMode(mode string) AppOption {
 func WithAuthLinkVerifiedEmail(link bool) AppOption {
 	return func(o *ApplicationConfig) {
 		o.Auth.LinkVerifiedEmail = link
+	}
+}
+
+// WithAuthGitHubAllowedOrgs limits GitHub sign-in to active members of at
+// least one of the given orgs. Names are case-insensitive.
+func WithAuthGitHubAllowedOrgs(orgs []string) AppOption {
+	return func(o *ApplicationConfig) {
+		o.Auth.GitHubAllowedOrgs = orgs
 	}
 }
 

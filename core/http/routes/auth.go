@@ -630,6 +630,7 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 			auth.OAuthParams{
 				GitHubClientID:     appConfig.Auth.GitHubClientID,
 				GitHubClientSecret: appConfig.Auth.GitHubClientSecret,
+				GitHubAllowedOrgs:  appConfig.Auth.GitHubAllowedOrgs,
 				OIDCIssuer:         appConfig.Auth.OIDCIssuer,
 				OIDCClientID:       appConfig.Auth.OIDCClientID,
 				OIDCClientSecret:   appConfig.Auth.OIDCClientSecret,

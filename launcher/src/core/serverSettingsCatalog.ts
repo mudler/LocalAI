@@ -52,6 +52,7 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'auth-api-key-hmac-secret', category: 'signin', type: 'secret', section: 'account-rules' },
   { flag: 'git-hub-client-id', category: 'signin', type: 'text', section: 'github-sign-in', example: 'Iv1.0123456789' },
   { flag: 'git-hub-client-secret', category: 'signin', type: 'secret', section: 'github-sign-in' },
+  { flag: 'github-allowed-orgs', category: 'signin', type: 'list', section: 'github-sign-in', example: 'my-org' },
   { flag: 'oidc-issuer', category: 'signin', type: 'url', section: 'company-sign-in-oidc', example: 'https://login.example.com' },
   { flag: 'oidc-client-id', category: 'signin', type: 'text', section: 'company-sign-in-oidc', needs: 'oidc-issuer' },
   { flag: 'oidc-client-secret', category: 'signin', type: 'secret', section: 'company-sign-in-oidc' },
