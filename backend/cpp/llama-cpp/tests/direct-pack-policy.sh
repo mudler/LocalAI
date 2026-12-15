@@ -35,21 +35,24 @@ int main(int argc, char ** argv) {
         assert(localai_direct_pack::enabled(0) == (eligible && TEST_SUPPORTED && allow));
     };
 
-    const device gb10  = { 1210, 48, GGML_BACKEND_DEVICE_TYPE_IGPU };
-    const device sm120 = { 1200, 170, GGML_BACKEND_DEVICE_TYPE_GPU };
+    const device gb10 = { 1210, 48, GGML_BACKEND_DEVICE_TYPE_IGPU };
+    const device rtx5090 = { 1200, 170, GGML_BACKEND_DEVICE_TYPE_GPU };
+    const device pro6000 = { 1200, 188, GGML_BACKEND_DEVICE_TYPE_GPU };
     check(gb10, true);
-    check(sm120, discrete);
-    for (device gpu : { gb10, sm120 }) {
+    check(rtx5090, discrete);
+    check(pro6000, discrete);
+    for (device gpu : { gb10, rtx5090, pro6000 }) {
         check(gpu, false, 2, 1);
         check(gpu, false, 1, 2);
         check(gpu, false, 1, 1, false);
     }
-    check({ 1210, 170, GGML_BACKEND_DEVICE_TYPE_GPU }, false);
-    check({ 1200, 170, GGML_BACKEND_DEVICE_TYPE_IGPU }, false);
-    for (int cc : { 800, 890, 1100, 1300 }) {
-        check({ cc, 170, GGML_BACKEND_DEVICE_TYPE_GPU }, false);
+    for (int nsm : { 170, 188 }) {
+        check({ 1200, nsm, GGML_BACKEND_DEVICE_TYPE_IGPU }, false);
+        for (int cc : { 800, 890, 900, 1000, 1100, 1210, 1300 }) {
+            check({ cc, nsm, GGML_BACKEND_DEVICE_TYPE_GPU }, false);
+        }
     }
-    for (int nsm : { 48, 169, 171, 188 }) {
+    for (int nsm : { 48, 169, 171, 187, 189 }) {
         check({ 1200, nsm, GGML_BACKEND_DEVICE_TYPE_GPU }, false);
     }
 }

@@ -655,7 +655,7 @@
             "options_localai_mmq_group": "자동은 SM80 또는 연산 능력 11.0 이상의 내장 NVIDIA GPU에서 적합한 형태를 선택합니다. 켜면 호환되는 다른 형태와 NVIDIA GPU도 시도합니다.",
             "options_localai_gdn_mma": "자동 모드에서는 SM80, Jetson AGX Orin과 Thor도 지원합니다. 끄면 모든 NVIDIA GPU에서 이 커널을 사용하지 않습니다.",
             "options_localai_ssm_conv_prefill": "호환되는 상태 공간 모델에서 프롬프트와 합성곱 상태를 한 번에 읽습니다. SM80, SM120, SM121 및 내장형 SM110 GPU에서 시퀀스당 512~2,048개 토큰의 배치에 적용됩니다. AMD gfx1151에서는 시퀀스당 128~2,048개 토큰이 필요합니다. 끄면 기존 구현을 사용합니다.",
-            "options_localai_direct_pack": "Q5_K 하향 투영을 위해 SwiGLU 출력을 Q8_1 형식으로 직접 패킹합니다. GB10 또는 RTX 5090과 같이 SM이 170개인 외장 SM120 GPU 하나만 표시되어야 합니다. SM120에서는 GGML_CUDA_ENABLE_UNIFIED_MEMORY 변수를 설정하지 마세요. 네이티브 NVFP4 게이트 및 상향 투영, 전문가 256개 중 8개, 마이크로배치당 토큰 2044개 또는 2048개를 사용할 때 적용됩니다. 끄면 별도로 패킹합니다.",
+            "options_localai_direct_pack": "Q5_K 하향 투영을 위해 SwiGLU 출력을 Q8_1 형식으로 직접 패킹합니다. GB10 또는 RTX 5090 또는 RTX PRO 6000 Blackwell Server Edition과 같이 SM이 170개 또는 188개인 외장 SM120 GPU 하나만 표시되어야 합니다. SM120에서는 GGML_CUDA_ENABLE_UNIFIED_MEMORY 변수를 설정하지 마세요. 네이티브 NVFP4 게이트 및 상향 투영, 전문가 256개 중 8개, 마이크로배치당 토큰 2044개 또는 2048개를 사용할 때 적용됩니다. 끄면 별도로 패킹합니다.",
             "options_localai_ngram_auto": "초안 모델과 MTP가 없으면 서버가 텍스트 자체에서 토큰을 제안합니다. 현재 단어가 마지막으로 나온 뒤 이어진 내용을 복사하고, 모델이 제안된 모든 토큰을 검증하므로 출력은 같습니다. 제안에 드는 비용을 측정해 이득이 없는 곳에서는 멈추므로, 일부를 디스크에서 실행하는 모델도 손해를 보지 않습니다. GB10에서 Qwen3-8B 스트림 1개일 때 입력을 반복하는 답변(코드 수정, 인용)은 2.7배에서 5.4배 빨랐고, 다른 텍스트는 이 기능이 없을 때 속도의 1% 이내였습니다. spec_type: none인 모델은 이 스위치가 켜져 있어도 이 제안을 받지 않습니다. 끔은 llama.cpp 동작을 유지합니다. 초안 모델이 없으면 제안하지 않습니다."
         },
         "fieldHints": {

@@ -82,7 +82,7 @@ description. `patch` ignores all of it.
 | `0111-auto-mtp-fit.patch` | When LocalAI detects an embedded MTP head at load time, prefer the placement from 0110 if it fits. Explicit drafting settings take priority. |
 | `0112-short-mtp.patch` | Pause automatic MTP for eight short greedy requests on the SM120 configuration below. Explicit drafting and fast sampling settings take priority. |
 | `0113-hip-ssm-conv-prefill.patch` | HIP prefill convolution on AMD gfx1151. The switch is shared with 0109. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to disable it. |
-| `0114-direct-pack.patch` | On one NVIDIA GB10 or RTX 5090, pack routed SwiGLU activations for a Q5_K down projection. Set `LLAMA_LOCALAI_DIRECT_PACK=0` or `localai_direct_pack:false` to disable it. |
+| `0114-direct-pack.patch` | On one NVIDIA GB10, RTX 5090 or RTX PRO 6000 Blackwell, pack routed SwiGLU activations for a Q5_K down projection. Set `LLAMA_LOCALAI_DIRECT_PACK=0` or `localai_direct_pack:false` to disable it. |
 | `0115-sophon.patch` | Load the DuplexJev audio projector, checkpoint audio and reasoning prefixes, and stream Sophon-TTS-Flash voices. |
 
 ## Runtime switches
@@ -107,7 +107,7 @@ switches, `true` requests the kernel and `false` disables it.
 `false` to use the autoregressive kernel on all NVIDIA GPUs.
 0109 is on for eligible shapes on SM80, SM120, SM121 and integrated SM110 GPUs.
 0113 uses the same switch on AMD gfx1151 with a different shape check.
-0114 is on for eligible NVFP4 and Q5_K projections on one NVIDIA GB10 or RTX 5090.
+0114 is on for eligible NVFP4 and Q5_K projections on one NVIDIA GB10, RTX 5090 or RTX PRO 6000 Blackwell.
 0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
@@ -5252,7 +5252,7 @@ HTTP gain. Median decode changes ranged from -0.67% to +0.45%. One run
 at microbatch 512 slowed by 36% during decode with a 512-token prompt.
 The other five pairs did not reproduce that loss.
 
-## Rules for 0114 (direct activation packing on GB10 and RTX 5090)
+## Rules for 0114 (direct activation packing on GB10 and selected discrete SM120 GPUs)
 
 The NVFP4 gate and up projections already share a CUDA kernel. On a
 matching graph, this kernel now packs its SwiGLU result in Q8_1 format
@@ -5261,8 +5261,9 @@ order. Weights, the gate and up matrix products, and the down matrix
 product retain their original formats and reductions.
 
 - Require one visible physical and logical CUDA device with native FP4
-  support. Use integrated SM121 (GB10) or discrete SM120 with 170
-  streaming multiprocessors (RTX 5090). For SM120, leave
+  support. Use integrated SM121 (GB10) or discrete SM120 with 170 or
+  188 streaming multiprocessors (RTX 5090 or RTX PRO 6000 Blackwell
+  Server Edition). For SM120, leave
   `GGML_CUDA_ENABLE_UNIFIED_MEMORY` unset. Setting it to any value
   excludes this path. The patch report indicates device eligibility.
   Actual dispatch also requires all the checks below.
@@ -5380,6 +5381,46 @@ launch pairs, with each mode first three times. After seven warmups
 per launch, the 36 paired bursts showed median changes of +0.06% in
 aggregate throughput, +0.01% in decode and −0.15% in first-token
 latency. The earlier drop did not repeat.
+
+### RTX PRO 6000 Blackwell Server Edition measurements for 0114
+
+We tested a discrete SM120 GPU with 188 streaming multiprocessors using
+CUDA 13.2, llama.cpp `467be7e230` and the RTX 5090 settings above.
+We compared the selector from LocalAI `eddf425eef` with a build that
+also accepts 188 SMs. Both used the same Q5_K down kernel.
+
+Four launch pairs gave 12 paired measurements per prompt length.
+Prefill improved in 7 of 12 pairs at 4,096 tokens and all 12 at
+16,384 tokens. The table gives median paired changes for 128 output
+tokens. All 32 single-stream response hashes matched, including warmups.
+
+| Prompt tokens | Prefill change | First token latency change | Decode change | End-to-end output rate change |
+| ---: | ---: | ---: | ---: | ---: |
+| 4,096 | +0.85% | −1.02% | +0.09% | +0.60% |
+| 16,384 | +1.94% | −1.02% | −0.12% | +0.56% |
+
+With 512 output tokens after a 4,096-token prompt, four measured
+pairs gave +1.26% prefill, −0.17% decode and −0.10% end-to-end rate.
+All six response hashes matched, including warmups.
+
+All eight operator cases passed in both switch modes. Separate CUDA
+profiles confirmed 78 direct launches per 4,096-token prompt and 312
+per 16,384-token prompt. Neither build launched the direct kernel in
+the four- or eight-stream profiles with 512-token inputs. Across six
+paired bursts per stream count, aggregate output changed by −0.22%
+at four streams and +0.16% at eight. First-token latency changed by
++1.87% and −0.45%, respectively.
+
+With matching slots and fixed input order across one, four and eight
+streams, all 3,584 greedy and 3,584 sampled token IDs matched. With
+independent requests, 13 of 32 texts matched at four streams and 10
+of 64 at eight, including the standard warmup.
+
+The guest reported PID 1 once per CUDA process. We verified this with
+one and two test processes. The monitor required an idle GPU before
+each launch and checked that a single GPU process row corresponded
+to an open GPU device in the workload's process tree. Timed requests
+recorded no server disk reads or swap.
 
 ## Rules for 0115 (Sophon Realtime v2)
 
