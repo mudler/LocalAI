@@ -141,7 +141,7 @@ func resetPassword(db *gorm.DB, email, password string) error {
 		}
 		user := users[0]
 		if user.Provider != auth.ProviderLocal {
-			return errors.New("password reset is only available for local accounts; use the identity provider for GitHub/OIDC accounts")
+			return errors.New("password reset is only available for local accounts. Use your identity provider to reset this password")
 		}
 		_, err := auth.ReplacePasswordInTransaction(tx, user.ID, hash, nil)
 		return err
