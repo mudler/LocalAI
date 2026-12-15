@@ -71,7 +71,7 @@ var _ = Describe("TTSLiveAdapter", func() {
 
 var _ = Describe("TTSLive reference transcript", func() {
 	var old func(lang, instruct, speaker string, refSamples unsafe.Pointer, refN int,
-		refText string, seed int64, temperature float32, topK int, topP, repPen float32, maxNew int,
+		refText string, seed int64, temperature float32, topK int64, topP, repPen float32, maxNew int64,
 		nextText, audio, user uintptr) int
 	var calls int
 	var gotRefText string
