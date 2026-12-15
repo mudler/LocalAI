@@ -427,7 +427,7 @@ function registerIpc(c: LauncherCore) {
     chooseLogExportPath,
     getUpdater: getUpdaterStatus,
     checkForLauncherUpdate,
-    installLauncherUpdate: () => installLauncherUpdate({ beforeQuit: () => c.shutdown(), relaunch, log: (m, level) => c.log(m, level) }),
+    installLauncherUpdate: () => installLauncherUpdate({ beforeQuit: () => c.shutdown(), markQuitting: () => { quitRequested = true }, clearQuitting: () => { quitRequested = false }, relaunch, log: (m, level) => c.log(m, level) }),
     relaunch: async () => relaunch(),
     openExternal,
     findFreePort: (from) => findFreePort(from),
