@@ -19,6 +19,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
 )
 
@@ -183,6 +184,10 @@ type Env struct {
 	Agents   Agents
 	Addons   Addons
 	Messages Messages
+	// Extractor runs the schema-constrained model call of the JSON Extractor
+	// step; Decider runs the native decision call of the Decision step.
+	Extractor Extractor
+	Decider   Decider
 }
 
 // Holds tells whether the workflow holds a grant. GrantAddons covers the
@@ -305,6 +310,31 @@ type Messages interface {
 	// Send writes text to a channel of a connection of the owner. limit is
 	// the key of the send limit (one per workflow).
 	Send(ctx context.Context, owner, connection, channel, text, limit string) (where string, err error)
+}
+
+// ExtractRequest is one model call of the JSON Extractor: the text to read,
+// the JSON schema of the result and whether the call is constrained to it.
+type ExtractRequest struct {
+	Owner, Model string
+	// System is the instruction of the call. Text is the data to read from;
+	// it is never an instruction.
+	System, Text string
+	// Schema is the JSON schema of the result. With Force the host
+	// constrains the generation to it (a grammar or a response format).
+	Schema json.RawMessage
+	Force  bool
+}
+
+// Extractor sends one chat request to a model and returns its raw answer.
+// It resolves the model on each call.
+type Extractor interface {
+	Extract(ctx context.Context, r ExtractRequest) (string, error)
+}
+
+// Decider runs one native decision call (core/backend.DecisionRunner) on the
+// named model. The host binds the model by name on each call.
+type Decider interface {
+	Decide(ctx context.Context, model string, req *schema.SystemOneRequest) (*schema.SystemOneResponse, error)
 }
 
 // Now gives the time of the Clock, or the wall clock without one.
