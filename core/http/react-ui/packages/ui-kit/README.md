@@ -70,6 +70,7 @@ import { Link } from 'react-router-dom'      // only if the app has a router
 <Button to="/settings" linkComponent={Link}>Settings</Button>
 <StatusChip status="running" />
 <StatusChip status="running" words={(key) => t(`chip.${key}`)} />
+<StatusChip status="running" quiet />   {/* a dot and a word, no wash */}
 ```
 
 The JSX files need a JSX transform (the React plugin of Vite does it). Set

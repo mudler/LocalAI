@@ -24,10 +24,15 @@ func Delegation(ctx context.Context, h Doer, operationID string) (contract.Deleg
 
 // Notify sends a message to the person through the connections they chose
 // (connector.notify). req.Purpose names one of the add-on's notifyPurposes:
-// the host sends it to every connection the person chose for that purpose, or
+// the host sends it to every default connection for that purpose, or
 // to their LocalAI inbox when none can take it and they allowed it
 // (NotifyResult.Inbox). Set it only when DelegationView.SupportsPurposes is
-// true, because an older host refuses it.
+// true, because an older host refuses it. To send to one connection, copy
+// its nonempty ConnectionID from the delegation into req.ConnectionID.
+// If it cannot take the message, the call fails without an inbox copy.
+// When DelegationView.NotificationDestinations is true, use DestinationID
+// with ConnectionID to pin a chat, or use DefaultDestinationIDs alone to
+// restrict automatic delivery. Never retry by dropping a selector.
 func Notify(ctx context.Context, h Doer, operationID string, req contract.NotifyRequest) (contract.NotifyResult, error) {
 	var r contract.NotifyResult
 	err := h.Do(ctx, operationID, contract.ConnectorNotifyOp, req, &r)
@@ -90,4 +95,25 @@ func PostToInbox(ctx context.Context, h Doer, operationID string, req contract.I
 	var r contract.InboxPostResult
 	err := h.Do(ctx, operationID, contract.InboxPostOp, req, &r)
 	return r, err
+}
+
+// RegisterResource makes the host know a resource that the add-on keeps
+// itself, for the person of the request that operationID names. key is the
+// add-on's own stable name for it. The returned ID is the one the person can
+// give to a saved agent and that the add-on then sees in Request.AgentLimit; a
+// repeat with the same key returns the same ID and created is false. It needs
+// a host of feature level 33 and a live request of a person.
+func RegisterResource(ctx context.Context, h Doer, operationID, key string) (id string, created bool, err error) {
+	var r contract.RegisterResourceResult
+	err = h.Do(ctx, operationID, contract.ResourceRegisterOp, contract.RegisterResourceRequest{Key: key}, &r)
+	return r.ResourceID, r.Created, err
+}
+
+// ReleaseResource removes the resource that RegisterResource returned for the
+// person of the request. released is false when the host has no such resource
+// of that person, so a retry is safe.
+func ReleaseResource(ctx context.Context, h Doer, operationID, resourceID string) (bool, error) {
+	var r contract.ReleaseResourceResult
+	err := h.Do(ctx, operationID, contract.ResourceReleaseOp, contract.ReleaseResourceRequest{ResourceID: resourceID}, &r)
+	return r.Released, err
 }

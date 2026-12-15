@@ -216,5 +216,8 @@
     "clear": "মুছুন",
     "removeNamed": "{{name}}সরান",
     "notInstalled": "ইনস্টল করা নেই"
+  },
+  "galleryWarnings": {
+    "unreadable": "পড়া যায়নি: {{source}}"
   }
 }

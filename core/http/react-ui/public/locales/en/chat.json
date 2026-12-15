@@ -117,6 +117,7 @@
     "editMessage": "Edit message",
     "editHelp": "Sending the edit removes everything after this message and runs the chat again.",
     "editSend": "Send edit",
+    "editResend": "Resend",
     "editCancel": "Cancel",
     "branch": "Branch from here"
   },
@@ -988,6 +989,7 @@
       "hold_cancelled": "Cancelled in the chat",
       "hold_expired": "Not confirmed in time",
       "hold_failed": "Could not be done",
+      "handover": "Handed-over work ended",
       "other": "Note",
       "why": "Why"
     }
@@ -1235,5 +1237,14 @@
     "closed": "These actions have ended.",
     "gone": "This action is no longer available.",
     "failed": "The choice could not be saved."
+  },
+  "wait": {
+    "agent": "<b>Waiting:</b> {{going}} of {{limit}} runs of this agent are active. Yours starts when one ends.",
+    "server": "<b>Waiting:</b> {{going}} of {{limit}} agent runs on this server are active. Yours starts when one ends.",
+    "next": "Next in line. Waiting since {{since}}.",
+    "place": "Place {{place}} in line. Waiting since {{since}}.",
+    "stop": "Stop waiting",
+    "placeholder": "Your message is in line. You can still write; it is sent after this one.",
+    "lapsed": "Not started: it waited {{minutes}} minutes for a free run of this agent and gave up. Your message is kept."
   }
 }

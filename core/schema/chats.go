@@ -57,6 +57,14 @@ type ChatsSwitches struct {
 	Connections connsets.Sets `json:"connections,omitempty"`
 }
 
+// ChatsSendTarget is one destination of a saved agent: a channel of one of
+// its owner's messaging connections. Both fields empty: a destination that is
+// not chosen yet, which matches nothing.
+type ChatsSendTarget struct {
+	Connection string `json:"connection"`
+	Channel    string `json:"channel"`
+}
+
 // ChatsAgent is a saved agent. The four lists are exact grants: an empty list
 // grants nothing, and a chat gets only what you may use at that moment.
 type ChatsAgent struct {
@@ -91,6 +99,15 @@ type ChatsAgent struct {
 	// them). Empty: the administrator's default. A profile the Sandbox does
 	// not have, or that you may not use, runs the default or base.
 	SandboxProfile string `json:"sandbox_profile"`
+	// RunsAtOnce is how many runs of this agent may go at the same time,
+	// whatever starts them: a chat, a trigger or an add-on. A further run
+	// waits its turn. Absent: no limit of its own (the server's limit
+	// chats_agent_runs_at_once still holds).
+	RunsAtOnce int `json:"runs_at_once,omitempty" example:"2"`
+	// ServerRunsAtOnce is the most agent runs the server allows at once. Read
+	// only: the editor shows it beside Runs at once. The server sets it when
+	// it writes an agent of its owner; a write ignores it.
+	ServerRunsAtOnce int `json:"server_runs_at_once,omitempty" example:"32"`
 	// Memory is the choice of notes for this agent: own (its own notes only),
 	// mine_and_own (reads your notes and its own, saves to its own; the
 	// default of a new agent in the interface), mine (your notes only) or
@@ -124,6 +141,12 @@ type ChatsAgent struct {
 	// A chat of the agent cannot change the set. An add-on with no entry gets
 	// none from the agent: the person chooses in the chat.
 	Connections connsets.Sets `json:"connections,omitempty"`
+	// SendTo lists the only destinations the agent may send messages to (Can
+	// send to). Empty: no list, and the usual permissions decide. With a
+	// list, a destination is checked again at every send, and listing it is
+	// what lets this agent send there: the permission of the agent of the
+	// connection is not asked. A list with no usable entry sends nowhere.
+	SendTo []ChatsSendTarget `json:"send_to,omitempty"`
 	// Resources names, for each add-on whose manifest scopes its resources per
 	// agent (by add-on ID), the resources the agent may use and the mode of
 	// each, read or write. An add-on of that kind with no entry gives the
@@ -235,6 +258,8 @@ type ChatsAgentNeed struct {
 	// agent asks for a network or a tool group that your chat starts without;
 	// you may turn it on in the chat). Kind network is the agent's network
 	// preset, kind tool-group an opt-in group of built-in tools it turns on.
+	// Kind destinations, with no label, says that the agent sends only to
+	// destinations of its owner, so your chats with it send nothing.
 	State string `json:"state" enums:"ok,missing,unavailable,ask" example:"missing"`
 }
 
@@ -325,6 +350,10 @@ type ChatsAgentWrite struct {
 	// A profile ID, or empty for the default; a value that is not a profile ID
 	// is 400.
 	SandboxProfile string `json:"sandbox_profile,omitempty"`
+	// RunsAtOnce is the limit of runs at once (see ChatsAgent). A write
+	// without it keeps the stored limit; 0 removes the limit; a number from 1
+	// to the server limit chats_agent_runs_at_once sets it (400 above it).
+	RunsAtOnce *int `json:"runs_at_once,omitempty" example:"2"`
 	// Memory is the choice of notes (see ChatsAgent). A write without it keeps
 	// the stored choice, so a client that does not know it cannot widen the
 	// agent; the value must be own, mine_and_own, mine or none (400 otherwise).
@@ -350,6 +379,12 @@ type ChatsAgentWrite struct {
 	// for that add-on. A single string is read as a set of one. An export file
 	// never carries it: a binding ID belongs to one server.
 	Connections connsets.Sets `json:"connections,omitempty"`
+	// SendTo is the list of destinations (see ChatsAgent). A write without it
+	// keeps the stored list; an empty list clears it. A new entry must be an
+	// approved channel of one of your own connections that can receive
+	// messages (400). An export file never carries the IDs: it says only that
+	// there is a list, and the imported agent sends nowhere until you choose.
+	SendTo []ChatsSendTarget `json:"send_to,omitempty"`
 	// Resources names the resources the agent may use for each add-on with
 	// per-agent resources (see ChatsAgent). A write without it keeps the
 	// stored list; an empty object clears it. Each mode is read or write (400
@@ -556,6 +591,9 @@ type ChatsConversationDetail struct {
 	// HostConsent is the card of a command of the built-in bash that waits for
 	// a yes while a turn runs; answer it with POST /api/chats/{id}/host-exec/consent.
 	HostConsent *ChatsHostConsent `json:"host_consent,omitempty"`
+	// Waiting is set while the chat waits for a free run of its agent (see
+	// ChatsAgentWait); POST /api/chats/{id}/stop-waiting takes it out of the line.
+	Waiting *ChatsAgentWait `json:"waiting,omitempty"`
 	// Loops are the loops of the chat, oldest first (GET /api/chats/{id}/loops).
 	Loops []ChatsLoop `json:"loops"`
 	// Jobs are the background jobs of the chat and of its sub-agents, running
@@ -756,6 +794,31 @@ type ChatsContextResult struct {
 type ChatsSendResponse struct {
 	Started   bool   `json:"started"`
 	PendingID string `json:"pending_id,omitempty"`
+	// Waiting is true when the chat's agent runs as many runs at once as it
+	// may: the message is kept under PendingID and the chat waits in line for
+	// a free place (see ChatsConversationDetail.Waiting). It starts by itself.
+	Waiting bool `json:"waiting,omitempty"`
+}
+
+// ChatsAgentWait is where a chat stands in the line of its agent, which runs as
+// many runs at once as it may (the agent's Runs at once, or the server's limit
+// chats_agent_runs_at_once). The chat's message is kept and starts by itself
+// when a place is free.
+type ChatsAgentWait struct {
+	AgentID   string `json:"agent_id"`
+	AgentName string `json:"agent_name,omitempty"`
+	// Place is 1 for the next run to start. Zero when TimedOut.
+	Place int       `json:"place"`
+	Since time.Time `json:"since"`
+	// Going of Limit runs hold a place now. Scope is "agent" when the limit is
+	// the agent's own and "server" when it is the server's.
+	Going int    `json:"going"`
+	Limit int    `json:"limit"`
+	Scope string `json:"scope" enums:"agent,server"`
+	// TimedOut says the run waited longer than TimeoutSeconds and was given
+	// up: it holds no place and does not start. Its message is kept.
+	TimedOut       bool `json:"timed_out,omitempty"`
+	TimeoutSeconds int  `json:"timeout_seconds"`
 }
 
 // ChatsPending is a message that waits for the model's next request. Text is
@@ -1532,6 +1595,9 @@ type ChatsAddonResources struct {
 	Noun       string `json:"noun,omitempty" example:"database"`
 	NounPlural string `json:"noun_plural,omitempty" example:"databases"`
 	Language   string `json:"language,omitempty" example:"it"`
+	// AgentDefault is "all" when an agent with no list of this add-on may use
+	// every resource; empty when no list means no resource.
+	AgentDefault string `json:"agent_default,omitempty" enums:"all" example:"all"`
 }
 
 // ChatsAgentResourceChoice is one resource you can give an agent.
@@ -2149,6 +2215,10 @@ type ChatsTriggerRun struct {
 	Ended   *time.Time `json:"ended,omitempty"`
 	// Tokens is what the run's model requests used, when it is known.
 	Tokens int `json:"tokens,omitempty"`
+	// Waiting is set while the run waits for a free run of the trigger's agent
+	// (see ChatsAgentWait). A run that waited too long ends as failed with the
+	// reason.
+	Waiting *ChatsAgentWait `json:"waiting,omitempty"`
 }
 
 // ChatsTriggerRunList is the response of the runs endpoint.
@@ -2331,6 +2401,14 @@ type ChatsConnectorPaired struct {
 	SenderID  string    `json:"sender_id"`
 	PairedAt  time.Time `json:"paired_at"`
 	ExpiresAt time.Time `json:"expires_at"`
+	// Me says that the owner marked the account as their own.
+	Me bool `json:"me"`
+}
+
+// ChatsConnectorPairedRequest is what the owner sets on a paired sender.
+type ChatsConnectorPairedRequest struct {
+	// Me marks the account as the owner's own. Absent means false.
+	Me bool `json:"me"`
 }
 
 // ChatsConnectorAccessDecision is whether one kind of sender may use one
@@ -2531,6 +2609,36 @@ type ChatsConnectorAccessPreviewRequest struct {
 type ChatsConnectorPairing struct {
 	Code    string    `json:"code"`
 	Expires time.Time `json:"expires"`
+}
+
+// ChatsConnectorNotifyChoice is a chat that the host knows for a connection and
+// that the owner may choose for notifications.
+type ChatsConnectorNotifyChoice struct {
+	Chat string `json:"chat"`
+	Name string `json:"name,omitempty"`
+	// Source is paired, allowed, seen or place.
+	Source string `json:"source"`
+	// Direct says the host saw this chat as one-to-one with a person.
+	Direct bool `json:"direct"`
+}
+
+// ChatsConnectorNotify says where messages for the owner of a connection go.
+type ChatsConnectorNotify struct {
+	// NotifyChat is the chat the owner chose, or empty.
+	NotifyChat string `json:"notify_chat"`
+	// UsingChat is the chat messages go to now, empty when there is none; it is
+	// NotifyChat when that is set, else the one chat the host took without a
+	// doubt (see UsingSource). It is never stored.
+	UsingChat string `json:"using_chat"`
+	// UsingSource is set, paired or allowed; empty with no chat.
+	UsingSource string                       `json:"using_source,omitempty"`
+	Choices     []ChatsConnectorNotifyChoice `json:"choices"`
+}
+
+// ChatsConnectorNotifySet is the body that chooses a notification chat.
+type ChatsConnectorNotifySet struct {
+	// Chat is one of the chats that the read of the same route lists.
+	Chat string `json:"chat"`
 }
 
 // ChatsConnectorRole is a role that a kind can give to a sender.

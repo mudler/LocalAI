@@ -63,7 +63,7 @@ export default function Prometheus() {
   const query = 'histogram_quantile(0.95, sum by (le) (rate(api_call_bucket[5m])))'
 
   return (
-    <div className="page page--wide tf-page tf-page--narrow" data-testid="prometheus-page">
+    <div className="page tf-page" data-testid="prometheus-page">
       <header className="tf-head tf-head--col">
         <h1 className="tf-title">{t('prometheus.title')}</h1>
         <p className="tf-lede">{t('prometheus.lede')}</p>

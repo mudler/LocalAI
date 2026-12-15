@@ -76,7 +76,8 @@
         "list": "Elenco",
         "metric": "Metrica",
         "chats": "Ultime chat",
-        "page": "Pagina"
+        "page": "Pagina",
+        "addon": "Add-on"
       },
       "left": "{{count}} rimanenti",
       "fromChats": "dalle chat",
@@ -198,6 +199,20 @@
         "nothingToRevert": "Non c'è una versione precedente da ripristinare.",
         "revertFailed": "Il ripristino non è riuscito.",
         "removeFailed": "Non è stato possibile rimuovere la pagina dalla Home."
+      },
+      "addon": {
+        "from": "Dagli add-on",
+        "add": "Aggiungi",
+        "addNamed": "Aggiungi {{name}}",
+        "loading": "Caricamento del widget",
+        "failed": "Questo widget non è stato caricato",
+        "retry": "Riprova",
+        "off": "{{name}} è disattivato.",
+        "stopped": "{{name}} non è in esecuzione.",
+        "removed": "{{name}} non è installato, oppure non puoi usarlo.",
+        "denied": "Non puoi usare gli add-on.",
+        "gone": "{{name}} non offre più questo widget.",
+        "remove": "Rimuovi widget"
       }
     },
     "fields": {

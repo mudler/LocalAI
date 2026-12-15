@@ -97,8 +97,9 @@ type Recovery struct {
 }
 
 type lockSet struct {
-	mu   sync.Mutex
-	busy map[string]bool
+	portable sync.Mutex
+	mu       sync.Mutex
+	busy     map[string]bool
 }
 
 // New returns a Recovery. Config.Root must be an absolute path.
@@ -140,7 +141,28 @@ func (r *Recovery) SetPolicy(p PolicyPort) { r.cfg.Policy = p }
 // SetAccount sets the account directory.
 func (r *Recovery) SetAccount(f func(context.Context, string) error) { r.cfg.Account = f }
 
+// Busy reports whether recovery reserved this add-on. The lifecycle
+// owner checks it while holding the same state lock that protects Info.
+func (r *Recovery) Busy(addonID string) bool {
+	r.locks.mu.Lock()
+	defer r.locks.mu.Unlock()
+	return r.locks.busy[addonID] || r.portablePending(addonID)
+}
+
 func (r *Recovery) lock(addonID string) (func(), error) {
+	release, err := r.reserve(addonID)
+	if err != nil {
+		return nil, err
+	}
+	if r.portablePending(addonID) {
+		release()
+		return nil, ErrNeedsRecovery
+	}
+	return release, nil
+}
+
+// Only settlement may reserve an add-on with an interrupted portable restore.
+func (r *Recovery) reserve(addonID string) (func(), error) {
 	r.locks.mu.Lock()
 	defer r.locks.mu.Unlock()
 	if r.locks.busy[addonID] {

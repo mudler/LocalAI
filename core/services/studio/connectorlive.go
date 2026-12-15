@@ -338,6 +338,18 @@ func (c *Connectors) flush(b connectors.Binding, token string, m contract.Connec
 	}
 }
 
+// removePreview deletes the preview of l, which shows in the wrong place.
+func (c *Connectors) removePreview(b connectors.Binding, token string, m contract.ConnectorMessage, l *liveReply) {
+	if l.id == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), editTimeout)
+	defer cancel()
+	if err := c.send(ctx, b, contract.ConnectorRequest{Op: contract.ConnectorOpDelete, Token: token, Chat: m.Chat, Thread: m.Thread, MessageID: l.id}); err != nil {
+		c.log.Debug("studio: could not remove a connector preview", "binding", b.ID, "kind", b.Kind, "error", err)
+	}
+}
+
 // finish sends the answer of a turn. It replaces the working message, when
 // there is one; when that cannot be done, the add-on deletes the working
 // message after it posts the answer. If the answer cannot be sent at all, the

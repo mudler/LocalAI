@@ -68,6 +68,20 @@ func DiskRequirementFor(payloadBytes int64) uint64 {
 // empties the candidate pool.
 func (n BackendNode) reportsDisk() bool { return n.TotalDisk > 0 }
 
+// nodesWithDiskHeadroom filters candidates down to those that can actually
+// store a model needing `required` free bytes on their models filesystem.
+func nodesWithDiskHeadroom(candidates []BackendNode, required uint64) []BackendNode {
+	fit := make([]BackendNode, 0, len(candidates))
+	for _, n := range candidates {
+		// A worker with storage reclaim of its staged models frees space
+		// before it accepts a transfer, so that space counts too.
+		if !n.reportsDisk() || n.AvailableDisk+n.ReclaimableDisk >= required {
+			fit = append(fit, n)
+		}
+	}
+	return fit
+}
+
 // diskRequirementForMissing returns the free bytes a node must have when
 // staging still has to write missingBytes there (the rest of the payload is
 // already on the node). A node that holds every file keeps only the minimum
@@ -80,15 +94,11 @@ func diskRequirementForMissing(missingBytes int64) uint64 {
 	return DiskRequirementFor(missingBytes)
 }
 
-// nodesWithDiskHeadroom filters candidates down to those that can actually
-// store a model needing `required` free bytes on their models filesystem.
-func nodesWithDiskHeadroom(candidates []BackendNode, required uint64) []BackendNode {
-	fit, _ := nodesWithDiskHeadroomFor(candidates, func(BackendNode) uint64 { return required })
-	return fit
-}
-
-// nodesWithDiskHeadroomFor is nodesWithDiskHeadroom with a requirement for
-// each node. It also describes every node it drops, with what that node needs.
+// nodesWithDiskHeadroomFor filters candidates with a requirement for each
+// node, for a model whose files a node may already hold. It compares with the
+// free space alone: the reclaimable space a worker reports can include the
+// files of this very model, which then count as held already. It also
+// describes every node it drops, with what that node needs.
 func nodesWithDiskHeadroomFor(candidates []BackendNode, required func(BackendNode) uint64) (fit []BackendNode, short []string) {
 	fit = make([]BackendNode, 0, len(candidates))
 	for _, n := range candidates {

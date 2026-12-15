@@ -2,7 +2,10 @@ package p2prelaymgr_test
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"net"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -11,6 +14,8 @@ import (
 	"github.com/libp2p/go-libp2p/core/crypto"
 	"github.com/libp2p/go-libp2p/core/host"
 	"github.com/libp2p/go-libp2p/core/peer"
+	"github.com/libp2p/go-libp2p/core/protocol"
+	"github.com/mudler/xlog"
 	ma "github.com/multiformats/go-multiaddr"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -119,10 +124,23 @@ type server struct {
 	nodes  []string
 }
 
-func newServer() *server {
+func newServer() *server { return newServerWith(nil) }
+
+// openGate admits every peer and stream, so that only the relay decides who
+// reaches a server in the specs that test the relay.
+type openGate struct{}
+
+func (openGate) AdmitConn(peer.ID) bool                { return true }
+func (openGate) AdmitStream(peer.ID, protocol.ID) bool { return true }
+
+// newOpenServer is a server that admits any device.
+func newOpenServer() *server { return newServerWith(openGate{}) }
+
+func newServerWith(gate p2pnet.Gate) *server {
 	h, err := p2pnet.New(context.Background(), p2pnet.Config{
 		IdentityPath: filepath.Join(GinkgoT().TempDir(), "identity.key"),
 		ListenAddrs:  []string{"/ip4/127.0.0.1/tcp/0"},
+		Gate:         gate,
 	})
 	Expect(err).ToNot(HaveOccurred())
 	DeferCleanup(h.Close)
@@ -205,4 +223,26 @@ func (s *server) members(relayID string) []string {
 		}
 	}
 	return out
+}
+
+func portFromAddrs(h host.Host) string {
+	_, p, _ := net.SplitHostPort(tcpHostPort(h.Addrs()))
+	return p
+}
+
+func peerID(s string) peer.ID {
+	id, err := peer.Decode(s)
+	Expect(err).ToNot(HaveOccurred())
+	return id
+}
+
+func readFile(path string) ([]byte, error) { return os.ReadFile(path) }
+
+// captureLogs sends the logs of every level to w for the rest of the spec,
+// then puts back the logger that xlog builds from the environment.
+func captureLogs(w io.Writer) {
+	xlog.SetLogger(xlog.NewLoggerWithHandler(slog.NewTextHandler(w, &slog.HandlerOptions{Level: slog.LevelDebug}), xlog.LogLevel("debug")))
+	DeferCleanup(func() {
+		xlog.SetLogger(xlog.NewLogger(xlog.LogLevel(os.Getenv(xlog.EnvLogLevel)), os.Getenv(xlog.EnvLogFormat)))
+	})
 }

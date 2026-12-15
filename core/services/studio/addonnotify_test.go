@@ -9,6 +9,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/addons/slack/slacktest"
 	"github.com/mudler/LocalAI/addons/telegram/transport"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio"
@@ -62,7 +63,7 @@ var _ = Describe("add-on actions in a messaging app", func() {
 			acts = append(acts, contract.MessageAction{ID: contract.DelegatedActionsPrefix + tok, Label: l})
 		}
 		Expect(x.store.AddActions(ctx, rows)).To(Succeed())
-		_, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "Deploy the build?", acts, code, nil)
+		_, _, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "Deploy the build?", acts, code, nil, nil)
 		Expect(err).NotTo(HaveOccurred())
 		return toks
 	}
@@ -81,6 +82,83 @@ var _ = Describe("add-on actions in a messaging app", func() {
 			"message": map[string]any{"message_id": 5, "chat": map[string]any{"id": from, "type": "private"}}}})
 	}
 
+	It("posts only to approved, explicitly checked destinations without a default chat", func() {
+		fake := &placeAddon{}
+		kind := contract.ConnectorKind{ID: "chatty", Title: "Chatty", Delivery: contract.DeliveryPull}
+		tr := studiobot.NewTransport(studiobot.Addon{ID: "chat-addon", Kind: kind, Runtime: fake})
+		r := newConnRigOpts(newShared(), connStore(), tr, connSay("Hi"), nil, nil)
+		b := r.bind(studio.ConnectorInput{Kind: "chatty", Token: "tok", Allow: []string{"11", "12"}, Channels: []connectors.Channel{{ID: "C1", Label: "Stock", Approved: true}, {ID: "C2", Label: "Dispatch", Approved: true}, {ID: "C3", Label: "Returns"}}})
+		list, err := r.conns.OwnerAddonBindings(ctx, alice)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(list).To(HaveLen(1))
+		Expect(list[0].Channels).To(HaveLen(2))
+		Expect(list[0].Notify.Chat).To(BeEmpty())
+		for _, chat := range []string{"C1", "C2", "C3", "Stock"} {
+			_, _, err = r.conns.PostCheckedAddonMessage(ctx, b.ID, "Count", nil, "", nil, nil, chat, func(context.Context) bool { return true })
+			if chat == "C1" || chat == "C2" {
+				Expect(err).NotTo(HaveOccurred())
+			} else {
+				Expect(err).To(MatchError(studio.ErrBindingOff))
+			}
+		}
+		_, _, err = r.conns.PostCheckedAddonMessage(ctx, b.ID, "Count", nil, "", nil, nil, "C1", func(context.Context) bool { return false })
+		Expect(err).To(HaveOccurred())
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+		var chats []string
+		for _, req := range fake.ops {
+			if req.Op == contract.ConnectorOpSend {
+				chats = append(chats, req.Chat)
+			}
+		}
+		Expect(chats).To(Equal([]string{"C1", "C2"}))
+	})
+
+	It("rejects a tap when the notification grant cannot be revalidated", func() {
+		x := setupKind(true)
+		now := x.r.sh.clock.Now()
+		row := delegations.Action{Token: "revoked", Notification: "n", AddonID: "notes", Delegation: x.d.ID, UserID: alice, Binding: x.b.ID, Chat: "11", CreatedAt: now, ExpiresAt: now.Add(time.Hour), Action: "go", Label: "Go", Route: &delegations.NotificationRoute{DestinationID: "gone"}}
+		Expect(x.store.AddActions(ctx, []delegations.Action{row})).To(Succeed())
+		tap(x.bot, 1, 11, contract.DelegatedActionsPrefix+row.Token)
+		waitFor("the refusal", func() bool { return len(x.bot.answers()) == 1 })
+		Expect(x.bot.answers()[0]).To(Equal("This action is no longer available."))
+		Expect(x.store.Pending(ctx, "notes", 10)).To(BeEmpty())
+	})
+
+	It("takes a Slack mention and a followed thread reply in the selected channel only", func() {
+		store, err := delegations.NewFileStore("")
+		Expect(err).NotTo(HaveOccurred())
+		r, b := newSlackRigDeclaring(connSay("Ordinary message."), studio.ConnectorInput{Allow: []string{"U1"}, Channels: []connectors.Channel{{ID: "C1", Approved: true}}, Options: map[string]string{"followThreads": "any"}}, nil, func(o *studio.ConnectorOptions) {
+			o.AddonActions = store
+			o.NotificationAllowed = func(_ context.Context, a delegations.Action) bool { return a.Chat == "C1" }
+		})
+		now := r.sh.clock.Now()
+		d, err := store.Put(ctx, alice, "notes", b.ID, "", now)
+		Expect(err).NotTo(HaveOccurred())
+		sendQuestion := func(token string) string {
+			row := delegations.Action{Token: token, Notification: token, AddonID: "notes", Delegation: d.ID, UserID: alice, Binding: b.ID, Chat: "C1", Action: "ok", Label: "OK", Word: contract.ReplyWord("OK " + code), CreatedAt: now, ExpiresAt: now.Add(time.Hour), Route: &delegations.NotificationRoute{DestinationID: "chosen"}}
+			Expect(store.AddActions(ctx, []delegations.Action{row})).To(Succeed())
+			_, _, err := r.conns.PostCheckedAddonMessage(ctx, b.ID, "Ready?", []contract.MessageAction{{ID: contract.DelegatedActionsPrefix + token, Label: "OK"}}, code, nil, nil, "C1", func(context.Context) bool { return true })
+			Expect(err).NotTo(HaveOccurred())
+			posts := r.answers()
+			Expect(posts[len(posts)-1].Channel).To(Equal("C1"))
+			return posts[len(posts)-1].TS
+		}
+		thread := sendQuestion("first")
+		r.slack.Push(slackApp, slacktest.Mention("C2", "U1", "UBOT", "OK "+code, ""))
+		waitFor("ordinary message", func() bool { return len(r.answers()) == 2 })
+		Expect(store.Pending(ctx, "notes", 10)).To(BeEmpty())
+		r.slack.Push(slackApp, slacktest.Mention("C1", "U1", "UBOT", "OK "+code, thread))
+		waitFor("first answer", func() bool { return len(r.answers()) == 3 })
+		Expect(store.Pending(ctx, "notes", 10)).To(HaveLen(1))
+		sendQuestion("next")
+		r.slack.Push(slackApp, slacktest.Reply("C1", "U1", "OK "+code, thread))
+		waitFor("second answer", func() bool { return len(r.answers()) == 5 })
+		got, err := store.Pending(ctx, "notes", 10)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(HaveLen(2))
+		Expect(got[1].Via).To(Equal("reply"))
+	})
 	It("sends the words to reply with on a kind without buttons", func() {
 		x := setup()
 		send(x, "Deploy", "Wait")
@@ -158,11 +236,11 @@ var _ = Describe("add-on actions in a messaging app", func() {
 	It("tells the poster when a queued message could not be sent", func() {
 		x := setup()
 		for i := 0; i < 20; i++ {
-			_, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "m", nil, "", nil)
+			_, _, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "m", nil, "", nil, nil)
 			Expect(err).NotTo(HaveOccurred())
 		}
 		var failed atomic.Int32
-		queued, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "Deploy?", []contract.MessageAction{{ID: contract.DelegatedActionsPrefix + "t", Label: "Deploy"}}, code, func() { failed.Add(1) })
+		queued, _, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "Deploy?", []contract.MessageAction{{ID: contract.DelegatedActionsPrefix + "t", Label: "Deploy"}}, code, nil, func() { failed.Add(1) })
 		Expect(err).NotTo(HaveOccurred())
 		Expect(queued).To(BeTrue())
 		x.bot.setFail("sendMessage", func() (int, string) {
@@ -170,6 +248,22 @@ var _ = Describe("add-on actions in a messaging app", func() {
 		})
 		x.r.sh.clock.Advance(61 * time.Second)
 		waitFor("the failure", func() bool { return failed.Load() == 1 })
+	})
+
+	It("logs no words of a reminder that waited and could not be sent", func() {
+		x := setup()
+		for i := 0; i < 20; i++ {
+			_, _, err := x.r.conns.PostAddonMessage(ctx, x.b.ID, "m", nil, "", nil, nil)
+			Expect(err).NotTo(HaveOccurred())
+		}
+		Expect(x.r.conns.PostReminder(ctx, x.b.ID, "Title SENTINEL-queued", nil, "")).To(Succeed())
+		Expect(x.r.conns.Queued(x.b.ID)).To(Equal(1))
+		x.bot.setFail("sendMessage", func() (int, string) {
+			return http.StatusBadRequest, `{"ok":false,"error_code":400,"description":"Bad Request: cannot send Title SENTINEL-queued"}`
+		})
+		x.r.sh.clock.Advance(61 * time.Second)
+		Eventually(x.r.logs.String).Should(ContainSubstring("could not send a queued connector message"))
+		Consistently(x.r.logs.String, 200*time.Millisecond).ShouldNot(ContainSubstring("SENTINEL"))
 	})
 
 	It("ignores a sender the binding does not accept", func() {
@@ -240,9 +334,9 @@ var _ = Describe("add-on actions in a messaging app", func() {
 	It("refuses to send to a binding that is off or has no notification chat", func() {
 		x := setup()
 		quiet := x.r.bind(studio.ConnectorInput{Allow: []string{"11"}})
-		_, err := x.r.conns.PostAddonMessage(ctx, quiet.ID, "hi", nil, "", nil)
+		_, _, err := x.r.conns.PostAddonMessage(ctx, quiet.ID, "hi", nil, "", nil, nil)
 		Expect(err).To(MatchError(studio.ErrBindingOff))
-		_, err = x.r.conns.PostAddonMessage(ctx, "missing", "hi", nil, "", nil)
+		_, _, err = x.r.conns.PostAddonMessage(ctx, "missing", "hi", nil, "", nil, nil)
 		Expect(err).To(MatchError(studio.ErrBindingOff))
 		ab, err := x.r.conns.AddonBindingOf(ctx, x.b.ID)
 		Expect(err).NotTo(HaveOccurred())

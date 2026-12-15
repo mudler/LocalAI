@@ -9,6 +9,49 @@ import AddonMenu from './AddonMenu'
 import { addedByAddon, stateChip } from './addonState'
 import { isLocalFile } from './fileInstall'
 
+// The one state of a row, as a quiet chip: a running operation, a decision
+// waiting for an administrator, a failure, a connection that needs setup, an
+// update, else the process state. Shared by the list and the table.
+export function rowFacts({ tile, attention = '', needsSetup = false, updateVersion = '', waitingApproval = false, upgrading = null }) {
+  const app = tile.app
+  const updating = Boolean(app && !app.operation && !upgrading && !waitingApproval && (app.update === 'update-pending' || updateVersion))
+  const setup = Boolean(app && needsSetup && !app.operation && !upgrading && !waitingApproval && attention !== 'failed')
+  return { app, updating, setup }
+}
+
+export function RowState({ tile, attention = '', needsSetup = false, updateVersion = '', waitingApproval = false, upgrading = null }) {
+  const { t } = useTranslation('addons')
+  const { app, updating, setup } = rowFacts({ tile, attention, needsSetup, updateVersion, waitingApproval, upgrading })
+  if (!app) return null
+  if (app.operation || upgrading) return <OperationChip app={app} upgrading={upgrading} className="ao-tile__state" />
+  if (waitingApproval) return <ApprovalChip />
+  if (attention === 'failed') return <StateChip app={app} className="ao-tile__state" />
+  if (setup) return <span className="ao-state ao-tile__state" data-state="needs-setup" data-tone="warn" data-testid="needs-setup-chip"><StatusChip tone="warn" label={t('state.needsSetup')} quiet /></span>
+  if (updating) return <UpdateChip version={updateVersion} />
+  return <StateChip app={app} className="ao-tile__state" />
+}
+
+// The one action of a row. A failure, a missing setup or an approval that
+// waits leads to the details (or the approval) and is the one filled button, as
+// it is the decision; an update the administrator can start is the upgrade
+// control; a running page opens.
+export function RowAction({ tile, attention = '', needsSetup = false, waitingApproval = false, upgrade = null, upgradeInline = false, onOpenDetail, onApprove, busy = false }) {
+  const { t } = useTranslation('addons')
+  const { t: tn } = useTranslation('nav')
+  const title = tile.titleKey ? tn(tile.titleKey) : tile.title
+  const app = tile.app
+  const setup = Boolean(app && needsSetup && !app.operation && attention !== 'failed')
+  if (attention === 'failed' || setup) {
+    return <Button size="sm" variant={setup ? 'primary' : 'secondary'} onClick={() => onOpenDetail(tile.id)} aria-label={t(setup ? 'card.setUpNamed' : 'card.reviewNamed', { name: title })} data-testid="tile-fix">{t(setup ? 'card.setUp' : 'card.review')}</Button>
+  }
+  if (waitingApproval && onApprove) {
+    return <Button size="sm" variant="primary" disabled={busy} onClick={() => onApprove(tile.id)} aria-label={t('hostAccess.waiting.reviewNamed', { name: title })} data-testid="tile-approve">{t('card.review')}</Button>
+  }
+  if (upgrade && upgradeInline) return <span className="ao-tile__act" data-testid="tile-upgrade">{upgrade}</span>
+  if (tile.target) return <Button size="sm" to={tile.target} aria-label={t('card.openNamed', { name: title })}>{t('apps.open')}</Button>
+  return null
+}
+
 // One installed add-on as a row: its icon, its name with one plain state, one
 // line of what it does, and a quiet line of facts (page, tools, version). The
 // row body selects the add-on (its details open beside the list). On the right
@@ -16,37 +59,17 @@ import { isLocalFile } from './fileInstall'
 // reordering, Details and Remove. The state is one chip: a running operation,
 // a decision waiting for an administrator, an update, a connection that needs
 // setup, else the process state.
-export default function AddonRow({ tile, pinned, attention = '', needsSetup = false, updateVersion = '', waitingApproval = false, sourceId = '', onPin, onMove, onOpenDetail, onRemove, upgrade, upgradeInline = false, upgrading = null, operation = null }) {
+export default function AddonRow({ tile, pinned, attention = '', needsSetup = false, updateVersion = '', waitingApproval = false, sourceId = '', onPin, onMove, onOpenDetail, onApprove, approveBusy = false, onRemove, upgrade, upgradeInline = false, upgrading = null, operation = null }) {
   const { t } = useTranslation('addons')
   const { t: tn } = useTranslation('nav')
   const title = tile.titleKey ? tn(tile.titleKey) : tile.title
   const app = tile.app
   const added = app ? addedByAddon(app) : { page: tile.source === 'builtin', tools: 0 }
-  const updating = Boolean(app && !app.operation && !upgrading && !waitingApproval && (app.update === 'update-pending' || updateVersion))
-  const setup = Boolean(app && needsSetup && !app.operation && !upgrading && !waitingApproval && attention !== 'failed')
+  const { setup } = rowFacts({ tile, attention, needsSetup, updateVersion, waitingApproval, upgrading })
   const stateText = !app ? t('meta.builtin') : setup ? t('state.needsSetup') : t(`state.${stateChip(app).key}`)
-
-  let chip = null
-  if (app) {
-    if (app.operation || upgrading) chip = <OperationChip app={app} upgrading={upgrading} className="ao-tile__state" />
-    else if (waitingApproval) chip = <ApprovalChip />
-    else if (attention === 'failed') chip = <StateChip app={app} className="ao-tile__state" />
-    else if (setup) chip = <span className="ao-state ao-tile__state" data-state="needs-setup" data-testid="needs-setup-chip"><StatusChip tone="warn" label={t("state.needsSetup")} /></span>
-    else if (updating) chip = <UpdateChip version={updateVersion} />
-    else chip = <StateChip app={app} className="ao-tile__state" />
-  }
-
-  // The one action. A failure or a missing setup leads to the details; an
-  // update the administrator can start is the upgrade control; a running page
-  // opens.
-  let action = null
-  if (attention === 'failed' || setup) {
-    action = <Button size="sm" onClick={() => onOpenDetail(tile.id)} aria-label={t(setup ? 'card.setUpNamed' : 'card.reviewNamed', { name: title })} data-testid="tile-fix">{t(setup ? 'card.setUp' : 'card.review')}</Button>
-  } else if (upgrade && upgradeInline) {
-    action = <span className="ao-tile__act" data-testid="tile-upgrade">{upgrade}</span>
-  } else if (tile.target) {
-    action = <Button size="sm" to={tile.target} aria-label={t('card.openNamed', { name: title })}>{t('apps.open')}</Button>
-  }
+  const action = (
+    <RowAction tile={tile} attention={attention} needsSetup={needsSetup} waitingApproval={waitingApproval} upgrade={upgrade} upgradeInline={upgradeInline} onOpenDetail={onOpenDetail} onApprove={onApprove} busy={approveBusy} />
+  )
 
   return (
     <li className="ao-tile" data-testid="addon-tile" data-app={tile.id} data-state={tile.state} data-attention={attention || (setup ? 'setup' : undefined)}>
@@ -57,12 +80,12 @@ export default function AddonRow({ tile, pinned, attention = '', needsSetup = fa
         onClick={() => onOpenDetail(tile.id)}
       >
         {tile.source === 'builtin'
-          ? <BuiltinIcon name={tile.iconName} size={44} />
-          : <AppIcon src={tile.icon ? apiUrl(tile.icon) : ''} id={tile.id} name={title} size={44} />}
+          ? <BuiltinIcon name={tile.iconName} size={40} />
+          : <AppIcon src={tile.icon ? apiUrl(tile.icon) : ''} id={tile.id} name={title} size={40} />}
         <span className="ao-tile__text">
           <span className="ao-tile__head">
             <span className="ao-tile__title">{title}</span>
-            {chip}
+            <RowState tile={tile} attention={attention} needsSetup={needsSetup} updateVersion={updateVersion} waitingApproval={waitingApproval} upgrading={upgrading} />
           </span>
           {tile.description && <span className="ao-tile__desc">{tile.description}</span>}
           <span className="ao-meta">

@@ -30,7 +30,7 @@ func (m *Manager) SubmitUpgrade(ctx context.Context, actor contract.Actor, cmd L
 	if m.admin == nil || m.admin(ctx, actor) != nil {
 		return OperationStatus{}, ErrForbidden
 	}
-	if cmd.Action != "upgrade" || !addonID.MatchString(cmd.AddonID) || cmd.OperationID == "" || len(cmd.OperationID) > 256 {
+	if cmd.Action != "upgrade" || cmd.MoveFrom != "" || !addonID.MatchString(cmd.AddonID) || cmd.OperationID == "" || len(cmd.OperationID) > 256 {
 		return OperationStatus{}, ErrConflict
 	}
 	m.upgradeMu.Lock()

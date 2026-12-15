@@ -13,7 +13,7 @@
   "capabilities": {
     "service": true,
     "actions": true,
-    "tools": ["link", "start", "run", "status", "orders", "mark", "watch", "peek", "tell"],
+    "tools": ["link", "start", "run", "status", "orders", "mark", "watch", "peek", "tell", "attach", "file"],
     "toolDefinitions": [
       {"name": "link", "kind": "read", "uiOnly": true, "description": "Learn the delegation of the person.",
        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
@@ -32,11 +32,15 @@
       {"name": "peek", "kind": "read", "uiOnly": true, "description": "Read with one tool of a delegated agent, without a model.",
        "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false}},
       {"name": "tell", "kind": "read", "uiOnly": true, "description": "Keep a notification about an order in the person's inbox.",
-       "inputSchema": {"type": "object", "properties": {"order": {"type": "string"}, "failed": {"type": "boolean"}, "withdraw": {"type": "boolean"}}, "additionalProperties": false}}
+       "inputSchema": {"type": "object", "properties": {"order": {"type": "string"}, "failed": {"type": "boolean"}, "withdraw": {"type": "boolean"}}, "additionalProperties": false}},
+      {"name": "attach", "kind": "action", "description": "Send a file of this chat to the person. Give the full path of a file in this chat's folder; save it in the work folder your prompt or note names.",
+       "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"], "additionalProperties": false}},
+      {"name": "file", "kind": "read", "uiOnly": true, "description": "Show one file that was taken from a chat.",
+       "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"], "additionalProperties": false}}
     ],
     "hostOperations": {
       "required": ["delegation.get", "connector.notify", "connector.actions", "model.chat", "agent.run", "agent.result"],
-      "optional": ["conversation.get", "conversation.post", "tool.call", "inbox.post"]
+      "optional": ["conversation.get", "conversation.post", "tool.call", "inbox.post", "workspace.export.chat"]
     },
     "delegation": {
       "agentSetup": {

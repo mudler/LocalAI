@@ -141,7 +141,8 @@
       "chat": "聊天应用",
       "tools": "工具",
       "models": "模型"
-    }
+    },
+    "adds": "它会增加什么"
   },
   "catalog": {
     "allLibraries": "所有库",
@@ -219,7 +220,7 @@
       "name": "请输入不超过 256 个字符的名称。",
       "reference": "这看起来不像引用名称。请使用已配置凭据的名称,而不是密钥本身。",
       "required": "要求签名时必填。",
-      "url": "请输入 http 或 https 地址。",
+      "url": "请输入 http、https 或 oci:// 地址。",
       "urlCredentials": "地址不能包含用户名或密码。",
       "urlQuery": "地址不能包含查询字符串或片段。",
       "either": "精确身份和匹配模式只能选择其一。",
@@ -250,7 +251,7 @@
     "hints": {
       "id": "小写字母、数字和连字符,之后不能更改。",
       "reference": "管理员在此服务器上配置的凭据名称。切勿在此粘贴令牌或密码。",
-      "url": "不含凭据和查询字符串的 https 地址。",
+      "url": "不含凭据和查询字符串的 https 或 oci:// 地址。",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "资源库索引使用共享的条目结构。模型库索引对应配置参数所指的模型或后端模型库。",
@@ -427,7 +428,7 @@
     "updateTo": "更新 {{version}}",
     "needsSetup": "需要设置"
   },
-  "supporting": "你安装的软件,为 LocalAI 增加新页面和聊天工具。每个都独立运行,只请求它列出的权限。",
+  "supporting": "为 LocalAI 增加新页面和聊天工具的软件。",
   "tabs": {
     "apps": "已安装",
     "browse": "查找附加组件",
@@ -472,6 +473,16 @@
     "unknown": "结果尚不明确，可能已被应用。再次请求前请先检查状态。",
     "refresh": "检查状态"
   },
+  "artifactViewer": {
+    "private": "仅你可见",
+    "play": "播放",
+    "progress": "正在加载，{{percent}}%",
+    "truncated": "仅显示前 1 MiB。",
+    "broken": "无法在此显示该文件。",
+    "left": "该页面试图打开其他页面，因此已关闭。",
+    "frameTitle": "{{name}} 的预览",
+    "retry": "重试"
+  },
   "artifact": {
     "title": "文件已就绪",
     "loading": "正在加载文件",
@@ -485,6 +496,8 @@
     "failed": "文件未能完成,无法下载。请重新导出。",
     "expired": "此文件已过期并被删除。来源数据未改变。请重新导出。",
     "download": "下载",
+    "sealed": "此文件无法下载或预览。",
+    "openPreview": "打开预览",
     "states": {
       "loading": "加载中",
       "withdrawn": "不可用",
@@ -498,6 +511,27 @@
     },
     "downloadDenied": "此文件无法再下载。你对其来源的访问已变更,或文件已过期。",
     "downloadFailed": "下载未完成。请重试。"
+  },
+  "portable": {
+    "title": "便携备份",
+    "export": "导出归档",
+    "import": "导入归档",
+    "scope": "导出持久化文件、设置和关联记录。导出期间，所选插件将暂停运行。",
+    "requires": "依赖项",
+    "omitted": "排除项",
+    "password": "口令（至少 12 个字符）",
+    "download": "下载归档",
+    "file": "归档文件",
+    "limit": "最大为 64 MiB。",
+    "preview": "预览恢复",
+    "users": "目标用户 ID，源用户",
+    "agents": "目标智能体 ID，源智能体",
+    "agentImport": "导入智能体",
+    "replace": "替换现有数据",
+    "restore": "恢复归档",
+    "paused": "已暂停的连接器",
+    "stopped": "我已停止源实例上的监听器",
+    "resume": "恢复连接器运行"
   },
   "recovery": {
     "title": "数据恢复",
@@ -731,7 +765,10 @@
     "checkAgain": "立即检查",
     "open": "打开更新",
     "cancelledNote": "{{name}} 的更新已取消。版本 {{version}} 继续运行。",
-    "cancelling": "正在取消…"
+    "cancelling": "正在取消…",
+    "openCount_one": "打开更新，{{count}} 个可用",
+    "openCount_other": "打开更新，{{count}} 个可用",
+    "checkNowShort": "立即检查"
   },
   "install": {
     "stepsLabel": "安装步骤",
@@ -837,7 +874,13 @@
     "title_one": "{{count}} 个附加组件需要设置",
     "title_other": "{{count}} 个附加组件需要设置",
     "connectionBody_one": "有 {{count}} 个连接暂时无法回复。{{reason}}",
-    "connectionBody_other": "有 {{count}} 个连接暂时无法回复。{{reason}}"
+    "connectionBody_other": "有 {{count}} 个连接暂时无法回复。{{reason}}",
+    "count_one": "{{count}} 个需要你处理",
+    "count_other": "{{count}} 个需要你处理",
+    "reviewAll": "全部查看",
+    "hide": "收起列表",
+    "sumFailed": "{{name}} 启动失败",
+    "sumSetup": "{{name}} 需要设置"
   },
   "meta": {
     "builtin": "内置",
@@ -871,7 +914,7 @@
       "body": "此插件请求为以下镜像仓库设置用户名和密码：",
       "title": "镜像仓库密码"
     },
-    "addonsTitle": "插件",
+    "addonsTitle": "已允许",
     "approve": {
       "action": "批准并更新",
       "body": "{{name}} 的 {{current}} 版本继续运行。批准后，新版本可以运行这些操作。新增项已标出。",
@@ -915,12 +958,22 @@
       "turnOff": "关闭",
       "turnOn": "开启",
       "typeLabel": "要确认，请输入：{{phrase}}",
-      "withOptional": "包含可选操作。"
+      "withOptional": "包含可选操作。",
+      "stateOn": "开",
+      "stateOff": "关",
+      "revokeConfirmTitle": "撤销所有全面批准？",
+      "revokeConfirmBody": "{{names}} 将失去全面批准开关授予的访问权限。你自己授予的权限和部署设置的权限会保留。失去必需访问权限的插件会停止。"
     },
     "requiredNotAllowed": "尚未授予以下必需操作的权限：{{ops}}。",
     "existingGrants": "此次安装仅使用现有权限，不会授予新的主机访问权限。",
     "cannotInstallBlocked": "此插件需要 {{ops}}，但管理员策略禁止。无法安装。",
     "cannotInstallUnsupported": "此插件需要 {{ops}}，但此 LocalAI 不支持。无法安装。",
+    "cannotInstallUnavailable": "此加载项需要 {{ops}}，但该部署上不可用。无法安装。",
+    "unavailable": {
+      "intro": "这些操作无法在此运行。它们不会提供审批，也不会为其授予任何权限。",
+      "required": "必需",
+      "title": "在此部署上不可用"
+    },
     "chip": "等待批准",
     "confirm": {
       "revokeBody": "{{name}} 会失去你或统一开关允许的全部内容。部署的授权保留。如果它失去必需的访问，就会停止。",
@@ -950,15 +1003,17 @@
       "removed": "已移除规则。",
       "target": "适用于",
       "title": "始终禁止",
-      "willStop": "将停止，它需要此项"
+      "willStop": "将停止，它需要此项",
+      "addTitle": "添加规则"
     },
-    "emptyBody": "请求主机访问的插件在安装后会显示在这里。",
+    "emptyBody": "此标签页显示每个插件在此服务器上可以做什么。安装请求主机访问的插件后，它会出现在这里，每个操作都有一个开关。请求更多权限的更新会在这里等待你的决定。",
     "emptyTitle": "尚未安装插件",
     "errors": {
       "approval_required": "此插件需要主机访问。请在浏览器的安装对话框中批准。",
       "unsigned_not_acknowledged": "未安装任何内容。请重新检查该附加组件，并确认您信任它。",
       "approval_stale": "自你查看以来软件包已变化。请查看新列表并重新批准。",
       "blocked_by_policy": "管理员策略禁止此插件所需的某项操作。未做任何更改。",
+      "operation_unavailable": "此加载项所需的某项操作在此部署上不可用。未做任何更改。",
       "locked_by_deployment": "主机访问权限已锁定，无法在此更改。",
       "install_locked_deployment": "未加入安装队列。服务器管理员已禁用在浏览器中更改主机权限。",
       "install_locked_no_auth": "未加入安装队列。用户登录已关闭，因此此服务器不允许在浏览器中更改主机权限。",
@@ -1040,7 +1095,15 @@
       "reviewAgain": "重新查看",
       "reviewNamed": "查看并批准 {{name}} 的主机访问",
       "title": "{{name}} {{version}} 等待你的批准",
-      "updatingTitle": "正在将 {{name}} 更新到 {{version}}"
+      "updatingTitle": "正在将 {{name}} 更新到 {{version}}",
+      "adds": "它新请求的访问权限："
+    },
+    "nothingAllowed": "尚未允许任何操作",
+    "allowedCount": "已允许 {{allowed}} / {{total}}",
+    "sections": {
+      "waiting": "等待你处理",
+      "waitingHint": "这些更新请求的访问权限比你正在运行的版本更多。在你批准之前不会有任何变化。",
+      "allowedHint": "每个插件在此服务器上可以做什么。关闭开关即可收回该访问权限。"
     }
   },
   "oauthClient": {
@@ -1212,7 +1275,8 @@
     "reviewBody": "该包请求的主机访问权限超出你批准的范围。安装前请再检查一遍列表。",
     "refused": "{{name}} 未加入队列。{{reason}}",
     "noAnswer": "服务器没有对它作出回应。",
-    "notInLibrary": "你的库中已没有这个附加组件。"
+    "notInLibrary": "你的库中已没有这个附加组件。",
+    "remove": "移出队列"
   },
   "plugins": {
     "views": {
@@ -1504,6 +1568,9 @@
     "skip": "暂时跳过"
   },
   "delegation": {
+    "remindersOnly": "你在这里选择的收件箱或连接原本仅用于提醒。此插件现在还请求发送它自己的消息：保存后，它即可使用你所选的内容。请在保存前移除你不想允许的项目。",
+    "remindInbox": "在 LocalAI 通知中提醒你",
+    "remindInboxNote": "提醒会显示在你的 LocalAI 通知中；如果你在浏览器中开启了通知，也会显示在浏览器中。",
     "intro": "此插件请求在你不使用它时代你执行操作。选择它可以使用的内容。它只能看到名称，你可以随时停止。",
     "introAgent": "此插件请求在您未使用它时代您执行操作。请选择它可以使用的内容。它能看到您所选内容的名称，以及您勾选的工具的名称和来源，您可以随时停止它。",
     "namesHidden": "它目前还看不到您勾选的工具名称。保存即可允许。",
@@ -1539,7 +1606,8 @@
     "ownSession": "请在你自己的浏览器会话中打开此页面来更改选择。",
     "note": {
       "off": "此连接已关闭：消息会等到你开启它。",
-      "noChat": "此连接还没有用于通知的聊天：请先设置一个，插件才能给你发消息。"
+      "unavailable": "此连接无法接收消息。",
+      "noChat": "此连接没有用于默认发送的通知聊天。"
     }
   },
   "blocked": {
@@ -1612,6 +1680,28 @@
       "attention": "需要你处理",
       "unset": "未设置"
     },
+    "notify": {
+      "open": "打开连接",
+      "loading": "正在查找你的聊天...",
+      "none": "此连接还不知道任何聊天。先给机器人发一条消息，或打开连接来设置。",
+      "loadFailed": "无法读取此连接的聊天。",
+      "pick": "用于通知的聊天",
+      "use": "使用此聊天",
+      "done": "已保存。通知将发送到 {{chat}}。",
+      "failed": "无法设置聊天。",
+      "source": {
+        "paired": "已配对",
+        "allowed": "已允许",
+        "seen": "给机器人发过消息",
+        "place": "它可以发帖的位置"
+      },
+      "using": {
+        "paired": "通知正在使用你已配对的聊天 {{chat}}。可在连接中更改。",
+        "allowed": "通知正在使用聊天 {{chat}}，它是唯一给机器人发过消息的已允许的人。请配对或在连接中设置以确保无误。"
+      },
+      "again": "重新检查",
+      "choose": "选择一个聊天"
+    },
     "connection": {
       "title": "连接",
       "add": "选择连接",
@@ -1622,7 +1712,9 @@
       "open": "打开连接",
       "noneTitle": "你还没有连接",
       "noneBody": "连接是你关联的即时通讯账号，附加组件可以通过它给你发消息。",
+      "noneBodyReminders": "连接是你关联的即时通讯账号。LocalAI 可以通过它向你发送提醒。",
       "notChosen": "未选择：它无法给你发消息。",
+      "notChosenReminders": "未选择：LocalAI 不会向任何连接发送提醒。",
       "gone": "已不存在的连接",
       "remove": "移除 {{name}}"
     },
@@ -1695,9 +1787,17 @@
         "title": "{{name}} 已关闭",
         "text": "附加组件的消息会等到你开启连接后发送。"
       },
+      "bindingUnavailable": {
+        "title": "{{name}} 无法接收消息",
+        "text": "请选择消息连接。"
+      },
+      "channelGone": {
+        "title": "{{name}} 上的一个频道不可用",
+        "text": "请移除此频道或在消息设置中重新批准。"
+      },
       "bindingNoChat": {
         "title": "{{name}} 没有用于通知的聊天",
-        "text": "请先在连接上设置一个聊天，附加组件才能给你发消息。"
+        "text": "请设置用于默认发送的通知聊天。"
       },
       "roleEmpty": {
         "title": "没有用于{{role}}的代理",
@@ -1719,7 +1819,13 @@
     "roleOptional": "可选",
     "chooseFor": "为{{role}}选择一个代理",
     "chooseAgent": "选择代理",
-    "changedElsewhere": "此页面打开期间，你的设置在别处发生了变化。未保存任何内容。请检查后重新保存。"
+    "changedElsewhere": "此页面打开期间，你的设置在别处发生了变化。未保存任何内容。请检查后重新保存。",
+    "runsLimit": {
+      "set": "<b>同时运行数：</b>{{count}}，在智能体上设置。",
+      "none": "<b>同时运行数：</b>无额外限制。服务器允许 {{count}} 个。",
+      "change": "在智能体上更改",
+      "add": "在智能体上设置限制"
+    }
   },
   "rail": {
     "title": "它可以为你做什么",
@@ -1734,16 +1840,19 @@
     "writes_one": "{{count}} 个会更改内容：{{names}}",
     "writes_other": "{{count}} 个会更改内容：{{names}}",
     "messages": "给你发消息",
+    "reminders": "LocalAI 向你发送提醒",
     "model": "为你运行模型",
     "toolCalls": "无需模型，你离开时也可以",
     "conversations": "在你的聊天中写入",
     "conversationsNote": "仅限你用过其工具的会话",
     "inbox": "向你发送通知",
+    "inboxReminders": "LocalAI 将提醒发送到你的通知",
     "inboxNote": "在你的 LocalAI 通知中",
     "sees": "它能看到你所选内容的名称。",
     "seesTools": "它能看到你所选内容和已勾选工具的名称。",
     "stop": "全部停止",
-    "route": "{{name}} 上的{{purposes}}"
+    "route": "{{name}} 上的{{purposes}}",
+    "remindersOnly": "仅为提醒而选择。请再次保存你的设置，插件才能使用它。"
   },
   "picker": {
     "title": "{{name}} 的工具",
@@ -1790,9 +1899,11 @@
     "youNote": "你允许它以你的名义做的事。",
     "change": "更改你的设置",
     "allowed": "已允许",
+    "remindersOnly": "仅提醒",
     "runAgents": "运行你的代理",
     "useAgents": "使用你代理的工具",
     "message": "给你发消息",
+    "reminders": "LocalAI 向你发送提醒",
     "server": "在此服务器上",
     "serverNote": "供管理员使用。此处的开关立即对所有人生效。"
   },
@@ -1813,6 +1924,18 @@
     "reconcile": "保存前请重新加载。"
   },
   "connections": {
+    "delivery": "通过 {{name}} 发送",
+    "missing": "没有可接收 {{purposes}} 的默认连接。LocalAI 通知已关闭。",
+    "useDefault": "默认使用",
+    "defaultHelp": "当插件使用默认设置时，将所有选中的消息类型发送到通知聊天。",
+    "defaultChat": "通知聊天 · {{chat}}",
+    "noDefault": "默认发送需要通知聊天。你仍然可以在下方授权各个频道。",
+    "explicitOnly": "仅在选中时使用",
+    "channels": "此插件可使用的频道",
+    "channelsHelp": "允许插件将选中的消息类型发送到这些频道，通知聊天保持不变。",
+    "noChannels": "在消息设置中批准频道后，即可在此处选择。",
+    "stale": "{{channel}}（不可用）",
+    "noteReminders": "提醒会发送到你在这里选择的连接。",
     "everything": "全部",
     "note": "选择你的一个或多个连接，以及每个连接的用途。它无法读取你在那里的聊天。",
     "noteOne": "它可以通过你的某个连接给你发消息。它无法读取你在那里的聊天。",
@@ -1985,5 +2108,77 @@
     "addonTold": "插件会收到你的设置已更改的通知。它只读取你授予的内容。",
     "drawnByDone": "由 LocalAI 绘制。",
     "addAddonWidens": "{{name}} 已经可以自行使用插件操作。添加此插件后，它可以在无人查看时使用该插件的操作，因此默认不勾选。"
+  },
+  "view": {
+    "label": "视图",
+    "list": "列表",
+    "table": "表格"
+  },
+  "table": {
+    "label": "已安装的附加组件（表格）",
+    "selectAll": "选择全部附加组件",
+    "selectNamed": "选择 {{name}}",
+    "openNamed": "打开 {{name}} 的详情",
+    "name": "名称",
+    "state": "状态",
+    "adds": "提供",
+    "version": "版本",
+    "source": "来源",
+    "actions": "操作",
+    "page": "页面"
+  },
+  "bulk": {
+    "label": "所选附加组件的操作",
+    "selected_one": "已选 {{count}} 个",
+    "selected_other": "已选 {{count}} 个",
+    "update": "更新（{{count}}）",
+    "turnOn": "打开（{{count}}）",
+    "turnOff": "关闭（{{count}}）",
+    "remove": "移除（{{count}}）",
+    "clear": "清除选择",
+    "progress": "进行中：已完成 {{done}} / {{total}}",
+    "ended_one": "已完成 {{count}} 个附加组件",
+    "ended_other": "已完成 {{count}} 个附加组件",
+    "endedFailed": "{{done}} 个完成，{{failed}} 个失败。失败的保持选中，原因显示在对应行。",
+    "close": "关闭",
+    "failedRow": "失败",
+    "row": {
+      "queued": "等待中",
+      "working": "进行中",
+      "done": "完成"
+    },
+    "removeTitle_one": "移除 {{count}} 个附加组件？",
+    "removeTitle_other": "移除 {{count}} 个附加组件？",
+    "removeBody_one": "它们会被关闭并从此服务器移除。数据会保留，重新安装即可恢复。不会删除任何内容。",
+    "removeBody_other": "它们会被关闭并从此服务器移除。数据会保留，重新安装即可恢复。不会删除任何内容。",
+    "removeConfirm": "移除 {{count}} 个"
+  },
+  "move": {
+    "noticeTitle": "{{library}} 也提供此插件",
+    "noticeBody": "此副本来自上传的文件。可以将它连同数据迁移到 {{library}}，以后从那里获取新版本。",
+    "action": "迁移到此库",
+    "actionNamed": "将 {{name}} 迁移到 {{library}}",
+    "title": "将 {{name}} 迁移到此库",
+    "from": "当前来源",
+    "to": "迁移到",
+    "fromValue": "{{origin}}，版本 {{version}}",
+    "toValue": "{{library}}，版本 {{version}}",
+    "signer": "签名者",
+    "warning": "{{library}} 的发布者将获得 {{name}} 保存的全部数据。仅当您信任该发布者时才迁移。",
+    "keeps": "会先创建备份。选择、连接、权限和通知保持不变。如果新软件包无法启动，当前版本会重新运行。",
+    "oneWay": "数据无法迁回上传的文件。",
+    "confirm": "将 {{name}} 的全部数据交给 {{library}} 的发布者",
+    "confirmAction": "迁移",
+    "running": "正在迁移。先创建备份，然后启动新软件包。",
+    "failed": "迁移未完成。原有版本及其数据仍保持安装。",
+    "reviewAgain": "重新检查",
+    "done": "{{name}} 现在来自 {{library}}。",
+    "errors": {
+      "source": "只有通过未签名文件安装的插件，其数据才能迁移到库。未做任何更改。",
+      "target": "数据只能迁移到此服务器上某个库的已签名软件包。未做任何更改。",
+      "addon": "库中的软件包是另一个插件。未做任何更改。",
+      "older": "库提供的版本比写入数据的版本旧。未做任何更改。",
+      "publisher": "此插件的早期版本由另一个发布者签名，因此其数据无法迁移。未做任何更改。"
+    }
   }
 }

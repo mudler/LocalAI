@@ -102,7 +102,7 @@ var _ = Describe("the block of earlier thread messages", func() {
 				{MessageID: "now", SenderName: "Bo", Text: "x"},
 				{MessageID: "3", SenderName: "Cy", Text: "  "},
 			}
-			block, st := renderThread(in, "now", threadAsker{}, 30, 8192, true)
+			block, st, _ := renderThread(in, "now", threadAsker{}, 30, 8192, true)
 			Expect(st).To(Equal(threadStats{Returned: 3, Lines: 1, Bytes: len(block), Truncated: true}))
 			f := st.fields("b1", "slack")
 			Expect(f).To(Equal([]any{"binding", "b1", "kind", "slack", "returned", 3, "lines", 1, "bytes", len(block), "truncated", true, "result", "present"}))
@@ -110,7 +110,7 @@ var _ = Describe("the block of earlier thread messages", func() {
 		})
 
 		It("says empty when nothing is left", func() {
-			block, st := renderThread([]contract.ConnectorHistoryMessage{{MessageID: "now", Text: "x"}}, "now", threadAsker{}, 30, 8192, false)
+			block, st, _ := renderThread([]contract.ConnectorHistoryMessage{{MessageID: "now", Text: "x"}}, "now", threadAsker{}, 30, 8192, false)
 			Expect(block).To(BeEmpty())
 			Expect(st.fields("b1", "slack")).To(ContainElements("empty", 1))
 		})

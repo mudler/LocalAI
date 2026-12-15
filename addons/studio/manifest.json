@@ -1,11 +1,23 @@
 {
+  "data": {
+    "portable": {
+      "references": [
+        {
+          "file": "history/history.sqlite",
+          "table": "entries",
+          "column": "owner",
+          "kind": "user"
+        }
+      ]
+    }
+  },
   "schemaVersion": 1,
   "id": "studio",
   "version": "0.1.0",
   "executable": "studio",
   "os": "linux",
   "arch": "amd64",
-  "featureLevel": 15,
+  "featureLevel": 39,
   "host": { "min": 1, "max": 1 },
   "api": {"min": 2, "max": 2},
   "protocol": { "min": 1, "max": 1 },

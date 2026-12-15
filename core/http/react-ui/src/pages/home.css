@@ -2,12 +2,14 @@
    shortcuts, then one grid (jump back in, the machine, the user's widgets) and
    the library line. Flat surfaces with neutral hairlines; colours are the kit
    roles (--dk-*). The command bar itself is in components/home/composer.css. */
+/* The anchor of the background layer: as wide as the content column, so the
+   art fills the whole screen. The width and the padding of the content are
+   the .page inside it (page--medium). */
 .home-page {
   display: flex;
   flex-direction: column;
   flex: 1;
   width: 100%;
-  padding: var(--sp-8) var(--sp-8) 96px;
 }
 .home-col {
   width: 100%;
@@ -118,7 +120,6 @@
 }
 
 @media (max-width: 640px) {
-  .home-page { padding: var(--sp-2) var(--sp-4) 64px; }
   .home-header { padding: var(--sp-3) 0 var(--sp-4); }
   .home-cmd { padding: 10px; }
   /* Home's bar has the chat chips (model, Tools, Skills, agent): on a phone

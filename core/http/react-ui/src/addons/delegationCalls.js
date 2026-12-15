@@ -35,9 +35,10 @@ function agentChoice(call) {
   const agentActs = agent && !call.unavailable && Array.isArray(call.toolActs) ? [...new Set(call.toolActs.map(name))].sort() : []
   // An agent given without roles keeps the stored ones; an empty list takes
   // them away, so a list that was given is sent as it is.
-  return Array.isArray(call.roles)
-    ? { agent, agentTools, agentToolHashes, agentActs, roles: keys(call.roles, 'The roles are not valid') }
-    : { agent, agentTools, agentToolHashes, agentActs }
+  const out = { agent, agentTools, agentToolHashes, agentActs }
+  if (Array.isArray(call.roles)) out.roles = keys(call.roles, 'The roles are not valid')
+  if (call.keepChanged) out.keepChanged = true
+  return out
 }
 
 // keys reads a list of role or purpose IDs: each declared by the add-on, so
@@ -50,10 +51,20 @@ function keys(list, what) {
   return [...new Set(out)]
 }
 
-// connectionsOf reads the connections of a save: [{ binding, purposes }],
-// the first one first.
+// An omitted field preserves consent. Explicit false and [] revoke it.
 function connectionsOf(list) {
-  const out = (Array.isArray(list) ? list : []).map(c => ({ binding: name(c?.binding), purposes: keys(c?.purposes, 'The purposes are not valid') }))
+  const out = (Array.isArray(list) ? list : []).map(c => {
+    const row = { binding: name(c?.binding), purposes: keys(c?.purposes, 'The purposes are not valid') }
+    if (c?.default !== undefined) {
+      need(typeof c.default === 'boolean', 'The default must be a boolean')
+      row.default = c.default
+    }
+    if (c?.channels !== undefined) {
+      need(Array.isArray(c.channels) && c.channels.every(id => typeof id === 'string' && id), 'The channels are not valid')
+      row.channels = [...new Set(c.channels)]
+    }
+    return row
+  })
   need(out.length <= MAX_CONNECTIONS && out.every(c => c.binding && c.binding.length <= 128), 'The connections are not valid')
   need(new Set(out.map(c => c.binding)).size === out.length, 'A connection is chosen twice')
   return out
@@ -95,9 +106,9 @@ export function delegationRequest(call) {
       need(list.length <= MAX_AGENTS, 'Too many agents')
       need(new Set(list.map(a => name(a.agent))).size === list.length, 'An agent is chosen twice')
       // One agent, or none, keeps the single-agent form of the request; roles
-      // go only in the list form.
-      const withRoles = list.some(a => name(a?.agent) && Array.isArray(a.roles))
-      const body = list.length > 1 || withRoles
+      // and keepChanged go only in the list form.
+      const listOnly = list.some(a => name(a?.agent) && (Array.isArray(a.roles) || a.keepChanged))
+      const body = list.length > 1 || listOnly
         ? { binding, model, delegatedAgents: list.map(agentChoice) }
         : { binding, model, ...agentChoice(list[0] || {}) }
       // Several connections, each with the purposes it carries: binding is
@@ -131,17 +142,27 @@ export function delegationRequest(call) {
 // person and read the answers), a model and an agent. An agent is asked for to
 // run it (run), to call its reading tools directly (toolCalls), or both.
 // conversations asks to write back where the person used the add-on, and inbox
-// to add notifications to their inbox.
-export function asksFor(delegable) {
+// to add notifications to their inbox. reminders says that the host reminds
+// people of what the add-on reports, for which they choose the inbox and
+// connections too. reminderInbox and reminderConnection mark a choice that is
+// for those reminders only: the add-on asks for no operation that would use it
+// (the server stores it apart).
+export function asksFor(delegable, reminders = false) {
   const list = Array.isArray(delegable) ? delegable : []
+  const sends = list.includes('connector.notify')
+  const reminderConnection = Boolean(reminders) && !sends && !list.includes('connector.actions')
+  const reminderInbox = Boolean(reminders) && !sends && !list.includes('inbox.post')
   return {
-    connection: list.includes('connector.notify') || list.includes('connector.actions'),
+    ...(reminders ? { reminderConnection, reminderInbox } : {}),
+    connection: sends || list.includes('connector.actions') || Boolean(reminders),
     model: list.includes('model.chat'),
     agent: list.includes('agent.run') || list.includes('tool.call'),
     run: list.includes('agent.run'),
     toolCalls: list.includes('tool.call'),
     conversations: list.includes('conversation.post'),
-    inbox: list.includes('inbox.post'),
+    // With connector.notify the inbox is offered as its backup (notifyInbox),
+    // and the reminders use the same agreement.
+    inbox: list.includes('inbox.post') || reminderInbox,
     // A message that no chosen connection can take may go to the inbox, when
     // the person agrees (the same agreement as inbox).
     notifyInbox: list.includes('connector.notify'),
@@ -196,6 +217,7 @@ export function defaultTools(choices) {
 // bindingNote says why a chosen connection cannot carry a message now, or ''.
 export function bindingNote(binding) {
   if (!binding) return ''
+  if (binding.unavailable) return 'unavailable'
   if (!binding.enabled) return 'off'
   if (!binding.notifyChat) return 'noChat'
   return ''
@@ -233,7 +255,7 @@ export function agentSetupRequest(call) {
 }
 
 // Whether an add-on asks a person for anything, so there is a setup to show.
-export function asksForSomething(delegable) {
-  const asks = asksFor(delegable)
+export function asksForSomething(delegable, reminders = false) {
+  const asks = asksFor(delegable, reminders)
   return Boolean(asks.connection || asks.model || asks.agent || asks.conversations || asks.inbox)
 }

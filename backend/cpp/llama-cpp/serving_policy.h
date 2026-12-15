@@ -355,8 +355,10 @@ inline bool should_attach(int32_t n_own, int32_t n_other) {
 
 // Whether speculative drafting is paused, with hysteresis: it pauses when more
 // than n_max streams decode and resumes only when at most n_max - n_max/4 do
-// (at least one fewer), so a count that hovers at the limit does not flip it
-// every step. n_max <= 0 never pauses.
+// (at least one fewer, except for n_max 1, which resumes at one stream: a
+// count of one is the limit itself and idle-only would never resume under
+// load), so a count that hovers at the limit does not flip it every step.
+// n_max <= 0 never pauses.
 inline bool spec_paused(bool paused, int32_t n_streams, int32_t n_max) {
     if (n_max <= 0) {
         return false;
@@ -364,7 +366,7 @@ inline bool spec_paused(bool paused, int32_t n_streams, int32_t n_max) {
     if (!paused) {
         return n_streams > n_max;
     }
-    return n_streams > n_max - std::max((int32_t) 1, n_max / 4);
+    return n_streams > n_max - (n_max >= 2 ? std::max((int32_t) 1, n_max / 4) : 0);
 }
 
 // Default of spec_max_streams: drafting pauses above this many decoding streams.
@@ -449,6 +451,14 @@ struct draft_ceiling {
     int   max_streams = 0; // spec_max_streams of automatic mode (0: never pause)
 };
 
+// MTP with a p_min the model set above 0 keeps the one-stream pause (spec_max_streams 1) unless the model
+// sets that too. Many streams draft with p_min 0; with the usual 0.75 a verify step cost up to four plain
+// ones (Qwen4-35B-A3B on Thor, 8 streams), and a short request paid that for every trial of the guard.
+inline bool auto_keeps_mtp_pause(const std::vector<drafter_kind> & drafters, bool p_min_set, float p_min) {
+    return p_min_set && p_min > 0.0f &&
+           std::find(drafters.begin(), drafters.end(), drafter_kind::mtp) != drafters.end();
+}
+
 inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafters) {
     draft_ceiling c;
     for (const drafter_kind k : drafters) {
@@ -457,12 +467,11 @@ inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafte
                 c.n_max = std::max(c.n_max, 16);
                 break;
             case drafter_kind::mtp:
-                // MTP drafts at one stream only: on GB10 (Ornith-35B-A3B) automatic mode
-                // without a cap was 6% slower than plain decoding on prose at 8 streams,
-                // with the cap within 5% at every count but code at 2 streams
+                // No pause: with several streams the policy drafts a short fixed length
+                // while it pays (draft_policy.h, mode_params::multi_streams)
                 c.n_max = std::max(c.n_max, 6);
                 c.p_min = 0.75f;
-                c.max_streams = 1;
+                c.max_streams = 0;
                 break;
             case drafter_kind::block:
                 c.n_max = std::max(c.n_max, 16);
@@ -475,16 +484,40 @@ inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafte
     return c;
 }
 
+// Whether a device keeps fixed drafting as the default for these drafters.
+// On NVIDIA Thor (Qwen3-8B with a Qwen3-0.6B draft model, greedy, code and
+// prose) automatic mode was 14% to 27% slower than fixed drafts of
+// llama.cpp's default length (3) at 1, 2 and 4 streams. Its draft lengths
+// go up to 16, and a ceiling of 4 was still 6% to 13% slower at 4 streams.
+// MTP keeps automatic mode on Thor: fixed drafting lost 6% to 7% on prose at
+// 1 and 2 streams there. `thor`
+// is the device test of the caller (NVIDIA Thor runs the model);
+// `draft_simple_only` says every drafter is a plain draft model (not EAGLE3,
+// which was not measured).
+inline bool device_fixed_draft(bool thor, bool draft_simple_only, const std::vector<drafter_kind> & drafters) {
+    if (!thor || !draft_simple_only || drafters.empty()) {
+        return false;
+    }
+    for (const drafter_kind k : drafters) {
+        if (k != drafter_kind::draft_model) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The draft mode. The spec_mode model option wins, then the older
 // spec_adaptive option (true: adaptive, false: fixed), then a passthrough flag
 // (--spec-auto, --spec-adaptive and their --no- forms, already folded into
 // `flag` by the caller). Without any of them the mode is automatic for every
 // drafter when the build has it (`have_auto`), else the spec_adaptive default.
+// `device_fixed` (device_fixed_draft) makes the default fixed instead.
 inline spec_mode resolve_spec_mode(std::optional<spec_mode> option,
                                    std::optional<bool> adaptive_option,
                                    std::optional<spec_mode> flag,
                                    bool have_auto,
-                                   const std::vector<drafter_kind> & drafters) {
+                                   const std::vector<drafter_kind> & drafters,
+                                   bool device_fixed = false) {
     spec_mode m;
     if (option) {
         m = *option;
@@ -492,6 +525,8 @@ inline spec_mode resolve_spec_mode(std::optional<spec_mode> option,
         m = *adaptive_option ? spec_mode::adaptive : spec_mode::fixed;
     } else if (flag) {
         m = *flag;
+    } else if (device_fixed) {
+        m = spec_mode::fixed;
     } else if (have_auto) {
         m = spec_mode::automatic;
     } else {

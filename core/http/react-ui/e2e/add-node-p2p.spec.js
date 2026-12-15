@@ -21,16 +21,22 @@ function routedNodes() {
 }
 
 test.describe('The connections of each worker', () => {
-  test('the roster says NATS, WebSocket or P2P with its path, and says so for a worker that reports nothing', async ({ page }) => {
+  test('the page of each worker says NATS, WebSocket or P2P with its path, or that nothing is reported', async ({ page }) => {
     await mockSwarm(page, { nodes: routedNodes() })
-    await page.goto('/app/nodes')
-    const row = name => page.locator('[data-row]').filter({ hasText: name })
-    await expect(row('gpu-box-1').getByTestId('conn-chip')).toHaveText('NATS live', { timeout: 15_000 })
-    await expect(row('agent-host').getByTestId('conn-chip')).toHaveText('WebSocket live')
-    await expect(row('edge-cpu').getByTestId('conn-chip')).toContainText('P2P relayed')
-    await expect(row('edge-cpu').getByTestId('conn-limited')).toHaveText('Limited')
-    await expect(row('gpu-box-3').getByTestId('conn-chip')).toContainText('P2P hole-punched')
-    await expect(row('gpu-box-2').getByTestId('conn-chip')).toHaveText('Not reported')
+    const connections = async id => {
+      await page.goto(`/app/nodes/${id}?tab=settings`)
+      const panel = page.getByTestId('inspector-connections')
+      await expect(panel).toBeVisible({ timeout: 15_000 })
+      return panel
+    }
+    await expect(await connections('n-gpu1')).toContainText('NATS')
+    await expect(await connections('n-agent')).toContainText('WebSocket')
+    const edge = await connections('n-edge')
+    await expect(edge).toContainText('P2P')
+    await expect(edge).toContainText('relayed')
+    await expect(edge).toContainText('Limited')
+    await expect(await connections('n-gpu3')).toContainText('hole-punched')
+    await expect(await connections('n-gpu2')).toContainText('has not reported a connection yet')
   })
 })
 

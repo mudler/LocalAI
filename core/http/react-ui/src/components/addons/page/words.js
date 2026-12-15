@@ -1,4 +1,4 @@
-import { agentName, bindingName, keyWords, storedConnections, toolFacts } from '../../../addons/delegationModel'
+import { agentName, bindingName, destinationChoices, keyWords, storedConnections, toolFacts } from '../../../addons/delegationModel'
 
 // Words that several parts of "Your setup" say about the same facts.
 
@@ -18,6 +18,25 @@ export const purposeWords = (view, ids, t, language) => (ids?.length
 // The words of what a connection takes.
 export const connectionWords = (view, c, t, language) => (c.every || c.purposes?.length ? purposeWords(view, c.purposes, t, language) : t('connections.nothing'))
 
+export function routeWords(view, c, t, language) {
+  const b = bindingOf(view, c.binding)
+  const name = bindingName(b) || t('setup.connection.gone')
+  if (!view.purposes?.length) return name
+  const route = t('rail.route', { purposes: connectionWords(view, c, t, language), name })
+  return [route, destinationWords(b, c, t, language)].filter(Boolean).join(' · ')
+}
+
+export function destinationWords(binding, grant, t, language) {
+  if (grant.default === undefined) return ''
+  const chat = binding?.notifyLabel || binding?.notifyUsing?.chat
+  const mode = grant.default
+    ? (chat ? t('connections.defaultChat', { chat }) : t('connections.useDefault'))
+    : t('connections.explicitOnly')
+  const channels = destinationChoices(binding, grant).filter(c => c.selected)
+    .map(c => c.unavailable ? t('connections.stale', { channel: c.label }) : c.label)
+  return [mode, list(channels, language)].filter(Boolean).join(' · ')
+}
+
 // The name of an act grant of an agent.
 export const grantTitle = (t, grant) => t(`panel.act.${grant.replace(/^act\./, '')}.title`, { defaultValue: grant })
 
@@ -33,6 +52,7 @@ export function changeWords(change, view, t, language) {
     case 'roleTaken': return t('setup.change.roleTaken', { name, role: titleOf(view?.roles, change.role, language) })
     case 'binding': return t('setup.change.binding', { name: connection() })
     case 'purposes': return t('setup.change.purposes', { name: connection(), purposes: connectionWords(view, change, t, language) })
+    case 'destinations': return [connection(), destinationWords(bindingOf(view, change.value), change, t, language)].join(' · ')
     case 'noBinding': return t('setup.change.noBinding', { name: connection() })
     case 'model': return change.value ? t('setup.change.model', { name: change.value }) : t('setup.change.noModel')
     default: return t(`setup.change.${change.kind}${change.on ? 'On' : 'Off'}`)
@@ -43,6 +63,13 @@ export const toolTitle = (read, name, app) => {
   const tool = read?.tools.find(x => x.name === name)
   return tool ? toolFacts(tool, { addonId: app.id }).title : name
 }
+
+// How to word the connections or the inbox. `only` says that the add-on has no
+// use of its own for them (asks.reminderConnection, asks.reminderInbox): 'only',
+// LocalAI sends reminders there. Else 'resave' when the view says that this
+// choice was made for reminders only (`waits`, its own flag): the add-on gets
+// nothing until the person saves again. Else '', the add-on's own.
+export const reminderChoice = (only, waits) => (only ? 'only' : waits ? 'resave' : '')
 
 // What an add-on may do for the person now, as stored: one line each.
 export function allowedLines({ view, choices, asks }, app, t, language) {
@@ -65,17 +92,19 @@ export function allowedLines({ view, choices, asks }, app, t, language) {
   }
   const connections = storedConnections(view)
   if (connections.length) {
-    const nameOf = (c) => bindingName(bindingOf(view, c.binding)) || t('setup.connection.gone')
+    const reminds = reminderChoice(asks.reminderConnection, view.connectionsRemindersOnly)
+    const where = connections.map(c => routeWords(view, c, t, language)).join('; ')
     out.push({
-      id: 'binding', icon: 'send', title: t('rail.messages'),
-      text: view.purposes?.length
-        ? connections.map(c => t('rail.route', { purposes: connectionWords(view, c, t, language), name: nameOf(c) })).join('; ')
-        : nameOf(connections[0]),
+      id: 'binding', icon: 'send', title: t(reminds ? 'rail.reminders' : 'rail.messages'),
+      text: reminds === 'resave' ? `${where}. ${t('rail.remindersOnly')}` : where,
     })
   }
   if (view.model) out.push({ id: 'model', icon: 'cpu', title: t('rail.model'), text: view.model })
   if (view.toolCalls) out.push({ id: 'toolCalls', icon: 'book', title: t('setup.toolCalls'), text: t('rail.toolCalls') })
   if (view.conversations) out.push({ id: 'conversations', icon: 'chat', title: t('rail.conversations'), text: t('rail.conversationsNote') })
-  if (view.inbox) out.push({ id: 'inbox', icon: 'inbox', title: t('rail.inbox'), text: t('rail.inboxNote') })
+  if (view.inbox) {
+    const reminds = reminderChoice(asks.reminderInbox, view.inboxRemindersOnly)
+    out.push({ id: 'inbox', icon: 'inbox', title: t(reminds ? 'rail.inboxReminders' : 'rail.inbox'), text: t(reminds === 'resave' ? 'rail.remindersOnly' : 'rail.inboxNote') })
+  }
   return out
 }

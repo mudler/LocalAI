@@ -1,7 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 // Add or edit a connection in the host's side sheet: one scrolling form with
-// three sections (Connection, Who can talk to it, What it may do), Cancel and
-// "Save and test" pinned at the foot. Every field the inline form had is here:
+// the sections Connection, Who can talk to it, Notifications and What it may
+// do, and Cancel and "Save and test" pinned at the foot. Every field the inline form had is here:
 // the permission matrix sits behind the Custom preset, and the replies, the
 // files and the check of what the form will do sit behind disclosures.
 import { useEffect, useRef, useState } from 'react'
@@ -79,6 +79,12 @@ export default function ConnectionSheet({ p }) {
     return () => cancelAnimationFrame(id)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.focusToken])
+  // A link from an add-on page that lacks a notification chat lands on that setting.
+  useEffect(() => {
+    if (!p.focusNotify) return undefined
+    const id = setTimeout(() => jumpTo(['[data-testid="connector-notify"]']), 120)
+    return () => clearTimeout(id)
+  }, [p.focusNotify])
   useEffect(() => {
     if (!p.scrollToPermissions) return
     const id = setTimeout(() => document.querySelector('[data-testid="connector-section-may"]')?.scrollIntoView?.({ block: 'start' }), 80)
@@ -147,6 +153,14 @@ export default function ConnectionSheet({ p }) {
             </Section>
           )}
 
+          {/* Always in view, not inside "Replies, files and places": an add-on that messages the person needs this chat, and a link from its page lands here. */}
+          {messaging && (
+            <Section id="cn-sec-notify" title={s('conn.sheet.notify')}>
+              <NotifyField form={form} setForm={setForm} s={s} label={s('notify.label')} hint={t('notifyHelp')} inputMode={p.notifyMode}
+                known={knownTargets({ form, senders: p.senderLog, isChannel: p.isChannelEntry })} />
+            </Section>
+          )}
+
           {messaging && (
             <Section id="cn-sec-may" title={s('conn.sheet.may')}>
               {capabilities.length > 0 && <Permissions p={{ ...p, agent, s }} />}
@@ -161,8 +175,6 @@ export default function ConnectionSheet({ p }) {
                         listening={listeningChannels(form, p.isChannelEntry, p.mixedList)} hearsAll={Boolean(form.accept_any) || p.mixedList}
                         onSwitchOn={() => { p.setPreset('custom'); setTimeout(() => jumpTo(['[data-testid="connector-cap-switch-talkback.channels"]', '[data-testid="connector-matrix"]']), 60) }} />
                     )}
-                    notify={<NotifyField form={form} setForm={setForm} s={s} label={s('notify.label')} hint={t('notifyHelp')} inputMode={p.notifyMode}
-                      known={knownTargets({ form, senders: p.senderLog, isChannel: p.isChannelEntry })} />}
                     sizes={<FilesFields form={form} setForm={setForm} kind={p.kindFiles} saved={form.files} s={s} />} />
                 </div>
               </details>

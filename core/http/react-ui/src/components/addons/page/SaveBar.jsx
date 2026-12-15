@@ -20,9 +20,9 @@ function Bar({ setup, t, language }) {
   // Toasts stay above the bar.
   useToastAnchor(ref)
   const { changes, view, busy, blocked } = setup
-  // A save confirms every chosen agent as it is now, also one that may do more
-  // than before: say what.
-  const confirms = view ? keptAgents(view).filter(a => a.reconfirm && setup.picks.some(r => r.agent === a.agent)) : []
+  // A save confirms a chosen agent as it is now, also one that may do more
+  // than before: say what. Not the ones it leaves waiting (keep).
+  const confirms = view ? keptAgents(view).filter(a => a.reconfirm && !setup.keep.has(a.agent) && setup.picks.some(r => r.agent === a.agent)) : []
   return (
     <section className="ao-savebar" ref={ref} aria-label={t('setup.bar.label')} data-testid="delegation-savebar">
       <p className="ao-savebar__what" role="status">

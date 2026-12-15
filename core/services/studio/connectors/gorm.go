@@ -93,6 +93,8 @@ type senderRow struct {
 	Chat     string `gorm:"size:128"`
 	ChatName string `gorm:"size:255"`
 	Reason   string `gorm:"size:32"`
+	// DirectChat is the chat of the last one-to-one message (see Sender).
+	DirectChat string `gorm:"size:128"`
 }
 
 func (senderRow) TableName() string { return "studio_connector_senders" }
@@ -131,14 +133,17 @@ type migrationRow struct {
 
 func (migrationRow) TableName() string { return "studio_connector_migrations" }
 
-type gormStore struct{ db *gorm.DB }
+type gormStore struct {
+	bindingFence
+	db *gorm.DB
+}
 
 // NewGORM returns a Store on db (SQLite or PostgreSQL) and creates its tables.
 func NewGORM(db *gorm.DB) (Store, error) {
 	if db == nil {
 		return nil, errors.New("connectors: nil *gorm.DB")
 	}
-	if err := db.AutoMigrate(&bindingRow{}, &stateRow{}, &senderRow{}, &chatRow{}, &keyRow{}, &pairingRow{}, &migrationRow{},
+	if err := db.AutoMigrate(&restoreRow{}, &bindingRow{}, &stateRow{}, &senderRow{}, &chatRow{}, &keyRow{}, &pairingRow{}, &migrationRow{},
 		&grantRow{}, &oauthClientRow{}, &loginStateRow{}); err != nil {
 		return nil, fmt.Errorf("connectors: migrate: %w", err)
 	}
@@ -175,6 +180,14 @@ func (r bindingRow) binding() (Binding, error) {
 }
 
 func (s *gormStore) PutBinding(ctx context.Context, b Binding) error {
+	if !s.beginWrite(b.ID, b.AddonID) {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
+	return s.db.WithContext(ctx).Save(rowOf(b)).Error
+}
+
+func rowOf(b Binding) *bindingRow {
 	allow := ""
 	if len(b.Allow) > 0 {
 		raw, _ := json.Marshal(b.Allow)
@@ -185,10 +198,10 @@ func (s *gormStore) PutBinding(ctx context.Context, b Binding) error {
 		raw, _ := json.Marshal(b.Options)
 		options = string(raw)
 	}
-	return s.db.WithContext(ctx).Save(&bindingRow{AllowTrust: encJSON(b.AllowTrust, len(b.AllowTrust) == 0), Approval: encJSON(b.Approval, b.Approval.IsZero()), WriteMode: b.WriteMode, Resources: encList(b.Resources), Channels: encList(b.Channels), Caps: encList(b.Caps), WriteTickRemoved: b.WriteTickRemoved, Grants: encList(b.Grants), Paired: encList(b.Paired), InboundMedia: encList(b.InboundMedia), ID: b.ID, Owner: b.Owner, Kind: b.Kind, AddonID: b.AddonID, Name: b.Name, AgentID: b.AgentID, Enabled: b.Enabled,
+	return &bindingRow{AllowTrust: encJSON(b.AllowTrust, len(b.AllowTrust) == 0), Approval: encJSON(b.Approval, b.Approval.IsZero()), WriteMode: b.WriteMode, Resources: encList(b.Resources), Channels: encList(b.Channels), Caps: encList(b.Caps), WriteTickRemoved: b.WriteTickRemoved, Grants: encList(b.Grants), Paired: encList(b.Paired), InboundMedia: encList(b.InboundMedia), ID: b.ID, Owner: b.Owner, Kind: b.Kind, AddonID: b.AddonID, Name: b.Name, AgentID: b.AgentID, Enabled: b.Enabled,
 		AcceptAny: b.AcceptAny, Allow: allow, NotifyChat: b.NotifyChat, Reply: b.Reply, Conversation: b.Conversation, WindowMinutes: b.WindowMinutes,
 		FilesOff: b.FilesOff, ReplyLanguage: b.ReplyLanguage, UILanguage: b.UILanguage, AccountID: b.AccountID, Options: options, FileReceiveMax: b.FileReceiveMax, FileSendMax: b.FileSendMax,
-		AuthKind: b.AuthKind, Token: b.Token, Created: b.Created, Updated: b.Updated}).Error
+		AuthKind: b.AuthKind, Token: b.Token, Created: b.Created, Updated: b.Updated}
 }
 
 func (s *gormStore) GetBinding(ctx context.Context, id string) (Binding, error) {
@@ -232,6 +245,10 @@ func (s *gormStore) EnabledBindings(ctx context.Context) ([]Binding, error) {
 }
 
 func (s *gormStore) DeleteBinding(ctx context.Context, id string) error {
+	if !s.beginWrite(id, "") {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// The binding goes first, so a PutGrant that waits on its lock finds
 		// it gone, and one that wrote before is removed below.
@@ -257,14 +274,22 @@ func (s *gormStore) Offset(ctx context.Context, id string) (int64, bool, error) 
 }
 
 func (s *gormStore) SetOffset(ctx context.Context, id string, offset int64) error {
+	if !s.beginWrite(id, "") {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	return s.db.WithContext(ctx).Save(&stateRow{Binding: id, Offset: offset}).Error
 }
 
 // NoteSender keeps the chat of the last message of a sender and the reason it
 // was ignored, on the row that RecordSender made.
 func (s *gormStore) NoteSender(ctx context.Context, binding, senderID string, n SenderNote) error {
+	upd := map[string]any{"chat": n.Chat, "chat_name": n.ChatName, "reason": n.Reason}
+	if n.Direct && n.Chat != "" {
+		upd["direct_chat"] = n.Chat
+	}
 	return s.db.WithContext(ctx).Model(&senderRow{}).Where("binding = ? AND id = ?", binding, senderID).
-		Updates(map[string]any{"chat": n.Chat, "chat_name": n.ChatName, "reason": n.Reason}).Error
+		Updates(upd).Error
 }
 
 func (s *gormStore) RecordSender(ctx context.Context, binding, senderID, name string, allowed bool, at time.Time) error {
@@ -306,7 +331,7 @@ func (s *gormStore) Senders(ctx context.Context, binding string, limit int) ([]S
 	out := make([]Sender, len(rows))
 	for i, r := range rows {
 		out[i] = Sender{Binding: r.Binding, ID: r.ID, Name: r.Name, Count: r.Count, First: r.First.UTC(), Last: r.Last.UTC(), Allowed: r.Allowed,
-			Chat: r.Chat, ChatName: r.ChatName, Reason: r.Reason}
+			Chat: r.Chat, ChatName: r.ChatName, Reason: r.Reason, DirectChat: r.DirectChat}
 	}
 	return out, nil
 }
@@ -369,6 +394,10 @@ func (s *gormStore) ConsumePairing(ctx context.Context, binding, hash string, no
 }
 
 func (s *gormStore) SetCapsIfEmpty(ctx context.Context, id string, caps []string) (bool, error) {
+	if !s.beginWrite(id, "") {
+		return false, ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	if len(caps) == 0 {
 		return false, nil
 	}
@@ -386,6 +415,10 @@ func (s *gormStore) SetCapsIfEmpty(ctx context.Context, id string, caps []string
 // text is still the one it read, so a save of the owner between the two steps
 // wins and the add is tried again on the new text.
 func (s *gormStore) AddCapIfAbsent(ctx context.Context, id, capability string) (bool, error) {
+	if !s.beginWrite(id, "") {
+		return false, ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	for range 5 {
 		var row bindingRow
 		err := s.db.WithContext(ctx).Where("id = ?", id).Take(&row).Error
@@ -415,6 +448,10 @@ func (s *gormStore) AddCapIfAbsent(ctx context.Context, id, capability string) (
 }
 
 func (s *gormStore) SetAccountID(ctx context.Context, id, accountID string) error {
+	if !s.beginWrite(id, "") {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	return s.db.WithContext(ctx).Model(&bindingRow{}).Where("id = ?", id).Update("account_id", accountID).Error
 }
 

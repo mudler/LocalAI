@@ -25,7 +25,8 @@ import (
 //     role in place of an agent ID.
 //   - notifyPurposes: what its messages are for ("questions", "results"). The
 //     person chooses one or more connections for each; connector.notify takes
-//     a purpose and the host routes the message.
+//     a purpose and the host routes the message. An add-on with a reminder
+//     source (see reminders.go) may declare them without connector.notify.
 //
 // The add-on declares; it never applies, ticks or reads what the person did
 // not grant. Everything here is plain text that the add-on wrote: the host
@@ -70,7 +71,8 @@ type DelegationCapability struct {
 	// agent.run among the host operations.
 	AgentRoles []AgentRole `json:"agentRoles,omitempty"`
 	// NotifyPurposes are what the add-on's messages are for. They need
-	// connector.notify among the host operations.
+	// connector.notify among the host operations, or an event with recipients
+	// (the host then writes the messages).
 	NotifyPurposes []NotifyPurpose `json:"notifyPurposes,omitempty"`
 }
 
@@ -260,8 +262,8 @@ func validateDelegation(c Capabilities) error {
 		}
 	}
 	if len(d.NotifyPurposes) > 0 {
-		if !hostOp(c, ConnectorNotifyOp) {
-			return fmt.Errorf("delegation.notifyPurposes: needs the host operation %s", ConnectorNotifyOp)
+		if !hostOp(c, ConnectorNotifyOp) && !c.HasReminderSources() {
+			return fmt.Errorf("delegation.notifyPurposes: needs the host operation %s or an event with recipients", ConnectorNotifyOp)
 		}
 		if len(d.NotifyPurposes) > MaxNotifyPurposes {
 			return fmt.Errorf("delegation.notifyPurposes: at most %d", MaxNotifyPurposes)

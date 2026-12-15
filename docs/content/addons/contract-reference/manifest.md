@@ -25,7 +25,8 @@ package versions. Registry channels are separate from package identity.
 Namespace IDs match `[a-z][a-z0-9-]{0,63}`. IDs are never paths. An add-on ID
 must not be one of the first path segments the host serves under `/api/addons/`:
 `apps`, `proposals`, `artifacts`, `resources`, `conversations`, `dispatch`, `relay`,
-`catalog`, `icon`, `assets`, `installed` and `sources`. Such a manifest is refused at
+`catalog`, `icon`, `assets`, `installed`, `sources`, `builtin`, `pins`, `host-grants`,
+`files`, `trusted-publishers` and `recovery`. Such a manifest is refused at
 parse, at install and when a catalog library is refreshed, because the asset URL
 `/api/addons/<id>/assets/...` would be answered by the host route of the same
 name. A test derives the registered segments from the real routes and fails when
@@ -78,7 +79,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 27. Level 23 adds `librarySources` for signed-file installation.
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 39. Level 23 adds `librarySources` for signed-file installation. Level 29 adds no manifest field: it is [`workspace.export.chat`]({{% relref "/addons/contract-reference/host-operations#export-a-file-of-the-calling-chat-feature-level-29" %}}) and the [files of a message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}}) (`delegation.get` returns `chatExport` and `messageFiles`).
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -102,9 +103,9 @@ level**: one integer that counts the additive manifest features it understands.
   `chatFiles` on a write tool definition (see
   [Save a file into the chat's files]({{% relref "/features/addon-sdk#save-a-file-into-the-chats-files" %}})) is level 16.
 - Level 17 adds `capabilities.credentialHosts`: the registry hosts for which the add-on
-  asks to set a username and password with `credentials.set`. Each is a `host` or
+  asks to set a username and password with `credentials.set` or `p2p.relays.credential.set`. Each is a `host` or
   `host:port` name in lower case, without scheme, path, wildcard, user or the port 443.
-  The list holds at most 32 hosts and needs `credentials.set` in `hostOperations`.
+  The list holds at most 32 hosts and needs `credentials.set` or `p2p.relays.credential.set` in `hostOperations`.
   See [Registry credentials]({{% relref "/addons/contract-reference/host-operations#registry-credentials" %}}).
 - Level 18 adds `ui.setup`: the page of the add-on that sets up the server.
   See [Setup page]({{% relref "/addons/contract-reference/host-operations#setup-page" %}}).
@@ -139,6 +140,39 @@ level**: one integer that counts the additive manifest features it understands.
   [Agent setup, roles and purposes]({{% relref "/addons/contract-reference/host-operations#agent-setup-roles-and-purposes-feature-level-27" %}})).
   An add-on that declares the block declares level 27. One that only sends `purpose` or
   `agentRole` can detect the host at run time with `delegation.get`.
+- Level 28 adds no manifest field. An add-on that declares it takes agent runs that
+  **wait**: `agent.run` and `agent.result` may answer `waiting` with a `place`, and
+  each agent in `delegation.get` may carry `runsAtOnce` (see
+  [Agent runs that wait]({{% relref "/addons/contract-reference/host-operations#agent-runs-that-wait-feature-level-28" %}})).
+- Level 30 adds `recipients`, `detail` and `overdue` on `capabilities.events[]`, and
+  `{a.dot.path}` placeholders in their `link`.
+  See [Reminders]({{% relref "/addons/contract-reference/reminders" %}}).
+- Level 31 adds `capabilities.ui.widgets`, the tiles a person may add to Home. See
+  [Home widgets]({{% relref "/addons/contract-reference/apps-and-pages#home-widgets-feature-level-31" %}}).
+- Level 32 adds no manifest field. An add-on that declares it can use the account limit
+  operations `users.limit.set`, `users.limit.clear` and `users.limit.status`, and an older
+  host refuses to install it.
+- Level 33 adds `capabilities.resources.agentDefault` (the value `all`), the `agentLimit`
+  field of the request envelope, the host operations `resources.register` and
+  `resources.release`, `limit` on each agent of `delegation.get` and `resourceId` on
+  `connector.notify`. See
+  [Resources of an agent]({{% relref "/addons/contract-reference/owner-forwarding#resources-of-an-agent-feature-level-33" %}}).
+- Level 34 adds no manifest field. An add-on that declares it can use the P2P relay
+  operations `p2p.relays.set`, `p2p.relays.credential.set`, `p2p.relays.credential.delete`
+  and `p2p.status`, and an older host refuses to install it. `capabilities.credentialHosts`
+  also stands on `p2p.relays.credential.set`, in place of `credentials.set`.
+- Level 36 adds `connectionId` to each connection in `delegation.get` and to
+  [`connector.notify`]({{% relref "/addons/contract-reference/host-operations#delegated-operations" %}}).
+  Declare this level if the add-on requires delivery to a specific connection.
+- Level 37 adds the optional `group` field to [connector messages]({{% relref "/addons/contract-reference/connectors-and-chats" %}}).
+  Declare this level if your connector sends that field. Older hosts reject
+  unknown fields in poll responses and inbound messages.
+- Level 38 adds [notification destinations]({{% relref "/addons/contract-reference/host-operations#notification-destinations-feature-level-38" %}}).
+  Declare this level if your add-on requires destination selectors.
+  An add-on that supports older hosts can check `delegation.get` for
+  `notificationDestinations: true` before using them.
+- Level 39 adds [portable data](#portable-data). Declare this level when you specify
+  how to map stored references or why the add-on cannot move between instances.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`, and an update check shows the add-on as incompatible with
@@ -198,6 +232,44 @@ copy of a file), it asks `env.Request.KeepsContent()`. It is false for `zero-ret
 the add-on skips the write and says so in its answer instead of claiming it saved
 something. Deleting is always allowed. `memory-off` keeps the long-term memory of the
 host out of the chat, and an add-on may still keep what the person asked for.
+
+### Portable data
+
+An add-on that stores ordinary files under its data directory needs no export code.
+Declare any embedded account, agent or resource IDs under `data.portable` at feature level 39.
+Use `dataFormat` to declare the range of readable versions. See [Portable backups]({{% relref "/addons/manage-addons#portable-backups" %}}).
+
+```json
+{
+  "featureLevel": 39,
+  "data": {
+    "cache": ["work"],
+    "portable": {
+      "requires": ["sqlite", "json"],
+      "dependencies": [{"id": "calendar", "optional": true}],
+      "references": [
+        {"file": "records.db", "table": "events", "column": "owner", "kind": "user"},
+        {"file": "profiles/*.json", "path": "owner", "kind": "user", "hashed": true},
+        {"file": "profiles/*.json", "path": "tasks.*.agent", "kind": "agent", "sentinel": "none"}
+      ]
+    }
+  }
+}
+```
+
+The host uses the installed manifest and the SDK's `portable.RewriteReferences` hook.
+File patterns match relative paths. A star stays inside one path component.
+A selector can name a SQLite table and column, a JSON path, or a JSON path inside a SQLite column.
+Use `*` to visit array elements or object values and `@keys` for map keys.
+The host checks agent access against the file's mapped owner. A sentinel value stays unchanged.
+For a hashed owner the host renames matching directory names and JSON filename stems
+using the first 16 bytes of SHA-256 in lowercase hexadecimal.
+
+A `resource` must exist in the add-on's resource snapshot. A required `host` reference without a
+destination blocks restore. Use `optional` for references that can become empty.
+Use `kind: "drop"` on a JSON field to clear a source-only value to null.
+Mark unsupported storage with a reason in `data.portable.unsupported`.
+The host rejects unknown required capabilities. Supported names are `sqlite`, `json` and `hashed`.
 
 ### Cache folders
 
@@ -485,6 +557,9 @@ draw the same thing.
   `allowCustom` (a typed name is accepted); `clearable`; `searchable`; `variant`
   (`chip` or `field`); `models` and `loading` when the add-on holds the list itself.
   `HomeModelPicker` and `ModelSelector` stay as names for the same picker.
+- `sdk.ui` also has the two views of a private file result: `ArtifactCard` and
+  `ArtifactViewer`, which shows a picture, video, text or HTML file in place. See
+  [Show a file in the page]({{% relref "/addons/contract-reference/apps-and-pages#show-a-file-in-the-page" %}}).
 - `sdk.ui` also has the settings kit, for a settings section or any form: see
   [The settings kit](#the-settings-kit).
 - `sdk.ui` also has the Share dialog, `ShareDialog`, and the role and sharing line
@@ -514,6 +589,8 @@ draw the same thing.
   for the signed-in person (see [User settings]({{% relref "/addons/contract-reference/host-operations#user-settings" %}})). Both calls are bound to
   the add-on that makes them; a page cannot name another add-on. A write is the person's
   own action from their browser session.
+- `sdk.reminders`: `settings`, `saveSettings`, `dismiss` and `test` for the signed-in
+  person's [reminders]({{% relref "/addons/contract-reference/reminders#from-the-add-on-page" %}}) of one resource.
 - `sdk.viewer`: `isAdmin()` and `hasFeature(name)`. They answer for the signed-in
   user and are read-only. The server still decides every call.
 - `sdk.iconNames`: the icon names `sdk.Icon` can draw. Any other name draws a

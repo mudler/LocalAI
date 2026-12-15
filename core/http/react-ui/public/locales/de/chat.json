@@ -76,7 +76,8 @@
     "copy": "Kopieren",
     "regenerate": "Neu generieren",
     "jumpToLatest": "Jump to latest",
-    "reuse": "Bearbeiten und erneut senden"
+    "reuse": "Bearbeiten und erneut senden",
+    "editResend": "Erneut senden"
   },
   "streaming": {
     "transferring": "Modell wird übertragen...",
@@ -831,6 +832,7 @@
       "hold_cancelled": "Im Chat abgebrochen",
       "hold_expired": "Nicht rechtzeitig bestätigt",
       "hold_failed": "Konnte nicht ausgeführt werden",
+      "handover": "Übergebene Arbeit beendet",
       "other": "Hinweis",
       "why": "Warum"
     }

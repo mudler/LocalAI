@@ -14,6 +14,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/localaitools/httpapi"
@@ -221,6 +222,46 @@ var _ = Describe("list_models capability names of the media tools", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(out.Models).To(HaveLen(1))
 		Expect(out.Models[0].Name).To(Equal("x4"))
+	})
+})
+
+var _ = Describe("the first model of a use case on a remote server", func() {
+	serve := func(rows []map[string]any) *httpapi.Client {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": rows})
+		}))
+		DeferCleanup(srv.Close)
+		return httpapi.New(srv.URL, "t")
+	}
+	image := []string{"FLAG_IMAGE"}
+
+	It("prefers a model the server reports as loaded", func() {
+		cl := serve([]map[string]any{
+			{"id": "alpha", "capabilities": image},
+			{"id": "zeta", "capabilities": image, "loaded": true},
+		})
+		m, err := cl.FirstModel(context.Background(), config.FLAG_IMAGE)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(m).To(Equal("zeta"))
+	})
+
+	It("skips a loaded model without the use case or that is disabled", func() {
+		cl := serve([]map[string]any{
+			{"id": "alpha", "capabilities": image},
+			{"id": "voice", "capabilities": []string{"FLAG_TTS"}, "loaded": true},
+			{"id": "off", "capabilities": image, "loaded": true, "disabled": true},
+		})
+		m, _ := cl.FirstModel(context.Background(), config.FLAG_IMAGE)
+		Expect(m).To(Equal("alpha"))
+	})
+
+	It("keeps the order by name when the server sends no loaded state", func() {
+		cl := serve([]map[string]any{
+			{"id": "zeta", "capabilities": image},
+			{"id": "alpha", "capabilities": image},
+		})
+		m, _ := cl.FirstModel(context.Background(), config.FLAG_IMAGE)
+		Expect(m).To(Equal("alpha"))
 	})
 })
 

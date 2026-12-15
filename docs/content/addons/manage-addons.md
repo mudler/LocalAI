@@ -230,6 +230,43 @@ page, and the list is read again.
 The Open link points at `/app/addons/{id}/{page}`, the page of the add-on described in
 [Add-on pages]({{% relref "/addons/contract-reference/apps-and-pages#add-on-pages" %}}) below.
 
+### The Installed list: attention, views and bulk actions
+
+The Installed tab draws its rows on the page itself, with a hairline between them. The state
+of a row is a dot and a word. Only a state that needs a person is coloured: amber for **Needs
+setup** and **Waiting for approval**, red for **Failed**, and the accent colour for an update.
+
+When something needs a person, one strip above the list names it: a failed add-on, a
+connection that needs setup, or a new version that waits for approval. One item shows its
+sentence and its action. Several items show a count, one sentence, and **Review all**, which
+opens a list with one line and one action per item. Each row keeps its own action, and the
+decision (**Set up**, **Review and approve**) is the filled button.
+
+The toolbar has the search box, the **All**, **Running** and **Off** filter and an **Updates**
+button with the number of add-ons that have an update. The **List** and **Table** switch
+chooses the view. The choice is kept in the browser. On a narrow screen only the list is
+shown.
+
+The table has the columns Name, State, What it adds, Version and Source. Name, State and
+Version sort: a click sorts ascending, a second click descending and a third click returns to
+the order of the list. The sorted column has `aria-sort`. Each row has a checkbox, and the
+header checkbox selects every row that is shown. A selection shows a bar with the actions
+that fit it, with the number of add-ons each applies to:
+
+- **Update** applies to the add-ons that have an update the page can start.
+- **Turn on** and **Turn off** apply to the add-ons in the matching state.
+- **Remove** asks first, names the number of add-ons and lists them.
+
+An action runs as a sequence, one add-on at a time, and each row shows its progress. If one
+add-on fails, the others still run. The failed row stays selected and keeps its reason until
+the summary is closed. These actions are for administrators.
+
+On **Find add-ons**, a card is outlined and takes a fill when the pointer or the keyboard
+focus is on it. The **Add to queue** checkbox shows at the corner of the card then, and it is
+always shown on a touch screen. **Details** opens a side sheet with what the add-on adds and
+its facts. When no update check has run, a quiet line next to the result count says so, with
+**Check now**.
+
 ### The page of an add-on
 
 Each installed add-on has a page at `/app/addons/<id>`. Its header has the name, the state,
@@ -339,6 +376,65 @@ that recoverable. It is administrator-only, it is never a tool, and the owner de
 every step. Replacing a package alone never restores data: the previous package is
 kept, but it does not make the data it could not read readable again.
 
+### Portable backups
+
+Use **Add-ons → Details → Data recovery → Portable backups** to move selected add-ons to another instance.
+Use a trusted browser and an administrator session on each instance. Keep the passphrase separate from the download.
+LocalAI cannot recover a lost passphrase. Anyone with both the file and passphrase can read the credentials inside.
+
+1. Install compatible packages on the destination. Match the source, channel, publisher and data format.
+   Packages without a verified publisher identity must match the package digest.
+2. On the source, select the add-ons. Review dependencies and exclusions. Enter a passphrase of at least 12 characters.
+   Export briefly stops the selected add-ons, snapshots SQLite databases and regular files, and resumes the add-ons.
+   Pending proposals and instance keys stay on the source.
+3. On the destination, open the file, enter its passphrase and preview the restore.
+   Map every required account and agent to a distinct destination ID, even when the IDs match.
+   For an installation without accounts, use `local-owner`. Import missing agents first, then preview again.
+   The owner checks account access and grant revocations. Missing required references block the restore.
+4. Review the conflicts. Confirm replacement only if you want to replace the listed data and resource access rules.
+   The owner stages and verifies the files before it swaps directories. It retains the previous directories under
+   `recovery/<id>/previous-<operation>` and records the restore under `portable`. Retrying the same encrypted file
+   returns the recorded result. To migrate later edits, export a new file.
+5. Check each restored add-on. Keep the connector packages running for validation. Stop listeners on the source,
+   then confirm handoff on the destination. A disabled bot stays disabled. Send a test message and check for one reply.
+   If the connector rejects a token, the entire batch stays paused. Renew the credentials on the source
+   and export a new file. Renew OAuth authorizations and re-enter registry or relay credentials when prompted.
+
+The encrypted archive can contain up to 64 MiB, including metadata and base64 encoding of files.
+The request can use up to 96 MiB. Check the proxy body limit and any explicit `--upload-limit`.
+LocalAI processes one archive at a time in memory. The file uses Argon2id and AES-256-GCM.
+Only restore files from a trusted source. The passphrase authenticates the file contents, and anyone
+who knows it can create another archive.
+
+#### What moves
+
+All supported packages include their regular data files and active resource records. Backups exclude
+`tmp`, `exports`, declared caches, pending proposals, chat history and conversation selections.
+Symbolic links and special files outside the excluded directories block export.
+Remote service data, host workspaces, model files and deployment settings stay where they are.
+
+| Add-on | Local data and external requirements |
+| --- | --- |
+| Tables | Databases, schemas, retained undo history, operation ledger and mapped resource grants |
+| Calendar, Contacts, Studio | SQLite calendars, address books and generation history. Install packages with owner reference declarations. |
+| Slack, Discord, Telegram | Bot bindings, credentials and offsets. Slack and Discord also keep followed threads. Chat history, connector shares, sender logs and pending pairing codes stay behind. |
+| Google Drive, Gmail, GitHub, Mail, Jellyfin, SSH | Local journals and supported bindings. Reconnect external services and renew OAuth credentials. |
+| Home Assistant, Kubernetes, PiKVM | Local journals and policies or settings. Check the remote endpoints before use. |
+| Fine-tuning, Quantization | Job journals. Stop jobs before export. Models, training inputs and compute resources require separate provisioning. |
+| Web | Search settings and provider keys. Check provider access. |
+| Office | Generated documents in host workspaces require a separate transfer. |
+| Sandbox | Unsupported. Guests, mounts and images need a separate migration. Choose the backend and approve host execution on the destination. |
+| Face, Talk, Voice, NostrFace Search, Ollama Search, PirateFace Search | No independent persistent store in these packages. They use host services or remote providers. |
+
+Connector export, restore and handoff require one LocalAI process. Distributed and dedicated owners cannot drain every listener.
+Connector owners need access to chats, connectors, the selected add-on and their own destination agent and model.
+Resolve duplicate bots and connection limits before handoff. Bindings with broad access may require manual setup.
+Add-on host grants and agent delegations require destination approval.
+
+The UI uses `POST /api/addons/recovery/portable/` with the suffixes `inventory`, `export`, `preview`, `restore` and `handoff`.
+Each request requires the administrator's own browser session and `X-LocalAI-Confirm` equal to `operationId`.
+These routes have no MCP tools.
+
 ### Backups
 
 `POST /api/addons/{id}/recovery/backup` makes one backup. The owner blocks new admission
@@ -352,6 +448,11 @@ are not copied, hashed or counted either: they hold files the add-on makes again
 unpacked trees or copies of its programs, so a backup and the time the add-on is stopped for
 it do not grow with them. The backup `manifest.json` lists them under `cache`. The owner's access state (resources and shares), the proposals
 of the add-on and the conversation selections are copied beside it.
+
+A server binary built without cgo, as the released binaries are, reads databases with SQLite
+3.41. It cannot back up a database whose schema needs a later release, for example
+`concat()`, `octet_length()` or JSONB, so an upgrade of that add-on is refused. The
+container images are built with cgo and do not have this limit.
 
 Ordinary files are copied sparsely so holes in files such as Sandbox VM disks do not
 become allocated zero-filled regions in the backup. Their logical size and digest stay
@@ -388,6 +489,9 @@ recorded before it runs:
    same add-on from the same source and channel with the same verification level. A
    different one is refused before anything stops. The same rule holds for a reinstall of
    retained data. A package that declares an older data format than the data is refused.
+   The one exception is an administrator's [move of an uploaded add-on to a
+   library]({{% relref "/addons/install-and-update" %}}#move-an-uploaded-add-on-to-a-library),
+   which also puts the backup back after a candidate that fails with a new data format.
 2. Admission is blocked, proposals are invalidated, admitted work drains and the add-on
    stops.
 3. A verified backup is made.

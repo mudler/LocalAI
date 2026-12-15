@@ -23,6 +23,17 @@ func (c *Connectors) answerPhrase(ctx context.Context, b connectors.Binding, m c
 		say(c.answerAddonTap(ctx, b, m, v))
 		return true
 	}
+	// What answers a held write of a worker is taken before any other rule, so
+	// that it never decides something else that waits in the chat.
+	if c.answerApproval(ctx, b, m, say, v) {
+		return true
+	}
+	// A reply to a question of a worker, or a message that starts with the code
+	// of one, answers it. The host writes the answer to the job and the model
+	// never reads the message. The caller passes no message with media.
+	if c.answerHandover(ctx, b, m, say, v) {
+		return true
+	}
 	if c.answerHostPhrase(ctx, b, m, say, v) {
 		return true
 	}
@@ -33,6 +44,12 @@ func (c *Connectors) answerPhrase(ctx context.Context, b connectors.Binding, m c
 
 // answerHostPhrase answers the words and buttons of the host itself.
 func (c *Connectors) answerHostPhrase(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, say func(string), v hostmsg.Voice) bool {
+	// The reminders of add-on things go first: their buttons are unknown ones
+	// to the next rule.
+	if reply, handled := c.answerThing(ctx, b, m, v); handled {
+		say(reply)
+		return true
+	}
 	// A button of a reminder, or the words that stand for one, is answered
 	// by the host with no model.
 	if reply, handled := c.answerReminder(ctx, b, m, v); handled {

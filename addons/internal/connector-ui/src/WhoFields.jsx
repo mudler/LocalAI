@@ -1,13 +1,14 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 // "Who can talk to the bot": one choice, then the people and the channels the
 // owner chose. People are listed with a badge (Verified or Listed) and can be
-// verified or removed; channels have a level (answer only, or let everyone
+// verified or removed, and a verified one can be marked as the owner's own
+// account; channels have a level (answer only, or let everyone
 // there ask for actions). One box adds a name or an ID and puts it where the
 // kind says it belongs. The saved fields do not change: accept_any, allow,
-// allow_trust and paired.
+// allow_trust and paired. The mark is saved at once, like a verification.
 import { useState } from 'react'
 import Icon from '../../host-compat/src/components/Icon'
-import { Check, Field, Notice, RadioCards, Select } from './controls'
+import { Check, Field, Hint, Notice, RadioCards, Select, Switch } from './controls'
 import { placeFor, trustAfter, trustOf, withPlace } from './connector'
 import { nameOf } from './people'
 import { usePeople } from './Person'
@@ -124,6 +125,13 @@ export default function WhoFields({ form, setForm, t, s, confirmed, setConfirmed
           <button type="button" className="dk-btn dk-btn--secondary dk-btn--sm"
             aria-label={s('who.removePerson', { name: nameOf(people, id) || id })} onClick={() => remove(id)}>{s('who.remove')}</button>
         </span>
+        {p && (
+          <div className="cn-who__me">
+            <Switch testId="connector-me" checked={Boolean(p.me)} disabled={pairing.busy} describedBy={`cn-me-${id}`}
+              onChange={(on) => pairing.setMe(id, on)}>{s('who.me')}</Switch>
+            <Hint id={`cn-me-${id}`}>{s('who.meHelp')}</Hint>
+          </div>
+        )}
       </li>
     )
   }

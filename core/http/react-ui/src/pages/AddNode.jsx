@@ -25,7 +25,7 @@ export default function AddNode() {
     <AdminPage
       title={t('add.title')}
       supporting={t('add.supporting')}
-      width="full"
+      width="narrow"
       className="aw-page"
       data-testid="add-node-page"
       action={<Button to="/app/nodes">{t('add.cancel')}</Button>}

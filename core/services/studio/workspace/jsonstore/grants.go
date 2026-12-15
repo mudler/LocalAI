@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
@@ -131,6 +132,7 @@ func (s *Store) View(ctx context.Context, a workspace.Actor, reqs []workspace.Mo
 			}
 			v.Mounts = append(v.Mounts, workspace.Mount{Path: d.pathOf(n.ID), At: at, Mode: min(r.Mode, m), NodeID: n.ID})
 		}
+		v.History = s.id + "/" + strconv.FormatInt(d.purgedRev(v), 10)
 		return nil
 	})
 	if err != nil {

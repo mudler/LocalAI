@@ -12,6 +12,17 @@ import (
 // administrators from the verified receipt, the lifecycle record and the
 // process observation. It never carries a package location, a source address,
 // a data path or a credential.
+// MoveTarget is a signed library entry of an add-on that was installed from an
+// unsigned upload.
+type MoveTarget struct {
+	SourceID   string `json:"sourceId" example:"team"`
+	SourceName string `json:"sourceName" example:"Team library"`
+	// Version is the label of the entry; Selection is what a preview and an
+	// install name (the version, or the channel of a development entry).
+	Version   string `json:"version" example:"1.3.0"`
+	Selection string `json:"selection" example:"1.3.0"`
+}
+
 type Installed struct {
 	HostOperations *hostops.RequestSummary `json:"hostOperations,omitempty"`
 	ID             string                  `json:"id" example:"notes"`
@@ -61,6 +72,9 @@ type Installed struct {
 	Update *Update `json:"update,omitempty"`
 	// Operation is the lifecycle operation that runs on the add-on now.
 	Operation *Operation `json:"operation,omitempty"`
+	// MoveTargets lists the libraries an add-on from an unsigned upload can
+	// move to. It is empty for every other add-on.
+	MoveTargets []MoveTarget `json:"moveTargets,omitempty"`
 	// Recovery is the recovery state of the add-on's data when it is not
 	// ready: upgrading, restoring, needs-recovery or purging. An add-on in
 	// needs-recovery is not started until an administrator restores a backup

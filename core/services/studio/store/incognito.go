@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"sort"
 	"sync"
 	"time"
 
@@ -219,6 +220,19 @@ func (s *Incognito) AddPendingFrom(ctx context.Context, principal, chatID, text 
 	return s.pick(chatID).AddPendingFrom(ctx, principal, chatID, text, sender)
 }
 
+func (s *Incognito) Stranded(ctx context.Context, lined bool) ([]ReapedTurn, error) {
+	out, err := s.Store.Stranded(ctx, lined)
+	if err != nil {
+		return nil, err
+	}
+	private, err := s.mem.Stranded(ctx, lined)
+	return append(out, private...), err
+}
+
+func (s *Incognito) AddPendingTo(ctx context.Context, principal, chatID, text string, to *session.Destination) (Pending, error) {
+	return s.pick(chatID).AddPendingTo(ctx, principal, chatID, text, to)
+}
+
 func (s *Incognito) Pending(ctx context.Context, principal, chatID string) ([]Pending, error) {
 	return s.pick(chatID).Pending(ctx, principal, chatID)
 }
@@ -321,6 +335,42 @@ func (s *Incognito) TruncateEntries(ctx context.Context, principal, chatID strin
 
 func (s *Incognito) ClaimTurn(ctx context.Context, principal, chatID, runID string) error {
 	return s.pick(chatID).ClaimTurn(ctx, principal, chatID, runID)
+}
+
+func (s *Incognito) ClaimTurnFor(ctx context.Context, principal, chatID, runID string, l RunLimits) error {
+	return s.pick(chatID).ClaimTurnFor(ctx, principal, chatID, runID, l)
+}
+
+// RunsOf adds the turns of the chats kept in memory to the stored ones.
+func (s *Incognito) RunsOf(ctx context.Context, agent string) (RunCount, error) {
+	a, err := s.Store.RunsOf(ctx, agent)
+	if err != nil {
+		return a, err
+	}
+	b, err := s.mem.RunsOf(ctx, agent)
+	return RunCount{Agent: a.Agent + b.Agent, Server: a.Server + b.Server}, err
+}
+
+func (s *Incognito) JoinWaitLine(ctx context.Context, principal, chatID, agent string, max int, timeout time.Duration) (Waiter, error) {
+	return s.pick(chatID).JoinWaitLine(ctx, principal, chatID, agent, max, timeout)
+}
+
+func (s *Incognito) LeaveWaitLine(ctx context.Context, principal, chatID string) error {
+	return s.pick(chatID).LeaveWaitLine(ctx, principal, chatID)
+}
+
+func (s *Incognito) WaitLine(ctx context.Context, agent string) ([]Waiter, error) {
+	a, err := s.Store.WaitLine(ctx, agent)
+	if err != nil {
+		return nil, err
+	}
+	b, err := s.mem.WaitLine(ctx, agent)
+	if err != nil {
+		return nil, err
+	}
+	out := append(a, b...)
+	sort.SliceStable(out, func(i, k int) bool { return out[i].Since.Before(out[k].Since) })
+	return out, nil
 }
 
 func (s *Incognito) ReleaseTurn(ctx context.Context, principal, chatID, runID string, status TurnStatus) error {

@@ -198,7 +198,10 @@ func logDenial(c echo.Context, rule string, err error) {
 }
 
 func decode(c echo.Context, v any) error {
-	c.Request().Body = http.MaxBytesReader(c.Response(), c.Request().Body, 2<<20)
+	return decodeWithLimit(c, v, 2<<20)
+}
+func decodeWithLimit(c echo.Context, v any, limit int64) error {
+	c.Request().Body = http.MaxBytesReader(c.Response(), c.Request().Body, limit)
 	d := json.NewDecoder(c.Request().Body)
 	d.DisallowUnknownFields()
 	if e := d.Decode(v); e != nil {

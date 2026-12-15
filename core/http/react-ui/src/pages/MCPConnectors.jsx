@@ -10,7 +10,7 @@ import ChatMCPConnectors from './ChatMCPConnectors'
 // ChatMCPConnectors, because its primary action depends on the list.
 export default function MCPConnectors() {
   return (
-    <Page className="mcp-page" data-testid="mcp-connectors-page">
+    <Page width="medium" className="mcp-page" data-testid="mcp-connectors-page">
       <ChatMCPConnectors />
     </Page>
   )

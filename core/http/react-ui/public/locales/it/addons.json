@@ -141,7 +141,8 @@
       "chat": "App di chat",
       "tools": "Strumenti",
       "models": "Modelli"
-    }
+    },
+    "adds": "Cosa aggiunge"
   },
   "catalog": {
     "allLibraries": "Tutte le librerie",
@@ -216,7 +217,7 @@
       "name": "Inserisci un nome fino a 256 caratteri.",
       "reference": "Non sembra un nome di riferimento. Usa il nome di una credenziale configurata, non il segreto.",
       "required": "Obbligatorio quando è richiesta una firma.",
-      "url": "Inserisci un indirizzo http o https.",
+      "url": "Inserisci un indirizzo http, https o oci://.",
       "urlCredentials": "L'indirizzo non deve contenere nome utente o password.",
       "urlQuery": "L'indirizzo non deve contenere una stringa di query o un frammento.",
       "either": "Use the exact identity or the pattern, not both.",
@@ -242,7 +243,7 @@
     "hints": {
       "id": "Lettere minuscole, cifre e trattini. Non può cambiare in seguito.",
       "reference": "Il nome di una credenziale configurata da un amministratore su questo server. Non incollare mai qui un token o una password.",
-      "url": "Un indirizzo https senza credenziali né stringa di query.",
+      "url": "Un indirizzo https o oci:// senza credenziali né stringa di query.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",
@@ -427,7 +428,7 @@
     "updateTo": "Aggiornamento {{version}}",
     "needsSetup": "Da configurare"
   },
-  "supporting": "Software che installi per dare a LocalAI nuove pagine e strumenti per le chat. Ognuno gira per conto suo e chiede solo ciò che dichiara.",
+  "supporting": "Software che dà a LocalAI nuove pagine e strumenti per le chat.",
   "tabs": {
     "apps": "Installati",
     "browse": "Trova componenti",
@@ -472,6 +473,16 @@
     "unknown": "L'esito non è ancora noto. Potrebbe essere stato applicato. Controlla lo stato prima di chiedere di nuovo.",
     "refresh": "Controlla lo stato"
   },
+  "artifactViewer": {
+    "private": "Privato, solo per te",
+    "play": "Riproduci",
+    "progress": "Caricamento, {{percent}}%",
+    "truncated": "È mostrato solo il primo MiB.",
+    "broken": "Questo file non può essere mostrato qui.",
+    "left": "Questa pagina ha provato ad aprirne un'altra, quindi è stata chiusa.",
+    "frameTitle": "Anteprima di {{name}}",
+    "retry": "Riprova"
+  },
   "artifact": {
     "title": "File pronto",
     "loading": "Caricamento del file",
@@ -485,6 +496,8 @@
     "failed": "Non è stato possibile completare il file. Non si può scaricare nulla. Esporta di nuovo.",
     "expired": "Questo file è scaduto ed è stato rimosso. I dati di origine non sono cambiati. Esporta di nuovo.",
     "download": "Scarica",
+    "sealed": "Questo file non può essere scaricato né visualizzato in anteprima.",
+    "openPreview": "Apri anteprima",
     "states": {
       "loading": "Caricamento",
       "withdrawn": "Non disponibile",
@@ -498,6 +511,27 @@
     },
     "downloadDenied": "Questo file non può più essere scaricato. Il tuo accesso all'origine è cambiato o il file è scaduto.",
     "downloadFailed": "Il download non è terminato. Riprova."
+  },
+  "portable": {
+    "title": "Backup portatili",
+    "export": "Esporta archivio",
+    "import": "Importa archivio",
+    "scope": "Esporta file persistenti, impostazioni e dati associati. I componenti selezionati si fermano durante l’esportazione.",
+    "requires": "Richiede",
+    "omitted": "Esclusioni",
+    "password": "Passphrase (almeno 12 caratteri)",
+    "download": "Scarica archivio",
+    "file": "File di archivio",
+    "limit": "Dimensione massima di 64 MiB.",
+    "preview": "Anteprima ripristino",
+    "users": "ID utente di destinazione per",
+    "agents": "ID agente di destinazione per",
+    "agentImport": "Importa agente",
+    "replace": "Sostituisci i dati esistenti",
+    "restore": "Ripristina archivio",
+    "paused": "Connettori in pausa",
+    "stopped": "Ho interrotto i servizi in ascolto sull’istanza di origine",
+    "resume": "Riattiva connettori"
   },
   "recovery": {
     "title": "Ripristino dei dati",
@@ -731,7 +765,10 @@
     "checkAgain": "Controlla ora",
     "open": "Apri Aggiornamenti",
     "cancelledNote": "L’aggiornamento di {{name}} è stato annullato. La versione {{version}} continua a funzionare.",
-    "cancelling": "Annullamento…"
+    "cancelling": "Annullamento…",
+    "openCount_one": "Apri Aggiornamenti, {{count}} disponibile",
+    "openCount_other": "Apri Aggiornamenti, {{count}} disponibili",
+    "checkNowShort": "Controlla ora"
   },
   "install": {
     "stepsLabel": "Install steps",
@@ -837,7 +874,13 @@
     "title_one": "{{count}} componente aggiuntivo da configurare",
     "title_other": "{{count}} componenti aggiuntivi da configurare",
     "connectionBody_one": "ha {{count}} connessione che non può ancora rispondere. {{reason}}",
-    "connectionBody_other": "ha {{count}} connessioni che non possono ancora rispondere. {{reason}}"
+    "connectionBody_other": "ha {{count}} connessioni che non possono ancora rispondere. {{reason}}",
+    "count_one": "{{count}} richiede la tua attenzione",
+    "count_other": "{{count}} richiedono la tua attenzione",
+    "reviewAll": "Controlla tutto",
+    "hide": "Nascondi elenco",
+    "sumFailed": "{{name}} non si è avviato",
+    "sumSetup": "{{name}} va configurato"
   },
   "meta": {
     "builtin": "Integrato",
@@ -871,7 +914,7 @@
       "body": "Questo componente chiede di impostare nome utente e password per questi registri:",
       "title": "Password dei registri"
     },
-    "addonsTitle": "Add-on",
+    "addonsTitle": "Consentito",
     "approve": {
       "action": "Approva e aggiorna",
       "body": "La versione {{current}} di {{name}} continua a funzionare. Se approvi, la nuova versione può eseguire queste azioni. Le nuove sono segnate.",
@@ -915,12 +958,22 @@
       "turnOff": "Spegni",
       "turnOn": "Accendi",
       "typeLabel": "Per confermare, scrivi: {{phrase}}",
-      "withOptional": "Le operazioni facoltative sono incluse."
+      "withOptional": "Le operazioni facoltative sono incluse.",
+      "stateOn": "Attivo",
+      "stateOff": "Spento",
+      "revokeConfirmTitle": "Revocare tutte le concessioni generali?",
+      "revokeConfirmBody": "{{names}} perdono l'accesso dato dall'interruttore generale. Le concessioni date da te e quelle del deployment restano. Un add-on che perde un accesso di cui ha bisogno si ferma."
     },
     "requiredNotAllowed": "Manca il permesso necessario per queste operazioni: {{ops}}.",
     "existingGrants": "Questa installazione usa solo i permessi esistenti. Non concede nuovi accessi all’host.",
     "cannotInstallBlocked": "Questo add-on richiede {{ops}}, che la politica dell'amministratore blocca. Non può essere installato.",
     "cannotInstallUnsupported": "Questo add-on richiede {{ops}}, che questo LocalAI non supporta. Non può essere installato.",
+    "cannotInstallUnavailable": "Questo add-on richiede {{ops}}, che non è disponibile in questo deployment. Non può essere installato.",
+    "unavailable": {
+      "intro": "Queste operazioni non possono essere eseguite qui. Non vengono proposte per l'approvazione e per esse non viene concesso nulla.",
+      "required": "Obbligatoria",
+      "title": "Non disponibile in questo deployment"
+    },
     "chip": "In attesa di approvazione",
     "confirm": {
       "revokeBody": "{{name}} perde tutto ciò che hai consentito tu o l'interruttore generale. I permessi del deployment restano. Se perde un accesso necessario, si ferma.",
@@ -950,15 +1003,17 @@
       "removed": "Regola rimossa.",
       "target": "Vale per",
       "title": "Non consentire mai",
-      "willStop": "si fermerà, ne ha bisogno"
+      "willStop": "si fermerà, ne ha bisogno",
+      "addTitle": "Aggiungi una regola"
     },
-    "emptyBody": "Gli add-on che chiedono accesso all'host compaiono qui dopo l'installazione.",
+    "emptyBody": "Questa scheda mostra cosa può fare ogni add-on su questo server. Quando installi un add-on che chiede accesso all'host, compare qui con un interruttore per ogni azione. Gli aggiornamenti che chiedono di più aspettano qui la tua decisione.",
     "emptyTitle": "Nessun add-on installato",
     "errors": {
       "approval_required": "Questo add-on richiede accesso all'host. Approvalo nella finestra di installazione nel browser.",
       "unsigned_not_acknowledged": "Non è stato installato nulla. Controlla di nuovo il componente aggiuntivo e conferma che ti fidi.",
       "approval_stale": "Il pacchetto è cambiato da quando l'hai guardato. Controlla il nuovo elenco e approva di nuovo.",
       "blocked_by_policy": "La politica dell'amministratore blocca un'operazione necessaria a questo add-on. Non è cambiato nulla.",
+      "operation_unavailable": "Un'operazione richiesta da questo add-on non è disponibile in questo deployment. Non è stato modificato nulla.",
       "locked_by_deployment": "L’accesso all’host è bloccato. Non puoi modificarlo qui.",
       "install_locked_deployment": "Installazione non messa in coda. L'amministratore del server ha disattivato le modifiche ai permessi dell'host dal browser.",
       "install_locked_no_auth": "Installazione non messa in coda. L'accesso degli utenti è disattivato, quindi questo server non consente di modificare i permessi dell'host dal browser.",
@@ -1040,7 +1095,15 @@
       "queuedBody": "È in coda e va avanti in background.",
       "cancellingTitle": "Annullamento dell'aggiornamento di {{name}}",
       "failedTitle": "L'aggiornamento di {{name}} alla {{version}} non è riuscito",
-      "reviewAgain": "Controlla di nuovo"
+      "reviewAgain": "Controlla di nuovo",
+      "adds": "Nuovo accesso richiesto:"
+    },
+    "nothingAllowed": "Nulla di consentito per ora",
+    "allowedCount": "{{allowed}} di {{total}} consentiti",
+    "sections": {
+      "waiting": "In attesa di te",
+      "waitingHint": "Questi aggiornamenti chiedono più accesso della versione che usi. Non cambia nulla finché non approvi.",
+      "allowedHint": "Cosa può fare ogni add-on su questo server. Spegni un interruttore per ritirare quell'accesso."
     }
   },
   "oauthClient": {
@@ -1212,7 +1275,8 @@
     "reviewBody": "Il pacchetto chiede più accesso all'host di quello che hai approvato. Controlla di nuovo l'elenco prima dell'installazione.",
     "refused": "{{name}} non è stato messo in coda. {{reason}}",
     "noAnswer": "Il server non ha risposto per questo componente aggiuntivo.",
-    "notInLibrary": "Questo componente aggiuntivo non è più nelle tue librerie."
+    "notInLibrary": "Questo componente aggiuntivo non è più nelle tue librerie.",
+    "remove": "Togli dalla coda"
   },
   "plugins": {
     "views": {
@@ -1504,6 +1568,9 @@
     "skip": "Salta per ora"
   },
   "delegation": {
+    "remindersOnly": "Qui hai scelto la posta in arrivo o delle connessioni solo per i promemoria. Ora questo componente aggiuntivo chiede anche di inviare messaggi propri: se salvi, potrà usare ciò che hai scelto. Prima di salvare, togli ciò che non vuoi.",
+    "remindInbox": "Ricevi i promemoria nelle notifiche di LocalAI",
+    "remindInboxNote": "I promemoria compaiono nelle notifiche di LocalAI e nel browser, se lì hai attivato le notifiche.",
     "intro": "Questo add-on chiede di agire per te quando non lo stai usando. Scegli cosa può usare. Vede solo i nomi, e puoi fermarlo in qualsiasi momento.",
     "introAgent": "Questo componente aggiuntivo chiede di agire per te quando non lo usi. Scegli cosa può usare. Vede i nomi di ciò che scegli e i nomi degli strumenti che spunti, con la loro provenienza, e puoi fermarlo in qualsiasi momento.",
     "namesHidden": "Non vede ancora i nomi degli strumenti spuntati. Salva per consentirlo.",
@@ -1539,7 +1606,8 @@
     "ownSession": "Apri questa pagina nella tua sessione del browser per cambiare le tue scelte.",
     "note": {
       "off": "Questa connessione è spenta: i messaggi aspettano finché non la accendi.",
-      "noChat": "Questa connessione non ha ancora una chat per le notifiche: impostane una prima che l'add-on possa scriverti."
+      "unavailable": "Questa connessione non può ricevere messaggi.",
+      "noChat": "Questa connessione non ha una chat delle notifiche per l’invio predefinito."
     }
   },
   "blocked": {
@@ -1612,6 +1680,28 @@
       "attention": "Richiede il tuo intervento",
       "unset": "Non configurato"
     },
+    "notify": {
+      "open": "Apri la connessione",
+      "loading": "Cerco le tue chat...",
+      "none": "Nessuna chat è nota per questa connessione. Scrivi una volta al bot, o apri la connessione per impostarne una.",
+      "loadFailed": "Non riesco a leggere le chat di questa connessione.",
+      "pick": "Chat per le notifiche",
+      "use": "Usa questa chat",
+      "done": "Salvato. Gli avvisi vanno a {{chat}}.",
+      "failed": "Impossibile impostare la chat.",
+      "source": {
+        "paired": "abbinata",
+        "allowed": "consentita",
+        "seen": "ha scritto al bot",
+        "place": "un posto dove può scrivere"
+      },
+      "using": {
+        "paired": "Uso la tua chat abbinata {{chat}} per gli avvisi. Cambiala nella connessione.",
+        "allowed": "Uso la chat {{chat}}, l’unica persona consentita che ha scritto al bot. Abbinala o impostala nella connessione per esserne sicuro."
+      },
+      "again": "Controlla di nuovo",
+      "choose": "Scegli una chat"
+    },
     "connection": {
       "title": "Connessioni",
       "add": "Scegli una connessione",
@@ -1622,7 +1712,9 @@
       "open": "Apri le connessioni",
       "noneTitle": "Non hai ancora connessioni",
       "noneBody": "Una connessione è un account di messaggistica che hai collegato, così il componente aggiuntivo può scriverti lì.",
+      "noneBodyReminders": "Una connessione è un account di messaggistica che hai collegato. LocalAI può inviarti lì i promemoria.",
       "notChosen": "Nessuna scelta: non può scriverti.",
+      "notChosenReminders": "Nessuna scelta: LocalAI non invia promemoria a nessuna connessione.",
       "gone": "Una connessione che non esiste più",
       "remove": "Rimuovi {{name}}"
     },
@@ -1695,9 +1787,17 @@
         "title": "{{name}} è disattivata",
         "text": "I messaggi del componente aggiuntivo attendono finché non attivi la connessione."
       },
+      "bindingUnavailable": {
+        "title": "{{name}} non può ricevere messaggi",
+        "text": "Scegli una connessione di messaggistica."
+      },
+      "channelGone": {
+        "title": "Un canale di {{name}} non è disponibile",
+        "text": "Rimuovi il canale o approvalo di nuovo in Messaggistica."
+      },
       "bindingNoChat": {
         "title": "{{name}} non ha una chat per le notifiche",
-        "text": "Impostane una sulla connessione prima che il componente aggiuntivo possa scriverti."
+        "text": "Imposta una chat delle notifiche per l’invio predefinito."
       },
       "roleEmpty": {
         "title": "Nessun agente per {{role}}",
@@ -1719,7 +1819,13 @@
     "roleOptional": "Facoltativo",
     "chooseFor": "Scegli un agente per {{role}}",
     "chooseAgent": "Scegli un agente",
-    "changedElsewhere": "La tua configurazione è cambiata altrove mentre questa pagina era aperta. Non è stato salvato nulla. Controllala e salva di nuovo."
+    "changedElsewhere": "La tua configurazione è cambiata altrove mentre questa pagina era aperta. Non è stato salvato nulla. Controllala e salva di nuovo.",
+    "runsLimit": {
+      "set": "<b>Esecuzioni contemporanee:</b> {{count}}, impostato sull'agente.",
+      "none": "<b>Esecuzioni contemporanee:</b> nessun limite aggiuntivo. Il server ne consente {{count}}.",
+      "change": "Cambia sull'agente",
+      "add": "Imposta un limite sull'agente"
+    }
   },
   "rail": {
     "title": "Cosa può fare per te",
@@ -1734,16 +1840,19 @@
     "writes_one": "{{count}} modifica qualcosa: {{names}}",
     "writes_other": "{{count}} modificano qualcosa: {{names}}",
     "messages": "Ti scrive",
+    "reminders": "LocalAI ti invia promemoria",
     "model": "Esegue un modello per te",
     "toolCalls": "Senza modello, anche quando non ci sei",
     "conversations": "Scrive nelle tue chat",
     "conversationsNote": "Solo dove hai usato un suo strumento",
     "inbox": "Ti invia notifiche",
+    "inboxReminders": "LocalAI invia promemoria nelle tue notifiche",
     "inboxNote": "Nelle tue notifiche di LocalAI",
     "sees": "Vede i nomi di ciò che scegli.",
     "seesTools": "Vede i nomi di ciò che scegli e degli strumenti che spunti.",
     "stop": "Ferma tutto",
-    "route": "{{purposes}} su {{name}}"
+    "route": "{{purposes}} su {{name}}",
+    "remindersOnly": "Scelto solo per i promemoria. Salva di nuovo la configurazione perché il componente aggiuntivo possa usarlo."
   },
   "picker": {
     "title": "Strumenti per {{name}}",
@@ -1790,9 +1899,11 @@
     "youNote": "Ciò che gli consenti di fare a tuo nome.",
     "change": "Modifica la configurazione",
     "allowed": "Consentito",
+    "remindersOnly": "Solo promemoria",
     "runAgents": "Eseguire i tuoi agenti",
     "useAgents": "Usare gli strumenti dei tuoi agenti",
     "message": "Scriverti",
+    "reminders": "LocalAI ti invia promemoria",
     "server": "Su questo server",
     "serverNote": "Per amministratori. Un interruttore qui vale subito, per tutti."
   },
@@ -1813,6 +1924,18 @@
     "reconcile": "Ricarica prima di salvare."
   },
   "connections": {
+    "delivery": "Invio tramite {{name}}",
+    "missing": "Nessuna connessione predefinita può ricevere {{purposes}}. Le notifiche di LocalAI sono disattivate.",
+    "useDefault": "Usa per impostazione predefinita",
+    "defaultHelp": "Invia tutti i tipi di messaggio selezionati alla chat delle notifiche quando l’add-on usa le impostazioni predefinite.",
+    "defaultChat": "Chat delle notifiche · {{chat}}",
+    "noDefault": "Per l’invio predefinito serve una chat delle notifiche. Puoi comunque autorizzare i singoli canali qui sotto.",
+    "explicitOnly": "Solo se selezionata",
+    "channels": "Canali che l’add-on può usare",
+    "channelsHelp": "Consenti all’add-on di inviare i tipi di messaggio selezionati a questi canali senza cambiare la chat delle notifiche.",
+    "noChannels": "Approva i canali in Messaggistica per visualizzarli qui.",
+    "stale": "{{channel}} (non disponibile)",
+    "noteReminders": "I promemoria vanno alle connessioni che scegli qui.",
     "everything": "Tutto",
     "note": "Scegli una o più delle tue connessioni e a cosa serve ciascuna. Non può leggere le tue chat lì.",
     "noteOne": "Può scriverti su una delle tue connessioni. Non può leggere le tue chat lì.",
@@ -1985,5 +2108,77 @@
     "addonTold": "Il componente aggiuntivo viene informato che la configurazione è cambiata. Legge solo ciò che hai concesso.",
     "drawnByDone": "Disegnato da LocalAI.",
     "addAddonWidens": "{{name}} può già usare da solo le azioni dei componenti aggiuntivi. Con questo componente potrà usarne le azioni mentre nessuno guarda, quindi parte disattivato."
+  },
+  "view": {
+    "label": "Vista",
+    "list": "Elenco",
+    "table": "Tabella"
+  },
+  "table": {
+    "label": "Componenti aggiuntivi installati, in tabella",
+    "selectAll": "Seleziona tutti i componenti",
+    "selectNamed": "Seleziona {{name}}",
+    "openNamed": "Apri i dettagli di {{name}}",
+    "name": "Nome",
+    "state": "Stato",
+    "adds": "Aggiunge",
+    "version": "Versione",
+    "source": "Origine",
+    "actions": "Azioni",
+    "page": "Pagina"
+  },
+  "bulk": {
+    "label": "Azioni sui componenti selezionati",
+    "selected_one": "{{count}} selezionato",
+    "selected_other": "{{count}} selezionati",
+    "update": "Aggiorna ({{count}})",
+    "turnOn": "Attiva ({{count}})",
+    "turnOff": "Disattiva ({{count}})",
+    "remove": "Rimuovi ({{count}})",
+    "clear": "Deseleziona tutto",
+    "progress": "In corso: {{done}} di {{total}} completati",
+    "ended_one": "{{count}} componente completato",
+    "ended_other": "{{count}} componenti completati",
+    "endedFailed": "{{done}} completati, {{failed}} falliti. I falliti restano selezionati, con il motivo nella loro riga.",
+    "close": "Chiudi",
+    "failedRow": "Non riuscito",
+    "row": {
+      "queued": "In attesa",
+      "working": "In corso",
+      "done": "Fatto"
+    },
+    "removeTitle_one": "Rimuovere {{count}} componente?",
+    "removeTitle_other": "Rimuovere {{count}} componenti?",
+    "removeBody_one": "Viene disattivato e rimosso da questo server. I suoi dati restano, quindi reinstallandolo li ritrova. Non viene cancellato nulla.",
+    "removeBody_other": "Vengono disattivati e rimossi da questo server. I loro dati restano, quindi reinstallandone uno li ritrova. Non viene cancellato nulla.",
+    "removeConfirm": "Rimuovi {{count}}"
+  },
+  "move": {
+    "noticeTitle": "{{library}} offre anche questo componente",
+    "noticeBody": "Questa copia viene da un file caricato. Puoi spostarla, con i suoi dati, in {{library}} e ricevere da lì le versioni successive.",
+    "action": "Sposta in questa libreria",
+    "actionNamed": "Sposta {{name}} in {{library}}",
+    "title": "Sposta {{name}} in questa libreria",
+    "from": "Ora viene da",
+    "to": "Passa a",
+    "fromValue": "{{origin}}, versione {{version}}",
+    "toValue": "{{library}}, versione {{version}}",
+    "signer": "Firmato da",
+    "warning": "Chi pubblica {{library}} riceve tutti i dati di {{name}}. Spostalo solo se ti fidi di chi lo pubblica.",
+    "keeps": "Prima viene fatto un backup. Scelte, connessioni, permessi e avvisi restano. Se il nuovo pacchetto non si avvia, torna a funzionare la versione attuale.",
+    "oneWay": "I dati non possono tornare a un file caricato.",
+    "confirm": "Dai a chi pubblica {{library}} tutti i dati di {{name}}",
+    "confirmAction": "Sposta",
+    "running": "Spostamento in corso. Viene fatto un backup, poi si avvia il nuovo pacchetto.",
+    "failed": "Lo spostamento non è terminato. La versione che avevi resta installata, con i suoi dati.",
+    "reviewAgain": "Rivedi di nuovo",
+    "done": "{{name}} ora viene da {{library}}.",
+    "errors": {
+      "source": "Solo i dati di un componente installato da un file non firmato possono passare a una libreria. Nulla è stato modificato.",
+      "target": "I dati possono passare solo a un pacchetto firmato di una libreria di questo server. Nulla è stato modificato.",
+      "addon": "Il pacchetto della libreria è un altro componente. Nulla è stato modificato.",
+      "older": "La libreria offre una versione più vecchia di quella che ha scritto i dati. Nulla è stato modificato.",
+      "publisher": "Un altro editore ha firmato una versione precedente di questo componente, quindi i dati non possono essere spostati. Nulla è stato modificato."
+    }
   }
 }

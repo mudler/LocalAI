@@ -7,7 +7,7 @@ import { defineConfig } from '@playwright/test'
 // owner's state, so they run in order on one worker.
 export default defineConfig({
   testDir: './e2e',
-  testMatch: ['addons-recovery.spec.js'],
+  testMatch: ['addons-recovery.spec.js', 'addons-portable.spec.js'],
   timeout: 180_000,
   retries: 0,
   workers: 1,

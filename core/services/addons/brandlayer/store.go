@@ -2,8 +2,6 @@
 package brandlayer
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -52,6 +50,10 @@ type Manager struct {
 	doc       *document
 	view      View
 	installed []string
+	// synced is set by the first Sync. Until then the layer file is loaded
+	// but the add-on journal is not known, so holds answers "" and
+	// BrandingLayer says there is no layer.
+	synced bool
 }
 
 // Open reads the layer kept under dir, if there is one. A damaged file shows
@@ -100,9 +102,16 @@ func (m *Manager) use(doc *document) {
 	m.view = View{InstanceName: doc.Name, InstanceTagline: doc.Tagline,
 		AccentLight: doc.AccentLight, AccentDark: doc.AccentDark, Assets: map[string]ViewAsset{}}
 	for kind, a := range doc.Assets {
-		sum := sha256.Sum256(a.Data)
-		m.view.Assets[kind] = ViewAsset{ContentType: a.MediaType, Version: hex.EncodeToString(sum[:8]), Data: a.Data}
+		m.view.Assets[kind] = ViewAsset{ContentType: a.MediaType, Version: AssetVersion(a.Data), Data: a.Data}
 	}
+}
+
+// Synced reports whether Sync has run at least once. Before that, an answer of
+// "no layer" only means that the add-on journal is not known yet.
+func (m *Manager) Synced() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.synced
 }
 
 // outranked reports whether another add-on that may brand comes before addonID.
@@ -224,6 +233,7 @@ func (m *Manager) removeIf(gone func(*document) bool) {
 func (m *Manager) Sync(installed map[string]managedcreds.Installed) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.synced = true
 	m.installed = m.installed[:0]
 	for id := range installed {
 		m.installed = append(m.installed, id)

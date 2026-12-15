@@ -33,6 +33,8 @@ var _ = Describe("the delegation routes", func() {
 		deps  DelegationDeps
 		// ag1 is what the tools and the grants of the agent "ag1" are now.
 		ag1 AgentToolChoices
+		// ag2 is the same of the agent "ag2".
+		ag2 AgentToolChoices
 		// broken is an agent whose tools cannot be read.
 		broken string
 	)
@@ -83,7 +85,7 @@ var _ = Describe("the delegation routes", func() {
 				if o != owner {
 					return nil, nil
 				}
-				return []DelegationBindingOption{{ID: "mine", Kind: "telegram", Name: "Bot", Enabled: true, NotifyChat: true, Buttons: true},
+				return []DelegationBindingOption{{ID: "mine", Channels: []DelegationChannel{{ID: "one", Label: "First"}, {ID: "two", Label: "Second"}}, Kind: "telegram", Name: "Bot", Enabled: true, NotifyChat: true, Buttons: true},
 					{ID: "phone", Kind: "sms", Name: "Phone", Enabled: true, NotifyChat: true}}, nil
 			},
 			ModelAllowed: func(_ context.Context, _, m string) bool { return m == "m1" },
@@ -102,11 +104,12 @@ var _ = Describe("the delegation routes", func() {
 				case ag == "ag1":
 					return ag1, nil
 				case ag == "ag2":
-					return AgentToolChoices{Tools: []DelegationToolOption{{Name: "write_file", Writes: true, Origin: "host", Hash: "w", Title: "Write file", Source: "Files", SourceKind: "builtin"}}}, nil
+					return ag2, nil
 				}
 				return AgentToolChoices{}, ErrNoAgent
 			},
 		}
+		ag2 = AgentToolChoices{Tools: []DelegationToolOption{{Name: "write_file", Writes: true, Origin: "host", Hash: "w", Title: "Write file", Source: "Files", SourceKind: "builtin"}}}
 		ag1 = AgentToolChoices{Acts: []string{"act.spend"}, Tools: []DelegationToolOption{
 			{Name: "crm_lookup", Writes: true, Origin: "mcp:m:crm:d1", Title: "Crm lookup", Description: "Find a customer.", Source: "crm", SourceKind: "mcp", Hash: "c1"},
 			{Name: "web_search", Origin: "host", Hash: "s1", Title: "Web search", Source: "Web", SourceKind: "builtin"},
@@ -310,6 +313,60 @@ var _ = Describe("the delegation routes", func() {
 		`{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend"]},` +
 		`{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"w"}}]}`
 
+	It("keeps an agent the caller did not review waiting when they save another", func() {
+		code, _, body := req(http.MethodPut, "runner", two)
+		Expect(code).To(Equal(200), body)
+		// Both agents have a tool whose definition changed, and the second
+		// also gained a grant.
+		ag1.Tools[1].Hash = "s2"
+		ag2.Tools[0].Hash = "w2"
+		ag2.Acts = []string{"act.send"}
+
+		reviewed := `{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s2"},"agentActs":["act.spend"]},`
+		code, out, body := req(http.MethodPut, "runner", `{"delegatedAgents":[`+reviewed+
+			`{"agent":"ag2","agentTools":[],"agentActs":["act.send"],"keepChanged":true}]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.DelegatedAgents[0].Reconfirm).To(BeFalse())
+		Expect(out.DelegatedAgents[1].ToolsChanged).To(Equal([]string{"write_file"}))
+		Expect(out.DelegatedAgents[1].AgentTools).To(BeEmpty())
+		Expect(out.DelegatedAgents[1].Reconfirm).To(BeTrue())
+		d, _, _ := store.Get(context.Background(), owner, "runner")
+		Expect(d.Agents()[1].Tools).To(Equal([]delegations.AgentTool{{Name: "write_file", Source: "host", Hash: "w"}}), "kept as the caller allowed it, so it stays off")
+		Expect(d.Agents()[1].Acts).To(BeEmpty(), "a grant nobody looked at is not held")
+
+		// Its own review settles it.
+		code, out, body = req(http.MethodPut, "runner", `{"delegatedAgents":[`+reviewed+
+			`{"agent":"ag2","agentTools":[],"agentActs":["act.send"]}]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.DelegatedAgents[1].Reconfirm).To(BeFalse())
+		Expect(out.DelegatedAgents[1].ToolsChanged).To(BeEmpty())
+	})
+
+	It("does not keep a grant the left-waiting agent lost, so it does not return held", func() {
+		code, _, body := req(http.MethodPut, "runner", two)
+		Expect(code).To(Equal(200), body)
+		reviewed := `{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"w"}},`
+		ag1.Acts = nil
+		code, _, body = req(http.MethodPut, "runner", `{"delegatedAgents":[`+reviewed+`{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":[],"keepChanged":true}]}`)
+		Expect(code).To(Equal(200), body)
+		ag1.Acts = []string{"act.spend"}
+		d, _, _ := store.Get(context.Background(), owner, "runner")
+		ag, _ := d.AgentByID("ag1")
+		Expect(ag.Acts).To(BeEmpty())
+		_, out, _ := req(http.MethodGet, "runner", "")
+		Expect(out.DelegatedAgents[1].Reconfirm).To(BeTrue(), "the grant it gained again waits for a review")
+	})
+
+	It("ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest", func() {
+		code, _, body := req(http.MethodPut, "runner", `{"delegatedAgents":[{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s1"},"agentActs":["act.spend"],"keepChanged":true},`+
+			`{"agent":"ag2","agentTools":["write_file"],"agentToolHashes":{"write_file":"old"},"keepChanged":true}]}`)
+		Expect(code).To(Equal(409), body)
+		code, _, body = req(http.MethodPut, "runner", `{"delegatedAgents":[{"agent":"ag1","agentTools":["web_search"],"agentActs":["act.spend"],"keepChanged":true}]}`)
+		Expect(code).To(Equal(409), body)
+		d, _, _ := store.Get(context.Background(), owner, "runner")
+		Expect(d.Agents()).To(BeEmpty())
+	})
+
 	It("lets the caller choose several agents, each with its own tools and grants", func() {
 		code, out, body := req(http.MethodPut, "runner", two)
 		Expect(code).To(Equal(200), body)
@@ -500,20 +557,54 @@ var _ = Describe("the delegation routes", func() {
 
 		code, out, body = req(http.MethodPut, "helper", `{"binding":"mine"}`)
 		Expect(code).To(Equal(200), body)
-		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}}))
-
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Default: new(false), Channels: []string{}, Binding: "mine", Purposes: []string{"questions", "results"}}}))
+		// A legacy stored binding, in contrast, keeps automatic delivery.
+		ctx := context.Background()
+		Expect(store.Delete(ctx, owner, "helper")).To(Succeed())
+		_, err := store.Put(ctx, owner, "helper", "mine", "", time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		code, out, body = req(http.MethodPut, "helper", `{"binding":"mine"}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Default: new(true), Channels: []string{}, Binding: "mine", Purposes: []string{}}}))
 		// An add-on without declarations shows none.
 		_, out, _ = req(http.MethodGet, "notes", "")
 		Expect(out.Purposes).To(BeEmpty())
 		Expect(out.Roles).To(BeEmpty())
 	})
 
+	It("keeps explicit-only grants and private channel choices on an older editor's save", func() {
+		code, out, body := req(http.MethodPut, "helper", `{"connections":[{"binding":"mine","default":false,"channels":["one","two"],"purposes":["results"]},{"binding":"phone","default":true,"purposes":["questions"]}]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.NotificationDestinations).To(BeTrue())
+		Expect(out.Binding).To(Equal("mine"))
+		for _, payload := range []string{`{"binding":"mine"}`, `{"binding":"mine","connections":[]}`, `{"connections":[{"binding":"mine","purposes":["results"]},{"binding":"phone","purposes":["questions"]}]}`} {
+			code, out, body = req(http.MethodPut, "helper", payload)
+			Expect(code).To(Equal(200), body)
+			Expect(out.Connections[0].Default).To(HaveValue(BeFalse()))
+			Expect(out.Connections[0].Channels).To(Equal([]string{"one", "two"}))
+			Expect(out.Connections[1].Default).To(HaveValue(BeTrue()))
+			d, _, err := store.Get(context.Background(), owner, "helper")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(d.Binding).To(Equal("phone"))
+			Expect(d.More.Connections).To(HaveLen(1))
+			Expect(d.More.Connections[0].Binding).To(Equal("phone"))
+		}
+		for _, ids := range []string{`["one","one"]`, `["First"]`, `["unapproved"]`} {
+			code, _, body = req(http.MethodPut, "helper", `{"connections":[{"binding":"mine","purposes":["results"],"channels":`+ids+`}]}`)
+			Expect(code).To(Equal(400), body)
+		}
+		code, out, body = req(http.MethodPut, "helper", `{"connections":[{"binding":"mine","purposes":["results"],"channels":[]}]}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Connections[0].Channels).To(BeEmpty())
+		Expect(out.Connections[0].Default).To(HaveValue(BeFalse()))
+	})
+
 	It("stores several connections with their purposes, and agents with roles", func() {
 		code, out, body := req(http.MethodPut, "helper", `{"connections":[{"binding":"mine","purposes":["questions"]},{"binding":"phone","purposes":["questions","results"]}],`+
 			`"inbox":true,"delegatedAgents":[{"agent":"ag2","roles":["worker"]},{"agent":"ag1","agentActs":["act.spend"],"roles":["checker"]}]}`)
 		Expect(code).To(Equal(200), body)
-		Expect(out.Binding).To(Equal("mine"), "an older release sends to the first")
-		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{"questions"}}, {Binding: "phone", Purposes: []string{"questions", "results"}}}))
+		Expect(out.Binding).To(Equal("mine"), "setup shows the first grant even when automatic delivery is off")
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Default: new(false), Channels: []string{}, Binding: "mine", Purposes: []string{"questions"}}, {Default: new(false), Channels: []string{}, Binding: "phone", Purposes: []string{"questions", "results"}}}))
 		Expect(out.Inbox).To(BeTrue(), "the inbox takes what no connection carries")
 		Expect(out.DelegatedAgents[0].Roles).To(Equal([]string{"worker"}))
 		Expect(out.DelegatedAgents[1].Roles).To(Equal([]string{"checker"}))
@@ -522,12 +613,12 @@ var _ = Describe("the delegation routes", func() {
 		Expect(ok).To(BeTrue())
 		Expect(a.Agent).To(Equal("ag1"))
 
-		// A save with the binding alone, as an older page sends it, is one
-		// connection again.
-		code, out, body = req(http.MethodPut, "helper", `{"binding":"phone"}`)
-		Expect(code).To(Equal(200), body)
-		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "phone", Purposes: []string{}}}))
-		Expect(out.DelegatedAgents).To(BeEmpty())
+		// A binding-only editor cannot turn a non-default grant on.
+		code, _, body = req(http.MethodPut, "helper", `{"binding":"phone"}`)
+		Expect(code).To(Equal(400), body)
+		Expect(d.Binding).To(BeEmpty())
+		Expect(d.More.Connections).To(BeEmpty())
+		Expect(d.Connections()).To(HaveLen(2))
 	})
 
 	It("never reads a connection whose purposes a new version dropped as one for every purpose", func() {
@@ -542,7 +633,7 @@ var _ = Describe("the delegation routes", func() {
 		var d delegations.Delegation
 		d.Binding, d.More = "mine", &delegations.MoreAgents{At: d.UpdatedAt.UnixMicro(), Connections: stored}
 		Expect(connectionViews(d, []string{"results"})[0].Retired).To(BeTrue())
-		Expect(connectionViews(delegations.Delegation{Binding: "mine"}, []string{"results"})).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}}))
+		Expect(connectionViews(delegations.Delegation{Binding: "mine"}, []string{"results"})).To(Equal([]DelegationConnection{{Default: new(true), Channels: []string{}, Binding: "mine", Purposes: []string{}}}))
 		// Without purposes the add-on sends to the first only.
 		Expect(keptConnections(stored, nil)).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{}}}))
 	})
@@ -556,7 +647,7 @@ var _ = Describe("the delegation routes", func() {
 		// nor roles: both stay as they were.
 		code, out, body := req(http.MethodPut, "helper", `{"binding":"mine","delegatedAgents":[{"agent":"ag2"}]}`)
 		Expect(code).To(Equal(200), body)
-		Expect(out.Connections).To(Equal([]DelegationConnection{{Binding: "mine", Purposes: []string{"results"}}, {Binding: "phone", Purposes: []string{"questions"}}}))
+		Expect(out.Connections).To(Equal([]DelegationConnection{{Default: new(false), Channels: []string{}, Binding: "mine", Purposes: []string{"results"}}, {Default: new(false), Channels: []string{}, Binding: "phone", Purposes: []string{"questions"}}}))
 		Expect(out.DelegatedAgents[0].Roles).To(Equal([]string{"worker"}))
 
 		// An empty list takes the roles away.
@@ -573,7 +664,7 @@ var _ = Describe("the delegation routes", func() {
 			code, _, b = req(http.MethodPut, addon, body)
 			Expect(code).To(Equal(400), b)
 			d, _, _ := store.Get(context.Background(), owner, "helper")
-			Expect(d.Connections()).To(Equal([]delegations.Connection{{Binding: "mine", Purposes: []string{"questions"}}}))
+			Expect(d.Connections()).To(Equal([]delegations.Connection{{Default: new(false), Binding: "mine", Purposes: []string{"questions"}}}))
 			Expect(d.Agents()).To(BeEmpty())
 		},
 		Entry("somebody else's connection", "helper", `{"connections":[{"binding":"theirs","purposes":["questions"]}]}`),

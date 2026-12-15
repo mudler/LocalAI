@@ -341,6 +341,9 @@ func (a *Application) AddonHostGrantsAfterChange(addonIDs []string) {
 	if a.addonSetup != nil {
 		a.addonSetup.Prune()
 	}
+	if a.addonUserLimit != nil {
+		a.addonUserLimit.Prune()
+	}
 	if g := a.addonGrants; g != nil {
 		g.refreshSoon(a.applicationConfig.Context, addonIDs)
 	}
@@ -524,7 +527,7 @@ func (g *addonHostGrants) stage(ctx context.Context, s addons.GrantStage, defaul
 		// together, and take effect with the operation.
 		hostsChanged := false
 		if len(s.CredentialHosts) > 0 && s.Key != "" &&
-			slices.ContainsFunc(entry.Ops, func(o hostgrants.OpGrant) bool { return o.Name == contract.CredentialSetOp }) {
+			slices.ContainsFunc(entry.Ops, func(o hostgrants.OpGrant) bool { return contract.IsCredentialSetOp(o.Name) }) {
 			hosts := slices.Clone(s.CredentialHosts)
 			slices.Sort(hosts)
 			if entry.CredentialKey != s.Key || !slices.Equal(entry.CredentialHosts, hosts) {
@@ -541,7 +544,7 @@ func (g *addonHostGrants) stage(ctx context.Context, s addons.GrantStage, defaul
 			return nil
 		}
 		if len(added) == 0 {
-			added = []string{contract.CredentialSetOp}
+			added = []string{credentialOpOf(entry.Ops)}
 		}
 		patch.Addons = map[string]*hostgrants.AddonGrants{s.AddonID: &entry}
 		ev := hostgrants.AuditGrant
@@ -618,7 +621,7 @@ func (g *addonHostGrants) Abort(ctx context.Context, operationID string) error {
 				e.CredentialOperationID, e.CredentialPrevious = "", nil
 			}
 			if len(dropped) == 0 {
-				dropped = []string{contract.CredentialSetOp}
+				dropped = []string{credentialOpOf(e.Ops)}
 			}
 			if len(kept) == 0 {
 				patch.Addons[id] = nil
@@ -754,8 +757,31 @@ func (h hostAccessManager) PreviewHostAccess(ctx context.Context, sourceID, addo
 	if err != nil {
 		return gateway.ReleaseAccess{}, err
 	}
+	return releaseAccess(r), nil
+}
+
+func (h hostAccessManager) PreviewMove(ctx context.Context, sourceID, addonID, version string) (gateway.ReleaseAccess, error) {
+	r, move, err := h.m.PreviewMove(ctx, sourceID, addonID, version)
+	if err != nil {
+		return gateway.ReleaseAccess{}, typeMoveError(err)
+	}
+	out := releaseAccess(r)
+	out.Move = &move
+	return out, nil
+}
+
+func releaseAccess(r addons.HostAccessRelease) gateway.ReleaseAccess {
 	return gateway.ReleaseAccess{PublisherDecision: r.PublisherDecision, LibrarySources: r.LibrarySources, SignedSourceID: r.SignedSourceID, SourceFingerprint: r.SourceFingerprint, AddonID: r.AddonID, Title: r.Title, Version: r.Version, Digest: r.Digest, Official: r.Official, Signer: r.Signer, Package: r.Package, Key: r.Key, CredentialHosts: r.CredentialHosts, AcknowledgeUnsignedRequired: r.AcknowledgeUnsignedRequired,
-		InstallDefaults: r.InstallDefaults, Required: r.Required, Optional: r.Optional, Installed: r.Installed, FromIndex: r.FromIndex, Unpinned: r.Unpinned}, nil
+		InstallDefaults: r.InstallDefaults, Required: r.Required, Optional: r.Optional, Installed: r.Installed, FromIndex: r.FromIndex, Unpinned: r.Unpinned}
+}
+
+// typeMoveError names the refusal of a move for the routes.
+func typeMoveError(err error) error {
+	var cause *addons.FailureCause
+	if errors.As(err, &cause) && addons.MoveRefusalMessage(cause.Code) != "" {
+		return &gateway.HostGrantsError{Type: cause.Code, Status: 409, Message: addons.MoveRefusalMessage(cause.Code)}
+	}
+	return typeApprovalError(err)
 }
 
 func managerApproval(ap gateway.HostApproval) *addons.HostApproval {
@@ -767,6 +793,9 @@ func managerApproval(ap gateway.HostApproval) *addons.HostApproval {
 func (h hostAccessManager) SubmitWithApproval(ctx context.Context, actor contract.Actor, cmd addons.LifecycleCommand, ap gateway.HostApproval) (addons.OperationStatus, error) {
 	cmd.Approval = managerApproval(ap)
 	st, err := h.m.Submit(ctx, actor, cmd)
+	if cmd.MoveFrom != "" {
+		return st, typeMoveError(err)
+	}
 	return st, typeApprovalError(err)
 }
 
@@ -788,6 +817,7 @@ func (h hostAccessManager) DropAccepted(ctx context.Context, actor contract.Acto
 // errors the owner service types for the routes.
 func typeApprovalError(err error) error {
 	var stale *addons.ApprovalStaleError
+	var unavailable *addons.OperationUnavailableError
 	var refusal *addons.HostRequirementsRefusal
 	var cause *addons.FailureCause
 	switch {
@@ -795,6 +825,8 @@ func typeApprovalError(err error) error {
 		return &gateway.HostGrantsError{Type: cause.Code, Status: 403, Message: cosignverify.PublisherRefusalMessage(cause.Code)}
 	case errors.As(err, &cause) && cause.Code == addons.CauseUnsignedNotAcknowledged:
 		return &gateway.HostGrantsError{Type: gateway.HostGrantsUnsigned, Status: 403, Message: "Nothing signs this file. Confirm that you trust it to give it control of this instance"}
+	case errors.As(err, &unavailable):
+		return &gateway.HostGrantsError{Type: gateway.HostGrantsUnavailable, Status: 409, Message: unavailable.Error(), Operation: unavailable.Op}
 	case errors.As(err, &stale):
 		return gateway.ErrApprovalStale
 	case errors.As(err, &refusal) && refusal.Blocked():
@@ -803,6 +835,15 @@ func typeApprovalError(err error) error {
 		return gateway.ErrApprovalRequired
 	}
 	return err
+}
+
+// addonOperationRefusal is why the host cannot run an operation on this
+// deployment, or "" when it can or when there is no broker.
+func (a *Application) addonOperationRefusal(op string) string {
+	if a.addonHostOps == nil || a.addonHostOps.Broker == nil {
+		return ""
+	}
+	return a.addonHostOps.Broker.OperationRefusal(op)
 }
 
 // wireHostGrantsOwner gives the gateway of the owner the host access routes.
@@ -819,6 +860,7 @@ func (a *Application) wireHostGrantsOwner(g *gateway.Gateway) error {
 			title, text, risk, ok := hostops.DescribeOperation(op)
 			return gateway.HostOpDescription{Title: title, Text: text, Risk: risk}, ok
 		},
+		Refusal:         a.addonOperationRefusal,
 		BlanketOverride: hg.override, Locked: hg.locked, LockedReason: hg.lockedReason,
 		Completed:   a.addonManager.OperationCompleted,
 		Admin:       g.HostSettingsAdmin,
@@ -830,4 +872,16 @@ func (a *Application) wireHostGrantsOwner(g *gateway.Gateway) error {
 	// The same service takes the zip files of an install from a file.
 	g.HostGrantsOwner = owner.WithFiles(a.addonManager)
 	return nil
+}
+
+// credentialOpOf names the credential operation among ops, for the audit
+// label of a change of approved hosts. An add-on that holds only the relay
+// credential operation must not be recorded under credentials.set.
+func credentialOpOf(ops []hostgrants.OpGrant) string {
+	for _, o := range ops {
+		if contract.IsCredentialSetOp(o.Name) {
+			return o.Name
+		}
+	}
+	return contract.CredentialSetOp
 }

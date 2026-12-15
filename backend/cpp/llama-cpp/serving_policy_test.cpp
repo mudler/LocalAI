@@ -394,6 +394,7 @@ static void test_spec_pause() {
     EXPECT(!spec_paused(true, 3, 4), "resumes one below the limit");
     EXPECT(spec_paused(true, 13, 16) && spec_paused(true, 13, 16), "16: stays paused down to 13");
     EXPECT(!spec_paused(true, 12, 16), "16: resumes at 12");
+    EXPECT(spec_paused(true, 2, 1) && !spec_paused(true, 1, 1), "1: resumes at one stream, not only when idle");
     // no flapping: a count that moves by one around the limit does not flip it
     bool p = false;
     int flips = 0;
@@ -435,6 +436,16 @@ static void test_spec_mode() {
     EXPECT(resolve_spec_mode(no, false, no, true, {}) == m::fixed, "spec_adaptive:false is fixed");
     EXPECT(resolve_spec_mode(no, no, m::fixed, true, {}) == m::fixed, "a flag wins over the default");
     EXPECT(resolve_spec_mode(m::automatic, no, no, false, {}) == m::adaptive, "auto without the build falls back");
+    EXPECT(resolve_spec_mode(no, no, no, true, {k::draft_model}, true) == m::fixed, "device default: fixed");
+    EXPECT(resolve_spec_mode(m::automatic, no, no, true, {k::draft_model}, true) == m::automatic, "spec_mode wins over the device");
+    EXPECT(resolve_spec_mode(no, no, m::automatic, true, {k::draft_model}, true) == m::automatic, "a flag wins over the device");
+    EXPECT(resolve_spec_mode(no, true, no, true, {k::draft_model}, true) == m::adaptive, "spec_adaptive wins over the device");
+    EXPECT(device_fixed_draft(true, true, {k::draft_model}), "Thor, a draft model: fixed");
+    EXPECT(!device_fixed_draft(false, true, {k::draft_model}), "not Thor: automatic");
+    EXPECT(!device_fixed_draft(true, false, {k::draft_model}), "Thor, EAGLE3: automatic");
+    EXPECT(!device_fixed_draft(true, true, {k::mtp}), "Thor, MTP: automatic");
+    EXPECT(!device_fixed_draft(true, true, {k::draft_model, k::ngram}), "Thor, a draft model and n-gram: automatic");
+    EXPECT(!device_fixed_draft(true, true, {}), "Thor, no drafter: automatic");
     EXPECT(parse_spec_mode("auto") == m::automatic && parse_spec_mode("automatic") == m::automatic, "parse auto");
     EXPECT(parse_spec_mode("off") == m::off && parse_spec_mode("none") == m::off, "parse off");
     EXPECT(parse_spec_mode("fixed") == m::fixed && parse_spec_mode("adaptive") == m::adaptive, "parse fixed, adaptive");
@@ -443,8 +454,12 @@ static void test_spec_mode() {
     EXPECT(!resolve_spec_adaptive(no, no, {k::mtp}) && !resolve_spec_adaptive(no, no, {k::draft_model, k::block}),
            "MTP and block drafters count as not measured for spec_adaptive");
     EXPECT(auto_draft_ceiling({k::mtp}).n_max == 6 && auto_draft_ceiling({k::mtp}).p_min == 0.75f, "MTP ceiling");
-    EXPECT(auto_draft_ceiling({k::mtp}).max_streams == 1, "MTP drafts at one stream only");
+    EXPECT(auto_draft_ceiling({k::mtp}).max_streams == 0, "MTP is not paused: the policy guards many streams itself");
     EXPECT(auto_draft_ceiling({k::draft_model}).max_streams == 0, "a draft model is never paused by default");
+    EXPECT(auto_keeps_mtp_pause({k::mtp}, true, 0.75f), "a model p_min above 0 keeps MTP at one stream");
+    EXPECT(!auto_keeps_mtp_pause({k::mtp}, false, 0.75f), "Automatic's own p_min does not");
+    EXPECT(!auto_keeps_mtp_pause({k::mtp}, true, 0.0f), "p_min 0 does not");
+    EXPECT(!auto_keeps_mtp_pause({k::block}, true, 0.75f), "only MTP");
     EXPECT(auto_draft_ceiling({k::block}).n_max == 16 && auto_draft_ceiling({k::block}).p_min < 0, "block ceiling");
     EXPECT(auto_draft_ceiling({k::ngram}).n_max == 0, "n-gram keeps its own limits");
     EXPECT(auto_draft_ceiling({k::draft_model, k::ngram}).n_max == 16, "chained: the draft model sets it");

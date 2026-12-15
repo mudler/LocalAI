@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: MIT
+//
+// Checks the disk prompt cache of patches/0006 and 0007 against the real
+// server_prompt_cache_disk (server-slot-sched.cpp): a prompt saved in one
+// cache namespace is found again after a restart in that namespace and only
+// there, a zero-retention prompt never reaches the disk, a partial prefix is
+// matched by comparing tokens, and the "written only after two requests
+// share the prefix" rule counts per namespace.
+//
+// It links the server library of the llama.cpp tree, so it runs under ctest
+// (-DLLAMA_GRPC_BUILD_TESTS=ON) and not in backend/cpp/run-unit-tests.sh.
+#include "server-slot-sched.h"
+
+#include <cstdio>
+#include <filesystem>
+#include <string>
+
+namespace fs = std::filesystem;
+
+static int failures = 0;
+
+#define CHECK(cond, what)                                              \
+    do {                                                               \
+        if (!(cond)) {                                                 \
+            std::fprintf(stderr, "FAIL %d: %s\n", __LINE__, what);     \
+            failures++;                                                \
+        }                                                              \
+    } while (0)
+
+static const std::string COMPAT = "0123456789abcdef";
+
+static prompt_cache_policy::salt_t salt_of(uint8_t v) {
+    prompt_cache_policy::salt_t s;
+    s.fill(v);
+    return s;
+}
+
+// n tokens, the tokens from `diverge` on are shifted so two prompts differ there
+static void fill(server_tokens & t, const prompt_cache_policy::salt_t & salt, bool persist, size_t n, size_t diverge = (size_t) -1) {
+    for (size_t i = 0; i < n; i++) {
+        t.push_back((llama_token) (100 + i + (i >= diverge ? 5000 : 0)));
+    }
+    t.set_cache_key(salt, persist, 0);
+}
+
+static server_prompt_cache_state make_state(const prompt_cache_policy::salt_t & salt, bool persist, size_t n) {
+    server_prompt_cache_state st;
+    fill(st.prompt.tokens, salt, persist, n);
+    st.data.main.resize(4096);
+    for (size_t i = 0; i < 4096; i++) {
+        st.data.main.data()[i] = (uint8_t) (i * 31 + n);
+    }
+    return st;
+}
+
+static std::unique_ptr<server_prompt_cache_disk> open_disk(const fs::path & dir, uint32_t min_reuse) {
+    auto disk = std::make_unique<server_prompt_cache_disk>(dir.string(), COMPAT, 0, false);
+    server_prompt_cache_disk_opts opts;
+    opts.min_tokens = 64;
+    opts.min_reuse  = min_reuse;
+    opts.queue_limit = 0; // synchronous writes
+    disk->configure(opts);
+    return disk;
+}
+
+int main(int argc, char ** argv) {
+    const fs::path dir = fs::path(argc > 1 ? argv[1] : ".") / "prompt-cache-disk-check";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir);
+
+    const auto salt_a = salt_of(0xa1);
+    const auto salt_b = salt_of(0xb2);
+
+    {
+        auto disk = open_disk(dir, 1);
+
+        // zero-retention: never written, never read
+        auto st_private = make_state(salt_a, false, 128);
+        CHECK(!disk->wants(st_private), "a zero-retention prompt is not wanted");
+        CHECK(!disk->save(st_private), "a zero-retention prompt is not saved");
+
+        // too short for a block
+        auto st_short = make_state(salt_a, true, 10);
+        CHECK(!disk->save(st_short), "a prompt under one block is not saved");
+
+        auto st = make_state(salt_a, true, 128);
+        CHECK(disk->wants(st), "a persistable prompt is wanted");
+        CHECK(disk->save(st), "a persistable prompt is saved");
+        CHECK(disk->get_entries().size() == 1, "one file");
+
+        const std::string name = disk->get_entries().front().name;
+        CHECK(name.size() == 72 && name.compare(17, 16, prompt_cache_policy::ns_id(salt_a)) == 0, "the namespace is in the file name");
+    }
+
+    // restart: a new object reads the directory again
+    {
+        auto disk = open_disk(dir, 1);
+        CHECK(disk->get_entries().size() == 1, "the file is found after a restart");
+
+        // the same namespace, the same prompt and more tokens: a hit
+        server_tokens req_a;
+        fill(req_a, salt_a, true, 160);
+        server_prompt_cache_state out;
+        CHECK(disk->load(req_a, 0, 4096, out), "restart hit in the same namespace");
+        CHECK(out.prompt.tokens.size() == 128, "the saved prompt came back");
+        CHECK(out.prompt.tokens.get_salt() == salt_a && out.prompt.tokens.get_persist(), "it takes the salt of the request and can be persisted again");
+        CHECK(out.data.main.size() == 4096 && out.data.main.data()[7] == (uint8_t) (7 * 31 + 128), "the state is intact");
+
+        // another namespace, the same tokens: no hit
+        server_tokens req_b;
+        fill(req_b, salt_b, true, 160);
+        server_prompt_cache_state out_b;
+        CHECK(!disk->load(req_b, 0, 4096, out_b), "no hit across namespaces");
+
+        // the shared namespace is a namespace too
+        server_tokens req_0;
+        fill(req_0, salt_of(0), true, 160);
+        server_prompt_cache_state out_0;
+        CHECK(!disk->load(req_0, 0, 4096, out_0), "no hit from the shared namespace");
+
+        // a zero-retention request reads nothing, whatever its salt
+        server_tokens req_p;
+        fill(req_p, salt_a, false, 160);
+        server_prompt_cache_state out_p;
+        CHECK(!disk->load(req_p, 0, 4096, out_p), "a zero-retention request does not read the disk");
+
+        // a partial prefix is matched by comparing tokens: the request diverges at 100 of 128 tokens
+        server_tokens req_part;
+        fill(req_part, salt_a, true, 160, 100);
+        server_prompt_cache_state out_part;
+        CHECK(disk->load(req_part, 0, 4096, out_part), "a partial prefix hits");
+
+        // a request that shares less than a quarter of the file does not trash it
+        server_tokens req_far;
+        fill(req_far, salt_a, true, 160, 10);
+        server_prompt_cache_state out_far;
+        CHECK(!disk->load(req_far, 0, 4096, out_far), "a short common prefix is not worth a read");
+
+        // the file is no worse than the prefix the slot already holds
+        server_tokens req_same;
+        fill(req_same, salt_a, true, 160);
+        server_prompt_cache_state out_same;
+        CHECK(!disk->load(req_same, 128, 4096, out_same), "nothing to gain over the slot");
+    }
+
+    // the same prompt in another namespace is another file
+    {
+        auto disk = open_disk(dir, 1);
+        auto st = make_state(salt_b, true, 128);
+        CHECK(disk->save(st), "the same tokens in another namespace are saved");
+        CHECK(disk->get_entries().size() == 2, "two files");
+
+        server_tokens req_b;
+        fill(req_b, salt_b, true, 160);
+        server_prompt_cache_state out;
+        CHECK(disk->load(req_b, 0, 4096, out) && out.prompt.tokens.get_salt() == salt_b, "each namespace finds its own");
+    }
+
+    // the reuse rule: written only after two requests share the prefix, counted per namespace
+    {
+        auto disk = open_disk(dir, 2);
+        auto st = make_state(salt_a, true, 128);
+        CHECK(!disk->likely_reused(st), "never seen");
+        disk->observe_prompt(st.prompt.tokens);
+        CHECK(!disk->likely_reused(st), "seen once");
+        CHECK(!disk->wants_write_behind(st.prompt.tokens), "seen once: no background write");
+        disk->observe_prompt(st.prompt.tokens);
+        CHECK(disk->likely_reused(st), "seen twice");
+        CHECK(disk->wants_write_behind(st.prompt.tokens), "seen twice: a background write is wanted");
+
+        auto st_b = make_state(salt_b, true, 128);
+        CHECK(!disk->likely_reused(st_b), "another namespace does not share the count");
+
+        // a longer prompt that shares the first blocks counts too
+        auto st_long = make_state(salt_a, true, 256);
+        CHECK(disk->likely_reused(st_long), "the shared prefix of a longer prompt is reused");
+    }
+
+    // a server with a multimodal projector holds media placeholders: the reuse counter must not assert on it
+    {
+        auto disk = open_disk(dir, 2);
+        auto st = make_state(salt_a, true, 128);
+        st.prompt.tokens.has_mtmd = true;
+        disk->observe_prompt(st.prompt.tokens);
+        disk->observe_prompt(st.prompt.tokens);
+        CHECK(disk->likely_reused(st), "the reuse rule works with a multimodal projector loaded");
+        CHECK(disk->wants_write_behind(st.prompt.tokens), "and so does the background write");
+    }
+
+    fs::remove_all(dir, ec);
+
+    if (failures > 0) {
+        std::fprintf(stderr, "%d prompt cache disk check(s) failed\n", failures);
+        return 1;
+    }
+    std::printf("prompt cache disk: all checks passed\n");
+    return 0;
+}

@@ -97,12 +97,27 @@ var PatchSwitches = []PatchSwitch{
 	{
 		Option: "localai_split_gate", Env: "LLAMA_LOCALAI_SPLIT_GATE",
 		Patch: "0024-cuda-mmvq-split-gate-weights.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA and AMD ROCm (not RDNA)",
-		Doc: "Decode of models with short rows (small models): the mat-vec kernel reads the gate weights in a loop of their own. Backport of an open llama.cpp pull request, with identical results. Auto runs it only on Jetson Thor, where Qwen2.5 1.5B and 3B decoded 3% to 4% faster. On runs it on every GPU that has this kernel: on GB10 it changed nothing, and its author reports 11% to 21% on an RTX 3060, which LocalAI did not measure. Off runs the upstream code.",
+		Doc: "The fused matrix-vector kernel reads gate weights in a separate loop for short rows. Auto enables this on Jetson Thor and for dense Q4_K rows of 1536 values or dense Q3_K or IQ4_XS rows of 2048 values on NVIDIA Ampere or newer. On enables it wherever the kernel supports short rows. Off uses the upstream loop.",
 	},
 	{
 		Option: "localai_small_k_inclusive", Env: "LLAMA_LOCALAI_SMALL_K_INCLUSIVE",
 		Patch: "0025-cuda-mmvq-small-k-inclusive.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA and AMD ROCm (not RDNA)",
 		Doc: "Decode of models whose rows are exactly at the short-row limit (2048 values for Q4_K, for example): they also take the short-row mat-vec kernel. From an earlier revision of an open llama.cpp pull request, with identical results. Auto runs it only on Jetson Thor, where Qwen2.5-3B Q4_K_M decoded 18% faster and OLMoE 7% faster, or 22% and 18% together with the gate weight loop. On runs it on every GPU that has this kernel: on GB10 it was 1% to 3% slower. Off runs the upstream code.",
+	},
+	{
+		Option: "localai_mmvq_geom", Env: "LLAMA_LOCALAI_MMVQ_GEOM",
+		Patch: "0026-cuda-mmvq-thor-geometry.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Launch geometry of the mat-vec kernel for single-token decode matmuls of mixture-of-experts models with Q5_K, Q6_K and Q8_0 weights: a block of 1 or 2 warps on 4 rows instead of 4 warps on one row, for one token of an expert matmul and for 1 to 3 columns of the other matmuls. Auto runs it only on Jetson Thor, where decode of a 35B-A3B model with 3B active parameters was 5% to 8% faster, a window of 2 or 3 tokens 7% to 9% faster in llama-bench, and decode with MTP up to 1% faster. It has not been measured on GB10. On runs it on every NVIDIA GPU. Off (0) runs the upstream geometry. The sum of a row is added in another order, so plain decode can differ from the upstream result in the last bits; MTP output was identical.",
+	},
+	{
+		Option: "localai_li_small_tile", Env: "LLAMA_LOCALAI_LI_SMALL_TILE",
+		Patch: "0096-cuda-lightning-indexer-small-tile.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA and AMD ROCm",
+		Doc: "Decode of several sequences and speculative verify of models with a 4-head block selection indexer (Qwen4): for 2 to 7 tokens the indexer reads the keys once for several tokens instead of once per token. From an open llama.cpp pull request. Auto runs it only on DGX Spark (GB10) and Jetson Thor. On Thor, a 35B-A3B model with 3B active parameters decoding 4 or 6 sequences was 3% to 5% faster at a 32K context and 11% faster with 4 sequences at 100K; one stream with MTP gained up to 2%. On GB10, 6 sequences were 5% faster at 32K and 34% faster at 100K, and 4 sequences 18% faster at 100K. On runs it on every GPU. Off runs the upstream code. Prompt processing does not change.",
+	},
+	{
+		Option: "localai_hc_norm", Env: "LLAMA_LOCALAI_HC_NORM",
+		Patch: "0097-cuda-hc-norm-fusion.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Prompt reading of models with hyper-connection residual streams (Qwen4): the norm in front of each mix does not write its normalised stream. The matmul quantises its input straight from the raw stream and the mix computes the norm again, so each mix moves less memory. The output is bit-identical to the upstream nodes. Auto runs it only on DGX Spark (GB10) and Jetson Thor. With a 35B-A3B model, GB10 read prompts of 4K, 16K and 100K tokens 4% to 5% faster and Thor prompts of 4K and 16K tokens about 2% faster. On runs it on every NVIDIA GPU. Off runs the upstream code. Decode and prompts below 32 tokens do not change.",
 	},
 	{
 		Option: "localai_rdna35_q6k_mmq", Env: "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
@@ -157,6 +172,36 @@ var PatchSwitches = []PatchSwitch{
 			"which upstream llama.cpp does for Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS and NVFP4 only. The activations are quantized and the experts sorted once instead of twice, and the GLU kernel is gone. " +
 			"On GB10, Qwen3.8 Flash-Next IQ3_XXS read prompts of 3.9K and 5.8K tokens 2.5% to 2.8% faster at a ubatch of 2048 and 4.0% to 4.8% faster at 4096; decode and prompts of a model streamed from disk did not change. " +
 			"Each value is summed in one block, as in the upstream fused kernel, so the last digits can differ from the unfused path (the same size as changing the ubatch). Off runs the upstream path.",
+	},
+	{
+		Option: "localai_fa_q4_0_rows", Env: "LLAMA_LOCALAI_FA_Q4_0_ROWS",
+		Patch: "0094-cuda-fa-q4-0-sparse-rows.patch", Default: PatchOn, Hardware: "NVIDIA CUDA",
+		Doc: "Decode of models that read only some cells of a long context (the sparse attention layers of Qwen4) with a q4_0 K/V cache: only the cells they need are converted to f16 and the sparse MMA kernel runs, where the dense kernel read every cell. Backport of an open llama.cpp pull request. On GB10, Qwen3.8 Flash-Next IQ3_XXS decoded 10% faster at a 32K context and 21% faster at 64K; short contexts did not change. It is a different kernel from the dense one, so a long greedy answer can diverge after a few dozen words. Off runs the upstream path.",
+	},
+	{
+		Option: "localai_ngram_auto", Env: "LLAMA_LOCALAI_NGRAM_AUTO",
+		Patch: "0093-spec-ngram-auto.patch", Default: PatchOn, Hardware: "Every backend, for models with no draft model and no MTP",
+		Doc: "With no draft model and no MTP, the server drafts from the text itself: it copies what followed the last time the current words appeared, and the model checks every drafted token, so the output is the same. It times what drafting costs and stops it where it does not pay, so models that run partly from disk lose nothing. On GB10 with Qwen3-8B at 1 stream, answers that repeat their input (code edits, quotes) ran 2.7x to 5.4x faster; other text ran within 1% of the speed without it. A mixture-of-experts model drafts only while one request generates (spec_max_streams changes that); one that streams its experts from disk gets this drafter only with a single slot. A model with spec_type: none never gets this drafter, also with this switch on. Off keeps upstream behaviour: no drafting without a draft model.",
+	},
+	{
+		Option: "localai_mtp_lookup", Env: "LLAMA_LOCALAI_MTP_LOOKUP",
+		Patch: "0102-mtp-lookup.patch", Default: PatchOn, Hardware: "Every backend with native MTP",
+		Doc: "With one slot and automatic MTP, try copying a continuation after 64 generated tokens match the prompt. The model verifies every proposal. Resume MTP if copying saves no time. A fixed draft length or confidence threshold disables lookup.",
+	},
+	{
+		Option: "localai_mmq_group", Env: "LLAMA_LOCALAI_MMQ_GROUP",
+		Patch: "0106-mmq-group.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Process the last rows of a prompt with smaller tiles for eligible experts. Auto selects supported shapes on SM80 or integrated NVIDIA GPUs with compute capability 11.0 or later. On also tries other compatible NVIDIA GPUs and shapes.",
+	},
+	{
+		Option: "localai_gdn_mma", Env: "LLAMA_LOCALAI_GDN_MMA",
+		Patch: "0107-gdn-mma.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Auto also permits the tensor core kernel on SM80, Jetson AGX Orin and Thor. Off disables this kernel even where upstream uses it. Results can differ even with greedy decoding.",
+	},
+	{
+		Option: "localai_ssm_conv_prefill", Env: "LLAMA_LOCALAI_SSM_CONV_PREFILL",
+		Patch: "0109-cuda-ssm-conv-prefill.patch", Default: PatchOn, Hardware: "NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110, or AMD ROCm gfx1151",
+		Doc: "Read the prompt and convolution state in one pass for eligible state space models. This applies to batches of 512 to 2,048 tokens per sequence on SM80, SM120, SM121 and integrated SM110 GPUs. On AMD gfx1151, batches must contain 128 to 2,048 tokens per sequence. Off keeps the upstream implementation.",
 	},
 }
 

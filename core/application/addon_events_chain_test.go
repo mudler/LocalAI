@@ -1,8 +1,6 @@
 package application
 
 import (
-	"context"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -16,7 +14,7 @@ var _ = Describe("an event from the chat of a trigger run", func() {
 		m, t := &fakeEventAddons{}, &fakeEventTriggers{chain: contract.EventChain{Trace: "ev-first", Hops: 4}}
 		c := emitCall()
 		c.ChatID = "chat1"
-		Expect(emitHarness(m, t).Emit(context.Background(), c)).To(Succeed())
+		Expect(emit(emitHarness(m, t), c)).To(Succeed())
 		Expect(t.chains).To(Equal([]contract.EventChain{t.chain}))
 		Eventually(m.count).Should(Equal(1))
 		Expect(m.delivered[0].Hops).To(Equal(4))

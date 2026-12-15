@@ -202,6 +202,7 @@
 .activity-row__icon--cancelled { color: var(--dk-warn-text); }
 .activity-row__name { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-family: var(--dk-font-mono); font-size: var(--dk-text-13); font-weight: var(--dk-weight-semibold); overflow-wrap: anywhere; }
 .activity-row__name small { font-family: var(--dk-font-body); font-weight: 400; font-size: var(--dk-text-12); color: var(--dk-muted); overflow-wrap: anywhere; }
+.activity-row__name small.activity-row__warn { color: var(--dk-warn-text); }
 .activity-row__when { font-size: var(--dk-text-12); font-variant-numeric: tabular-nums; color: var(--dk-muted); }
 .activity-row__acts { display: flex; align-items: center; gap: var(--dk-space-3); justify-content: flex-end; }
 .activity-row__action { font-size: var(--dk-text-12); white-space: nowrap; }

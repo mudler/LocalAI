@@ -47,6 +47,9 @@
 .ao-choice { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; font-size: var(--fs-small); }
 .ao-choice__note { grid-column: 1 / -1; padding-inline-end: calc(44px + var(--sp-3)); }
 .ao-choices { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0 0 var(--sp-3); padding: 0; border: 0; }
+/* A previous save's Undo toast must not cover the picker actions. */
+.dk-veil:has(> .ao-connection-picker) { z-index: 1101; }
+.ao-destinations { min-width: 0; overflow-wrap: anywhere; margin-top: var(--sp-3); }
 .ao-choices > legend { margin-bottom: var(--sp-2); padding: 0; font-size: var(--fs-small); color: var(--dk-muted); }
 
 .ao-needs__list { padding: 0 var(--sp-4); gap: 0; }
@@ -119,3 +122,7 @@
 .ao-agents { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .ao-agent--empty .ao-agent__head { align-self: stretch; }
 .ao-tool__private { color: var(--dk-text); }
+
+/* The limit of runs at once of an agent, read only; it is changed on the agent. */
+.ao-agent__limit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md); background: var(--dk-inset, transparent); font-size: var(--fs-small); color: var(--dk-text); }
+.ao-agent__limit > span { flex: 0 1 auto; }

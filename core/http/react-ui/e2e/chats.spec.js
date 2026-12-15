@@ -66,12 +66,12 @@ test.describe('Chats against the real server', () => {
     await startChat(page, 'shared chat')
     await expect(page).toHaveURL(/\/app\/chats\/[0-9a-f]+$/)
     const url = page.url()
-    await expect(log(page).locator('.cx-msg--user')).toHaveText('shared chat')
+    await expect(log(page).locator('.cx-msg--user').getByTestId('message-content')).toHaveText('shared chat')
 
     const second = await browser.newPage()
     await offerMockModel(second)
     await second.goto(url)
-    await expect(log(second).locator('.cx-msg--user')).toHaveText('shared chat')
+    await expect(log(second).locator('.cx-msg--user').getByTestId('message-content')).toHaveText('shared chat')
     await second.close()
   })
 

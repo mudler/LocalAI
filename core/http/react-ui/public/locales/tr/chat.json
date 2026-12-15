@@ -117,6 +117,7 @@
     "editMessage": "Mesajı düzenle",
     "editHelp": "Düzenlemeyi göndermek, bu mesajdan sonrasını kaldırır ve sohbeti yeniden çalıştırır.",
     "editSend": "Düzenlemeyi gönder",
+    "editResend": "Yeniden gönder",
     "editCancel": "İptal",
     "branch": "Buradan dallandır"
   },
@@ -988,6 +989,7 @@
       "hold_cancelled": "Sohbette iptal edildi",
       "hold_expired": "Zamanında onaylanmadı",
       "hold_failed": "Yapılamadı",
+      "handover": "Devredilen iş bitti",
       "other": "Not",
       "why": "Neden"
     }

@@ -114,7 +114,11 @@ own settings into that file. LocalAI rewrites it.
 - The `local-ai` commands other than `run` do not read this file.
 - An add-on process runs as the same system user as LocalAI. Install only add-ons
   that you trust.
-- Only a single node uses this file.
+- Only the add-on owner uses this file, and it does so in every topology (a single
+  node, distributed mode, and separate owner and frontend roles). LocalAI does not
+  send the rules to frontends or workers, so a registry that needs one is read by
+  the owner only. A frontend skips a library source that a signed add-on fixed, and
+  skips a gallery it cannot read, with a warning.
 
 ## What uses the credentials
 

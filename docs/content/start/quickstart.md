@@ -98,7 +98,6 @@ Name a model after `run` and LocalAI downloads it before it starts the API:
 
 ```bash
 local-ai run gemma-4-e2b-it-qat-q4_0
-local-ai run llama-3.2-1b-instruct:q4_k_m
 local-ai run huggingface://google/gemma-4-E2B-it-qat-q4_0-gguf/gemma-4-E2B_q4_0-it.gguf
 ```
 

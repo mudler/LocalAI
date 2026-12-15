@@ -1,10 +1,12 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { Trans, useTranslation } from 'react-i18next'
 import { Button, Callout, EmptyState, SkeletonRows } from '../ui'
 import { AppIcon, EntryAdds, VersionText } from './AddonBits'
 import { featuredEntries, localizeEntry } from './addonState'
 import { describeError } from './errors'
+import { useAuth } from '../../context/AuthContext'
 
 // Nothing is installed yet. An administrator sees what add-ons are for, the
 // way to find them, and three add-ons from the sources as rows with Install:
@@ -37,6 +39,7 @@ export default function FirstRun({ adapter, queue }) {
           </>
         )}
       />
+      <PagesHint />
       {state.status === 'loading' && <SkeletonRows count={3} label={t('catalog.loading')} />}
       {state.status === 'error' && <Callout tone="error" role="alert">{t('apps.firstRun.featuredFailed')} {describeError(state.error, t)}</Callout>}
       {none && <p className="ao-quiet ao-first__none" data-testid="first-run-none">{t('apps.firstRun.noFeatured')}</p>}
@@ -65,4 +68,14 @@ export default function FirstRun({ adapter, queue }) {
       )}
     </section>
   )
+}
+
+// Add-ons and Pages are one family: installed software here, pages a person or
+// an agent made on the Pages screen. An empty list says where the other kind
+// lives, so the header does not have to.
+export function PagesHint() {
+  const { t } = useTranslation('addons')
+  const { hasFeature } = useAuth()
+  if (!(hasFeature('chats') && hasFeature('pages'))) return null
+  return <p className="ao-quiet ao-family" data-testid="addons-pages-hint"><Trans t={t} i18nKey="family.pages" components={{ go: <Link to="/app/pages" /> }} /></p>
 }

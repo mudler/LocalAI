@@ -433,7 +433,7 @@ test('mounted skills retain conflict edits, require visible rebase and retry unc
   const h = await providerRender()
   try {
     await h.render(h.Upgrades, {})
-    const box = () => document.querySelector('input[type="checkbox"]')
+    const box = () => document.querySelector('[data-field="auto_upgrade_addons"] [role="switch"]')
     await act(async () => box().click())
     await act(async () => buttonNamed('Apply update setting').click())
     assert.equal(enabled, true)

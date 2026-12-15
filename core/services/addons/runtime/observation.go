@@ -29,7 +29,7 @@ func (c *Client) ReadObservation(ctx context.Context, env contract.Envelope, req
 	if requestID == "" || len(requestID) > 256 || c.inflight == nil || c.valid(env, "read") != nil {
 		return unknown, ErrNotSent
 	}
-	c.withPrivacy(ctx, &env)
+	c.withHostFields(ctx, &env)
 	done, err := c.admit()
 	if err != nil {
 		return unknown, err

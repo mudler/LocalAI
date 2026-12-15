@@ -1033,3 +1033,27 @@ var _ = Describe("the sidebar order of nav.json", func() {
 		Expect(doc.Exists).To(BeFalse())
 	})
 })
+
+var _ = Describe("add-on widgets of home.json", func() {
+	DescribeTable("takes a widget of an add-on, with an optional title and size and keys it does not know",
+		func(widget string) {
+			_, errs := wellknown.Validate(wellknown.Home, []byte(`{"widgets":[`+widget+`]}`))
+			Expect(errs).To(BeEmpty())
+		},
+		Entry("the smallest", `{"id":"a","type":"addon","addon":"notes","widget":"overview"}`),
+		Entry("with a title and a size", `{"id":"a","type":"addon","addon":"notes","widget":"overview","title":"Mine","size":"s"}`),
+		Entry("with another key", `{"id":"a","type":"addon","addon":"notes","widget":"overview","extra":true}`),
+	)
+
+	DescribeTable("refuses an add-on widget that does not name both, in words",
+		func(widget, want string) {
+			_, errs := wellknown.Validate(wellknown.Home, []byte(`{"widgets":[`+widget+`]}`))
+			Expect(strings.Join(errs, "\n")).To(ContainSubstring(want))
+		},
+		Entry("no add-on", `{"id":"a","type":"addon","widget":"overview"}`, `widgets[0].addon: an add-on widget names its add-on`),
+		Entry("no widget", `{"id":"a","type":"addon","addon":"notes"}`, `widgets[0].widget: an add-on widget names the widget`),
+		Entry("a path as the add-on", `{"id":"a","type":"addon","addon":"../x","widget":"overview"}`, `widgets[0].addon:`),
+		Entry("a component as the widget", `{"id":"a","type":"addon","addon":"notes","widget":"Overview"}`, `widgets[0].widget:`),
+		Entry("a number", `{"id":"a","type":"addon","addon":3,"widget":"overview"}`, `widgets[0].addon:`),
+	)
+})

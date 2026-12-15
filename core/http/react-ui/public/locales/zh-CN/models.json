@@ -1121,5 +1121,64 @@
     "keysHelp": "显示此列表",
     "densityTitle": "紧凑行 (D)",
     "reloadTitle": "从磁盘重新读取模型配置"
+  },
+  "reclaim": {
+    "filter": "有风险",
+    "lastUsed": "上次使用",
+    "lastUsedHint": "从未处理过请求的模型按安装时间计算。",
+    "usedAgo": "{{when}}使用过",
+    "status": "空间回收",
+    "openSettings": "打开存储设置",
+    "short": "模型超出了无法满足的存储限制，因为其余部分受保护。只会删除长时间未使用的模型。",
+    "noneDue": "没有待删除的模型。完整列表中的删除顺序表示需要空间时先删除哪一个。",
+    "mark": {
+      "due": "待删除 · 第 {{position}}",
+      "order": "删除顺序第 {{position}}",
+      "protected": "受保护"
+    },
+    "detail": {
+      "due": "将在下次检查时删除，顺序第 {{position}}（{{reason}}）。固定该模型即可保留。",
+      "order": "需要空间时的删除顺序第 {{position}}。固定该模型即可保留。",
+      "pinned": "受保护：已固定。",
+      "loaded": "受保护：已加载。",
+      "busy": "受保护：正在使用。",
+      "noLimit": "不会删除：未设置任何限制。",
+      "noSpace": "不会删除：删除它不会释放空间。"
+    },
+    "reason": {
+      "ttl": "长时间未使用",
+      "size_cap": "超出大小限制",
+      "free_space": "磁盘空间不足"
+    },
+    "category": {
+      "models": "模型",
+      "outputs": "生成的文件",
+      "staging": "暂存文件"
+    },
+    "headsUp": {
+      "title_one": "安装它会删除 {{count}} 个模型",
+      "title_other": "安装它会删除 {{count}} 个模型",
+      "body": "为了不超过存储限制，LocalAI 会先删除最久未使用的模型。这将释放 {{size}}。",
+      "more_one": "另外 {{count}} 个",
+      "more_other": "另外 {{count}} 个",
+      "confirm": "安装并删除"
+    },
+    "limit": {
+      "failed": "安装因存储限制而停止",
+      "cannot": "此次安装无法成功",
+      "category": "类别：{{category}}。",
+      "needed": "所需空间：{{needed}}。",
+      "hint": "LocalAI 不会为此删除任何内容。请修改限制，或取消固定、删除模型。",
+      "tryAnyway": "仍然尝试",
+      "hintTooLarge": "LocalAI 不会为此删除任何内容。请提高限制或选择更小的模型。"
+    },
+    "why": {
+      "tooLarge": "仅下载内容就超过了 {{limit}} 的大小限制。",
+      "diskTotal": "下载内容比整个磁盘（{{limit}}）还大。",
+      "kept": "无法删除的内容（已固定、已加载或忙碌的模型，以及保留在磁盘上的文件）已占用 {{limit}} 大小限制中的 {{kept}}。",
+      "over": "即使删除所有可删除的内容，仍会超出 {{limit}} 的大小限制 {{shortfall}}。",
+      "minFree": "磁盘必须保留 {{limit}} 可用空间。即使删除所有可删除的模型，仍缺少 {{shortfall}}。",
+      "noSpace": "即使回收之后，磁盘可用空间仍然不足。"
+    }
   }
 }

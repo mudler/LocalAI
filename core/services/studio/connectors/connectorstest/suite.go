@@ -31,6 +31,32 @@ func binding(id, owner, name string) connectors.Binding {
 func Run(newStore NewStore) {
 	ctx := context.Background()
 	runOAuth(newStore)
+	It("fences edits and deletions only for selected bindings until release", func() {
+		s := newStore()
+		b := binding("held", "u1", "Bot")
+		b.AddonID = "chosen"
+		Expect(s.PutBinding(ctx, b)).To(Succeed())
+		Expect(s.HoldBindingWrites(ctx, []string{"chosen"})).To(Succeed())
+		Expect(s.PutBinding(ctx, b)).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.DeleteBinding(ctx, b.ID)).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.SetOffset(ctx, b.ID, 80)).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.SetAccountID(ctx, b.ID, "other")).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.PutBinding(ctx, binding("unrelated", "u2", "Other"))).To(Succeed())
+		s.ReleaseBindingWrites()
+		Expect(s.DeleteBinding(ctx, b.ID)).To(Succeed())
+	})
+	It("publishes a staged binding and its cursor once across handoff retries", func() {
+		s := newStore()
+		b := binding("recovered", "u1", "Bot")
+		b.AddonID = "chat"
+		batch := []connectors.RestoredBinding{{Binding: b, Offset: 7}}
+		Expect(s.StageRestore(ctx, "receipt", batch)).To(Succeed())
+		Expect(s.EnabledBindings(ctx)).To(BeEmpty())
+		for range 2 {
+			Expect(s.PublishRestore(ctx, "receipt")).To(Succeed())
+		}
+		Expect(s.SnapshotBindings(ctx, []string{"chat"})).To(Equal(batch))
+	})
 	It("round trips a binding and scopes it to its owner", func() {
 		s := newStore()
 		Expect(s.PutBinding(ctx, binding("b1", "u1", "Bot"))).To(Succeed())
@@ -183,7 +209,7 @@ func Run(newStore NewStore) {
 		b := binding("b1", "u1", "Bot")
 		b.Caps = []string{"memory.write", "triggers.run"}
 		b.Grants = []connectors.RoleGrant{{Role: "admin", Caps: []string{"memory.write"}}}
-		b.Paired = []connectors.PairedSender{{SenderID: "123", At: t0}}
+		b.Paired = []connectors.PairedSender{{SenderID: "123", At: t0, Me: true}}
 		Expect(s.PutBinding(ctx, b)).To(Succeed())
 		got, err := s.GetBinding(ctx, "b1")
 		Expect(err).NotTo(HaveOccurred())
@@ -191,6 +217,7 @@ func Run(newStore NewStore) {
 		Expect(got.Grants).To(Equal(b.Grants))
 		Expect(got.Paired).To(HaveLen(1))
 		Expect(got.Paired[0].SenderID).To(Equal("123"))
+		Expect(got.Paired[0].Me).To(BeTrue())
 		Expect(got.Paired[0].At.Equal(t0)).To(BeTrue())
 		// A binding that has none reads as none.
 		Expect(s.PutBinding(ctx, binding("b2", "u1", "Bare"))).To(Succeed())
@@ -351,6 +378,19 @@ func Run(newStore NewStore) {
 		Expect(noter.NoteSender(ctx, "b1", "1", connectors.SenderNote{Chat: "C2"})).To(Succeed())
 		l, _ = s.Senders(ctx, "b1", 0)
 		Expect([]string{l[0].Chat, l[0].ChatName, l[0].Reason}).To(Equal([]string{"C2", "", ""}), "a new message replaces the note")
+	})
+	It("keeps the last one-to-one chat of a sender across later group messages", func() {
+		s := newStore()
+		noter, ok := s.(connectors.SenderNoter)
+		if !ok {
+			Skip("this store keeps no notes of a sender")
+		}
+		_ = s.RecordSender(ctx, "b1", "1", "One", true, t0)
+		Expect(noter.NoteSender(ctx, "b1", "1", connectors.SenderNote{Chat: "D1", Direct: true})).To(Succeed())
+		_ = s.RecordSender(ctx, "b1", "1", "One", true, t0.Add(time.Minute))
+		Expect(noter.NoteSender(ctx, "b1", "1", connectors.SenderNote{Chat: "G9"})).To(Succeed())
+		l, _ := s.Senders(ctx, "b1", 0)
+		Expect([]string{l[0].Chat, l[0].DirectChat}).To(Equal([]string{"G9", "D1"}))
 	})
 	It("maps a sender to a chat", func() {
 		s := newStore()

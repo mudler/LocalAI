@@ -122,12 +122,14 @@ type FunctionsConfig struct {
 	// - Parses tool calls from response content even when no tools were in the request
 	AutomaticToolParsingFallback bool `yaml:"automatic_tool_parsing_fallback,omitempty" json:"automatic_tool_parsing_fallback,omitempty"`
 
-	// DisableToolCallValidation keeps tool calls that do not fit the request's
-	// tools. By default, unless LocalAI sent its own grammar, every tool call
+	// DisableToolCallValidation turns the check off: no call is validated or
+	// dropped. By default, unless LocalAI sent its own grammar, every tool call
 	// (from llama.cpp's autoparser or from LocalAI's Go-side text parsing) is
 	// checked against the declared schemas: an unknown tool, an unknown
-	// argument or a missing required one drops the call, and the model's text
-	// is returned as content instead. See ValidatesToolCalls.
+	// argument or a missing required one is logged. A call to a declared tool
+	// is still returned to the client, which refuses it and hands the error
+	// back to the model; a call to an undeclared tool is dropped. See
+	// ValidatesToolCalls.
 	DisableToolCallValidation bool `yaml:"disable_tool_call_validation,omitempty" json:"disable_tool_call_validation,omitempty"`
 
 	// DisablePEGParser disables the PEG parser and falls back to the legacy iterative parser

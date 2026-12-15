@@ -172,8 +172,9 @@ var drafting = &es.Drafting{
 	Group:    GroupSpeculative,
 	TypeKey:  "spec_type",
 	ModelKey: "draft_model",
-	// LocalAI turns MTP on for a model with an MTP head when the file names
-	// no kind (core/config ApplyMTPDefaults), so Off must say none.
+	// With no kind in the file LocalAI turns MTP on for a model with an MTP
+	// head (core/config ApplyMTPDefaults), and the backend drafts from the
+	// text for other models (patches/0093), so Off must say none.
 	OffType: "none",
 	// spec_max_streams is read by builds with paged serving and ignored by
 	// the others, so it is a plain option here.
@@ -181,7 +182,7 @@ var drafting = &es.Drafting{
 		Option: "spec_max_streams",
 		// Automatic (spec_mode auto, the default) picks it per drafter; the
 		// editor shows what the loaded model reported (engine_defaults).
-		Default:      "on Automatic 1 for MTP and 0 for other drafters, else 4",
+		Default:      "on Automatic 0, else 4",
 		FixedDefault: "4",
 		Doc:          "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses. Set a higher number to let more requests draft, or set spec_mode to off to stop drafting.",
 	},
@@ -196,7 +197,11 @@ var drafting = &es.Drafting{
 	Modes: []es.DraftMode{
 		{
 			ID: "off", Label: "Off",
-			Doc: "No drafting. Every token comes from the model alone.",
+			Doc: "No drafting at all: no draft model, no MTP and no drafting from the text. Writes spec_type: none.",
+		},
+		{
+			ID: "auto", Label: "Automatic", Unset: true,
+			Doc: "Nothing is set. LocalAI can draft from the text of the request and the answer, and stops where that does not pay.",
 		},
 		{
 			ID: "ngram", Label: "N-gram",
@@ -252,8 +257,14 @@ var placementProfiles = []es.Preset{
 var draftProfiles = []es.Preset{
 	{
 		ID: "draftOff", Name: "Off", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "off",
-		Description: "No drafting: every token comes from the model alone.",
+		Description: "No drafting at all: no draft model, no MTP and no drafting from the text. Writes spec_type: none.",
 		BestFor:     "Many parallel requests, and speed comparisons.",
+	},
+	{
+		ID: "draftAuto", Name: "Automatic", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "auto",
+		Description: "Nothing is set. LocalAI can draft from the text of the request and the answer, and stops where that does not pay.",
+		BestFor:     "Normal chat.",
+		Settings:    map[string]any{"spec_mode": nil, "spec_adaptive": nil},
 	},
 	{
 		ID: "draftChat", Name: "Chat: draft model", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "model",

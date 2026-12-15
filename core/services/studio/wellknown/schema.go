@@ -165,6 +165,7 @@ func Validate(n Name, data []byte) (map[string]any, []string) {
 		// The schema says the same, but its message names a keyword; these
 		// say what to change. They are checked even when the schema passes.
 		errs = append(errs, pageWidgetErrors(obj)...)
+		errs = append(errs, addonWidgetErrors(obj)...)
 		errs = append(errs, pageAreaErrors(obj)...)
 		errs = append(errs, templateErrors("headline", obj["headline"], identityPlaceholders)...)
 	}
@@ -664,6 +665,33 @@ func pageWidgetErrors(obj map[string]any) []string {
 	}
 	if count > MaxPageWidgets {
 		out = append(out, fmt.Sprintf("widgets: Home shows at most %d page widgets, because each one runs its page; this layout has %d, so remove %d", MaxPageWidgets, count, count-MaxPageWidgets))
+	}
+	return out
+}
+
+var (
+	addonIDRE       = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+	addonWidgetIDRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+)
+
+// addonWidgetErrors says, in words, what is wrong with the add-on widgets of
+// home.json. Only the form is checked: whether the add-on is installed and
+// the user may use it is decided when Home draws the widget, so that removing
+// an add-on never makes the whole file invalid.
+func addonWidgetErrors(obj map[string]any) []string {
+	widgets, _ := obj["widgets"].([]any)
+	var out []string
+	for i, it := range widgets {
+		m, _ := it.(map[string]any)
+		if m["type"] != "addon" {
+			continue
+		}
+		if id, ok := m["addon"].(string); !ok || !addonIDRE.MatchString(id) {
+			out = append(out, fmt.Sprintf("widgets[%d].addon: an add-on widget names its add-on by id, such as \"notes\"", i))
+		}
+		if id, ok := m["widget"].(string); !ok || !addonWidgetIDRE.MatchString(id) {
+			out = append(out, fmt.Sprintf("widgets[%d].widget: an add-on widget names the widget of the add-on by id, such as \"overview\"", i))
+		}
 	}
 	return out
 }

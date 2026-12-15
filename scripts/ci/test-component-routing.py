@@ -83,6 +83,22 @@ class Routing(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(routes('image.yml', 'push', SPECS + PINS + [GUEST, path]))
 
+    def test_backend_index_matches_matrix(self):
+        # .github/backend-index.json lists every backend the CI builds and the
+        # matrices (linux/darwin/windows) it appears in; it must agree with
+        # .github/backend-matrix.yml in both directions.
+        index = json.loads((ROOT / '.github/backend-index.json').read_text())['backends']
+        matrix = yaml.safe_load((ROOT / '.github/backend-matrix.yml').read_text())
+        built = {}
+        for os_name, key in (('linux', 'include'), ('darwin', 'includeDarwin'), ('windows', 'includeWindows')):
+            for leg in matrix.get(key) or []:
+                built.setdefault(leg['backend'], set()).add(os_name)
+        self.assertEqual(set(index), set(built))
+        for name, entry in index.items():
+            with self.subTest(backend=name):
+                self.assertEqual(set(entry['os']), built[name])
+                self.assertTrue((ROOT / entry['path']).is_dir(), entry['path'])
+
     def test_real_backend_matrix(self):
         matrix = yaml.safe_load((ROOT / '.github/backend-matrix.yml').read_text())
         script = '''import {filterMatrix} from './scripts/lib/backend-filter.mjs';

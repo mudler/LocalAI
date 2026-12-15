@@ -50,6 +50,7 @@ func (s *Service) SendBackground(ctx context.Context, user, conv, text string, u
 	if w, ok := turnWhoFrom(ctx); ok {
 		req.Sender = senderWire(w.Sender)
 	}
+	req.NoWait = noWait(ctx)
 	reply, err := s.d.Workers.StartChat(ctx, req)
 	switch {
 	case notStarted(err):
@@ -59,10 +60,12 @@ func (s *Service) SendBackground(ctx context.Context, user, conv, text string, u
 		// The worker may have started the turn: running it here as well could
 		// deliver the message twice.
 		return SendResult{}, fmt.Errorf("studio: start the turn on a chat worker: %w", err)
+	case reply.Busy:
+		return SendResult{}, &AgentBusyError{Text: reply.Error}
 	case reply.Error != "":
 		return SendResult{}, fmt.Errorf("%w: %s", ErrWorkerRefused, reply.Error)
 	}
-	return SendResult{Started: reply.Started, PendingID: reply.PendingID}, nil
+	return SendResult{Started: reply.Started, PendingID: reply.PendingID, Waiting: reply.Waiting}, nil
 }
 
 // notStarted reports whether a start failed in a way that proves no worker
@@ -88,18 +91,42 @@ func (s *Service) ServeStart(ctx context.Context, req workerctl.ChatStartRequest
 		}
 	}
 	if req.Grant != nil {
-		// The frontend already narrowed the grant to the senders of the turn.
-		s.access.set(req.ChatID, grantOf(req.Grant))
+		// The grant is the one of the sender of this message. It rides the
+		// context: a message that waits keeps it, and the turn that carries
+		// the message holds the intersection of the grants of its messages.
+		// A turn that runs holds its own grant meanwhile. A resumed turn and
+		// a handover job's turn have no message to carry it, so they hold it
+		// as the chat's grant.
+		g := grantOf(req.Grant)
+		ctx = withTurnGrant(ctx, g)
+		if req.Resume || req.Handover {
+			s.access.set(req.ChatID, g)
+		}
+	} else if req.Handover {
+		// A handover job reads its own stored grant, never the chat's.
+		s.access.clear(req.ChatID)
 	}
 	if req.Sender != nil {
 		ctx = withTurnWho(ctx, turnWho{Sender: senderOf(req.Sender)})
+	} else if req.Grant != nil && len(req.Grant.Senders) > 0 {
+		// A grant needs a sender to belong to.
+		ctx = withTurnWho(ctx, turnWho{Sender: &session.Sender{ID: req.Grant.Senders[0]}})
+	}
+	if req.NoWait {
+		ctx = withNoWait(ctx)
 	}
 	var res SendResult
 	var err error
-	if req.Resume {
+	switch {
+	case req.Handover:
+		res, err = s.startHandoverTurn(ctx, req.Principal, req.ChatID, req.Text)
+	case req.Resume:
 		res, err = s.ResumeInterrupted(ctx, req.Principal, req.ChatID)
-	} else {
+	default:
 		res, err = s.SendWithFiles(ctx, req.Principal, req.ChatID, req.Text, nil)
+	}
+	if busy := (*AgentBusyError)(nil); errors.As(err, &busy) {
+		return workerctl.ChatStartReply{Error: busy.Text, Busy: true}
 	}
 	if err != nil {
 		return workerctl.ChatStartReply{Error: err.Error()}
@@ -107,7 +134,7 @@ func (s *Service) ServeStart(ctx context.Context, req workerctl.ChatStartRequest
 	if res.Started {
 		s.limitWorkerRun(ctx, req.Principal, req.ChatID)
 	}
-	return workerctl.ChatStartReply{Started: res.Started, PendingID: res.PendingID}
+	return workerctl.ChatStartReply{Started: res.Started, PendingID: res.PendingID, Waiting: res.Waiting}
 }
 
 // checkWorkerRoom returns ErrWorkerFull when this chat worker runs

@@ -127,8 +127,12 @@ func (h *Loops) deliverReport(l loops.Loop, text string) {
 		fail("the chat is gone", err)
 		return
 	}
+	if h.svc.reportBlocked(ctx, rec) {
+		fail("this chat may not send", errReportBlocked)
+		return
+	}
 	text = "Loop \"" + loopLabel(l) + "\": " + text
-	queued, err := conns.sendToOwner(ctx, ownerSend{Owner: l.Owner, Agent: rec.AgentID, Connection: l.Report.Connection, Channel: l.Report.Channel,
+	queued, err := conns.sendToOwner(ctx, ownerSend{Owner: l.Owner, Agent: listAgent(rec), Connection: l.Report.Connection, Channel: l.Report.Channel,
 		Text: text, Kind: SendLoopReport, OnFail: func(err error) { fail("it could not be sent after it waited", err) }})
 	switch {
 	case err != nil:

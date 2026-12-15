@@ -555,7 +555,7 @@ function Sheet() {
 
 export default function UiCatalog() {
   return (
-    <Page className="ui-cat">
+    <Page width="medium" className="ui-cat">
       <PageHeader title="UI primitives" supporting="Every shared component in every state. The reference for pages that move onto them." />
       <Buttons />
       <Header />

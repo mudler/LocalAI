@@ -136,7 +136,7 @@ var _ = Describe("stageModelFiles declared model files", func() {
 		}
 
 		var sized []string
-		for _, f := range router.stagingFiles("dir", o) {
+		for _, f := range router.planStaging("dir", o).sizedFiles("dir") {
 			sized = append(sized, f.key)
 		}
 		_, err := router.stageModelFiles(context.Background(), node, o, "dir")

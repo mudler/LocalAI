@@ -89,6 +89,12 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../server/server-decision.cpp")
     find_package(ZLIB REQUIRED)
     find_package(JPEG REQUIRED)
     target_link_libraries(${TARGET} PRIVATE ZLIB::ZLIB JPEG::JPEG)
+    # decision_images.h decodes with whichever image library the pin vendors:
+    # wuffs after llama.cpp 2fff9e6 (a static lib, also linked by mtmd), stb
+    # (header and implementation inside mtmd) before it.
+    if(TARGET vendor::wuffs)
+        target_link_libraries(${TARGET} PRIVATE vendor::wuffs)
+    endif()
 endif()
 target_compile_features(${TARGET} PRIVATE cxx_std_11)
 if(TARGET BUILD_INFO)
@@ -196,6 +202,15 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(draft_policy_test PRIVATE cxx_std_17)
     add_test(NAME draft_policy_test COMMAND draft_policy_test)
 
+    add_executable(ngram_gate_test ngram_gate_test.cpp ngram_gate.h)
+    target_include_directories(ngram_gate_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(ngram_gate_test PRIVATE cxx_std_17)
+    add_test(NAME ngram_gate_test COMMAND ngram_gate_test)
+
+    add_executable(mtp_lookup_test mtp_lookup_test.cpp mtp_lookup.h)
+    target_compile_features(mtp_lookup_test PRIVATE cxx_std_17)
+    add_test(NAME mtp_lookup_test COMMAND mtp_lookup_test)
+
     # MoE streaming engine (patches/0082, 0083): read planning and fit policy.
     add_executable(moe_stream_io_test moe_stream_io_test.cpp moe_stream_io.h)
     target_include_directories(moe_stream_io_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -235,6 +250,11 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_include_directories(stream_peer_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_features(stream_peer_test PRIVATE cxx_std_17)
     add_test(NAME stream_peer_test COMMAND stream_peer_test)
+
+    add_executable(stream_replies_test stream_replies_test.cpp stream_replies.h)
+    target_link_libraries(stream_replies_test PRIVATE ${_LLAMA_COMMON_TARGET})
+    target_compile_features(stream_replies_test PRIVATE cxx_std_17)
+    add_test(NAME stream_replies_test COMMAND stream_replies_test)
 
     # The memory fit report and the gpu_layers mapping (nlohmann/json only).
     if (EXISTS "${CMAKE_SOURCE_DIR}/common/engram_placement.h")
@@ -281,6 +301,15 @@ if(LLAMA_GRPC_BUILD_TESTS)
         target_link_libraries(realtime_chat_check PRIVATE ${_LLAMA_COMMON_TARGET})
         target_compile_features(realtime_chat_check PRIVATE cxx_std_17)
         add_test(NAME realtime_chat_check COMMAND realtime_chat_check "${CMAKE_SOURCE_DIR}/models/templates/LFM3.jinja")
+    endif()
+
+    # patches/0006 and 0007: the disk prompt cache against the real server_prompt_cache_disk.
+    if(TARGET server-context AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/prompt_cache_policy.h")
+        add_executable(prompt_cache_disk_check prompt_cache_disk_check.cpp)
+        target_include_directories(prompt_cache_disk_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(prompt_cache_disk_check PRIVATE server-context ${_LLAMA_COMMON_TARGET} llama mtmd ${CMAKE_THREAD_LIBS_INIT})
+        target_compile_features(prompt_cache_disk_check PRIVATE cxx_std_17)
+        add_test(NAME prompt_cache_disk_check COMMAND prompt_cache_disk_check "${CMAKE_CURRENT_BINARY_DIR}")
     endif()
 
     # patches/0011: with thinking off, Gemma 4 closes the thought channel after a tool result.

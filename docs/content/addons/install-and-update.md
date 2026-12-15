@@ -330,7 +330,15 @@ The install dialog shows, before you confirm:
 - the host operations the add-on asks for, in the same step as for a library
   add-on. A local file is never official, so the official-only blanket approval
   grants it nothing;
-- the notice "Local file, unsigned".
+- the notice "Local file, unsigned";
+- the operations that this deployment cannot run, in a separate block ("not
+  available on this deployment"). On a deployment with distributed mode or
+  separate add-on roles, these are the node-bound operations. An optional one is
+  listed and cannot be approved; the install goes on without it. A required one
+  blocks the install. The same block shows in the upgrade approval. **Host
+  access** refuses to add such an operation to an add-on, and still lets you keep
+  or remove one that the add-on holds. See [Host
+  policy]({{% relref "/addons/contract-reference/host-policy#the-install-step" %}}).
 
 ### Unsigned files that ask for control
 
@@ -383,7 +391,9 @@ the zip. The server checks the file and shows the install dialog. Then:
 - An add-on that came from a library, or from a signed file, and one that came
   from an unsigned zip have different trusted identities. When the add-on has
   retained data, the owner refuses a switch between them. To switch, uninstall
-  the add-on and delete its data, then install the other one.
+  the add-on and delete its data, then install the other one. The one exception
+  is that an administrator can [move an uploaded add-on to a
+  library](#move-an-uploaded-add-on-to-a-library) and keep the data.
 
 From a terminal, `local-ai addons inspect <file>` checks a zip on your machine
 and prints what it holds. `local-ai addons install <file>` checks it, uploads it
@@ -489,9 +499,79 @@ release installed records only the label, and only the label is compared.
 Otherwise the install is refused with `identity_changed`
 or `incompatible_data_format`. Data that an unsigned zip wrote is not given to a
 signed file, also after an uninstall that kept the data. Delete the data to
-switch.
+switch, or [move the add-on to a library](#move-an-uploaded-add-on-to-a-library)
+that offers it.
 
 `local-ai addons inspect` and `local-ai addons install` read add-on zips only.
+
+### Move an uploaded add-on to a library
+
+You installed an add-on from an unsigned zip, and a library now offers a signed
+release of it. An install or upgrade from that library is refused, because the
+new publisher would get data that another package wrote. As an administrator you
+can approve exactly that, once: on the page of the add-on, select **Move to this
+library**. The button shows only for an add-on from an unsigned file that a
+library with a required signature lists.
+
+The dialog names where the add-on comes from now and where it moves to, with the
+signer and the host operations that the new package asks for. Tick that the new
+publisher gets all the data of the add-on, then select **Move**.
+
+The server moves the data only when all of these are true:
+
+- The installed package, or the package that wrote the retained data, came from
+  a file with no signature. A signed file, a file that you allowed once with
+  **Publisher unverified** and a library package do not qualify. Data never
+  moves between two signed publishers: a move is also refused when an earlier
+  installed version of the add-on was signed by someone else.
+- The target is a signed release of a configured and enabled library, of the
+  same add-on. The signature passes the policy of the library, or a publisher
+  that you [enrolled]({{% relref "/addons/manage-addons" %}}#trusted-publishers) for it.
+- The version is not older. Versions compare as semantic versions, so `0.4.0` is
+  newer than `0.3.6-dev.4`.
+- The data format is the same or newer.
+- Host grants can be changed: sign-in is on and the deployment does not lock
+  them.
+
+What a move does:
+
+1. It takes a [recovery backup]({{% relref "/addons/manage-addons" %}}#backups).
+   When the backup fails, nothing changes.
+2. It upgrades the add-on in place, without an uninstall. The agent choices,
+   connections, permissions and notices of every person stay, and the add-on
+   stays on or off.
+3. Operations that were approved for the uploaded package alone, such as
+   operations that control the instance and registry credential hosts, need your
+   approval again.
+4. When the new package does not start, the server puts the backup back and the
+   previous version runs again, also when the new package uses a newer data
+   format.
+5. The install journal of the owner records the move: who, when, and the old and
+   new origin, version and digest.
+
+The move is one way. The data cannot go back to an unsigned file, and a backup
+taken before the move cannot be restored while the add-on comes from the
+library.
+
+The page offers the move for an installed add-on. For retained data of an add-on
+that you removed, install the same file again and then move it, or use the API.
+
+Only your own browser session can move data. An API key, a bearer token, an MCP
+session, an agent, an add-on, an automatic update, the install queue and a
+preinstall file cannot. The API is the host access API:
+
+- `POST /api/addons/host-grants/preview` with `"move": true`, `sourceId`,
+  `addonId` and `version`. The answer has `move.previousReceipt`, which names the
+  package that the data comes from.
+- `POST /api/addons/host-grants/install` with the approval, action `upgrade`
+  (`install` for retained data) and
+  `"move": {"previousReceipt": "...", "confirm": true}`. The header
+  `X-LocalAI-Confirm` is `addonId@digest@previousReceipt`.
+
+The approval holds for the two packages that the preview showed. When either one
+changed in the meantime, the answer is `approval_stale`. Other refusals are
+`move_source_not_upload`, `move_target_unverified`, `move_other_addon`,
+`move_version_older`, `move_other_publisher` and `incompatible_data_format`.
 
 ### Going back to an older LocalAI
 
@@ -500,8 +580,8 @@ before signed files and privileged operations does not know. That LocalAI
 refuses a file with an unknown field as a whole:
 
 - `host-grants.json` gets them when an administrator approves a privileged
-  operation (such as `credentials.set`, `branding.set` or `setup.complete`) or
-  the registry hosts of `credentials.set`. The older LocalAI starts, logs that
+  operation (such as `credentials.set`, `p2p.relays.credential.set`, `branding.set` or
+  `setup.complete`) or the hosts of `credentials.set` or `p2p.relays.credential.set`. The older LocalAI starts, logs that
   the host grants store is unreadable, and no add-on can call any host
   operation.
 - `sources.json` gets them when an install from a signed file adds its library.
@@ -703,7 +783,7 @@ with an add-on already there. Name the file with `--addon-preinstall` or
 | `id`, `bundle` | The add-on and the absolute path of its signed bundle. At most 32 add-ons, each listed once. |
 | `library` | The library the bundle belongs to. `id`, `url` (`oci://` or `https://`), `issuer` and either an exact `identity` or an anchored `identityRegex` are required. A pattern requires `sourceRepository` (an exact HTTPS caller repository); an exact identity can also pin the caller. `channel` must be the channel the bundle was exported from, or empty when it has none. The bundle's signature must satisfy this deployment signer policy, whatever the bundle states. |
 | `required` | Optional. `true` stops anyone from turning off, removing or purging the add-on. See [Required add-ons](#required-add-ons). |
-| `credentialHosts` | Optional. The registry hosts for which the add-on may set a credential with `credentials.set`, when the policy file grants that operation. They apply only to the package that matches `library`. It takes `host` or `host:port` names, without a scheme, path, wildcard or user. See [Registry credentials]({{% relref "/addons/contract-reference/host-operations#registry-credentials" %}}). |
+| `credentialHosts` | Optional. The hosts for which the add-on may set a credential with `credentials.set` (registry hosts) or `p2p.relays.credential.set` (the hosts of relays), when the policy file grants that operation. For a relay, the host is the DNS name or IP address of the relay address, without a port; name it that way. They apply only to the package that matches `library`. It takes `host` or `host:port` names, without a scheme, path, wildcard or user. See [Registry credentials]({{% relref "/addons/contract-reference/host-operations#registry-credentials" %}}). |
 
 The file is at most 64 KiB and is read once. An unknown, repeated or `null`
 field, a relative path or an invalid value stops the start.

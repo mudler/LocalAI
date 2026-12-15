@@ -12,6 +12,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/notify"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -159,9 +160,218 @@ var _ = Describe("connections by purpose and agents by role", func() {
 		var view contract.DelegationView
 		Expect(json.Unmarshal(out.Result, &view)).To(Succeed())
 		Expect(view.SupportsPurposes()).To(BeTrue())
-		Expect(view.Connections).To(Equal([]contract.DelegationConnection{{Kind: "telegram", Name: "Ann's bot", Buttons: true, Purposes: []string{"questions"}}}))
+		Expect(view.Connections).To(HaveLen(1))
+		Expect(view.NotificationDestinations).To(BeTrue())
+		Expect(view.Connections[0]).To(Equal(contract.DelegationConnection{
+			Default: new(true), DefaultDestinationID: defaultDestinationID(delegations.Delegation{ID: view.Delegation}, f.bindings["b-ann"]),
+			ConnectionID: notifyConnectionID(delegations.Delegation{ID: view.Delegation}, "b-ann"),
+			Kind:         "telegram", Name: "Ann's bot", Buttons: true, Purposes: []string{"questions"},
+		}))
 		Expect(view.Agents[0].Roles).To(Equal([]string{"worker"}))
 		Expect(view.Agents[1].Roles).To(BeEmpty())
+	})
+
+	Describe("one explicit connection", func() {
+		var id, selector string
+		var choices []delegations.Connection
+		read := func(op string) []contract.DelegationConnection {
+			GinkgoHelper()
+			f.live("notes", op, "ann")
+			code, out := f.call("notes", op, contract.DelegationGetOp, map[string]any{})
+			Expect(code).To(Equal(http.StatusOK))
+			var view contract.DelegationView
+			Expect(json.Unmarshal(out.Result, &view)).To(Succeed())
+			return view.Connections
+		}
+		BeforeEach(func() {
+			choices = []delegations.Connection{
+				{Binding: "b-ann", Purposes: []string{"questions", "results"}},
+				{Binding: "b-sms", Purposes: []string{"questions"}},
+			}
+			id = choose(choices, nil, delegations.AllowInbox())
+			conns := read("list")
+			Expect(conns).To(HaveLen(2))
+			selector = conns[1].ConnectionID
+			Expect(selector).To(MatchRegexp("^[0-9a-f]{32}$"))
+			Expect(selector).NotTo(Equal(conns[0].ConnectionID))
+		})
+		send := func(target any, purpose string) (int, contract.HostResponse) {
+			return f.call("notes", "bg", contract.ConnectorNotifyOp, map[string]any{
+				"delegation": id, "connectionId": target, "purpose": purpose, "text": "Hi",
+			})
+		}
+		It("routes an arbitrary purpose on a connector without a primary chat and rechecks every copy", func() {
+			f.host.Addon = func(context.Context, string) (AddonFacts, bool, error) {
+				return AddonFacts{Purposes: []string{"inventory"}, FeatureLevel: 38}, true, nil
+			}
+			b := NotifyBinding{ID: "relay", Kind: "relay", Name: "Warehouse", Owner: "ann", Enabled: true, Channels: []connectors.Channel{
+				{ID: "secret-a", Label: "Stock", Approved: true}, {ID: "secret-b", Label: "Dispatch", Approved: true}, {ID: "secret-c", Approved: true}, {ID: "secret-d"},
+			}}
+			f.bindings[b.ID] = b
+			grants := []delegations.Connection{{Binding: "relay", Default: new(false), Purposes: []string{"inventory"}, Channels: []string{"secret-a", "secret-b", "secret-d"}}, {Binding: "b-ann", Purposes: []string{"inventory"}}}
+			choose(grants, nil, delegations.AllowInbox())
+			conns := read("relay-list")
+			Expect(conns[0].Default).To(HaveValue(BeFalse()))
+			Expect(conns[0].Destinations).To(HaveLen(2))
+			Expect(conns[0].Destinations[0].Name).To(Equal("Stock"))
+			raw, _ := json.Marshal(conns)
+			Expect(string(raw)).NotTo(ContainSubstring("secret-"))
+			req := contract.NotifyRequest{Delegation: id, Text: "Restock?", Purpose: "inventory", ConnectionID: conns[0].ConnectionID, Actions: []contract.MessageAction{{ID: "ok", Label: "OK"}}}
+			for i, dest := range conns[0].Destinations {
+				req.DestinationID = dest.DestinationID
+				notifyResult(f.call("notes", "bg", contract.ConnectorNotifyOp, req))
+				Expect(f.posts[i].Binding.NotifyChat).To(Equal(b.Channels[i].ID))
+				Expect(f.posts[i].Check(ctx)).To(BeTrue())
+			}
+			Expect(f.bindings[b.ID].NotifyChat).To(BeEmpty())
+			req.ConnectionID = conns[1].ConnectionID
+			status, _ := f.call("notes", "bg", contract.ConnectorNotifyOp, req)
+			Expect(status).To(Equal(http.StatusConflict))
+			req.ConnectionID = conns[0].ConnectionID
+			grants[0].Channels = []string{"secret-a"}
+			choose(grants, nil, delegations.AllowInbox())
+			Expect(f.posts[0].Check(ctx)).To(BeTrue())
+			Expect(f.posts[1].Check(ctx)).To(BeFalse())
+			status, _ = f.call("notes", "bg", contract.ConnectorNotifyOp, req)
+			Expect(status).To(Equal(http.StatusConflict))
+			b.Channels[0].Approved = false
+			Expect(f.posts[0].Check(ctx)).To(BeFalse())
+			Expect(f.posts).To(HaveLen(2))
+			Expect(rows()).To(BeEmpty())
+		})
+		It("restricts automatic sends to pinned defaults, including the empty set", func() {
+			choices[1].Default = new(false)
+			choose(choices, nil, delegations.AllowInbox())
+			conns := read("default-list")
+			req := contract.NotifyRequest{Delegation: id, Text: "Hi", Purpose: "questions"}
+			notifyResult(f.call("notes", "bg", contract.ConnectorNotifyOp, req))
+			Expect(f.posts).To(HaveLen(1))
+			Expect(f.posts[0].Binding.ID).To(Equal("b-ann"))
+			req.DefaultDestinationIDs = &[]string{conns[0].DefaultDestinationID}
+			choices[1].Default = new(true)
+			choose(choices, nil, delegations.AllowInbox())
+			notifyResult(f.call("notes", "bg", contract.ConnectorNotifyOp, req))
+			Expect(f.posts).To(HaveLen(2))
+			Expect(f.posts[1].Binding.ID).To(Equal("b-ann"))
+			choices[0].Default = new(false)
+			choose(choices, nil, delegations.AllowInbox())
+			Expect(f.posts[1].Check(ctx)).To(BeFalse())
+			code, _ := f.call("notes", "bg", contract.ConnectorNotifyOp, req)
+			Expect(code).To(Equal(http.StatusConflict))
+			Expect(rows()).To(BeEmpty())
+			req.DefaultDestinationIDs = &[]string{}
+			Expect(notifyResult(f.call("notes", "bg", contract.ConnectorNotifyOp, req)).Inbox).To(BeTrue())
+			Expect(f.posts).To(HaveLen(2))
+		})
+		It("rejects malformed or empty selectors without fallback", func() {
+			for _, args := range []map[string]any{{"destinationId": nil}, {"destinationId": ""}, {"destinationId": selector}, {"defaultDestinationIds": nil}, {"defaultDestinationIds": []string{"bad"}}} {
+				args["delegation"], args["text"] = id, "Hi"
+				code, _ := f.call("notes", "bg", contract.ConnectorNotifyOp, args)
+				Expect(code).To(Equal(http.StatusBadRequest))
+			}
+			Expect(f.posts).To(BeEmpty())
+			Expect(rows()).To(BeEmpty())
+		})
+		It("selects just the second connection and keeps its ID across reordering", func() {
+			Expect(notifyResult(send(selector, "questions")).Connections).To(Equal(1))
+			Expect(f.posts).To(HaveLen(1))
+			Expect(f.posts[0].Binding.ID).To(Equal("b-sms"))
+			choose([]delegations.Connection{choices[1], choices[0]}, nil)
+			Expect(read("again")[0].ConnectionID).To(Equal(selector))
+		})
+		It("checks the target again after a queue delay", func() {
+			notifyResult(send(selector, "questions"))
+			check := f.posts[0].Check
+			Expect(check).NotTo(BeNil())
+			Expect(check(ctx)).To(BeTrue())
+			b := f.bindings["b-sms"]
+			changed := b
+			changed.NotifyChat = "elsewhere"
+			f.bindings["b-sms"] = changed
+			Expect(check(ctx)).To(BeFalse())
+			f.bindings["b-sms"] = b
+			choose(choices[:1], nil)
+			Expect(check(ctx)).To(BeFalse())
+			Expect(f.store.Delete(ctx, "ann", "notes")).To(Succeed())
+			choose(choices, nil)
+			Expect(check(ctx)).To(BeFalse())
+		})
+		It("refuses a deleted agent instead of treating it as unrestricted", func() {
+			b := f.bindings["b-sms"]
+			b.AgentID = "deleted"
+			f.bindings["b-sms"] = b
+			f.host.Agents = scopingRunner{fr, nil}
+			req := contract.NotifyRequest{Delegation: id, ConnectionID: selector, Purpose: "questions", Text: "Hi", ResourceID: "r1"}
+			code, out := f.call("notes", "bg", contract.ConnectorNotifyOp, req)
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			Expect(f.posts).To(BeEmpty())
+			Expect(rows()).To(BeEmpty())
+			b.AgentID = "ag1"
+			f.bindings["b-sms"] = b
+			notifyResult(f.call("notes", "bg", contract.ConnectorNotifyOp, req))
+			Expect(f.posts).To(HaveLen(1))
+		})
+		It("rejects a selector from a revoked delegation even when the person chooses the same binding", func() {
+			Expect(f.store.Delete(ctx, "ann", "notes")).To(Succeed())
+			id = choose(choices, nil, delegations.AllowInbox())
+			Expect(read("replaced")[1].ConnectionID).NotTo(Equal(selector))
+			code, out := send(selector, "questions")
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			Expect(f.posts).To(BeEmpty())
+			Expect(rows()).To(BeEmpty())
+		})
+		It("never redirects a missing, invalid, stale or unauthorized target to another connection or the inbox", func() {
+			for _, bad := range []any{nil, "", 1, "b-sms"} {
+				code, out := send(bad, "questions")
+				refusedWith(code, out, http.StatusBadRequest, contract.HostBadRequest)
+			}
+			for _, purpose := range []string{"results", ""} {
+				code, out := send(selector, purpose)
+				refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			}
+			b := f.bindings["b-sms"]
+			for _, change := range []func(*NotifyBinding){
+				func(b *NotifyBinding) { b.Enabled = false },
+				func(b *NotifyBinding) { b.NotifyChat = "" },
+				func(b *NotifyBinding) { b.Owner = "bob" },
+			} {
+				copy := b
+				change(&copy)
+				f.bindings["b-sms"] = copy
+				code, _ := send(selector, "questions")
+				Expect(code).NotTo(Equal(http.StatusOK))
+			}
+			f.bindings["b-sms"] = b
+			f.denied["ann"] = true
+			code, out := send(selector, "questions")
+			refusedWith(code, out, http.StatusForbidden, contract.HostScope)
+			f.denied["ann"] = false
+			choose(choices[:1], nil, delegations.AllowInbox())
+			code, out = send(selector, "questions")
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			Expect(f.posts).To(BeEmpty())
+			Expect(rows()).To(BeEmpty())
+		})
+		It("checks the selected agent's resource limit and refuses a failed lookup", func() {
+			b := f.bindings["b-sms"]
+			b.AgentID = "ag"
+			f.bindings["b-sms"] = b
+			req := contract.NotifyRequest{Delegation: id, ConnectionID: selector, Purpose: "questions", Text: "Hi", ResourceID: "r1"}
+			sc := scopingRunner{fr, map[string]map[string]*contract.AgentLimit{"ag": {"notes": limitOf("r2", "read")}}}
+			f.host.Agents = sc
+			code, out := f.call("notes", "bg", contract.ConnectorNotifyOp, req)
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			f.host.Agents = failingScoper{sc}
+			code, out = f.call("notes", "bg", contract.ConnectorNotifyOp, req)
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			Expect(f.posts).To(BeEmpty())
+			Expect(rows()).To(BeEmpty())
+			f.host.Agents = sc
+			req.ResourceID = "r2"
+			notifyResult(f.call("notes", "bg", contract.ConnectorNotifyOp, req))
+			Expect(f.posts).To(HaveLen(1))
+			Expect(f.posts[0].Binding.ID).To(Equal("b-sms"))
+		})
 	})
 
 	Describe("agent.run by role", func() {

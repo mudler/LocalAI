@@ -286,3 +286,43 @@ var _ = It("returns the file receipt from ConfirmHeld rather than a generic conf
 	Expect(r.OutputResult).To(ContainSubstring(`"preview":"example"`))
 	Expect(r.OutputResult).To(ContainSubstring(`"path":"/workspace/output/fixture/report.txt"`))
 })
+
+// actorBroker notes who confirms and cancels, and whether the call is marked
+// as taken from a chat.
+type actorBroker struct {
+	gateway.ProposalBroker
+	seen *[]string
+}
+
+func (b actorBroker) note(ctx context.Context, a contract.Actor) {
+	mark := "page"
+	if gateway.ChatConfirmed(ctx) {
+		mark = "chat"
+	}
+	*b.seen = append(*b.seen, mark+" "+a.CredentialID)
+}
+
+func (b actorBroker) Confirm(ctx context.Context, a contract.Actor, id, _ string) (gateway.Proposal, error) {
+	b.note(ctx, a)
+	return gateway.Proposal{ID: id, State: gateway.ProposalApplied}, nil
+}
+
+func (b actorBroker) Cancel(ctx context.Context, a contract.Actor, id string) (gateway.Proposal, error) {
+	*b.seen = append(*b.seen, "cancel "+a.CredentialID)
+	return gateway.Proposal{ID: id}, nil
+}
+
+var _ = It("decides a held write as the person's browser session, not as a chat", func() {
+	var seen []string
+	s := &studioAddons{mode: auth.AddonModeNamedUser, gw: &gateway.Gateway{Proposals: actorBroker{seen: &seen}, Revalidate: func(context.Context, contract.Actor) error { return nil }}}
+	page := studio.WithPersonConfirm(context.Background(), contract.Actor{UserID: "alice", CredentialID: "session:s1", Mode: auth.AddonModeNamedUser})
+	_, err := s.ConfirmHeld(page, "alice", "op", "digest")
+	Expect(err).NotTo(HaveOccurred())
+	Expect(s.CancelHeld(page, "alice", "op")).To(Succeed())
+	Expect(seen).To(Equal([]string{"page session:s1", "cancel session:s1"}))
+
+	// A person of another account confirms nothing for this one.
+	_, err = s.ConfirmHeld(page, "bob", "op", "digest")
+	Expect(err).To(HaveOccurred())
+	Expect(seen).To(HaveLen(2))
+})

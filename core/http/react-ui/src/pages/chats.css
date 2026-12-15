@@ -541,4 +541,9 @@
 .cx-subagents__loop { display: flex; grid-column: 1 / -1; align-items: baseline; gap: 6px; min-width: 0; color: var(--color-text-secondary); font-size: var(--fs-small); }
 .cx-subagents__loop-icon { flex: none; align-self: center; color: var(--dk-ok); }
 .cx-subagents__acts { display: flex; gap: 10px; grid-row: span 2; align-items: center; }
+.cx-subagents__request { display: grid; grid-column: 1 / -1; gap: 6px; margin-top: 4px; padding: 8px 10px; border-radius: var(--dk-radius-1); background: var(--dk-inset); }
+.cx-subagents__asked { max-height: 180px; overflow-y: auto; font-size: var(--fs-small); overflow-wrap: anywhere; white-space: pre-wrap; }
+.cx-subagents__whole { display: grid; gap: 2px; font-size: var(--fs-small); }
+.cx-subagents__reply { display: flex; flex-wrap: wrap; gap: 8px; }
+.cx-subagents__reply .dk-input { flex: 1 1 160px; min-width: 0; }
 .cx-subagents__log { grid-column: 1 / -1; margin: 4px 0 0; padding: 8px 10px; max-height: 180px; overflow-y: auto; border-radius: var(--dk-radius-1); background: var(--dk-inset); font-size: 12.5px; white-space: pre-wrap; }

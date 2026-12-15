@@ -397,6 +397,13 @@ static void test_auto_idle_means_no_drafter_cost() {
 static mode_params waking() {
     mode_params mp;
     mp.wake = 32;
+    mp.multi_streams = 0; // the arms at every number of streams: what these tests exercise
+    return mp;
+}
+
+static mode_params waking_multi() {
+    mode_params mp;
+    mp.wake = 32;
     return mp;
 }
 
@@ -687,7 +694,213 @@ static void test_auto_paused_drafter_wakes() {
     EXPECT(plain == 32, "32 batches before the first draft after a pause");
 }
 
+// One stream of task `task` for `steps` steps with the given step times; returns the steps that drafted
+// the ceiling and, in `first`, the step of the first draft.
+static int run_one(policy & pol, int64_t task, int steps, double accept, int * first = nullptr) {
+    int full = 0;
+    if (first) { *first = -1; }
+    for (int i = 0; i < steps; ++i) {
+        const auto k = pol.plan({ { 0, task, 8, 100 } });
+        if (k[0] > 0) {
+            if (first && *first < 0) { *first = i; }
+            full += k[0] == 8;
+            pol.observe_accept(0, k[0], (int) (k[0] * accept), nullptr);
+        }
+        pol.observe_step(pol.idle() ? 10000 : 11000 + 1000 * k[0], 1 + k[0], true);
+    }
+    return full;
+}
+
+static void test_auto_new_request_drafts_at_once() {
+    // a request on which drafting loses leaves plain decoding chosen and the drafter at rest; the
+    // next request drafts from its first step, without a wake, and keeps drafting when it pays
+    policy pol(params(), true, waking_multi());
+    run_one(pol, 1, 2000, 0.0);
+    EXPECT(!pol.mode().chosen_on(1), "plain decoding after a text with no accepted draft");
+    pol.plan({});                        // the next prompt, read by the drafter
+    pol.observe_step(50000, 500, false);
+    int first = -1;
+    run_one(pol, 2, 200, 1.0, &first);
+    EXPECT(first == 0, "a new request drafts at once");
+    EXPECT(pol.mode().chosen_on(1), "drafting is kept when it pays");
+}
+
+static void test_auto_new_request_without_its_prompt() {
+    // the prompt went by while the drafter rested: a new request does not get the trial
+    policy pol(params(), true, waking_multi());
+    run_one(pol, 1, 2000, 0.0);
+    for (int i = 0; i < 4; ++i) {
+        pol.plan({ { 0, 1, 8, 100 } });
+        if (pol.idle()) {
+            break;
+        }
+        pol.observe_step(11000, 1, true);
+    }
+    EXPECT(pol.idle(), "the drafter rests");
+    pol.observe_step(50000, 500, false); // a prompt read in an idle step
+    int first = -1;
+    run_one(pol, 2, 20, 1.0, &first);
+    EXPECT(first != 0, "no draft without a wake");
+}
+
+static void test_auto_new_request_of_a_drafter_that_catches_up() {
+    // a draft model or n-gram drafting: a new request keeps the last choice
+    policy pol(params(), true);
+    run_one(pol, 1, 2000, 0.0);
+    EXPECT(!pol.mode().chosen_on(1), "plain decoding after a text with no accepted draft");
+    pol.plan({});
+    pol.observe_step(50000, 500, false);
+    int first = -1;
+    run_one(pol, 2, 4, 1.0, &first);
+    EXPECT(first != 0, "no trial for a drafter that catches up");
+}
+
+// Many streams, a drafter that cannot catch up: a fixed short draft kept while its measured
+// break-even holds. The simulation: n streams, a plain step of tp us, a step with drafts of td us,
+// and a mean of `acc` accepted tokens per slot (spread over the steps).
+struct multi_sim {
+    int    n = 4;
+    double tp = 60000.0, td = 130000.0, acc = 2.4;
+    double tokens = 0.0, us = 0.0;
+    int    draft_steps = 0, steps = 0, max_len = 0;
+    double carry = 0.0;
+    bool   idle_seen = false;
+    int    cap = 8;
+};
+
+static void run_multi(policy & pol, multi_sim & m, int steps) {
+    std::vector<slot_in> in;
+    for (int i = 0; i < m.n; ++i) {
+        in.push_back({ i, 1, m.cap, 100 });
+    }
+    for (int s = 0; s < steps; ++s) {
+        const auto k = pol.plan(in);
+        m.idle_seen = m.idle_seen || pol.idle();
+        bool drafting = false;
+        for (int i = 0; i < m.n; ++i) {
+            drafting = drafting || k[i] > 0;
+        }
+        const double t = drafting ? m.td : m.tp;
+        // the server times the step first, then verifies the drafts
+        pol.observe_step((int64_t) t, m.n + (drafting ? m.n * 4 : 0), true);
+        double got = 0.0;
+        for (int i = 0; i < m.n; ++i) {
+            if (k[i] > 0) {
+                m.max_len = std::max(m.max_len, (int) k[i]);
+                m.carry += m.acc;
+                const int a = std::min((int) m.carry, (int) k[i]);
+                m.carry -= a;
+                pol.observe_accept(i, k[i], a, nullptr);
+                got += a;
+            }
+        }
+        m.tokens += m.n + got;
+        m.us += t;
+        m.steps++;
+        m.draft_steps += drafting;
+    }
+}
+
+static void test_multi_drafts_when_it_pays() {
+    multi_sim m;
+    policy pol(params(), true, waking_multi());
+    run_multi(pol, m, 3000);
+    const double plain = m.n / m.tp;
+    EXPECT(m.max_len == 3, "a fixed length of 3");
+    EXPECT(m.draft_steps > 0.9 * m.steps, "drafts nearly every step when (1 + acc) beats the step ratio");
+    EXPECT(m.tokens / m.us > 1.3 * plain, "faster than plain decoding");
+    EXPECT(!m.idle_seen, "the drafter never rests with several streams");
+}
+
+static void test_multi_falls_back_to_plain() {
+    multi_sim m;
+    m.acc = 0.8; // 1.8 tokens per step for a step 2.2 times as long
+    policy pol(params(), true, waking_multi());
+    run_multi(pol, m, 6000);
+    const double plain = m.n / m.tp;
+    EXPECT(m.draft_steps < 0.15 * m.steps, "mostly plain steps when drafts lose");
+    EXPECT(m.tokens / m.us > 0.94 * plain, "within 6% of plain decoding");
+    EXPECT(!m.idle_seen, "the drafter never rests with several streams");
+}
+
+static void test_multi_recovers() {
+    multi_sim m;
+    m.acc = 0.5;
+    policy pol(params(), true, waking_multi());
+    run_multi(pol, m, 2000);
+    EXPECT(m.draft_steps < 0.2 * m.steps, "plain while acceptance is low");
+    m.acc = 2.6;
+    m.draft_steps = 0; m.steps = 0; m.tokens = 0.0; m.us = 0.0;
+    run_multi(pol, m, 3000);
+    EXPECT(m.draft_steps > 0.7 * m.steps, "drafts again after acceptance rises");
+}
+
+static void test_multi_respects_caps_and_one_stream() {
+    // a slot with cap 2 drafts at most 2; one stream keeps the arms and rests like before
+    policy pol(params(), true, waking_multi());
+    std::vector<slot_in> in = { { 0, 1, 2, 100 }, { 1, 1, 8, 100 } };
+    const auto k = pol.plan(in);
+    EXPECT(k[0] <= 2 && k[1] <= 3, "caps and the fixed length bound the draft");
+    pol.observe_step(60000, 2, true);
+    policy one(params(), true, waking_multi());
+    for (int i = 0; i < 400; ++i) {
+        const auto q = one.plan({ { 0, 1, 8, 100 } });
+        one.observe_step(10000 + 2000 * q[0], 1 + q[0], true);
+    }
+    EXPECT(one.mode().settled(1), "one stream still runs the arms");
+}
+
+static void test_multi_takes_the_users_length() {
+    mode_params mp = waking_multi();
+    mp.multi_len = 6; // spec_n_max set by the user
+    multi_sim m;
+    policy pol(params(), true, mp);
+    run_multi(pol, m, 500);
+    EXPECT(m.max_len == 6, "drafts of the user's length");
+    multi_sim lose;
+    lose.acc = 0.8;
+    policy p2(params(), true, mp);
+    run_multi(p2, lose, 4000);
+    EXPECT(lose.draft_steps < 0.15 * lose.steps, "the user's length is still kept only while it pays");
+}
+
+static void test_short_mtp_group() {
+    short_mtp_group group;
+    std::vector<slot_in> in;
+    short_mtp_group::request req{128, 127, true};
+    auto get = [&](int) { return req; };
+    for (int i = 0; i < 8; ++i) {
+        in.push_back({i, i, 6, 512});
+        EXPECT(group.pause(in, get) == (i == 7), "only a full burst can start a pause");
+    }
+    req.remaining = 42;
+    EXPECT(group.pause(in, get), "same eight tasks continue together");
+    in.pop_back();
+    EXPECT(!group.pause(in, get), "early completion leaves a long residual");
+    req.remaining = 2;
+    EXPECT(!group.pause(in, get), "a partial batch cannot rejoin");
+    in.push_back({7, 7, 6, 512});
+    req = {512, 96, true};
+    EXPECT(!group.pause(in, get), "use original generation budget, not remaining tokens");
+    req = {-1, -1, true};
+    EXPECT(!group.pause(in, get), "unbounded request");
+    req = {128, 126, false};
+    EXPECT(!group.pause(in, get), "honor sampler and replay exclusions");
+    req = {128, 126, true};
+    EXPECT(!group.pause(in, [&](int i) {
+        return i == 0 ? short_mtp_group::request{64, 63, true} : req;
+    }), "different generation limits");
+    EXPECT(group.pause(in, get), "synchronized burst");
+    req.remaining = 8;
+    in.resize(1);
+    EXPECT(group.pause(in, get), "same task finishes its final eight tokens");
+    in.front().task = 99;
+    EXPECT(!group.pause(in, get), "slot reuse does not inherit the pause");
+    EXPECT(!group.pause({}, get), "empty batch");
+}
+
 int main() {
+    test_short_mtp_group();
     test_counts();
     test_calibration();
     test_curve();
@@ -722,6 +935,14 @@ int main() {
     test_auto_buckets_and_dirty_steps();
     test_auto_paused_steps_not_counted();
     test_auto_paused_drafter_wakes();
+    test_auto_new_request_drafts_at_once();
+    test_auto_new_request_without_its_prompt();
+    test_auto_new_request_of_a_drafter_that_catches_up();
+    test_multi_drafts_when_it_pays();
+    test_multi_falls_back_to_plain();
+    test_multi_recovers();
+    test_multi_respects_caps_and_one_stream();
+    test_multi_takes_the_users_length();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

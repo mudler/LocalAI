@@ -103,7 +103,8 @@
       "model-split": "Modellaufteilung"
     },
     "reason": "Braucht Aufmerksamkeit wegen",
-    "anyReason": "Beliebiger Grund"
+    "anyReason": "Beliebiger Grund",
+    "more": "Weitere Aktionen"
   },
   "pill": {
     "frontends_one": "{{count}} Frontend",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "Worker",
-    "state": "Status",
-    "connections": "Verbindungen",
-    "load": "Auslastung",
-    "seen": "Zuletzt gesehen",
     "splitMark": "Modellaufteilung",
     "splitGroup": "Worker für Modellaufteilung",
-    "attachedTo": "angebunden an {{node}}",
-    "lends": "stellt {{memory}} bereit"
+    "status": "Status",
+    "throughput": "Durchsatz · 1 Std.",
+    "lendsTo": "leiht Speicher an"
   },
   "conn": {
     "label": "Verbindungen",
@@ -165,8 +163,6 @@
     "limitedHint": "Das Relais begrenzt die Datenmenge oder die Dauer dieser Verbindung. Modelldateien laufen nicht darüber."
   },
   "inspector": {
-    "kicker": "Worker",
-    "splitKicker": "Worker für Modellaufteilung",
     "connections": "Verbindungen",
     "noConnections": "Dieser Worker hat noch keine Verbindung gemeldet.",
     "weight": "Gewicht {{weight}}",
@@ -319,5 +315,165 @@
       "another": "Weiteren Worker hinzufügen",
       "done": "Fertig"
     }
+  },
+  "live": {
+    "total": "Gesamtausgabe",
+    "perStream": "Pro Stream",
+    "generating": "Aktive Streams",
+    "streams": "Streams",
+    "prefill": "Promptverarbeitung",
+    "window": "Letzte 10 s",
+    "age": "Vor {{n}} s",
+    "minute": "Letzte Minute",
+    "unavailable": "Live-Rate nicht verfügbar",
+    "waiting": "Warten auf Ausgabe",
+    "completed": "Abgeschlossene Anfragen",
+    "history": "Ausgabe während der Generierung",
+    "partial": "Teilweise · {{reporting}}/{{total}}",
+    "help": "So lesen Sie die Werte",
+    "explanation": "Die Gesamtausgabe enthält Leerlaufzeiten. Für den Wert pro Stream teilen wir die Ausgabe durch die Summe der Generierungszeiten aller Streams. Die Promptverarbeitung umfasst Anfragen, die in den letzten 10 Sekunden endeten. Lücken bedeuten fehlende Daten. Mit den Pfeiltasten können Sie jede Sekunde prüfen."
+  },
+  "telemetry": {
+    "label": "Live-Messwerte",
+    "throughput": "Durchsatz",
+    "power": "GPU-Leistung",
+    "ownReading": "Eigene Messung des Workers",
+    "ownReadingHost": "Eigene Messung dieser Maschine",
+    "wattsPerTps": "{{value}} W pro tok/s",
+    "lastHourTps": "Erzeugte Token pro Sekunde",
+    "generatedWindow": "erzeugt, letzte 10 s",
+    "perRequest": "{{value}} tok/s pro Anfrage",
+    "hot": "Heiß",
+    "nearlyFull": "Fast voll",
+    "lastHourTpsOf": "Erzeugte Tokens pro Sekunde von {{name}}, letzte Stunde",
+    "fromMachines": "von {{reporting}} von {{total}} Rechnern",
+    "median": "Median, letzte 5 Min.",
+    "p95": "p95 {{value}} s · letzte 5 Min."
+  },
+  "age": {
+    "underMinute": "vor <1 Min.",
+    "minutes": "vor {{n}} Min.",
+    "hours": "vor {{n}} Std.",
+    "now": "jetzt"
+  },
+  "reading": {
+    "offline": "offline",
+    "quiet": "nichts seit 1 Std.",
+    "unreported": "nicht gemeldet",
+    "idle": "im Leerlauf, zuletzt gemessen {{age}}",
+    "idleWord": "Leerlauf",
+    "noneInFive": "nichts seit 5 Min.",
+    "noneNow": "keine Generierung",
+    "working": "arbeitet",
+    "rateWhenDone": "Rate nach Abschluss",
+    "used": "genutzt {{age}}"
+  },
+  "status": {
+    "seen": "gesehen {{age}}",
+    "pending": "Ausstehend",
+    "needsApproval": "braucht Freigabe",
+    "replicasLeft_one": "{{count}} Replik übrig",
+    "replicasLeft_other": "{{count}} Repliken übrig",
+    "degraded": "Eingeschränkt",
+    "retrying": "{{connection}}: neuer Versuch",
+    "down": "{{connection}} getrennt",
+    "split": {
+      "online": "In Ordnung",
+      "offline": "Offline",
+      "slow": "Langsam",
+      "notUsed": "Nicht genutzt",
+      "refused": "Abgewiesen",
+      "throughRelay": "über ein Relay",
+      "publicRelay": "öffentliches Relay",
+      "nodeOffline": "Knoten offline"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "{{count}} Kern",
+    "cores_other": "{{count}} Kerne"
+  },
+  "tag": {
+    "keeps": "behält",
+    "unloads": "entlädt",
+    "split": "Split"
+  },
+  "chart": {
+    "hourAgo": "vor 60 Min.",
+    "noReading": "kein Messwert",
+    "alt": "{{name}}, letzte Stunde, von {{min}} bis {{max}}",
+    "altEmpty": "{{name}}, keine Messwerte in der letzten Stunde",
+    "vram": "VRAM",
+    "ram": "RAM",
+    "ago": {
+      "6h": "vor 6 Std.",
+      "24h": "vor 24 Std.",
+      "7d": "vor 7 Tagen"
+    },
+    "altIn": "{{name}}, {{window}}, von {{min}} bis {{max}}",
+    "altEmptyIn": "{{name}}, {{window}}, keine Messwerte"
+  },
+  "figure": {
+    "firstToken": "Erstes Token",
+    "prompt": "Prompt",
+    "energy": "Energie pro 1k Tokens",
+    "of": "von {{total}}",
+    "loaded": "Geladene Modelle"
+  },
+  "window": {
+    "label": "Zeitfenster",
+    "hourOnly": "Dieser Server behält nur die letzte Stunde.",
+    "6h": "letzte 6 Stunden",
+    "24h": "letzte 24 Stunden",
+    "7d": "letzte 7 Tage",
+    "short": {
+      "1h": "1 h",
+      "6h": "6 h",
+      "24h": "24 h",
+      "7d": "7 T"
+    }
+  },
+  "stat": {
+    "average": "Mittel",
+    "peak": "Spitze",
+    "beaten": "95 % der Anfragen über",
+    "tokens": "Tokens",
+    "firstToken": "Erstes Token, Median",
+    "energy": "Energie"
+  },
+  "history": {
+    "tab": "Verlauf",
+    "now": "Jetzt",
+    "tabs": "Ansichten dieser Maschine",
+    "range": "Angezeigte Tage",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage",
+    "week": "Letzte 7 Tage",
+    "tokens": "Erzeugte Tokens",
+    "speed": "Mittleres Tempo beim Generieren",
+    "firstToken": "Erstes Token, Median",
+    "energy": "GPU-Energie",
+    "tokensPerDay": "Tokens pro Tag",
+    "clusterTokens": "Cluster-Tokens pro Tag",
+    "charts": "Tagesverlauf",
+    "day": "Tag",
+    "table": "Als Tabelle zeigen",
+    "perWorker": "Pro Worker",
+    "removed": "entfernt",
+    "daysWithData_one": "{{count}} Tag mit Daten",
+    "daysWithData_other": "{{count}} Tage mit Daten",
+    "noData": "keine Daten",
+    "partial": "Teil des Tages",
+    "noPrevious": "Kein Vergleich mit den 7 Tagen davor",
+    "change": "{{change}} gegenüber den 7 Tagen davor ({{before}})",
+    "coverage": "Tage mit Daten: {{last}} der letzten 7, {{previous}} der 7 davor. Tage sind UTC-Tage.",
+    "empty": "Noch nichts aufgezeichnet. Gezählt wird ab dem ersten Start dieses Servers mit Verlauf.",
+    "legend": "Ein hellerer Balken ist ein Teil eines Tages. Ein Tag ohne Daten hat keinen Balken.",
+    "loadFailed": "Der Verlauf konnte nicht geladen werden.",
+    "notStored": "Dieser Server behält keinen Verlauf über die letzte Stunde hinaus.",
+    "alt": "{{name}}, ein Balken je Tag, {{n}} von {{total}} Tagen mit Daten",
+    "altEmpty": "{{name}}, keine Daten in diesem Zeitraum",
+    "speedShort": "Mittleres Tempo"
   }
 }

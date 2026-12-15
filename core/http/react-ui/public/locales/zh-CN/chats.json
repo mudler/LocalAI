@@ -106,6 +106,8 @@
       "exit": "退出代码 {{code}}",
       "notApplied": "未应用",
       "previewStart": "文件的开头部分。",
+      "pageNoDownload": "网页不提供下载。",
+"pageSealed": "此文件无法下载或预览。",
       "downloadButton": "下载",
       "downloadFile": "下载 {{name}}",
       "review": "检查并确认",
@@ -1244,7 +1246,21 @@
     "task": "任务",
     "answer": "回答",
     "waiting": "正在等待：{{what}}",
-    "looping": "循环中"
+    "looping": "循环中",
+    "waitingForYou": "等待你处理",
+    "question": "问题 #{{code}}",
+    "change": "待批准的更改 #{{code}}",
+    "answerLabel": "你的回答",
+    "send": "回答",
+    "approve": "批准",
+    "deny": "拒绝",
+    "summaryOnly": "这只是摘要。完整的更改请查看插件页面。",
+    "connection": "连接：{{name}}",
+    "ended": {
+      "stopped": "已停止",
+      "failed": "失败",
+      "expired": "已过期"
+    }
   },
   "vision": {
     "describedBy": "此模型无法查看图片。请选择其他模型，否则图片将由 {{model}} 描述。",

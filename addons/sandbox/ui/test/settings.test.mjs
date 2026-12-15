@@ -133,3 +133,46 @@ test('settings: the macOS virtual machine is listed only where it works or when 
   assert.equal(saved.backends.find(b => b.name === 'vz').reason, vz.reason)
   assert.ok(saved.options.some(o => o.value === 'vz'))
 })
+
+test('settings: the start limit and its range come from the status', async () => {
+  const settingsModel = await model()
+  const m = settingsModel(status({ startLimit: { minutes: 12, min: 1, max: 25, default: 10 } }))
+  assert.deepEqual(m.startLimit, { minutes: 12, min: 1, max: 25, default: 10 })
+  assert.equal(settingsModel(status()).startLimit, null)
+  assert.equal(settingsModel(status({ startLimit: { minutes: 'x' } })).startLimit, null)
+})
+
+test('settings: only a whole number of minutes in the range can be saved as the start limit', async () => {
+  const { parseStartLimit } = await import('../src/lib/model.js')
+  const range = { minutes: 10, min: 1, max: 25, default: 10 }
+  assert.equal(parseStartLimit('20', range), 20)
+  assert.equal(parseStartLimit(' 25 ', range), 25)
+  for (const bad of ['', '0', '26', '2.5', '-3', 'ten', '1e1']) assert.equal(parseStartLimit(bad, range), null, bad)
+})
+
+test('settings: the view draws the start limit field with its range', async () => {
+  const settingsModel = await model()
+  const { mod, sdk } = await load()
+  const addon = await mod.createAddon(sdk)
+  const View = addon.components.SandboxSettingsView
+  const m = settingsModel(status({ startLimit: { minutes: 10, min: 1, max: 25, default: 10 } }))
+  const html = renderToString(React.createElement(View, { model: m, draft: 'auto', phrase: '', limit: '99', busy: false, error: '', onDraft() {}, onPhrase() {}, onSave() {}, onLimit() {}, onSaveLimit() {} }))
+  assert.match(html, /data-testid="sandbox-start-limit"/)
+  assert.match(html, /From 1 to 25 minutes\. The default is 10\./)
+  assert.match(html, /disabled=""[^>]*data-testid="sandbox-start-limit-save"|data-testid="sandbox-start-limit-save"[^>]*disabled/)
+})
+
+test('settings: the shared files are shown only for a backend that can share', async () => {
+  const settingsModel = await model()
+  assert.equal(settingsModel(status()).sharedBase, null)
+  assert.equal(settingsModel(status({ sharedBase: { supported: false, enabled: true } })).sharedBase, null)
+  const sharedBase = { supported: true, enabled: true, chosen: true, shared: 2, copied: 1, fallback: '<b>no room</b>' }
+  const m = settingsModel(status({ sharedBase }))
+  assert.deepEqual(m.sharedBase, { enabled: true, chosen: true, shared: 2, copied: 1, fallback: '<b>no room</b>' })
+  const { mod, sdk } = await load()
+  const View = (await mod.createAddon(sdk)).components.SandboxSettingsView
+  const html = renderToString(React.createElement(View, { model: m, draft: 'auto', phrase: '', busy: false, error: '', onDraft() {}, onPhrase() {}, onSave() {}, onShare() {} }))
+  assert.match(html, /data-testid="sandbox-share-toggle"/)
+  assert.match(html, /2 shared, 1 with their own copy/)
+  assert.ok(!html.includes('<b>no room'), html)
+})

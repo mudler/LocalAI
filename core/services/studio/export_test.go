@@ -1,0 +1,23 @@
+package studio
+
+import (
+	"context"
+	"time"
+
+	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
+)
+
+// SaveToolFilesForTest is saveToolFiles, for a spec of a request level that no
+// turn with connector tools can have.
+func (s *Service) SaveToolFilesForTest(ctx context.Context, a workspace.Actor, files []mcpconns.File) string {
+	return s.saveToolFiles(ctx, a, files)
+}
+
+// RetryTellEveryForTest sets the wait between two tries of the notice of a
+// lost turn, and returns what puts it back.
+func RetryTellEveryForTest(d time.Duration) (restore func()) {
+	old := retryTellEvery.get()
+	retryTellEvery.set(d)
+	return func() { retryTellEvery.set(old) }
+}

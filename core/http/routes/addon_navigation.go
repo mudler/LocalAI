@@ -15,7 +15,9 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/usersettings"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/xlog"
 	"gorm.io/gorm"
 )
 
@@ -102,7 +104,15 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 			out := make([]endpoints.DelegationBindingOption, 0, len(list))
 			for _, ab := range list {
 				b := ab.Binding
-				out = append(out, endpoints.DelegationBindingOption{ID: b.ID, Kind: b.Kind, Name: b.Name, Enabled: b.Enabled, NotifyChat: b.NotifyChat != "", Buttons: ab.Buttons})
+				channels := make([]endpoints.DelegationChannel, 0, len(ab.Channels))
+				for _, ch := range ab.Channels {
+					channels = append(channels, endpoints.DelegationChannel{ID: ch.ID, Label: ch.Label})
+				}
+				label := ab.NotifyLabel
+				if label == "" {
+					label = ab.Notify.Chat
+				}
+				out = append(out, endpoints.DelegationBindingOption{Channels: channels, NotifyLabel: label, Unavailable: !ab.Available, ID: b.ID, Kind: b.Kind, Name: b.Name, Enabled: b.Enabled, NotifyChat: ab.Notify.Chat != "", NotifyUsing: notifyUsing(ab.Notify), Buttons: ab.Buttons})
 			}
 			return out, nil
 		},
@@ -134,10 +144,11 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 			}
 			out := make([]endpoints.DelegationAgentOption, 0, len(list))
 			for _, ag := range list {
-				out = append(out, endpoints.DelegationAgentOption{ID: ag.ID, Name: ag.Name})
+				out = append(out, endpoints.DelegationAgentOption{ID: ag.ID, Name: ag.Name, RunsAtOnce: ag.RunsAtOnce})
 			}
 			return out, nil
 		}
+		deps.ServerRunsAtOnce = a.ApplicationConfig().EffectiveChatsAgentRunsAtOnce
 		choices := func(got studio.AddonRunChoices, err error) (endpoints.AgentToolChoices, error) {
 			if errors.Is(err, agents.ErrNotFound) || errors.Is(err, studio.ErrAgentNotOwner) {
 				return endpoints.AgentToolChoices{}, endpoints.ErrNoAgent
@@ -161,7 +172,39 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 	}
 	RegisterAddonDelegationRoutes(e, deps, db, a.AddonOwnershipMode(), gate...)
 	RegisterAgentSetupRoutes(e, agentSetupDeps(a, deps), db, a.AddonOwnershipMode(), gate...)
+	RegisterAddonReminderRoutes(e, reminderDeps(a, deps), db, a.AddonOwnershipMode(), gate...)
 	return nil
+}
+
+// reminderDeps wires the reminder routes. The records and the inbox are shared
+// by every frontend; only the test message needs the add-on owner.
+func reminderDeps(a *application.Application, d endpoints.DelegationDeps) endpoints.ReminderDeps {
+	deps := endpoints.ReminderDeps{Asks: d.Asks, Owner: d.Owner, Bindings: d.Bindings,
+		Consent: a.AddonReminderConsent, Withdraw: a.WithdrawAddonReminders}
+	// A store that does not open answers 503; it does not stop the server.
+	if store, err := a.AddonReminderStore(); err != nil {
+		xlog.Warn("The add-on reminder settings are unavailable", "error", err)
+	} else {
+		deps.Store = store
+	}
+	if gw := a.AddonGateway(); gw != nil {
+		deps.Resources, deps.Test = gw.ListResources, gw.TestReminder
+	}
+	return deps
+}
+
+// RegisterAddonReminderRoutes registers the routes with which a person reads
+// and saves their own reminders for one resource of an add-on, and asks for a
+// test message. A read needs the addons feature; a change or a test also needs
+// the person's own browser session, which the handler checks. No MCP tool maps
+// to them: a model or an add-on must not choose where a person is reached.
+func RegisterAddonReminderRoutes(e *echo.Echo, deps endpoints.ReminderDeps, db *gorm.DB, ownership string, gate ...echo.MiddlewareFunc) {
+	mode := endpoints.WithOwnership(ownership)
+	read := append(append([]echo.MiddlewareFunc{}, gate...), auth.RequireFeature(db, auth.FeatureAddons))
+	write := append(append([]echo.MiddlewareFunc{}, read...), auth.CSRFMiddleware(), endpoints.BrowserProtection())
+	e.GET("/api/addons/:id/reminders/:resource", endpoints.GetReminders(deps, db, mode), read...)
+	e.PUT("/api/addons/:id/reminders/:resource", endpoints.PutReminders(deps, db, mode), write...)
+	e.POST("/api/addons/:id/reminders/:resource/test", endpoints.TestReminders(deps, db, mode), write...)
 }
 
 func setupChanges(changes []endpoints.AgentSetupChange) []studio.AgentSetupChange {
@@ -248,4 +291,12 @@ func RegisterAddonDelegationRoutes(e *echo.Echo, deps endpoints.DelegationDeps, 
 	e.GET("/api/addons/:id/delegation", endpoints.GetDelegation(deps, db, mode), read...)
 	e.PUT("/api/addons/:id/delegation", endpoints.PutDelegation(deps, db, mode), write...)
 	e.DELETE("/api/addons/:id/delegation", endpoints.DeleteDelegation(deps, db, mode), write...)
+}
+
+// notifyUsing is the chat the host took for a connection with none set, or nil.
+func notifyUsing(t connectors.NotifyTarget) *endpoints.DelegationNotifyUsing {
+	if t.Chat == "" || t.Source == connectors.NotifySet {
+		return nil
+	}
+	return &endpoints.DelegationNotifyUsing{Chat: t.Chat, Source: t.Source}
 }

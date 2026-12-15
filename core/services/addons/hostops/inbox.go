@@ -38,6 +38,8 @@ type AddonFacts struct {
 	// declares (capabilities.delegation).
 	Purposes []string
 	Roles    []string
+	// FeatureLevel is the level the manifest declares (1 when it sets none).
+	FeatureLevel uint64
 }
 
 // Inbox is the notification center as the operation needs it.
@@ -68,9 +70,9 @@ func inboxRowKey(delegation, key string) string {
 	return "addon:" + hex.EncodeToString(sum[:24])
 }
 
-// inboxLink builds the address of a page of the add-on. The shape of page was
+// InboxLink builds the address of a page of the add-on. The shape of page was
 // checked; its page must be one the manifest declares.
-func inboxLink(addonID, page string, pages []string) (string, error) {
+func InboxLink(addonID, page string, pages []string) (string, error) {
 	if page == "" {
 		return "", nil
 	}
@@ -133,7 +135,7 @@ func (h *DelegatedHost) inboxPost(ctx context.Context, c Call) (json.RawMessage,
 	if !ok {
 		return nil, errNoDelegation
 	}
-	link, err := inboxLink(c.AddonID, req.Page, facts.Pages)
+	link, err := InboxLink(c.AddonID, req.Page, facts.Pages)
 	if err != nil {
 		return nil, err
 	}

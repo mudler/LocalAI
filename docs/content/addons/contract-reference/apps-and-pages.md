@@ -193,8 +193,10 @@ There is no MCP tool for this route, as for the other Apps routes.
 ### The host SDK
 
 The module exports `createAddon(sdk)` and nothing it needs comes from anywhere else.
-`createAddon` returns `{ Component, chatActions, dispose }`; `Component` and
-`chatActions` are optional and `dispose()` is required. The SDK is a frozen object:
+`createAddon` returns `{ Component, chatActions, components, dispose }`; `Component`,
+`chatActions` and `components` are optional and `dispose()` is required. `components` maps
+the component names the manifest declares (slots, actions, renderers and
+[Home widgets](#home-widgets-feature-level-31)) to React components. The SDK is a frozen object:
 
 | Member | What it is |
 |---|---|
@@ -383,7 +385,8 @@ development build).
 
 ### Declarations
 
-All four lists are inside `ui` and are optional. A manifest without them is valid.
+All four lists are inside `ui` and are optional. A manifest without them is valid. The
+widgets of Home are a fifth list, [`ui.widgets`](#home-widgets-feature-level-31).
 
 | Field | Entry | Rules |
 |---|---|---|
@@ -429,6 +432,85 @@ dot (`"extensions": ["docx", "xlsx"]`, one to 16, no repeats). No other slot has
 `path` is the path of the file inside the user's files, `name` its name and `extension` its
 extension. The component reads the file through a read tool of its own add-on, as the user;
 the host never hands it file content.
+
+### Home widgets (feature level 31)
+
+An add-on can offer small tiles for Home. A person adds one in **Edit layout**, under
+**From add-ons**. Installing or enabling an add-on puts nothing on Home. This is a
+declaration of the manifest, like the slots, and a manifest that uses it declares
+`featureLevel: 31`.
+
+```json
+"ui": {
+  "widgets": [
+    {
+      "id": "overview",
+      "component": "OverviewWidget",
+      "title": {"en": "Overview", "it": "Panoramica"},
+      "description": {"en": "What is waiting for you."},
+      "sizes": ["s", "m", "l"],
+      "defaultSize": "l"
+    }
+  ]
+}
+```
+
+| Field | Rules |
+|---|---|
+| `id` | Matches `^[a-z0-9][a-z0-9-]{0,39}$`. Unique among the widgets of the add-on. `home.json` names the widget by it, so keep it across versions. |
+| `component` | The name of an export in `createAddon(sdk).components`, by the rule of the other component names. |
+| `title`, `description` | Required. Plain text or a language map with `en`, 60 and 280 characters at most. |
+| `sizes` | One to three of `s`, `m`, `l`, each once. `s` is one column, `m` two and `l` the full row. |
+| `defaultSize` | One of `sizes`. |
+
+An add-on declares at most 4 widgets. Any unknown field in an entry is rejected.
+
+The component gets exactly one prop, `size` (`"s"`, `"m"` or `"l"`), which is always one
+of the declared sizes. It uses the SDK of its add-on for everything else:
+
+- data and actions: `sdk.api.read` and `sdk.api.propose`, and `sdk.resources`;
+- navigation: `sdk.navigation.navigate('home')` opens a declared page of the add-on, from
+  Home as from anywhere else;
+- messages: `sdk.notify`, and `sdk.layers` for a dialog or a side panel.
+
+```js
+export function createAddon(sdk) {
+  const h = sdk.React.createElement
+  function OverviewWidget({ size }) {
+    return h('div', null,
+      h('p', null, size === 's' ? '3 waiting' : '3 things are waiting for you'),
+      h('button', { type: 'button', onClick: () => sdk.navigation.navigate('home') }, 'Open'))
+  }
+  return { components: { OverviewWidget }, dispose() {} }
+}
+```
+
+The host draws the frame: the title (the one of the `home.json` entry, else the localized
+title of the widget), the name of the add-on and the size. The component draws only the
+content, and no title of its own. The tile is as high as the content, in whole rows, up
+to one row for `s`, two for `m` and three for `l`; more content scrolls inside the tile,
+and a short tile can grow to close a gap in the grid. Do not size the content from the
+height of the tile.
+
+The host loads the module only when a widget of it is on the person's Home, and unloads it
+when they leave Home. Keep nothing in the module that must survive that: Home does not ask
+before it is left, so `sdk.markDirty` guards nothing there.
+
+Each widget is in its own error boundary. The host draws these states itself, and the
+other widgets and Home keep working:
+
+| State | What the person sees |
+|---|---|
+| The list or the module is loading | A placeholder. |
+| The component throws, the module does not load or lacks the component, or the add-on needs another SDK | "This widget did not load", with **Try again**. |
+| The add-on is off, not running, not installed, or not one the person may use; the person may not use add-ons; or the add-on no longer declares the widget | A message that says so, with **Remove widget**. |
+
+In `LocalAI/home.json` the widget is
+`{"id": "...", "type": "addon", "addon": "<add-on id>", "widget": "<widget id>"}`, with an
+optional `size` and `title`. A missing size, or one the widget does not offer, means
+`defaultSize`. The file only names a widget: the person, the assistant or a page can write
+it, so it gives no access. What is drawn comes from the apps list the server returns for
+the signed-in person and from the verified manifest.
 
 ### Host controls
 
@@ -537,13 +619,76 @@ add-on by a private artifact identifier of its own before anything reaches a
 browser or a model. `sdk.files.read(request, options)` is `sdk.api.read` for
 such a tool: it resolves to `{ files, payload }`, where each file is `{ id,
 name, mediaType, size }` as the host recorded it. The add-on's handle, a path
-and a URL are never part of it. The add-on draws the file with
+and a URL are never part of it. A page shows the file in place with
+[`sdk.ui.ArtifactViewer`](#show-a-file-in-the-page), or draws it with
 `sdk.ui.ArtifactCard`, which takes only `artifactId`: the card loads name, size,
 state and expiry from `GET /api/addons/artifacts/{id}` and offers the
 authenticated download of the host route. A chat tool result of kind
 `artifact` is drawn with the same card. The identifier is the only thing the
 chat stores. An add-on cannot supply a link, a name or a path that the card
-shows.
+shows. A saved page opens with network access, so neither the card nor the
+viewer offers a download of a file that [opens as a page](#files-that-open-as-a-page).
+
+#### Show a file in the page
+
+```js
+h(sdk.ui.ArtifactViewer, { key: file.id, artifactId: file.id, onGone: () => readAgain() })
+```
+
+| Prop | Meaning |
+|---|---|
+| `artifactId` | The `id` of a file from `sdk.files.read`. It is the only thing that picks the file. |
+| `onGone` | Optional. Called once when LocalAI no longer knows the file or it has expired. Call `sdk.files.read` again and render the viewer with the new `id`. |
+
+The viewer takes no name, type or URL. It reads the record and the bytes from the
+host routes, waits for the transfer to complete, and picks the view from the
+extension of the recorded name:
+
+| Extension | View |
+|---|---|
+| `png` `jpg` `jpeg` `gif` `webp` | Picture |
+| `mp4` `webm` | Video. Over 8 MiB, it loads when the person presses **Play**. |
+| `html` `htm` | A page in a locked frame, see below |
+| `txt` `log` `md` `json` `csv` `yaml` `yml` `diff` `patch` `xml` | Text, the first 1 MiB |
+| Any other, `svg` included | The `ArtifactCard` |
+
+Under a picture, a video or a text file the viewer draws "Private to you" and
+**Download**, except for a [file that opens as a
+page](#files-that-open-as-a-page). A page has no **Download**. A host without the viewer has no
+`sdk.ui.ArtifactViewer`: show the name of the file instead.
+
+#### Files that open as a page
+
+A file opens as a page when its name ends in `.html`, `.htm`, `.xhtml`, `.xht`,
+`.shtml`, `.mht` or `.mhtml`, or its recorded media type is `text/html`,
+`application/xhtml+xml`, `text/x-server-parsed-html`, `multipart/related` or
+`application/x-mimearchive`. Dots and spaces after the extension are ignored.
+Such a file has no **Download**:
+
+- The card shows **Open preview** when the viewer has a view for the extension.
+  Nothing of the file is loaded or run before the person presses it.
+- With no view, as for `.xhtml` or `.mhtml`, the card says that the file cannot
+  be downloaded or previewed.
+- An output file of a tool in a chat shows its first part as text when LocalAI
+  has it, and otherwise says the same.
+
+`sdk.ui.ArtifactViewer` itself shows a view as soon as the add-on page draws it.
+
+**What an HTML file can do.** Write one self-contained file. Its inline CSS,
+inline `<script>`, inline event handlers, `data:` URIs and `#` anchors work.
+External scripts, styles, images and fonts do not load, and `fetch`, XHR,
+`sendBeacon` and WebSocket are blocked. The viewer removes `<link>`, `<meta>`,
+`<base>`, `<noscript>`, frames, objects, embeds, every `href` that does not
+start with `#`, form and ping addresses, and SVG animations of an `href`. The
+frame has `sandbox="allow-scripts"` only: the scripts cannot read LocalAI's page,
+cookies or storage, the file has no cookies or storage of its own, and forms,
+pop-ups, dialogs and downloads do nothing. A file that opens another page in its
+frame is closed with a message.
+
+**Accepted limit.** A script in the file can still reach the network, for example
+with WebRTC or by navigating its own frame, and so send out what is inside the
+file. Closing the frame afterwards does not undo that request. Do not put in an
+HTML file what must not leave the machine of the person who opens it.
 
 ### Verification
 

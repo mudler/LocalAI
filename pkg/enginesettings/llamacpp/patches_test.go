@@ -23,10 +23,26 @@ func readBackendFile(name string) string {
 	return string(b)
 }
 
-// notSwitches are LLAMA_LOCALAI variables a patch reads that do not turn the
-// patch on or off, with the reason. They have no switch in the editor.
+// A later patch can include an earlier switch in unchanged context.
+func addedEnvReads(patch string) []string {
+	re := regexp.MustCompile(`getenv\("(LLAMA_LOCALAI_[A-Z0-9_]+)"\)`)
+	var names []string
+	for line := range strings.SplitSeq(patch, "\n") {
+		if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++ ") {
+			for _, m := range re.FindAllStringSubmatch(line, -1) {
+				names = append(names, m[1])
+			}
+		}
+	}
+	return names
+}
+
+// notSwitches are LLAMA_LOCALAI variables that have no model option or
+// editor control. Each entry explains why the variable is omitted.
 var notSwitches = map[string]string{
+	"LLAMA_LOCALAI_CKPT_FORK":                "backend-only A/B switch for checkpoint forks in the RAM prompt cache (0101 has no model option)",
 	"LLAMA_LOCALAI_FIT_STREAM":               "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
+	"LLAMA_LOCALAI_DFLASH_TAP":               "which tensor of a Qwen4 layer a DFlash2 drafter reads (mix: the attention pre-mix, the default; mean: the stream mean as upstream), for A/B tests and to go back",
 	"LLAMA_LOCALAI_RAM_MIB":                  "overrides the RAM budget of disk streaming, to test a model that does not fit",
 	"LLAMA_LOCALAI_STREAM_MADV":              "turns off the mapping advice of disk streaming, for A/B tests",
 	"LLAMA_LOCALAI_EXPERT_READAHEAD":         "turns off the expert read-ahead of disk streaming, for A/B tests",
@@ -59,6 +75,9 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_graph_arenas":         "LLAMA_LOCALAI_GRAPH_ARENAS",
 			"localai_split_gate":           "LLAMA_LOCALAI_SPLIT_GATE",
 			"localai_small_k_inclusive":    "LLAMA_LOCALAI_SMALL_K_INCLUSIVE",
+			"localai_mmvq_geom":            "LLAMA_LOCALAI_MMVQ_GEOM",
+			"localai_li_small_tile":        "LLAMA_LOCALAI_LI_SMALL_TILE",
+			"localai_hc_norm":              "LLAMA_LOCALAI_HC_NORM",
 			"localai_rdna35_q6k_mmq":       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
 			"localai_rdna35_fa_wmma_nogqa": "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA",
 			"localai_metal_moe_fewrow":     "LLAMA_LOCALAI_METAL_MOE_FEWROW",
@@ -67,20 +86,34 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_moe_prefetch":         "LLAMA_LOCALAI_MOE_PREFETCH",
 			"localai_moe_cache_preload":    "LLAMA_LOCALAI_MOE_CACHE_PRELOAD",
 			"localai_mmq_fused_iq":         "LLAMA_LOCALAI_MMQ_FUSED_IQ",
+			"localai_fa_q4_0_rows":         "LLAMA_LOCALAI_FA_Q4_0_ROWS",
+			"localai_ngram_auto":           "LLAMA_LOCALAI_NGRAM_AUTO",
+			"localai_mtp_lookup":           "LLAMA_LOCALAI_MTP_LOOKUP",
+			"localai_mmq_group":            "LLAMA_LOCALAI_MMQ_GROUP",
+			"localai_gdn_mma":              "LLAMA_LOCALAI_GDN_MMA",
+			"localai_ssm_conv_prefill":     "LLAMA_LOCALAI_SSM_CONV_PREFILL",
 		}))
+	})
+
+	It("assigns environment reads to the patch that adds them", func() {
+		patch := `@@ -1,2 +1,2 @@
+ getenv("LLAMA_LOCALAI_EARLIER");
+-getenv("LLAMA_LOCALAI_REMOVED");
++std::getenv("LLAMA_LOCALAI_FIRST") || getenv("LLAMA_LOCALAI_SECOND");
+`
+		Expect(addedEnvReads(patch)).To(Equal([]string{"LLAMA_LOCALAI_FIRST", "LLAMA_LOCALAI_SECOND"}))
 	})
 
 	It("lists every LLAMA_LOCALAI variable that a patch reads, in the patch the table names", func() {
 		files, err := filepath.Glob(filepath.Join(llamaBackendDir, "patches", "*.patch"))
 		Expect(err).ToNot(HaveOccurred())
 		Expect(files).ToNot(BeEmpty())
-		re := regexp.MustCompile(`getenv\("(LLAMA_LOCALAI_[A-Z0-9_]+)"\)`)
 		read := map[string]string{}
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			Expect(err).ToNot(HaveOccurred())
-			for _, m := range re.FindAllStringSubmatch(string(b), -1) {
-				read[m[1]] = filepath.Base(f)
+			for _, env := range addedEnvReads(string(b)) {
+				read[env] = filepath.Base(f)
 			}
 		}
 		listed := map[string]string{}
@@ -125,7 +158,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				auto = append(auto, s.Option)
 			}
 		}
-		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_moe_prefetch"}))
+		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma"}))
 		// The editor shows a default that is on or off, or Auto.
 		for _, f := range engine.Schema().Flags {
 			if f.Group == lc.GroupPatches {
@@ -138,7 +171,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		doc := readBackendFile("PATCHES.md")
 		rows := map[string]string{}
 		for _, line := range strings.Split(doc, "\n") {
-			if strings.HasPrefix(line, "| `00") {
+			if strings.HasPrefix(line, "| `0") {
 				rows[strings.SplitN(line, "`", 3)[1]] = line
 			}
 		}

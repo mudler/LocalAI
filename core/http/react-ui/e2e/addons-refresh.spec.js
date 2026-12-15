@@ -39,9 +39,9 @@ test.describe('Add-ons: installed', () => {
   test('one strip names what needs setup, and its button opens the details', async ({ page }) => {
     await addonsScene(page)
     await page.goto('/app/addons')
-    const strip = page.getByTestId('attention-setup')
+    const strip = page.getByTestId('addons-attention')
     await expect(strip).toHaveCount(1)
-    await expect(strip).toContainText('1 add-on needs setup')
+    await expect(strip).toContainText('Telegram needs setup')
     const line = strip.getByTestId('attention-connection')
     await expect(line).toHaveCount(1)
     await expect(line).toContainText('Telegram')
@@ -56,7 +56,7 @@ test.describe('Add-ons: installed', () => {
     await addonsScene(page, { connections: false })
     await page.goto('/app/addons')
     await expect(page.getByTestId('addon-tile').first()).toBeVisible()
-    await expect(page.getByTestId('attention-setup')).toHaveCount(0)
+    await expect(page.getByTestId('addons-attention')).toHaveCount(0)
     await expect(page.getByTestId('needs-setup-chip')).toHaveCount(0)
   })
 

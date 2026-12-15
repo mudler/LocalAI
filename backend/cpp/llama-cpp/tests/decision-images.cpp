@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT
+// Pins that still vendor stb need its implementation here; wuffs pins link
+// vendor/wuffs/*.c instead (see verify-decision-images.sh).
+#if !__has_include("wuffs/wuffs-image.h")
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb/stb_image.h"
 #undef STB_IMAGE_IMPLEMENTATION
+#endif
 #include "decision_images.h"
 #include <cassert>
 #include <iostream>

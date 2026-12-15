@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
@@ -124,6 +125,17 @@ func addonRunToolOf(t session.Tool) AddonRunTool {
 	if json.Compact(&buf, t.Schema) == nil {
 		schema = buf.Bytes()
 	}
+	// An add-on's schema is hashed with sorted keys: the order of its
+	// properties is not part of what the person chose, and the choices kept
+	// from before the order reached the chat stay valid.
+	if mcpendpoint.IsAddonToolName(t.Name) || (t.Provider != "" && t.Provider != BuiltinProvider) {
+		var doc any
+		if json.Unmarshal(schema, &doc) == nil {
+			if sorted, err := json.Marshal(doc); err == nil {
+				schema = sorted
+			}
+		}
+	}
 	// Whether the tool only reads is part of its definition: the person
 	// chose it as one or the other.
 	ro := []byte("writes")
@@ -155,7 +167,7 @@ var (
 // person allows: they start more work that nobody watches (sub-agents,
 // loops) or reach tools by another name (the tool search).
 var addonRunNever = map[string]bool{
-	spawnAgentName: true, waitAgentsName: true,
+	spawnAgentName: true, waitAgentsName: true, handoverJobsName: true,
 	startLoopName: true, scheduleNextName: true, loopDoneName: true, waitForName: true,
 	toolSearchName: true, toolDescribeName: true, toolCallName: true,
 }
@@ -175,6 +187,10 @@ type AddonRunInput struct {
 	// Input is text, Data a JSON object; both are data from the add-on.
 	Input string
 	Data  json.RawMessage
+	// Wait says that the add-on takes a run that waits for a free place of its
+	// agent (it declares contract.AgentRunWaitFeatureLevel). Without it a start
+	// that finds no place fails with *AgentBusyError and nothing is kept.
+	Wait bool
 }
 
 // AddonRunState is the state of a run.
@@ -186,6 +202,10 @@ type AddonRunState struct {
 	Status string
 	Reply  string
 	Reason string
+	// Waiting is true while the run waits for a free place of its agent, and
+	// Place is its place in line (1 is the next to start).
+	Waiting bool
+	Place   int
 }
 
 // addonRuns holds what this process knows of the runs it watches: why a run
@@ -242,7 +262,13 @@ func (s *Service) StartAddonRun(ctx context.Context, owner string, in AddonRunIn
 		return "", err
 	}
 	title := fmt.Sprintf("%s: run for %s", ag.Name, addonRunName(in))
-	rec, err := s.CreateAs(ctx, owner, CreateInput{Title: title, AgentID: ag.ID}, Origin{Kind: session.OriginAddon, ID: in.Delegation})
+	// An agent has its own model when it names one; the chat takes it. For an
+	// agent that shows as "Any model" the run names the model here.
+	model, err := s.runModel(ctx, ag)
+	if err != nil {
+		return "", err
+	}
+	rec, err := s.CreateAs(ctx, owner, CreateInput{Title: title, Model: model, AgentID: ag.ID}, Origin{Kind: session.OriginAddon, ID: in.Delegation})
 	if err != nil {
 		if errors.Is(err, agents.ErrNotFound) {
 			return "", ErrAddonRunAgentGone
@@ -261,19 +287,35 @@ func (s *Service) StartAddonRun(ctx context.Context, owner string, in AddonRunIn
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.SendBackground(ctx, owner, rec.ID, addonRunMessage(in), nil); err != nil {
+	sendCtx := ctx
+	if !in.Wait {
+		sendCtx = withNoWait(ctx)
+	}
+	res, err := s.SendBackground(sendCtx, owner, rec.ID, addonRunMessage(in), nil)
+	if err != nil {
 		cancel()
 		return "", err
 	}
 	started = true
-	s.log.Info("studio: an add-on started an agent run", "addon", in.AddonID, "agent", ag.ID, "chat", rec.ID)
-	go s.superviseAddonRun(owner, rec.ID, events, cancel)
+	s.log.Info("studio: an add-on started an agent run", "addon", in.AddonID, "agent", ag.ID, "chat", rec.ID, "waiting", res.Waiting)
+	go s.superviseAddonRun(owner, rec.ID, events, cancel, res.Waiting)
 	return rec.ID, nil
 }
 
-// superviseAddonRun bounds the run with the run limit of unattended runs.
-func (s *Service) superviseAddonRun(owner, chatID string, events <-chan session.Event, cancel func()) {
+// superviseAddonRun bounds the run with the run limit of unattended runs. A run
+// that waits for a free place is followed first; the wait does not count against
+// the limit.
+func (s *Service) superviseAddonRun(owner, chatID string, events <-chan session.Event, cancel func(), waiting bool) {
 	defer cancel()
+	if waiting {
+		switch s.awaitLine(owner, chatID, s.closed) {
+		case lineAbandoned, lineStopped:
+			return
+		case lineLapsed:
+			s.dropWaiting(owner, chatID)
+			return
+		}
+	}
 	limit := s.addonRunLimit()
 	end := s.awaitTurn(owner, chatID, events, limit, s.closed)
 	if end.How != TurnTimedOut {
@@ -305,6 +347,12 @@ func (s *Service) AddonRun(ctx context.Context, owner, delegation, runID string)
 
 // addonRunState reads how far the run of the chat runID is.
 func (s *Service) addonRunState(ctx context.Context, owner, runID string) (AddonRunState, error) {
+	if w, werr := s.AgentWait(ctx, owner, runID); werr == nil && w != nil {
+		if w.TimedOut {
+			return AddonRunState{Status: "failed", Reason: waitedOutText()}, nil
+		}
+		return AddonRunState{Running: true, Waiting: true, Place: w.Place}, nil
+	}
 	turn, reply, later, err := s.addonRunTurn(ctx, runID)
 	if err != nil {
 		return AddonRunState{}, err
@@ -404,6 +452,17 @@ func (s *Service) AddonRunsGoing(ctx context.Context, owner, delegation string) 
 	now := s.now()
 	grace := addonRunStartGrace.get()
 	oldest := now.Add(-(max(addonRunScanWindow, 2*s.addonRunLimit()) + grace))
+	// A run that waits for a free place of its agent holds a place of the
+	// add-on too, so that waiting does not get round the limit.
+	inLine := map[string]bool{}
+	if line, lerr := s.d.Store.WaitLine(ctx, ""); lerr == nil {
+		timeout := agentWaitTimeout.get()
+		for _, w := range line {
+			if w.Principal == p && (timeout <= 0 || now.Sub(w.Since) < timeout) {
+				inLine[w.ChatID] = true
+			}
+		}
+	}
 	var (
 		n      int
 		cursor session.ChatCursor
@@ -426,7 +485,7 @@ func (s *Service) AddonRunsGoing(ctx context.Context, owner, delegation string) 
 				continue // deleted meanwhile
 			}
 			switch {
-			case info.Running || info.WillResume:
+			case info.Running || info.WillResume || inLine[rec.ID]:
 				n++
 			case info.Last == "" && now.Sub(rec.Created) < grace:
 				n++ // started; its first message is on its way
@@ -542,9 +601,18 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 		return nil
 	}
 	out := make([]session.Tool, 0, len(tools))
+	var notChosen, changed []string
 	for _, tool := range tools {
 		id := addonRunToolOf(tool)
-		if a, ok := allowed[tool.Name]; !ok || !a.Same(id) {
+		a, ok := allowed[tool.Name]
+		if !ok || !a.Same(id) {
+			// A tool the person never chose, or one that changed since: say
+			// which, so a run that lacks a tool can be explained.
+			if ok {
+				changed = append(changed, tool.Name)
+			} else if !addonRunNever[tool.Name] && tool.Source != "" {
+				notChosen = append(notChosen, tool.Name)
+			}
 			continue
 		}
 		run, name := tool.Run, tool.Name
@@ -556,6 +624,10 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 			return run(ctx, args)
 		}
 		out = append(out, tool)
+	}
+	if _, seen := s.addonRunLeftOut.LoadOrStore(rec.ID, true); !seen && (len(notChosen) > 0 || len(changed) > 0) {
+		s.log.Info("studio: tools left out of an add-on run", "chat", rec.ID, "agent", rec.AgentID,
+			"not_chosen", strings.Join(notChosen, ","), "changed_since_chosen", strings.Join(changed, ","))
 	}
 	return out
 }
@@ -603,7 +675,11 @@ func (s *Service) addonRunBuild(ctx context.Context, owner, agentID, originID st
 			return fail(err)
 		}
 	}
-	rec, err := s.draftRecord(ctx, owner, ag.Model, ag.ID)
+	model, err := s.runModel(ctx, ag)
+	if err != nil {
+		return fail(err)
+	}
+	rec, err := s.draftRecord(ctx, owner, model, ag.ID)
 	if err != nil {
 		return fail(err)
 	}
@@ -871,4 +947,23 @@ type previewAgentKey struct{}
 func previewAgent(ctx context.Context, p, id string) (agents.Agent, bool) {
 	ag, ok := ctx.Value(previewAgentKey{}).(agents.Agent)
 	return ag, ok && ag.ID == id && ag.Principal == p
+}
+
+// runModel is the model a run of an agent uses. An agent that names none is
+// shown as "Any model" in the editor, so a run takes the first installed chat
+// model, as a client tool does when the caller names none. Without one the run
+// is refused with ErrNoModel. The pick is not filtered by the person's model
+// access: it is the one the client tools already use.
+func (s *Service) runModel(ctx context.Context, ag agents.Agent) (string, error) {
+	if m := strings.TrimSpace(ag.Model); m != "" {
+		return m, nil
+	}
+	if s.d.ClientTools == nil {
+		return "", ErrNoModel
+	}
+	m, err := s.d.ClientTools.FirstModel(ctx, config.FLAG_CHAT)
+	if err != nil || strings.TrimSpace(m) == "" {
+		return "", ErrNoModel
+	}
+	return m, nil
 }

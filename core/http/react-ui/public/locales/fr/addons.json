@@ -143,7 +143,8 @@
       "chat": "Messagerie",
       "tools": "Outils",
       "models": "Modèles"
-    }
+    },
+    "adds": "Ce qu’il apporte"
   },
   "catalog": {
     "allLibraries": "Toutes les bibliothèques",
@@ -219,7 +220,7 @@
       "name": "Saisissez un nom de 256 caractères au maximum.",
       "reference": "Ceci ne ressemble pas à un nom de référence. Utilisez le nom d'un identifiant configuré, pas le secret.",
       "required": "Obligatoire lorsqu'une signature est exigée.",
-      "url": "Saisissez une adresse http ou https.",
+      "url": "Saisissez une adresse http, https ou oci://.",
       "urlCredentials": "L'adresse ne doit contenir ni nom d'utilisateur ni mot de passe.",
       "urlQuery": "L'adresse ne doit contenir ni chaîne de requête ni fragment.",
       "either": "Use the exact identity or the pattern, not both.",
@@ -245,7 +246,7 @@
     "hints": {
       "id": "Minuscules, chiffres et traits d'union. Il ne peut plus changer ensuite.",
       "reference": "Le nom d’un identifiant qu’un administrateur a configuré sur ce serveur. Ne collez jamais de jeton ni de mot de passe ici.",
-      "url": "Une adresse https sans identifiants ni chaîne de requête.",
+      "url": "Une adresse https ou oci:// sans identifiants ni chaîne de requête.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",
@@ -431,7 +432,7 @@
     "updateTo": "Mise à jour {{version}}",
     "needsSetup": "À configurer"
   },
-  "supporting": "Des logiciels que vous installez pour donner à LocalAI de nouvelles pages et des outils de chat. Chacun s’exécute seul et ne demande que ce qu’il déclare.",
+  "supporting": "Des logiciels qui donnent à LocalAI de nouvelles pages et des outils de chat.",
   "tabs": {
     "apps": "Installés",
     "browse": "Trouver des add-ons",
@@ -476,6 +477,16 @@
     "unknown": "Le résultat n'est pas encore connu. Il a peut-être été appliqué. Vérifiez son état avant de redemander.",
     "refresh": "Vérifier l'état"
   },
+  "artifactViewer": {
+    "private": "Visible par vous seul",
+    "play": "Lire",
+    "progress": "Chargement, {{percent}} %",
+    "truncated": "Seul le premier Mio est affiché.",
+    "broken": "Ce fichier ne peut pas être affiché ici.",
+    "left": "Cette page a tenté d'en ouvrir une autre, elle a donc été fermée.",
+    "frameTitle": "Aperçu de {{name}}",
+    "retry": "Réessayer"
+  },
   "artifact": {
     "title": "Fichier prêt",
     "loading": "Chargement du fichier",
@@ -489,6 +500,8 @@
     "failed": "Le fichier n'a pas pu être finalisé. Rien ne peut être téléchargé. Exportez à nouveau.",
     "expired": "Ce fichier a expiré et a été supprimé. Les données dont il provient n'ont pas changé. Exportez à nouveau.",
     "download": "Télécharger",
+    "sealed": "Ce fichier ne peut être ni téléchargé ni prévisualisé.",
+    "openPreview": "Ouvrir l’aperçu",
     "states": {
       "loading": "Chargement",
       "withdrawn": "Indisponible",
@@ -502,6 +515,27 @@
     },
     "downloadDenied": "Ce fichier ne peut plus être téléchargé. Votre accès à sa source a changé ou le fichier a expiré.",
     "downloadFailed": "Le téléchargement ne s'est pas terminé. Réessayez."
+  },
+  "portable": {
+    "title": "Sauvegardes portables",
+    "export": "Exporter une archive",
+    "import": "Importer une archive",
+    "scope": "Exporte les fichiers persistants, les paramètres et les données associées. Les modules sélectionnés sont suspendus pendant l’exportation.",
+    "requires": "Dépendances",
+    "omitted": "Exclusions",
+    "password": "Phrase secrète (12 caractères minimum)",
+    "download": "Télécharger l’archive",
+    "file": "Fichier d’archive",
+    "limit": "Taille maximale de 64 Mio.",
+    "preview": "Aperçu de la restauration",
+    "users": "ID utilisateur de destination pour",
+    "agents": "ID agent de destination pour",
+    "agentImport": "Importer un agent",
+    "replace": "Remplacer les données existantes",
+    "restore": "Restaurer l’archive",
+    "paused": "Connecteurs suspendus",
+    "stopped": "J’ai arrêté les services d’écoute sur la source",
+    "resume": "Réactiver les connecteurs"
   },
   "recovery": {
     "title": "Récupération des données",
@@ -735,7 +769,10 @@
     "checkAgain": "Vérifier maintenant",
     "open": "Ouvrir les mises à jour",
     "cancelledNote": "La mise à jour de {{name}} a été annulée. La version {{version}} continue de fonctionner.",
-    "cancelling": "Annulation…"
+    "cancelling": "Annulation…",
+    "openCount_one": "Ouvrir les mises à jour, {{count}} disponible",
+    "openCount_other": "Ouvrir les mises à jour, {{count}} disponibles",
+    "checkNowShort": "Vérifier maintenant"
   },
   "install": {
     "stepsLabel": "Install steps",
@@ -841,7 +878,13 @@
     "title_one": "{{count}} module complémentaire à configurer",
     "title_other": "{{count}} modules complémentaires à configurer",
     "connectionBody_one": "a {{count}} connexion qui ne peut pas encore répondre. {{reason}}",
-    "connectionBody_other": "a {{count}} connexions qui ne peuvent pas encore répondre. {{reason}}"
+    "connectionBody_other": "a {{count}} connexions qui ne peuvent pas encore répondre. {{reason}}",
+    "count_one": "{{count}} demande votre attention",
+    "count_other": "{{count}} demandent votre attention",
+    "reviewAll": "Tout examiner",
+    "hide": "Masquer la liste",
+    "sumFailed": "{{name}} n’a pas démarré",
+    "sumSetup": "{{name}} est à configurer"
   },
   "meta": {
     "builtin": "Intégré",
@@ -875,7 +918,7 @@
       "body": "Ce module demande à définir le nom d’utilisateur et le mot de passe de ces registres :",
       "title": "Mots de passe de registres"
     },
-    "addonsTitle": "Modules",
+    "addonsTitle": "Autorisé",
     "approve": {
       "action": "Approuver et mettre à jour",
       "body": "La version {{current}} de {{name}} continue de tourner. Si vous approuvez, la nouvelle version peut exécuter ces actions. Les nouvelles sont signalées.",
@@ -919,12 +962,22 @@
       "turnOff": "Désactiver",
       "turnOn": "Activer",
       "typeLabel": "Pour confirmer, saisissez : {{phrase}}",
-      "withOptional": "Les opérations facultatives sont incluses."
+      "withOptional": "Les opérations facultatives sont incluses.",
+      "stateOn": "Activé",
+      "stateOff": "Désactivé",
+      "revokeConfirmTitle": "Révoquer toutes les autorisations globales ?",
+      "revokeConfirmBody": "{{names}} perdent l'accès donné par l'interrupteur global. Les autorisations que vous avez données vous-même et celles du déploiement restent. Un module qui perd un accès dont il a besoin s'arrête."
     },
     "requiredNotAllowed": "Les autorisations nécessaires manquent pour ces opérations : {{ops}}.",
     "existingGrants": "Cette installation utilise uniquement les autorisations existantes. Elle n’accorde aucun nouvel accès à l’hôte.",
     "cannotInstallBlocked": "Ce module a besoin de {{ops}}, que la politique de l'administrateur bloque. Il ne peut pas être installé.",
     "cannotInstallUnsupported": "Ce module a besoin de {{ops}}, que ce LocalAI ne prend pas en charge. Il ne peut pas être installé.",
+    "cannotInstallUnavailable": "Ce module a besoin de {{ops}}, qui n'est pas disponible sur ce déploiement. Il ne peut pas être installé.",
+    "unavailable": {
+      "intro": "Ces opérations ne peuvent pas s'exécuter ici. Elles ne sont pas proposées à l'approbation et rien n'est accordé pour elles.",
+      "required": "Obligatoire",
+      "title": "Non disponible sur ce déploiement"
+    },
     "chip": "En attente d'approbation",
     "confirm": {
       "revokeBody": "{{name}} perd tout ce que vous ou l'interrupteur général avez autorisé. Les autorisations du déploiement restent. S'il perd un accès nécessaire, il s'arrête.",
@@ -954,15 +1007,17 @@
       "removed": "Règle retirée.",
       "target": "S'applique à",
       "title": "Ne jamais autoriser",
-      "willStop": "s'arrêtera, il en a besoin"
+      "willStop": "s'arrêtera, il en a besoin",
+      "addTitle": "Ajouter une règle"
     },
-    "emptyBody": "Les modules qui demandent un accès à l'hôte apparaissent ici après leur installation.",
+    "emptyBody": "Cet onglet montre ce que chaque module peut faire sur ce serveur. Quand vous installez un module qui demande un accès à l'hôte, il apparaît ici avec un interrupteur par action. Les mises à jour qui demandent plus attendent ici votre décision.",
     "emptyTitle": "Aucun module installé",
     "errors": {
       "approval_required": "Ce module a besoin d'un accès à l'hôte. Approuvez-le dans la fenêtre d'installation du navigateur.",
       "unsigned_not_acknowledged": "Rien n’a été installé. Examinez à nouveau le module et confirmez que vous lui faites confiance.",
       "approval_stale": "Le paquet a changé depuis que vous l'avez consulté. Examinez la nouvelle liste et approuvez de nouveau.",
       "blocked_by_policy": "La politique de l'administrateur bloque une opération dont ce module a besoin. Rien n'a été modifié.",
+      "operation_unavailable": "Une opération dont ce module a besoin n'est pas disponible sur ce déploiement. Rien n'a été modifié.",
       "locked_by_deployment": "L’accès à l’hôte est verrouillé. Vous ne pouvez pas le modifier ici.",
       "install_locked_deployment": "Installation non mise en file. L'administrateur du serveur a désactivé les modifications des autorisations de l'hôte dans le navigateur.",
       "install_locked_no_auth": "Installation non mise en file. La connexion des utilisateurs est désactivée, donc ce serveur n'autorise pas les modifications des autorisations de l'hôte dans le navigateur.",
@@ -1044,7 +1099,15 @@
       "queuedBody": "Elle est en file d'attente et s'exécute en arrière-plan.",
       "cancellingTitle": "Annulation de la mise à jour de {{name}}",
       "failedTitle": "La mise à jour de {{name}} vers {{version}} a échoué",
-      "reviewAgain": "Examiner à nouveau"
+      "reviewAgain": "Examiner à nouveau",
+      "adds": "Nouvel accès demandé :"
+    },
+    "nothingAllowed": "Rien d'autorisé pour l'instant",
+    "allowedCount": "{{allowed}} sur {{total}} autorisés",
+    "sections": {
+      "waiting": "En attente de votre décision",
+      "waitingHint": "Ces mises à jour demandent plus d'accès que la version que vous utilisez. Rien ne change tant que vous n'approuvez pas.",
+      "allowedHint": "Ce que chaque module peut faire sur ce serveur. Désactivez un interrupteur pour retirer cet accès."
     }
   },
   "oauthClient": {
@@ -1216,7 +1279,8 @@
     "reviewBody": "Le paquet demande plus d'accès à l'hôte que vous n'en avez approuvé. Vérifiez à nouveau la liste avant l'installation.",
     "refused": "{{name}} n'a pas été mis en file. {{reason}}",
     "noAnswer": "Le serveur n'a pas répondu pour celui-ci.",
-    "notInLibrary": "Ce module n'est plus dans vos bibliothèques."
+    "notInLibrary": "Ce module n'est plus dans vos bibliothèques.",
+    "remove": "Retirer de la file"
   },
   "plugins": {
     "views": {
@@ -1508,6 +1572,9 @@
     "skip": "Ignorer pour l’instant"
   },
   "delegation": {
+    "remindersOnly": "Vous avez choisi ici la boîte de réception ou des connexions pour les rappels uniquement. Cette extension demande désormais aussi à envoyer ses propres messages : si vous enregistrez, elle pourra utiliser votre choix. Retirez ce que vous ne voulez pas avant d'enregistrer.",
+    "remindInbox": "Vous rappeler dans les notifications LocalAI",
+    "remindInboxNote": "Les rappels s'affichent dans vos notifications LocalAI, et dans votre navigateur si vous y avez activé les notifications.",
     "intro": "Ce module demande à agir pour vous quand vous ne l'utilisez pas. Choisissez ce qu'il peut utiliser. Il ne voit que les noms, et vous pouvez l'arrêter à tout moment.",
     "introAgent": "Ce module demande à agir pour vous quand vous ne l'utilisez pas. Choisissez ce qu'il peut utiliser. Il voit les noms de ce que vous choisissez et les noms des outils que vous cochez, avec leur provenance, et vous pouvez l'arrêter à tout moment.",
     "namesHidden": "Il ne voit pas encore les noms des outils cochés. Enregistrez pour l'autoriser.",
@@ -1543,7 +1610,8 @@
     "ownSession": "Ouvrez cette page dans votre propre session de navigateur pour changer vos choix.",
     "note": {
       "off": "Cette connexion est désactivée : les messages attendent que vous l'activiez.",
-      "noChat": "Cette connexion n'a pas encore de discussion pour les notifications : choisissez-en une avant que le module puisse vous écrire."
+      "unavailable": "Cette connexion ne peut pas recevoir de messages.",
+      "noChat": "Cette connexion n’a pas de discussion de notification pour l’envoi par défaut."
     }
   },
   "blocked": {
@@ -1617,6 +1685,28 @@
       "attention": "Requiert votre action",
       "unset": "Non configuré"
     },
+    "notify": {
+      "open": "Ouvrir la connexion",
+      "loading": "Recherche de vos discussions...",
+      "none": "Aucune discussion n’est connue pour cette connexion. Écrivez une fois au bot, ou ouvrez la connexion pour en définir une.",
+      "loadFailed": "Impossible de lire les discussions de cette connexion.",
+      "pick": "Discussion pour les notifications",
+      "use": "Utiliser cette discussion",
+      "done": "Enregistré. Les avis vont à {{chat}}.",
+      "failed": "Impossible de définir la discussion.",
+      "source": {
+        "paired": "appairée",
+        "allowed": "autorisée",
+        "seen": "a écrit au bot",
+        "place": "un endroit où il peut publier"
+      },
+      "using": {
+        "paired": "Votre discussion appairée {{chat}} reçoit les avis. Changez-la dans la connexion.",
+        "allowed": "La discussion {{chat}} reçoit les avis : c’est la seule personne autorisée qui a écrit au bot. Appairez-la ou définissez-la dans la connexion pour en être sûr."
+      },
+      "again": "Revérifier",
+      "choose": "Choisir une discussion"
+    },
     "connection": {
       "title": "Connexions",
       "add": "Choisir une connexion",
@@ -1627,7 +1717,9 @@
       "open": "Ouvrir les connexions",
       "noneTitle": "Vous n’avez pas encore de connexion",
       "noneBody": "Une connexion est un compte de messagerie que vous avez relié, pour que le module puisse vous y écrire.",
+      "noneBodyReminders": "Une connexion est un compte de messagerie que vous avez relié. LocalAI peut y envoyer vos rappels.",
       "notChosen": "Aucune choisie : il ne peut pas vous écrire.",
+      "notChosenReminders": "Aucune choisie : LocalAI n’envoie de rappels à aucune connexion.",
       "gone": "Une connexion qui n’existe plus",
       "remove": "Retirer {{name}}"
     },
@@ -1700,9 +1792,17 @@
         "title": "{{name}} est désactivée",
         "text": "Les messages du module attendent que vous activiez la connexion."
       },
+      "bindingUnavailable": {
+        "title": "{{name}} ne peut pas recevoir de messages",
+        "text": "Choisissez une connexion de messagerie."
+      },
+      "channelGone": {
+        "title": "Un canal de {{name}} est indisponible",
+        "text": "Supprimez le canal ou approuvez-le à nouveau dans Messagerie."
+      },
       "bindingNoChat": {
         "title": "{{name}} n’a pas de discussion pour les notifications",
-        "text": "Définissez-en une sur la connexion pour que le module puisse vous écrire."
+        "text": "Choisissez une discussion de notification pour l’envoi par défaut."
       },
       "roleEmpty": {
         "title": "Aucun agent pour {{role}}",
@@ -1724,7 +1824,13 @@
     "roleOptional": "Facultatif",
     "chooseFor": "Choisir un agent pour {{role}}",
     "chooseAgent": "Choisir un agent",
-    "changedElsewhere": "Votre configuration a changé ailleurs pendant que cette page était ouverte. Rien n'a été enregistré. Vérifiez-la et enregistrez à nouveau."
+    "changedElsewhere": "Votre configuration a changé ailleurs pendant que cette page était ouverte. Rien n'a été enregistré. Vérifiez-la et enregistrez à nouveau.",
+    "runsLimit": {
+      "set": "<b>Exécutions simultanées :</b> {{count}}, défini sur l'agent.",
+      "none": "<b>Exécutions simultanées :</b> pas de limite supplémentaire. Le serveur en autorise {{count}}.",
+      "change": "Modifier sur l'agent",
+      "add": "Définir une limite sur l'agent"
+    }
   },
   "rail": {
     "title": "Ce qu’il peut faire pour vous",
@@ -1739,16 +1845,19 @@
     "writes_one": "{{count}} modifie des choses : {{names}}",
     "writes_other": "{{count}} modifient des choses : {{names}}",
     "messages": "Vous écrit",
+    "reminders": "LocalAI vous envoie des rappels",
     "model": "Exécute un modèle pour vous",
     "toolCalls": "Sans modèle, même en votre absence",
     "conversations": "Écrit dans vos discussions",
     "conversationsNote": "Seulement là où vous avez utilisé un de ses outils",
     "inbox": "Vous envoie des notifications",
+    "inboxReminders": "LocalAI envoie des rappels dans vos notifications",
     "inboxNote": "Dans vos notifications LocalAI",
     "sees": "Il voit les noms de ce que vous choisissez.",
     "seesTools": "Il voit les noms de ce que vous choisissez et des outils que vous cochez.",
     "stop": "Tout arrêter",
-    "route": "{{purposes}} sur {{name}}"
+    "route": "{{purposes}} sur {{name}}",
+    "remindersOnly": "Choisi pour les rappels uniquement. Enregistrez à nouveau votre configuration pour que le module puisse l’utiliser."
   },
   "picker": {
     "title": "Outils de {{name}}",
@@ -1795,9 +1904,11 @@
     "youNote": "Ce que vous l’autorisez à faire en votre nom.",
     "change": "Modifier votre configuration",
     "allowed": "Autorisé",
+    "remindersOnly": "Rappels uniquement",
     "runAgents": "Exécuter vos agents",
     "useAgents": "Utiliser les outils de vos agents",
     "message": "Vous écrire",
+    "reminders": "LocalAI vous envoie des rappels",
     "server": "Sur ce serveur",
     "serverNote": "Pour les administrateurs. Un interrupteur ici s’applique aussitôt, pour tous."
   },
@@ -1818,6 +1929,18 @@
     "reconcile": "Rechargez avant d’enregistrer."
   },
   "connections": {
+    "delivery": "Envoi via {{name}}",
+    "useDefault": "Utiliser par défaut",
+    "defaultHelp": "Lorsque le module utilise vos réglages par défaut, il envoie tous les types de messages sélectionnés à la discussion de notification.",
+    "defaultChat": "Discussion de notification · {{chat}}",
+    "noDefault": "L’envoi par défaut nécessite une discussion de notification. Vous pouvez toutefois autoriser des canaux individuels.",
+    "explicitOnly": "Uniquement sur sélection",
+    "channels": "Canaux accessibles au module",
+    "channelsHelp": "Autorisez le module à envoyer les types de messages sélectionnés à ces canaux sans modifier la discussion de notification.",
+    "noChannels": "Approuvez les canaux dans Messagerie pour les afficher ici.",
+    "stale": "{{channel}} (indisponible)",
+    "missing": "Aucune connexion par défaut ne peut recevoir {{purposes}}. Les notifications LocalAI sont désactivées.",
+    "noteReminders": "Les rappels vont vers les connexions choisies ici.",
     "everything": "Tout",
     "note": "Choisissez une ou plusieurs de vos connexions, et à quoi sert chacune. Il ne peut pas y lire vos discussions.",
     "noteOne": "Il peut vous écrire sur l’une de vos connexions. Il ne peut pas y lire vos discussions.",
@@ -2001,5 +2124,77 @@
     "doneNote_many": "{{count}} modifications appliquées. Vous pouvez changer cela à tout moment sur la page du module.",
     "drawnByDone": "Affiché par LocalAI.",
     "addAddonWidens": "{{name}} peut déjà utiliser seul les actions des modules. Avec le module, il pourra utiliser ses actions sans surveillance : la case n'est donc pas cochée au départ."
+  },
+  "view": {
+    "label": "Affichage",
+    "list": "Liste",
+    "table": "Tableau"
+  },
+  "table": {
+    "label": "Modules complémentaires installés, en tableau",
+    "selectAll": "Sélectionner tous les modules",
+    "selectNamed": "Sélectionner {{name}}",
+    "openNamed": "Ouvrir les détails de {{name}}",
+    "name": "Nom",
+    "state": "État",
+    "adds": "Apporte",
+    "version": "Version",
+    "source": "Source",
+    "actions": "Actions",
+    "page": "Page"
+  },
+  "bulk": {
+    "label": "Actions sur les modules sélectionnés",
+    "selected_one": "{{count}} sélectionné",
+    "selected_other": "{{count}} sélectionnés",
+    "update": "Mettre à jour ({{count}})",
+    "turnOn": "Activer ({{count}})",
+    "turnOff": "Désactiver ({{count}})",
+    "remove": "Supprimer ({{count}})",
+    "clear": "Effacer la sélection",
+    "progress": "En cours : {{done}} sur {{total}} terminés",
+    "ended_one": "{{count}} module terminé",
+    "ended_other": "{{count}} modules terminés",
+    "endedFailed": "{{done}} terminés, {{failed}} en échec. Les échecs restent sélectionnés, avec la raison sur leur ligne.",
+    "close": "Fermer",
+    "failedRow": "Échec",
+    "row": {
+      "queued": "En attente",
+      "working": "En cours",
+      "done": "Terminé"
+    },
+    "removeTitle_one": "Supprimer {{count}} module ?",
+    "removeTitle_other": "Supprimer {{count}} modules ?",
+    "removeBody_one": "Il est désactivé et retiré de ce serveur. Ses données sont conservées : le réinstaller les retrouve. Rien n’est effacé.",
+    "removeBody_other": "Ils sont désactivés et retirés de ce serveur. Leurs données sont conservées : en réinstaller un les retrouve. Rien n’est effacé.",
+    "removeConfirm": "Supprimer {{count}}"
+  },
+  "move": {
+    "noticeTitle": "{{library}} propose aussi ce module",
+    "noticeBody": "Cette copie vient d’un fichier téléversé. Vous pouvez la déplacer, avec ses données, vers {{library}} et recevoir les versions suivantes depuis cette bibliothèque.",
+    "action": "Déplacer vers cette bibliothèque",
+    "actionNamed": "Déplacer {{name}} vers {{library}}",
+    "title": "Déplacer {{name}} vers cette bibliothèque",
+    "from": "Provient de",
+    "to": "Déplacé vers",
+    "fromValue": "{{origin}}, version {{version}}",
+    "toValue": "{{library}}, version {{version}}",
+    "signer": "Signé par",
+    "warning": "L’éditeur de {{library}} reçoit toutes les données que {{name}} conserve. Ne le déplacez que si vous faites confiance à cet éditeur.",
+    "keeps": "Une sauvegarde est faite d’abord. Les choix, connexions, autorisations et avis sont conservés. Si le nouveau paquet ne démarre pas, la version actuelle repart.",
+    "oneWay": "Les données ne peuvent pas revenir à un fichier téléversé.",
+    "confirm": "Donner à l’éditeur de {{library}} toutes les données de {{name}}",
+    "confirmAction": "Déplacer",
+    "running": "Déplacement en cours. Une sauvegarde est faite, puis le nouveau paquet démarre.",
+    "failed": "Le déplacement n’a pas abouti. La version que vous aviez reste installée, avec ses données.",
+    "reviewAgain": "Vérifier à nouveau",
+    "done": "{{name}} provient maintenant de {{library}}.",
+    "errors": {
+      "source": "Seules les données d’un module installé depuis un fichier non signé peuvent être déplacées vers une bibliothèque. Rien n’a changé.",
+      "target": "Les données ne peuvent être déplacées que vers un paquet signé d’une bibliothèque de ce serveur. Rien n’a changé.",
+      "addon": "Le paquet de la bibliothèque est un autre module. Rien n’a changé.",
+      "older": "La bibliothèque propose une version plus ancienne que celle qui a écrit les données. Rien n’a changé.",
+      "publisher": "Un autre éditeur a signé une version antérieure de ce module, ses données ne peuvent donc pas être déplacées. Rien n’a changé."
+    }
   }
 }

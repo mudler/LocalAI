@@ -158,6 +158,20 @@ test('a cancelled install can be started again from the record', async ({ page }
   await expect.poll(() => calls).toEqual(['/api/models/install/whisper-large-v3'])
 })
 
+test('shows a GGUF scan warning on a running install and in the record', async ({ page }) => {
+  const line = 'GGUF scan: m.gguf is SUSPICIOUS (overlay_unexplained: trailing data). The file was kept.'
+  await stub(page, {
+    operations: [{ ...download('gemma-3-27b-it'), warnings: [line] }],
+    history: [{
+      id: 'gemma-3-27b-it', name: 'gemma-3-27b-it', jobID: 'job-g', isBackend: false, taskType: 'installation',
+      outcome: 'completed', warnings: [line], startedAt: '2026-07-28T13:40:00Z', finishedAt: '2026-07-28T13:41:00Z',
+    }],
+  })
+  await page.goto('/app/activity')
+  await expect(page.getByTestId('operation-warning')).toContainText('SUSPICIOUS')
+  await expect(page.getByTestId('activity-row-warning')).toContainText('The file was kept')
+})
+
 test('the empty state names the next step', async ({ page }) => {
   await stub(page)
   await page.goto('/app/activity')

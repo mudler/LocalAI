@@ -248,7 +248,7 @@ export default function Skills() {
 
   if (off) {
     return (
-      <Page width="full" className="lib-page" data-testid="skills-page">
+      <Page className="lib-page" data-testid="skills-page">
         <PageHeader title={t('title')} supporting={t('unavailable.subtitle')} />
         <div role="note"><EmptyState variant="unavailable" testId="files-off" title={off} /></div>
       </Page>
@@ -258,7 +258,7 @@ export default function Skills() {
   const empty = !loading && !error && skills.length === 0
 
   return (
-    <Page width="full" className="lib-page" data-testid="skills-page">
+    <Page className="lib-page" data-testid="skills-page">
       <PageHeader
         title={t('title')}
         supporting={t('subtitle')}

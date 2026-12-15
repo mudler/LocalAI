@@ -6,7 +6,9 @@ import (
 	"errors"
 	"github.com/mudler/LocalAI/core/services/collections"
 	"github.com/mudler/LocalAI/core/services/messaging"
+	"github.com/mudler/LocalAI/core/services/modelusage"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/remotes"
 	"github.com/mudler/LocalAI/pkg/modelsearch"
 	"io"
@@ -41,10 +43,12 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/policy"
 	"github.com/mudler/LocalAI/core/services/addons/preinstall"
 	"github.com/mudler/LocalAI/core/services/addons/recovery"
+	"github.com/mudler/LocalAI/core/services/addons/reminders"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/core/services/addons/setupstate"
 	"github.com/mudler/LocalAI/core/services/addons/updates"
 	"github.com/mudler/LocalAI/core/services/addons/uploads"
+	"github.com/mudler/LocalAI/core/services/addons/userlimit"
 	"github.com/mudler/LocalAI/core/services/addons/usersettings"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/backendupdates"
@@ -54,6 +58,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/failover/distsync"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/hosthistory"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	localaiInproc "github.com/mudler/LocalAI/core/services/localaitools/inproc"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
@@ -73,6 +78,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/convert"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/files"
+	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/hostexec"
 	"github.com/mudler/LocalAI/core/services/studio/jobs"
 	"github.com/mudler/LocalAI/core/services/studio/loops"
@@ -114,6 +120,12 @@ const faceEmbeddingDim = 0
 const voiceEmbeddingDim = 0
 
 type Application struct {
+	// modelUsage records when each model was last used (core/services/modelusage).
+	modelUsage *modelusage.FileTracker
+	// reclaimer deletes the least recently used items of a storage category
+	// when it passes a limit (core/services/reclaim). Collectors register
+	// with it at startup; it stays idle for a category that is not enabled.
+	reclaimer *reclaim.Enforcer
 	// promptCache is the disk tier of the prompt cache of this node and
 	// promptCacheNodes the seam purges and usage go through (see
 	// prompt_cache.go). Guarded by promptCacheMu.
@@ -161,9 +173,12 @@ type Application struct {
 	// addonBranding is nil where add-ons cannot brand.
 	addonBranding *brandlayer.Manager
 	// addonSetup is nil where no add-on can hold the setup page.
-	addonSetup   *setupstate.Manager
-	addonManager *addons.Manager
-	addonHostOps *addonruntime.HostOps
+	addonSetup *setupstate.Manager
+	// addonUserLimit is nil where no add-on can limit the accounts.
+	addonUserLimit     *userlimit.Manager
+	addonManager       *addons.Manager
+	addonHostOps       *addonruntime.HostOps
+	addonNotifications atomic.Pointer[hostops.DelegatedHost]
 	// installedAddons lists the installed add-ons for the revocation of a
 	// user's access; nil reads the manager (see listInstalledAddons).
 	installedAddons func(context.Context) ([]string, error)
@@ -208,6 +223,17 @@ type Application struct {
 	addonDelegationsOnce sync.Once
 	addonDelegations     delegations.Store
 	addonDelegationsErr  error
+	// The add-on reminders: the records, shared like the delegations, and
+	// the runner of the add-on owner. addonResources reads resource names;
+	// addonReminderAddons replaces the add-on manager in tests.
+	addonReminderOnce   sync.Once
+	addonReminders      reminders.Store
+	addonReminderErr    error
+	addonReminderMu     sync.Mutex
+	addonReminderRunner *reminders.Runner
+	addonReminderStop   func()
+	addonReminderAddons reminderAddons
+	addonResources      reminderNames
 
 	// The pin store is built once so the routes and the retention sweep share it.
 	addonPinStoreOnce    sync.Once
@@ -263,6 +289,9 @@ type Application struct {
 	studioLoopStore       loops.Store
 	studioLoops           *studio.Loops
 	studioLoopsStop       context.CancelFunc
+	studioHandoverStore   handover.Store
+	studioHandovers       *studio.Handovers
+	studioHandoversStop   context.CancelFunc // nil on a process that does not drive the jobs
 	studioConnStore       connectors.Store
 	studioMCPStore        mcpconns.Store
 	studioProjectStore    projects.Store
@@ -279,6 +308,9 @@ type Application struct {
 	studioProvider        *provider.Provider
 	studioService         *studio.Service
 	studioWorkerSub       messaging.Subscription // the chat start subscription of a chat worker; nil otherwise
+	addonHostOpSub        messaging.Subscription // takes the host operations that the add-on owner forwards; nil otherwise
+	addonStarts           startMemo              // the agent runs that forwarded starts made, by request
+	addonStartLocks       sync.Map               // delegation ID -> *sync.Mutex, for the count of runs at once
 	studioWorkerNode      *chatWorkerNode        // the chat worker's row in the node list; nil otherwise
 	studioTempDir         string                 // removed at shutdown; set only in memory-only mode
 	studioHostExec        *hostexec.Runner       // the chats' built-in bash on this machine
@@ -374,9 +406,14 @@ type Application struct {
 	// upgradeRuns owns the server-owned upgrade runs; nil when they could not
 	// start. upgradeRunsStop stops its sweep and runners and closes a
 	// database opened for it. See upgrade_runs.go.
-	upgradeRuns      atomic.Pointer[upgraderun.Service]
-	upgradeRunsStop  func()
-	addonRunUpgrader *addonendpoints.QueuedUpgrader
+	upgradeRuns     atomic.Pointer[upgraderun.Service]
+	upgradeRunsStop func()
+	// localHistory is the stored history of this machine in single mode, and
+	// workerHistoryStop writes what is left and closes the recorder. Both are
+	// set once at start (worker_history.go).
+	localHistory      *hosthistory.Service
+	workerHistoryStop func()
+	addonRunUpgrader  *addonendpoints.QueuedUpgrader
 	// upgradeRunTweak changes the options of the service before it starts;
 	// tests set it to hand in fake checks and job paths.
 	upgradeRunTweak func(*upgraderun.Options)
@@ -496,7 +533,18 @@ func newApplication(appConfig *config.ApplicationConfig) *Application {
 	// the load took. Load failures are traced by the modality wrappers.
 	ml.SetLoadLifecycleObserver(corebackend.ModelLoadTraceObserver(appConfig))
 
+	// Remember when each model was last used, for the disk reclaim feature.
+	// Per instance: it lives in the models directory of this process.
+	var usage *modelusage.FileTracker
+	if modelsPath := appConfig.SystemState.Model.ModelsPath; modelsPath != "" {
+		usage = modelusage.NewFileTracker(modelsPath)
+		usage.Start(context.Background())
+		ml.SetUsageRecorder(usage)
+	}
+
 	app := &Application{
+		modelUsage: usage,
+		reclaimer:  reclaim.NewEnforcer(appConfig.ReclaimSettingsSource()),
 		backendLoader: config.NewModelConfigLoader(
 			appConfig.SystemState.Model.ModelsPath,
 			config.WithArtifactMaterializer(appConfig.ModelArtifactMaterializer),
@@ -549,6 +597,20 @@ func newApplication(appConfig *config.ApplicationConfig) *Application {
 
 func (a *Application) ModelConfigLoader() *config.ModelConfigLoader {
 	return a.backendLoader
+}
+
+// ModelUsage returns the tracker of last use times, or nil when the models
+// directory is not set.
+func (a *Application) ModelUsage() modelusage.Tracker {
+	if a.modelUsage == nil {
+		return nil
+	}
+	return a.modelUsage
+}
+
+// Reclaimer returns the storage reclaim enforcer. It is never nil.
+func (a *Application) Reclaimer() *reclaim.Enforcer {
+	return a.reclaimer
 }
 
 func (a *Application) ModelLoader() *model.ModelLoader {
@@ -873,6 +935,14 @@ func (a *Application) IsDistributed() bool {
 func (a *Application) Shutdown() error {
 	var err error
 	a.shutdownOnce.Do(func() {
+		if a.reclaimer != nil {
+			a.reclaimer.Stop()
+		}
+		if a.modelUsage != nil {
+			if cerr := a.modelUsage.Close(); cerr != nil {
+				xlog.Warn("Cannot write the model usage file on shutdown", "error", cerr)
+			}
+		}
 		if a.remotesStop != nil {
 			a.remotesStop()
 		}
@@ -880,8 +950,11 @@ func (a *Application) Shutdown() error {
 		// A chat worker stops taking starts first: a start that arrived now
 		// would meet a closing service. Its running turns end as interrupted.
 		a.stopChatWorker()
+		a.stopAddonHostOps()
 		// No event is delivered to an add-on from here on.
 		a.addonDeliveryRuns.stop()
+		// No reminder is sent from here on.
+		a.stopAddonReminders()
 		if a.studioMCPConns != nil {
 			a.studioMCPConns.Close()
 		}
@@ -928,6 +1001,12 @@ func (a *Application) Shutdown() error {
 		}
 		if a.studioLoops != nil {
 			a.studioLoops.Close()
+		}
+		if a.studioHandoversStop != nil {
+			a.studioHandoversStop()
+		}
+		if a.studioHandovers != nil {
+			a.studioHandovers.Close()
 		}
 		if a.notifyPusher != nil {
 			a.notifyPusher.Close()
@@ -976,6 +1055,8 @@ func (a *Application) Shutdown() error {
 		a.stopFailoverDistributed()
 		a.stopClusterSettings()
 		a.stopUpgradeRuns()
+		// Before the database of a cluster closes: it writes what is left.
+		a.stopWorkerHistory()
 		a.distributed.Shutdown()
 		if a.modelLoader != nil {
 			err = errors.Join(err, a.modelLoader.StopAllGRPC())
@@ -1074,6 +1155,8 @@ func (a *Application) start() (startErr error) {
 		a.galleryService,
 		nodeRegistry,
 	)
+	// Read at each call: the history starts after the assistant is built.
+	assistantClient.WorkerHistory = a.WorkerHistory
 	// Wire usage tracking so the assistant's get_usage_stats tool
 	// returns real data; nil values keep the tool returning a clear
 	// "unavailable" error if startup ran with --disable-stats.
@@ -1157,6 +1240,8 @@ func (a *Application) start() (startErr error) {
 	assistantClient.RouterDecisions = a.routerDecisions
 	// The prompt cache goes through the same seam as the REST routes.
 	assistantClient.PromptCache = a
+	assistantClient.Reclaim = a.reclaimer
+	assistantClient.NodeStorage = a.NodeStorage()
 	// Router corpus tools — same factories the RouteModel middleware
 	// uses, so the assistant and the request path agree on store
 	// namespaces and model resolution.
@@ -1396,6 +1481,25 @@ func (a *Application) startAddons() error {
 		}
 		rec, rerr := recovery.New(recovery.Config{
 			Root: c.Root, Host: m.RecoveryHost(), Admin: c.AdminCheck, Account: account,
+			Bindings:        a.PortableBindings,
+			SplitConnectors: a.applicationConfig.Distributed.Enabled || c.DedicatedOwner,
+			Access: func(ctx context.Context, user, id string) error {
+				allow, e := auth.AddonFeatureAccessOf(ctx, a.authDB, user)
+				if e != nil {
+					return e
+				}
+				return allow(id)
+			},
+			Agent: func(ctx context.Context, user, id string) error {
+				if a.studioAgents == nil {
+					return recovery.ErrUnavailable
+				}
+				if user == auth.AddonLocalOwnerID {
+					user = "anonymous"
+				}
+				_, err := a.studioAgents.Get(ctx, user, id)
+				return err
+			},
 			SelectionsDir: filepath.Join(c.Root, "selections"),
 			Retention:     recovery.Retention{Keep: c.BackupKeep, MaxAge: c.BackupMaxAge},
 		})
@@ -1440,6 +1544,9 @@ func (a *Application) startAddons() error {
 			return err
 		}
 		if err := a.registerAddonInstanceOps(a.addonHostOps.Broker); err != nil {
+			return err
+		}
+		if err := a.registerAddonP2POps(a.addonHostOps.Broker); err != nil {
 			return err
 		}
 		a.addonDataRoot = filepath.Join(c.Root, "data")

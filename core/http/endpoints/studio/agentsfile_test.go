@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"github.com/mudler/LocalAI/core/schema"
 	studiosvc "github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	. "github.com/onsi/ginkgo/v2"
@@ -46,17 +47,37 @@ var _ = Describe("agent files", func() {
 	})
 
 	It("exports version 2 for one folder and version 3 for several", func() {
-		Expect(agentFileVersion(0, false, false)).To(Equal(1))
-		Expect(agentFileVersion(1, false, false)).To(Equal(2))
-		Expect(agentFileVersion(2, false, false)).To(Equal(3))
-		Expect(agentFileVersion(0, true, false)).To(Equal(4))
-		Expect(agentFileVersion(2, true, false)).To(Equal(4))
+		Expect(agentFileVersion(0, false, false, false)).To(Equal(1))
+		Expect(agentFileVersion(1, false, false, false)).To(Equal(2))
+		Expect(agentFileVersion(2, false, false, false)).To(Equal(3))
+		Expect(agentFileVersion(0, true, false, false)).To(Equal(4))
+		Expect(agentFileVersion(2, true, false, false)).To(Equal(4))
 	})
 
 	It("exports version 5 first for a project agent", func() {
-		Expect(agentFileVersion(2, false, true)).To(Equal(5))
-		Expect(agentFileVersion(2, true, true)).To(Equal(5))
-		Expect(agentFileVersion(0, false, true)).To(Equal(5))
+		Expect(agentFileVersion(2, false, true, false)).To(Equal(5))
+		Expect(agentFileVersion(2, true, true, false)).To(Equal(5))
+		Expect(agentFileVersion(0, false, true, false)).To(Equal(5))
+	})
+
+	It("exports version 6 for an agent with a list of destinations, which an older importer refuses", func() {
+		Expect(agentFileVersion(0, false, false, true)).To(Equal(6))
+		Expect(agentFileVersion(2, true, true, true)).To(Equal(6))
+		raw := []byte(`{"version":6,"kind":"localai-agent","agent":{"name":"R","send_to":[{"connection":"","channel":""}]}}`)
+		_, err := readAgentFileUpTo(raw, 5)
+		Expect(err).To(HaveOccurred())
+		f, err := parseAgentFile(raw, maxAgentFileVersion)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(f.ProjectFile).To(BeFalse())
+		f, err = parseAgentFile([]byte(`{"version":6,"kind":"localai-agent","agent":{"name":"P","projectRef":{"name":"Acme"}}}`), maxAgentFileVersion)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(f.ProjectFile).To(BeTrue())
+	})
+
+	It("keeps that there is a list of destinations and never the IDs", func() {
+		placeholder := []agents.SendTarget{{}}
+		Expect(restrictedSendTo(nil)).To(BeNil())
+		Expect(restrictedSendTo([]schema.ChatsSendTarget{{Connection: "b1", Channel: "c1"}, {Connection: "b2", Channel: "c2"}})).To(Equal(placeholder))
 	})
 
 	It("reads a version 5 file with its project reference, which an older importer refuses", func() {

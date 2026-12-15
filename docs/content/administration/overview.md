@@ -97,14 +97,34 @@ host and everything loaded on it:
 - **The machine**: VRAM, RAM, CPU and the models disk, each with a bar, a
   percentage and what is left. A reading the host does not report is shown as
   "No data", never as zero.
-- **Running models**: search, sort by memory, CPU or uptime, open a model's
-  logs, or stop it. Stopping asks for confirmation; the model loads again on
+- **Running models**: tokens per second and median time to first token, search,
+  sort by memory, CPU or uptime, open a model's logs, or stop it. Stopping asks for confirmation; the model loads again on
   its next request.
 
 The page polls `GET /system` and `GET /api/resources` every five seconds. The
 per-model readings come from the `process` block of
 [`GET /system`]({{% relref "/reference/system-info" %}}); the host CPU and disk
 readings come from the `cpu` and `disk` fields of `GET /api/resources`.
+
+**Live readings** shows the total output, output per stream, number of streams generating now, and prompt processing speed.
+The rates cover the last 10 seconds. Focus the chart and use the arrow keys to inspect the last minute.
+A dash means no reading. See [how Workers calculates each rate]({{% relref "/administration/distributed-mode#throughput-latency-power-and-gpu-telemetry" %}}).
+
+The current sample comes from `telemetry.live` in `GET /api/resources` and each model's `live` object in `GET /system`.
+`GET /api/resources/history?window=1h` returns the last minute of live samples separately from the 30-second history points.
+The four history charts show output while generating, GPU use, memory, and GPU power.
+
+**1h, 6h, 24h and 7d** choose the time that the four charts cover, with a
+summary under each: average rate, the rate that 95% of requests beat and total
+tokens; median and 95th percentile of the time to first token; average and peak
+of GPU use and memory; average power and energy. The **History** tab shows one
+bar for each day for tokens, rate, time to first token and GPU energy, over 7,
+30 or 90 days, and the last 7 days against the 7 before. The 30 second points of
+the last hour are in memory; the longer windows and the days are
+[stored]({{% relref "/administration/distributed-mode#stored-history" %}}) in
+the account database, or in `worker_history.db` under the data path when there
+is none. `GET /api/resources/history/daily?days=30` returns the days of this
+machine.
 
 **Add a machine** reveals the command to start LocalAI in distributed mode, and
 a link to the steps for adding a worker. Once distributed mode is on, the same

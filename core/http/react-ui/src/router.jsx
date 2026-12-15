@@ -115,6 +115,7 @@ const Placement = page('scheduling', () => import('./pages/Placement'))
 const FailoverEntry = page('failover', () => import('./pages/Placement').then(m => ({ default: m.FailoverEntry })))
 const NodeBackendLogs = page(null, () => import('./pages/NodeBackendLogs'))
 const NodeDetail = page(null, () => import('./pages/NodeDetail'))
+const SplitWorkerDetail = page(null, () => import('./pages/SplitWorkerDetail'))
 // eslint-disable-next-line no-unused-vars
 const AddNode = page(null, () => import('./pages/AddNode'))
 const NotFound = page(null, () => import('./pages/NotFound'))
@@ -358,6 +359,7 @@ const appChildren = [
       { path: 'p2p/federation', element: <Admin><Federation /></Admin> },
       { path: 'nodes', element: <Admin><Nodes /></Admin> },
       { path: 'nodes/add', element: <Admin><AddNode /></Admin> },
+      { path: 'nodes/split/:id', element: <Admin><SplitWorkerDetail /></Admin> },
       { path: 'nodes/:id', element: <Admin><NodeDetail /></Admin> },
       { path: 'scheduling', element: <Admin><Placement view="rules" /></Admin> },
       { path: 'scheduling/failover', element: <Admin><Placement view="failover" /></Admin> },

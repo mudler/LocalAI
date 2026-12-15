@@ -10,6 +10,32 @@ import (
 )
 
 var _ = Describe("Delegated host operations", func() {
+	It("negotiates destination selectors and preserves an empty list on the wire", func() {
+		Expect(NotificationDestinationsFeatureLevel).To(Equal(uint64(38)))
+		m, err := ParseManifest(fixture())
+		Expect(err).NotTo(HaveOccurred())
+		m.FeatureLevel = NotificationDestinationsFeatureLevel
+		host := compatible()
+		Expect(ValidateManifest(m, host)).To(Succeed())
+		host.FeatureLevel = 37
+		Expect(ValidateManifest(m, host)).To(HaveOccurred())
+		var old DelegationView
+		Expect(json.Unmarshal([]byte(`{"connections":[{"name":"old"}]}`), &old)).To(Succeed())
+		Expect(old.NotificationDestinations).To(BeFalse())
+		Expect(old.Connections[0].Default).To(BeNil())
+		req := NotifyRequest{Text: "Hello", DefaultDestinationIDs: &[]string{}}
+		data, err := json.Marshal(req)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(data).To(MatchJSON(`{"text":"Hello","defaultDestinationIds":[]}`))
+		id := strings.Repeat("a", 32)
+		req.ConnectionID = id
+		Expect(req.Validate()).To(HaveOccurred())
+		req.DefaultDestinationIDs = nil
+		req.DestinationID = id
+		Expect(req.Validate()).To(Succeed())
+		req.ConnectionID = ""
+		Expect(req.Validate()).To(HaveOccurred())
+	})
 	It("checks the text, the actions and the expiry of a notify request", func() {
 		r := NotifyRequest{Text: "Build failed", Actions: []MessageAction{{ID: "retry", Label: "Retry"}, {ID: "ignore", Label: "Ignore"}}}
 		Expect(r.Validate()).To(Succeed())
@@ -183,5 +209,28 @@ var _ = Describe("several delegated agents", func() {
 		for _, bad := range []string{"a b", "../a", strings.Repeat("a", 65)} {
 			Expect(AgentRunRequest{Input: "x", AgentID: bad}.Validate()).NotTo(Succeed(), bad)
 		}
+	})
+})
+
+var _ = Describe("agent runs that wait", func() {
+	It("is a feature level of this host that no manifest field needs", func() {
+		Expect(HostFeatureLevel).To(BeNumerically(">=", AgentRunWaitFeatureLevel))
+		Expect(AgentRunWaitFeatureLevel).To(BeNumerically(">", DelegatedAgentsFeatureLevel))
+	})
+
+	It("writes the limit of an agent only when it has one", func() {
+		none, err := json.Marshal(DelegationAgentRef{ID: "a1", Name: "A"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(none)).NotTo(ContainSubstring("runsAtOnce"))
+		one, err := json.Marshal(DelegationAgentRef{ID: "a1", Name: "A", RunsAtOnce: 3})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(one)).To(ContainSubstring(`"runsAtOnce":3`))
+	})
+
+	It("writes the place of a waiting run", func() {
+		b, err := json.Marshal(AgentRunResult{Delegation: "d", Run: "r", Status: AgentRunWaiting, Place: 2})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(b)).To(ContainSubstring(`"status":"waiting"`))
+		Expect(string(b)).To(ContainSubstring(`"place":2`))
 	})
 })

@@ -55,7 +55,10 @@ type Options struct {
 	DenyAddrs func() []netip.Prefix
 	// Distributed refuses local commands: they would run on whichever frontend
 	// serves the request.
-	Distributed                              bool
+	Distributed bool
+	// FileLimits are the limits of the files kept from one tool result. Nil:
+	// the defaults. It is read at each call.
+	FileLimits                               func() FileLimits
 	Clock                                    func() time.Time
 	IdleTimeout, ConnectTimeout, CallTimeout time.Duration
 }
@@ -101,7 +104,13 @@ type Tool struct {
 	Schema                 json.RawMessage
 	// Meta is the _meta of the tool, where MCP Apps declare their view.
 	Meta map[string]any
-	Run  func(ctx context.Context, args json.RawMessage) (string, error)
+	// Run returns the text for the model. It never holds a blob of an embedded
+	// resource; the text of a text resource is in it when the result has no
+	// text of its own.
+	Run func(ctx context.Context, args json.RawMessage) (string, error)
+	// RunFiles runs the tool like Run, and also returns the resources that the
+	// result embeds, as files.
+	RunFiles func(ctx context.Context, args json.RawMessage) (out string, files []File, err error)
 	// RunApp runs the tool like Run, and also returns the full result for an
 	// app: the structured content that the model's text leaves out.
 	RunApp func(ctx context.Context, args json.RawMessage) (mcpapps.CallResult, error)
@@ -118,6 +127,10 @@ type session struct {
 	// hidden are the values scrub removes from the server's answers.
 	hidden []string
 }
+
+// appFilesNote tells the model that the files of a tool with an app view are
+// not saved, so it does not look for them.
+const appFilesNote = "The files were not saved: a tool with an app view does not save files."
 
 // Service is the connectors of the users and the MCP sessions they open. The
 // session cache lives in the memory of one frontend: in a cluster the records
@@ -695,24 +708,31 @@ func (s *Service) toolsOf(ctx context.Context, user string, c Connector) ([]Tool
 		}
 		tools = append(tools, Tool{ConnectorID: c.ID, Connector: c.Name, Name: name, Description: scrub(t.Description, se.hidden), Schema: schema, Meta: t.Meta,
 			Run: func(ctx context.Context, args json.RawMessage) (string, error) {
-				out, _, err := s.call(ctx, c, se, name, args)
+				out, _, _, err := s.call(ctx, c, se, name, args)
 				return out, err
 			},
+			RunFiles: func(ctx context.Context, args json.RawMessage) (string, []File, error) {
+				out, files, _, err := s.call(ctx, c, se, name, args)
+				return out, files, err
+			},
 			RunApp: func(ctx context.Context, args json.RawMessage) (mcpapps.CallResult, error) {
-				out, raw, err := s.call(ctx, c, se, name, args)
+				out, files, raw, err := s.call(ctx, c, se, name, args)
+				if err == nil && len(files) > 0 {
+					out = strings.TrimLeft(out+"\n"+appFilesNote, "\n")
+				}
 				return mcpapps.CallResult{Text: out, Result: raw}, err
 			}})
 	}
 	return tools, ""
 }
 
-// call runs a tool and returns the text for the model and the full result for
-// an app.
-func (s *Service) call(ctx context.Context, c Connector, se *session, name string, args json.RawMessage) (string, json.RawMessage, error) {
+// call runs a tool and returns the text for the model, the files the result
+// embeds and the full result for an app.
+func (s *Service) call(ctx context.Context, c Connector, se *session, name string, args json.RawMessage) (string, []File, json.RawMessage, error) {
 	var in map[string]any
 	if len(args) > 0 && string(args) != "null" {
 		if err := json.Unmarshal(args, &in); err != nil {
-			return "", nil, fmt.Errorf("the arguments of %s are not a JSON object", name)
+			return "", nil, nil, fmt.Errorf("the arguments of %s are not a JSON object", name)
 		}
 	}
 	s.mu.Lock()
@@ -725,7 +745,7 @@ func (s *Service) call(ctx context.Context, c Connector, se *session, name strin
 	}
 	s.mu.Unlock()
 	if stale {
-		return "", nil, fmt.Errorf("the connector %s is on a private address, which an administrator no longer allows", c.Name)
+		return "", nil, nil, fmt.Errorf("the connector %s is on a private address, which an administrator no longer allows", c.Name)
 	}
 	cctx, cancel := context.WithTimeout(ctx, s.o.CallTimeout)
 	defer cancel()
@@ -739,34 +759,73 @@ func (s *Service) call(ctx context.Context, c Connector, se *session, name strin
 		}
 		s.mu.Unlock()
 		if cctx.Err() != nil {
-			return "", nil, fmt.Errorf("the tool %s of %s did not answer within %s", name, c.Name, s.o.CallTimeout)
+			return "", nil, nil, fmt.Errorf("the tool %s of %s did not answer within %s", name, c.Name, s.o.CallTimeout)
 		}
 		sec, _ := s.open(ctx, c)
 		out := commandOutput(se.conn.tail, c, sec)
 		if se.conn.tail != nil {
 			xlog.Warn("A tool of an MCP connector failed", "connector", c.Name, "tool", name, "error", redact(err.Error(), c, sec), "command_output", out)
 		}
-		return "", nil, stderrtail.Wrap(fmt.Errorf("the tool %s of %s failed: %s", name, c.Name, redact(err.Error(), c, sec)), out)
+		return "", nil, nil, stderrtail.Wrap(fmt.Errorf("the tool %s of %s failed: %s", name, c.Name, redact(err.Error(), c, sec)), out)
 	}
 	s.mu.Lock()
 	se.last = s.o.Clock()
 	s.mu.Unlock()
 	var texts []string
+	// other is the content that is neither text nor an embedded resource.
+	var other []mcp.Content
+	// resources is the text of the text resources.
+	var resources []string
+	embedded := false
 	for _, ct := range res.Content {
-		if tc, ok := ct.(*mcp.TextContent); ok {
-			texts = append(texts, tc.Text)
+		switch v := ct.(type) {
+		case *mcp.TextContent:
+			texts = append(texts, v.Text)
+		case *mcp.EmbeddedResource:
+			embedded = true
+			if r := v.Resource; r != nil && r.Blob == nil && r.Text != "" {
+				resources = append(resources, r.Text)
+			}
+		default:
+			other = append(other, ct)
 		}
 	}
+	files, notes := resultFiles(res, se.hidden, s.fileLimits())
 	var out string
 	switch {
-	case len(texts) == 0:
-		raw, _ := json.Marshal(res.Content)
-		out = string(raw)
 	case len(texts) == 1:
 		out = texts[0]
-	default:
+	case len(texts) > 1:
 		raw, _ := json.Marshal(texts)
 		out = string(raw)
+	case !embedded:
+		raw, _ := json.Marshal(res.Content)
+		out = string(raw)
+	default:
+		// The bytes of a resource must not reach the model as JSON.
+		var lines []string
+		if len(other) > 0 {
+			raw, _ := json.Marshal(other)
+			lines = append(lines, string(raw))
+		}
+		if len(files) > 0 {
+			names := make([]string, len(files))
+			for i, f := range files {
+				names[i] = f.Name
+			}
+			lines = append(lines, "The tool returned files: "+strings.Join(names, ", "))
+		}
+		out = strings.Join(lines, "\n")
+	}
+	if len(notes) > 0 {
+		out = strings.TrimPrefix(out+"\n"+strings.Join(notes, "\n"), "\n")
+	}
+	// A document that is only a resource must reach the model also when its
+	// file is not saved, or the model has no tool to read it. It comes last, so
+	// that a cut takes its end and not the lines above. It is scrubbed before
+	// the cut, which could leave a part of a secret.
+	if len(texts) == 0 && len(resources) > 0 {
+		out = strings.TrimPrefix(out+"\n"+capText(scrub(strings.Join(resources, "\n"), se.hidden)), "\n")
 	}
 	if res.IsError {
 		out = "tool error: " + out
@@ -775,7 +834,7 @@ func (s *Service) call(ctx context.Context, c Connector, se *session, name strin
 	if len(se.hidden) > 0 && full != nil {
 		full = json.RawMessage(scrub(string(full), se.hidden))
 	}
-	return scrub(out, se.hidden), full, nil
+	return scrub(out, se.hidden), files, full, nil
 }
 
 // ReadResource reads a ui:// resource of the user's own enabled connector.

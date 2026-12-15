@@ -82,6 +82,13 @@ test('library drafts accept references and refuse secrets before sending', () =>
   assert.equal(validateSourceDraft({ ...ok, url: 'https://u:pw@library.example/x' }).url, 'urlCredentials')
   assert.equal(validateSourceDraft({ ...ok, url: 'https://library.example/x?token=abc' }).url, 'urlQuery')
   assert.equal(validateSourceDraft({ ...ok, url: 'ftp://library.example/x' }).url, 'url')
+  for (const url of ['oci://registry.example/libraries/sample:latest', 'OCI://localhost:5000/lib', `oci://registry.example/lib@sha256:${'a'.repeat(64)}`]) {
+    assert.equal(validateSourceDraft({ ...ok, url }).url, undefined, url)
+  }
+  assert.equal(validateSourceDraft({ ...ok, url: 'oci://u:pw@registry.example/lib' }).url, 'urlCredentials')
+  assert.equal(validateSourceDraft({ ...ok, url: 'oci://registry.example/lib?token=abc' }).url, 'urlQuery')
+  assert.equal(validateSourceDraft({ ...ok, url: 'oci://' }).url, 'url')
+  assert.equal(validateSourceDraft({ ...ok, url: 'oci://registry.example/a b' }).url, 'url')
   assert.equal(validateSourceDraft({ ...ok, authReference: 'ghp_ABCdef123456' }).authReference, 'reference')
   assert.equal(validateSourceDraft({ ...ok, authReference: 'Bearer abc' }).authReference, 'reference')
   assert.equal(validateSourceDraft({ ...ok, authReference: 'library-token' }).authReference, undefined)

@@ -2,13 +2,15 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Callout } from '../ui'
+import './host-access.css'
+import { AppIcon } from './AddonBits'
 import { hostGrantsApi } from '../../utils/addonsClient'
 import { approvalRequest } from './approvalRequest'
 import { UntrustedNotice } from './AddonBits'
 import { signedBy } from './addonState'
 import AddonOpStatus from './AddonOpStatus'
 import CredentialHosts from './CredentialHosts'
-import HostAccessList from './HostAccessList'
+import HostAccessList, { UnavailableOps } from './HostAccessList'
 import HostDialog from './HostDialog'
 import UnsignedTick from './UnsignedTick'
 import { useHostPreview } from './useHostPreview'
@@ -63,11 +65,14 @@ export default function ApproveUpgradeDialog({ addon, sourceId, upgrade, onClose
         </>
       )}
     >
-      <p>{t('hostAccess.approve.body', { name: addon.title, current: addon.version })}</p>
+      <div className="ha-who">
+        <AppIcon src={`/api/addons/apps/${encodeURIComponent(addon.id)}/icon`} id={addon.id} name={addon.title} size={40} />
+        <p className="ha-who__text">{t('hostAccess.approve.body', { name: addon.title, current: addon.version })}</p>
+      </div>
       {running && <Callout tone="info" role="status" testId="approve-running">{t('hostAccess.approve.running')}</Callout>}
       {op && !failedOp && <AddonOpStatus op={op} name={addon.title} version={addon.version} onCancel={upgrade.cancel} />}
       {!op && note && <AddonOpStatus note={note} name={addon.title} version={addon.version} onDismissNote={upgrade.closeNote} />}
-      {host.status === 'loading' && <p className="ao-quiet" role="status" data-testid="approve-loading">{t(host.slow ? 'hostAccess.loadingSlow' : 'hostAccess.loading')}</p>}
+      {host.status === 'loading' && <p className="ha-empty" role="status" data-testid="approve-loading">{t(host.slow ? 'hostAccess.loadingSlow' : 'hostAccess.loading')}</p>}
       {host.status === 'error' && (
         <Callout tone="error" role="alert" testId="approve-preview-error" actions={<Button size="sm" icon="refresh" onClick={host.retry}>{t('catalog.retry')}</Button>}>
           {describeError(host.error, t)}
@@ -75,6 +80,7 @@ export default function ApproveUpgradeDialog({ addon, sourceId, upgrade, onClose
       )}
       {ready && host.preview.official !== true && <UntrustedNotice library={entry.sourceId} signer={signedBy(null, host.preview)} testId="approve-untrusted-source" />}
       {ready && <HostAccessList ops={host.preview.ops} ticked={host.ticked} onTick={host.setTick} added={added} testId="approve" locked={host.preview.locked} />}
+      {ready && <UnavailableOps items={host.preview.unavailable} testId="approve" />}
       {ready && <CredentialHosts hosts={host.preview.credentialHosts} testId="approve-credential-hosts" />}
       {needsAck && (
         <Callout tone="warn" testId="approve-unsigned-control">
@@ -102,7 +108,7 @@ export function WaitingBanner({ addon, onReview, busy = false, op = null, note =
   const version = addon.pendingUpgrade.version
   const names = { name: addon.title, version }
   const review = (label) => (
-    <Button size="sm" disabled={busy} onClick={onReview} aria-label={t('hostAccess.waiting.reviewNamed', { name: addon.title })} data-testid="host-waiting-review">{label}</Button>
+    <Button size="sm" variant={label === t('hostAccess.waiting.review') ? 'primary' : 'secondary'} disabled={busy} onClick={onReview} aria-label={t('hostAccess.waiting.reviewNamed', { name: addon.title })} data-testid="host-waiting-review">{label}</Button>
   )
   if (stage === 'queued' || stage === 'running') {
     return (
@@ -144,6 +150,12 @@ export function WaitingBanner({ addon, onReview, busy = false, op = null, note =
       actions={review(t('hostAccess.waiting.review'))}
     >
       {t('hostAccess.waiting.body', { current: addon.version, count: addon.pendingUpgrade.delta.length })}
+      {addon.pendingUpgrade.delta.length > 0 && (
+        <span className="ha-adds" data-testid="host-waiting-adds">
+          <span className="ha-adds__label">{t('hostAccess.waiting.adds')}</span>
+          {addon.pendingUpgrade.delta.map(n => <code key={n} className="ha-adds__op">{n}</code>)}
+        </span>
+      )}
       {full && upgrade && note && <AddonOpStatus note={note} name={addon.title} version={addon.version} onDismissNote={upgrade.closeNote} />}
     </Callout>
   )

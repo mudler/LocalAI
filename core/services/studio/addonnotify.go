@@ -25,9 +25,30 @@ const (
 
 // AddonBinding is a binding as the delegated operations of add-ons see it.
 type AddonBinding struct {
-	Binding connectors.Binding
+	Available   bool
+	Channels    []connectors.Channel
+	NotifyLabel string
+	Binding     connectors.Binding
 	// Buttons is set when the kind of the binding shows actions as buttons.
 	Buttons bool
+	// Notify is where a message for the owner goes: the chat the owner set, or
+	// the one chat the host can take without a doubt (see
+	// connectors.Binding.EffectiveNotify). Chat is empty when there is none.
+	Notify connectors.NotifyTarget
+}
+
+// notifyTarget says where a message for the owner of b goes. It reads the
+// sender log only when the owner set no chat.
+func (c *Connectors) notifyTarget(ctx context.Context, b connectors.Binding) connectors.NotifyTarget {
+	if b.NotifyChat != "" || b.CredentialsOnly() {
+		return b.EffectiveNotify(nil, c.o.Clock())
+	}
+	senders, err := c.o.Store.Senders(ctx, b.ID, 0)
+	if err != nil {
+		c.log.Warn("studio: could not read the senders to find a notification chat", "binding", b.ID, "error", err)
+		return connectors.NotifyTarget{}
+	}
+	return b.EffectiveNotify(senders, c.o.Clock())
 }
 
 // AddonBindingOf reads a binding for the delegated operations. It is
@@ -37,35 +58,96 @@ func (c *Connectors) AddonBindingOf(ctx context.Context, id string) (AddonBindin
 	if err != nil {
 		return AddonBinding{}, err
 	}
+	return c.addonBinding(ctx, b), nil
+}
+
+func (c *Connectors) addonBinding(ctx context.Context, b connectors.Binding) AddonBinding {
 	k := c.kindOf(ctx, b)
-	return AddonBinding{Binding: b, Buttons: k != nil && k.Actions}, nil
+	ab := AddonBinding{Binding: b, Buttons: k != nil && k.Actions, Notify: c.notifyTarget(ctx, b), Available: c.canReceiveReports(ctx, b)}
+	for _, ch := range b.Channels {
+		if ch.Approved {
+			ab.Channels = append(ab.Channels, ch)
+			if ch.ID == ab.Notify.Chat && ch.ID != ch.Label {
+				ab.NotifyLabel = ch.Label
+			}
+		}
+	}
+	return ab
 }
 
 // PostAddonMessage sends the message of an add-on to the notification chat of
 // a binding, through the outbox, so the limit of the binding applies. The
 // actions are buttons on a kind that shows them; on any other kind the
 // message ends with the words to reply with, each a label and code, in the
-// language of the binding. onFail runs when a queued message could not be
-// sent in the end; it may be nil.
-func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, onFail func()) (queued bool, err error) {
-	b, err := c.o.Store.GetBinding(ctx, bindingID)
-	if err != nil || !b.Enabled || b.NotifyChat == "" || b.CredentialsOnly() {
-		return false, ErrBindingOff
-	}
-	hint := ""
-	if len(actions) > 0 {
+// language of the binding. files are staged copies that go after the text;
+// results says what becomes of each. A copy reported as sending is this
+// manager's to delete, unless PostAddonMessage fails. onFail runs when a
+// queued message could not be sent in the end; it may be nil.
+func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func()) (queued bool, results []contract.MessageFileResult, err error) {
+	return c.PostCheckedAddonMessage(ctx, bindingID, text, actions, code, files, onFail, "", nil)
+}
+
+// PostCheckedAddonMessage pins a targeted notification to the chat that
+// the host authorized. The outbox calls check on each delayed copy.
+func (c *Connectors) PostCheckedAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func(), chat string, check func(context.Context) bool) (bool, []contract.MessageFileResult, error) {
+	return c.postOwner(ctx, Post{Binding: bindingID, Text: text, Actions: actions, Chat: chat, check: check, OnFail: func(err error) {
+		c.log.Warn("studio: could not send a queued add-on message", "binding", bindingID, "error", err)
+		if onFail != nil {
+			onFail()
+		}
+	}}, files, func(v hostmsg.Voice) string {
 		words := make([]string, len(actions))
 		for i, a := range actions {
 			words[i] = strings.TrimSpace(a.Label + " " + code)
 		}
-		hint = c.voice(ctx, b, "", b.NotifyChat).T("addon_action.hint", "words", strings.Join(words, ", "))
-	}
-	return c.Post(ctx, Post{Binding: b.ID, Chat: b.NotifyChat, Text: text, Actions: actions, Hint: hint, OnFail: func(err error) {
-		c.log.Warn("studio: could not send a queued add-on message", "binding", b.ID, "error", err)
-		if onFail != nil {
-			onFail()
+		return v.T("addon_action.hint", "words", strings.Join(words, ", "))
+	})
+}
+
+// PostReminder is PostAddonMessage for a reminder that the host wrote itself.
+// On a kind without buttons the message ends with the host message hintKey,
+// which names the words to reply with, in the language of the binding.
+func (c *Connectors) PostReminder(ctx context.Context, bindingID, text string, actions []contract.MessageAction, hintKey string) error {
+	// The words of a reminder are the person's: they stay out of the logs.
+	_, _, err := c.postOwner(ctx, Post{Binding: bindingID, Text: text, Actions: actions, Private: true}, nil, func(v hostmsg.Voice) string {
+		if hintKey == "" {
+			return ""
 		}
-	}})
+		return v.T(hintKey)
+	})
+	return err
+}
+
+// postOwner sends p, and the files after it, to the notification chat of its
+// binding. hintOf is asked only for a message with actions.
+func (c *Connectors) postOwner(ctx context.Context, p Post, files []connectors.OutboundFile,
+	hintOf func(hostmsg.Voice) string) (queued bool, results []contract.MessageFileResult, err error) {
+	b, err := c.o.Store.GetBinding(ctx, p.Binding)
+	if err != nil || !b.Enabled || b.CredentialsOnly() {
+		return false, nil, ErrBindingOff
+	}
+	chat := c.notifyTarget(ctx, b).Chat
+	if p.check != nil && p.Chat != chat {
+		// A non-default destination requires both channel approval and a live
+		// grant. Post applies the grant check again to each file and delayed copy.
+		ch, ok := b.FindChannel(p.Chat)
+		if !ok || !ch.Approved || !c.canReceiveReports(ctx, b) {
+			return false, nil, ErrBindingOff
+		}
+		chat = p.Chat
+	}
+	if chat == "" {
+		return false, nil, ErrBindingOff
+	}
+	p.Chat = chat
+	if len(p.Actions) > 0 {
+		p.Hint = hintOf(c.voice(ctx, b, "", chat))
+	}
+	after, results := c.addFiles(ctx, b, &p, files)
+	if queued, err = c.Post(ctx, p, after...); err != nil {
+		return false, nil, err
+	}
+	return queued, results, nil
 }
 
 // answerAddonTap answers a tap on a button of an add-on's message. The ID of
@@ -136,8 +218,19 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 	// delegation: the answer stands while that connection is still one of
 	// them.
 	allowed := slices.ContainsFunc(d.Connections(), func(cn delegations.Connection) bool { return cn.Binding == b.ID })
+	if a.Route != nil {
+		allowed = allowed && c.o.NotificationAllowed != nil && c.o.NotificationAllowed(ctx, a)
+	}
 	if a.Conversation != "" {
 		allowed = d.ConversationsAllowed() && conversationStands(ctx, store, a)
+		// Check the stored origin even if the callback omits its group flag
+		// or describes the same destination as a direct chat.
+		allowed = allowed && c.conversationStillOpen(ctx, b, a.HostChat, a.Chat, a.Thread)
+		if c.directAt(ctx, b.ID, a.HostChat) {
+			allowed = allowed && m.Direct
+		} else {
+			allowed = allowed && a.Thread == m.Thread && c.groupOwner(ctx, b, a.HostChat, m)
+		}
 	}
 	if err != nil || !ok || !allowed || d.UserID != b.Owner || d.AddonID != a.AddonID {
 		return v.T("addon_action.gone")
@@ -166,8 +259,7 @@ func (c *Connectors) OwnerAddonBindings(ctx context.Context, owner string) ([]Ad
 		if b.CredentialsOnly() || b.Owner != owner {
 			continue
 		}
-		k := c.kindOf(ctx, b)
-		out = append(out, AddonBinding{Binding: b, Buttons: k != nil && k.Actions})
+		out = append(out, c.addonBinding(ctx, b))
 	}
 	return out, nil
 }

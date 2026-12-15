@@ -1,4 +1,5 @@
 import { API_CONFIG } from './config'
+import { localDailyPath, localHistoryPath, nodeDailyPath, nodeHistoryPath, nodesDailyPath, NODES_HISTORY_PATH } from './nodeTelemetry'
 import { apiUrl } from './basePath'
 import { chatsListPath } from './chatsQuery'
 import { addonsApi } from './addonsClient'
@@ -292,6 +293,9 @@ export const chatsApi = {
   subAgents: (id) => fetchJSON(`${API_CONFIG.endpoints.chat(id)}/agents`),
   subAgentMessages: (id, agentId) => fetchJSON(`${API_CONFIG.endpoints.chat(id)}/agents/${encodeURIComponent(agentId)}/messages`),
   stopSubAgent: (id, agentId) => postJSON(`${API_CONFIG.endpoints.chat(id)}/agents/${encodeURIComponent(agentId)}/stop`, {}),
+  answerSubAgent: (id, agentId, request, text) => postJSON(`${API_CONFIG.endpoints.chat(id)}/agents/${encodeURIComponent(agentId)}/answer`, { request, text }),
+  // As answerAddonAction: the header keeps tools and keys from approving.
+  approveSubAgent: (id, agentId, request, approve) => fetchJSON(`${API_CONFIG.endpoints.chat(id)}/agents/${encodeURIComponent(agentId)}/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LocalAI-Confirm': request }, body: JSON.stringify({ request, approve }) }),
   // The server returns at most 1000 entries a call, oldest first, so a long
   // chat is read page by page: the newest messages are on the last page.
   messages: async (id, after = 0) => {
@@ -325,6 +329,8 @@ export const chatsApi = {
   editPending: (id, pid, text) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'PATCH', body: JSON.stringify({ text }) }),
   cancelPending: (id, pid) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'DELETE' }),
   sendNow: (id) => postJSON(API_CONFIG.endpoints.chatSendNow(id), {}),
+  // Takes a chat out of the line of its agent, which has no free place.
+  stopWaiting: (id) => postJSON(API_CONFIG.endpoints.chatStopWaiting(id), {}),
   stop: (id) => postJSON(API_CONFIG.endpoints.chatStop(id), {}),
   // The context commands: compact answers the sizes { before, after } in tokens.
   compact: (id) => postJSON(`${API_CONFIG.endpoints.chat(id)}/compact`, {}),
@@ -781,6 +787,11 @@ export const chatConnectorsApi = {
   // What each kind of sender may do on a connection, for the state in the body
   // (agent_id, caps, allow...). Writes nothing; fields left out keep the saved value.
   accessPreview: (id, body) => postJSON(`/api/chats/connectors/${enc2(id)}/access/preview`, body || {}),
+  // Where the messages for the owner go, and the chats the host knows for the
+  // connection: { notify_chat, using_chat, using_source, choices: [{ chat, name, source, direct }] }.
+  // setNotify chooses one of those chats (the person's own session; an add-on cannot).
+  notify: (id) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`),
+  setNotify: (id, chat) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`, { method: 'PUT', body: JSON.stringify({ chat }) }),
   // Makes a binding of the caller shareable: { resource_id, shared_with }, the
   // ID of the binding in /api/shares/connection (sharesApi).
   share: (id) => postJSON(`/api/chats/connectors/${enc2(id)}/share`, {}),
@@ -948,6 +959,9 @@ export const chatPushApi = {
 // Resources API
 export const resourcesApi = {
   get: () => fetchJSON(API_CONFIG.endpoints.resources),
+  // This host's readings over a window, and day by day (admin; see nodeTelemetry.js).
+  history: (window) => fetchJSON(localHistoryPath(window)),
+  daily: (days) => fetchJSON(localDailyPath(days)),
 }
 
 // Operations API
@@ -956,6 +970,8 @@ export const operationsApi = {
   cancel: (jobID) => postJSON(API_CONFIG.endpoints.cancelOperation(jobID), {}),
   pause: (jobID) => postJSON(API_CONFIG.endpoints.pauseOperation(jobID), {}),
   dismiss: (jobID) => postJSON(API_CONFIG.endpoints.dismissOperation(jobID), {}),
+  // Replays the request stored with a failed model install; 404 when none is.
+  retry: (jobID) => postJSON(API_CONFIG.endpoints.retryOperation(jobID), {}),
   history: () => fetchJSON(API_CONFIG.endpoints.operationsHistory),
   clearHistory: () => fetchJSON(API_CONFIG.endpoints.operationsHistory, { method: 'DELETE' }),
 }
@@ -964,6 +980,17 @@ export const operationsApi = {
 export const settingsApi = {
   get: () => fetchJSON(API_CONFIG.endpoints.settings),
   save: (body) => postJSON(API_CONFIG.endpoints.settings, body),
+}
+
+// Storage reclaim (admin).
+//   status()                  -> { categories: [...], recent_events: [...] }
+//   reclaim(category, dryRun) -> the plan; only dryRun false deletes
+export const storageApi = {
+  status: () => fetchJSON(API_CONFIG.endpoints.storage),
+  reclaim: (category, dryRun) => postJSON(API_CONFIG.endpoints.storageReclaim, { category, dry_run: dryRun }),
+  // Dry runs of the models: the state of each one, and the plan for an install.
+  modelStates: () => postJSON(API_CONFIG.endpoints.storageReclaim, { category: 'models', dry_run: true, include_items: true }),
+  installPlan: (bytes) => postJSON(API_CONFIG.endpoints.storageReclaim, { category: 'models', dry_run: true, incoming_bytes: bytes }),
 }
 
 // The disk prompt cache of llama.cpp.
@@ -1343,6 +1370,7 @@ export const usageApi = {
 // Admin Users API
 export const adminUsersApi = {
   list: () => fetchJSON('/api/auth/admin/users'),
+  getLimit: () => fetchJSON('/api/auth/user-limit'),
   setRole: (id, role) => fetchJSON(`/api/auth/admin/users/${encodeURIComponent(id)}/role`, {
     method: 'PUT', body: JSON.stringify({ role }), headers: { 'Content-Type': 'application/json' },
   }),
@@ -1478,6 +1506,12 @@ export const clusterApi = {
 }
 
 export const nodesApi = {
+  // The storage reclaim of one worker. A field set to null removes its
+  // override; dry_run false deletes.
+  storage: (id) => fetchJSON(API_CONFIG.endpoints.nodeReclaim(id)),
+  setStorage: (id, body) => fetchJSON(API_CONFIG.endpoints.nodeReclaimSettings(id), { method: 'PUT', body: JSON.stringify(body) }),
+  clearStorage: (id, category) => fetchJSON(`${API_CONFIG.endpoints.nodeReclaimSettings(id)}?category=${enc(category)}`, { method: 'DELETE' }),
+  runStorage: (id, category, dryRun) => postJSON(API_CONFIG.endpoints.nodeReclaimRun(id), { category, dry_run: dryRun }),
   list: () => fetchJSON(API_CONFIG.endpoints.nodes),
   get: (id) => fetchJSON(API_CONFIG.endpoints.node(id)),
   delete: (id) => fetchJSON(API_CONFIG.endpoints.node(id), { method: 'DELETE' }),
@@ -1485,6 +1519,13 @@ export const nodesApi = {
   resume: (id) => postJSON(API_CONFIG.endpoints.nodeResume(id), {}),
   approve: (id) => postJSON(API_CONFIG.endpoints.nodeApprove(id), {}),
   getModels: (id) => fetchJSON(API_CONFIG.endpoints.nodeModels(id)),
+  // One worker's readings over a window, and day by day (optional telemetry, see nodeTelemetry.js).
+  history: (id, window) => fetchJSON(nodeHistoryPath(id, window)),
+  daily: (id, days) => fetchJSON(nodeDailyPath(id, days)),
+  dailyAll: (days) => fetchJSON(nodesDailyPath(days)),
+  historyAll: () => fetchJSON(NODES_HISTORY_PATH),
+  // The fleet totals of the readings (admin).
+  summary: () => fetchJSON('/api/nodes/summary'),
   getBackends: (id) => fetchJSON(API_CONFIG.endpoints.nodeBackends(id)),
   // installBackend installs a gallery backend on a single node. opts can
   // override the gallery path and supply a direct URI (OCI image / URL / file
@@ -1536,6 +1577,17 @@ export const nodesApi = {
     body: JSON.stringify({ value }),
   }),
   resetVramBudget: (id) => fetchJSON(API_CONFIG.endpoints.nodeVramBudget(id), {
+    method: 'DELETE',
+  }),
+  // Sticky admin override of the node's routing weight (integer >= 1, default
+  // 100). It applies to the next routing decision; resetWeight restores the
+  // default.
+  updateWeight: (id, weight) => fetchJSON(API_CONFIG.endpoints.nodeWeight(id), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ weight }),
+  }),
+  resetWeight: (id) => fetchJSON(API_CONFIG.endpoints.nodeWeight(id), {
     method: 'DELETE',
   }),
   // The memory limits a node runs with, each with its source (override,

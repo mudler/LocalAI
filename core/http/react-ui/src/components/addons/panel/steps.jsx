@@ -5,13 +5,14 @@ import Icon from '../../Icon'
 import { Button, Callout, SkeletonRows, Tag } from '../../ui'
 import { apiUrl } from '../../../utils/basePath'
 import { MAX_CONNECTIONS, bindingNote } from '../../../addons/delegationCalls'
-import { agentName, bindingName, keyWords, missingAddonGrant, toolFacts } from '../../../addons/delegationModel'
+import { agentName, bindingName, destinationFields, hasDestinations, keyWords, missingDefaults, missingAddonGrant, toolFacts } from '../../../addons/delegationModel'
 import { grantsOf } from '../../../addons/setupFlow'
 import { monogram } from '../addonState'
 import ToolPicker from '../page/ToolPicker'
 import { Choice } from '../page/SetupTab'
+import DestinationFields from '../page/DestinationFields'
 import { NEW_CONNECTION } from '../page/ConnectionsSection'
-import { bindingOf, changeWords, connectionWords, grantTitle, list, titleOf } from '../page/words'
+import { changeWords, routeWords, grantTitle, list, titleOf } from '../page/words'
 
 const editor = (agent) => apiUrl(`/app/agents/${encodeURIComponent(agent)}/edit`)
 
@@ -236,12 +237,13 @@ export function ReachStep({ panel }) {
   const several = purposes.length > 0
   const chosen = reach.connections
   const of = (id) => chosen.find(c => c.binding === id)
+  const update = (id, patch) => panel.setReach({ connections: chosen.map(c => c.binding === id ? { ...c, ...patch } : c) })
   const set = (id, on, forPurposes = []) => {
     if (!on) panel.setReach({ connections: chosen.filter(c => c.binding !== id) })
     else if (!several) panel.setReach({ connections: [{ binding: id, purposes: [] }] })
     // Touching a purpose ends "every purpose": what is ticked is what it takes.
-    else if (of(id)) panel.setReach({ connections: chosen.map(c => (c.binding === id ? { binding: id, purposes: forPurposes } : c)) })
-    else panel.setReach({ connections: [...chosen, { binding: id, purposes: forPurposes }] })
+    else if (of(id)) update(id, { purposes: forPurposes, every: false })
+    else panel.setReach({ connections: [...chosen, { binding: id, purposes: forPurposes, ...destinationFields(view) }] })
   }
   const models = reach.model && !panel.models.includes(reach.model) ? [reach.model, ...panel.models] : panel.models
   const gone = chosen.filter(c => !bindings.some(b => b.id === c.binding))
@@ -250,8 +252,8 @@ export function ReachStep({ panel }) {
       {asks.connection && (
         <section aria-label={t('panel.reachTitle')}>
           <h3 className="ao-box__title">{t('panel.reachTitle')}</h3>
-          <p className="ao-note">{t(several ? 'connections.note' : 'connections.noteOne')}</p>
-          {bindings.length === 0 && <p className="ao-note">{t('setup.connection.noneBody')}</p>}
+          <p className="ao-note">{t(asks.reminderConnection ? 'connections.noteReminders' : several ? 'connections.note' : 'connections.noteOne')}</p>
+          {bindings.length === 0 && <p className="ao-note">{t(asks.reminderConnection ? 'setup.connection.noneBodyReminders' : 'setup.connection.noneBody')}</p>}
           <ul className="ao-changes">
             {gone.map(c => (
               <li key={c.binding} className="ao-change">
@@ -265,7 +267,7 @@ export function ReachStep({ panel }) {
               const full = !c && several && chosen.length >= MAX_CONNECTIONS
               return (
                 <li key={b.id} className="ao-change" data-testid="panel-connection" data-binding={b.id}>
-                  <input type="checkbox" className="dk-check" checked={Boolean(c)} disabled={panel.busy || full} onChange={(e) => set(b.id, e.target.checked)} aria-label={bindingName(b)} />
+                  <input type="checkbox" className="dk-check" checked={Boolean(c)} disabled={panel.busy || full || (b.unavailable && !c)} onChange={(e) => set(b.id, e.target.checked)} aria-label={bindingName(b)} />
                   <div className="ao-change__text">
                     <span className="ao-row__name">{bindingName(b)}</span>
                     <span className="ao-note">{b.buttons ? t('connections.buttons', { kind: b.kind }) : b.kind}</span>
@@ -276,7 +278,7 @@ export function ReachStep({ panel }) {
                           const rest = (c?.every ? purposes.map(x => x.id) : c?.purposes || []).filter(x => x !== p.id)
                           return (
                             <label key={p.id} className="dk-choice ao-choice">
-                              <input type="checkbox" className="dk-check" checked={on} disabled={panel.busy || full}
+                              <input type="checkbox" className="dk-check" checked={on} disabled={panel.busy || full || b.unavailable}
                                 onChange={(e) => set(b.id, true, e.target.checked ? [...rest, p.id] : rest)} data-testid={`panel-purpose-${b.id}-${p.id}`} />
                               <span title={keyWords(p, 'description', i18n.language)}>{keyWords(p, 'title', i18n.language)}</span>
                             </label>
@@ -285,7 +287,10 @@ export function ReachStep({ panel }) {
                       </span>
                     )}
                     {several && c && !c.every && !c.purposes.length && <span className="ao-note ao-warn-text">{t('panel.choosePurpose')}</span>}
-                    {note && <span className="ao-note ao-warn-text">{t(`delegation.note.${note}`)}</span>}
+                    {hasDestinations(view) && c && !b.unavailable && (
+                      <DestinationFields binding={b} grant={c} disabled={panel.busy} onChange={patch => update(b.id, patch)} />
+                    )}
+                    {note && !(hasDestinations(view) && note === 'noChat') && <span className="ao-note ao-warn-text">{t(`delegation.note.${note}`)}</span>}
                   </div>
                 </li>
               )
@@ -312,8 +317,8 @@ export function ReachStep({ panel }) {
       <ul className="ao-rows">
         {(asks.inbox || asks.notifyInbox) && (
           <Choice checked={reach.inbox} disabled={panel.busy} onChange={(on) => panel.setReach({ inbox: on })}
-            label={t(asks.notifyInbox && !asks.inbox ? 'connections.inbox' : 'delegation.inbox')}
-            note={[asks.inbox ? t('delegation.inboxNote') : '', asks.notifyInbox ? t('connections.inboxNote') : ''].filter(Boolean).join(' ')}
+            label={t(asks.reminderInbox ? 'delegation.remindInbox' : asks.notifyInbox && !asks.inbox ? 'connections.inbox' : 'delegation.inbox')}
+            note={asks.reminderInbox ? t('delegation.remindInboxNote') : [asks.inbox ? t('delegation.inboxNote') : '', asks.notifyInbox ? t('connections.inboxNote') : ''].filter(Boolean).join(' ')}
             testId="panel-inbox" />
         )}
         {asks.conversations && <Choice checked={reach.conversations} disabled={panel.busy} onChange={(on) => panel.setReach({ conversations: on })} label={t('delegation.conversations')} note={t('delegation.conversationsNote')} testId="panel-conversations" />}
@@ -364,8 +369,7 @@ export function ReviewStep({ panel, app, title }) {
   const stops = asks.run && asks.agent && missingAddonGrant(tools.ticked, tools.read.tools, held)
   const mayAllow = refused.some(a => a.grant === 'act.addons')
   const purposes = view.purposes || []
-  const uncovered = purposes.filter(p => !reach.connections.some(c => c.every || c.purposes.includes(p.id)))
-  const nameOf = (id) => bindingName(bindingOf(view, id)) || t('setup.connection.gone')
+  const uncovered = hasDestinations(view) ? missingDefaults(view, reach.connections) : purposes.filter(p => !reach.connections.some(c => c.every || c.purposes.includes(p.id)))
   const lost = purposes.length ? uncovered.map(p => keyWords(p, 'title', language)) : []
   const go = (id) => (steps.includes(id) ? () => panel.setStep(id) : undefined)
   return (
@@ -405,12 +409,10 @@ export function ReviewStep({ panel, app, title }) {
       {steps.includes('reach') && (
         <Block label={t('panel.reviewReach')} onChange={go('reach')} testId="panel-review-reach">
           {reach.connections.map(c => (
-            <Line key={c.binding} icon="send">{purposes.length
-              ? t('rail.route', { purposes: connectionWords(view, c, t, language), name: nameOf(c.binding) })
-              : nameOf(c.binding)}</Line>
+            <Line key={c.binding} icon="send">{routeWords(view, c, t, language)}</Line>
           ))}
-          {asks.connection && reach.connections.length === 0 && <Line icon="minus">{t('setup.connection.notChosen')}</Line>}
-          {reach.inbox && <Line icon="inbox">{t('rail.inbox')}</Line>}
+          {asks.connection && reach.connections.length === 0 && <Line icon="minus">{t(asks.reminderConnection ? 'setup.connection.notChosenReminders' : 'setup.connection.notChosen')}</Line>}
+          {reach.inbox && <Line icon="inbox">{t(asks.reminderInbox ? 'rail.inboxReminders' : 'rail.inbox')}</Line>}
           {reach.conversations && <Line icon="chat">{t('rail.conversations')}</Line>}
           {reach.toolCalls && <Line icon="book">{t('setup.toolCalls')}</Line>}
           {reach.model && <Line icon="cpu">{t('setup.change.model', { name: reach.model })}</Line>}
@@ -419,7 +421,7 @@ export function ReviewStep({ panel, app, title }) {
       {asks.connection && lost.length > 0 && !reach.inbox && (
         <Callout tone="warn" testId="panel-uncovered"
           actions={<Button size="sm" disabled={panel.busy} onClick={() => panel.setReach({ inbox: true })}>{t('panel.turnOnInbox')}</Button>}>
-          {t('panel.uncovered', { purposes: list(lost, language) })}
+          {t(hasDestinations(view) ? 'connections.missing' : 'panel.uncovered', { purposes: list(lost, language) })}
         </Callout>
       )}
       {panel.delegationChanges.length > 0 && (

@@ -455,7 +455,7 @@ func (m *Manager) CommitManualFile(ctx context.Context, a contract.Actor, key st
 		}
 	}
 	var hosts []string
-	if slices.Contains(c.Operations, contract.CredentialSetOp) {
+	if slices.ContainsFunc(c.Operations, contract.IsCredentialSetOp) {
 		hosts = r.CredentialHosts
 	}
 	if !slices.Equal(c.CredentialHosts, hosts) {

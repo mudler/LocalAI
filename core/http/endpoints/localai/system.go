@@ -8,6 +8,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/monitoring"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/pkg/model"
@@ -47,12 +48,25 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 				xlog.Warn("Could not list models loaded on workers", "error", err)
 			}
 		}
+		// The rate of a model on the workers is the sum over its replicas.
+		remoteRate := map[string]float64{}
+		for _, nm := range remote {
+			if nm.State == "loaded" && nm.TokensPerSecond != nil {
+				remoteRate[nm.ModelName] += *nm.TokensPerSecond
+			}
+		}
+		// Replicas of a model on one worker share the same live counters.
+		remoteLive := map[string]map[string]*hosttelemetry.LivePoint{}
 		remoteFit := map[string][]byte{}
 		remoteDefaults := map[string][]byte{}
 		for _, nm := range remote {
 			if nm.State != "loaded" {
 				continue
 			}
+			if remoteLive[nm.ModelName] == nil {
+				remoteLive[nm.ModelName] = map[string]*hosttelemetry.LivePoint{}
+			}
+			remoteLive[nm.ModelName][nm.NodeID] = nm.Live
 			if _, ok := remoteFit[nm.ModelName]; !ok && len(nm.MemoryFit) > 0 {
 				remoteFit[nm.ModelName] = nm.MemoryFit
 			}
@@ -65,6 +79,12 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		live := map[int32]struct{}{}
 		for _, m := range loadedModels {
 			entry := schema.SysInfoModel{ID: m.ID}
+			entry.Live = hosttelemetry.Local().Live(hosttelemetry.LocalID, m.ID)
+			if workers := hosttelemetry.SumLive(remoteLive[m.ID]); workers != nil {
+				entry.Live = workers
+			}
+			entry.TokensPerSecond = hosttelemetry.Local().ModelTokensPerSecond(hosttelemetry.LocalID, m.ID)
+			entry.TTFTP50Ms = hosttelemetry.Local().ModelTTFTP50Ms(hosttelemetry.LocalID, m.ID)
 			if raw := m.MemoryFit(); len(raw) > 0 {
 				entry.MemoryFit = parseMemoryFit(raw)
 			} else if raw, ok := remoteFit[m.ID]; ok {
@@ -110,7 +130,10 @@ func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 					continue
 				}
 				seen[nm.ModelName] = struct{}{}
-				entry := schema.SysInfoModel{ID: nm.ModelName}
+				entry := schema.SysInfoModel{ID: nm.ModelName, Live: hosttelemetry.SumLive(remoteLive[nm.ModelName])}
+				if rate, ok := remoteRate[nm.ModelName]; ok {
+					entry.TokensPerSecond = &rate
+				}
 				if raw, ok := remoteFit[nm.ModelName]; ok {
 					entry.MemoryFit = parseMemoryFit(raw)
 				}

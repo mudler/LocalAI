@@ -10,7 +10,7 @@ import { shortDigest, signedBy, skillShadowNotes, untrustedSource } from './addo
 import { skillInstallNoticeKey } from '../../utils/chatSkills'
 import { describeInstallRefusal, describeOutcome, lockWords } from './errors'
 import Callout from '../ui/Callout'
-import HostAccessList from './HostAccessList'
+import HostAccessList, { UnavailableOps } from './HostAccessList'
 import CredentialHosts from './CredentialHosts'
 import UnsignedTick from './UnsignedTick'
 import { useHostPreview } from './useHostPreview'
@@ -218,6 +218,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
               <h3 id="install-host-title" className="ao-hostaccess__title">{t('hostAccess.stepTitle')}</h3>
               <p>{t('hostAccess.stepIntro', { name: entry.title })}</p>
               <HostAccessList ops={host.preview.ops} ticked={host.ticked} onTick={host.setTick} locked={host.preview.locked} />
+              <UnavailableOps items={host.preview.unavailable} />
               <CredentialHosts hosts={host.preview.credentialHosts} />
               {host.preview.locked && <Callout tone="info" testId="hostaccess-locked">{lockWords(host.preview.lockedReason, t)}</Callout>}
               {block && (

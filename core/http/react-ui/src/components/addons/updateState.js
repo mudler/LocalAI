@@ -16,7 +16,7 @@ export const UPDATE_TYPES = new Set([
 
 // What an approved upgrade can be refused or fail with that a plain upgrade
 // cannot: the approval no longer matches, or the host access is blocked.
-export const HOST_FAILURES = new Set(['approval_stale', 'approval_required', 'unsigned_not_acknowledged', 'blocked_by_policy', 'revision_conflict', 'locked_by_deployment', 'not_human_surface'])
+export const HOST_FAILURES = new Set(['approval_stale', 'approval_required', 'unsigned_not_acknowledged', 'operation_unavailable', 'blocked_by_policy', 'revision_conflict', 'locked_by_deployment', 'not_human_surface'])
 
 // A typed refusal is a final answer: the operation identity is dropped and the
 // next click is a new operation. Everything else is classified as on the other

@@ -72,14 +72,14 @@ diff --git a/src/llama-context.cpp b/src/llama-context.cpp
 index 749dc2ccd..55ae847a4 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -654,6 +654,7 @@ llama_context::llama_context(
+@@ -664,6 +664,7 @@ llama_context::llama_context(
  llama_context::~llama_context() {
      // wait for any pending asynchronous copies into the output buffers before they are freed
      synchronize();
 +    localai_moe_stream_drain(); // LocalAI: stop reading ahead into this model's experts (patches/0084)
  
-     // when training, ggml_opt allocates extra buffers through the scheduler, so the sizes no longer match the expectation
-     if (!model.no_alloc() && !opt_ctx) {
+     // the MoE cache reads its counters from the devices
+     moe_cache.reset();
 diff --git a/src/localai-moe-stream.cpp b/src/localai-moe-stream.cpp
 index e76e89687..b4351c42e 100644
 --- a/src/localai-moe-stream.cpp

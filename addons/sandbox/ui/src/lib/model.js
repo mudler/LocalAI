@@ -21,6 +21,31 @@ export function namespaceFailure(reason) {
 // gVisor needs.
 export const GVISOR_DOCS = 'https://localai.io/features/addons/#the-sandbox-in-the-localai-container'
 
+// The start limit and its range, or null when the answer has none.
+function startLimitOf(v) {
+  if (!v || typeof v !== 'object') return null
+  const { minutes, min, max } = v
+  if (![minutes, min, max, v.default].every(Number.isInteger)) return null
+  return { minutes, min, max, default: v.default }
+}
+
+// What the status says about files shared between sandboxes, or null when the
+// backend in use cannot share or the answer says nothing.
+function sharedBaseOf(v) {
+  if (!v || typeof v !== 'object' || v.supported !== true) return null
+  const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0)
+  return { enabled: v.enabled === true, chosen: v.chosen === true, shared: count(v.shared), copied: count(v.copied), fallback: text(v.fallback) }
+}
+
+// The minutes typed in the start limit field, or null when they are not a
+// whole number in the range.
+export function parseStartLimit(value, range) {
+  const s = String(value).trim()
+  if (!/^\d+$/.test(s)) return null
+  const n = Number(s)
+  return n >= range.min && n <= range.max ? n : null
+}
+
 export function settingsModel(status) {
   if (!status || typeof status !== 'object' || status.ok !== true || status.admin !== true) return { hidden: true }
   const setting = OPTIONS.includes(status.setting) ? status.setting : 'auto'
@@ -42,6 +67,8 @@ export function settingsModel(status) {
     // and confirmed, there is nothing more to type.
     needsHostConfirmation: status.hostConfirmed !== true && setting !== 'host',
     note: text(status.note),
+    startLimit: startLimitOf(status.startLimit),
+    sharedBase: sharedBaseOf(status.sharedBase),
   }
 }
 

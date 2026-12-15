@@ -39,7 +39,7 @@ const reachOf = (view) => {
 // they press Apply; the add-on that asked for the panel has no way into it.
 export function useSetupPanel(app, { role: askedRole = '', language, onApplied } = {}) {
   const addonId = app.id
-  const asks = asksFor(app.delegable)
+  const asks = asksFor(app.delegable, app.reminders)
   const declared = Boolean(app.delegationSetup)
   const [data, setData] = useState(null)
   const [loadError, setLoadError] = useState(null)

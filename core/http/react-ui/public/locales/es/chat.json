@@ -76,7 +76,8 @@
     "copy": "Copiar",
     "regenerate": "Regenerar",
     "jumpToLatest": "Jump to latest",
-    "reuse": "Editar y enviar de nuevo"
+    "reuse": "Editar y enviar de nuevo",
+    "editResend": "Reenviar"
   },
   "streaming": {
     "transferring": "Transfiriendo modelo...",
@@ -831,6 +832,7 @@
       "hold_cancelled": "Cancelada en el chat",
       "hold_expired": "No se confirmó a tiempo",
       "hold_failed": "No se pudo realizar",
+      "handover": "El trabajo delegado terminó",
       "other": "Nota",
       "why": "Por qué"
     }

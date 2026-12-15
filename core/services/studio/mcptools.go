@@ -15,7 +15,7 @@ import (
 // reservedToolNames are the names the service owns. A tool from another source
 // cannot take one, so the model always gets the real thing.
 var reservedToolNames = map[string]bool{"spawn_agent": true, proposeTriggerName: true, listTriggersName: true, updateTriggerName: true, deleteTriggerName: true, listConnectionsName: true, startLoopName: true, waitForName: true, waitAgentsName: true,
-	webSearchName: true, webFetchName: true, listAgentsName: true,
+	webSearchName: true, webFetchName: true, listAgentsName: true, handoverJobsName: true,
 	toolSearchName: true, toolDescribeName: true, toolCallName: true}
 
 // hostTools returns the tools a conversation has besides the ones the service

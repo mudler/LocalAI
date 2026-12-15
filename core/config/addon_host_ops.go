@@ -10,8 +10,8 @@ import (
 
 var (
 	addonIDForHostOps = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
-	hostOpPrefix      = regexp.MustCompile(`^[a-z]+\.([a-z]+\.)*$`)
-	hostOpExact       = regexp.MustCompile(`^[a-z]+(\.[a-z]+)+$`)
+	hostOpPrefix      = regexp.MustCompile(`^[a-z][a-z0-9]*\.([a-z][a-z0-9]*\.)*$`)
+	hostOpExact       = regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$`)
 )
 
 // ParseAddonHostOps reads a comma list of addon-id=op-prefix pairs. An add-on

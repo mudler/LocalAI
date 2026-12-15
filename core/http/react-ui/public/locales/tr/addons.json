@@ -141,7 +141,8 @@
       "chat": "Sohbet uygulamaları",
       "tools": "Araçlar",
       "models": "Modeller"
-    }
+    },
+    "adds": "Ne ekler"
   },
   "catalog": {
     "allLibraries": "Tüm kitaplıklar",
@@ -219,7 +220,7 @@
       "name": "En fazla 256 karakterlik bir ad gir.",
       "reference": "Bu bir başvuru adına benzemiyor. Gizli değeri değil, yapılandırılmış bir kimlik bilgisinin adını kullan.",
       "required": "İmza zorunlu olduğunda gereklidir.",
-      "url": "Bir http veya https adresi gir.",
+      "url": "Bir http, https veya oci:// adresi gir.",
       "urlCredentials": "Adres kullanıcı adı veya şifre içermemeli.",
       "urlQuery": "Adres sorgu dizesi veya parça içermemeli.",
       "either": "Tam kimliği veya deseni kullan, ikisini birden değil.",
@@ -250,7 +251,7 @@
     "hints": {
       "id": "Küçük harf, rakam ve tire. Sonradan değiştirilemez.",
       "reference": "Bir yöneticinin bu sunucuda yapılandırdığı kimlik bilgisinin adı. Buraya asla token veya şifre yapıştırma.",
-      "url": "Kimlik bilgisi veya sorgu dizesi içermeyen bir https adresi.",
+      "url": "Kimlik bilgisi veya sorgu dizesi içermeyen bir https ya da oci:// adresi.",
       "identityRegex": "^ ile $ arasında sabitlenmiş, tam kimlik yerine kullanılan bir desen. Backend kitaplıkları bunu, master ve etiketlerden gelen yapıların ikisinin de doğrulanması için kullanır. Bir eklenti, ancak kaynak depo da ayarlanmışsa bir desene göre doğrulanır.",
       "sourceRepository": "İmzanın yapılmış olması gereken deponun https adresi, örneğin https://github.com/owner/repo. LocalAI bunu imza sertifikasıyla birebir karşılaştırır.",
       "format": "Kitaplık dizini, ortak kitaplık girdisi biçimini kullanır. Galeri dizini, galeri bayraklarının adlandırdığı gibi bir model veya backend galerisidir.",
@@ -427,7 +428,7 @@
     "updateTo": "Güncelle {{version}}",
     "needsSetup": "Kurulum gerekiyor"
   },
-  "supporting": "LocalAI'ye yeni sayfalar ve sohbet araçları kazandırmak için kurduğun yazılımlar. Her biri kendi başına çalışır ve yalnızca listelediklerini ister.",
+  "supporting": "LocalAI'ye yeni sayfalar ve sohbet araçları kazandıran yazılımlar.",
   "tabs": {
     "apps": "Kurulu",
     "browse": "Eklenti bul",
@@ -472,6 +473,16 @@
     "unknown": "Sonuç henüz bilinmiyor. Uygulanmış olabilir. Yeniden istemeden önce durumunu kontrol et.",
     "refresh": "Durumu kontrol et"
   },
+  "artifactViewer": {
+    "private": "Yalnızca size özel",
+    "play": "Oynat",
+    "progress": "Yükleniyor, %{{percent}}",
+    "truncated": "Yalnızca ilk 1 MiB gösteriliyor.",
+    "broken": "Bu dosya burada gösterilemiyor.",
+    "left": "Bu sayfa başka bir sayfa açmaya çalıştı, bu yüzden kapatıldı.",
+    "frameTitle": "{{name}} önizlemesi",
+    "retry": "Yeniden dene"
+  },
   "artifact": {
     "title": "Dosya hazır",
     "loading": "Dosya yükleniyor",
@@ -485,6 +496,8 @@
     "failed": "Dosya tamamlanamadı. Hiçbir şey indirilemez. Yeniden dışa aktar.",
     "expired": "Bu dosyanın süresi doldu ve kaldırıldı. Kaynağı olan veri değişmedi. Yeniden dışa aktar.",
     "download": "İndir",
+    "sealed": "Bu dosya indirilemez ve önizlenemez.",
+    "openPreview": "Önizlemeyi aç",
     "states": {
       "loading": "Yükleniyor",
       "withdrawn": "Kullanılamıyor",
@@ -498,6 +511,27 @@
     },
     "downloadDenied": "Bu dosya artık indirilemiyor. Kaynağına erişimin değişti veya dosyanın süresi doldu.",
     "downloadFailed": "İndirme tamamlanmadı. Yeniden dene."
+  },
+  "portable": {
+    "title": "Taşınabilir yedekler",
+    "export": "Arşivi dışa aktar",
+    "import": "Arşivi içe aktar",
+    "scope": "Kalıcı dosyaları, ayarları ve ilgili kayıtları dışa aktarır. Seçilen eklentiler işlem sırasında duraklatılır.",
+    "requires": "Gereksinimler",
+    "omitted": "Hariç tutulanlar",
+    "password": "Parola (en az 12 karakter)",
+    "download": "Arşivi indir",
+    "file": "Arşiv dosyası",
+    "limit": "En fazla 64 MiB.",
+    "preview": "Geri yüklemeyi önizle",
+    "users": "Hedef kullanıcı kimliği, kaynak",
+    "agents": "Hedef aracı kimliği, kaynak",
+    "agentImport": "Aracı içe aktar",
+    "replace": "Mevcut verileri değiştir",
+    "restore": "Arşivi geri yükle",
+    "paused": "Duraklatılan bağlayıcılar",
+    "stopped": "Kaynaktaki dinleyicileri durdurdum",
+    "resume": "Bağlayıcıları sürdür"
   },
   "recovery": {
     "title": "Veri kurtarma",
@@ -731,7 +765,10 @@
     "checkAgain": "Şimdi kontrol et",
     "open": "Güncellemeleri aç",
     "cancelledNote": "{{name}} güncellemesi iptal edildi. {{version}} sürümü çalışmaya devam ediyor.",
-    "cancelling": "İptal ediliyor…"
+    "cancelling": "İptal ediliyor…",
+    "openCount_one": "Güncellemeleri aç, {{count}} var",
+    "openCount_other": "Güncellemeleri aç, {{count}} var",
+    "checkNowShort": "Şimdi denetle"
   },
   "install": {
     "stepsLabel": "Kurulum adımları",
@@ -837,7 +874,13 @@
     "title_one": "{{count}} eklentinin kurulumu gerekiyor",
     "title_other": "{{count}} eklentinin kurulumu gerekiyor",
     "connectionBody_one": "henüz yanıt veremeyen {{count}} bağlantısı var. {{reason}}",
-    "connectionBody_other": "henüz yanıt veremeyen {{count}} bağlantısı var. {{reason}}"
+    "connectionBody_other": "henüz yanıt veremeyen {{count}} bağlantısı var. {{reason}}",
+    "count_one": "{{count}} eklenti dikkatini bekliyor",
+    "count_other": "{{count}} eklenti dikkatini bekliyor",
+    "reviewAll": "Hepsini incele",
+    "hide": "Listeyi gizle",
+    "sumFailed": "{{name}} başlatılamadı",
+    "sumSetup": "{{name}} için kurulum gerekiyor"
   },
   "meta": {
     "builtin": "Yerleşik",
@@ -871,7 +914,7 @@
       "body": "Bu eklenti şu kayıt depoları için kullanıcı adı ve parola belirlemek istiyor:",
       "title": "Kayıt deposu parolaları"
     },
-    "addonsTitle": "Eklentiler",
+    "addonsTitle": "İzin verilenler",
     "approve": {
       "action": "Onayla ve güncelle",
       "body": "{{name}} eklentisinin {{current}} sürümü çalışmaya devam eder. Onaylarsan yeni sürüm bu işlemleri çalıştırabilir. Yeni olanlar işaretlidir.",
@@ -915,12 +958,22 @@
       "turnOff": "Kapat",
       "turnOn": "Aç",
       "typeLabel": "Onaylamak için şunu yaz: {{phrase}}",
-      "withOptional": "İsteğe bağlı işlemler dahil."
+      "withOptional": "İsteğe bağlı işlemler dahil.",
+      "stateOn": "Açık",
+      "stateOff": "Kapalı",
+      "revokeConfirmTitle": "Tüm genel onaylar geri alınsın mı?",
+      "revokeConfirmBody": "{{names}}, genel onay anahtarının verdiği erişimi kaybeder. Sizin verdiğiniz onaylar ve dağıtımın onayları kalır. Gerek duyduğu erişimi kaybeden bir eklenti durur."
     },
     "requiredNotAllowed": "Şu işlemler için gerekli izin verilmemiş: {{ops}}.",
     "existingGrants": "Bu kurulum yalnızca mevcut izinleri kullanır. Yeni ana makine erişimi vermez.",
     "cannotInstallBlocked": "Bu eklenti, yönetici politikanın engellediği {{ops}} işlemini gerektiriyor. Kurulamaz.",
     "cannotInstallUnsupported": "Bu eklenti, bu LocalAI'nin desteklemediği {{ops}} işlemini gerektiriyor. Kurulamaz.",
+    "cannotInstallUnavailable": "Bu eklenti {{ops}} gerektiriyor, ancak bu dağıtımda kullanılamıyor. Yüklenemez.",
+    "unavailable": {
+      "intro": "Bu işlemler burada çalıştırılamaz. Onaya sunulmaz ve bunlar için hiçbir izin verilmez.",
+      "required": "Zorunlu",
+      "title": "Bu dağıtımda kullanılamıyor"
+    },
     "chip": "Onay bekliyor",
     "confirm": {
       "revokeBody": "{{name}}, senin veya toplu onay anahtarının izin verdiği her şeyi kaybeder. Dağıtımın izinleri kalır. Zorunlu olduğu erişimi kaybederse durur.",
@@ -950,15 +1003,17 @@
       "removed": "Kural kaldırıldı.",
       "target": "Uygulandığı yer",
       "title": "Asla izin verme",
-      "willStop": "duracak, buna ihtiyacı var"
+      "willStop": "duracak, buna ihtiyacı var",
+      "addTitle": "Kural ekle"
     },
-    "emptyBody": "Ana makine erişimi isteyen eklentiler, kurduktan sonra burada görünür.",
+    "emptyBody": "Bu sekme, her eklentinin bu sunucuda neler yapabileceğini gösterir. Ana makine erişimi isteyen bir eklenti kurduğunuzda, her eylem için bir anahtarla burada görünür. Daha fazlasını isteyen güncellemeler kararınızı burada bekler.",
     "emptyTitle": "Kurulu eklenti yok",
     "errors": {
       "approval_required": "Bu eklenti ana makine erişimi gerektiriyor. Tarayıcıdaki kurulum penceresinde onayla.",
       "unsigned_not_acknowledged": "Hiçbir şey kurulmadı. Eklentiyi yeniden inceleyin ve güvendiğinizi onaylayın.",
       "approval_stale": "Paket, baktığından bu yana değişti. Yeni listeyi incele ve yeniden onayla.",
       "blocked_by_policy": "Yönetici politikası, bu eklentinin ihtiyaç duyduğu bir işlemi engelliyor. Hiçbir şey değişmedi.",
+      "operation_unavailable": "Bu eklentinin gerektirdiği bir işlem bu dağıtımda kullanılamıyor. Hiçbir şey değiştirilmedi.",
       "locked_by_deployment": "Ana makine erişimi kilitli. Buradan değiştiremezsiniz.",
       "install_locked_deployment": "Kurulum kuyruğa alınmadı. Sunucu yöneticisi tarayıcıdan ana makine izni değişikliklerini devre dışı bıraktı.",
       "install_locked_no_auth": "Kurulum kuyruğa alınmadı. Kullanıcı girişi kapalı olduğundan bu sunucu, tarayıcıdan ana makine izni değişikliklerine izin vermiyor.",
@@ -1040,7 +1095,15 @@
       "reviewAgain": "Yeniden incele",
       "reviewNamed": "{{name}} için ana makine erişimini incele ve onayla",
       "title": "{{name}} {{version}} onayını bekliyor",
-      "updatingTitle": "{{name}}, {{version}} sürümüne güncelleniyor"
+      "updatingTitle": "{{name}}, {{version}} sürümüne güncelleniyor",
+      "adds": "İstediği yeni erişim:"
+    },
+    "nothingAllowed": "Henüz izin verilen bir şey yok",
+    "allowedCount": "{{allowed}} / {{total}} izinli",
+    "sections": {
+      "waiting": "Kararınızı bekliyor",
+      "waitingHint": "Bu güncellemeler, kullandığınız sürümden daha fazla erişim istiyor. Siz onaylayana kadar hiçbir şey değişmez.",
+      "allowedHint": "Her eklentinin bu sunucuda neler yapabileceği. Erişimi geri almak için bir anahtarı kapatın."
     }
   },
   "oauthClient": {
@@ -1212,7 +1275,8 @@
     "reviewBody": "Paket, onayladığından daha fazla ana makine erişimi istiyor. Kurulmadan önce listeyi yeniden kontrol et.",
     "refused": "{{name}} kuyruğa alınmadı. {{reason}}",
     "noAnswer": "Sunucu bunun için yanıt vermedi.",
-    "notInLibrary": "Bu eklenti artık kitaplıklarında yok."
+    "notInLibrary": "Bu eklenti artık kitaplıklarında yok.",
+    "remove": "Kuyruktan çıkar"
   },
   "plugins": {
     "views": {
@@ -1504,6 +1568,9 @@
     "skip": "Şimdilik atla"
   },
   "delegation": {
+    "remindersOnly": "Burada gelen kutusunu veya bağlantıları yalnızca hatırlatmalar için seçtiniz. Bu eklenti artık kendi mesajlarını da göndermek istiyor: kaydederseniz seçtiklerinizi kullanabilir. Kaydetmeden önce istemediklerinizi kaldırın.",
+    "remindInbox": "LocalAI bildirimlerinde hatırlat",
+    "remindInboxNote": "Hatırlatmalar LocalAI bildirimlerinizde ve bildirimleri açtıysanız tarayıcınızda görünür.",
     "intro": "Bu eklenti, siz kullanmıyorken sizin adınıza işlem yapmak istiyor. Neleri kullanabileceğini seçin. Yalnızca adları görür ve istediğiniz zaman durdurabilirsiniz.",
     "introAgent": "Bu eklenti, siz onu kullanmazken sizin adınıza işlem yapmak istiyor. Neyi kullanabileceğini seçin. Seçtiklerinizin adlarını ve işaretlediğiniz araçların adlarını ve kaynaklarını görür; istediğiniz zaman durdurabilirsiniz.",
     "namesHidden": "İşaretlediğiniz araçların adlarını henüz görmüyor. İzin vermek için kaydedin.",
@@ -1539,7 +1606,8 @@
     "ownSession": "Seçimlerinizi değiştirmek için bu sayfayı kendi tarayıcı oturumunuzda açın.",
     "note": {
       "off": "Bu bağlantı kapalı: mesajlar siz açana kadar bekler.",
-      "noChat": "Bu bağlantının henüz bildirim sohbeti yok: eklentinin size yazabilmesi için önce bir tane ayarlayın."
+      "unavailable": "Bu bağlantı ileti alamıyor.",
+      "noChat": "Bu bağlantının varsayılan gönderim için bildirim sohbeti yok."
     }
   },
   "blocked": {
@@ -1612,6 +1680,28 @@
       "attention": "Sizi bekliyor",
       "unset": "Kurulmadı"
     },
+    "notify": {
+      "open": "Bağlantıyı aç",
+      "loading": "Sohbetleriniz aranıyor...",
+      "none": "Bu bağlantı için henüz bilinen bir sohbet yok. Bota bir kez yazın veya bir tane ayarlamak için bağlantıyı açın.",
+      "loadFailed": "Bu bağlantının sohbetleri okunamadı.",
+      "pick": "Bildirimler için sohbet",
+      "use": "Bu sohbeti kullan",
+      "done": "Kaydedildi. Bildirimler {{chat}} sohbetine gider.",
+      "failed": "Sohbet ayarlanamadı.",
+      "source": {
+        "paired": "eşleşmiş",
+        "allowed": "izinli",
+        "seen": "bota yazdı",
+        "place": "botun paylaşabileceği bir yer"
+      },
+      "using": {
+        "paired": "Bildirimler için eşleşmiş sohbetiniz {{chat}} kullanılıyor. Bağlantıdan değiştirin.",
+        "allowed": "Bildirimler için {{chat}} sohbeti kullanılıyor; bota yazan tek izinli kişi bu. Emin olmak için bağlantıda eşleştirin veya ayarlayın."
+      },
+      "again": "Tekrar kontrol et",
+      "choose": "Bir sohbet seç"
+    },
     "connection": {
       "title": "Bağlantılar",
       "add": "Bağlantı seç",
@@ -1622,7 +1712,9 @@
       "open": "Bağlantıları aç",
       "noneTitle": "Henüz bağlantınız yok",
       "noneBody": "Bağlantı, eklentinin size yazabilmesi için bağladığınız bir mesajlaşma hesabıdır.",
+      "noneBodyReminders": "Bağlantı, bağladığınız bir mesajlaşma hesabıdır. LocalAI hatırlatmalarınızı oraya gönderebilir.",
       "notChosen": "Seçilmedi: size mesaj gönderemez.",
+      "notChosenReminders": "Seçilmedi: LocalAI hiçbir bağlantıya hatırlatma göndermez.",
       "gone": "Artık var olmayan bir bağlantı",
       "remove": "{{name}} öğesini kaldır"
     },
@@ -1695,9 +1787,17 @@
         "title": "{{name}} kapalı",
         "text": "Bağlantıyı açana kadar eklentinin mesajları bekler."
       },
+      "bindingUnavailable": {
+        "title": "{{name}} ileti alamıyor",
+        "text": "Bir mesajlaşma bağlantısı seçin."
+      },
+      "channelGone": {
+        "title": "{{name}} bağlantısındaki bir kanal kullanılamıyor",
+        "text": "Kanalı kaldırın veya Mesajlaşma bölümünde yeniden onaylayın."
+      },
       "bindingNoChat": {
         "title": "{{name}} için bildirim sohbeti yok",
-        "text": "Eklentinin size yazabilmesi için bağlantıda bir sohbet belirleyin."
+        "text": "Varsayılan gönderim için bir bildirim sohbeti ayarlayın."
       },
       "roleEmpty": {
         "title": "{{role}} için ajan yok",
@@ -1719,7 +1819,13 @@
     "roleOptional": "İsteğe bağlı",
     "chooseFor": "{{role}} için bir ajan seçin",
     "chooseAgent": "Bir ajan seçin",
-    "changedElsewhere": "Bu sayfa açıkken kurulumunuz başka bir yerde değişti. Hiçbir şey kaydedilmedi. Kontrol edip yeniden kaydedin."
+    "changedElsewhere": "Bu sayfa açıkken kurulumunuz başka bir yerde değişti. Hiçbir şey kaydedilmedi. Kontrol edip yeniden kaydedin.",
+    "runsLimit": {
+      "set": "<b>Aynı anda çalışma:</b> {{count}}, aracıda ayarlandı.",
+      "none": "<b>Aynı anda çalışma:</b> ek sınır yok. Sunucu {{count}} çalışmaya izin verir.",
+      "change": "Aracıda değiştir",
+      "add": "Aracıda sınır belirle"
+    }
   },
   "rail": {
     "title": "Sizin için neler yapabilir",
@@ -1734,16 +1840,19 @@
     "writes_one": "{{count}} tanesi değişiklik yapar: {{names}}",
     "writes_other": "{{count}} tanesi değişiklik yapar: {{names}}",
     "messages": "Size mesaj gönderir",
+    "reminders": "LocalAI size hatırlatma gönderir",
     "model": "Sizin için model çalıştırır",
     "toolCalls": "Model olmadan, siz yokken de",
     "conversations": "Sohbetlerinize yazar",
     "conversationsNote": "Yalnızca araçlarından birini kullandığınız yerlerde",
     "inbox": "Size bildirim gönderir",
+    "inboxReminders": "LocalAI hatırlatmaları bildirimlerinize gönderir",
     "inboxNote": "LocalAI bildirimlerinizde",
     "sees": "Seçtiklerinizin adlarını görür.",
     "seesTools": "Seçtiklerinizin ve işaretlediğiniz araçların adlarını görür.",
     "stop": "Her şeyi durdur",
-    "route": "{{name}} üzerinde {{purposes}}"
+    "route": "{{name}} üzerinde {{purposes}}",
+    "remindersOnly": "Yalnızca hatırlatmalar için seçildi. Eklentinin kullanabilmesi için kurulumunuzu yeniden kaydedin."
   },
   "picker": {
     "title": "{{name}} için araçlar",
@@ -1790,9 +1899,11 @@
     "youNote": "Adınıza yapmasına izin verdikleriniz.",
     "change": "Kurulumu değiştir",
     "allowed": "İzinli",
+    "remindersOnly": "Yalnızca hatırlatmalar",
     "runAgents": "Ajanlarınızı çalıştırmak",
     "useAgents": "Ajanlarınızın araçlarını kullanmak",
     "message": "Size mesaj göndermek",
+    "reminders": "LocalAI size hatırlatma gönderir",
     "server": "Bu sunucuda",
     "serverNote": "Yöneticiler için. Buradaki anahtar hemen ve herkes için geçerlidir."
   },
@@ -1813,6 +1924,18 @@
     "reconcile": "Kaydetmeden önce yeniden yükleyin."
   },
   "connections": {
+    "delivery": "{{name}} üzerinden gönderim",
+    "useDefault": "Varsayılan olarak kullan",
+    "defaultHelp": "Eklenti varsayılan ayarlarınızı kullandığında seçilen tüm ileti türlerini bildirim sohbetine gönderir.",
+    "defaultChat": "Bildirim sohbeti · {{chat}}",
+    "noDefault": "Varsayılan gönderim için bildirim sohbeti gerekir. Yine de aşağıdaki kanallara tek tek izin verebilirsiniz.",
+    "explicitOnly": "Yalnızca seçildiğinde",
+    "channels": "Eklentinin kullanabileceği kanallar",
+    "channelsHelp": "Eklentinin bildirim sohbetini değiştirmeden seçilen ileti türlerini bu kanallara göndermesine izin verin.",
+    "noChannels": "Kanalları burada görmek için Mesajlaşma bölümünde onaylayın.",
+    "stale": "{{channel}} (kullanılamıyor)",
+    "missing": "Hiçbir varsayılan bağlantı {{purposes}} alamıyor. LocalAI bildirimleri kapalı.",
+    "noteReminders": "Hatırlatmalar burada seçtiğiniz bağlantılara gider.",
     "everything": "Her şey",
     "note": "Bağlantılarınızdan birini veya birkaçını ve her birinin ne için olduğunu seçin. Oradaki sohbetlerinizi okuyamaz.",
     "noteOne": "Bağlantılarınızdan biri üzerinden size yazabilir. Oradaki sohbetlerinizi okuyamaz.",
@@ -1985,5 +2108,77 @@
     "addonTold": "Eklentiye kurulumunuzun değiştiği bildirilir. Yalnızca izin verdiklerinizi okur.",
     "drawnByDone": "LocalAI tarafından çizildi.",
     "addAddonWidens": "{{name}} eklenti eylemlerini zaten kendi başına kullanabiliyor. Eklentiyle birlikte, kimse izlemezken bunun eylemlerini de kullanabilir; bu yüzden işaretsiz başlar."
+  },
+  "view": {
+    "label": "Görünüm",
+    "list": "Liste",
+    "table": "Tablo"
+  },
+  "table": {
+    "label": "Kurulu eklentiler tablosu",
+    "selectAll": "Tüm eklentileri seç",
+    "selectNamed": "{{name}} seç",
+    "openNamed": "{{name}} ayrıntılarını aç",
+    "name": "Ad",
+    "state": "Durum",
+    "adds": "Ekledikleri",
+    "version": "Sürüm",
+    "source": "Kaynak",
+    "actions": "İşlemler",
+    "page": "Sayfa"
+  },
+  "bulk": {
+    "label": "Seçili eklentiler için işlemler",
+    "selected_one": "{{count}} seçili",
+    "selected_other": "{{count}} seçili",
+    "update": "Güncelle ({{count}})",
+    "turnOn": "Aç ({{count}})",
+    "turnOff": "Kapat ({{count}})",
+    "remove": "Kaldır ({{count}})",
+    "clear": "Seçimi temizle",
+    "progress": "Sürüyor: {{total}} işlemden {{done}} bitti",
+    "ended_one": "{{count}} eklenti tamamlandı",
+    "ended_other": "{{count}} eklenti tamamlandı",
+    "endedFailed": "{{done}} tamamlandı, {{failed}} başarısız. Başarısızlar seçili kalır, nedeni satırlarında yazar.",
+    "close": "Kapat",
+    "failedRow": "Başarısız",
+    "row": {
+      "queued": "Bekliyor",
+      "working": "Sürüyor",
+      "done": "Bitti"
+    },
+    "removeTitle_one": "{{count}} eklenti kaldırılsın mı?",
+    "removeTitle_other": "{{count}} eklenti kaldırılsın mı?",
+    "removeBody_one": "Eklenti kapatılır ve bu sunucudan kaldırılır. Verileri korunur, yeniden kurmak onları geri getirir. Hiçbir şey silinmez.",
+    "removeBody_other": "Eklenti kapatılır ve bu sunucudan kaldırılır. Verileri korunur, yeniden kurmak onları geri getirir. Hiçbir şey silinmez.",
+    "removeConfirm": "{{count}} tanesini kaldır"
+  },
+  "move": {
+    "noticeTitle": "{{library}} de bu eklentiyi sunuyor",
+    "noticeBody": "Bu kopya yüklenen bir dosyadan geldi. Verileriyle birlikte {{library}} kitaplığına taşıyabilir ve sonraki sürümleri oradan alabilirsiniz.",
+    "action": "Bu kitaplığa taşı",
+    "actionNamed": "{{name}} eklentisini {{library}} kitaplığına taşı",
+    "title": "{{name}} eklentisini bu kitaplığa taşı",
+    "from": "Şu anki kaynak",
+    "to": "Taşınacağı yer",
+    "fromValue": "{{origin}}, sürüm {{version}}",
+    "toValue": "{{library}}, sürüm {{version}}",
+    "signer": "İmzalayan",
+    "warning": "{{library}} yayıncısı, {{name}} eklentisinin tuttuğu tüm verileri alır. Yalnızca bu yayıncıya güveniyorsanız taşıyın.",
+    "keeps": "Önce bir yedek alınır. Seçimler, bağlantılar, izinler ve bildirimler kalır. Yeni paket başlamazsa mevcut sürüm yeniden çalışır.",
+    "oneWay": "Veriler yüklenen bir dosyaya geri taşınamaz.",
+    "confirm": "{{name}} eklentisinin tüm verilerini {{library}} yayıncısına ver",
+    "confirmAction": "Taşı",
+    "running": "Taşınıyor. Önce yedek alınır, sonra yeni paket başlar.",
+    "failed": "Taşıma tamamlanmadı. Sahip olduğunuz sürüm verileriyle birlikte yüklü kalır.",
+    "reviewAgain": "Yeniden incele",
+    "done": "{{name}} artık {{library}} kitaplığından geliyor.",
+    "errors": {
+      "source": "Yalnızca imzasız bir dosyadan yüklenen eklentinin verileri bir kitaplığa taşınabilir. Hiçbir şey değişmedi.",
+      "target": "Veriler yalnızca bu sunucudaki bir kitaplığın imzalı paketine taşınabilir. Hiçbir şey değişmedi.",
+      "addon": "Kitaplık paketi başka bir eklenti. Hiçbir şey değişmedi.",
+      "older": "Kitaplık, verileri yazan sürümden daha eski bir sürüm sunuyor. Hiçbir şey değişmedi.",
+      "publisher": "Bu eklentinin önceki bir sürümünü başka bir yayıncı imzaladı, bu yüzden verileri taşınamaz. Hiçbir şey değişmedi."
+    }
   }
 }

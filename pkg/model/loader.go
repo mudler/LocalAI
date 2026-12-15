@@ -110,6 +110,7 @@ type ModelLoader struct {
 	loading                  map[string]*inFlightLoad // tracks models currently being loaded
 	operations               *modelOperationLocks
 	wd                       *WatchDog
+	usage                    UsageRecorder
 	externalBackends         map[string]string
 	lruEvictionMaxRetries    int           // Maximum number of retries when waiting for busy models
 	lruEvictionRetryInterval time.Duration // Interval between retries when waiting for busy models
@@ -365,11 +366,58 @@ func (ml *ModelLoader) GetLoadingCount() int {
 	return len(ml.loading)
 }
 
+// LoadingModelIDs returns the IDs of the models that are being loaded now.
+func (ml *ModelLoader) LoadingModelIDs() []string {
+	ml.mu.Lock()
+	defer ml.mu.Unlock()
+	ids := make([]string, 0, len(ml.loading))
+	for id := range ml.loading {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
 // OnModelUnload registers a hook that is called when a model is unloaded.
 func (ml *ModelLoader) OnModelUnload(hook ModelUnloadHook) {
 	ml.mu.Lock()
 	defer ml.mu.Unlock()
 	ml.onUnloadHooks = append(ml.onUnloadHooks, hook)
+}
+
+// UsageRecorder remembers which models are used, so that something can later
+// tell which ones have not been used for a long time. The loader is the one
+// place every request passes through to reach a model, so it calls Touch there.
+// Touch must not block.
+type UsageRecorder interface {
+	Touch(modelName string)
+	Forget(modelName string)
+}
+
+// SetUsageRecorder sets the recorder that Load updates on every call.
+func (ml *ModelLoader) SetUsageRecorder(r UsageRecorder) {
+	ml.mu.Lock()
+	defer ml.mu.Unlock()
+	ml.usage = r
+}
+
+// ForgetModelUsage drops the usage record of modelName, if a recorder is set.
+// Call it when the model is deleted.
+func (ml *ModelLoader) ForgetModelUsage(modelName string) {
+	ml.mu.Lock()
+	r := ml.usage
+	ml.mu.Unlock()
+	if r != nil {
+		r.Forget(modelName)
+	}
+}
+
+func (ml *ModelLoader) touchModelUsage(modelName string) {
+	ml.mu.Lock()
+	r := ml.usage
+	ml.mu.Unlock()
+	if r != nil {
+		r.Touch(modelName)
+	}
 }
 
 func (ml *ModelLoader) SetWatchDog(wd *WatchDog) {

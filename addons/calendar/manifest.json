@@ -1,4 +1,28 @@
 {
+  "data": {
+    "portable": {
+      "references": [
+        {
+          "file": "calendar/calendar.sqlite",
+          "table": "settings",
+          "column": "owner",
+          "kind": "user"
+        },
+        {
+          "file": "calendar/calendar.sqlite",
+          "table": "events",
+          "column": "owner",
+          "kind": "user"
+        },
+        {
+          "file": "calendar/calendar.sqlite",
+          "table": "skips",
+          "column": "owner",
+          "kind": "user"
+        }
+      ]
+    }
+  },
   "schemaVersion": 1,
   "id": "calendar",
   "version": "0.1.0",
@@ -21,7 +45,7 @@
     "min": 1,
     "max": 1
   },
-  "featureLevel": 19,
+  "featureLevel": 39,
   "capabilities": {
     "actions": true,
     "ownerData": true,

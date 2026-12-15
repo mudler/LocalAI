@@ -98,6 +98,7 @@
 #include "passthrough_options.h"
 #include "cached_tokens.h"
 #include "stream_peer.h"
+#include "stream_replies.h"
 #include "realtime_session.h"
 #include "tts_request_options.h"
 #include "transcription_prompt.h"
@@ -759,6 +760,51 @@ static nlohmann::json prefill_budget_report;
 // option paged serving cannot run with; LoadModel fails with it.
 static std::string paged_load_error;
 
+// Whether the model runs on NVIDIA Thor: every GPU the CUDA patch report
+// lists (patches/0090) is compute capability 11.0, and every GPU device
+// shares the memory of the CPU (ggml device type IGPU), the test of the Thor
+// switches of the CUDA patches. ggml-cuda keeps the report's "integrated"
+// false, so the device type is the test. False without the report (other
+// backends, a tree without the patch).
+static bool localai_on_thor() {
+    static const bool thor = [] {
+        // A GGML_BACKEND_DL build registers no backend before model load.
+        if (!ggml_backend_reg_count()) {
+            ggml_backend_load_all();
+        }
+        bool igpu = false;
+        for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+            const auto type = ggml_backend_dev_type(ggml_backend_dev_get(i));
+            if (type == GGML_BACKEND_DEVICE_TYPE_GPU) {
+                return false;
+            }
+            igpu = igpu || type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+        }
+        if (!igpu) {
+            return false;
+        }
+        for (size_t i = 0; i < ggml_backend_reg_count(); i++) {
+            using report_fn = const char * (*)(void);
+            auto fn = (report_fn) ggml_backend_reg_get_proc_address(ggml_backend_reg_get(i), "ggml_backend_localai_patch_report");
+            if (fn == nullptr || fn() == nullptr) {
+                continue;
+            }
+            const nlohmann::json r = nlohmann::json::parse(fn(), nullptr, false);
+            if (r.is_discarded() || !r.contains("devices") || !r["devices"].is_array() || r["devices"].empty()) {
+                return false;
+            }
+            for (const auto & d : r["devices"]) {
+                if (!d.is_object() || d.value("arch", std::string()) != "sm_110") {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
+    }();
+    return thor;
+}
+
 static void params_parse(server_context& /*ctx_server*/, const backend::ModelOptions* request,
                                 common_params & params) {
 
@@ -848,6 +894,9 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // A model config without gpu_layers sends kUnsetGPULayers; llama.cpp's
     // memory fit places layers and MoE experts only from -1 (auto).
     params.n_gpu_layers = llama_grpc::gpu_layers_from_request(request->ngpulayers());
+#if LOCALAI_HAS_RESIDENT_EXPERTS
+    params.localai_placement_explicit = request->ngpulayers() != llama_grpc::kUnsetGPULayers || !request->tensorsplit().empty();
+#endif
     params.n_batch = request->nbatch();
     //params.verbosity = INT_MAX;
     // Enable all debug logs by setting verbosity threshold to maximum
@@ -888,6 +937,9 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // model did not say: decided after the passthrough flags, from the
     // drafter types (serving_policy::resolve_spec_adaptive).
     std::optional<bool> spec_adaptive;
+    // Set when the model asks for spec_type:none. The unset type has the same
+    // value, so this is the only way to tell them apart.
+    bool spec_type_none = false;
     // Draft mode (spec_mode: auto, adaptive, fixed, off; patches/0017). Unset
     // means automatic, decided in llama.cpp while it serves
     // (serving_policy::resolve_spec_mode).
@@ -1011,6 +1063,14 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         char *optval = strtok(NULL, ":");
         std::string optval_str = (optval == NULL) ? "true" : optval;
 
+#if LOCALAI_HAS_RESIDENT_EXPERTS
+        if (!strcmp(optname, "localai_auto_mtp")) continue; // provenance from the GGUF reader
+        if (!strcmp(optname, "split_mode") || !strcmp(optname, "sm") ||
+            !strcmp(optname, "cpu_moe") || !strcmp(optname, "n_cpu_moe") || !strcmp(optname, "n_cpu_ffn") ||
+            !strcmp(optname, "moe_cache_mib") || !strcmp(optname, "moe_cache_host_mib") || !strcmp(optname, "moe_cache_cpu_share")) {
+            params.localai_placement_explicit = true;
+        }
+#endif
         if (!strcmp(optname, "context_shift")) {
             if (optval_str == "true" || optval_str == "1" || optval_str == "yes" || optval_str == "on" || optval_str == "enabled") {
                 params.ctx_shift = true;
@@ -1562,6 +1622,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             auto parsed = common_speculative_types_from_names(names);
             if (!parsed.empty()) {
                 params.speculative.types = parsed;
+                spec_type_none = parsed.front() == COMMON_SPECULATIVE_TYPE_NONE;
             }
         } else if (!strcmp(optname, "spec_n_max") || !strcmp(optname, "draft_max")) {
             if (optval != NULL) {
@@ -2320,7 +2381,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 // What an entry depends on, in clear, next to the entries. The
                 // file names carry hashes of it (directory: pin and model;
                 // compat: model file, KV types and layout, RoPE; namespace;
-                // prefix hash). A tier shared between nodes can read this to
+                // prompt hash). A tier shared between nodes can read this to
                 // check that another node's entries fit before loading them.
                 {
                     std::error_code fec;
@@ -2337,8 +2398,8 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                         { "flash_attn", (int) params.flash_attn_type },
                         { "swa_full", params.swa_full },
                         { "compat", server_prompt_cache_disk_compat(params) },
-                        { "prefix_block_tokens", (int) server_tokens::hash_block_size },
-                        { "file_name", "<compat>-<namespace>-<prefix hash>.cache" },
+                        { "prefix_block_tokens", (int) prompt_cache_policy::block_tokens },
+                        { "file_name", "<compat>-<namespace>-<prompt hash>.cache" },
                     };
                     const auto path = fs::u8path(dir) / "manifest.json";
                     const auto tmp  = fs::u8path(dir) / "manifest.json.tmp";
@@ -2465,6 +2526,10 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             if (f[0] == "--spec-draft-p-min" || f[0] == "--draft-p-min") {
                 spec_p_min_set = true;
             }
+            // upstream's parser reads --spec_type as --spec-type
+            if ((f[0] == "--spec-type" || f[0] == "--spec_type") && f.size() == 2 && f[1] == "none") {
+                spec_type_none = true;
+            }
             if (f[0] == "--spec-adaptive" || f[0] == "--no-spec-adaptive") {
                 spec_mode_flag = params.spec_adaptive ? serving_policy::spec_mode::adaptive : serving_policy::spec_mode::fixed;
             }
@@ -2506,11 +2571,27 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                     break;
             }
         }
+        bool draft_simple_only = !params.speculative.types.empty();
+        for (const auto t : params.speculative.types) {
+            draft_simple_only = draft_simple_only && t == COMMON_SPECULATIVE_TYPE_DRAFT_SIMPLE;
+        }
+        // Asked only for a draft model on a GPU, so other loads do not query the device here.
+        const bool thor = draft_simple_only && request->ngpulayers() != 0 && localai_on_thor();
+        const bool device_fixed = serving_policy::device_fixed_draft(thor, draft_simple_only, drafters);
         const auto mode = serving_policy::resolve_spec_mode(spec_mode_opt, spec_adaptive, spec_mode_flag,
-                                                            LOCALAI_HAS_SPEC_AUTO != 0, drafters);
+                                                            LOCALAI_HAS_SPEC_AUTO != 0, drafters, device_fixed);
         params.spec_adaptive = mode == serving_policy::spec_mode::adaptive;
 #if LOCALAI_HAS_SPEC_AUTO
         params.spec_auto = mode == serving_policy::spec_mode::automatic;
+        // spec_type:none means no drafting: without this, automatic mode would
+        // add the default n-gram drafter (patches/0093). A draft model keeps
+        // its behaviour, and a later --spec-type flag can name a drafter.
+        if (spec_type_none && !params.speculative.has_dft() &&
+            std::all_of(params.speculative.types.begin(), params.speculative.types.end(),
+                        [](common_speculative_type t) { return t == COMMON_SPECULATIVE_TYPE_NONE; })) {
+            params.spec_auto = false;
+            SRV_INF("%s", "spec_type: none, no drafting\n");
+        }
 #endif
         const bool by_default = !spec_mode_opt && !spec_adaptive && !spec_mode_flag;
         bool ceiling = false;
@@ -2525,11 +2606,22 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 params.speculative.draft.p_min = c.p_min;
                 p_min_auto = true;
             }
+#if LOCALAI_HAS_SPEC_AUTO
+            // many-stream drafting uses p_min 0: see draft_policy.h
+            params.spec_auto_p_min = p_min_auto;
+            // a length the user set is also the many-stream length (it still has to pay)
+            params.spec_auto_len = spec_n_max_set ? params.speculative.draft.n_max : 0;
+#endif
 #if LOCALAI_HAS_SERVING_POLICY
             // Automatic mode decides per number of streams, so it pauses only where the
-            // drafter needs it (MTP above one stream). An explicit spec_max_streams still applies.
+            // drafter needs it (none now). An explicit spec_max_streams still applies.
             if (!spec_max_streams) {
-                params.spec_max_streams = c.max_streams;
+                params.spec_max_streams = serving_policy::auto_keeps_mtp_pause(drafters, spec_p_min_set, params.speculative.draft.p_min) ? 1 : c.max_streams;
+            } else if (*spec_max_streams == 0 && drafters.empty()) {
+                // No drafter named: the server may add the n-gram one, and pauses it
+                // for a mixture-of-experts model when this is 0 (patches/0093). An
+                // explicit 0 must stay "never pause", which any value below 1 is.
+                params.spec_max_streams = -1;
             }
 #endif
         }
@@ -2545,7 +2637,8 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         draft_mode_report = nullptr;
         if (!drafters.empty()) {
             SRV_INF("spec_mode: %s%s, up to %d tokens\n", serving_policy::spec_mode_name(mode),
-                    by_default ? " (default; set spec_mode to auto, adaptive, fixed or off)" : "",
+                    !by_default ? "" : device_fixed ? " (default for a draft model on NVIDIA Thor; set spec_mode to auto, adaptive, fixed or off)"
+                                                    : " (default; set spec_mode to auto, adaptive, fixed or off)",
                     params.speculative.draft.n_max);
             // spec_mode, who set it, the drafters and the longest draft
             // (n_max_set_by "auto" when automatic mode chose it).
@@ -3776,6 +3869,42 @@ public:
             }
         });
 
+#if LOCALAI_HAS_MTP_FIT && LOCALAI_HAS_SPEC_AUTO && LOCALAI_HAS_SPEC_ADAPTIVE && LOCALAI_HAS_SPEC_VOCAB_TRIM && !defined(LOCALAI_LLAMA_CPP_NO_SCORE_TASK)
+        // Only the runtime GGUF reader marks an automatic embedded head.
+        // Explicit choices and older frontends have no such provenance.
+        int markers = 0, heads = 0;
+        bool manual = false;
+        for (const auto & opt : request->options()) {
+            if (opt == "localai_auto_mtp:true") ++markers;
+            else if (opt == "spec_type:draft-mtp") ++heads;
+            else if (opt.find_first_of("-:") == 0 || opt.find('\0') != std::string::npos ||
+                     opt.rfind("spec", 0) == 0 || opt.rfind("draft", 0) == 0 ||
+                     opt.rfind("ngram", 0) == 0 || opt.rfind("lookup_cache", 0) == 0 ||
+                     opt.rfind("localai_auto_mtp", 0) == 0 || opt.rfind("localai_mtp", 0) == 0) manual = true;
+        }
+        if (!manual && markers == 1 && heads == 1 && params.spec_auto && !std::getenv("LLAMA_LOCALAI_MTP_LOOKUP") &&
+            params.speculative.types.size() == 1 && params.speculative.types.front() == COMMON_SPECULATIVE_TYPE_DRAFT_MTP &&
+            !params.speculative.has_dft() && !params.load_mtp && !params.embedding && params.mmproj.path.empty() &&
+            !params.score_enabled) {
+#if LOCALAI_HAS_SHORT_MTP
+            params.short_mtp = !std::getenv("LLAMA_LOCALAI_FAST_SAMPLE");
+#endif
+            common_params trial = params;
+            trial.speculative.types = { COMMON_SPECULATIVE_TYPE_NONE };
+            trial.speculative.draft.vocab_auto = false;
+            trial.spec_auto = false; // also prevent automatic n-gram injection
+            trial.spec_adaptive = false;
+            const auto limits = server_output_limits(trial);
+            trial.n_outputs_max = limits.total;
+            trial.n_outputs_max_per_seq = limits.per_seq;
+            if (localai_probe_resident_experts(trial)) {
+                params = std::move(trial);
+                draft_mode_report = {{"mode", "off"}, {"set_by", "default"}, {"types", nlohmann::json::array()},
+                                     {"n_max", 0}, {"reason", "resident experts"}};
+                SRV_INF("%s", "spec_mode: keep routed experts resident instead of automatic MTP\n");
+            }
+        }
+#endif
         // load the model
         bool load_success = ctx_server.load_model(params);
         
@@ -4420,7 +4549,7 @@ public:
         // Lambda to build a Reply from JSON + attach chat deltas from a result.
         // Handles both native format ({"content": "..."}) and OAI chat format
         // ({"choices": [{"delta": {"content": "...", "reasoning": "..."}}]}).
-        auto build_reply_from_json = [](const json & res_json, server_task_result * raw_result) -> backend::Reply {
+        auto build_reply_from_json = [](const json & res_json) -> backend::Reply {
             backend::Reply reply;
             std::string completion_text;
 
@@ -4487,46 +4616,30 @@ public:
             }
         };
 
-        // Process first result.
-        // When TASK_RESPONSE_TYPE_OAI_CHAT is used, the first token may
-        // produce a JSON array with a role-init element followed by the
-        // actual content element. We must only attach chat deltas to the
-        // content element — attaching to both would duplicate the first
-        // token since oaicompat_msg_diffs is the same for both.
-        json first_res_json = first_result->to_json();
-        // Upstream llama.cpp (ggml-org/llama.cpp#23884) now emits an initial
-        // "begin" partial whose to_json() returns null, used only to signal the
-        // HTTP layer to flush 200 status headers before any token. gRPC has no
-        // such concept, so there is nothing to emit — the real tokens arrive in
-        // the loop below. Feeding this null into build_reply_from_json would
-        // throw (uncaught) and surface as a generic RPC error.
-        // A write that returns false means the peer is gone for good. Track it
-        // so the loop below stops decoding instead of feeding a dead stream —
-        // see stream_peer.h for why that matters to everyone else's requests.
         llama_grpc::StreamPeer peer;
-
-        if (first_res_json.is_null()) {
-            // skip the begin-of-stream marker
-        } else if (first_res_json.is_array()) {
-            for (const auto & res : first_res_json) {
-                auto reply = build_reply_from_json(res, first_result.get());
-                // Skip chat deltas for role-init elements (have "role" in
-                // delta but no content/reasoning diffs of their own).
-                bool is_role_init = res.contains("choices") && !res["choices"].empty() &&
-                                    res["choices"][0].value("delta", json::object()).contains("role");
-                if (!is_role_init) {
-                    attach_chat_deltas(reply, first_result.get());
+        auto write_result = [&](server_task_result * result) {
+            // The chat serializer omits tokens_predicted. Use accepted tokens
+            // from the raw partial and leave final usage to the normal path.
+            auto * partial = dynamic_cast<server_task_result_cmpl_partial *>(result);
+            const int32_t progress = request->reporttokenprogress() && partial && !partial->is_progress
+                                   ? partial->n_decoded : 0;
+            llama_grpc::write_stream_replies(result->to_json(), progress,
+                    [&](const json * chunk, int32_t count, bool attach) {
+                backend::Reply reply;
+                if (chunk) {
+                    reply = build_reply_from_json(*chunk);
+                    if (attach) {
+                        attach_chat_deltas(reply, result);
+                    }
+                } else {
+                    reply.set_progress_only(true);
                 }
+                reply.set_progress_tokens(count);
                 peer.observe_write(writer->Write(reply));
-                if (peer.gone()) {
-                    break;
-                }
-            }
-        } else {
-            auto reply = build_reply_from_json(first_res_json, first_result.get());
-            attach_chat_deltas(reply, first_result.get());
-            peer.observe_write(writer->Write(reply));
-        }
+                return peer.alive();
+            });
+        };
+        write_result(first_result.get());
 
         // Process subsequent results
         while (rd.has_next()) {
@@ -4540,28 +4653,7 @@ public:
                 break;
             }
 
-            json res_json = result->to_json();
-            if (res_json.is_null()) {
-                // begin-of-stream marker (see note above) — nothing to emit
-                continue;
-            } else if (res_json.is_array()) {
-                for (const auto & res : res_json) {
-                    auto reply = build_reply_from_json(res, result.get());
-                    bool is_role_init = res.contains("choices") && !res["choices"].empty() &&
-                                        res["choices"][0].value("delta", json::object()).contains("role");
-                    if (!is_role_init) {
-                        attach_chat_deltas(reply, result.get());
-                    }
-                    peer.observe_write(writer->Write(reply));
-                    if (peer.gone()) {
-                        break;
-                    }
-                }
-            } else {
-                auto reply = build_reply_from_json(res_json, result.get());
-                attach_chat_deltas(reply, result.get());
-                peer.observe_write(writer->Write(reply));
-            }
+            write_result(result.get());
         }
 
         // Returning here is what releases the slot: ~server_response_reader()
@@ -5629,22 +5721,50 @@ public:
             const auto questions = decision.parse_questions(body);
 #endif
             std::vector<raw_buffer> files;
-            const json state = decision.parse_state(body, files);
+            const json state = localai_decision_prepare_state(decision, decision.parse_state(body, files));
             if (context->IsCancelled()) {
                 return grpc::Status(grpc::StatusCode::CANCELLED, "Request cancelled by client");
             }
+            // As in upstream post_systemone: a joint model (CLEF) answers every question
+            // from one prompt, a packed model (LFM3-D1) answers each set of questions
+            // from one prompt, and the others get one prompt per question variant.
+            // A packed result holds the scores of its questions' options in order.
+            const bool is_joint = localai_decision_is_joint(decision);
+            const size_t set_size = is_joint ? 0 : localai_decision_set_size(decision, questions);
+            const bool is_packed = is_joint || set_size > 0;
             auto rd = ctx_server.get_response_reader(); // destructor cancels outstanding tasks
             std::vector<server_task> tasks;
             size_t expected_results = 0;
-            for (const auto & question : questions) {
-                for (size_t variant = 0; variant < decision.n_variants(question); ++variant) {
+            auto add_task = [&](server_task && task) {
+                apply_prompt_cache_key(task.tokens, "", true);
+                tasks.push_back(std::move(task));
+                ++expected_results;
+            };
+            if (is_joint) {
+                server_task task(SERVER_TASK_TYPE_DECISION);
+                task.id = rd.get_new_id();
+                localai_fill_joint_decision_task(decision, state, questions, files,
+                    ctx_server.impl->mctx, ctx_server.impl->init_opt, task);
+                add_task(std::move(task));
+            } else if (set_size > 0) {
+                for (size_t i = 0; i < questions.size(); i += set_size) {
+                    const std::vector<server_decision_question> set(questions.begin() + i,
+                        questions.begin() + std::min(questions.size(), i + set_size));
                     server_task task(SERVER_TASK_TYPE_DECISION);
                     task.id = rd.get_new_id();
-                    localai_fill_decision_task(decision, state, questions, question, variant, files,
+                    localai_fill_decision_set_task(decision, state, set, files,
                         ctx_server.impl->mctx, ctx_server.impl->init_opt, task);
-                    apply_prompt_cache_key(task.tokens, "", true);
-                    tasks.push_back(std::move(task));
-                    ++expected_results;
+                    add_task(std::move(task));
+                }
+            } else {
+                for (const auto & question : questions) {
+                    for (size_t variant = 0; variant < decision.n_variants(question); ++variant) {
+                        server_task task(SERVER_TASK_TYPE_DECISION);
+                        task.id = rd.get_new_id();
+                        localai_fill_decision_task(decision, state, questions, question, variant, files,
+                            ctx_server.impl->mctx, ctx_server.impl->init_opt, task);
+                        add_task(std::move(task));
+                    }
                 }
             }
             if (decision.can_share_prompt()) {
@@ -5674,18 +5794,40 @@ public:
             }
             json answers = json::object();
             int64_t n_tokens = 0;
-            size_t index = 0;
-            for (const auto & question : questions) {
-                std::vector<std::vector<float>> scores;
-                for (size_t variant = 0; variant < decision.n_variants(question); ++variant) {
-                    auto * result = dynamic_cast<server_task_result_decision *>(results.results[index++].get());
+            const bool has_media = !files.empty();
+            if (is_packed) {
+                std::vector<const std::vector<float> *> packed;
+                for (const auto & raw : results.results) {
+                    auto * result = dynamic_cast<server_task_result_decision *>(raw.get());
                     if (!result) {
                         return grpc::Status(grpc::StatusCode::INTERNAL, "Unexpected decision result type");
                     }
-                    scores.push_back(result->scores);
+                    packed.push_back(&result->scores);
                     n_tokens += result->n_tokens;
                 }
-                answers[question.id] = decision.format_answer(question, scores);
+                std::vector<size_t> n_options;
+                for (const auto & question : questions) {
+                    n_options.push_back(question.options.size());
+                }
+                const auto sliced = localai_slice_packed_scores(n_options, packed);
+                for (size_t i = 0; i < questions.size(); ++i) {
+                    answers[questions[i].id] = localai_format_decision_answer(
+                        decision, questions[i], std::vector<std::vector<float>>{sliced[i]}, has_media);
+                }
+            } else {
+                size_t index = 0;
+                for (const auto & question : questions) {
+                    std::vector<std::vector<float>> scores;
+                    for (size_t variant = 0; variant < decision.n_variants(question); ++variant) {
+                        auto * result = dynamic_cast<server_task_result_decision *>(results.results[index++].get());
+                        if (!result) {
+                            return grpc::Status(grpc::StatusCode::INTERNAL, "Unexpected decision result type");
+                        }
+                        scores.push_back(result->scores);
+                        n_tokens += result->n_tokens;
+                    }
+                    answers[question.id] = localai_format_decision_answer(decision, question, scores, has_media);
+                }
             }
             const auto output = json{
                 {"model", body.value("model", std::string())}, {"answers", answers},

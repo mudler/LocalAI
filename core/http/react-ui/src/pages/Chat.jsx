@@ -42,6 +42,7 @@ import { chatsApi, discardIncognitoChat, modelsApi } from '../utils/api'
 import { apiUrl } from '../utils/basePath'
 // eslint-disable-next-line no-unused-vars
 import ChatComposer from '../components/chat/ChatComposer'
+import WaitNotice from '../components/chat/WaitNotice'
 // eslint-disable-next-line no-unused-vars -- used only inside JSX
 import LiveButton from '../components/chat/LiveButton'
 // eslint-disable-next-line no-unused-vars -- used only inside JSX
@@ -1485,7 +1486,7 @@ function ChatPage() {
   const footModel = chat.usage?.model || model
   const footBackend = loadedModels.find(m => m.id === footModel)?.backend || ''
   const placeholder = effectiveModel
-    ? (chat.running ? t('input.placeholderQueue') : uiString('composer.placeholder', t('input.placeholderModel', { model: effectiveModel }), { model: effectiveModel }))
+    ? (chat.waiting && !chat.waiting.timed_out ? t('wait.placeholder') : chat.running ? t('input.placeholderQueue') : uiString('composer.placeholder', t('input.placeholderModel', { model: effectiveModel }), { model: effectiveModel }))
     : (noModel ? t('input.placeholderNoModel') : t('input.placeholderPick'))
 
   return (
@@ -1725,6 +1726,9 @@ function ChatPage() {
                 )}
                 <button type="button" className="cx-link" onClick={() => { setLocalError(''); setFolderAgent(''); chat.clearError() }}>{tc('errors.dismiss')}</button>
               </p>
+            )}
+            {activeId && chat.waiting && (
+              <WaitNotice wait={chat.waiting} lang={i18n.language} onStop={() => chat.stopWaiting(activeId)} />
             )}
             {activeId && chat.pending.length > 0 && (
               <PendingList

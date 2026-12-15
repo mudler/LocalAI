@@ -21,8 +21,10 @@
 .ac-title { margin: 0; font: var(--dk-weight-bold) 24px / 1.2 var(--dk-font-display); letter-spacing: -.02em; color: var(--dk-text); }
 .ac-lede { margin: 0; max-width: 64ch; font-size: var(--dk-text-15); line-height: 1.5; color: var(--dk-muted); }
 .ac-me { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--dk-muted); }
-.us-page .dk-tabs, .ac-page .dk-tabs { align-self: stretch; overflow-x: auto; scrollbar-width: none; }
-.us-page .dk-tabs::-webkit-scrollbar, .ac-page .dk-tabs::-webkit-scrollbar { display: none; }
+/* The tab strip scrolls sideways when its tabs do not fit (the Account page
+   has many). The kit's tabs.css gives the strip a thin, visible scrollbar so
+   the overflow can be seen and reached; nothing is hidden here. */
+.us-page .dk-tabs, .ac-page .dk-tabs { align-self: stretch; }
 .us-page .dk-tab, .ac-page .dk-tab { flex: none; }
 
 .us-eyebrow { margin: var(--dk-space-5) 0 var(--dk-space-1); font: var(--dk-weight-semibold) var(--dk-text-12) / 1.2 var(--dk-font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--dk-muted); }

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/mudler/LocalAI/core/config"
 	pc "github.com/mudler/LocalAI/pkg/promptcache"
@@ -77,12 +78,31 @@ type Config struct {
 	EphemeralStagingByteLimit    int64  `env:"LOCALAI_EPHEMERAL_STAGING_BYTE_LIMIT" default:"0" help:"Maximum bytes used by worker request-input staging across HTTP and S3 caches. Zero or negative uses min(10 GiB, 10% of filesystem capacity)." group:"server"`
 	EphemeralStagingMinFreeBytes int64  `env:"LOCALAI_EPHEMERAL_STAGING_MIN_FREE_BYTES" default:"0" help:"Filesystem space kept free while staging request inputs. Zero or negative uses max(1 GiB, 5% of filesystem capacity)." group:"server"`
 
+	// Storage reclaim of the staged output files of this worker. It acts on
+	// the disk of the worker only, so the worker has its own settings. The
+	// names follow the --reclaim-staging-* settings of the frontend.
+	ReclaimInterval       time.Duration `env:"LOCALAI_RECLAIM_INTERVAL" default:"10m" help:"How often the storage reclaim of this worker checks its limits. At least 10s" group:"server"`
+	ReclaimStagingEnabled bool          `env:"LOCALAI_RECLAIM_STAGING_ENABLED" default:"false" help:"Delete the least recently used staged output files of this worker when a limit below is passed. Off by default" group:"server"`
+	ReclaimStagingMaxSize string        `env:"LOCALAI_RECLAIM_STAGING_MAX_SIZE" help:"Most space the staged output files may use, such as 10GB or 500MiB. Empty is no cap" group:"server"`
+	ReclaimStagingMinFree string        `env:"LOCALAI_RECLAIM_STAGING_MIN_FREE" help:"Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is none" group:"server"`
+	ReclaimStagingTTL     string        `env:"LOCALAI_RECLAIM_STAGING_TTL" help:"Delete staged output files not used for this long, such as 1h or 90m. 0 is none. Empty is 6h. The sweep of stale output files uses the same time" group:"server"`
+	ReclaimStagingPolicy  string        `env:"LOCALAI_RECLAIM_STAGING_POLICY" help:"Order of deletion. Only lru is supported. Empty is lru" group:"server"`
+
+	// Storage reclaim of the models that frontends staged to this worker. It
+	// never touches a shared models directory (see stagedcollector).
+	ReclaimModelsEnabled bool   `env:"LOCALAI_RECLAIM_MODELS_ENABLED" default:"true" help:"Delete the least recently used staged models of this worker when a limit below is passed. The frontend sends a deleted model again at its next load. On by default; set to false to keep every staged model. An admin can override this and the limits per worker from the frontend" group:"server"`
+	ReclaimModelsMaxSize string `env:"LOCALAI_RECLAIM_MODELS_MAX_SIZE" help:"Most space the staged models may use, such as 200GB or 500GiB. Empty is no cap" group:"server"`
+	ReclaimModelsMinFree string `env:"LOCALAI_RECLAIM_MODELS_MIN_FREE" help:"Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is 10%" group:"server"`
+	ReclaimModelsTTL     string `env:"LOCALAI_RECLAIM_MODELS_TTL" help:"Delete staged models not used for this long, such as 7d or 36h. 0 or empty is none" group:"server"`
+	ReclaimModelsPolicy  string `env:"LOCALAI_RECLAIM_MODELS_POLICY" help:"Order of deletion. Only lru is supported. Empty is lru" group:"server"`
+
 	// Registration (required)
 	AdvertiseAddr           string   `env:"LOCALAI_ADVERTISE_ADDR" help:"Address the frontend uses to reach this node (defaults to hostname:port from Addr)" group:"registration" hidden:""`
 	RegisterTo              string   `env:"LOCALAI_REGISTER_TO" help:"Frontend URL for registration. Required unless --join is given" group:"registration"`
 	Join                    string   `env:"LOCALAI_JOIN" help:"Join the cluster over P2P with a worker invite link (localai://pair?...), instead of --register-to and a registration token. The worker needs no inbound port; an admin approves it" group:"registration"`
 	P2PIdentity             string   `name:"p2p-identity" env:"LOCALAI_P2P_IDENTITY" help:"Key file of the P2P identity of this worker, used with --join and by the host that model-split workers attached to this node connect to (default: <models path>/../data/p2p/identity.key)" group:"registration"`
 	P2PBootstrap            []string `name:"p2p-bootstrap" env:"LOCALAI_P2P_BOOTSTRAP_PEERS_MADDRS" help:"Peers that the P2P host connects to at start, multiaddrs that end in /p2p/<peer ID>. With --join, give the address of the frontend on a network where the invite carries none (a LAN with no public address)" group:"registration"`
+	P2PNoPublicDHT          bool     `name:"p2p-no-public-dht" env:"LOCALAI_P2P_NO_PUBLIC_DHT" help:"Do not use the public DHT, which finds public relays that coordinate hole punching, in the P2P host of this worker" group:"registration"`
 	P2PListen               []string `name:"p2p-listen" env:"LOCALAI_P2P_LISTEN_MADDRS" help:"Listen multiaddrs of the P2P host of this worker (default: TCP and QUIC on every interface, random ports). Model-split workers attached to this node connect to it; a fixed, open port gives them a direct path" group:"registration"`
 	SplitServer             bool     `name:"split-server" env:"LOCALAI_SPLIT_SERVER" help:"Declare this worker a split server: it may serve model-split workers (llama.cpp RPC and MLX helpers). It then runs a P2P host with open ports, the frontend admits it on the relays it administers, and the helpers attached to it join the next model it loads. The admin can also turn it on or off on the Nodes page" group:"registration"`
 	AllowOpenRelay          bool     `env:"LOCALAI_ALLOW_OPEN_RELAY" help:"With --join: redeem an invite that names an open relay for traffic or for establishing a direct connection" group:"registration"`
@@ -96,6 +116,8 @@ type Config struct {
 	ShutdownRequestWait     string   `env:"LOCALAI_SHUTDOWN_REQUEST_WAIT" default:"30s" help:"On SIGTERM, how long the worker waits for the requests in flight on its models before it deregisters. Loads in progress are aborted at once" group:"registration"`
 	ShutdownTimeout         string   `env:"LOCALAI_SHUTDOWN_TIMEOUT" default:"60s" help:"On SIGTERM, the bound of drain, wait for requests and deregistration together. Stopping the backends comes after it" group:"registration"`
 	NodeLabels              string   `env:"LOCALAI_NODE_LABELS" help:"Comma-separated key=value labels for this node (e.g. tier=fast,gpu=a100)" group:"registration"`
+	// NodeWeight is the relative weight (priority) of this node for routing.
+	NodeWeight int `env:"LOCALAI_NODE_WEIGHT" default:"100" help:"Relative routing weight of this node (default 100, >= 1). A heavier node is preferred for new requests and carries proportionally more in-flight work; a strong prefix-cache hit still wins. Equal weights = no weighting." group:"registration"`
 	// MaxReplicasPerModel caps how many replicas of any one model can run on
 	// this worker concurrently. Default 1 = historical single-replica
 	// behavior. Set higher when a node has enough VRAM to host multiple

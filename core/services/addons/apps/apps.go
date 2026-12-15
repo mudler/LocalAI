@@ -309,6 +309,10 @@ type App struct {
 	// delegate to the add-on; the list says that it asks, never that it holds
 	// a grant.
 	Delegable []string `json:"delegable,omitempty" example:"connector.notify,model.chat"`
+	// FeatureLevel is the feature level the verified manifest declares (1 when
+	// it sets none). The host reads it to decide what it may tell the add-on,
+	// for example an agent run that waits; it is not part of the apps API.
+	FeatureLevel uint64 `json:"-"`
 	// SeveralAgents says that the add-on asks for agent.run or tool.call and
 	// declares contract.DelegatedAgentsFeatureLevel, so a person may delegate
 	// more than one agent to it.
@@ -322,6 +326,10 @@ type App struct {
 	// commands (capabilities.executionProvider.jobs), or empty: the add-on
 	// cannot run them. Not part of the apps API.
 	JobsTool string `json:"-"`
+	// Reminders is true when an event of the verified manifest names the
+	// people to remind: each of them may then choose, with no delegated host
+	// operation, whether and where the host reminds them.
+	Reminders bool `json:"reminders,omitempty"`
 	// UI describes what the shell loads for this app. It is present only for
 	// an enabled addon with a UI whose installed package has a sha256 digest.
 	UI *UIView `json:"ui,omitempty"`
@@ -378,6 +386,9 @@ type UIView struct {
 	Actions   []ChatActionView    `json:"actions,omitempty"`
 	Slots     []SlotView          `json:"slots,omitempty"`
 	Renderers []contract.Renderer `json:"renderers,omitempty"`
+	// Widgets are the components a person may add to Home. The list declares
+	// them only; Home draws one when the person's own layout names it.
+	Widgets []WidgetView `json:"widgets,omitempty"`
 	// HomeCommands contains only resolved navigation metadata for this app.
 	HomeCommands []HomeCommandView `json:"homeCommands,omitempty"`
 	// ModelActions contains only declared destinations for this installed UI.
@@ -388,6 +399,23 @@ type UIView struct {
 	// its manifest declares that its grants and tools entitle it to now. The
 	// host draws them with its own components; the addon supplies nothing.
 	Controls []string `json:"controls,omitempty" enums:"network-policy,tool-providers,sandbox-profiles" example:"network-policy"`
+}
+
+// WidgetView is a declared Home widget as the host draws it.
+type WidgetView struct {
+	// ID is the manifest identifier, which home.json names.
+	ID string `json:"id" example:"overview"`
+	// Component is the export of the add-on module that draws the content.
+	Component string `json:"component" example:"OverviewWidget"`
+	// Title and Description are the default-language text; Titles and
+	// Descriptions carry every language when the manifest localizes it.
+	Title        string            `json:"title" example:"Overview"`
+	Titles       map[string]string `json:"titles,omitempty"`
+	Description  string            `json:"description" example:"What is new."`
+	Descriptions map[string]string `json:"descriptions,omitempty"`
+	// Sizes are the offered sizes of the Home grid; DefaultSize is one of them.
+	Sizes       []string `json:"sizes" enums:"s,m,l" example:"m,l"`
+	DefaultSize string   `json:"defaultSize" enums:"s,m,l" example:"l"`
 }
 
 // HomeCommandView is a navigation declaration resolved against this installed
@@ -518,7 +546,9 @@ func build(s Snapshot, admin bool) App {
 		}
 	}
 	usesAgents := slices.Contains(a.Delegable, contract.AgentRunOp) || slices.Contains(a.Delegable, contract.ToolCallOp)
+	a.FeatureLevel = m.RequiredFeatureLevel()
 	a.SeveralAgents = usesAgents && m.RequiredFeatureLevel() >= contract.DelegatedAgentsFeatureLevel
+	a.Reminders = m.Capabilities.HasReminderSources()
 	if d := m.Capabilities.Delegation; d != nil {
 		a.Delegation = d.Clone()
 	}
@@ -616,6 +646,7 @@ func uiView(id, digest string, u *contract.UI) *UIView {
 	}
 	v := &UIView{Entry: asset(u.Entry), SDK: u.SDK, Pages: slices.Clone(u.Pages), Navigation: slices.Clone(u.Navigation), ChatActions: u.ChatActionIDs()}
 	v.Actions, v.Slots, v.Renderers = contributions(u)
+	v.Widgets = widgets(u)
 	if contract.ValidateModelActions(u) == nil {
 		v.ModelActions = slices.Clone(u.ModelActions)
 	}
@@ -679,6 +710,21 @@ func contributions(u *contract.UI) ([]ChatActionView, []SlotView, []contract.Ren
 		slots = append(slots, SlotView{ID: s.ID, Slot: s.Slot, Component: s.Component, Extensions: slices.Clone(s.Extensions)})
 	}
 	return actions, slots, slices.Clone(u.Renderers)
+}
+
+// widgets turns the declared Home widgets into the view the host draws.
+func widgets(u *contract.UI) []WidgetView {
+	var out []WidgetView
+	for _, w := range u.Widgets {
+		if w.Title == nil || w.Description == nil {
+			continue
+		}
+		out = append(out, WidgetView{ID: w.ID, Component: w.Component,
+			Title: w.Title.Default(), Titles: maps.Clone(w.Title.ByLanguage),
+			Description: w.Description.Default(), Descriptions: maps.Clone(w.Description.ByLanguage),
+			Sizes: slices.Clone(w.Sizes), DefaultSize: w.DefaultSize})
+	}
+	return out
 }
 
 // resourceTexts copies the translated resource nouns of the manifest.

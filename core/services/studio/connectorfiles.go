@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -45,7 +46,8 @@ func outboundType(name string) (string, bool) {
 var errFileTooLarge = errors.New("the file is too large")
 
 // turnFiles are the files that a turn of a chat made or changed, among those
-// the chat's access reaches. turn is the number of the turn; 0 means it is
+// the chat's access reaches. A file that a connector tool returned is not one
+// of them: the model did not choose to send it (see attach_file). turn is the number of the turn; 0 means it is
 // not known, and the files changed since the turn began are taken instead.
 func (c *Connectors) turnFiles(ctx context.Context, b connectors.Binding, x session.Access, chatID string, turn int, since time.Time) []session.ChatFile {
 	if !c.svc.d.Files.Available() {
@@ -58,7 +60,7 @@ func (c *Connectors) turnFiles(ctx context.Context, b connectors.Binding, x sess
 	}
 	var out []session.ChatFile
 	for _, f := range cf.Files {
-		if f.Origin == session.FileFromUser {
+		if f.Origin == session.FileFromUser || f.Received {
 			continue
 		}
 		if (turn > 0 && f.Turn == turn) || (turn == 0 && !f.At.Before(since)) {
@@ -77,16 +79,20 @@ type outFile struct {
 
 // outgoing lists what goes with the answer: the files the turn made or
 // changed, then the files the agent attached, each path once.
-func (c *Connectors) outgoing(ctx context.Context, b connectors.Binding, x session.Access, chatID string, turn int, since time.Time) []outFile {
+func (c *Connectors) outgoing(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, x session.Access, chatID string, turn int, since time.Time) []outFile {
 	var out []outFile
-	seen := map[string]bool{}
+	// The files of a handover worker go with the notice of its job, once.
+	seen := c.svc.workerFiles(ctx, x, principal(b.Owner), chatID, since)
+	if seen == nil {
+		seen = map[string]bool{}
+	}
 	for _, f := range c.turnFiles(ctx, b, x, chatID, turn, since) {
 		if !seen[f.Path] {
 			seen[f.Path] = true
 			out = append(out, outFile{path: f.Path, name: contract.SafeFileName(f.Name), made: true})
 		}
 	}
-	for _, p := range c.takeAttached(x.Actor().Principal, chatID) {
+	for _, p := range c.takeAttached(x.Actor().Principal, chatID, m.Chat, m.Thread) {
 		if !seen[p] {
 			seen[p] = true
 			out = append(out, outFile{path: p, name: contract.SafeFileName(path.Base(p))})
@@ -100,11 +106,18 @@ func (c *Connectors) outgoing(ctx context.Context, b connectors.Binding, x sessi
 // in one plain message, with the reason. When the answer presents a file and
 // none went, the message says so.
 func (c *Connectors) sendFiles(b connectors.Binding, token string, m contract.ConnectorMessage, chatID string, turn int, since time.Time, answer string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	// Read again: the reply holds the binding of when it began, and files may
+	// have been turned off since.
+	b, err := c.o.Store.GetBinding(ctx, b.ID)
+	if err != nil {
+		c.log.Warn("studio: the files of a connector turn are not sent", "chat", chatID, "error", err)
+		return
+	}
 	if !b.SendsFiles() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
 	limits := c.FileLimits(ctx, b)
 	if limits.Send.Bytes <= 0 {
 		return // the kind declares no way to send files
@@ -116,10 +129,24 @@ func (c *Connectors) sendFiles(b connectors.Binding, token string, m contract.Co
 		c.log.Warn("studio: the files of a connector turn are not sent", "binding", b.ID, "error", err)
 		return
 	}
-	files := c.outgoing(ctx, b, x, chatID, turn, since)
+	files := c.outgoing(ctx, b, m, x, chatID, turn, since)
 	v := c.voice(ctx, b, m.SenderID, m.Chat)
-	var notes []string
-	var sent int64
+	notes, sent := c.sendList(ctx, v, b, token, m, x, files)
+	if sent == 0 && len(notes) == 0 && promisesFile(answer) {
+		// The answer showed a file and none went: the sender must not wait
+		// for it. The answer itself is not changed.
+		notes = append(notes, v.T("file.promise"))
+	}
+	if len(notes) > 0 {
+		c.say(b, token, m.Chat, m.Thread, strings.Join(notes, "\n"))
+	}
+}
+
+// sendList sends files to a sender with the access x, at most maxFilesPerTurn
+// of them. A file that cannot go is named in a sentence of the returned notes;
+// sent is how many bytes went. The caller says the notes, once.
+func (c *Connectors) sendList(ctx context.Context, v hostmsg.Voice, b connectors.Binding, token string, m contract.ConnectorMessage, x session.Access, files []outFile) (notes []string, sent int64) {
+	limits := c.FileLimits(ctx, b)
 	for i, f := range files {
 		if i == maxFilesPerTurn {
 			notes = append(notes, v.T("file.more", "n", len(files)-i))
@@ -138,14 +165,7 @@ func (c *Connectors) sendFiles(b connectors.Binding, token string, m contract.Co
 			notes = append(notes, note)
 		}
 	}
-	if sent == 0 && len(notes) == 0 && promisesFile(answer) {
-		// The answer showed a file and none went: the sender must not wait
-		// for it. The answer itself is not changed.
-		notes = append(notes, v.T("file.promise"))
-	}
-	if len(notes) > 0 {
-		c.say(b, token, m.Chat, m.Thread, strings.Join(notes, "\n"))
-	}
+	return notes, sent
 }
 
 // maxReasonRunes bounds the platform's reason in a message to the sender.

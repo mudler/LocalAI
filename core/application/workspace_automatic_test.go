@@ -27,6 +27,10 @@ type workspaceS3Spy struct {
 	gets  int
 }
 
+// List is what the sweep of staged files asks at start. It reads nothing, so
+// it does not race with the spec.
+func (s *workspaceS3Spy) List(context.Context, string) ([]string, error) { return nil, nil }
+
 func (s *workspaceS3Spy) Put(_ context.Context, key string, r io.Reader) error {
 	b, err := io.ReadAll(r)
 	s.bytes[key] = string(b)

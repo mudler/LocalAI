@@ -216,6 +216,13 @@ func (r *Recovery) runPurge(ctx context.Context, addonID string, j journalRecord
 // swap; without one that restore stays blocked and is finished by a later
 // call. It never starts an add-on.
 func (r *Recovery) Reconcile(ctx context.Context) error {
+	if !r.locks.portable.TryLock() {
+		return ErrBusy
+	}
+	defer r.locks.portable.Unlock()
+	if err := r.settlePortable(ctx); err != nil {
+		return err
+	}
 	entries, err := os.ReadDir(filepath.Join(r.cfg.Root, "recovery"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -282,7 +289,7 @@ func (r *Recovery) reconcileUpgrade(ctx context.Context, addonID string, j journ
 	switch j.Phase {
 	case "migrating", "healthy", "publishing":
 		prev := info.Generation
-		if j.FormatChanged {
+		if j.FormatChanged && !j.Rollback {
 			_ = r.saveState(addonID, State{State: StateNeedsRecovery, Since: r.cfg.Now().UTC(), RecoveryBackup: j.Backup, Pinned: j.Backup,
 				PreviousGeneration: prev, Reason: "the migration to a new data format was interrupted; the previous package cannot read the data the new one began to change"})
 			return r.clearJournal(addonID)

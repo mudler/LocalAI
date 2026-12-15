@@ -32,6 +32,8 @@ import (
 	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/hosthistory"
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
@@ -39,6 +41,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/nodes/prefixcache"
 	"github.com/mudler/LocalAI/core/services/plugins"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/remotes"
 	"github.com/mudler/LocalAI/core/services/routing/billing"
 	"github.com/mudler/LocalAI/core/services/routing/corpus"
@@ -71,6 +74,8 @@ type Client struct {
 	ModelLoader  *model.ModelLoader
 	Gallery      *galleryop.GalleryService
 	NodeRegistry *nodes.NodeRegistry
+	// WorkerHistory reads the history of this machine in single mode.
+	WorkerHistory func() *hosthistory.Service
 	// LoadStopper stops the remote work of a cancelled load. It is the same
 	// stopper the HTTP endpoint uses, so both paths stop work the same way.
 	LoadStopper nodes.LoadAttemptStopper
@@ -135,6 +140,14 @@ type Client struct {
 	// PromptCache backs get_prompt_cache and clear_prompt_cache. nil makes
 	// them report a cache that is off.
 	PromptCache PromptCacheSource
+
+	// Reclaim backs storage_status and reclaim_storage. nil makes them fail
+	// with a clear error.
+	Reclaim reclaim.Reclaimer
+
+	// NodeStorage backs the storage tools of worker nodes; nil outside
+	// distributed mode.
+	NodeStorage *nodes.WorkerStorage
 
 	// RouterCorpus + the two factories back the corpus tools
 	// (seed_router_corpus / get_router_corpus_stats /
@@ -323,7 +336,7 @@ func (c *Client) GallerySearch(_ context.Context, q localaitools.GallerySearchQu
 	if q.Gallery != "" {
 		galleries = filterGalleries(galleries, q.Gallery)
 	}
-	models, err := gallery.AvailableGalleryModels(galleries, c.SystemState)
+	models, _, err := gallery.AvailableGalleryModels(galleries, c.SystemState)
 	if err != nil {
 		return nil, fmt.Errorf("list gallery models: %w", err)
 	}
@@ -641,7 +654,7 @@ func (c *Client) ListBackends(_ context.Context) ([]localaitools.Backend, error)
 }
 
 func (c *Client) ListKnownBackends(_ context.Context) ([]schema.KnownBackend, error) {
-	available, err := gallery.AvailableBackends(c.AppConfig.BackendGalleries, c.SystemState)
+	available, _, err := gallery.AvailableBackends(c.AppConfig.BackendGalleries, c.SystemState)
 	if err != nil {
 		return nil, fmt.Errorf("list known backends: %w", err)
 	}
@@ -941,6 +954,42 @@ func (c *Client) SystemInfo(_ context.Context) (*localaitools.SystemInfo, error)
 // status and drain (deadline, leaving replicas) in both modes. The live
 // state of each route is filled by the HTTP endpoint only. Without a
 // registry (single-process mode) the list is empty.
+func (c *Client) GetWorkerHistory(ctx context.Context, q localaitools.WorkerHistoryQuery) (*localaitools.WorkerHistory, error) {
+	if c.NodeRegistry == nil {
+		if q.NodeID != "" {
+			return nil, errors.New("node_id applies to distributed mode only; leave it empty for this machine")
+		}
+		if c.WorkerHistory == nil {
+			return localaitools.NewWorkerHistory(hosthistory.Daily{}, nil), nil
+		}
+		daily, err := c.WorkerHistory().Daily(ctx, hosttelemetry.LocalID, q.Days)
+		if err != nil {
+			return nil, err
+		}
+		return localaitools.NewWorkerHistory(daily, nil), nil
+	}
+	history := c.NodeRegistry.History()
+	if q.NodeID != "" {
+		if _, err := c.NodeRegistry.Get(ctx, q.NodeID); err != nil {
+			return nil, fmt.Errorf("node %q: %w", q.NodeID, err)
+		}
+		daily, err := history.Daily(ctx, q.NodeID, q.Days)
+		if err != nil {
+			return nil, err
+		}
+		return localaitools.NewWorkerHistory(daily, nil), nil
+	}
+	workers, err := c.NodeRegistry.HistoryWorkers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cluster, err := history.Cluster(ctx, workers, q.Days)
+	if err != nil {
+		return nil, err
+	}
+	return localaitools.NewWorkerHistory(cluster.Daily, cluster.Workers), nil
+}
+
 func (c *Client) ListNodes(ctx context.Context) ([]localaitools.Node, error) {
 	if c.NodeRegistry == nil {
 		return []localaitools.Node{}, nil
@@ -2381,4 +2430,74 @@ func (c *Client) ClearPromptCache(ctx context.Context, model string) (*localaito
 		return nil, err
 	}
 	return &localaitools.PromptCacheClearResult{Files: res.Files, Bytes: res.Bytes}, nil
+}
+
+// ---- Storage reclaim ----
+
+func (c *Client) StorageStatus(ctx context.Context) (*localaitools.StorageStatus, error) {
+	if c.Reclaim == nil {
+		return nil, fmt.Errorf("storage reclaim is not available")
+	}
+	st := reclaim.BuildStatus(ctx, c.Reclaim)
+	return &st, nil
+}
+
+func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun bool, incoming int64) (*localaitools.StoragePlan, error) {
+	if c.Reclaim == nil {
+		return nil, fmt.Errorf("storage reclaim is not available")
+	}
+	cat, err := reclaim.ParseCategory(category)
+	if err != nil {
+		return nil, err
+	}
+	var view reclaim.PlanView
+	if dryRun {
+		if incoming < 0 || incoming > reclaim.MaxIncoming {
+			return nil, fmt.Errorf("incoming_bytes is out of range")
+		}
+		view, err = reclaim.Preview(ctx, c.Reclaim, cat, reclaim.PreviewOptions{Incoming: incoming})
+	} else {
+		view, err = reclaim.Run(ctx, c.Reclaim, cat, false)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &view, nil
+}
+
+func (c *Client) nodeStorage() (*nodes.WorkerStorage, error) {
+	if c.NodeStorage == nil {
+		return nil, fmt.Errorf("worker storage needs distributed mode")
+	}
+	return c.NodeStorage, nil
+}
+
+// NodeStorageStatus reports the storage reclaim of one worker node.
+func (c *Client) NodeStorageStatus(ctx context.Context, nodeID string) (*localaitools.NodeStorage, error) {
+	s, err := c.nodeStorage()
+	if err != nil {
+		return nil, err
+	}
+	return s.Status(ctx, nodeID)
+}
+
+// SetNodeStorageLimits sets or clears the override of a worker node.
+func (c *Client) SetNodeStorageLimits(ctx context.Context, req localaitools.SetNodeStorageLimitsRequest) (*localaitools.NodeStorage, error) {
+	s, err := c.nodeStorage()
+	if err != nil {
+		return nil, err
+	}
+	if req.Reset {
+		return s.ClearSettings(ctx, req.NodeID, req.Category)
+	}
+	return s.SetSettings(ctx, req.NodeID, req.Models, req.Staging)
+}
+
+// ReclaimNodeStorage plans or runs a reclaim on a worker node.
+func (c *Client) ReclaimNodeStorage(ctx context.Context, nodeID, category string, dryRun bool) (*localaitools.NodeStoragePlan, error) {
+	s, err := c.nodeStorage()
+	if err != nil {
+		return nil, err
+	}
+	return s.Run(ctx, nodeID, category, dryRun)
 }

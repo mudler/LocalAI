@@ -27,6 +27,8 @@ Returns available backends and currently loaded models.
 | `loaded_models[].process.memory_percent` | `number` | `rss_bytes` as a percentage of host RAM |
 | `loaded_models[].process.cpu_percent` | `number` | Share of the whole host's CPU used since the previous call, 0-100. Omitted on the first call that sees the process, because there is no earlier reading to compare against |
 | `loaded_models[].process.started_at` | `string` | When the process started (RFC 3339) |
+| `loaded_models[].live` | `object` | Optional [live output and stream counts]({{% relref "/administration/distributed-mode#throughput-latency-power-and-gpu-telemetry" %}}) for the model. |
+| `loaded_models[].tokens_per_second` | `number` | Tokens per second while generating for completed requests in the last 10 seconds. Omitted when the model did not generate or its backend returned no timings. In distributed mode it is the sum over the replicas on workers |
 | `loaded_models[].size_vram` | `integer` | Optional DRM-accounted resident device memory, in bytes |
 | `loaded_models[].memory_fit` | `object` | What llama.cpp's memory fit decided when it loaded the model (`llama-cpp` backend only). Omitted when the backend sent none. See [Memory fit](#memory-fit) |
 | `loaded_models[].engine_defaults` | `object` | The devices the model is on and what each switch of LocalAI's llama.cpp patches does there (`llama-cpp` backend only). Omitted when the backend sent none. See [Engine defaults](#engine-defaults) |
@@ -120,14 +122,14 @@ follow the rule in the table of `localai_*` switches in
 | `switches[]` with `option` `prefill_budget` | `object` | Not a patch switch: whether this load reads long prompts in small steps so the other chats keep generating (the prefill budget of paged serving). `state` is `on` or `off`, `set_by` is `default` or `model`, and `detail` is `auto` or the fixed number of tokens while it is on. Missing in builds without paged serving |
 | `drafting` | `object` | The draft decision of this load. Present only when the model has a drafter |
 | `drafting.mode` | `string` | `auto`: the backend compares drafting with plain decoding while it serves and keeps the faster one. `adaptive`: always draft, with an adaptive length. `fixed`: always draft `n_max` tokens. `off`: no drafting |
-| `drafting.set_by` | `string` | `default`: nothing set. `model`: the `spec_mode` or `spec_adaptive` option. `flag`: a flag passed to llama.cpp |
+| `drafting.set_by` | `string` | `default`: nothing set (the mode is `auto`, or `fixed` for a draft model on NVIDIA Jetson Thor). `model`: the `spec_mode` or `spec_adaptive` option. `flag`: a flag passed to llama.cpp |
 | `drafting.types` | `array` | The drafting types of the load, for example `["draft-mtp"]` |
 | `drafting.n_max` | `integer` | The longest draft, in tokens |
 | `drafting.n_max_set_by` | `string` | `auto`: Automatic picked `n_max`. `model`: the `spec_n_max` setting. `default`: llama.cpp's value |
 | `drafting.p_min` | `float` | The acceptance threshold: the drafter stops a draft when it is less sure than this |
 | `drafting.p_min_set_by` | `string` | `auto`: Automatic picked `p_min` for the drafter (0.75 for MTP). `model`: the `spec_p_min` setting. `default`: llama.cpp's value |
 | `drafting.max_streams` | `int` | Drafting pauses while more requests than this generate. `0` never pauses. Absent in builds without paged serving |
-| `drafting.max_streams_set_by` | `string` | `auto`: Automatic picked `max_streams` for the drafter (1 for MTP, 0 for the others). `model`: the `spec_max_streams` setting. `default`: LocalAI's value for the Adaptive and Fixed modes |
+| `drafting.max_streams_set_by` | `string` | `auto`: Automatic picked `max_streams` for the drafter (0 for every drafter). `model`: the `spec_max_streams` setting. `default`: LocalAI's value for the Adaptive and Fixed modes |
 
 `drafting` is the decision at load time. In `auto` mode the choice between
 drafting and plain decoding changes with the load, and only the backend log

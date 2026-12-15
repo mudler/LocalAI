@@ -1630,7 +1630,21 @@
   },
   "subAgents": {
     "waiting": "Menunggu: {{what}}",
-    "looping": "Berulang"
+    "looping": "Berulang",
+    "waitingForYou": "Menunggu Anda",
+    "question": "Pertanyaan #{{code}}",
+    "change": "Perubahan untuk disetujui #{{code}}",
+    "answerLabel": "Jawaban Anda",
+    "send": "Jawab",
+    "approve": "Setujui",
+    "deny": "Tolak",
+    "summaryOnly": "Ini adalah ringkasan. Lihat halaman Add-on untuk perubahan lengkapnya.",
+    "connection": "Koneksi: {{name}}",
+    "ended": {
+      "stopped": "Dihentikan",
+      "failed": "Gagal",
+      "expired": "Kedaluwarsa"
+    }
   },
   "connectionsTabs": {
     "label": "Bagian koneksi",
@@ -1963,6 +1977,8 @@
       "exit": "Kode keluar {{code}}",
       "notApplied": "Tidak diterapkan",
       "previewStart": "Bagian awal berkas.",
+      "pageNoDownload": "Halaman web tidak disediakan untuk diunduh.",
+"pageSealed": "File ini tidak dapat diunduh atau dipratinjau.",
       "downloadButton": "Unduh",
       "downloadFile": "Unduh {{name}}",
       "review": "Tinjau dan konfirmasi",

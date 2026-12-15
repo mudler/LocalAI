@@ -262,7 +262,7 @@ func NewAddonToolExecutorFor(ctx context.Context, adapter *tools.ToolAdapter, ac
 	}
 	e := &AddonToolExecutor{adapter: adapter, actor: actor, conversation: conversation}
 	for _, d := range defs {
-		e.defs = append(e.defs, functions.Function{Name: d.Name, Description: d.Description, Parameters: d.Parameters})
+		e.defs = append(e.defs, functions.Function{Name: d.Name, Description: d.Description, Parameters: d.Parameters, ParameterOrder: d.ParameterOrder})
 	}
 	return e, nil
 }

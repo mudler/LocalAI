@@ -856,13 +856,9 @@
   outline-offset: 2px;
 }
 
-/* The .page frame is in the UI kit (packages/ui-kit/css/kit.css). The width
-   archetypes below are the app's own: add .page--narrow for forms /
-   single-record edit views, .page--wide for full-bleed (chat shells, log
-   streams). */
-.page--narrow { --page-max: var(--page-max-narrow); }
-.page--medium { --page-max: var(--page-max-medium); }
-.page--wide   { --page-max: var(--page-max-wide); }
+/* The .page frame and its four width archetypes (narrow, medium, default,
+   wide) are in the UI kit (packages/ui-kit/css/kit.css); the tokens are in
+   theme.css. A page root never sets its own width or padding. */
 
 /* .page-header and .page-title: moved to packages/ui-kit/css/kit.css. */
 
@@ -3101,7 +3097,6 @@ button.collapsible-header:focus-visible {
 
   /* Layouts that need to collapse to single-column on any narrow viewport */
   .chat-sidebar { display: none; }
-  .page { padding: var(--spacing-md); }
 
   /* The desktop collapse chevron is desktop-only — tablets auto-rail,
      mobile uses the hamburger. */
@@ -4001,34 +3996,6 @@ button.collapsible-header:focus-visible {
 
 /* ──────────────────── Biometrics (face + voice recognition) ──────────────────── */
 
-.biometrics-page {
-  padding: var(--spacing-xl);
-  max-width: var(--page-max-wide);
-  margin: 0 auto;
-  width: 100%;
-  animation: dk-veil-in var(--duration-normal) var(--ease-default);
-}
-
-.biometrics-page__header {
-  display: grid;
-  grid-template-columns: 1fr minmax(240px, 320px);
-  gap: var(--spacing-lg);
-  align-items: end;
-  margin-bottom: var(--spacing-lg);
-  padding-bottom: var(--spacing-md);
-  border-bottom: 1px solid var(--color-border-divider);
-}
-
-.biometrics-page__header .page-title .lai-icon {
-  color: var(--color-accent);
-}
-
-.biometrics-page__model {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
-
 .biometrics-page__body {
   display: flex;
   flex-direction: column;
@@ -4036,12 +4003,6 @@ button.collapsible-header:focus-visible {
   min-width: 0;
 }
 
-@media (max-width: 720px) {
-  .biometrics-page__header {
-    grid-template-columns: 1fr;
-    align-items: stretch;
-  }
-}
 
 /* Two-column workflow layout */
 .biometrics-twocol {
@@ -7582,15 +7543,6 @@ button.lane:hover {
   font-family: var(--font-mono);
   font-size: var(--fs-meta);
   font-variant-numeric: tabular-nums;
-}
-
-/* Standard padding for pages that are not inside a hub layout, which
-   supplies its own. Without this a top-level page sits flush against the
-   sidebar and its first character is clipped. */
-.page-pad {
-  padding: var(--spacing-xl);
-  max-width: var(--page-max-medium);
-  width: 100%;
 }
 
 .lanes--usecase .lane { grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) auto; }

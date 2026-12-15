@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useId, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
+import Icon from '../../Icon'
 import ActionMenu from '../../ActionMenu'
 import { Button, Callout, Tag } from '../../ui'
 import { monogram } from '../addonState'
@@ -20,6 +21,7 @@ export default function AgentCard({ app, setup, row, number, onTools, onNavigate
   const name = row.agent ? agentName(view, row.agent) : ''
   const several = setup.draft.agents.length > 1
   const options = (view.agents || []).filter(a => a.id === row.agent || !setup.picks.some(p => p.agent === a.id))
+  const limit = (view.agents || []).find(a => a.id === row.agent)?.runsAtOnce || 0
   const toolsChanged = was?.reconfirm ? was.toolsChanged || [] : []
   const declared = view.roles || []
   const roles = (row.roles || []).map(r => declared.find(d => d.id === r)).filter(Boolean)
@@ -85,6 +87,19 @@ export default function AgentCard({ app, setup, row, number, onTools, onNavigate
         {grantMissing && <Tag tone="warn" icon="warning">{t('setup.mayNotAct')}</Tag>}
         {read && !read.unavailable && <Tag testId="delegation-tool-count">{t('setup.toolCount', { ticked: row.agentTools.length, count: read.tools.length })}</Tag>}
       </div>
+      {view.serverRunsAtOnce > 0 && (
+        <p className="ao-agent__limit" data-testid="delegation-runs-limit" data-limited={limit > 0 || undefined}>
+          <Icon name="clock" aria-hidden="true" />
+          <span>
+            {limit > 0
+              ? <Trans t={t} i18nKey="setup.runsLimit.set" values={{ count: limit }} components={{ b: <b /> }} />
+              : <Trans t={t} i18nKey="setup.runsLimit.none" values={{ count: view.serverRunsAtOnce }} components={{ b: <b /> }} />}
+          </span>
+          <Button variant="ghost" size="sm" to={`/app/agents/${encodeURIComponent(row.agent)}/edit#aed-sec-runs`} data-testid="delegation-runs-link">
+            {t(limit > 0 ? 'setup.runsLimit.change' : 'setup.runsLimit.add')}
+          </Button>
+        </p>
+      )}
       {was?.reconfirm && (
         <Callout tone="warn" testId="delegation-reconfirm">
           {t('delegation.reconfirm')}

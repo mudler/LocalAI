@@ -86,11 +86,11 @@ type outbox struct {
 	sent []hostops.NotifyPost
 }
 
-func (o *outbox) post(_ context.Context, p hostops.NotifyPost) (bool, error) {
+func (o *outbox) post(_ context.Context, p hostops.NotifyPost) (bool, []contract.MessageFileResult, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.sent = append(o.sent, p)
-	return false, nil
+	return false, nil, nil
 }
 
 func (o *outbox) all() []hostops.NotifyPost {
@@ -151,11 +151,11 @@ func (r *runner) Tools(context.Context, string, string, string) ([]contract.Dele
 	return []contract.DelegationTool{{Name: "web_search", Source: "host", ReadOnly: true}}, nil
 }
 
-func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool) {
+func (r *runner) AgentName(_ context.Context, _, agentID string) (string, bool, error) {
 	if r.gone.Load() || agentID != "ag1" {
-		return "", false
+		return "", false, nil
 	}
-	return "Researcher", true
+	return "Researcher", true, nil
 }
 
 // chatsFake stands for the host's chats: one web conversation of alice, in
@@ -172,11 +172,11 @@ func (c *chatsFake) Place(_ context.Context, owner, chatID string) (hostops.Conv
 	return hostops.ConversationPlace{ChatID: chatID}, nil
 }
 
-func (c *chatsFake) Post(_ context.Context, _ string, in hostops.ConversationMessage) (bool, error) {
+func (c *chatsFake) Post(_ context.Context, _ string, in hostops.ConversationMessage) (bool, []contract.MessageFileResult, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.posted = append(c.posted, in)
-	return false, nil
+	return false, nil, nil
 }
 
 func (c *chatsFake) all() []hostops.ConversationMessage {

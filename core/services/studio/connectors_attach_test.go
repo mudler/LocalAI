@@ -8,6 +8,7 @@ import (
 
 	"github.com/mudler/LocalAI/addons/slack/slacktest"
 	slack "github.com/mudler/LocalAI/addons/slack/transport"
+	"github.com/mudler/LocalAI/addons/telegram/transport"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
@@ -248,6 +249,18 @@ var _ = Describe("attach_file in a connector chat", func() {
 		chats, _ = r2.svc.List(context.Background(), alice, 10)
 		Expect(chats).To(HaveLen(1))
 		Expect(r2.h.ToolNames(chats[0].ID)).NotTo(ContainElement("attach_file"))
+	})
+
+	It("is not offered by a process that runs turns and writes no answers", func() {
+		tr := studiobot.NewBotTransport(&transport.API{BaseURL: bot.srv.URL, Client: bot.srv.Client()})
+		r := newConnRigOpts(sh, connStore(), tr, attachScript(nil), nil, func(o *studio.ConnectorOptions) { o.TurnsOnly = true })
+		r.bind(studio.ConnectorInput{Allow: []string{"11"}, Reply: connectors.ReplyOff})
+		ask(1, "hi")
+		answered(1)
+		chats, _ := r.svc.List(context.Background(), alice, 10)
+		Expect(chats).To(HaveLen(1))
+		Expect(r.h.ToolNames(chats[0].ID)).To(ContainElement("write_file"))
+		Expect(r.h.ToolNames(chats[0].ID)).NotTo(ContainElement("attach_file"))
 	})
 
 	It("does not exist in a chat that a person opens in Studio", func() {

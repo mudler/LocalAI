@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -70,82 +69,15 @@ func existingFiles(paths []string, nodeName, trackingKey string) []string {
 	return out
 }
 
-// stagingFile is one local file that staging uploads for a model, the key it
-// is stored under on the worker, and its size.
-type stagingFile struct {
-	key  string
-	size int64
-}
-
-// stagingFiles lists, file by file, everything staging uploads for a model:
-// the path fields of opts plus the declared files they do not cover, with a
-// directory expanded to the files it holds.
-//
-// Paths that do not exist locally contribute nothing: a backend handed a bare
-// HuggingFace repo id gets an optimistically constructed path that was never
-// materialized and fetches its own weights on the worker. There is no way to
-// size that from here, so it falls back to the plain default budget rather than
-// to a guess (see config.ModelLoadTimeoutForSize).
-func (r *SmartRouter) stagingFiles(trackingKey string, opts *pb.ModelOptions) []stagingFile {
-	if opts == nil {
-		return nil
-	}
-	keys := &StagingKeyMapper{
-		TrackingKey:       trackingKey,
-		FrontendModelsDir: ModelsRootForModelFile(opts.ModelFile, opts.Model),
-	}
-	paths := append([]string{
-		opts.ModelFile, opts.MMProj, opts.LoraAdapter, opts.DraftModel,
-		opts.CLIPModel, opts.Tokenizer, opts.AudioPath, opts.LoraBase,
-	}, opts.LoraAdapters...)
-	paths = append(paths, r.declaredExtraFiles(trackingKey, opts)...)
-
-	// The same file can legitimately appear in two fields (a GGUF that is both
-	// ModelFile and Tokenizer, say); counting it twice would inflate the budget.
-	seen := make(map[string]struct{}, len(paths))
-	var files []stagingFile
-	for _, p := range paths {
-		if p == "" {
-			continue
-		}
-		if _, dup := seen[p]; dup {
-			continue
-		}
-		seen[p] = struct{}{}
-		fi, err := os.Stat(p)
-		if err != nil {
-			continue
-		}
-		if !fi.IsDir() {
-			files = append(files, stagingFile{key: keys.Key(p), size: fi.Size()})
-			continue
-		}
-		// Mirrors stageDirectory, which skips checksum sidecars.
-		_ = filepath.WalkDir(p, func(path string, d fs.DirEntry, walkErr error) error {
-			if walkErr != nil || d.IsDir() || isHashSidecar(path) {
-				return nil
-			}
-			info, infoErr := d.Info()
-			if infoErr != nil {
-				return nil
-			}
-			files = append(files, stagingFile{key: keys.Key(path), size: info.Size()})
-			return nil
-		})
-	}
-	return files
-}
-
 // stagingPayloadBytes totals the on-disk size of everything staging uploads
-// for a model (stagingFiles). The first shard of a split GGUF can be a few MB
-// of metadata while the weights sit in the others, so sizing the fields alone
-// starves the load budget and the disk-headroom check.
+// for a model. The first shard of a split GGUF can be a few MB of metadata
+// while the weights sit in the others, so sizing less than the whole list
+// starves the load budget, the disk-headroom check and the admission of the
+// worker. A path that is not on the frontend counts nothing: a backend handed
+// a bare HuggingFace repo id fetches its own weights on the worker, and there
+// is no way to size that from here.
 func (r *SmartRouter) stagingPayloadBytes(trackingKey string, opts *pb.ModelOptions) int64 {
-	var total int64
-	for _, f := range r.stagingFiles(trackingKey, opts) {
-		total += f.size
-	}
-	return total
+	return r.planStaging(trackingKey, opts).bytes()
 }
 
 // diskHeadroomSizeTimeout bounds how long scheduling waits for one node to
@@ -163,13 +95,16 @@ const diskHeadroomSizeTimeout = 5 * time.Second
 // stager cannot report sizes at all.
 func (r *SmartRouter) stagedDiskRequirement(ctx context.Context, trackingKey string, opts *pb.ModelOptions) (required func(BackendNode) uint64, ok bool) {
 	sizer, isSizer := r.fileStager.(RemoteFileSizer)
-	files := r.stagingFiles(trackingKey, opts)
-	if !isSizer || len(files) == 0 {
+	if !isSizer {
+		return nil, false
+	}
+	files := r.planStaging(trackingKey, opts).sizedFiles(trackingKey)
+	if len(files) == 0 {
 		return nil, false
 	}
 	// Largest first, so a node that cannot store what it is missing anyway is
 	// asked no further.
-	slices.SortFunc(files, func(a, b stagingFile) int { return cmp.Compare(b.size, a.size) })
+	slices.SortFunc(files, func(a, b sizedFile) int { return cmp.Compare(b.size, a.size) })
 	unsupported := false
 	return func(n BackendNode) uint64 {
 		sizeCtx, cancel := context.WithTimeout(ctx, diskHeadroomSizeTimeout)

@@ -10,6 +10,7 @@
 //   - Undo sends back exactly what the person had, or nothing at all;
 //   - connections and roles are sent only as the person chose them.
 
+import { channelChoices } from '../utils/channelChoices.js'
 import { allowedTools, toolOptions } from './delegationCalls.js'
 
 export const keptAgents = (view) => (view?.delegatedAgents || []).filter(a => !a.agentGone)
@@ -25,6 +26,25 @@ export function keyWords(key, field, language = '') {
   return by[language] || by[String(language).split('-')[0]] || key?.[field] || ''
 }
 
+export const hasDestinations = view => Boolean(view?.notificationDestinations && view.purposes?.length && view.asks?.includes('connector.notify'))
+
+// The host already filtered this list by ownership, capability and approval.
+export const destinationChoices = (binding, grant) => channelChoices(binding?.channels || [], grant.channels || [])
+
+export function missingDefaults(view, connections) {
+  if (!hasDestinations(view)) return []
+  const active = connections.filter(c => {
+    const b = view.bindings?.find(b => b.id === c.binding)
+    return c.default && b?.enabled && !b.unavailable && b.notifyChat
+  })
+  return view.purposes.filter(p => !active.some(c => c.every || c.purposes.includes(p.id)))
+}
+
+export function destinationFields(view, grant) {
+  if (!hasDestinations(view)) return {}
+  return { default: grant?.default === true, channels: [...(grant?.channels || [])] }
+}
+
 // The connections of what the server holds, the first one first. A stored
 // connection without purposes takes every one (`every`), unless the add-on
 // dropped all those it had (retired): then it takes nothing. In a draft, a
@@ -33,10 +53,15 @@ export function storedConnections(view) {
   const list = Array.isArray(view?.connections) && view.connections.length
     ? view.connections
     : view?.binding ? [{ binding: view.binding, purposes: [] }] : []
-  return list.map(c => ({ binding: c.binding, purposes: [...(c.purposes || [])], ...(!c.purposes?.length && !c.retired ? { every: true } : {}) }))
+  return list.map(c => ({
+    ...destinationFields(view, { ...c, default: c.default ?? true }),
+    binding: c.binding, purposes: [...(c.purposes || [])], ...(!c.purposes?.length && !c.retired ? { every: true } : {}),
+  }))
 }
 
-const connectionKey = (c) => `${c.binding}:${c.every ? '*' : [...(c.purposes || [])].sort().join(',')}`
+const purposeKey = c => c.every ? '*' : [...(c.purposes || [])].sort().join(',')
+const destinationKey = c => JSON.stringify([c.default, [...(c.channels || [])].sort()])
+const connectionKey = c => JSON.stringify([c.binding, purposeKey(c), destinationKey(c)])
 export const sameConnections = (a, b) => a.length === b.length && a.every((c, i) => connectionKey(c) === connectionKey(b[i]))
 
 // The draft of what the server holds: one row per kept agent with its tools
@@ -78,7 +103,10 @@ export function draftChanges(view, draft, choices) {
   for (const c of draft.connections) {
     const old = was.connections.find(x => x.binding === c.binding)
     if (!old) out.push({ kind: 'binding', value: c.binding, purposes: c.purposes })
-    else if (connectionKey(old) !== connectionKey(c)) out.push({ kind: 'purposes', value: c.binding, purposes: c.purposes, every: Boolean(c.every) })
+    else if (purposeKey(old) !== purposeKey(c)) out.push({ kind: 'purposes', value: c.binding, purposes: c.purposes, every: Boolean(c.every) })
+    if (hasDestinations(view) && (!old || destinationKey(old) !== destinationKey(c))) {
+      out.push({ kind: 'destinations', value: c.binding, ...destinationFields(view, c) })
+    }
   }
   for (const old of was.connections) {
     if (!draft.connections.some(c => c.binding === old.binding)) out.push({ kind: 'noBinding', value: old.binding })
@@ -99,12 +127,23 @@ export function connectionsCall(view, connections) {
   const binding = connections[0]?.binding || ''
   const declared = (view?.purposes || []).map(p => p.id)
   if (!declared.length || !connections.length || sameConnections(connections, storedConnections(view))) return { binding }
-  return { binding, connections: connections.map(c => ({ binding: c.binding, purposes: c.every ? declared : c.purposes })) }
+  return { binding, connections: connections.map(c => ({ binding: c.binding, purposes: c.every ? declared : c.purposes, ...destinationFields(view, c) })) }
+}
+
+// The agents whose review a save must leave waiting: they have something to
+// confirm (stored, or named by `refused` after a refused save) and the person
+// did not open their tools (reviewed). A save with no edit and no tools opened
+// is the confirmation of all that is shown, except of the agents `held`: an
+// earlier save left them waiting, so only opening their tools settles them.
+export function unreviewedAgents(view, changes, { reviewed, held, refused = [] }) {
+  const all = changes.length > 0 || reviewed.size > 0
+  const asked = [...keptAgents(view).filter(a => a.reconfirm).map(a => a.agent), ...refused]
+  return new Set(asked.filter(id => !reviewed.has(id) && (all || held.has(id))))
 }
 
 // draftCall is the delegation call of a draft. The hashes and grants are those
-// of `choices`: what the person saw.
-export function draftCall(addonId, view, draft, choices, asks) {
+// of `choices`: what the person saw. The agents of `keep` stay as they wait.
+export function draftCall(addonId, view, draft, choices, asks, keep = new Set()) {
   const roles = (view?.roles || []).length > 0
   return {
     op: 'set', addonId, ...connectionsCall(view, draft.connections), model: draft.model, showToolNames: true,
@@ -113,6 +152,7 @@ export function draftCall(addonId, view, draft, choices, asks) {
     agents: draft.agents.filter(r => r.agent).map(r => ({
       agent: r.agent, agentTools: r.agentTools, toolChoices: choices[r.agent]?.tools || [], toolActs: choices[r.agent]?.acts || [], unavailable: choices[r.agent]?.unavailable,
       ...(roles ? { roles: r.roles || [] } : {}),
+      ...(keep.has(r.agent) ? { keepChanged: true } : {}),
     })),
   }
 }
@@ -143,11 +183,16 @@ export function assignRole(rows, role, agent, makeRow) {
 // The declared roles that no agent of the rows has.
 export const emptyRoles = (declared, rows) => (declared || []).filter(role => !rows.some(r => r.agent && (r.roles || []).includes(role.id)))
 
+// The person chose the inbox or a connection for reminders only and the add-on
+// now asks to use it itself.
+export const remindersOnly = (view) => Boolean(view?.inboxRemindersOnly || view?.connectionsRemindersOnly)
+
 // A stored choice that a save without edits confirms: an agent changed since,
-// or the add-on was never told the names of the ticked tools.
-export function needsConfirm(view, asks) {
+// the add-on was never told the names of the ticked tools, or part of it is for
+// reminders only (remindersOnly).
+export function needsConfirm(view, asks, keep = new Set()) {
   const kept = keptAgents(view)
-  return kept.some(a => a.reconfirm) || Boolean(asks.agent && kept.length > 0 && !view?.toolNamesShown)
+  return remindersOnly(view) || kept.some(a => a.reconfirm && !keep.has(a.agent)) || Boolean(asks.agent && kept.length > 0 && !view?.toolNamesShown)
 }
 
 // The add-on's own tools are named addon__<id>__<tool>.
@@ -191,8 +236,10 @@ export function attentionItems(view, choices, asks) {
   for (const c of storedConnections(view)) {
     const b = (view.bindings || []).find(x => x.id === c.binding)
     if (!b) out.push({ kind: 'bindingGone', id: c.binding })
+    else if (b.unavailable) out.push({ kind: 'bindingUnavailable', name: bindingName(b), id: c.binding })
     else if (!b.enabled) out.push({ kind: 'bindingOff', name: bindingName(b), id: c.binding })
-    else if (!b.notifyChat) out.push({ kind: 'bindingNoChat', name: bindingName(b), id: c.binding })
+    else if (!b.notifyChat && c.default !== false) out.push({ kind: 'bindingNoChat', name: bindingName(b), id: c.binding })
+    if (b && !b.unavailable && destinationChoices(b, c).some(x => x.unavailable)) out.push({ kind: 'channelGone', name: bindingName(b), id: c.binding })
     if (b && view.purposes?.length && !c.every && !c.purposes.length) out.push({ kind: 'bindingRetired', name: bindingName(b), id: c.binding })
   }
   return out
@@ -231,6 +278,9 @@ export function chosenSignature(view) {
 export function undoCall(addonId, before, choices, after = null) {
   if (!before) return null
   if (!before.delegation) return { op: 'clear', addonId }
+  // A save cannot store a choice as one for reminders only again: sending it
+  // back would let the add-on use it.
+  if (remindersOnly(before)) return null
   const kept = keptAgents(before)
   if (kept.some(a => a.reconfirm || a.toolsUnavailable || !choices?.[a.agent] || choices[a.agent].unavailable)) return null
   if (kept.length > 1 && !before.severalAgents) return null
@@ -243,7 +293,7 @@ export function undoCall(addonId, before, choices, after = null) {
   if (changed && was.some(c => !c.purposes.length)) return null
   const roles = (before.roles || []).length > 0
   return {
-    op: 'set', addonId, binding: was[0]?.binding || '', ...(changed ? { connections: was.map(c => ({ binding: c.binding, purposes: c.purposes })) } : {}), model: before.model || '',
+    op: 'set', addonId, binding: was[0]?.binding || '', ...(changed ? { connections: was.map(c => ({ binding: c.binding, purposes: c.purposes, ...destinationFields(before, c) })) } : {}), model: before.model || '',
     showToolNames: Boolean(before.toolNamesShown), toolCalls: Boolean(before.toolCalls), conversations: Boolean(before.conversations), inbox: Boolean(before.inbox),
     agents: kept.map(a => ({
       agent: a.agent, agentTools: allowedTools(choices[a.agent].tools, a.agentTools), toolChoices: choices[a.agent].tools, toolActs: choices[a.agent].acts,

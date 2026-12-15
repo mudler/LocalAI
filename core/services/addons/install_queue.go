@@ -104,7 +104,9 @@ func (m *Manager) AcceptInstall(ctx context.Context, actor contract.Actor, cmd L
 	// file belongs to the browser session that uploaded it.
 	upgrading := cmd.Action == "upgrade"
 	pinned := cmd.ExpectedDigest != "" && cmd.CandidateDigest != ""
-	if (cmd.Action != "install" && !upgrading) || cmd.Approval == nil || cmd.SourceID == zipformat.SourceID ||
+	// A move runs at once under the confirmation of the person; it never waits
+	// in a queue.
+	if (cmd.Action != "install" && !upgrading) || cmd.Approval == nil || cmd.SourceID == zipformat.SourceID || cmd.MoveFrom != "" ||
 		(cmd.ExpectedDigest == "") != (cmd.CandidateDigest == "") || (!upgrading && pinned) ||
 		!addonID.MatchString(cmd.AddonID) || cmd.OperationID == "" || len(cmd.OperationID) > 256 {
 		return OperationStatus{}, ErrConflict
@@ -164,7 +166,7 @@ func (m *Manager) AcceptUpgrade(ctx context.Context, actor contract.Actor, cmd L
 	if m.admin == nil || m.admin(ctx, actor) != nil {
 		return OperationStatus{}, ErrForbidden
 	}
-	if cmd.Action != "upgrade" || cmd.ExpectedDigest == "" || cmd.CandidateDigest == "" || cmd.Approval != nil ||
+	if cmd.Action != "upgrade" || cmd.ExpectedDigest == "" || cmd.CandidateDigest == "" || cmd.Approval != nil || cmd.MoveFrom != "" ||
 		!addonID.MatchString(cmd.AddonID) || cmd.OperationID == "" || len(cmd.OperationID) > 256 {
 		return OperationStatus{}, ErrConflict
 	}

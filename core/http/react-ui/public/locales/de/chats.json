@@ -1630,7 +1630,21 @@
   },
   "subAgents": {
     "waiting": "Wartet auf: {{what}}",
-    "looping": "In Schleife"
+    "looping": "In Schleife",
+    "waitingForYou": "Wartet auf dich",
+    "question": "Frage #{{code}}",
+    "change": "Änderung zur Freigabe #{{code}}",
+    "answerLabel": "Deine Antwort",
+    "send": "Antworten",
+    "approve": "Freigeben",
+    "deny": "Ablehnen",
+    "summaryOnly": "Dies ist eine Zusammenfassung. Die ganze Änderung steht auf der Seite „Add-ons“.",
+    "connection": "Verbindung: {{name}}",
+    "ended": {
+      "stopped": "Gestoppt",
+      "failed": "Fehlgeschlagen",
+      "expired": "Abgelaufen"
+    }
   },
   "connectionsTabs": {
     "label": "Bereiche von Verbindungen",
@@ -1963,6 +1977,8 @@
       "exit": "Exit-Code {{code}}",
       "notApplied": "Nicht angewendet",
       "previewStart": "Der Anfang der Datei.",
+      "pageNoDownload": "Eine Webseite wird nicht zum Herunterladen angeboten.",
+"pageSealed": "Diese Datei kann weder heruntergeladen noch in der Vorschau angezeigt werden.",
       "downloadButton": "Herunterladen",
       "downloadFile": "{{name}} herunterladen",
       "review": "Prüfen und bestätigen",

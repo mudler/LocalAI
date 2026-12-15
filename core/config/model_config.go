@@ -76,6 +76,9 @@ type ModelConfig struct {
 	// batchFromHardware marks a Batch that ApplyHardwareDefaults wrote, so a
 	// later consumer can tell it from a `batch:` the user set.
 	batchFromHardware bool `yaml:"-" json:"-"`
+	// autoMTPOption is the one-based index of the option added from the GGUF
+	// header. Saved options have no runtime provenance and remain explicit.
+	autoMTPOption int `yaml:"-" json:"-"`
 	// threadsDefaulted marks Threads written by SetDefaults from the
 	// application default, not set by a `threads:` of the model.
 	threadsDefaulted bool `yaml:"-" json:"-"`

@@ -39,6 +39,56 @@ so upgrade the owner before the frontends. The carrier never forwards browser au
 cookies, or actor headers. It has no proxy discovery, redirects, affinity, fan-out,
 owner election, or failover. An absent owner returns unavailable.
 
+### Test reminders
+
+The owner sends the [reminders of add-ons]({{% relref "/addons/contract-reference/reminders" %}}), so a frontend
+forwards a person's request for a test message with the signed actor. The owner
+takes the person from the actor, checks that the actor may use the add-on and
+lists `reminder-test` in its capabilities. A frontend answers `503` to an owner
+that does not list it: upgrade the owner before the frontends. With sign-in on
+and local-owner mode, this one call carries the named credential of the person,
+and the owner checks it against the account database, as for publisher
+management. The other
+reminder routes use the account database and the inbox that all processes share.
+
+### The branding route
+
+A frontend shows the branding layer that an add-on set on the owner. It asks the
+owner through `GET /addons/branding?known=<version>`. Only a pinned peer can call
+the route. It has no actor, because the branding is public, and its answer holds
+no add-on ID, key or grant. The owner lists `branding` in its capabilities
+(`GET /addons/capabilities`) when it serves the route. A process that has no
+layer store (for example a combined process without a dynamic configuration
+directory) does not advertise the branding capability, and frontends then ask
+again only every five minutes.
+
+`version` is a hash of the whole resolved view: the name, the tagline, both
+accent colours and every image with its media type. `known` is the version that
+the frontend holds. The answer is one of:
+
+| Answer | Meaning |
+|---|---|
+| `{"unchanged": true}` | `known` equals the current version. The frontend keeps what it has. |
+| `{"version", "present": true, "layer": {...}}` | The layer, with its images. |
+| `{"version", "present": false}` | No add-on sets a layer. The frontend shows no layer. |
+| `503` | The owner has not read the add-on journal yet. An empty view then means "not known", so the frontend keeps what it shows. |
+
+How a frontend uses it:
+
+- It asks every 15 seconds. Until the owner has answered once, it asks every
+  5 seconds. A change on the owner shows on a frontend within about 15 seconds.
+- It holds the layer in memory and writes no file. After a restart it asks again,
+  and it shows no layer until the owner answers.
+- If an answer cannot be used (an error, a timeout, a body that is too large or
+  damaged, an asset that does not match its version), it keeps the last good
+  layer and asks again at the next interval.
+- An owner that does not list `branding` (an older release) answers `404`. The
+  frontend then waits 5 minutes before it asks again. Upgrade the owner before
+  the frontends.
+- The browser URL of a branding asset carries the asset version. A request with a
+  `v` value that is not the version of the asset the server holds gets
+  `Cache-Control: no-store`, so a stale URL is not cached.
+
 Two more optional capability fields describe the UI-only resource management (see
 [UI-only resource management]({{% relref "/addons/contract-reference/proposals-and-resources#ui-only-resource-management" %}})).
 
@@ -150,6 +200,56 @@ per-agent resources:
   selection of a chat. See
   [Resources of an agent]({{% relref "/features/chats-and-agents/chats-agents" %}}#resources-of-an-agent).
 - A tool that writes in such an add-on needs `tools.write` in a messaging chat.
+
+### Resources of an agent (feature level 33)
+
+An add-on that declares `featureLevel` 33 learns the limit of the agent that makes a call,
+and can make the host know the resources that it keeps itself.
+
+**Default for an agent with no list.** `capabilities.resources.agentDefault` is `all` or
+absent. With `all`, a saved agent that lists no resource of the add-on may use every
+resource the person may use, at the write mode. A list still limits the agent, and an entry
+at `read` still refuses a change. A sub-agent passes the limits of all its parents. An
+empty list in the saved agent means the default, so the form cannot make an agent that
+reaches nothing; an agent that must reach nothing leaves the add-on off.
+
+```json
+{"featureLevel": 33, "capabilities": {"resources": {
+  "noun": "note", "nounPlural": "notes", "agentScoped": true, "agentDefault": "all",
+  "list": {"tool": "notes-list", "items": "notes"}}}}
+```
+
+**The limit in the request.** The request envelope of a read, an action and a preview carries
+`agentLimit` when the call runs for a saved agent that the host limits for this add-on:
+
+```json
+{"agentLimit": {"resources": [{"resourceId": "r1", "mode": "write"}, {"resourceId": "r2", "mode": "read"}]}}
+```
+
+- The field is absent when nothing limits the call: the agent has no limit for the add-on,
+  the add-on defaults to all and the agent lists none, or the call is not made for an agent.
+  Absent means "all that the person may use". An empty `resources` list means none.
+- The host has already refused a call that names a resource outside the limit. The field is
+  for an add-on that works across resources, such as a search, which filters its answer by it.
+  Treat it as an upper bound, not as a grant: the person's own access still applies.
+- At most 100 entries, each resource once, with a valid ID and a mode of `read` or `write`.
+  The same bound holds for the list of a saved agent, so a list that can be saved can be sent.
+  The host never sends a limit that is not valid, and never sends the call without it: it
+  refuses the call (nothing reaches the add-on) and tells the person to fix the agent. In
+  distributed mode the owner also refuses a signed forwarded request whose limit is not valid.
+  The host sets the field and drops any value a caller sent. An add-on
+  below level 33 never sees it. The `apply` of a confirmed proposal carries none, because the
+  person confirmed that exact change.
+- In distributed mode the frontend sends the limit in the signed message to the owner, so
+  the owner writes the same envelope.
+
+**Register a resource.** `resources.register` and `resources.release` let an add-on tell the
+host about a resource that it made itself, so a person can give it to an agent. See
+[Register a resource]({{% relref "/addons/contract-reference/host-operations#register-a-resource-feature-level-33" %}}).
+
+**Delegated agents.** `delegation.get` gives the `limit` of each agent for the calling
+add-on, in the shape above, and [`connector.notify`]({{% relref "/addons/contract-reference/host-operations#delegated-operations" %}})
+takes a `resourceId` to choose the connection.
 
 ### A confirmation the owner can relax
 

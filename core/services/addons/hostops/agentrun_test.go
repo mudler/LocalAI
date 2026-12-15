@@ -26,6 +26,7 @@ type fakeRunner struct {
 	states   map[string]fakeState
 	startErr error
 	goingErr error
+	nameErr  error
 	// hold, when set, keeps the next count waiting after it counted: the
 	// count is sent on entered and returned when release closes.
 	hold *countHold
@@ -33,6 +34,8 @@ type fakeRunner struct {
 	// as a connect to an MCP server does.
 	toolsStuck chan struct{}
 	toolsReads int
+	// waitPlace, when set, makes a run that takes a wait start in line at that place.
+	waitPlace int
 }
 
 type countHold struct {
@@ -55,7 +58,11 @@ func (r *fakeRunner) Start(_ context.Context, owner string, in AgentRunStart) (s
 	r.starts = append(r.starts, in)
 	r.owners = append(r.owners, owner)
 	id := fmt.Sprintf("run-%d", len(r.starts))
-	r.states[id+"|"+in.Delegation] = fakeState{AgentRunState: AgentRunState{AgentID: in.AgentID, Running: true}}
+	st := AgentRunState{AgentID: in.AgentID, Running: true}
+	if in.Wait && r.waitPlace > 0 {
+		st.Waiting, st.Place = true, r.waitPlace
+	}
+	r.states[id+"|"+in.Delegation] = fakeState{AgentRunState: st}
 	return id, nil
 }
 
@@ -94,14 +101,20 @@ func (r *fakeRunner) Going(_ context.Context, _, delegation string) (int, error)
 	return n, nil
 }
 
-func (r *fakeRunner) AgentName(_ context.Context, owner, agentID string) (string, bool) {
+func (r *fakeRunner) AgentName(_ context.Context, owner, agentID string) (string, bool, error) {
+	r.mu.Lock()
+	err := r.nameErr
+	r.mu.Unlock()
+	if err != nil {
+		return "", false, err
+	}
 	switch agentID {
 	case "ag1":
-		return "Researcher", true
+		return "Researcher", true, nil
 	case "ag2":
-		return "Writer", true
+		return "Writer", true, nil
 	}
-	return "", false
+	return "", false, nil
 }
 
 func (r *fakeRunner) Tools(_ context.Context, _, _, agentID string) ([]contract.DelegationTool, error) {
@@ -320,6 +333,35 @@ var _ = Describe("agent.run and agent.result", func() {
 		Expect(v.Agents).To(BeEmpty())
 	})
 
+	It("tells an add-on of level 28 that its run waits, and counts it against the hour only when it starts", func() {
+		f.host.Addon = func(_ context.Context, addonID string) (AddonFacts, bool, error) {
+			return AddonFacts{Name: "Notes", FeatureLevel: contract.AgentRunWaitFeatureLevel}, addonID == "notes", nil
+		}
+		DeferCleanup(func() { f.host.Addon = nil })
+		f.host.RunLimits = func() (int, int) { return 1, 10 }
+		DeferCleanup(func() { f.host.RunLimits = nil })
+		id := withAgent("ann", "notes", "", "ag1")
+		fr.waitPlace = 2 // the agent has no free place
+		code, out := f.call("notes", "w1", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(fr.starts[0].Wait).To(BeTrue())
+		// The run waits at place 2.
+		code, out = f.call("notes", "w1", contract.AgentResultOp, map[string]any{"delegation": id, "run": "run-1"})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(result(out).Status).To(Equal(contract.AgentRunWaiting))
+		Expect(result(out).Place).To(Equal(2))
+		// A waiting run does not use the hourly limit: another may be asked for.
+		code, _ = f.call("notes", "w2", contract.AgentRunOp, map[string]any{"delegation": id, "input": "y"})
+		Expect(code).To(Equal(http.StatusOK))
+	})
+
+	It("does not tell an add-on without the level that runs wait", func() {
+		id := withAgent("ann", "notes", "", "ag1")
+		code, out := f.call("notes", "n1", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(fr.starts[0].Wait).To(BeFalse())
+	})
+
 	It("lets a caller name the only delegated agent, or leave it out", func() {
 		id := withAgent("ann", "notes", "", "ag1")
 		for op, args := range map[string]map[string]any{"a": {}, "b": {"agentId": "ag1"}} {
@@ -498,11 +540,11 @@ var _ = Describe("agent.run and agent.result", func() {
 	It("gives the lock of a delegation's starts back when a start panics", func() {
 		func() {
 			defer func() { _ = recover() }()
-			_, _ = f.host.startRun(context.Background(), "ann", "dlg_x", time.Now(), func() (string, error) { panic("start failed") })
+			_, _ = f.host.startRun(context.Background(), "ann", "dlg_x", time.Now(), false, func() (string, error) { panic("start failed") })
 		}()
 		done := make(chan error, 1)
 		go func() {
-			_, err := f.host.startRun(context.Background(), "ann", "dlg_x", time.Now(), func() (string, error) { return "run-x", nil })
+			_, err := f.host.startRun(context.Background(), "ann", "dlg_x", time.Now(), false, func() (string, error) { return "run-x", nil })
 			done <- err
 		}()
 		Eventually(done, 2*time.Second).Should(Receive(BeNil()), "the next start of the delegation is not blocked")
@@ -579,6 +621,21 @@ var _ = Describe("agent.run and agent.result", func() {
 			defer f.mu.Unlock()
 			return len(f.posts)
 		}, 1500*time.Millisecond, 100*time.Millisecond).Should(BeZero())
+	})
+
+	It("tells an outage of the runner from a deleted agent, in agent.run and delegation.get", func() {
+		fr.mu.Lock()
+		fr.nameErr = Refuse("no frontend answered")
+		fr.mu.Unlock()
+		defer func() { fr.mu.Lock(); fr.nameErr = nil; fr.mu.Unlock() }()
+		id := withAgent("ann", "notes", "", "ag1")
+		code, out := f.call("notes", "bg1", contract.AgentRunOp, map[string]any{"delegation": id, "input": "x"})
+		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		Expect(out.Error.Message).To(Equal("no frontend answered"), "not the words for a deleted agent")
+		f.live("notes", "live-2", "ann")
+		code, out = f.call("notes", "live-2", contract.DelegationGetOp, map[string]any{})
+		refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+		Expect(out.Error.Message).To(Equal("no frontend answered"), "the agents are not hidden as if none existed")
 	})
 
 	It("refuses clearly where no agent runs, and names the agent in delegation.get", func() {

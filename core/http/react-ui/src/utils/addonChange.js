@@ -30,7 +30,7 @@ function document(text) {
 
 const str = (v) => (typeof v === 'string' ? v : '')
 
-// A file the add-on published to the chat: { id, name, size, preview,
+// A file the add-on published to the chat: { id, name, mediaType, size, preview,
 // previewTruncated }. Only the host's path shape is read, so an ID never
 // reaches a URL as anything else. size is -1 when the host did not say.
 const OUTPUT_PATH = /^\/workspace\/output\/([0-9a-f]{32})\/([a-zA-Z0-9][a-zA-Z0-9._-]{0,47})$/
@@ -42,6 +42,7 @@ function outputFiles(files) {
     return [{
       id: match[1],
       name: match[2],
+      ...(str(f.mediaType) && { mediaType: f.mediaType }),
       size: Number.isFinite(f.savedBytes) && f.savedBytes >= 0 ? f.savedBytes : -1,
       preview: str(f.preview),
       previewTruncated: f.previewTruncated === true,

@@ -35,13 +35,20 @@ type EmitCall struct {
 	Chain contract.EventChain
 	// Privacy is the privacy level of the live call (Call.Privacy).
 	Privacy privacy.Level
+	// ResourceID is the resource of the live call, "" when it works on none.
+	ResourceID string
+	// State says that the payload is the current state of the thing, not a
+	// change: only the reminder records take it.
+	State bool
 }
 
 // EventHost takes the events of add-ons. ErrBadRequest from it is a refusal
 // the add-on can fix (an undeclared type, a payload the declaration cannot
 // read); any other error is an outage.
 type EventHost interface {
-	Emit(ctx context.Context, c EmitCall) error
+	// Emit also says what became of the reminder of the thing: "",
+	// contract.RemindersSkipped or contract.RemindersFull.
+	Emit(ctx context.Context, c EmitCall) (reminders string, err error)
 }
 
 // RegisterEvents registers events.emit. It runs under any envelope of a live
@@ -51,15 +58,11 @@ func RegisterEvents(b *Broker, h EventHost) error {
 	if h == nil {
 		return nil
 	}
-	return b.Register(Spec{Op: contract.EventsEmitOp, Scope: "read", Feature: featureChats, Handler: func(ctx context.Context, c Call) (json.RawMessage, error) {
+	return b.Register(Spec{Op: contract.EventsEmitOp, Scope: "read", Feature: featureAddons, Handler: func(ctx context.Context, c Call) (json.RawMessage, error) {
 		if c.Actor.UserID == "" {
 			return nil, fmt.Errorf("%w: no owner", ErrForbidden)
 		}
-		var a struct {
-			Type      string          `json:"type"`
-			Payload   json.RawMessage `json:"payload"`
-			DedupeKey string          `json:"dedupe_key"`
-		}
+		var a contract.EventsEmitRequest
 		dec := json.NewDecoder(bytes.NewReader(c.Arguments))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&a); err != nil {
@@ -76,11 +79,17 @@ func RegisterEvents(b *Broker, h EventHost) error {
 		case !contract.ValidEventDedupe(a.DedupeKey):
 			return nil, fmt.Errorf("%w: dedupe_key", ErrBadRequest)
 		}
-		err := h.Emit(ctx, EmitCall{AddonID: c.AddonID, OwnerID: c.Actor.UserID, ChatID: c.ChatID, CredentialID: c.Actor.CredentialID,
-			Mode: c.Actor.Mode, Type: a.Type, DedupeKey: a.DedupeKey, Payload: p, Chain: c.Chain, Privacy: c.Privacy})
+		resource := c.ResourceID
+		// The ID of an action is the key of its chat, not a resource.
+		if c.Scope == "act" {
+			resource = ""
+		}
+		reminders, err := h.Emit(ctx, EmitCall{AddonID: c.AddonID, OwnerID: c.Actor.UserID, ChatID: c.ChatID, CredentialID: c.Actor.CredentialID,
+			Mode: c.Actor.Mode, Type: a.Type, DedupeKey: a.DedupeKey, Payload: p, Chain: c.Chain, Privacy: c.Privacy,
+			ResourceID: resource, State: a.State})
 		if err != nil {
 			return nil, err
 		}
-		return json.RawMessage(`{"ok":true}`), nil
+		return json.Marshal(contract.EventsEmitResult{OK: true, Reminders: reminders})
 	}})
 }

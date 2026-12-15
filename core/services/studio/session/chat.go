@@ -25,6 +25,9 @@ import (
 
 // Message is what the user sends.
 type Message struct {
+	// To is where the answer goes, for a message with no Sender that a turn of
+	// a messaging chat caused.
+	To   *Destination
 	Text string
 	// Note is the text read from the files, which only the model gets, such
 	// as a voice note's transcript or a document's text.
@@ -777,7 +780,7 @@ func (c *Chat) send(ctx context.Context, msg Message, logged bool) error {
 		// from it as it is.
 		logged = true
 	}
-	entry := Entry{Role: RoleUser, Text: text, Note: msg.Note, Attachments: msg.Attachments, Loop: msg.Loop, Invoked: msg.Invoked, Sender: msg.Sender}
+	entry := Entry{Role: RoleUser, Text: text, Note: msg.Note, Attachments: msg.Attachments, Loop: msg.Loop, Invoked: msg.Invoked, Sender: msg.Sender.Shown()}
 	if msg.Goal {
 		entry = Entry{Role: RoleGoal, Text: text, Note: GoalLineContinue, Rev: int64(msg.GoalTurn)}
 	}

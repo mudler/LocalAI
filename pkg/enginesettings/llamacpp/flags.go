@@ -490,15 +490,15 @@ var flags = []es.Flag{
 	},
 	{
 		Key: "spec_type", Target: es.TargetOption, Path: "options", Option: "spec_type",
-		CLI: []string{"--spec-type"}, Type: es.TypeString, Default: "none, or draft-simple with a draft model", Group: GroupSpeculative,
+		CLI: []string{"--spec-type"}, Type: es.TypeString, Default: "unset: draft-simple with a draft model, else text drafting; none turns drafting off", Group: GroupSpeculative,
 		OptionAliases: []string{"speculative_type"},
 		Doc:           "Kind of speculative decoding, or several comma-separated: draft-simple, draft-mtp, draft-eagle3, ngram-simple, ngram-mod and others.",
 	},
 	{
 		Key: "spec_max_streams", Target: es.TargetOption, Path: "options", Option: "spec_max_streams",
-		Type: es.TypeInt, Min: es.F64(0), Default: "on Automatic 1 for MTP and 0 for other drafters, else 4", Group: GroupSpeculative, LocalAIOnly: true,
+		Type: es.TypeInt, Min: es.F64(0), Default: "on Automatic 0, else 4", Group: GroupSpeculative, LocalAIOnly: true,
 		Doc: "Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. 0 never pauses. " +
-			"With spec_mode auto (the default) LocalAI drafts with MTP for one request at a time and leaves other drafters unpaused; set a higher number to let more requests draft, or spec_mode off to stop drafting.",
+			"With spec_mode auto (the default) LocalAI pauses no drafter (MTP and the DFlash family draft a short fixed length while it pays; MTP keeps one request when the model sets spec_p_min above 0), except the text drafter it adds on its own to a mixture-of-experts model, which drafts for one request at a time; set a number to pause drafting above it, or spec_mode off to stop drafting.",
 	},
 	{
 		Key: "spec_mode", Target: es.TargetOption, Path: "options", Option: "spec_mode",

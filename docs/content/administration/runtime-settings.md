@@ -73,7 +73,7 @@ Changes to watchdog settings are applied immediately by restarting the watchdog 
 - **LRU Eviction Max Retries**: Maximum number of retries when waiting for busy models to become idle before eviction (default: 30)
 - **LRU Eviction Retry Interval**: Interval between retries when waiting for busy models (default: `1s`)
 - **Swap models when memory is full** (`model_swap`, default on, applies at once): when a new model needs room (the active model limit is reached, or a loaded model holds the same concurrency group), unload the least recently used idle model to make room. When off, LocalAI never unloads a model for another one: the request waits for the LRU retry window (retries x interval) and, if no room frees up, gets `503` with a `Retry-After` header. The idle watchdog and the memory reclaimer still unload models. The flag is `--model-swap` (`--no-model-swap`, environment `LOCALAI_MODEL_SWAP=false`)
-- **Unload idle models to make room for new ones** (`distributed_memory_eviction`, default off, distributed mode only, applies at once): when the size of a model comes from its weight file and no worker node has that much free memory, unload least recently used idle models on a node to make room. A model in use is never unloaded, and the next request for an unloaded model loads it again. The load is never refused. A worker can allow or forbid it for its node, and an administrator can choose **Inherit**, **Allow** or **Never** for each node in its panel on the Workers page. In Settings the row shows how many nodes follow the switch, always allow it or never do, with a link to the Workers page. The flag is `--distributed-memory-eviction` (environment `LOCALAI_DISTRIBUTED_MEMORY_EVICTION`). See [Eviction for memory]({{%relref "/administration/distributed-mode#eviction-for-memory" %}})
+- **Unload idle models to make room for new ones** (`distributed_memory_eviction`, default off, distributed mode only, applies at once): when the size of a model comes from its weight file and no worker node has that much free memory, unload least recently used idle models on a node to make room. A model in use is never unloaded, and the next request for an unloaded model loads it again. The load is never refused. A worker can allow or forbid it for its node, and an administrator can choose **Inherit**, **Allow** or **Never** for each node on the page of the worker. In Settings the row shows how many nodes follow the switch, always allow it or never do, with a link to the Workers page. The flag is `--distributed-memory-eviction` (environment `LOCALAI_DISTRIBUTED_MEMORY_EVICTION`). See [Eviction for memory]({{%relref "/administration/distributed-mode#eviction-for-memory" %}})
 
 > **Note:** The "Single Backend" setting is deprecated. Use "Max Active Backends" set to `1` for single-backend behavior.
 
@@ -119,6 +119,15 @@ In distributed mode these are cluster settings, like the memory settings: they a
 
 The block also shows the size of the cache, the free disk, the cap in effect and the state of each node, and a **Clear** button that deletes the cache of every user and model.
 
+### Storage Reclaim Settings
+
+LocalAI can delete the least recently used models, generated files and staged files when a storage limit is passed. It is off by default. See [Storage Reclaim]({{%relref "/administration/storage-reclaim" %}}) for the categories, the limits and how they work together.
+
+- **Interval** (`reclaim_interval`): time between checks (default: `10m`, at least `10s`)
+- Per category (`models`, `outputs`, `staging`): `reclaim_<category>_enabled` (default: off), `reclaim_<category>_max_size` (such as `200GB`), `reclaim_<category>_min_free` (`10%` or `50GB`), `reclaim_<category>_ttl` (such as `7d`) and `reclaim_<category>_policy` (only `lru`)
+
+Each frontend keeps these settings for its own disk, in its own `runtime_settings.json`, and they apply at the next check without a restart.
+
 ### Performance Settings
 
 - **Threads**: Number of threads used for parallel computation (recommended: number of physical cores)
@@ -131,6 +140,7 @@ The block also shows the size of the cache, the free disk, the cap in effect and
 ### Debug and Logging
 
 - **Debug Mode**: Enable debug logging (deprecated, use log-level instead)
+- **Worker history** (`worker_history_retention_days`, default 7, and `worker_history_daily_retention_days`, default 90, each 1 to 90, one value for the cluster): how long the 5-minute and the daily rows of the [stored history]({{% relref "/administration/distributed-mode#stored-history" %}}) are kept. The cleanup runs once an hour.
 
 ### API Security
 
@@ -168,8 +178,8 @@ Configure the collections (the knowledge base) and the models the [chats]({{%rel
 
 - **Collections**: Enable or disable the collections service (the Knowledge page)
 - **Default model for collections**: Default LLM model of the collections service
-- **Chat image model** (`chats_vision_model`, default empty, applies at once): the model the chats use to describe an image (`describe_image`). Empty, or a model that is not installed: the chat's own model when it can look at images, else the first installed model, by name, that can.
-- **Chat transcription model** (`chats_transcription_model`, default empty, applies at once): the model the chats use to transcribe audio. Empty, or a model that is not installed: the first installed model, by name, that can transcribe.
+- **Chat image model** (`chats_vision_model`, default empty, applies at once): the model the chats use to describe an image (`describe_image`). Empty, or a model that is not installed: the chat's own model when it can look at images, else a loaded model that can, else the first installed model, by name, that can.
+- **Chat transcription model** (`chats_transcription_model`, default empty, applies at once): the model the chats use to transcribe audio. Empty, or a model that is not installed: a loaded model that can transcribe, else the first installed model, by name, that can.
 - **Embedding Model**: Model used for knowledge base embeddings (default: `granite-embedding-107m-multilingual`)
 - **Max Chunking Size**: Maximum chunk size for document ingestion (default: `400`)
 - **Chunk Overlap**: Overlap between document chunks (default: `0`)
@@ -192,6 +202,7 @@ The **Tools** tab lists the built-in chat tools, from `GET /api/chats/admin/tool
 - **Work folder for helper files** (`chats_work_folder`, default on, applies at the next turn): name each chat's work folder (`Chats/<chat>/work/`) at every turn, start every shell in it with its path in `$WORK`, so the scripts, logs and drafts the model makes go there and not next to your files, and add a one-line nudge when a helper file is saved elsewhere. Off: no steering; the Files pane of a chat still shows working files apart. See [Working files and the work folder]({{% relref "/features/chats-and-agents/chats-files#working-files-and-the-work-folder" %}}).
 - **Search inside documents** (`chats_index_files`, default on, applies at once): read the text of PDF, Word, Excel and PowerPoint files when they are uploaded or written, so file search and the chats' `search_files` find a document by what it says. Off: nothing new is read, and text read before is still used for files that did not change. See [Search inside documents]({{% relref "/features/files-and-documents/files-reference#search-inside-documents" %}}).
 - **Text kept per document** (`chats_index_max_text_bytes`, default `2097152`, 65536 to 16777216, applies at once): the most text the index keeps for one document. Text past it is not searched; `read_file` in a chat still reads the whole document.
+- **Local file cache** (`blob_cache_size_mib`, default `0`, applies at once; `LOCALAI_BLOB_CACHE_SIZE_MIB`): the most MiB of local disk for copies of file contents, when the files are on a network disk. `0` is automatic, `-1` is off. Each server keeps its own value. See [Local file cache]({{% relref "/features/files-and-documents/files-reference#local-file-cache" %}}).
 - **Extract: most bytes per archive** (`chats_extract_max_bytes`, default `1073741824`, 1048576 to 68719476736, applies at once): the most data one archive may expand to when a user chooses **Extract here** on the Files page. It is counted on the bytes that are really read. An archive over the limit is refused and nothing is written.
 - **Extract: most entries per archive** (`chats_extract_max_entries`, default `20000`, 1 to 1000000, applies at once): the most files and folders one archive may have. An archive over the limit is refused and nothing is written.
 - **Extract: allow 7z and RAR** (`chats_extract_7z_rar`, default off, applies at once): let **Extract here** open 7z and RAR archives. Their readers run in the server and cannot limit their memory, so a crafted file can stop the server. Turn it on only when you trust the users who can upload files. See [Extract an archive]({{% relref "/features/files-and-documents/files-reference#extract-an-archive" %}}).
@@ -228,12 +239,17 @@ The **Tools** tab lists the built-in chat tools, from `GET /api/chats/admin/tool
   - `chats_trigger_run_limit` (a duration from `1m` to `24h`, default `15m`): the longest one trigger run may take. A longer run is stopped and fails. A trigger can set a shorter time limit of its own (`run_limit`); this setting is the ceiling, so a trigger that asks for more runs at this one. A change applies to the runs that start after it and to the check of a run that is found running after a restart.
   - `chats_trigger_max_per_user` (1 to 1000, default 50): how many triggers a user may have. A user who has more keeps them but cannot add another.
   - `chats_trigger_max_daily_cap` (1 to 1000, default 1000): the highest daily limit one trigger may have. A trigger with a higher limit runs at this one.
+- **Agent runs at once** (`chats_agent_runs_at_once`, 1 to 1000, default 32, applies at once): the most runs of saved agents that may go at the same time on the whole server, from chats, triggers and add-ons, for all people. A further run waits until one ends (see [Runs at once]({{% relref "/features/chats-and-agents/chats-agents#runs-at-once" %}})). It is also the highest number an agent's own **Runs at once** can be set to. In a cluster the count is read from the shared database, so every frontend sees the same number.
 - **Agent runs of add-ons** (apply at once; see [`agent.run`]({{% relref "/addons/contract-reference/host-operations" %}})). The limits are per delegation, that is, per person and add-on, and all the agents that the person lets the add-on run share them:
-  - `chats_addon_runs_per_hour` (1 to 1000, default 120): how many runs the add-on may start in an hour.
-  - `chats_addon_runs_at_once` (1 to 32, default 4): how many of those runs may be going at once.
+  - `chats_addon_runs_per_hour` (1 to 1000, default 120): how many runs the add-on may start in an hour. A run that waits for a free place counts when it starts.
+  - `chats_addon_runs_at_once` (1 to 32, default 4): how many of those runs may be going at once for one person and one add-on. It works inside `chats_agent_runs_at_once` and inside the agent's own limit: the lowest number decides.
 - **Direct tool calls of add-ons** (apply at once; see [`tool.call`]({{% relref "/addons/contract-reference/host-operations#toolcall-feature-level-25" %}})), per delegation:
   - `chats_addon_tool_calls_per_hour` (1 to 10000, default 600): how many reading tools the add-on may call in an hour.
   - `chats_addon_tool_calls_at_once` (1 to 32, default 4): how many of those calls may be going at once.
+- **Files of connector tools** (apply at the next call; see [MCP servers]({{% relref "/features/chat-apps/mcp-servers" %}})), per tool result:
+  - `chats_mcp_result_max_files` (1 to 100, default 10): how many files are kept.
+  - `chats_mcp_result_max_mb` (1 to 1024, default 64): the most MiB that the kept files may hold together. The server holds a result in memory while it saves the files.
+  - `chats_mcp_result_total_mb` (1 to 102400, default 1024): the most MiB that the files of connector tools may hold together in one chat, under its `work/tool-files/` folder. This one is per chat, not per result.
 - **Add-ons that replace a built-in tool** (`chats_tool_providers`, a map such as `{"bash": "sandbox", "xlsx": "office"}`, applies at once): when several add-ons replace one tool, the one that serves it. The keys are the replaceable tools (`bash`, `web_search`, `web_fetch`) and the replaceable built-in skills (`xlsx`, `docx`, `pptx`, `pdf`). A chosen add-on that cannot serve a chat (stopped, off for the chat) leaves the name to the built-in, not to another add-on. With none chosen, the add-on installed first serves (ties go by add-on ID), and the tab marks it as the default and says that you should choose. See [Tools that replace a built-in tool]({{% relref "/addons/contract-reference/owner-forwarding#tools-that-replace-a-built-in-tool" %}}).
 
 ### Plugins

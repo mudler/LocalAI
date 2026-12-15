@@ -12,7 +12,6 @@
    ========================================================================== */
 
 .tf-page { display: flex; flex-direction: column; gap: var(--dk-space-5); min-width: 0; }
-.tf-page--narrow { max-width: 880px; margin-inline: 0 auto; }
 .tf-stack { display: flex; flex-direction: column; gap: var(--dk-space-5); min-width: 0; }
 
 /* ---- Head ----------------------------------------------------------------- */

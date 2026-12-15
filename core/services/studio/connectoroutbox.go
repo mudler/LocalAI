@@ -33,6 +33,8 @@ var (
 // Post is one message the host writes to a chat of a binding.
 type Post struct {
 	Binding, Chat, Thread, Text string
+	// check revalidates access to the original destination before delivery.
+	check func(context.Context) bool
 	// Actions are the buttons of the message. A kind that does not show
 	// buttons gets Hint as one more line instead.
 	Actions []contract.MessageAction
@@ -41,13 +43,37 @@ type Post struct {
 	// the queue could not be sent. A message that goes at once reports its
 	// error as the result of Connectors.Post.
 	OnFail func(error)
+	// Private is a message whose words must stay out of the logs. A platform
+	// may quote the message in its refusal, so no error text of it is logged.
+	Private bool
 	// Sent is called with the platform's ID of a sent message, when it gives
 	// one.
 	Sent func(messageID string)
+	// Delivered is called, from the goroutine that sent the message, after
+	// each successful send, with "" when the platform gives no ID. It is the
+	// only sign of success: Done also fires for a message that was dropped.
+	// A post that waits when the process stops gets none.
+	Delivered func(messageID string)
+	// File, when set, makes the post a file and not a text: a staged copy to
+	// send. A file never goes inside Connectors.Post.
+	File *connectors.OutboundFile
+	// Done, when set, is called once when the post is over: sent, failed,
+	// refused or dropped. A post that waits when the process stops gets none.
+	Done func()
+}
+
+func (p Post) done() {
+	if p.Done != nil {
+		p.Done()
+	}
 }
 
 type outItem struct {
 	token string
+	// lead is shared by a message and the posts that go after it: set when
+	// the message could not be sent. follows marks the posts after it.
+	lead    *bool
+	follows bool
 	Post
 }
 
@@ -87,31 +113,67 @@ func (q *outbox) prune(now time.Time) {
 
 // Post sends text to a chat of a binding. It sends at once when the binding is
 // under its limit and nothing waits, and otherwise queues the message and
-// reports queued. The binding must be on.
-func (c *Connectors) Post(ctx context.Context, p Post) (queued bool, err error) {
+// reports queued. The binding must be on. The posts of after wait in the
+// queue behind p, in order, and are dropped when p cannot be sent; each counts
+// against the limit as a message does.
+func (c *Connectors) Post(ctx context.Context, p Post, after ...Post) (queued bool, err error) {
+	refuse := func(err error) (bool, error) {
+		p.done()
+		for _, a := range after {
+			a.done()
+		}
+		return false, err
+	}
 	b, err := c.o.Store.GetBinding(ctx, p.Binding)
 	if err != nil || !b.Enabled {
-		return false, ErrBindingOff
+		return refuse(ErrBindingOff)
 	}
 	token, err := c.openToken(ctx, b)
 	if err != nil {
-		return false, err
+		return refuse(err)
 	}
-	it := outItem{token: token, Post: p}
+	lead := new(bool)
+	items := []outItem{{token: token, lead: lead, Post: p}}
+	for _, a := range after {
+		if p.check != nil {
+			a.check = p.check
+		}
+		items = append(items, outItem{token: token, lead: lead, follows: true, Post: a})
+	}
 	o := &c.outbox
 	o.mu.Lock()
 	q := o.get(b.ID)
 	q.prune(c.o.Clock())
-	if len(q.queue) == 0 && len(q.sent) < outboxPerMinute {
+	if p.File == nil && len(q.queue) == 0 && len(q.sent) < outboxPerMinute {
 		q.sent = append(q.sent, c.o.Clock())
 		o.mu.Unlock()
-		return false, c.sendPost(ctx, b, it)
+		if p.check != nil && !p.check(ctx) {
+			return refuse(ErrAddonPlaceChanged)
+		}
+		if err := c.sendPost(ctx, b, items[0]); err != nil {
+			return refuse(err)
+		}
+		p.done()
+		if len(after) > 0 {
+			// The message is out, so its files wait whatever the queue holds.
+			o.mu.Lock()
+			c.enqueue(b, q, items[1:])
+		}
+		return false, nil
 	}
-	if len(q.queue) >= outboxMaxQueue {
+	if len(q.queue)+len(items) > outboxMaxQueue {
 		o.mu.Unlock()
-		return false, ErrOutboxFull
+		return refuse(ErrOutboxFull)
 	}
-	q.queue = append(q.queue, it)
+	c.enqueue(b, q, items)
+	return true, nil
+}
+
+// enqueue adds items to the queue of a binding and starts its drain. The
+// caller holds the lock of the outbox, which enqueue releases.
+func (c *Connectors) enqueue(b connectors.Binding, q *outbox, items []outItem) {
+	o := &c.outbox
+	q.queue = append(q.queue, items...)
 	start := !q.draining
 	q.draining = true
 	o.mu.Unlock()
@@ -120,7 +182,6 @@ func (c *Connectors) Post(ctx context.Context, p Post) (queued bool, err error) 
 		q.draining = false
 		o.mu.Unlock()
 	}
-	return true, nil
 }
 
 func (c *Connectors) sendPost(ctx context.Context, b connectors.Binding, it outItem) error {
@@ -138,6 +199,9 @@ func (c *Connectors) sendPost(ctx context.Context, b connectors.Binding, it outI
 	}
 	if err == nil && it.Sent != nil && resp.MessageID != "" {
 		it.Sent(resp.MessageID)
+	}
+	if err == nil && it.Delivered != nil {
+		it.Delivered(resp.MessageID)
 	}
 	return err
 }
@@ -171,25 +235,62 @@ func (c *Connectors) drain(b connectors.Binding) {
 			o.mu.Unlock()
 			return
 		}
+		it := q.queue[0]
+		// No file starts once the manager closes: Close waits for this.
+		if (it.follows && *it.lead) || (it.File != nil && c.closed()) {
+			q.queue = q.queue[1:]
+			o.mu.Unlock()
+			it.done()
+			continue
+		}
 		if len(q.sent) >= outboxPerMinute {
 			o.mu.Unlock()
 			select {
 			case <-c.done:
+				c.giveUp(b.ID)
 				return
 			case <-time.After(poll):
 			}
 			continue
 		}
-		it := q.queue[0]
 		q.queue = q.queue[1:]
 		q.sent = append(q.sent, c.o.Clock())
 		o.mu.Unlock()
-		if err := c.sendPost(context.Background(), b, it); err != nil {
-			c.log.Warn("studio: could not send a queued connector message", "binding", b.ID, "error", err)
+		if it.check != nil && !it.check(context.Background()) {
+			if !it.follows {
+				*it.lead = true
+			}
+			if it.OnFail != nil {
+				it.OnFail(ErrAddonPlaceChanged)
+			}
+		} else if it.File != nil {
+			c.sendQueuedFile(b, it)
+		} else if err := c.sendPost(context.Background(), b, it); err != nil {
+			if !it.follows {
+				*it.lead = true
+			}
+			attrs := []any{"binding", b.ID}
+			if !it.Private {
+				attrs = append(attrs, "error", err)
+			}
+			c.log.Warn("studio: could not send a queued connector message", attrs...)
 			if it.OnFail != nil {
 				it.OnFail(err)
 			}
 		}
+		it.done()
+	}
+}
+
+// giveUp ends what waits for a binding when the manager closes.
+func (c *Connectors) giveUp(bindingID string) {
+	c.outbox.mu.Lock()
+	q := c.outbox.get(bindingID)
+	left := q.queue
+	q.queue, q.draining = nil, false
+	c.outbox.mu.Unlock()
+	for _, it := range left {
+		it.done()
 	}
 }
 

@@ -34,7 +34,7 @@ export default function P2P() {
 
   return (
     <AdminPage
-      width="full"
+      width="medium"
       className="p2p-page"
       data-testid="p2p-page"
       title={t('title')}

@@ -9,6 +9,7 @@ import ApproveUpgradeDialog, { WaitingBanner } from './ApproveUpgradeDialog'
 import BlanketPanel from './BlanketPanel'
 import DenySection from './DenySection'
 import { describeError, lockWords } from './errors'
+import './host-access.css'
 import { blanketHolders, pendingApprovals } from './hostGrantsState'
 
 // The Host access page: what each add-on holds on this server, where each
@@ -35,29 +36,51 @@ export default function HostAccessView({ grants, api = hostGrantsApi }) {
     return !error
   }
 
-  if (grants.status === 'loading') return <SkeletonRows count={3} label={t('hostAccess.loadingPage')} className="ao-skeleton" />
+  if (grants.status === 'loading') {
+    return (
+      <div className="ha-page" data-testid="host-access-loading">
+        <SkeletonRows count={3} label={t('hostAccess.loadingPage')} className="ha-skeleton" />
+      </div>
+    )
+  }
   if (grants.status === 'error') {
     return (
-      <LoadError title={t('hostAccess.loadError')} testId="hostaccess-load-error" nothingChanged={false} onRetry={grants.reload}>
-        {describeError(grants.error, t)}
-      </LoadError>
+      <div className="ha-page">
+        <LoadError title={t('hostAccess.loadError')} testId="hostaccess-load-error" nothingChanged={false} onRetry={grants.reload}>
+          {describeError(grants.error, t)}
+        </LoadError>
+      </div>
     )
   }
 
   const locked = data.locked
 
   return (
-    <div className="ao-host" data-testid="host-access">
-      <p className="ao-host__intro">{t('hostAccess.intro')}</p>
+    <div className="ha-page" data-testid="host-access">
+      <p className="ha-intro">{t('hostAccess.intro')}</p>
       {grants.stale && <Callout tone="info" role="status" className="ao-callout">{t('apps.stale')}</Callout>}
       {locked && <Callout tone="info" testId="host-locked" className="ao-callout">{lockWords(data.lockedReason, t)}</Callout>}
       {notice && <Callout tone={notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'} testId="host-notice" className="ao-callout">{notice.text}</Callout>}
-      {pending.map(a => <WaitingBanner key={a.id} addon={a} op={upgrade.opOf(a.id)} note={upgrade.noteOf(a.id)} upgrade={upgrade} full onReview={() => setApproving(a)} />)}
 
-      <section className="ao-host__section" aria-labelledby="host-addons-title">
-        <h2 id="host-addons-title" className="ao-host__heading">{t('hostAccess.addonsTitle')}</h2>
-        {data.addons.length === 0 && <EmptyState variant="unavailable" title={t('hostAccess.emptyTitle')} body={t('hostAccess.emptyBody')} />}
-        {data.addons.map(addon => <HostAccessCard key={addon.id} addon={addon} grants={grants} api={api} run={run} />)}
+      {pending.length > 0 && (
+        <section className="ha-section" aria-labelledby="host-waiting-title" data-testid="host-waiting-section">
+          <header className="ha-section__head">
+            <h2 id="host-waiting-title" className="ha-section__title">{t('hostAccess.sections.waiting')} <span className="ha-count" data-tone="warn">{pending.length}</span></h2>
+            <p className="ha-section__hint">{t('hostAccess.sections.waitingHint')}</p>
+          </header>
+          {pending.map(a => <WaitingBanner key={a.id} addon={a} op={upgrade.opOf(a.id)} note={upgrade.noteOf(a.id)} upgrade={upgrade} full onReview={() => setApproving(a)} />)}
+        </section>
+      )}
+
+      <section className="ha-section" aria-labelledby="host-addons-title">
+        <header className="ha-section__head">
+          <h2 id="host-addons-title" className="ha-section__title">{t('hostAccess.addonsTitle')}</h2>
+          {data.addons.length > 0 && <p className="ha-section__hint">{t('hostAccess.sections.allowedHint')}</p>}
+        </header>
+        {data.addons.length === 0 && <EmptyState variant="unavailable" icon="shield" title={t('hostAccess.emptyTitle')} body={t('hostAccess.emptyBody')} testId="host-empty" />}
+        <div className="ha-addons">
+          {data.addons.map(addon => <HostAccessCard key={addon.id} addon={addon} grants={grants} api={api} run={run} />)}
+        </div>
       </section>
 
       <DenySection overview={data} api={api} locked={locked} busy={grants.busy} run={run} />

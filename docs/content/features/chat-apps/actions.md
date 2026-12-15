@@ -66,6 +66,34 @@ question.
 - **Studio.** The same proposal shows as a card in Studio; whichever answer comes first
   wins and the other finds it closed. Every answer is in the audit of changes.
 
+## Answering a question of a worker
+
+A worker that a [handover]({{% relref "/features/chats-and-agents/chats-sub-agents#handover-from-a-messaging-app" %}}) started can ask you a question (`Researcher asks (#M4PX): ...`). Answer it in the same chat; the answer goes to the worker and the model of the bot does not read your message. The bot confirms with `Sent to Researcher (#M4PX).`
+
+- **Reply to the question.** Use the reply of the app, or write in the thread under the question where the app has threads. Everything you write is the answer. When the app quotes the message you reply to, the quoted lines (those that start with `> `, or are just `>`) are dropped. A reply that is empty after that goes to the bot as an ordinary message.
+- **Or start with the code.** `#M4PX only 2025` answers the question with that code. `#K7QF only 2025` with the code of the handover answers its oldest open question. The case does not matter. A code with no text after it, a code without `#`, and a bare "yes", "no" or "ok" with no reply are ordinary messages. A reply of "yes" to the question itself is an answer.
+- **Several questions.** A reply answers the question it points at. When a code matches more than one open question, the bot answers nothing and asks you to reply to the question itself.
+- **Who may answer.** The person who started the handover while their pairing lasts, or an account the owner marked as "this is me". Anyone else gets "Only the person who started this, or a person the owner marked as themselves, can answer for the worker." and nothing changes.
+- **Where.** In the chat of the handover (and its thread). The same code in another chat of the connection goes to the bot.
+- **Late answers.** After 24 hours a reply to the question gets "That question is no longer waiting for an answer." and is not recorded; so does a reply to a question of a handover that ended with it still open. A reply to a question that is answered already, to another message of a handover, or to the message of a handover that is over goes to the bot, since the line may be meant for it.
+- **Threads.** Where a handover started inside a Slack thread, a plain post in that thread needs the `#CODE` unless it replies to the question message. This does not matter yet: handovers do not start in threads.
+- **Limits.** An answer is cut at 2,000 characters. A message with files or voice is not an answer. The server does not log your answer.
+- **Language.** The bot answers in the reply language of the connection, as in the sections above.
+
+## Changes that a worker waits for
+
+A worker of a handover can hold a write of an add-on. The bot then writes `Researcher wants to (#K7QF): <what>` with the facts of the change, and the buttons Approve and Deny, or the line `Reply "approve CODE" or "deny CODE".` where the app has no buttons. The text of the change comes from the add-on and the worker; the server cuts it and breaks mentions and answer words in it.
+
+**Answer quickly.** The add-on keeps a held change only for a short time, about 5 minutes by default, and never longer than a day. An answer that comes later gets "The change (#CODE) expired before it was answered, so it was not applied.", and the worker is told the same.
+
+- **How to answer.** Tap Approve or Deny, or write `approve CODE` or `deny CODE`, alone or as a reply to the message. A word that confirms or cancels a proposal, followed by the code (`yes CODE`, `no CODE`), works too. A bare "yes", "no" or "approve" never decides: as a reply to the message it gets the line that says what to write, and elsewhere it keeps its usual meaning.
+- **Where to answer.** In the chat and thread of the handover, or under a message of the handover. A button decides only the change it was sent with: once that change is closed, it says so, also when its code was given to a newer one.
+- **Who may answer.** Only an account that the owner marked as "this is me", while its pairing lasts, on a connection that has the capability `proposals.confirm`. The server checks this when you answer, not when it asked. Anyone else is told to use the web UI, and nothing changes.
+- **What happens.** Approve runs exactly the stored change, once, also when two answers come at the same time. Deny cancels it. The job does not end in either case: the worker gets the outcome as its next message. The bot tells you the outcome. When it cannot tell whether the change ran, it says that the outcome is not known; check in the web UI before you ask for the change again. When the add-on cannot be reached, the change stays open and you can try again.
+- **Changes for the web UI.** A tool that always asks, or a connection that does not let a chat confirm, gets the message "Researcher waits (#CODE): <what>. Confirm or cancel it in the web UI, on the Add-ons page." Answers in the chat get the same advice, and nothing is confirmed.
+
+You can also confirm or cancel any of these changes in the web UI. The model of the bot reads none of these answers. See [Handover from a messaging app]({{% relref "/features/chats-and-agents/chats-sub-agents#handover-from-a-messaging-app" %}}).
+
 ## Triggers from a connector chat
 
 When the binding holds the capability `triggers.propose`, the agent can propose a

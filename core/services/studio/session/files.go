@@ -31,6 +31,11 @@ const (
 	FileFromTool FileOrigin = "tool"
 )
 
+// ToolResultTitle starts the title of the change set that saves a file a
+// connector tool returned. The index reads it: such a file is the chat's, made
+// by a tool, but the model did not write it (see ChatFile.Received).
+const ToolResultTitle = "Connector tool result: "
+
 // Limits of a chat's file index.
 const (
 	// maxChatHistory is how many change sets of one chat the index reads.
@@ -57,6 +62,11 @@ type ChatFile struct {
 	// the time of that change.
 	Turn int
 	At   time.Time
+	// Received is true for a file that a connector tool returned and that the
+	// chat has not written since. It is moved or renamed freely; a write of
+	// its content makes it the chat's own work. It does not go to the person
+	// of a messaging chat unless the model attaches it.
+	Received bool
 	// Kind is workfiles.Deliverable or workfiles.Working: a working file is
 	// a script, a log or a draft the chat made on the way, which the
 	// interface shows apart. A file the user attached is a deliverable.
@@ -203,10 +213,12 @@ type fileIndex struct {
 type agentNode struct {
 	origin  FileOrigin
 	created bool // the first change of the chat created the node
-	gone    bool // the last change of the chat deleted it
-	path    string
-	turn    int
-	at      time.Time
+	// received: a connector tool returned the content the node holds.
+	received bool
+	gone     bool // the last change of the chat deleted it
+	path     string
+	turn     int
+	at       time.Time
 }
 
 func (ix *fileIndex) build(ctx context.Context, rec ChatRecord) error {
@@ -238,6 +250,7 @@ func (ix *fileIndex) build(ctx context.Context, rec ChatRecord) error {
 				return
 			}
 			f.Origin, f.Changed, f.Turn, f.At = n.origin, !n.created, n.turn, n.at
+			f.Received = n.received
 		}); err != nil {
 			return err
 		}
@@ -278,6 +291,16 @@ func (ix *fileIndex) agentNodes(ctx context.Context, chatID string) (map[int64]*
 		} else {
 			turn = ix.turnAt(cs.CreatedAt)
 		}
+		// The store pairs a removed file with a new one into a move only for a
+		// file that a command moved by itself. A command that renames a folder,
+		// or moves a file over another, shows as a delete and a write of the
+		// same content in one change set. The content stays a tool's then.
+		moved := map[string]bool{}
+		for _, op := range cs.Ops {
+			if n := out[op.NodeID]; n != nil && n.received && op.Kind == workspace.OpDelete {
+				moved[op.OldBlob] = true
+			}
+		}
 		for _, op := range cs.Ops {
 			n := out[op.NodeID]
 			if n == nil {
@@ -285,6 +308,14 @@ func (ix *fileIndex) agentNodes(ctx context.Context, chatID string) (map[int64]*
 				out[op.NodeID] = n
 			}
 			n.path, n.gone = op.NewPath, op.Kind == workspace.OpDelete
+			switch {
+			case strings.HasPrefix(cs.Title, ToolResultTitle):
+				n.received = true
+			case (op.Kind == workspace.OpCreate || op.Kind == workspace.OpWrite) && moved[op.NewBlob]:
+				n.received = true
+			case op.Kind == workspace.OpWrite:
+				n.received = false
+			}
 		}
 	}
 	return out, nil
@@ -356,7 +387,7 @@ func (ix *fileIndex) walkFolder(ctx context.Context, folder string, agent map[in
 			}
 			if n := agent[k.ID]; n != nil {
 				if n.created {
-					f.Origin, f.Turn, f.At = n.origin, n.turn, n.at
+					f.Origin, f.Turn, f.At, f.Received = n.origin, n.turn, n.at, n.received
 				} else {
 					f.Changed = true
 				}

@@ -147,10 +147,11 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 						for _, fn := range mcpFuncs {
 							funcs = append(funcs, fn)
 							input.Tools = append(input.Tools, schema.ORFunctionTool{
-								Type:        "function",
-								Name:        fn.Name,
-								Description: fn.Description,
-								Parameters:  fn.Parameters,
+								Type:           "function",
+								Name:           fn.Name,
+								Description:    fn.Description,
+								Parameters:     fn.Parameters,
+								ParameterOrder: fn.ParameterOrder,
 							})
 						}
 						shouldUseFn = len(funcs) > 0 && cfg.ShouldUseFunctions()
@@ -882,9 +883,10 @@ func convertORToolsToFunctions(input *schema.OpenResponsesRequest, cfg *config.M
 				continue
 			}
 			f := functions.Function{
-				Name:        tool.Name,
-				Description: tool.Description,
-				Parameters:  tool.Parameters,
+				Name:           tool.Name,
+				Description:    tool.Description,
+				Parameters:     tool.Parameters,
+				ParameterOrder: tool.ParameterOrder,
 			}
 			funcs = append(funcs, f)
 		}
@@ -3294,9 +3296,10 @@ func convertORToolsToOpenAIFormat(orTools []schema.ORFunctionTool) []functions.T
 		result = append(result, functions.Tool{
 			Type: "function",
 			Function: functions.Function{
-				Name:        t.Name,
-				Description: t.Description,
-				Parameters:  t.Parameters,
+				Name:           t.Name,
+				Description:    t.Description,
+				Parameters:     t.Parameters,
+				ParameterOrder: t.ParameterOrder,
 			},
 		})
 	}

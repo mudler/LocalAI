@@ -14,8 +14,7 @@ import (
 
 var _ = Describe("reads during a long upgrade", func() {
 	// blockedUpgrade starts an upgrade that stops inside the verified backup,
-	// where the owner holds its state lock, and returns the function that
-	// lets it end.
+	// and returns the function that lets it end.
 	blockedUpgrade := func() (*Manager, LifecycleCommand, func()) {
 		cfg, c, i := fixture()
 		m := open(cfg, c, i)
@@ -111,5 +110,38 @@ var _ = Describe("reads during a long upgrade", func() {
 		Expect(m.Close()).To(Succeed())
 		_, e := m.Apps(ctx, actor)
 		Expect(e).To(MatchError(ErrNotOwner))
+	})
+})
+
+// beforeQuiesce runs a competing command after recovery has captured the
+// generation but before it stops the process.
+type beforeQuiesce struct {
+	recovery.Host
+	run func()
+}
+
+func (h beforeQuiesce) Quiesce(ctx context.Context, id string) (recovery.Quiesced, error) {
+	h.run()
+	return h.Host.Quiesce(ctx, id)
+}
+
+var _ = Describe("upgrade isolation", func() {
+	It("refuses a plain upgrade after a standalone backup has captured its generation", func() {
+		cfg, c, i := fixture()
+		m := open(cfg, c, i)
+		_, err := m.Submit(ctx, actor, command("first", "install"))
+		Expect(err).NotTo(HaveOccurred())
+		host := beforeQuiesce{Host: m.RecoveryHost(), run: func() {
+			_, err := m.Submit(ctx, actor, command("conflict", "upgrade"))
+			Expect(err).To(MatchError(ErrConflict))
+		}}
+		rec, err := recovery.New(recovery.Config{Root: cfg.Root, Host: host, Policy: &upgradePolicy{}, Admin: admin})
+		Expect(err).NotTo(HaveOccurred())
+		m.SetRecovery(rec)
+		_, err = rec.Backup(ctx, "sample")
+		Expect(err).NotTo(HaveOccurred())
+		st, err := m.Status(ctx, "sample")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(st.Generation).To(Equal(uint64(1)))
 	})
 })

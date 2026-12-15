@@ -222,6 +222,7 @@ export default function ConnectorPage({ kind, ns, testId, TokenFields = SingleTo
   const [fixedAgent, setFixedAgent] = useState(false)
   const [focusToken, setFocusToken] = useState(0)
   const [deepPermissions, setDeepPermissions] = useState(false)
+  const [focusNotify, setFocusNotify] = useState(false)
   // The permission preset the person chose; null follows what the permissions are.
   const [presetChoice, setPresetChoice] = useState(null)
   const [formError, setFormError] = useState('')
@@ -270,7 +271,6 @@ export default function ConnectorPage({ kind, ns, testId, TokenFields = SingleTo
   const s = answerT(t)
   // Which entries of the allowlist name a channel or group, where people are trusted by the setting of the channel. Without a rule of the kind, the last of several lists holds the channels.
   const isChannelEntry = channelPredicate || ((x) => lists.length > 1 && listEntries([x], lists, lists.length - 1).length === 1)
-  const pairedChanged = useCallback((list) => { if (Array.isArray(list)) setPairedList(list); setAccessVersion((v) => v + 1) }, [])
   const isAdmin = useIsAdmin(useAuth)
   // A login kind makes its connections in the host's login, not in the token sheet.
   const Login = login ? sdkOrNull()?.ui?.ConnectionLogin : null
@@ -291,6 +291,10 @@ export default function ConnectorPage({ kind, ns, testId, TokenFields = SingleTo
       return list
     } catch (e) { fail(e); return null }
   }, [fail, kind])
+
+  // The list is read again so that the settings, opened later, show the
+  // verifications and marks the host holds now.
+  const pairedChanged = useCallback((list) => { if (Array.isArray(list)) setPairedList(list); setAccessVersion((v) => v + 1); load() }, [load])
 
   useEffect(() => { load() }, [load])
   // Share is offered only where the host draws the dialog and the server
@@ -346,6 +350,7 @@ export default function ConnectorPage({ kind, ns, testId, TokenFields = SingleTo
     setFixedAgent(Boolean(opts.fixedAgent))
     setPresetChoice(opts.preset || null)
     setDeepPermissions(Boolean(opts.permissions))
+    setFocusNotify(Boolean(opts.notify))
     setFocusToken(opts.focusToken ? Date.now() : 0)
   }
   const openNew = (agentId = '') => {
@@ -382,6 +387,8 @@ export default function ConnectorPage({ kind, ns, testId, TokenFields = SingleTo
     const c = items.find((x) => x.id === id)
     if (!c) return
     linked.current = true
+    // ?notify=1 lands on the notification chat; the link of an add-on page that lacks one adds it.
+    if (q.get('notify') === '1') { openEdit(c, { notify: true }); return }
     openEdit(c, { permissions: true, preset: capabilities.length > 0 && messaging ? 'custom' : null })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, kindsReady, agentsReady])
@@ -606,7 +613,7 @@ export default function ConnectorPage({ kind, ns, testId, TokenFields = SingleTo
     sameBot: messaging && form.id && savedItem ? <SameBotNotice c={savedItem} s={s} busy={busy} onOff={() => { setForm(null); act(() => connectorsApi.disable(form.id)) }} onOpen={openById} /> : null,
     fixCtx, readyInput, withAgent, preset, setPreset: setPresetChoice, confirmed, setConfirmed, isChannelEntry, mixedList, pairedChanged, pairedList,
     senderLog, lists, preview, accessVersion, notifyMode, onAllowed: (sender) => { setForm((f) => (f && !(f.allow || []).includes(sender) ? { ...f, allow: [...(f.allow || []), sender] } : f)); setAccessVersion((v) => v + 1); load() },
-    dupAsk: dupNode, focusToken, scrollToPermissions: deepPermissions, openCheck: deepPermissions,
+    dupAsk: dupNode, focusToken, focusNotify, scrollToPermissions: deepPermissions, openCheck: deepPermissions,
   }
 
   return (

@@ -3,10 +3,12 @@ package studio
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/projects"
@@ -24,7 +26,8 @@ import (
 // chat on a connection takes a message only while the connection writes to a
 // direct chat that is the person's: the notification chat of the connection,
 // or a chat in which every message came from an account the person paired.
-// Group chats and channels take none.
+// A group identified by the connector can receive follow-ups to the owner's request
+// in the original group and thread.
 
 var (
 	// ErrAddonBusy means a turn is running or about to go on, so the chat
@@ -35,6 +38,10 @@ var (
 	// ErrAddonActionGone means the action was answered, expired or is not one
 	// of this chat.
 	ErrAddonActionGone = errors.New("studio: this action is no longer available")
+	// ErrAddonSentNotKept means the connection took the message and its
+	// files, but the chat did not keep the line. The copies are still to be
+	// sent.
+	ErrAddonSentNotKept = errors.New("studio: the message went to the connection but not into the chat")
 )
 
 // AddonPlace is a conversation as conversation.get and conversation.post see
@@ -54,6 +61,7 @@ type AddonPlace struct {
 
 // AddonPost is one message of an add-on.
 type AddonPost struct {
+	Handle                string
 	Place                 AddonPlace
 	AddonID, Notification string
 	Text                  string
@@ -61,6 +69,8 @@ type AddonPost struct {
 	Actions []contract.MessageAction
 	// Code is the reply code on a connection without buttons.
 	Code string
+	// Files are staged copies that go to the connection after the text.
+	Files []connectors.OutboundFile
 	// OnFail runs when a queued copy could not be sent to the connection.
 	OnFail func()
 }
@@ -115,6 +125,23 @@ func (s *Service) AddonConversationPlace(ctx context.Context, owner, chatID stri
 	return out, nil
 }
 
+func groupOriginKey(chatID string) string { return "group-origin:" + chatID }
+
+func groupOrigin(b connectors.Binding, m contract.ConnectorMessage) string {
+	return hashKey("origin:", b.ID, b.ConversationMode(), m.Chat, m.Thread, m.SenderID)
+}
+
+// groupOwner checks the immutable origin as well as today's pairing and access.
+// A listed room or a pairing with a colleague is insufficient.
+func (c *Connectors) groupOwner(ctx context.Context, b connectors.Binding, id string, m contract.ConnectorMessage) bool {
+	if m.Direct || !m.Group || m.SenderID == "" || !b.IsMe(m.SenderID, c.o.Clock()) ||
+		!letsIn(b, m.SenderID, m.SenderUsername, m.Chat, false) {
+		return false
+	}
+	pin, ok, err := c.o.Store.ChatOf(ctx, b.ID, groupOriginKey(id))
+	return err == nil && ok && pin == groupOrigin(b, m)
+}
+
 // addonPlace fills where a connector chat is now.
 func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.ChatRecord, out *AddonPlace) error {
 	b, err := c.o.Store.GetBinding(ctx, rec.OriginID)
@@ -127,23 +154,46 @@ func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.C
 	}
 	chat, thread, ok := c.PlaceOf(ctx, b.ID, rec.ID)
 	info, known := c.InfoOf(ctx, b.ID, rec.ID)
-	if !ok || !known || !info.Direct {
+	direct := c.directAt(ctx, b.ID, rec.ID)
+	group := info.Group
+	if !ok || !known || (!direct && !group) || (direct && group) {
 		out.Reason = contract.ConversationShared
 		return nil
+	}
+	if direct {
+		// A group handle must never turn into permission to send a direct message.
+		if _, pinned, err := c.o.Store.ChatOf(ctx, b.ID, groupOriginKey(rec.ID)); err != nil || pinned {
+			out.Reason = contract.ConversationShared
+			return nil
+		}
 	}
 	entries, err := c.svc.d.Store.Entries(ctx, rec.ID, 0, 0)
 	if err != nil {
 		return err
 	}
-	var sender string
+	var sender, username string
 	paired := true
 	for _, e := range entries {
-		if e.Role == session.RoleUser && e.Sender != nil && e.Sender.ID != "" {
+		if e.Role != session.RoleUser {
+			continue
+		}
+		if !direct && (e.Sender == nil || e.Sender.ID == "" || e.Sender.Standing != session.StandingOwner || (sender != "" && sender != e.Sender.ID)) {
+			out.Reason = contract.ConversationShared
+			return nil
+		}
+		if e.Sender != nil && e.Sender.ID != "" {
+			username = e.Sender.Username
 			sender = e.Sender.ID
 			paired = paired && b.IsPaired(sender, c.o.Clock())
 		}
 	}
-	if chat != b.NotifyChat && (sender == "" || !paired) {
+	m := contract.ConnectorMessage{Direct: direct, Group: group, SenderID: sender, SenderUsername: username, Chat: chat, Thread: thread}
+	if group {
+		if !c.groupOwner(ctx, b, rec.ID, m) {
+			out.Reason = contract.ConversationShared
+			return nil
+		}
+	} else if chat != c.notifyTarget(ctx, b).Chat && (sender == "" || !paired) {
 		out.Reason = contract.ConversationShared
 		return nil
 	}
@@ -152,7 +202,7 @@ func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.C
 	switch {
 	case !b.Enabled:
 		out.Closed = "the connection of the conversation is turned off"
-	case rec.AgentID != b.AgentID || c.svc.chatMoved(ctx, rec) || !c.goesOn(ctx, b, rec.ID, chat, thread, sender):
+	case rec.AgentID != b.AgentID || c.svc.chatMoved(ctx, rec) || !c.goesOn(ctx, b, rec.ID, m):
 		out.Closed = "the connection no longer uses this conversation"
 	}
 	return nil
@@ -160,28 +210,53 @@ func (c *Connectors) addonPlace(ctx context.Context, owner string, rec session.C
 
 // goesOn says whether the next message at the place would still continue the
 // chat: the person did not start a new one, and a time window did not end.
-func (c *Connectors) goesOn(ctx context.Context, b connectors.Binding, chatID, chat, thread, sender string) bool {
-	var key string
-	switch mode := b.ConversationMode(); {
-	case mode == connectors.ConversationThread:
-		// Each thread keeps its chat; a reply goes on in it.
+func (c *Connectors) goesOn(ctx context.Context, b connectors.Binding, chatID string, m contract.ConnectorMessage) bool {
+	if b.ConversationMode() == connectors.ConversationThread && !(m.Group && m.Thread != "") {
+		// Each message keeps its chat. A group thread has its own mapping.
 		return true
-	case thread != "":
-		key = threadKey(chat, thread)
-	case mode == connectors.ConversationChat:
-		key = hashKey("chat:", chat)
-	default:
-		key = sender
 	}
+	key := c.conversationOf(ctx, b, m)
 	cur, ok, err := c.o.Store.ChatOf(ctx, b.ID, key)
 	if err != nil || !ok || cur != chatID {
 		return false
 	}
-	return !c.windowEnded(ctx, b, contract.ConnectorMessage{SenderID: sender, Thread: thread})
+	return !c.windowEnded(ctx, b, m)
+}
+
+// A handle is removed when consent ends, including when a person later
+// grants the add-on access again.
+func (c *Connectors) conversationAllowed(ctx context.Context, owner, addonID, handle, chatID string) bool {
+	if c.addonAllowed(ctx, owner, addonID) != nil {
+		return false
+	}
+	if deps := c.svc.d; deps.Users != nil {
+		u, err := deps.Users(ctx, owner)
+		if err != nil || u == nil || (deps.Allowed != nil && (!deps.Allowed(u, auth.FeatureChats) || !deps.Allowed(u, auth.FeatureConnectors))) {
+			return false
+		}
+	}
+	st := c.o.AddonActions
+	if st == nil {
+		return false
+	}
+	rec, ok, err := st.ConversationByHandle(ctx, handle)
+	if err != nil || !ok || rec.ChatID != chatID || rec.UserID != owner || rec.AddonID != addonID {
+		return false
+	}
+	d, ok, err := st.ByID(ctx, rec.Delegation)
+	return err == nil && ok && d.UserID == owner && d.AddonID == addonID && d.ConversationsAllowed()
+}
+
+// conversationStillOpen runs again when a queued message or file leaves the outbox
+// and when someone answers an action on the platform.
+func (c *Connectors) conversationStillOpen(ctx context.Context, b connectors.Binding, id, chat, thread string) bool {
+	p, err := c.svc.AddonConversationPlace(ctx, b.Owner, id)
+	return err == nil && p.Reason == "" && p.Closed == "" && p.Binding != nil &&
+		p.Binding.Binding.ID == b.ID && p.ChatID == id && p.Chat == chat && p.Thread == thread
 }
 
 // postAddon sends the copy of a posted message to the connection.
-func (c *Connectors) postAddon(ctx context.Context, in AddonPost) (bool, error) {
+func (c *Connectors) postAddon(ctx context.Context, in AddonPost) (bool, []contract.MessageFileResult, error) {
 	b, pl := in.Place.Binding.Binding, in.Place
 	v := c.voice(ctx, b, "", pl.Chat)
 	actions := make([]contract.MessageAction, len(in.Actions))
@@ -194,7 +269,7 @@ func (c *Connectors) postAddon(ctx context.Context, in AddonPost) (bool, error) 
 	if len(actions) > 0 {
 		hint = v.T("addon_action.hint", "words", strings.Join(words, ", "))
 	}
-	return c.Post(ctx, Post{Binding: b.ID, Chat: pl.Chat, Thread: pl.Thread, Actions: actions, Hint: hint,
+	p := Post{Binding: b.ID, Chat: pl.Chat, Thread: pl.Thread, Actions: actions, Hint: hint,
 		Text: v.T("addon_post.from", "name", in.AddonID) + "\n" + in.Text,
 		Sent: func(id string) {
 			// A reply to the message goes on in this chat.
@@ -205,23 +280,37 @@ func (c *Connectors) postAddon(ctx context.Context, in AddonPost) (bool, error) 
 			if in.OnFail != nil {
 				in.OnFail()
 			}
-		}})
+		}}
+	after, results := c.addFiles(ctx, b, &p, in.Files)
+	p.check = func(ctx context.Context) bool {
+		if in.Handle != "" && !c.conversationAllowed(ctx, b.Owner, in.AddonID, in.Handle, pl.ChatID) {
+			return false
+		}
+		return c.conversationStillOpen(ctx, b, pl.ChatID, pl.Chat, pl.Thread)
+	}
+	queued, err := c.Post(ctx, p, after...)
+	if err != nil {
+		return false, nil, err
+	}
+	return queued, results, nil
 }
 
 // PostAddonConversation adds the message of an add-on to a chat of owner and
 // sends it on the connection of the chat. No turn runs: the model reads the
 // message with the next one. It is ErrAddonBusy while a turn runs, on this
-// frontend or another, so a message never lands inside an answer.
-func (s *Service) PostAddonConversation(ctx context.Context, owner string, in AddonPost) (queued bool, err error) {
+// frontend or another, so a message never lands inside an answer. files says
+// what becomes of each of in.Files on the connection; the copies it reports as
+// sending are no longer the caller's, as with ErrAddonSentNotKept.
+func (s *Service) PostAddonConversation(ctx context.Context, owner string, in AddonPost) (queued bool, files []contract.MessageFileResult, err error) {
 	p, conv := principal(owner), in.Place.ChatID
 	unlock := s.lock(key(p, conv))
 	defer unlock()
 	info, err := s.d.Store.Turn(ctx, p, conv)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	if info.Running || info.WillResume || info.Last == store.TurnInterrupted {
-		return false, ErrAddonBusy
+		return false, nil, ErrAddonBusy
 	}
 	last := info.Last
 	if last == "" {
@@ -231,33 +320,33 @@ func (s *Service) PostAddonConversation(ctx context.Context, owner string, in Ad
 	// they are.
 	held, err := s.d.Store.Pending(ctx, p, conv)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	// The claim holds the chat against a turn of any frontend while the line
 	// is written.
 	runID := newID()
 	if err := s.d.Store.ClaimTurn(ctx, p, conv, runID); err != nil {
 		if errors.Is(err, store.ErrTurnRunning) {
-			return false, ErrAddonBusy
+			return false, nil, ErrAddonBusy
 		}
-		return false, err
+		return false, nil, err
 	}
 	release := func() {
 		ctx := context.WithoutCancel(ctx)
-		if err := s.d.Store.ReleaseTurn(ctx, p, conv, runID, last); err != nil && !errors.Is(err, store.ErrNotClaimed) {
+		if err := s.giveBackTurn(ctx, p, conv, runID, last); err != nil && !errors.Is(err, store.ErrNotClaimed) {
 			s.log.Warn("studio: could not release a chat after a message of an add-on", "chat", conv, "error", err)
 		}
 	}
-	queued, err = s.writeAddonMessage(ctx, p, owner, in)
+	queued, files, err = s.writeAddonMessage(ctx, p, owner, in)
 	release()
 	if err == nil {
 		s.bus.Publish(key(p, conv), session.Event{Kind: session.KindPosted})
 	}
 	s.startArrived(context.WithoutCancel(ctx), p, conv, held)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
-	return queued, nil
+	return queued, files, nil
 }
 
 // startArrived runs a message that another frontend queued while the chat was
@@ -274,27 +363,36 @@ func (s *Service) startArrived(ctx context.Context, p, conv string, held []store
 	}
 }
 
-func (s *Service) writeAddonMessage(ctx context.Context, p, owner string, in AddonPost) (bool, error) {
+func (s *Service) writeAddonMessage(ctx context.Context, p, owner string, in AddonPost) (bool, []contract.MessageFileResult, error) {
 	now, err := s.AddonConversationPlace(ctx, owner, in.Place.ChatID)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	was := in.Place
 	if now.Reason != "" || now.Closed != "" || (now.Binding == nil) != (was.Binding == nil) || now.Chat != was.Chat || now.Thread != was.Thread ||
 		(now.Binding != nil && now.Binding.Binding.ID != was.Binding.Binding.ID) {
-		return false, ErrAddonPlaceChanged
+		return false, nil, ErrAddonPlaceChanged
 	}
 	queued := false
+	var files []contract.MessageFileResult
 	if now.Binding != nil {
 		// Sent first: a message the connection refused is not in the chat.
 		in.Place = now
-		if queued, err = s.connectors.postAddon(ctx, in); err != nil {
-			return false, err
+		if queued, files, err = s.connectors.postAddon(ctx, in); err != nil {
+			return false, nil, err
 		}
+	}
+	// A plain error says that nothing took the copies, which the caller then
+	// deletes: not so once the connection queued them.
+	unkept := func(err error) (bool, []contract.MessageFileResult, error) {
+		if slices.ContainsFunc(files, func(f contract.MessageFileResult) bool { return f.State == contract.MessageFileSending }) {
+			err = fmt.Errorf("%w: %w", ErrAddonSentNotKept, err)
+		}
+		return false, nil, err
 	}
 	rec, err := s.getChatRaw(ctx, p, now.ChatID)
 	if err != nil {
-		return false, err
+		return unkept(err)
 	}
 	mark := &session.AddonMessage{ID: in.AddonID, Notification: in.Notification}
 	for _, a := range in.Actions {
@@ -302,13 +400,13 @@ func (s *Service) writeAddonMessage(ctx context.Context, p, owner string, in Add
 	}
 	at := time.Now().UTC()
 	if _, err := s.d.Store.AppendEntry(ctx, rec.ID, session.Entry{Turn: rec.Turns, Role: session.RoleAddon, Text: in.Text, Addon: mark, At: at}); err != nil {
-		return false, err
+		return unkept(err)
 	}
 	rec.Updated = at
 	if err := s.d.Store.UpdateChat(ctx, rec); err != nil {
 		s.log.Warn("studio: could not mark a chat as changed", "chat", rec.ID, "error", err)
 	}
-	return queued, nil
+	return queued, files, nil
 }
 
 // AnswerAddonAction records that the person clicked an action of a message in

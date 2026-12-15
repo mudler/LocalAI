@@ -249,6 +249,7 @@ var _ = Describe("Settings endpoints", func() {
 			`{"chats_egress_allowed_hosts":"10.0.0.5"}`:                                "Invalid chats_egress_allowed_hosts",
 			`{"chats_egress_audit_days":0}`:                                            "Invalid chats_egress_audit_days",
 			`{"chats_egress_audit_days":366}`:                                          "Invalid chats_egress_audit_days",
+			`{"blob_cache_size_mib":-2}`:                                               "Invalid blob_cache_size_mib",
 			`{"chats_index_max_text_bytes":1024}`:                                      "Invalid chats_index_max_text_bytes",
 			`{"chats_index_max_text_bytes":33554432}`:                                  "Invalid chats_index_max_text_bytes",
 			`{"chats_extract_max_bytes":1024}`:                                         "Invalid chats_extract_max_bytes",
@@ -418,6 +419,53 @@ var _ = Describe("Settings endpoints", func() {
 		Expect(string(raw)).To(ContainSubstring(`"chats_addon_runs_per_hour": 600`))
 	})
 
+	It("checks and saves the limits of the files of connector tools", func() {
+		cfg := app.ApplicationConfig()
+		Expect(cfg.EffectiveChatsMCPResultMaxFiles()).To(Equal(10), "unset: the default")
+		Expect(cfg.EffectiveChatsMCPResultMaxMB()).To(Equal(64))
+		for _, body := range []string{`{"chats_mcp_result_max_files":0}`, `{"chats_mcp_result_max_files":101}`,
+			`{"chats_mcp_result_max_mb":-1}`, `{"chats_mcp_result_max_mb":1025}`} {
+			rec := post(body)
+			Expect(rec.Code).To(Equal(http.StatusBadRequest), body)
+			Expect(rec.Body.String()).To(ContainSubstring("Invalid chats_mcp_result_max_"), body)
+		}
+		rec := post(`{"chats_mcp_result_max_files":25,"chats_mcp_result_max_mb":128}`)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		Expect(cfg.EffectiveChatsMCPResultMaxFiles()).To(Equal(25))
+		Expect(cfg.EffectiveChatsMCPResultMaxMB()).To(Equal(128))
+		raw, err := os.ReadFile(filepath.Join(tmp, "runtime_settings.json"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring(`"chats_mcp_result_max_mb": 128`))
+	})
+
+	It("checks and saves the limit of the files of connector tools in one chat", func() {
+		cfg := app.ApplicationConfig()
+		Expect(cfg.EffectiveChatsMCPResultTotalMB()).To(Equal(1024), "unset: the default")
+		for _, body := range []string{`{"chats_mcp_result_total_mb":0}`, `{"chats_mcp_result_total_mb":102401}`} {
+			rec := post(body)
+			Expect(rec.Code).To(Equal(http.StatusBadRequest), body)
+			Expect(rec.Body.String()).To(ContainSubstring("Invalid chats_mcp_result_total_mb: use 1 to 102400"), body)
+		}
+		rec := post(`{"chats_mcp_result_total_mb":102400}`)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		Expect(cfg.EffectiveChatsMCPResultTotalMB()).To(Equal(102400))
+		raw, err := os.ReadFile(filepath.Join(tmp, "runtime_settings.json"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring(`"chats_mcp_result_total_mb": 102400`))
+	})
+
+	It("checks and saves the server limit of the agent runs", func() {
+		cfg := app.ApplicationConfig()
+		Expect(cfg.EffectiveChatsAgentRunsAtOnce()).To(Equal(config.DefaultChatsAgentRunsAtOnce))
+		for _, body := range []string{`{"chats_agent_runs_at_once":0}`, `{"chats_agent_runs_at_once":1001}`} {
+			rec := post(body)
+			Expect(rec.Code).To(Equal(http.StatusBadRequest), body)
+			Expect(rec.Body.String()).To(ContainSubstring("Invalid chats_agent_runs_at_once"), body)
+		}
+		Expect(post(`{"chats_agent_runs_at_once":12}`).Code).To(Equal(http.StatusOK))
+		Expect(cfg.EffectiveChatsAgentRunsAtOnce()).To(Equal(12))
+	})
+
 	It("errors when DynamicConfigsDir is unset", func() {
 		app.ApplicationConfig().DynamicConfigsDir = ""
 		rec := post(`{}`)
@@ -579,7 +627,7 @@ var _ = Describe("Settings endpoints", func() {
 
 		listedPolicy := func() config.GalleryVerification {
 			GinkgoHelper()
-			models, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
+			models, _, err := gallery.AvailableGalleryModelsCached(appConfig.Galleries, appConfig.SystemState)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(models).To(HaveLen(1))
 			Expect(models[0].Gallery.Verification).ToNot(BeNil())

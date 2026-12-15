@@ -99,7 +99,7 @@
     "regenerate": "Hasilkan ulang",
     "jumpToLatest": "Lompat ke terbaru",
     "reuse": "Ubah dan kirim lagi",
-    "editMessage": "Edit pesan",
+    "editMessage": "Edit pesan",    "editResend": "Kirim ulang",
     "branch": "Cabangkan dari sini"
   },
   "streaming": {
@@ -955,6 +955,7 @@
       "hold_cancelled": "Dibatalkan di obrolan",
       "hold_expired": "Tidak dikonfirmasi tepat waktu",
       "hold_failed": "Tidak dapat dilakukan",
+      "handover": "Pekerjaan yang diserahkan selesai",
       "other": "Catatan",
       "why": "Mengapa"
     }

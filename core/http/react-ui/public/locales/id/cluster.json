@@ -103,7 +103,8 @@
       "model-split": "pemisahan model"
     },
     "reason": "Perlu perhatian karena",
-    "anyReason": "Alasan apa pun"
+    "anyReason": "Alasan apa pun",
+    "more": "Tindakan lain"
   },
   "pill": {
     "frontends_one": "{{count}} frontend",
@@ -126,14 +127,11 @@
   },
   "roster": {
     "worker": "Worker",
-    "state": "Status",
-    "connections": "Koneksi",
-    "load": "Beban",
-    "seen": "Terakhir terlihat",
     "splitMark": "Pemisahan model",
     "splitGroup": "Worker pemisahan model",
-    "attachedTo": "terhubung ke {{node}}",
-    "lends": "meminjamkan {{memory}}"
+    "status": "Status",
+    "throughput": "Throughput · 1 jam",
+    "lendsTo": "meminjamkan memori ke"
   },
   "conn": {
     "label": "Koneksi",
@@ -165,8 +163,6 @@
     "limitedHint": "Relay membatasi data atau waktu koneksi ini. File model tidak melewati relay."
   },
   "inspector": {
-    "kicker": "Worker",
-    "splitKicker": "Worker pemisahan model",
     "connections": "Koneksi",
     "noConnections": "Worker ini belum melaporkan koneksi.",
     "weight": "Bobot {{weight}}",
@@ -319,5 +315,165 @@
       "another": "Tambah worker lain",
       "done": "Selesai"
     }
+  },
+  "live": {
+    "total": "Total keluaran",
+    "perStream": "Per aliran",
+    "generating": "Aliran aktif",
+    "streams": "Aliran",
+    "prefill": "Pengisian awal",
+    "window": "10 dtk terakhir",
+    "age": "{{n}} dtk lalu",
+    "minute": "Menit terakhir",
+    "unavailable": "Laju langsung tidak tersedia",
+    "waiting": "Menunggu keluaran",
+    "completed": "Permintaan selesai",
+    "history": "Keluaran selama pembuatan",
+    "partial": "Sebagian · {{reporting}}/{{total}}",
+    "help": "Cara membaca laju",
+    "explanation": "Total keluaran mencakup detik tanpa aktivitas. Laju per aliran membagi keluaran dengan jumlah waktu pembuatan semua aliran. Pengisian awal mengukur pemrosesan prompt untuk permintaan yang selesai dalam 10 detik terakhir. Celah menunjukkan data yang hilang. Gunakan tombol panah untuk memeriksa setiap detik."
+  },
+  "telemetry": {
+    "label": "Pembacaan langsung",
+    "throughput": "Throughput",
+    "power": "Daya GPU",
+    "ownReading": "Pembacaan dari worker itu sendiri",
+    "ownReadingHost": "Pembacaan dari mesin ini sendiri",
+    "wattsPerTps": "{{value}} W per tok/s",
+    "lastHourTps": "Token yang dihasilkan per detik",
+    "generatedWindow": "dihasilkan, 10 dtk terakhir",
+    "perRequest": "{{value}} tok/s per permintaan",
+    "hot": "Panas",
+    "nearlyFull": "Hampir penuh",
+    "lastHourTpsOf": "Token per detik {{name}}, satu jam terakhir",
+    "fromMachines": "dari {{reporting}} dari {{total}} mesin",
+    "median": "median, 5 mnt terakhir",
+    "p95": "p95 {{value}} dtk · 5 mnt terakhir"
+  },
+  "age": {
+    "underMinute": "<1 mnt lalu",
+    "minutes": "{{n}} mnt lalu",
+    "hours": "{{n}} jam lalu",
+    "now": "sekarang"
+  },
+  "reading": {
+    "offline": "offline",
+    "quiet": "tidak ada dalam 1 jam",
+    "unreported": "tidak dilaporkan",
+    "idle": "menganggur, diukur {{age}}",
+    "idleWord": "menganggur",
+    "noneInFive": "tidak ada dalam 5 mnt",
+    "noneNow": "tidak ada yang dibuat",
+    "working": "bekerja",
+    "rateWhenDone": "laju setelah selesai",
+    "used": "dipakai {{age}}"
+  },
+  "status": {
+    "seen": "terlihat {{age}}",
+    "pending": "Menunggu",
+    "needsApproval": "perlu persetujuan",
+    "replicasLeft_one": "tersisa {{count}} replika",
+    "replicasLeft_other": "tersisa {{count}} replika",
+    "degraded": "Terganggu",
+    "retrying": "{{connection}} mencoba lagi",
+    "down": "{{connection}} terputus",
+    "split": {
+      "online": "Sehat",
+      "offline": "Offline",
+      "slow": "Lambat",
+      "notUsed": "Tidak dipakai",
+      "refused": "Ditolak",
+      "throughRelay": "lewat relay",
+      "publicRelay": "relay publik",
+      "nodeOffline": "node offline"
+    }
+  },
+  "hardware": {
+    "vram": "{{vendor}} · {{size}} VRAM",
+    "ram": "{{vendor}} · {{size}} RAM",
+    "cores_one": "{{count}} inti",
+    "cores_other": "{{count}} inti"
+  },
+  "tag": {
+    "keeps": "menyimpan",
+    "unloads": "melepas",
+    "split": "split"
+  },
+  "chart": {
+    "hourAgo": "60 mnt lalu",
+    "noReading": "tidak ada data",
+    "alt": "{{name}}, satu jam terakhir, dari {{min}} hingga {{max}}",
+    "altEmpty": "{{name}}, tidak ada data satu jam terakhir",
+    "vram": "VRAM",
+    "ram": "RAM",
+    "ago": {
+      "6h": "6 jam lalu",
+      "24h": "24 jam lalu",
+      "7d": "7 hari lalu"
+    },
+    "altIn": "{{name}}, {{window}}, dari {{min}} sampai {{max}}",
+    "altEmptyIn": "{{name}}, {{window}}, tidak ada bacaan"
+  },
+  "figure": {
+    "firstToken": "Token pertama",
+    "prompt": "Prompt",
+    "energy": "Energi per 1k token",
+    "of": "dari {{total}}",
+    "loaded": "Model dimuat"
+  },
+  "window": {
+    "label": "Rentang waktu",
+    "hourOnly": "Server ini hanya menyimpan satu jam terakhir.",
+    "6h": "6 jam terakhir",
+    "24h": "24 jam terakhir",
+    "7d": "7 hari terakhir",
+    "short": {
+      "1h": "1j",
+      "6h": "6j",
+      "24h": "24j",
+      "7d": "7h"
+    }
+  },
+  "stat": {
+    "average": "Rata-rata",
+    "peak": "Puncak",
+    "beaten": "95% permintaan di atas",
+    "tokens": "Token",
+    "firstToken": "Token pertama, median",
+    "energy": "Energi"
+  },
+  "history": {
+    "tab": "Riwayat",
+    "now": "Sekarang",
+    "tabs": "Tampilan mesin ini",
+    "range": "Hari ditampilkan",
+    "days_one": "{{count}} hari",
+    "days_other": "{{count}} hari",
+    "week": "7 hari terakhir",
+    "tokens": "Token dihasilkan",
+    "speed": "Kecepatan rata-rata saat menghasilkan",
+    "firstToken": "Token pertama, median",
+    "energy": "Energi GPU",
+    "tokensPerDay": "Token per hari",
+    "clusterTokens": "Token klaster per hari",
+    "charts": "Riwayat harian",
+    "day": "Hari",
+    "table": "Tampilkan sebagai tabel",
+    "perWorker": "Per worker",
+    "removed": "dihapus",
+    "daysWithData_one": "{{count}} hari berisi data",
+    "daysWithData_other": "{{count}} hari berisi data",
+    "noData": "tidak ada data",
+    "partial": "sebagian hari",
+    "noPrevious": "Tidak ada pembanding pada 7 hari sebelumnya",
+    "change": "{{change}} dibanding 7 hari sebelumnya ({{before}})",
+    "coverage": "Hari berisi data: {{last}} dari 7 terakhir, {{previous}} dari 7 sebelumnya. Hari dihitung dalam UTC.",
+    "empty": "Belum ada yang tercatat. Penghitungan dimulai saat server ini pertama kali berjalan dengan riwayat.",
+    "legend": "Batang yang lebih terang adalah sebagian hari. Hari tanpa data tidak memiliki batang.",
+    "loadFailed": "Tidak dapat memuat riwayat.",
+    "notStored": "Server ini tidak menyimpan riwayat lebih dari satu jam terakhir.",
+    "alt": "{{name}}, satu batang per hari, {{n}} dari {{total}} hari berisi data",
+    "altEmpty": "{{name}}, tidak ada data pada rentang ini",
+    "speedShort": "Kecepatan rata-rata"
   }
 }

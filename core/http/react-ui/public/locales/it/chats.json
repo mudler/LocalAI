@@ -1630,7 +1630,21 @@
   },
   "subAgents": {
     "waiting": "In attesa di: {{what}}",
-    "looping": "In ciclo"
+    "looping": "In ciclo",
+    "waitingForYou": "In attesa di te",
+    "question": "Domanda #{{code}}",
+    "change": "Modifica da approvare #{{code}}",
+    "answerLabel": "La tua risposta",
+    "send": "Rispondi",
+    "approve": "Approva",
+    "deny": "Rifiuta",
+    "summaryOnly": "Questo è un riepilogo. La modifica completa è nella pagina dei componenti aggiuntivi.",
+    "connection": "Connessione: {{name}}",
+    "ended": {
+      "stopped": "Interrotto",
+      "failed": "Non riuscito",
+      "expired": "Scaduto"
+    }
   },
   "connectionsTabs": {
     "label": "Sezioni delle connessioni",
@@ -1963,6 +1977,8 @@
       "exit": "Codice di uscita {{code}}",
       "notApplied": "Non applicata",
       "previewStart": "La prima parte del file.",
+      "pageNoDownload": "Una pagina web non viene offerta per il download.",
+"pageSealed": "Questo file non può essere scaricato né visualizzato in anteprima.",
       "downloadButton": "Scarica",
       "downloadFile": "Scarica {{name}}",
       "review": "Controlla e conferma",

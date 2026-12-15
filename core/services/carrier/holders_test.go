@@ -176,6 +176,7 @@ var _ = Describe("Forwarding holders", func() {
 			{"FetchRemote", func(h *carrier.Files) { _ = h.FetchRemote(ctx, "n", "r", "d") }},
 			{"FetchRemoteByKey", func(h *carrier.Files) { _ = h.FetchRemoteByKey(ctx, "n", "k", "d") }},
 			{"AllocRemoteTemp", func(h *carrier.Files) { _, _ = h.AllocRemoteTemp(ctx, "n") }},
+			{"ReleaseRemoteTemp", func(h *carrier.Files) { _ = h.ReleaseRemoteTemp(ctx, "n", "/staging/localai-output-1.tmp") }},
 			{"StageRemoteToStore", func(h *carrier.Files) { _ = h.StageRemoteToStore(ctx, "n", "r", "k") }},
 			{"ReleaseRemote", func(h *carrier.Files) { _ = h.ReleaseRemote(ctx, "n", "k") }},
 			{"ListRemoteDir", func(h *carrier.Files) { _, _ = h.ListRemoteDir(ctx, "n", "p") }},

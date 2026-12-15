@@ -5,11 +5,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"slices"
 	"time"
 
 	"github.com/mudler/LocalAI/core/gallery"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/library"
 	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
@@ -17,6 +19,8 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/managedcreds"
 	"github.com/mudler/LocalAI/core/services/addons/setupstate"
+	"github.com/mudler/LocalAI/core/services/addons/userlimit"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/credentials"
 	"github.com/mudler/xlog"
 )
@@ -29,6 +33,9 @@ const addonCredentialsFile = "addon-credentials.yaml"
 // addonSetupFile holds which add-ons said that their setup is done.
 const addonSetupFile = "addon-setup.json"
 
+// addonUserLimitFile holds the most accounts that add-ons asked for.
+const addonUserLimitFile = "addon-user-limit.json"
+
 // addonCredentialOwner is what the managed credentials ask of the add-on
 // manager.
 type addonCredentialOwner interface {
@@ -38,37 +45,89 @@ type addonCredentialOwner interface {
 	SetSetupState(func() (setupstate.Status, bool))
 }
 
-// openAddonCredentials opens what add-ons store for the instance on a single
-// node, their registry credentials, their branding layer and the state of the
-// setup page, and ties each to the add-on journal and grants. A process of another role, or one of
-// a distributed deployment, loads none: the credential operations are refused
-// there. Call it after the host grants are open and before Reconcile. A
-// damaged file never stops LocalAI.
+// addonInstanceDir is the folder of a dedicated owner, under the add-on root,
+// that holds what add-ons store for the instance. The root is the owner
+// volume, so one backup covers all owner state.
+const addonInstanceDir = "instance"
+
+// openAddonCredentials opens what add-ons store for the instance, their
+// registry credentials, their branding layer and the state of the setup page,
+// and ties each to the add-on journal and grants. Every process that owns the
+// add-ons opens them: the all-in-one process, one that is combined with a
+// distributed deployment, and a dedicated owner. A frontend opens none and so
+// never holds a credential. Call it after the host grants are open and before
+// Reconcile. A damaged file never stops LocalAI.
+//
+// A dedicated owner keeps all three under <root>/instance, and needs no
+// configuration folder. Any other owner keeps them where a single node always
+// did: the credential and setup files in the data folder, the layer in the
+// configuration folder.
 func (a *Application) openAddonCredentials(m addonCredentialOwner, sources *catalog.Sources) {
 	c := a.applicationConfig
-	if c.Addons.InstanceID != c.Addons.OwnerID || addonSystemRefusal(c) != "" {
+	if c.Addons.InstanceID != c.Addons.OwnerID || c.Addons.IsFrontend() {
 		return
 	}
 	dir := c.DataPath
 	if dir == "" {
 		dir = filepath.Dir(c.Addons.Root)
 	}
+	if c.Addons.DedicatedOwner {
+		// The owner volume is the only place of a dedicated owner. Never
+		// fall back to the data or configuration folder: they may be
+		// throw-away disks.
+		if c.Addons.Root == "" {
+			xlog.Warn("The credentials, branding and setup state of add-ons are not kept: the dedicated add-on owner has no add-on root")
+			return
+		}
+		dir = filepath.Join(c.Addons.Root, addonInstanceDir)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			xlog.Warn("The credentials, branding and setup state of add-ons are not kept: the instance folder of the add-on root cannot be created", "error", err)
+			return
+		}
+	}
 	store, err := managedcreds.Open(filepath.Join(dir, addonCredentialsFile), credentials.Default(),
 		managedcreds.WithAllowed(a.addonCredentialHosts(m)),
 		managedcreds.WithOnChange(func() { forgetRegistryReads(c.Context, sources) }))
 	if err != nil {
-		xlog.Warn("The registry credentials of add-ons are not used: repair or remove "+addonCredentialsFile+" in the data folder", "error", err)
+		xlog.Warn("The registry credentials of add-ons are not used: repair or remove the credentials file", "file", filepath.Join(dir, addonCredentialsFile), "error", err)
 	}
 	a.addonCredentials = store
-	a.openAddonBranding(m)
+	a.openAddonBranding(m, dir)
 	a.openAddonSetup(m, dir)
+	a.openAddonUserLimit(m, dir)
 	m.SetCredentialSync(func(installed map[string]managedcreds.Installed) {
 		store.Sync(installed)
 		if a.addonBranding != nil {
 			a.addonBranding.Sync(installed)
 		}
 		a.addonSetup.Sync(installed)
+		a.addonUserLimit.Sync(installed)
 	})
+}
+
+// openAddonUserLimit reads the limits that add-ons set and makes the lowest the
+// maximum number of accounts. The auth code asks for it at each sign-up, so it
+// needs no step after the auth database opens.
+func (a *Application) openAddonUserLimit(m addonCredentialOwner, dir string) {
+	a.addonUserLimit = userlimit.Open(filepath.Join(dir, addonUserLimitFile), a.addonUserLimitKey(m), func(addonID string) bool {
+		return a.addonOpsRevoked(addonID, hostops.OpUsersLimitSet)
+	})
+	auth.SetUserLimitSource(a.addonUserLimit.Max)
+}
+
+// addonUserLimitKey answers the key of the package of an add-on that is on and
+// holds users.limit.set now, or "".
+func (a *Application) addonUserLimitKey(m addonCredentialOwner) func(string) string {
+	return func(addonID string) string {
+		pkg, enabled := m.CredentialPackage(addonID)
+		if !enabled || pkg.Key == "" {
+			return ""
+		}
+		if ok, _ := hostops.ForPackage(a.addonAuthority(), pkg).Allows(addonID, hostops.OpUsersLimitSet); !ok {
+			return ""
+		}
+		return pkg.Key
+	}
 }
 
 // openAddonSetup reads which setups are done and gives the manager the holder
@@ -130,12 +189,16 @@ func (a *Application) addonPreinstallOrder() []string {
 
 // openAddonBranding puts the add-on layer under the branding of this instance.
 // It is read before the first request, so the sign-in page shows it.
-func (a *Application) openAddonBranding(m addonCredentialOwner) {
+func (a *Application) openAddonBranding(m addonCredentialOwner, dir string) {
 	c := a.applicationConfig
-	if c.DynamicConfigsDir == "" {
+	layer := filepath.Join(c.DynamicConfigsDir, "branding", "addon")
+	switch {
+	case c.Addons.DedicatedOwner:
+		layer = filepath.Join(dir, "branding")
+	case c.DynamicConfigsDir == "":
 		return
 	}
-	a.addonBranding = brandlayer.Open(filepath.Join(c.DynamicConfigsDir, "branding", "addon"), a.addonBrandingKey(m), a.addonBrandingRevoked, a.addonPreinstallOrder())
+	a.addonBranding = brandlayer.Open(layer, a.addonBrandingKey(m), a.addonBrandingRevoked, a.addonPreinstallOrder())
 	c.BrandingLayer = a.addonBranding
 }
 
@@ -188,7 +251,8 @@ func (a *Application) addonCredentialHosts(m addonCredentialOwner) func(string, 
 			return nil
 		}
 		auth := hostops.ForPackage(a.addonAuthority(), pkg)
-		if ok, _ := auth.Allows(addonID, hostops.OpCredentialsSet); !ok {
+		// A relay token is kept for the hosts of the same scope.
+		if !slices.ContainsFunc(contract.CredentialSetOps, func(op string) bool { ok, _ := auth.Allows(addonID, op); return ok }) {
 			return nil
 		}
 		scope := hostops.CredentialScopeOf(auth, addonID)

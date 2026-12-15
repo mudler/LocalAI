@@ -75,3 +75,20 @@ var _ = Describe("the limits of the agent runs of add-ons", func() {
 		Expect(*rs.ChatsAddonRunsAtOnce).To(Equal(8))
 	})
 })
+
+var _ = Describe("the server limit of the agent runs", func() {
+	It("has a default, takes values in range and ignores the others", func() {
+		o := &config.ApplicationConfig{}
+		Expect(o.EffectiveChatsAgentRunsAtOnce()).To(Equal(config.DefaultChatsAgentRunsAtOnce))
+
+		n := 8
+		o.ApplyRuntimeSettings(&config.RuntimeSettings{ChatsAgentRunsAtOnce: &n})
+		Expect(o.EffectiveChatsAgentRunsAtOnce()).To(Equal(8))
+
+		zero, big := 0, config.MaxChatsAgentRunsAtOnce+1
+		o.ApplyRuntimeSettings(&config.RuntimeSettings{ChatsAgentRunsAtOnce: &zero})
+		o.ApplyRuntimeSettings(&config.RuntimeSettings{ChatsAgentRunsAtOnce: &big})
+		Expect(o.EffectiveChatsAgentRunsAtOnce()).To(Equal(8), "a bad value changes nothing")
+		Expect(*o.ToRuntimeSettings().ChatsAgentRunsAtOnce).To(Equal(8))
+	})
+})

@@ -10,6 +10,7 @@
 import {
   FIELDS, FIELD_BY_KEY, getValue, valuesEqual, parseGoDuration, vramBudgetError, compactDuration,
 } from './settingsSchema.js'
+import { storageFieldError } from './storageReclaim.js'
 import { checkHost, hostEntries, MAX_ALLOWED_HOSTS } from './egressHosts.js'
 
 // Fields in the order of the page that differ from `initial`. A field the
@@ -91,6 +92,8 @@ export function runChecks(changes, initial, draft) {
   const checks = []
   const changed = key => changes.find(c => c.field.key === key)
   for (const { field, to } of visibleChanges(changes)) {
+    // The storage settings have their own, translated, checks (storageChecks).
+    if (field.i18n) continue
     if (field.kind === 'duration') {
       const zero = field.allowZero && (String(to).trim() === '' || String(to).trim() === '0')
       if (zero || parseGoDuration(to) !== null) {
@@ -163,6 +166,18 @@ export function runChecks(changes, initial, draft) {
     checks.push({ level: 'warn', text: 'Shared keys set in the environment stay in force; only the keys listed here change.' })
   }
   return checks
+}
+
+// The checks of the storage settings. `localize` gives the field in the
+// person's language and `t` is the admin namespace.
+export function storageChecks(changes, localize, t) {
+  return visibleChanges(changes).filter(c => c.field.check).map(({ field, to }) => {
+    const label = localize(field).label
+    const problem = storageFieldError(field, to)
+    return problem
+      ? { level: 'error', text: `${label}: ${t(`storage.errors.${problem}`)}` }
+      : { level: 'ok', text: t('storage.checkOk', { label, value: displayValue(field, to) }) }
+  })
 }
 
 export function hasBlockingCheck(checks) {

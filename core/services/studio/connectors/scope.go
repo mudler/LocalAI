@@ -12,15 +12,17 @@ type ConnectorCallScope struct {
 	AgentID   string `json:"agentId,omitempty"`
 	AddonID   string `json:"addonId"`
 	Kind      string `json:"kind"`
-	// Content names the file an outbound transfer reads: a blob of the
-	// workspace store. The frontend that checked the chat's access sets it;
-	// it never reaches the add-on, which gets only the handle.
+	// Content names the file an outbound transfer reads. The frontend that
+	// checked the access to it sets it; it never reaches the add-on, which
+	// gets only the handle.
 	Content *TransferContent `json:"content,omitempty"`
 }
 
-// TransferContent is the stored content behind an outbound handle.
+// TransferContent is the stored content behind an outbound handle: a blob of
+// the workspace store (SHA) or a staged copy (Key), never both.
 type TransferContent struct {
-	SHA  string `json:"sha"`
+	SHA  string `json:"sha,omitempty"`
+	Key  string `json:"key,omitempty"`
 	Size int64  `json:"size"`
 }
 

@@ -126,10 +126,10 @@ export default function SharedProjectPage() {
   const html = useMemo(() => renderSharedMarkdown(memory.index || ''), [memory.index])
 
   const back = <Link className="pj-back" to="/app/projects"><Icon name="arrow-left" />{t('back')}</Link>
-  if (state === 'off') return <Page width="full"><PageHeader title={t('title')} /><div role="note"><EmptyState variant="unavailable" title={t('share.off')} /></div></Page>
+  if (state === 'off') return <Page><PageHeader title={t('title')} /><div role="note"><EmptyState variant="unavailable" title={t('share.off')} /></div></Page>
   if (state === 'missing') {
     return (
-      <Page width="full" className="pj-page">
+      <Page className="pj-page">
         {back}
         <EmptyState variant="no-results" title={t('share.missingTitle')} body={t('share.missingBody')} testId="shared-project-missing" actions={<Button to="/app/projects">{t('share.backToProjects')}</Button>} />
       </Page>
@@ -137,13 +137,13 @@ export default function SharedProjectPage() {
   }
   if (state === 'error') {
     return (
-      <Page width="full" className="pj-page">
+      <Page className="pj-page">
         {back}
         <LoadError title={t('share.loadError')} error={error} onRetry={() => { setState('loading'); refetch() }} />
       </Page>
     )
   }
-  if (state === 'loading' || !project) return <Page width="full" className="pj-page"><SkeletonRows count={3} /></Page>
+  if (state === 'loading' || !project) return <Page className="pj-page"><SkeletonRows count={3} /></Page>
 
   const usable = sharedUsable(project)
   const write = sharedAccess(project.mode) === 'write'
@@ -155,7 +155,7 @@ export default function SharedProjectPage() {
   ]
 
   return (
-    <Page width="full" className="pj-page">
+    <Page className="pj-page">
       <div className="pj-home" data-testid="shared-project">
         {back}
         <PageHeader

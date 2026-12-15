@@ -155,7 +155,7 @@ function UsedBy({ view }) {
 }
 
 export default function OverviewTab({ view }) {
-  const { t, entry, profile, installed, running, backend, license, estimateState, useCases, lede, storage } = view
+  const { t, entry, profile, installed, running, backend, license, estimateState, useCases, lede, storage, lastUsed, reclaimText } = view
   const onDisk = diskEntry(storage?.index, view.id)
   // A one-line description is already the line under the title; saying it again
   // as a paragraph adds nothing. Longer prose, and anything with markup, stays.
@@ -233,6 +233,8 @@ export default function OverviewTab({ view }) {
                   </>
                 )}
                 {profile.pinned && (<><dt>{t('lifecycle.detail.pinned')}</dt><dd>{t('lifecycle.detail.yes')}</dd></>)}
+                {lastUsed && (<><dt>{t('reclaim.lastUsed')}</dt><dd data-testid="overview-last-used" title={t('reclaim.lastUsedHint')}>{lastUsed}</dd></>)}
+                {reclaimText && (<><dt>{t('reclaim.status')}</dt><dd data-testid="overview-reclaim">{reclaimText}</dd></>)}
                 {profile.source && (<><dt>{t('lifecycle.detail.source')}</dt><dd>{profile.source}</dd></>)}
                 {useCases.length > 0 && (
                   <>

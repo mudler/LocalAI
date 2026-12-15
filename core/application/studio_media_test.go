@@ -25,7 +25,7 @@ var _ = Describe("the helper model", func() {
 
 	DescribeTable("is the setting or the first installed model with the capability",
 		func(setting string, flag config.ModelConfigUsecase, want string) {
-			Expect(chooseHelperModel(setting, all, flag)).To(Equal(want), "chooseHelperModel(%q)", setting)
+			Expect(chooseHelperModel(setting, all, flag, nil)).To(Equal(want), "chooseHelperModel(%q)", setting)
 		},
 		Entry("the first by name when nothing is set", "", config.FLAG_VISION, "alpha-vl"),
 		Entry("the setting when that model exists", "zeta-vl", config.FLAG_VISION, "zeta-vl"),
@@ -34,9 +34,32 @@ var _ = Describe("the helper model", func() {
 		Entry("none when no model can", "", config.FLAG_SOUND_GENERATION, ""),
 	)
 
+	DescribeTable("a loaded model comes before one that is not, when no setting decides",
+		func(setting string, flag config.ModelConfigUsecase, loaded map[string]bool, want string) {
+			Expect(chooseHelperModel(setting, all, flag, loaded)).To(Equal(want))
+		},
+		Entry("a loaded model wins over the first by name", "", config.FLAG_VISION, map[string]bool{"zeta-vl": true}, "zeta-vl"),
+		Entry("the first loaded by name when several are loaded", "", config.FLAG_VISION, map[string]bool{"zeta-vl": true, "alpha-vl": true}, "alpha-vl"),
+		Entry("the setting still wins over a loaded model", "alpha-vl", config.FLAG_VISION, map[string]bool{"zeta-vl": true}, "alpha-vl"),
+		Entry("a loaded model without the capability does not count", "", config.FLAG_VISION, map[string]bool{"plain-chat": true}, "alpha-vl"),
+		Entry("an empty loaded set keeps the order by name", "", config.FLAG_VISION, map[string]bool{}, "alpha-vl"),
+	)
+
+	DescribeTable("describe_image prefers a loaded vision model after the chat's own model",
+		func(setting, chatModel string, loaded map[string]bool, want string) {
+			got, guess := chooseVisionModel(setting, chatModel, all, loaded)
+			Expect(got).To(Equal(want))
+			Expect(guess).To(BeFalse())
+		},
+		Entry("a loaded vision model when the chat's model cannot see", "", "plain-chat", map[string]bool{"zeta-vl": true}, "zeta-vl"),
+		Entry("the chat's own model before a loaded one", "", "alpha-vl", map[string]bool{"zeta-vl": true}, "alpha-vl"),
+		Entry("the setting before a loaded one", "alpha-vl", "plain-chat", map[string]bool{"zeta-vl": true}, "alpha-vl"),
+		Entry("the first by name when the loaded state is unknown", "", "plain-chat", nil, "alpha-vl"),
+	)
+
 	DescribeTable("describe_image uses the setting, then the chat's own model, then any vision model, then a cloud model as a guess",
 		func(setting, chatModel string, models []config.ModelConfig, want string, wantGuess bool) {
-			got, guess := chooseVisionModel(setting, chatModel, models)
+			got, guess := chooseVisionModel(setting, chatModel, models, nil)
 			Expect(got).To(Equal(want), "chooseVisionModel(%q, %q)", setting, chatModel)
 			Expect(guess).To(Equal(wantGuess), "guess for chooseVisionModel(%q, %q)", setting, chatModel)
 		},

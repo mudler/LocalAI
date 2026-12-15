@@ -23,9 +23,13 @@
 //     (tool.call).
 //  6. The tool "tell" keeps one notification about an order in the person's
 //     LocalAI inbox, updates it by its key and withdraws it (inbox.post).
-//  7. The tool "status" reports each step and every refusal of the host.
+//  7. The action "attach", which a model calls in a chat or in a run, takes a
+//     file of that chat (workspace.export.chat) and sends it to the person
+//     with a message (connector.notify with Files). The read "file" gives it
+//     back to the page of the same person as a private file.
+//  8. The tool "status" reports each step and every refusal of the host.
 //
-// Steps 4, 5 and 6 are optional: the add-on first looks at what delegation.get
+// Steps 4 to 7 are optional: the add-on first looks at what delegation.get
 // says, so it still works on a host that has none of them.
 //
 // Its manifest also declares capabilities.delegation (feature level 27): text
@@ -37,8 +41,8 @@
 //
 // It also declares two tools for models, a read tool "orders" and an action
 // "mark". An agent that the person gave this add-on, with those tools ticked,
-// calls them in its unattended runs; "mark" also needs the act.addons grant of
-// the agent.
+// calls them in its unattended runs; "mark" and "attach" also need the
+// act.addons grant of the agent.
 package hostopsdemo
 
 import (
@@ -97,6 +101,8 @@ type Runtime struct {
 	idle.Runtime
 	host Host
 	wait time.Duration
+	// data is the data directory of the add-on.
+	data string
 
 	mu      sync.Mutex
 	st      Status
@@ -113,7 +119,7 @@ func New(host Host) *Runtime {
 
 // Run is the whole behaviour of the executable.
 func Run(args []string) int {
-	return protocol.Run(args, func(s protocol.Startup) contract.Runtime { return New(hostclient.New(s)) })
+	return protocol.Run(args, func(s protocol.Startup) contract.Runtime { return New(hostclient.New(s)).WithData(s.DataDir) })
 }
 
 // backgroundID is a fresh operation ID: a call that answers no request.
@@ -198,26 +204,34 @@ func (r *Runtime) Read(ctx context.Context, e contract.Envelope) (contract.Resul
 		return result(st)
 	case "orders":
 		return result(map[string][]string{"orders": {"A-1", "A-2"}})
+	case "file":
+		return r.file(e)
 	}
 	return contract.Result{}, protocol.ErrNotFound
 }
 
-// Act serves the action tool. The host calls it only for a caller it let act.
-func (r *Runtime) Act(_ context.Context, e contract.Envelope) (contract.Result, error) {
+// Act serves the action tools. The host calls it only for a caller it let act.
+func (r *Runtime) Act(ctx context.Context, e contract.Envelope) (contract.Result, error) {
 	var args struct {
 		Tool  string `json:"tool"`
 		Order string `json:"order"`
+		Path  string `json:"path"`
 	}
-	if json.Unmarshal(e.Request.Arguments, &args) != nil || args.Order == "" {
+	if json.Unmarshal(e.Request.Arguments, &args) != nil {
 		return contract.Result{}, protocol.ErrBadRequest
 	}
-	if args.Tool != "mark" {
-		return contract.Result{}, protocol.ErrNotFound
+	switch {
+	case args.Tool == "attach" && args.Path != "":
+		return r.attach(ctx, e, args.Path)
+	case args.Tool == "mark" && args.Order != "":
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.marked = append(r.marked, args.Order)
+		return result(map[string]string{"marked": args.Order})
+	case args.Tool == "mark" || args.Tool == "attach":
+		return contract.Result{}, protocol.ErrBadRequest
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.marked = append(r.marked, args.Order)
-	return result(map[string]string{"marked": args.Order})
+	return contract.Result{}, protocol.ErrNotFound
 }
 
 func result(v any) (contract.Result, error) {

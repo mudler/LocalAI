@@ -198,8 +198,8 @@ test.describe('Runtime tuning: quick setup', () => {
     const advanced = page.getByTestId('rt-group-engine_advanced')
     await expect(advanced).not.toHaveAttribute('open', '')
     // Speculative decoding is the Drafting section: a draft window with no
-    // kind and no draft model drafts nothing, so it reads as Off.
-    await expect(page.getByTestId('rt-draft-mode-off')).toHaveAttribute('aria-checked', 'true')
+    // kind and no draft model leaves the drafting to the backend.
+    await expect(page.getByTestId('rt-draft-mode-auto')).toHaveAttribute('aria-checked', 'true')
     await expect(field(page, 'options-kv_unified-field')).toBeHidden()
     await expect(page.getByTestId('rt-group-engine_advanced-toggle')).toContainText('Advanced llama.cpp options')
     await page.getByTestId('rt-group-engine_advanced-toggle').click()

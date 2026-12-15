@@ -145,8 +145,11 @@
             "options_localai_drop_page_cache": "메모리의 불필요한 모델 복사본 비우기",
             "options_localai_fast_sample": "다음 단어를 더 빠르게 고르기",
             "options_localai_graph_arenas": "단어 사이의 준비 작업 줄이기",
-            "options_localai_split_gate": "Jetson Thor에서 작은 모델의 더 빠른 응답",
+            "options_localai_split_gate": "짧은 행의 게이트 가중치 별도 읽기",
             "options_localai_small_k_inclusive": "Jetson Thor에서 더 많은 작은 모델의 더 빠른 응답",
+            "options_localai_mmvq_geom": "Jetson Thor에서 전문가 혼합 모델 디코딩 가속",
+            "options_localai_li_small_tile": "DGX Spark와 Jetson Thor에서 여러 요청의 디코딩 가속",
+            "options_localai_hc_norm": "DGX Spark와 Jetson Thor에서 더 빠른 Qwen4 프롬프트 읽기",
             "options_localai_rdna35_q6k_mmq": "AMD에서 Q6_K 모델의 프롬프트 읽기 가속",
             "options_localai_rdna35_fa_wmma_nogqa": "AMD에서 더 많은 모델의 프롬프트 읽기 가속",
             "options_localai_metal_moe_fewrow": "Apple에서 더 빠른 mixture-of-experts 모델",
@@ -155,6 +158,12 @@
             "options_localai_moe_prefetch": "메모리에 다 안 들어가는 모델의 다음 전문가 미리 읽기",
             "options_localai_moe_cache_preload": "모델을 불러올 때 MoE 캐시 채우기",
             "options_localai_mmq_fused_iq": "NVIDIA에서 더 많은 전문가 혼합 모델의 프롬프트 읽기 가속",
+            "options_localai_fa_q4_0_rows": "NVIDIA에서 q4_0 캐시로 긴 컨텍스트 디코딩 가속",
+            "options_localai_mtp_lookup": "MTP에서 반복 텍스트 재사용",
+            "options_localai_mmq_group": "전문가용 작은 블록",
+            "options_localai_gdn_mma": "GDN에 텐서 코어 사용",
+            "options_localai_ssm_conv_prefill": "SSM 합성곱을 한 번에 처리",
+            "options_localai_ngram_auto": "초안 모델이 없을 때 텍스트에서 초안 만들기",
             "options_spec_adaptive": "적응형 초안 길이(이전 옵션)",
             "options_spec_mode": "초안 길이"
         },
@@ -376,9 +385,16 @@
             "draftOff": {
                 "name": "끄기",
                 "short": "끄기",
-                "text": "초안 없음: 모든 토큰을 모델이 혼자 만듭니다.",
+                "text": "초안을 전혀 만들지 않습니다. 초안 모델, MTP, 텍스트 기반 초안이 모두 없습니다. spec_type: none을 씁니다.",
                 "bestFor": "많은 병렬 요청과 속도 비교.",
                 "line": "초안 없음."
+            },
+            "draftAuto": {
+                "name": "자동",
+                "short": "자동",
+                "text": "아무것도 설정하지 않습니다. LocalAI가 요청과 답변의 텍스트에서 초안을 만들 수 있으며, 이득이 없으면 멈춥니다.",
+                "bestFor": "일반 채팅.",
+                "line": "설정 없음: LocalAI가 결정합니다."
             },
             "draftChat": {
                 "name": "채팅: 초안 모델",
@@ -448,7 +464,11 @@
             "modes": {
                 "off": {
                     "label": "끔",
-                    "doc": "초안 없음. 모든 토큰을 모델이 혼자 만듭니다."
+                    "doc": "초안을 전혀 만들지 않습니다. 초안 모델, MTP, 텍스트 기반 초안이 모두 없습니다. spec_type: none을 씁니다."
+                },
+                "auto": {
+                    "label": "자동",
+                    "doc": "아무것도 설정하지 않습니다. LocalAI가 요청과 답변의 텍스트에서 초안을 만들 수 있으며, 이득이 없으면 멈춥니다."
                 },
                 "ngram": {
                     "label": "N-gram",
@@ -512,8 +532,8 @@
             "streams": {
                 "label": "스트림이 N개를 넘으면 초안 일시 중지",
                 "hint": "동시에 생성하는 요청이 이 값보다 많으면 초안을 멈추고, 부하가 줄면 다시 시작합니다. 0이면 멈추지 않습니다.",
-                "autoDefault": "MTP는 1, 다른 초안 방식은 0",
-                "autoHint": "자동에서는 MTP가 한 번에 한 요청에만 초안을 만듭니다: 더 많은 요청에 초안을 쓰려면 더 큰 값을 입력하고(0이면 멈추지 않음), 초안을 멈추려면 끔을 선택하세요. 다른 초안 방식은 멈추지 않으며, 자동은 더 빠를 때만 초안을 유지합니다."
+                "autoDefault": "0",
+                "autoHint": "자동에서는 어떤 초안 방식도 멈추지 않으며, 자동은 더 빠를 때만 초안을 유지합니다. 요청 수가 일정 값을 넘으면 초안을 멈추려면 여기에 값을 입력하고(0이면 멈추지 않음), 초안을 완전히 멈추려면 끔을 선택하세요. spec_p_min을 0보다 크게 설정한 모델은 MTP가 한 요청에만 적용됩니다."
             },
             "picker": {
                 "label": "초안 모델",
@@ -616,8 +636,11 @@
             "options_localai_drop_page_cache": "CPU와 메모리를 공유하는 GPU에서는 파일에서 읽은 모델이 페이지 캐시에 가중치의 두 번째 사본을 남깁니다. 이 옵션은 모델을 로드하는 동안 그 사본을 버려서 가중치가 메모리를 한 번만 차지하게 하므로 더 큰 모델이나 컨텍스트가 들어갑니다. 속도는 변하지 않습니다. 같은 모델을 다시 로드하면 디스크에서 파일을 다시 읽습니다.",
             "options_localai_fast_sample": "샘플링이 전체 어휘에 대한 후보 목록을 만들고 정렬하는 대신 출력 행에서 가장 큰 로짓을 바로 가져옵니다. 샘플링되는 토큰은 같습니다. GB10에서 Qwen3-8B로 1개와 8개 스트림일 때 디코딩이 2.7%~3.8% 빨라지고, Thor에서는 차이가 노이즈 범위 안입니다.",
             "options_localai_graph_arenas": "디코딩과 추측 검증 단계가 스트림 수나 초안 토큰 수가 바뀔 때마다 그래프를 다시 만드는 대신 배치 형태마다 그래프를 유지합니다. 열려 있는 llama.cpp 풀 리퀘스트의 백포트입니다. 초안 모델을 쓰면 GB10에서 Qwen3-8B 디코딩이 5%~8% 빨라지고, 일반 디코딩과 MTP는 같거나 더 빠릅니다.",
-            "options_localai_split_gate": "행이 짧은 모델(작은 모델)의 디코드: 행렬-벡터 커널이 gate 가중치를 별도 루프에서 읽습니다. 아직 열려 있는 llama.cpp pull request의 백포트이며 결과는 동일합니다. 자동은 Jetson Thor에서만 실행하며, 여기서 Qwen2.5 1.5B와 3B의 디코드가 3%~4% 빨라졌습니다. 켬은 이 커널이 있는 모든 GPU에서 실행합니다. GB10에서는 변화가 없었고, 작성자는 RTX 3060에서 11%~21%를 보고했지만 LocalAI는 측정하지 않았습니다. 끔은 원본 코드를 실행합니다.",
+            "options_localai_split_gate": "행렬 벡터 커널은 짧은 행의 게이트 가중치를 별도의 루프에서 읽습니다. 자동 모드는 Jetson Thor에서 이 루프를 사용합니다. NVIDIA Ampere 이상에서는 값이 1536개인 밀집 Q4_K 행 또는 값이 2048개인 밀집 Q3_K 또는 IQ4_XS 행에 사용합니다.",
             "options_localai_small_k_inclusive": "행이 짧은 행 한계에 정확히 해당하는 모델(예: Q4_K의 2048개 값)의 디코드: 이 모델도 짧은 행용 행렬-벡터 커널을 사용합니다. 아직 열려 있는 llama.cpp pull request의 이전 개정판에서 가져왔으며 결과는 동일합니다. 자동은 Jetson Thor에서만 실행하며, 여기서 Qwen2.5-3B Q4_K_M은 18%, OLMoE는 7% 빨라졌고 gate 가중치 루프와 함께 쓰면 22%와 18%였습니다. 켬은 이 커널이 있는 모든 GPU에서 실행합니다. GB10에서는 1%~3% 느렸습니다. 끔은 원본 코드를 실행합니다.",
+            "options_localai_mmvq_geom": "Q5_K, Q6_K, Q8_0 가중치를 쓰는 전문가 혼합 모델을 디코딩할 때 토큰 하나짜리 matmul에 쓰는 행렬-벡터 커널의 실행 구성: 한 행에 워프 4개 대신 4개 행에 워프 1개 또는 2개 블록을 쓰며, 전문가 matmul의 토큰 하나와 나머지 matmul의 1~3개 열에 적용됩니다. 자동은 Jetson Thor에서만 켭니다. 활성 파라미터 3B인 35B-A3B 모델의 디코딩은 5%~8%, 2~3토큰 창은 llama-bench에서 7%~9%, MTP 디코딩은 최대 1% 빨랐습니다. GB10에서는 측정하지 않았습니다. 켬은 모든 NVIDIA GPU에서 켭니다. 끔(0)은 원래 구성을 씁니다. 한 행의 합을 다른 순서로 더하므로 일반 디코딩은 원래 결과와 마지막 비트가 다를 수 있으며, MTP 출력은 같았습니다.",
+            "options_localai_li_small_tile": "4-헤드 블록 선택 인덱서를 가진 모델(Qwen4)의 여러 시퀀스 디코딩과 추측 검증: 토큰이 2~7개일 때 인덱서가 토큰마다가 아니라 여러 토큰에 한 번만 키를 읽습니다. 아직 병합되지 않은 llama.cpp pull request에서 가져왔습니다. 자동은 DGX Spark(GB10)와 Jetson Thor에서만 실행합니다. Thor에서 활성 파라미터 3B의 35B-A3B 모델은 4개 또는 6개 시퀀스를 디코딩할 때 32K 컨텍스트에서 3~5%, 100K에서 4개 시퀀스로 11% 빨랐고, MTP 단일 스트림은 최대 2% 빨라졌습니다. GB10에서는 6개 시퀀스가 32K에서 5%, 100K에서 34%, 4개 시퀀스가 100K에서 18% 빨랐습니다. 켜기는 모든 GPU에서 실행합니다. 끄기는 업스트림 코드를 실행합니다. 프롬프트 처리는 달라지지 않습니다.",
+            "options_localai_hc_norm": "하이퍼 커넥션 잔차 스트림이 있는 모델(Qwen4)의 프롬프트 읽기: 각 믹스 앞의 정규화는 정규화된 스트림을 기록하지 않습니다. matmul은 원본 스트림에서 바로 입력을 양자화하고 믹스는 정규화를 다시 계산하므로 각 믹스의 메모리 이동이 줄어듭니다. 출력은 업스트림 노드와 비트 단위로 동일합니다. 자동은 DGX Spark(GB10)와 Jetson Thor에서만 사용합니다. 35B-A3B 모델에서 GB10은 4K, 16K, 100K 토큰 프롬프트를 4%~5% 더 빠르게, Thor는 4K, 16K 토큰 프롬프트를 약 2% 더 빠르게 읽었습니다. 켜짐은 모든 NVIDIA GPU에서 사용합니다. 꺼짐은 업스트림 코드를 실행합니다. 디코딩과 32토큰 미만 프롬프트는 바뀌지 않습니다.",
             "options_localai_rdna35_q6k_mmq": "프롬프트 토큰이 257~512개인 Q6_K 가중치는 역양자화 후 hipBLAS 행렬곱 대신 양자화 행렬곱 커널을 씁니다. Strix Halo에서 Q6_K 8B 모델의 프롬프트 처리가 8.7~10.1% 빨라집니다.",
             "options_localai_rdna35_fa_wmma_nogqa": "OLMoE처럼 그룹 쿼리 어텐션(GQA)이 없는 모델은 프롬프트 어텐션을 WMMA 플래시 어텐션 커널에서 실행합니다. Strix Halo에서 OLMoE의 프롬프트 처리가 2~6% 빨라집니다.",
             "options_localai_metal_moe_fewrow": "Q8_0 전문가를 쓰는 MoE 모델: 같은 전문가로 보내진 8~31개 토큰이 그 가중치를 한 번만 읽어 공유합니다. OLMoE는 8~16개 시퀀스에서 1.5~1.7배 빠르게 디코드했습니다.",
@@ -625,7 +648,13 @@
             "options_localai_moe_stream": "MoE 모델이 메모리에 들어가지 않으면 전문가 가중치는 모델 파일에 남고 MoE 캐시가 사용 중인 것을 보관합니다. 프롬프트는 페이지 폴트를 하나씩 기다리는 대신 여러 스레드로 4096 토큰마다 각 전문가를 한 번 읽습니다. GB10에서 프롬프트는 매핑에서 CPU로 전문가를 계산할 때보다 1.6~1.7배, 끈 상태보다 2.5~5배 빨랐고, 출력은 같았으며 최대 RAM 사용량은 절반이었습니다. 끄면 이전처럼 전체 매핑을 스트리밍합니다.",
             "options_localai_moe_prefetch": "일부를 디스크에서 실행하는 MoE 모델의 한 레이어가 프롬프트를 읽는 동안, 다음 레이어가 가장 많이 쓴 전문가를 그 시간에 디스크가 읽을 수 있는 만큼 MoE 캐시의 디바이스 계층에서 떼어 낸 384 MiB 호스트 메모리로 미리 읽습니다. GB10, Jetson Thor, 16 GB Apple M4에서 디스크에서 읽는 프롬프트는 1.09배에서 1.20배 빨랐고, 모델이 페이지 캐시에 있을 때는 0.99배에서 1.06배였으며, 출력은 같고 생성 속도는 2% 이내였습니다. 끄면 레이어가 필요할 때 각 전문가를 읽습니다.",
             "options_localai_moe_cache_preload": "모델이 MoE 캐시를 쓰면, 불러올 때 프롬프트 크기의 배치 하나가 각 레이어가 쓰는 전문가를 세고 가장 많이 쓰인 전문가를 장치의 캐시로 복사합니다. 그래서 첫 프롬프트가 모델 파일에서 읽지 않습니다. GB10에서 31 GiB 예산으로 스트리밍하는 47 GB MoE 모델의 첫 짧은 프롬프트는 2.15초 대신 0.72초, 첫 6K 토큰 프롬프트는 7.8초 대신 6.6초에 응답했고, 불러오기는 3초 늘었으며 출력은 같았습니다. 이후 프롬프트와 생성은 그대로였습니다. 끄면 불러올 때 캐시가 빈 채로 남습니다.",
-            "options_localai_mmq_fused_iq": "IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS 또는 IQ3_S 전문가를 쓰는 전문가 혼합(MoE) 모델의 프롬프트 처리: 한 레이어의 gate·up matmul과 GLU가 하나의 커널로 실행됩니다. upstream llama.cpp는 Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS, NVFP4에만 이렇게 합니다. 활성값 양자화와 전문가 정렬을 두 번이 아니라 한 번만 하고, GLU 커널이 사라집니다. GB10에서 Qwen3.8 Flash-Next IQ3_XXS는 3.9K, 5.8K 토큰 프롬프트를 ubatch 2048에서 2.5%~2.8%, 4096에서 4.0%~4.8% 더 빠르게 읽었고, 디코드와 디스크에서 스트리밍하는 모델의 프롬프트는 변하지 않았습니다. 각 값은 upstream의 융합 커널처럼 한 블록에서 합산되므로 마지막 자릿수는 융합하지 않은 경로와 다를 수 있습니다(ubatch를 바꿀 때와 같은 크기). 끄면 upstream 경로를 실행합니다."
+            "options_localai_mmq_fused_iq": "IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS 또는 IQ3_S 전문가를 쓰는 전문가 혼합(MoE) 모델의 프롬프트 처리: 한 레이어의 gate·up matmul과 GLU가 하나의 커널로 실행됩니다. upstream llama.cpp는 Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS, NVFP4에만 이렇게 합니다. 활성값 양자화와 전문가 정렬을 두 번이 아니라 한 번만 하고, GLU 커널이 사라집니다. GB10에서 Qwen3.8 Flash-Next IQ3_XXS는 3.9K, 5.8K 토큰 프롬프트를 ubatch 2048에서 2.5%~2.8%, 4096에서 4.0%~4.8% 더 빠르게 읽었고, 디코드와 디스크에서 스트리밍하는 모델의 프롬프트는 변하지 않았습니다. 각 값은 upstream의 융합 커널처럼 한 블록에서 합산되므로 마지막 자릿수는 융합하지 않은 경로와 다를 수 있습니다(ubatch를 바꿀 때와 같은 크기). 끄면 upstream 경로를 실행합니다.",
+            "options_localai_fa_q4_0_rows": "긴 컨텍스트에서 일부 셀만 읽는 모델(Qwen4의 희소 어텐션 레이어)을 q4_0 K/V 캐시로 디코딩할 때, 필요한 셀만 f16으로 변환하고 희소 MMA 커널을 실행합니다. 기존에는 밀집 커널이 모든 셀을 읽었습니다. llama.cpp의 열려 있는 풀 리퀘스트를 백포트한 것입니다. GB10에서 Qwen3.8 Flash-Next IQ3_XXS는 32K 컨텍스트에서 10%, 64K에서 21% 더 빠르게 디코딩했고, 짧은 컨텍스트는 변하지 않았습니다. 밀집 커널과 다른 커널이므로 긴 greedy 답변은 수십 단어 뒤에 달라질 수 있습니다. 끄면 업스트림 경로를 실행합니다.",
+            "options_localai_mtp_lookup": "슬롯이 하나이고 MTP가 자동일 때 모델이 복사한 후속 토큰을 검증합니다. 시간이 절약되지 않으면 MTP로 돌아갑니다.",
+            "options_localai_mmq_group": "자동은 SM80 또는 연산 능력 11.0 이상의 내장 NVIDIA GPU에서 적합한 형태를 선택합니다. 켜면 호환되는 다른 형태와 NVIDIA GPU도 시도합니다.",
+            "options_localai_gdn_mma": "자동 모드에서는 SM80, Jetson AGX Orin과 Thor도 지원합니다. 끄면 모든 NVIDIA GPU에서 이 커널을 사용하지 않습니다.",
+            "options_localai_ssm_conv_prefill": "호환되는 상태 공간 모델에서 프롬프트와 합성곱 상태를 한 번에 읽습니다. SM80, SM120, SM121 및 내장형 SM110 GPU에서 시퀀스당 512~2,048개 토큰의 배치에 적용됩니다. AMD gfx1151에서는 시퀀스당 128~2,048개 토큰이 필요합니다. 끄면 기존 구현을 사용합니다.",
+            "options_localai_ngram_auto": "초안 모델과 MTP가 없으면 서버가 텍스트 자체에서 토큰을 제안합니다. 현재 단어가 마지막으로 나온 뒤 이어진 내용을 복사하고, 모델이 제안된 모든 토큰을 검증하므로 출력은 같습니다. 제안에 드는 비용을 측정해 이득이 없는 곳에서는 멈추므로, 일부를 디스크에서 실행하는 모델도 손해를 보지 않습니다. GB10에서 Qwen3-8B 스트림 1개일 때 입력을 반복하는 답변(코드 수정, 인용)은 2.7배에서 5.4배 빨랐고, 다른 텍스트는 이 기능이 없을 때 속도의 1% 이내였습니다. spec_type: none인 모델은 이 스위치가 켜져 있어도 이 제안을 받지 않습니다. 끔은 llama.cpp 동작을 유지합니다. 초안 모델이 없으면 제안하지 않습니다."
         },
         "fieldHints": {
             "options_localai_mmq_stream_k_order": "긴 프롬프트에 조금 더 일찍 답하기 시작하며, 자동은 NVIDIA GB10(DGX Spark)에서만 사용합니다. 결과가 아주 조금 달라질 수 있으니 사용하지 않을 때와 똑같아야 하면 끄세요.",
@@ -636,8 +665,11 @@
             "options_localai_drop_page_cache": "프로세서와 GPU가 메모리를 공유하는 곳에서 더 큰 모델이나 컨텍스트가 들어갑니다. 같은 모델을 자주 다시 로드하고 더 빨리 시작하길 원하면 끄세요.",
             "options_localai_fast_sample": "같은 단어를 고르면서 답변이 조금 더 빨리 작성됩니다.",
             "options_localai_graph_arenas": "주로 초안 모델을 쓸 때 답변이 조금 더 빨라집니다.",
-            "options_localai_split_gate": "작은 모델이 NVIDIA Jetson Thor에서 응답을 조금 더 빠르게 작성하며 결과는 동일합니다. 자동은 그곳에서만 사용합니다.",
+            "options_localai_split_gate": "자동 모드는 Jetson Thor에서 이 루프를 사용합니다. NVIDIA Ampere 이상에서는 값이 1536개인 밀집 Q4_K 행 또는 값이 2048개인 밀집 Q3_K 또는 IQ4_XS 행에 사용합니다.",
             "options_localai_small_k_inclusive": "Qwen2.5-3B 같은 일부 작은 모델이 NVIDIA Jetson Thor에서 응답을 확실히 더 빠르게 작성하며 결과는 동일합니다. 자동은 그곳에서만 사용합니다.",
+            "options_localai_mmvq_geom": "Q5_K, Q6_K, Q8_0 가중치의 전문가 혼합 모델이 NVIDIA Jetson Thor에서 몇 퍼센트 더 빠르게 디코딩됩니다. 자동은 그곳에서만 씁니다. 일반 디코딩은 결과의 마지막 비트가 다를 수 있으며, 0으로 끌 수 있습니다.",
+            "options_localai_li_small_tile": "여러 요청이 동시에 실행될 때, 특히 긴 대화에서 Qwen4 모델이 DGX Spark와 NVIDIA Jetson Thor에서 답변을 조금 더 빨리 씁니다. 자동은 그곳에서만 사용합니다.",
+            "options_localai_hc_norm": "Qwen4 모델은 DGX Spark와 NVIDIA Jetson Thor에서 긴 프롬프트를 같은 출력으로 조금 더 빠르게 읽습니다. 자동은 그곳에서만 사용합니다.",
             "options_localai_rdna35_q6k_mmq": "Strix Halo 같은 AMD RDNA3.5 그래픽에서 Q6_K 파일의 프롬프트를 더 일찍 읽습니다.",
             "options_localai_rdna35_fa_wmma_nogqa": "OLMoE 같은 일부 모델이 AMD RDNA3.5 그래픽에서 프롬프트를 조금 더 일찍 읽습니다.",
             "options_localai_metal_moe_fewrow": "Q8_0 형식의 mixture-of-experts 모델이 Apple GPU에서 많은 요청에 더 빨리 답합니다.",
@@ -646,6 +678,12 @@
             "options_localai_moe_prefetch": "일부를 디스크에서 실행하는 mixture-of-experts 모델이 같은 메모리로 프롬프트를 더 일찍 읽습니다.",
             "options_localai_moe_cache_preload": "MoE 캐시가 있는 mixture-of-experts 모델의 첫 프롬프트를 더 빨리 읽습니다. 불러오기는 몇 초 늘어납니다.",
             "options_localai_mmq_fused_iq": "IQ2, IQ3 형식의 전문가 혼합 모델이 NVIDIA 그래픽에서 프롬프트를 몇 퍼센트 더 일찍 읽습니다. 아슬아슬한 선택에서는 고른 단어가 달라질 수 있으며, 배치 크기를 바꿀 때와 같습니다.",
+            "options_localai_fa_q4_0_rows": "q4_0 K/V 캐시를 쓰면 NVIDIA 그래픽에서 긴 컨텍스트가 10%에서 20% 더 빠르게 디코딩됩니다. 아슬아슬한 경우 선택된 단어가 달라질 수 있습니다.",
+            "options_localai_mtp_lookup": "긴 텍스트를 더 빠르게 복사할 수 있습니다.",
+            "options_localai_mmq_group": "프롬프트 처리가 빨라질 수 있습니다.",
+            "options_localai_gdn_mma": "그리디 디코딩에서도 텍스트가 달라질 수 있습니다.",
+            "options_localai_ssm_conv_prefill": "호환되는 모델에서 프롬프트 처리 시간을 줄일 수 있습니다.",
+            "options_localai_ngram_auto": "코드 수정이나 인용처럼 프롬프트의 텍스트를 반복하는 답변은 더 빨리 나오고, 다른 답변은 느려지지 않습니다.",
             "options_fit_stream": "모델이 시스템 메모리에 들어가지 않을 때의 동작입니다. 자동은 모델이 메모리에 들어가지 않을 때만 SSD에서 전문가를 읽습니다. 켜기는 항상 SSD에서 읽습니다. 끄기는 SSD에서 읽는 대신 그런 모델의 로드를 명확한 오류와 함께 거부합니다. 인스턴스 전체의 기본값은 환경 변수 LOCALAI_FIT_STREAM이며, 이 설정이 우선합니다. 스트리밍은 SSD에서 읽기만 하고 쓰지는 않습니다."
         },
         "hardware": "{{hardware}}에서만 바뀝니다. 다른 곳에서는 이 설정이 아무 일도 하지 않습니다.",

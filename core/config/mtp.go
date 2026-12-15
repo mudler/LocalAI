@@ -91,6 +91,31 @@ func ApplyMTPDefaults(cfg *ModelConfig, layers uint32) {
 		return
 	}
 	cfg.Options = append(cfg.Options, mtpSpecOptions...)
+	cfg.autoMTPOption = len(cfg.Options)
 	xlog.Info("[mtp] embedded MTP head detected; enabling draft-mtp speculative decoding",
 		"name", cfg.Name, "nextn_layers", layers)
+}
+
+// AutomaticMTP reports whether the embedded head is still the only drafting
+// choice and came from the header during this load.
+func (c *ModelConfig) AutomaticMTP() bool {
+	if c.autoMTPOption == 0 || c.autoMTPOption > len(c.Options) || c.DraftModel != "" ||
+		!UsesLlamaCppServingOptions(c.Backend) {
+		return false
+	}
+	for i, option := range c.Options {
+		if i+1 == c.autoMTPOption {
+			if option != mtpSpecOptions[0] {
+				return false
+			}
+			continue
+		}
+		key, _, _ := strings.Cut(strings.TrimLeft(option, ":"), ":")
+		key = strings.ReplaceAll(strings.TrimLeft(key, "-"), "-", "_")
+		if strings.HasPrefix(key, "spec_") || strings.HasPrefix(key, "speculative_") ||
+			strings.HasPrefix(key, "no_spec_") || strings.HasPrefix(key, "draft_") {
+			return false
+		}
+	}
+	return true
 }

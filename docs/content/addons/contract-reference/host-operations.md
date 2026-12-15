@@ -130,6 +130,10 @@ The rules:
   folder (see [Workspace operations]({{% relref "/addons/contract-reference/first-party-packages#workspace-operations" %}})).
   A System operation never runs under such an apply: it needs a person on an
   add-on page, and LocalAI refuses to register an operation that is both.
+- The check is made when the call arrives. An operation that the host accepted
+  runs to its end, within its own time limit, even when the request returns
+  before it does, as long as the add-on keeps the connection of the operation
+  open. A new call for that request is refused.
 - The operation runs as the actor of that envelope, never as a user named in
   the arguments. The host refuses an argument with a name of identity or
   authority (for example `userId`, `scope` or `approved`).
@@ -149,6 +153,62 @@ for [registry credentials](#registry-credentials) and the
 
 The channel itself ships with no operation. Each operation is added by its own
 change and documented with it.
+
+### Export a file of the calling chat (feature level 29)
+
+`workspace.export.chat` copies one file into the data directory of the add-on:
+a file in the folder of the chat that called the add-on, or a file that a tool
+published to that chat. It reads no other file. Use it instead of
+`workspace.export` when the add-on needs only what the chat hands to it.
+
+- **Manifest:** add `workspace.export.chat` to
+  `capabilities.hostOperations`. Grants match by prefix, so a grant of
+  `workspace.export` also covers it. A grant of `workspace.export.chat` does not
+  cover `workspace.export`.
+- **When:** while the add-on serves a call that a chat made, with the operation
+  ID of that call: a `read` or `action` tool call, or the preview or apply of a
+  write that the chat proposed, also when a person confirms that write on a
+  page. A delegated agent run is such a chat. A request that no chat made (such
+  as one from an add-on page itself), a background call, a job lease, a paired
+  client and the handling of a delivered event cannot use it.
+- **Request:** `{"path", "to"}`. `to` is a relative file path in the data
+  directory of the add-on.
+- **Result:** `{"name", "size", "version"}`: the base name of the source, its
+  size in bytes and its version. `version` is 0 for a published file. A file
+  can be at most 256 MiB.
+
+`path` has one of these forms:
+
+| Form | Works in |
+|---|---|
+| `/workspace/home/Chats/<folder>/<file>` and `/Chats/<folder>/<file>` | every chat |
+| `/workspace/chat/<file>` | only a chat whose agent has a folder |
+| `/workspace/output/<id>/<name>` | a file that a tool published to this chat |
+
+A bare name means a file of the home or of the agent's folder, so it is refused.
+The folder of a sub-agent is the folder of its parent chat.
+
+| Error code | Cause |
+|---|---|
+| `bad_request` | `path is outside the folder of this chat; copy the file there first`: any other place, or a published file that this chat does not have |
+| `bad_request` | a folder, a file over the limit, a `to` that is not a file in the data directory, no chat, or a chat or call that keeps no content (incognito) |
+| `not_found` | the folder of the chat holds no such file |
+| `unknown_op` | the host is older, or the add-on is not granted the operation |
+
+A failed copy leaves no file at `to`. A call that is refused before the copy
+starts does not touch a file that is already at `to`.
+
+To learn whether the host has the operation without a call, read `chatExport`
+in the answer of `delegation.get`. A host of level 29 always sends it, also when
+the person delegated nothing: `true` means that the add-on may call the
+operation. An older host does not send it. In Go, use
+`DelegationView.SupportsChatExport` and `hostclient.ExportChatFile`.
+
+**What the limit does not do.** It limits what this operation reads. It does not
+limit what the agent can copy with its own file tools: an agent with file tools
+and no agent folder can copy another file of the person into the chat folder,
+and the add-on can then export it. Where that matters, give the agent a folder.
+Its chats then reach only that folder and the chat folder.
 
 ### Inbound operations
 
@@ -183,8 +243,8 @@ let them do that for the person who chose to allow it. Their scope is
 
 | Operation | Risk word | Does |
 |---|---|---|
-| `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, the model, the delegated agents (`agents`: `{id, name, tools}` of each, see [below](#delegated-agent-tools)) and, as before, `agent`: the first one by name with the number of tools allowed. Needs a live request. |
-| `connector.notify` | network | sends a message, with up to four actions, to the notification chat of the delegated connection, or with a `purpose` to every connection the person chose for it ([below](#agent-setup-roles-and-purposes-feature-level-27)) |
+| `delegation.get` | read | returns the ID of the caller's delegation for this add-on (empty when there is none), the connection by kind and name, the model, the delegated agents (`agents`: `{id, name, tools}` of each, see [below](#delegated-agent-tools); at feature level 33 each also has `limit`, the resources of this add-on that the agent may use, in the shape of `agentLimit`, and no `limit` when the agent has none) and, as before, `agent`: the first one by name with the number of tools allowed. Needs a live request. |
+| `connector.notify` | network | sends a message, with up to four actions, to the notification chat of the delegated connection, or with a `purpose` to each default connection for it ([below](#agent-setup-roles-and-purposes-feature-level-27)) |
 | `connector.actions` | read | returns the answers to the actions of the add-on's messages until the add-on acknowledges them |
 | `model.chat` | runs jobs | runs one chat completion with the delegated model, as the person, with tools and structured output |
 | `agent.run` | runs jobs | starts a run of a delegated saved agent, as the person, with the tools the person allowed for it. `agentRole` in place of `agentId` runs the agent the person gave that role ([below](#agent-setup-roles-and-purposes-feature-level-27)) |
@@ -192,13 +252,15 @@ let them do that for the person who chose to allow it. Their scope is
 | `tool.call` | read | runs one tool the person ticked that only reads, with no model ([below](#toolcall-feature-level-25)) |
 | `conversation.get` | read | returns an opaque handle of the conversation of the tool call in progress ([below](#post-into-a-conversation-feature-level-25)) |
 | `conversation.post` | network | posts a message, with up to four actions, into a conversation of such a handle |
+| `resources.register` | read | makes the host know a resource the add-on keeps itself, for the person of the live request ([below](#register-a-resource-feature-level-33)) |
+| `resources.release` | read | removes the record of a resource the person registered ([below](#register-a-resource-feature-level-33)) |
 | `inbox.post` | changes data | adds, updates or withdraws a notification in the person's LocalAI inbox ([below](#notify-the-person-feature-level-26)) |
 
 **The delegation.** The authority of a call is a record that the person makes
 in their own browser session: on the **Your setup** tab of the add-on's page, or with the routes below. It names one of
 the person's connections, one model, up to 16 of the person's saved agents,
 each with the tools its runs may call, or any of them. The add-on never names the
-person, the connection or the owner. It names the delegation by an opaque ID
+person, the connection or the owner. `delegation.get` also returns `runsPerHour` and `runsAtOnce`, the limits on agent runs that apply now, so an add-on can show them without waiting for a refusal. It names the delegation by an opaque ID
 (`dlg_` and 20 characters), which it learns with `delegation.get` while the
 person uses it, and stores for later.
 
@@ -230,14 +292,19 @@ person uses it, and stores for later.
   package installed later under the same ID starts with none. Deleting an
   account deletes its delegations and the actions of the messages sent to it.
 - An argument that names an owner, a user or an add-on is refused with
-  `bad_request` before the operation runs. There is no argument for the
-  connection, and `model`, when given, must equal the delegated model.
+  `bad_request` before the operation runs. Only the person can choose which connections
+  to delegate. If supplied, `model` must equal the delegated model.
 
 **`connector.notify`** takes `text` (1 to 4000 characters, line breaks and
 tabs allowed, no other control character), `actions` (at most 4, each
 `{id, label}`: `id` of 1 to 32 letters, digits, `.`, `_` or `-`, labels that
-differ as reply words) and `expiresInSeconds` (60 to 604800, default 86400). It
-answers `{delegation, notification, queued, buttons}`. `queued` is true when the
+differ as reply words), `expiresInSeconds` (60 to 604800, default 86400) and,
+at feature level 33, `resourceId`. Level 36 also accepts `connectionId` to select
+one connection. Without `connectionId`, the host prefers ready default connections
+whose agent lists the requested resource. If no agent lists it, the host
+uses the same rules as a request without `resourceId`. An agent with no
+limit does not count as listing a resource. The operation answers `{delegation, notification, queued, buttons}`. It also takes
+[`files`](#send-files-with-a-message-feature-level-29). `queued` is true when the
 connection was at its limit and the message waits. `buttons` says whether the
 platform shows the actions as buttons; otherwise the host adds one line with
 what to reply: each label followed by a code of four characters that the host
@@ -246,7 +313,32 @@ sent, also later from the queue, the host deletes its actions, so nothing can
 answer them. One delegation sends at most 30 messages an hour; the
 outbox limit of the connection applies on top. A connection that is off, has
 no notification chat, or was never chosen is refused with `conflict` and a
-message that says so.
+message that says so. A connection whose person set no notification chat uses one
+only when the host can take it without a doubt: the only paired private chat, or,
+when no sender is paired, the person of an allowlist that has exactly one entry and
+who wrote to the bot directly
+(never a group, a channel or an `@username`; see
+[Where reminders and add-on messages go]({{% relref "/features/chat-apps/access#where-reminders-and-add-on-messages-go" %}})).
+The host does not store that chat, and the person's page shows it. The same rule
+applies to the reply of `agent.run`. An add-on cannot set the chat: only the
+person can, with their own session.
+
+**One connection (feature level 36).** To send one copy, pass the
+`connectionId` from `delegation.get` in `connector.notify`.
+This opaque ID belongs to one delegation. It stays the
+same when the person renames or reorders connections. The host checks the
+current choices each time. If the connection has assigned purposes, include
+one of them in `purpose`. If you include `resourceId`, the connection's agent
+must have access to that resource.
+
+If the connection cannot take the message, the call fails. The host sends
+nothing to other connections or the inbox. The host checks access and the
+original destination again before sending queued text and each attached file.
+This also applies to queued replies from `conversation.post`.
+An empty or null ID is invalid.
+Omit the field for automatic routing. Older hosts omit the ID from the list.
+In Go, check that `DelegationConnection.ConnectionID` is nonempty before
+copying it to `NotifyRequest.ConnectionID`.
 
 **`connector.actions`** takes `waitSeconds` (0 to 20, the call waits that long
 for a first answer), `limit` (1 to 50, default 20) and `ack` (at most 50
@@ -299,6 +391,50 @@ and refuses a media key (`content`, `type`, `image_url`, `audio_url`,
 | 5xx | `conflict` with a fixed sentence; the details go only to the host log |
 
 No model chosen is `conflict`. Streaming is not offered.
+
+#### Notification destinations (feature level 38)
+
+Check for `notificationDestinations: true` in `delegation.get`.
+Each connection has a `default` switch for all its purposes. Older hosts
+omit the switch and use all connections. Automatic routing filters out
+connections with `default: false` before matching resources or choosing the
+first connection. If no default can take a message, the existing inbox
+permission still applies.
+
+Pass `connectionId` and a `destinationId` from that connection's
+`destinations` list to `connector.notify`. Each list item contains
+`{destinationId, name}`. Store the opaque ID and display the name.
+Only channels the owner approved and granted to this add-on appear.
+The connection needs no notification chat for this operation. To pin
+its current notification chat instead, use its `defaultDestinationId`
+when present. The optional `defaultDestinationName` gives its label.
+A request with just `connectionId` continues to use the current notification chat.
+
+For delayed automatic delivery, capture the eligible connections'
+`defaultDestinationId` values when you queue the message. Match the purpose
+first. For a resource, prefer connections whose `defaultResources` include its ID.
+If none match, keep the eligible defaults. Pass at most eight captured IDs
+as `defaultDestinationIds` without `connectionId`. The host intersects the
+current recipients with this list. An empty list permits only inbox delivery.
+If none of the captured IDs in a nonempty list still qualify, the call fails.
+
+The host checks the current grant again before posting each queued message
+or file and before accepting an answer from the original chat.
+If an explicit destination disappears, the call fails without a fallback.
+Older hosts reject these selectors. After a downgrade, hold affected messages
+until a compatible host can deliver them. Never remove a selector to retry.
+
+The owner's `GET /api/addons/{id}/delegation` lists approved channels as
+`bindings[].channels` with `id` and `label`. Save a subset of those IDs
+in `connections[].channels` and the switch in `connections[].default`.
+Omitting either field keeps the saved value. For add-ons with message purposes,
+new rows start with automatic delivery off, even when an older editor
+sends only `binding`. Previously saved connections keep automatic delivery
+until the owner switches it off.
+Use `[]` to revoke all
+channel grants on one connection. The owner can still remove a stale channel.
+On downgrade, older hosts see only the automatic connections. Editing the
+setup on an older host can discard channel grants and explicit-only connections.
 
 #### Delegated agent tools
 
@@ -509,12 +645,13 @@ buttons}` for a chat on a connection. When no message can go there,
 | `not_allowed` | the person did not agree, or has no delegation |
 | `unattended` | the call is not from a chat of a person (a run, a trigger, a job, a page) |
 | `private` | the chat is incognito |
-| `shared` | other people can read it |
+| `shared` | this chat does not meet the privacy or group ownership checks below |
 
 **`conversation.post`** takes `conversation`, `text`, `actions` and
 `expiresInSeconds` with the same bounds as `connector.notify`, and `delegation`
 (required when no request is in progress). It answers
-`{delegation, notification, queued, buttons}`.
+`{delegation, notification, queued, buttons}`. It also takes
+[`files`](#send-files-with-a-message-feature-level-29).
 
 - The message appears in the chat, marked with the add-on, and is shown as plain
   text. **No turn runs.** The model reads it with the person's next message, in
@@ -527,11 +664,14 @@ buttons}` for a chat on a connection. When no message can go there,
   manifest asks for it too), with
   `conversation` set, and `via` `ui` for a click in the web chat. A click
   there is accepted only from the person's own browser session.
-- **Who can read it.** A web chat belongs to one person. A chat on a connection
-  takes messages only when it is a direct chat that is the person's: the
-  notification chat of the connection, or a chat in which every message came
-  from an account the person paired. Group chats and channels take none, and
-  neither does a direct chat with someone else who may use the bot.
+- **Who can read it.** A web chat belongs to one person. A direct chat can
+  receive posts if it is the notification chat or every sender is paired.
+  A connector must explicitly identify a group with `group: true` (feature level 37).
+  The owner must start a new conversation from a paired account marked **This is me**.
+  Only that account can answer actions in the group. Group members can read posts and files.
+  The host checks the original connection, group, thread and account on each post.
+  If another sender joins that conversation, it stops accepting posts.
+  Channels and unclassified destinations cannot receive posts.
 - **When it is refused:**
   - `scope`: no agreement, no delegation, or the handle is not this
     delegation's.
@@ -550,6 +690,113 @@ buttons}` for a chat on a connection. When no message can go there,
   refuses.
 - **Go SDK:** `hostclient.Conversation` and `hostclient.PostToConversation`.
   Check `DelegationView.SupportsConversations` first.
+
+#### Send files with a message (feature level 29)
+
+`connector.notify` and `conversation.post` take `files`, at most 10, each
+`{from, name}`:
+
+- `from` is a relative path of a file in the data directory of the add-on.
+- `name` is optional and is the base name of `from` when left out. A `name`
+  that you give has at most 255 bytes and no `/`, `\`, control character or
+  format character (the zero-width joiner is one), else the whole request is
+  refused. Its extension picks the type of the file. The host cleans the name
+  for the platforms.
+
+A file that is missing, is not a regular file, is or passes through a symbolic
+link, or is larger than 64 MiB refuses the whole request with `bad_request`:
+nothing is sent. The host copies each file before the call returns, so the
+add-on may delete or change its file afterwards. The add-on is responsible for
+attaching only files that belong to the delegating person. A message goes only
+to a connection of that person.
+
+The result has `files`, one `{name, state, reason}` for each file of the
+request, in the same order:
+
+- `sending`: a connection queued the file. It is not a delivery receipt. When
+  the platform refuses the file later, a note says so in the chat of the
+  connection, not in the result.
+- `named`: no connection sends it, and the message names it. `reason` says why.
+
+| `reason` | Meaning |
+|---|---|
+| `turned_off` | the person turned files off on the connection |
+| `no_ability` | the connector kind declares no `files.send` |
+| `type` | the type does not go. HTML never goes, whatever its name, and neither do `diff` and `patch` files |
+| `too_large` | over the send limit of the connection (see [File abilities and limits]({{% relref "/addons/contract-reference/connectors-and-chats#file-abilities-and-limits" %}})) |
+| `message_limit` | the files of one message together pass three times that limit |
+| `no_connection` | a web chat, or the person's LocalAI inbox: neither takes files |
+| `private` | the conversation keeps no content (incognito), so the host makes no copy |
+| `unavailable` | the host keeps no files, the file is empty, or no sender answered for it |
+
+With several connections the results are merged. A file is `sending` when at
+least one connection queued it. It is `named` when none did, and `reason` is
+that of the first connection in the order of the delegation. The result does not
+say which connection missed a file, so do not name a connection in your text.
+Each connection that misses a file gets its own "Not sent here" line, at the end
+of the text, or as a second message when the text has no room. When LocalAI
+itself keeps every file back (a web chat, the inbox, an incognito conversation,
+or no file storage), it sends one message: the end of a text with no room for
+the line is cut.
+
+The types that go, by extension, are pictures (`png`, `jpg`, `jpeg`, `gif`,
+`webp`), video (`mp4`, `webm`), audio (`mp3`, `wav`, `ogg`, `m4a`), text and
+data (`txt`, `log`, `md`, `csv`, `tsv`, `json`, `yaml`, `yml`, `xml`), `pdf`,
+office documents (`docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp`) and `zip`, as far
+as the connector kind takes them.
+
+- **Order:** the text goes first, and the files follow in order. When the text
+  cannot be sent, no file goes.
+- **Limits:** each file counts as one of the messages that the connection may
+  send in a minute (20). The 30 messages an hour of the delegation count
+  messages, not files. A file is never sent while the call waits.
+- **After the call:** removing the delegation does not cancel files that are
+  already queued. Turning the connection off, or its files, does.
+- **Restart:** a queued file does not survive a restart of the process that
+  queued it. The host deletes a copy that no process deleted within 24 hours,
+  so a file that waits longer is not sent either.
+- **Downgrade:** a LocalAI older than this level does not know the copies and
+  never deletes them. They hold content of users. After a downgrade, delete the
+  folder `chats/blobs/spool` of the data path, or the objects under
+  `workspace/spool/` of the object storage together with the folder
+  `chats/spoolcache` of each frontend.
+- **Distributed mode:** the copies are in the storage of the chat files. A
+  cluster needs the same shared object storage, or shared folder, that chat
+  files already need. A frontend that is older than this level sends no file:
+  the result says `unavailable`, and the text does not name the file.
+- **Detect:** `delegation.get` returns `messageFiles: true`. An older host
+  refuses a request that has `files`, so name the files in `text` there. In Go,
+  use `DelegationView.SupportsMessageFiles`.
+
+#### Register a resource (feature level 33)
+
+An add-on that keeps its own things, such as notes in a notebook, makes the host know them
+with `resources.register`. The person can then give them to a saved agent, and they show in
+the choice of the agent form, like a resource made through the add-on's create tool. The add-on
+needs `resources.register` (and `resources.release` to remove) under `hostOperations`, and
+`capabilities.resources.agentScoped`.
+
+| Operation | Arguments | Answer |
+|---|---|---|
+| `resources.register` | `key`: 1 to 128 printable characters, the add-on's own stable name for the thing | `{resourceId, created}` |
+| `resources.release` | `resourceId`: an ID this operation gave | `{released}` |
+
+- It acts for the person of the live request, as the owner of the resource, and needs
+  that request. A call with no person is `bad_request`. It is a read-scope operation, so a
+  list or a page request can register what the person already has the first time they open it.
+- The host derives `resourceId` from the add-on, the person and the `key`. A repeat with the
+  same key gives the same ID with `created` false. One person's key never names another
+  person's resource.
+- `resources.release` removes the record of a resource the person owns. `released` is false
+  when the person owns no such resource of this add-on. It does not say whether another
+  person has it. A release never deletes the add-on's own data.
+- A person has at most 256 resources in all, counted over every add-on, and 8 deletions
+  pending; the host as a whole keeps at most 4096. A resource you register uses the room of
+  the person like one made through the create tool, so register what the person uses and
+  release what they drop. Past a limit, the call is refused with a plain reason.
+- Both operations are audited as changes. Distributed mode needs nothing extra: the call
+  runs on the owner of the add-on.
+- **Go SDK:** `hostclient.RegisterResource` and `hostclient.ReleaseResource`.
 
 #### Notify the person (feature level 26)
 
@@ -619,6 +866,31 @@ It answers `{delegation, outcome}`, where `outcome` is `created`, `renewed`,
 On a host below feature level 26, `delegation.get` sends no `inbox`. Ask for the
 operation under `hostOperations.optional`, or declare `featureLevel: 26`.
 
+#### Agent runs that wait (feature level 28)
+
+An agent can have a limit of runs at once, set by its owner on the agent, and the
+server has a limit of its own (see
+[Runs at once]({{% relref "/features/chats-and-agents/chats-agents#runs-at-once" %}})).
+The limit counts every run of the agent, whoever starts it, so a run that you
+start may find no free place.
+
+- An add-on that declares `featureLevel: 28` gets a **waiting** run. `agent.run`
+  answers as for any run, and `agent.result` answers `status: "waiting"` with
+  `place` (1 is the next to start) until a place is free. Then it goes on as
+  `running`. Treat `waiting` like `running`. A run that waits 30 minutes gives up
+  and reads as `failed` with a plain `reason`. At most 10 runs wait for one agent;
+  a new run over that is refused with a text that names the agent.
+- An add-on that does not declare level 28 never sees `waiting`. A run that finds
+  no free place is refused at once with `403` and a text such as *2 of 2 runs of
+  Researcher are active. Try again when one ends.*
+- A waiting run counts against the hourly limit of the delegation when it starts,
+  not when you ask for it. It does not count against it if it gives up. The
+  at-once limit of the add-on (`chats_addon_runs_at_once`) stays an immediate
+  refusal.
+- Each agent in `delegation.get` `agents[]` may have `runsAtOnce`: the limit its
+  owner set on the agent. It is omitted when the agent has none. The add-on reads
+  it and cannot change it; the host applies it to every run.
+
 #### Agent setup, roles and purposes (feature level 27)
 
 An add-on that works through a person's saved agent, or that messages them,
@@ -650,7 +922,7 @@ shown as its own words, as plain text.
 | `agentSetup.instructions` | text to add at the end of the agent's instructions: 1 to 2000 characters, or a map by language. Line breaks (at most two in a row) and tabs are allowed; other control characters, format characters (zero-width, bidi overrides), line or paragraph separators, variation selectors, private-use characters and letters that draw nothing are not, so nothing is hidden from the person |
 | `agentSetup.acts` | act grants for the agent's unattended runs: `act.files`, `act.addons`, `act.send` or `act.spend`, each once, each with a `reason` of 1 to 200 characters. `act.addons` lets the agent's runs act with every add-on the agent has |
 | `agentRoles` | at most 8 roles that a delegated agent can have: `id` (1 to 32 lower-case letters, digits or `-`, starting with a letter), `title` (1 to 60 characters), optional `description` (1 to 200) and `required`. Needs `agent.run` in `hostOperations` |
-| `notifyPurposes` | at most 8 purposes of the add-on's messages, with the same `id`, `title` and `description`. Needs `connector.notify` in `hostOperations` |
+| `notifyPurposes` | at most 8 purposes of the add-on's messages, with the same `id`, `title` and `description`. Needs `connector.notify` in `hostOperations`, or a [reminder source](#reminder-sources-feature-level-30) |
 
 The block needs `featureLevel: 27`; a host below it does not install the
 add-on. At least one of the three parts must be there, and `agentSetup` must
@@ -677,28 +949,28 @@ no agent has is `conflict`. The argument is not named `role`: the host refuses
 that name in every call.
 
 **Purposes.** The person chooses one or more connections and the purposes
-each carries; one purpose may be on several connections. `connector.notify`
-takes `purpose`:
+each carries. Several connections can carry one purpose. When you omit
+`connectionId`, `connector.notify` uses the following rules.
 
-- With `purpose`, the message goes to every connection that carries it and is
+- With `purpose`, the message goes to every default connection that carries it and is
   on, as one message: the first answer on any of them is the answer. The result
   gives `connections`, the number of connections that took it. Each copy counts
   against the 30 messages an hour, and a copy that a connection cannot take
   loses its actions, while the other copies keep theirs.
 - When no connection can take it (none carries the purpose, or each is off or
   has no notification chat), it goes to the person's LocalAI inbox, but only
-  when they ticked **Let this add-on send you notifications** (`inbox`). The
+  when they ticked **Let it send you notifications** (`inbox`). The
   result then has `inbox: true`; the first line is the title, the rest the
   body, and the actions are left out. The same limits as `inbox.post` apply.
   Without that tick the call is `conflict`.
-- Without `purpose`, the message goes to the first connection, as before,
+- Without `purpose`, the message goes to the first default connection,
   whatever purposes that connection carries. So does the reply of an
   `agent.run` with `post`.
 - A purpose the add-on does not declare is `bad_request`.
 - A choice made before purposes, or saved by an older page, is one connection
   that carries every purpose.
 
-`delegation.get` gives `connections`: each `{kind, name, buttons, purposes}`,
+`delegation.get` gives `connections`: each `{connectionId, kind, name, buttons, purposes}`,
 the first one first, with only the purposes the add-on still declares (an
 empty list is every purpose). A connection, other than the first, whose
 purposes a new version no longer declares takes no message and is not
@@ -732,7 +1004,7 @@ one file under the data path for the one local owner). A tap is handled by the
 frontend that receives it and is read by the add-on owner through the shared
 record, so no frontend-to-owner route is needed. The message goes through the
 connector manager that the owner keeps. On a dedicated add-on owner, which
-runs no models, `model.chat` is refused with `conflict`. The rate window of
+runs no models, `model.chat` goes to a frontend (see below). The rate window of
 `connector.notify` is kept in memory on the process that runs the add-on: a
 restart starts it again.
 
@@ -744,12 +1016,33 @@ process that runs the add-on, like the rate window of `connector.notify`; the
 runs at once are counted from the shared record of the runs. Both settings are
 cluster-wide.
 
+**A dedicated owner hands the work to a frontend.** The owner (`--addons-role=owner`)
+runs no chats and no models, but it still answers `agent.run`, `agent.result`,
+`tool.call`, `conversation.get`, `conversation.post` and `model.chat`. It checks
+the delegation, the person's consent and the limits from the shared records,
+then sends the work, over the peer link, to one live frontend that runs the
+chats. The frontend does it as the person whose delegation it is, and applies
+its own checks (the account, the feature, the agent, the tools the person
+ticked). The owner needs the distributed settings (see
+[The owner in distributed mode]({{% relref "/addons/contract-reference/owner#the-owner-in-distributed-mode" %}})).
+When no frontend answers, the call is a `conflict` that says that no frontend
+answered, and nothing ran. A call that changes something (`agent.run`,
+`conversation.post`) is sent once: if a frontend took it and no answer came in
+time, it is a `conflict` that says the call may have run. Read `agent.result`
+or the conversation before you try again. The owner tries at most three
+frontends, and only while none has taken the call. The frontend reads the
+delegation again and refuses a person, add-on or agent that the delegation does
+not name; it counts the runs at once of the delegation from the shared record,
+and starts one run for a repeated request of the same operation ID. The privacy
+level of a call holds on the frontend. Without distributed settings, the owner
+refuses these operations with a `conflict` that says so.
+
 **Routes for the person.**
 
 | Route | Does |
 |---|---|
-| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents, toolNamesShown, toolCalls, conversations, inbox}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent; with `withAddon=true`, `withSkill=NAME` or `withGrant=GRANT`, the tools and grants the agent would have after that suggested change, with nothing written, so the person can tick tools before they apply it), each `{name, writes, hash, defaultOn}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `defaultOn` is true for a tool that a first choice ticks: one that only reads, does not read the caller's own data (their files, documents, collections, saved agents or the skills they wrote) and is not served by another add-on than `{id}`. A tool an add-on serves under a built-in name, such as `web_search`, is not known to only read, so it starts unticked. A stored choice does not follow `defaultOn`. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it. `delegatedAgents` lists every delegated agent as `{agent, roles, agentTools, toolsChanged, reconfirm, agentGone, toolsUnavailable}`; the top-level fields of the same names describe the first. Each tool choice also has `title`, `description` (the words of whoever serves the tool, plain text), `source` (the group it comes from: the built-in group, the add-on or the MCP server) and `sourceKind` (`builtin`, `addon` or `mcp`). `connections` are `{binding, purposes}`, the first one first; `purposes` and `roles` are what the add-on declares, each `{id, title, titles, description, descriptions}` (`required` on a role). `severalAgents` is true when more than one agent may be chosen. An agent whose tools cannot be read now, for example because its folder was deleted, does not fail the request: it is marked `toolsUnavailable` and `agentTools` are the stored names; `toolChoicesUnavailable` says the same of `toolChoices` |
-| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. More than one is refused unless the add-on declares `featureLevel: 24`. An agent that is already delegated and whose tools cannot be read now is kept as stored, with at most the tools named in `agentTools`; no tool can be added to it. `showToolNames: true` is the person's agreement that the add-on sees the [names of the ticked tools](#delegated-agent-tools); a write without it takes the agreement back. `toolCalls: true` (needs an agent), `conversations: true` and `inbox: true` are the three agreements above, each only for an add-on that asks for the operation; `inbox` is also allowed for an add-on that asks for `connector.notify`, as the place for a message that no connection can take. `connections`, a list of `{binding, purposes}` (at most 8, each one of the caller's, once), sets the connections of the messages; `binding` may then be left out or must be the first. For an add-on that declares `notifyPurposes`, each connection carries one or more of them; otherwise there is one connection without purposes. Each item of `delegatedAgents` may have `roles`, declared roles, each on one agent at most. A write that leaves out `connections` but names the same first connection keeps the stored connections (with the purposes the add-on still declares), and an agent given without `roles` keeps its stored roles, so a page that knows neither does not widen or drop them; `roles: []` takes them away. Each tool choice that reads the caller's own files has `private: true` and is not one that `tool.call` runs. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
+| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents, toolNamesShown, toolCalls, conversations, inbox}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent; with `withAddon=true`, `withSkill=NAME` or `withGrant=GRANT`, the tools and grants the agent would have after that suggested change, with nothing written, so the person can tick tools before they apply it), each `{name, writes, hash, defaultOn}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `defaultOn` is true for a tool that a first choice ticks: one that only reads, does not read the caller's own data (their files, documents, collections, saved agents or the skills they wrote) and is not served by another add-on than `{id}`. A tool an add-on serves under a built-in name, such as `web_search`, is not known to only read, so it starts unticked. A stored choice does not follow `defaultOn`. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it, except for an agent saved with `keepChanged`. `delegatedAgents` lists every delegated agent as `{agent, roles, agentTools, toolsChanged, reconfirm, agentGone, toolsUnavailable}`; the top-level fields of the same names describe the first. Each tool choice also has `title`, `description` (the words of whoever serves the tool, plain text), `source` (the group it comes from: the built-in group, the add-on or the MCP server) and `sourceKind` (`builtin`, `addon` or `mcp`). `connections` are `{binding, purposes}`, the first one first; `purposes` and `roles` are what the add-on declares, each `{id, title, titles, description, descriptions}` (`required` on a role). `severalAgents` is true when more than one agent may be chosen. An agent whose tools cannot be read now, for example because its folder was deleted, does not fail the request: it is marked `toolsUnavailable` and `agentTools` are the stored names; `toolChoicesUnavailable` says the same of `toolChoices` |
+| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. More than one is refused unless the add-on declares `featureLevel: 24`. Set `keepChanged: true` on an agent of the list that the person did not review: its stored tools that changed and its stored act grants are kept, so those tools stay off and the read still says `reconfirm` for it. An agent that is already delegated and whose tools cannot be read now is kept as stored, with at most the tools named in `agentTools`; no tool can be added to it. `showToolNames: true` is the person's agreement that the add-on sees the [names of the ticked tools](#delegated-agent-tools); a write without it takes the agreement back. `toolCalls: true` (needs an agent), `conversations: true` and `inbox: true` are the three agreements above, each only for an add-on that asks for the operation; `inbox` is also allowed for an add-on that asks for `connector.notify`, as the place for a message that no connection can take. `connections`, a list of `{binding, purposes, default, channels}` (at most 8, each one of the caller's, once), sets the connections of the messages; `binding` may then be left out or must be the first. For an add-on that declares `notifyPurposes`, each connection carries one or more of them; otherwise there is one connection without purposes. Each item of `delegatedAgents` may have `roles`, declared roles, each on one agent at most. A write that leaves out `connections` but names the same first connection keeps the stored connections (with the purposes the add-on still declares), and an agent given without `roles` keeps its stored roles, so a page that knows neither does not widen or drop them; `roles: []` takes them away. Each tool choice that reads the caller's own files has `private: true` and is not one that `tool.call` runs. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
 | `DELETE /api/addons/{id}/delegation` | take everything back |
 | `GET /api/addons/{id}/agent-setup` | what the add-on suggests and where each of the caller's own agents stands: `{addon, suggestion, roles, agents}`. `suggestion` is `{skills, instructions, instructionsByLanguage, acts, maxInstructions}` (or `null`), each act `{grant, reason, reasons, widens}`. Each agent is `{id, name, revision, project, has, uses, delegated, roles}`: `has` is `{addon, skills, instructions, acts}` (what it already has of the suggestion, and the act grants it holds), `uses` is `{chats, chatsMore, automations}`. Needs the addons and agents features. An add-on without `capabilities.delegation` is `404` |
 | `POST /api/addons/{id}/agent-setup` | apply `{agent, revision, changes}` to one of the caller's own agents, all or none. Each change is `{op, value}`: `addAddon` (the add-on's ID), `addSkill` (a suggested skill), `appendInstructions` (the text as the person left it, only when the add-on suggests text), `grant` (a suggested act grant), or `removeAddon` (this add-on only), `removeSkill`, `removeInstructions` (text that stands on lines of its own, such as an appended paragraph; never part of a line), `revoke` (an act grant). The changes that take away are open to any version, so the person can undo what an earlier version suggested. At most 32. It answers `{agent, revision, applied, undo, has, reconfirm}`; `undo` is the request that takes the applied changes back. A `revision` that is not the agent's now is `409` `agent_changed`; an agent that is not the caller's own is `404`. Two applies of one agent on one server take turns; a save of the agent elsewhere at the same moment is the last to win, as for any two saves of an agent |
@@ -765,7 +1058,9 @@ gives `delegable`, the delegated operations that the manifest asks for, and
 `delegationSetup`, its `capabilities.delegation` as declared.
 
 The reference add-on `addons/internal/hostopsdemo` uses all ten operations
-and declares a read tool and an action for the agent runs, and
+and declares a read tool and an action for the agent runs. Its action `attach`
+takes a file of the calling chat and sends it with a message, and its read
+`file` returns that file to the page of the same person.
 `tests/addons/delegatedflow` runs it end to end.
 
 ### System operations
@@ -800,11 +1095,37 @@ no user behind it. The System operations of this version are the
 - **Sign-in off.** Every request is the local owner, who is the administrator.
   With sign-in on and local-owner mode, the host cannot name the account, so
   calls during a request are refused. Background calls still work.
-- **One node only.** In distributed mode, or with separate add-on owner and
-  frontend roles, a granted call is refused with `conflict` and a message that
-  says so.
+- **Node-bound operations.** Ten operations read or change the one node they run
+  on: `system.info`, `models.recommend`, `models.install`, `models.status`,
+  `backends.list`, `backends.install`, `backends.upgrade`, `backends.status`,
+  `settings.updates.get` and `settings.updates.set`. In distributed mode, or
+  with separate add-on owner and frontend roles, LocalAI does not offer them
+  (see [What an add-on gets](#what-an-add-on-gets-when-an-operation-is-not-available)).
+  The registry credential, branding and setup operations are not node-bound. They
+  run on the add-on owner in every topology.
 - **Background limit.** At most 4 background calls of one add-on that change
   something run at once. A further one is refused with `conflict`.
+
+#### What an add-on gets when an operation is not available
+
+When the deployment cannot run a node-bound operation, the install does not grant
+it. The add-on then sees one of two answers:
+
+- An operation that was never granted answers `unknown_op` (HTTP 403), as for any
+  operation without a grant. This is the usual case in a split deployment, because
+  the install dialog does not offer the operation.
+- An operation that the add-on holds, and that the deployment cannot run, answers
+  `conflict` (HTTP 409) with a message that says it works on a single node only.
+  This happens when an add-on was installed on a single node and the deployment
+  was later changed to distributed mode or to separate roles.
+
+An add-on that declares such an operation as optional must handle `unknown_op`
+and carry on. An add-on that declares one as required cannot be installed on a deployment that
+cannot run it. The same check covers a preinstall entry, an install that skips the
+dialog and an upgrade of an installed add-on to a version that requires one: each
+is refused, and the failure code is `operation_unavailable`. (The preinstall file
+itself works on a single node only, where these operations are available.) See
+[Host policy]({{% relref "/addons/contract-reference/host-policy#the-install-step" %}}).
 
 ### Registry credentials
 
@@ -886,8 +1207,16 @@ A host that another add-on holds is refused with `conflict`.
   preinstall entry stops LocalAI from **using** the rule. The rule stays in the
   file until it is deleted.
 
-In distributed mode, or with separate owner and frontend roles, these operations
-are refused and no managed credentials are loaded.
+These operations run on the add-on owner in every topology: a single node,
+distributed mode, and separate owner and frontend roles. Only the add-on owner
+holds the rules, and a frontend loads none. A registry that needs a rule is read
+by the owner. A frontend and a worker do not receive the credential, so they do
+not read it (see
+[Private sources]({{% relref "/administration/distributed-mode#add-ons" %}})).
+
+An owner that runs as its own workload keeps the rules in
+`addon-credentials.yaml` in the `instance` folder of its add-on root. Any other
+owner keeps the file in the data folder, as described above.
 
 ### Instance operations
 
@@ -1040,9 +1369,13 @@ the package no longer matches the preinstall entry.
 LocalAI keeps the layer in `branding/addon/layer.json` under the dynamic
 configuration folder. If the file is damaged, LocalAI starts, logs a warning and
 shows no layer. The next `branding.set` replaces the file. Each change is written
-to the host audit with the names of the fields, never their values. In
-distributed mode, or with separate owner and frontend roles, the operations are
-refused.
+to the host audit with the names of the fields, never their values.
+
+The operations run on the add-on owner in every topology. An owner that runs as
+its own workload keeps the layer in `branding/layer.json` in the `instance`
+folder of its add-on root. A frontend holds no layer file: it asks the owner for
+the layer and keeps the answer in memory (see
+[Owner forwarding]({{% relref "/addons/contract-reference/owner-forwarding#the-branding-route" %}})).
 
 ### Setup page
 
@@ -1092,12 +1425,17 @@ that does not hold the page is refused with `conflict`. `setup.reopen` alone
 does not give the page, because such an add-on could never finish it.
 
 **State.** LocalAI keeps it over restarts in `addon-setup.json` in the data
-folder, bound to the package that called `setup.complete`. It is pending again
+folder (in the `instance` folder of the add-on root, for an owner that runs as
+its own workload), bound to the package that called `setup.complete`. It is pending again
 after an uninstall, after a revoke or a deny rule, and when a package of another
 signer, or another unsigned file, replaces the add-on. Each new version of an
 unsigned file is another package. An upgrade of a signed package keeps it, and
 turning the add-on off and on keeps it. While the grants cannot be read, nothing
 is shown and nothing is deleted.
+
+**Where it runs.** The setup operations run on the add-on owner in every
+topology. A frontend shows the state that the owner reports, so an
+administrator is sent to the same page whichever frontend they use.
 
 **Who can see it.** `GET /api/addons/apps` answers administrators with
 `setup: {addonId, path, pending, available}` when an add-on holds the page. Other
@@ -1107,6 +1445,101 @@ callers get no `setup` field.
 (HTTP 409). Retry with a pause. Each change is written to the host audit. In
 distributed mode, or with separate owner and frontend roles, the operations are
 refused and there is no setup page.
+
+### Account limit
+
+An add-on can set the most user accounts this server allows. New sign-ups are
+refused above it. Pending and disabled accounts use places too, so on a server
+with a limit use invite-only registration, or anonymous sign-ups can fill the
+places. Request the operations. They are privileged: the deployment
+grants them, or an administrator grants them for the package. A blanket
+approval never covers them.
+
+The limit is enforced by the process that runs the add-ons. Where separate
+frontend processes serve the sign-ups, the limit is not enforced on them yet.
+
+| Operation | Arguments | Result |
+|---|---|---|
+| `users.limit.set` | `max`: a whole number from 1 to 1000000 | `max` |
+| `users.limit.clear` | none | `max: 0` |
+| `users.limit.status` | none | `max`: the value this add-on set, 0 if none |
+
+Any other value of `max` is a `bad_request`. Each add-on holds its own value,
+bound to the package that set it. The limit in force is the lowest value that any
+add-on set. An add-on cannot read or change the value of another. The value is
+removed when the add-on is uninstalled or turned off, or when its grant is revoked.
+A stored value applies from the start of the server, before the add-on journal is
+read. The first add-on sync then removes the values that are stale.
+
+### P2P relays
+
+An add-on can set the relays this server uses for P2P, give this server a token
+for a relay, and read the peer ID and the state of each relay. Request the
+operations. They are privileged: the deployment grants them, or an administrator
+grants them for the package. A blanket approval never covers them. They need
+feature level 34 and a server that runs P2P.
+
+| Operation | Arguments | Result |
+|---|---|---|
+| `p2p.relays.set` | `relays`: a list of `{addr, label}` (at most 16) | `relays`: the number set |
+| `p2p.relays.credential.set` | `relayId`, `enrolmentToken` | `relayId`, `present` |
+| `p2p.relays.credential.delete` | `relayId` | `relayId`, `present` |
+| `p2p.status` | none | `peerId`, `relays`: `id`, `label`, `state`, `credential`: `present`, `changedAt` |
+
+All four are System operations. No result, audit line, log line or error holds a
+token. The status says whether this add-on holds a token for a relay and when it
+changed, never the token. The field is `enrolmentToken` because the host refuses
+the name `token` in the arguments of any call.
+
+**The relay list.** An add-on that holds `p2p.relays.set` replaces the relay list
+of the instance: the whole list that the P2P page shows, also the relays an
+administrator added by hand. LocalAI keeps no list per add-on. The host audit
+records the number of relays replaced and the new number, and no address.
+Every relay of the list must be at a host the deployment named for this add-on,
+by the same rule as the tokens below: an add-on that could point the list at a
+relay of its own would see which devices connect and the pass codes of the
+invites. A list with a relay at any other host, or at an address that has no
+host, is refused with `not allowed`, recorded in the audit and changes nothing.
+Tokens of relays that left the list, or that now have another host, are removed
+with the call. Each `addr` is a multiaddr that ends in
+`/p2p/<relay peer ID>`, and each relay is known by that peer ID, so a peer ID
+may appear once. An empty list gives back the default relay. A list set this
+way is explicit configuration: the default relay is not used next to it. An
+empty list needs no host. The
+host restarts its P2P layer once when the list changed, and not when it did not.
+A list given with `--p2p-relay` or `LOCALAI_P2P_RELAYS` when the server started
+takes precedence: the call is refused with `conflict` and changes nothing.
+
+**Tokens.** `p2p.relays.credential.set` accepts a token only for a relay of the
+list whose host the deployment named for this add-on. The rule, for both
+operations, is the one of `credentials.set`: the hosts of `credentialHosts` in the preinstall entry when the
+policy file grants the operation, or those that an administrator approved in
+the install or upgrade review (see [Registry credentials](#registry-credentials)).
+The host of a relay is the DNS name or the IP address of its address, without
+a port: name it that way in `credentialHosts`. An address with a second host
+component, a `p2p-circuit` part or a `/dnsaddr/` name has no host, and takes no
+token. The token is sent only while the relay's address still has the host it
+was set for. After a change of a relay address in the list (by this operation,
+the P2P page or the settings), no token is sent until the P2P layer has
+restarted on the new list; while P2P does not run, none is sent. A change of a
+label only does not hold tokens back. Any other relay is refused with `not allowed`, and a relay that is not in
+the list with `not_found`. The token is kept in the managed credential file, apart
+from the registry credentials, and only the relay manager reads it. It is sent
+to that relay and to no other. `p2p.relays.credential.delete` removes it, also for
+a relay that left the list; the relay then behaves as one for which this server
+holds no token. A token is removed with the add-on, when the add-on is turned
+off, and when it loses the grant or the host.
+
+`p2p.status` answers `peerId` of this server, so that the add-on can issue a
+token for the right peer, and `state` of each relay: `in_sync`, `out_of_sync`,
+`open`, `unclaimed`, `not_admin`, `denied`, `unreachable` (also when the relay
+did not answer the enrolment), `checking`, `unauthorised` (the relay refused the
+token) or `no_tokens` (the relay takes no tokens). It answers `unavailable`
+(HTTP 503) while P2P does not run on this server.
+
+**During an upgrade.** Until the commit, the operations that change something
+answer `not_committed` (HTTP 409). Retry with a pause. Each change is written to the
+host audit with the add-on and the relay, or the number of relays.
 
 ### Events
 
@@ -1139,13 +1572,24 @@ it calls `events.emit` from the tool that made the change.
 | `key` | A dot path to the ID of the thing in the payload. The host makes the key `<add-on ID>:<id>`, and keeps one reminder per key per watch. |
 | `anchor` | Optional. `time` is a dot path to an RFC 3339 time of the thing (for a repeating thing, the next occurrence). `zone` is a path to its IANA zone, `allDay` a path to a boolean. `moves` lists the other paths that change when the thing moves (its end, its local start), so the host tells a move from any other change. `following` is an optional path to a list of RFC 3339 times: the starts of the occurrences after `time`, for a thing that repeats (the host reads at most 64). Once the time of the current occurrence has passed, the host moves the reminder to the next one by itself, with no model run, so the series goes on even when one reminder's task fails. Send the list again with each event of the thing. A thing with no time can still get reminders at a set time or after a delay. |
 | `title` | A dot path to a short title that the owner reads. |
-| `link` | Optional. A route of the add-on's page that opens the thing; `{key}` stands for the ID. |
+| `link` | Optional. A route of the add-on's page that opens the thing; `{key}` stands for the ID, and `{a.dot.path}` for the value at that path ([links](#links-of-a-thing)). |
 | `label` | The name of the event on the watch form, plain text or one entry per language. |
 
 The host reads only these paths. It never reads another field of the payload,
 so an add-on can send what it likes for the agent, and the host code stays the
 same for every source. The parser refuses an empty or malformed path, an unknown
 lifecycle, a type of another add-on and a type declared twice.
+
+#### Links of a thing
+
+`{key}` in `link` is the ID of the thing, escaped for a query. Any other
+`{a.dot.path}` is the text, number or yes/no value at that path of the payload,
+escaped for a path before the first `?` of the link and for a query after it,
+such as `list/{item.folder}?item={key}&at={item.due}`. The thing gets no
+link when a path is missing or empty, when its value is an object, a list or
+null, or when a value makes a `.` or `..` step in the route. A host below
+feature level 30 does not fill the paths and leaves them in the link as
+written, so declare `featureLevel: 30` when you use them.
 
 **Emit.** Ask for the operation in the manifest
 (`"hostOperations": {"optional": ["events.emit"]}`) and call it with the
@@ -1169,11 +1613,50 @@ operation ID of the live call that made the change:
   instructions. It cannot widen what the run may do.
 - An event reaches only the triggers and watches of the user whose data
   changed. A server with triggers off drops it.
+- The person of the live call needs the add-ons permission. Automations and
+  [deliveries](#what-a-tool-does-and-subscriptions-feature-level-21) also need the chats
+  permission: without it the event only updates the
+  [reminders](#reminder-sources-feature-level-30).
 - A failed emit must not fail the change itself: report it in the log and
   answer the tool as usual.
 
 The operation runs under any live call, a page tool of the read class included,
 and a call of a paired client may make it too.
+
+#### Reminder sources (feature level 30)
+
+An event with `recipients` is a **reminder source**: it names the people to
+remind of the time of the thing. No agent and no model take part.
+
+```json
+{
+  "type": "notes.note.updated",
+  "lifecycle": "updated",
+  "key": "note.id",
+  "anchor": { "time": "note.due", "zone": "note.zone" },
+  "title": "note.title",
+  "link": "folders/{note.folder}?note={key}",
+  "label": "A note changes",
+  "recipients": "note.people",
+  "detail": "note.place",
+  "overdue": true
+}
+```
+
+The three fields and their rules are in
+[Reminders]({{% relref "/addons/contract-reference/reminders#manifest-fields" %}}).
+
+The request of `events.emit` has one more field, and its answer one:
+
+| Field | Meaning |
+|---|---|
+| `state` (request) | `true` says that the payload is the current state of the thing, not a change: it updates the reminder records and starts nothing else. |
+| `reminders` (answer) | Absent when there is nothing to report. `skipped`: the reminder was not stored now, report the thing again later. `full`: the limit of stored things is reached, do not retry. |
+
+`state: true` starts no automation, watch or delivery. It is refused with
+`bad_request` for an add-on with no reminder source. What the host stores, who
+gets a reminder and when, the limits and the routes are in
+[Reminders]({{% relref "/addons/contract-reference/reminders" %}}).
 
 ### Typed events (feature level 19)
 
@@ -1266,7 +1749,8 @@ in the leader's memory only. The cap of 200 polled events an hour and the
 describe cache are per frontend.
 
 **SDK.** The Go package `pkg/addons/sdk/events` has an `Emitter`, which checks
-a payload against the manifest before it sends `events.emit`, and a `Watcher`,
+a payload against the manifest before it sends `events.emit` (`Emit`, or
+`Report` to send `state` and read the `reminders` answer), and a `Watcher`,
 which serves `/events` and applies the poll rules above. `EncodeCursor` and
 `DecodeCursor` make an opaque cursor.
 
@@ -1335,7 +1819,7 @@ event: when `events.emit` answers with an error, no subscriber got it.
   on the frontend that took the event, and a shutdown or a restart drops the
   attempts still to come.
 - An event of an incognito request that may keep no content (zero retention)
-  is not delivered, and it starts no automation and changes no reminder. The
+  is not delivered, and it starts no automation and changes no watch. The
   host takes the level from its record of the call that the add-on serves, not
   from the callback. In a cluster the signed forwarded request carries it.
 - `hops` counts the reactions before this event in a chain that starts at
@@ -1685,13 +2169,14 @@ The host calls the `search` tool with:
 
 `filters` holds only the filters of this source, typed. A filter that declares a `default` and that the request leaves out is sent with that default, so the value the panel shows and the value the add-on gets are the same. The values are: a string for an enum or a text,
 a boolean, a number for a range. The tool answers with `{"results": [...]}`. A row has the
-fields `id`, `title`, `uri`, `magnet`, `url`, `size_bytes`, `downloads`, `likes`,
+fields `id`, `title`, `uri`, `magnet`, `url`, `upstream`, `revision`, `size_bytes`, `downloads`, `likes`,
 `seeders`, `tags`, `pipeline_tag`, `license`, `gated` and `last_modified`. The host checks
 every row (`search-result-validation`):
 
 - `uri` must start with a scheme that the importer accepts: `huggingface://`,
   `pirateface://`, `magnet:` or `https://`. A row that fails is dropped.
-- `id` is at most 200 bytes, `title` 300, `url` and `magnet` 2048, and a row has at most
+- Optional `upstream` is the HTTPS URL of the original repository. The host limits `revision` to 200 bytes.
+- `id` is at most 200 bytes, `title` 300, `url`, `upstream` and `magnet` 2048, and a row has at most
   32 tags of at most 64 bytes. A row over a cap is dropped.
 - At most `MaxLimit` (50) rows are read.
 - The host sets `provider` to the source ID, whatever the row says. It computes

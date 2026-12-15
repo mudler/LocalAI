@@ -46,7 +46,12 @@ func (m *LocalModelManager) DeleteModel(name string) error {
 	if err := m.modelLoader.ShutdownModel(name); err != nil {
 		xlog.Warn("Failed to unload model during deletion", "model", name, "error", err)
 	}
-	return gallery.DeleteModelFromSystem(m.systemState, name)
+	err := gallery.DeleteModelFromSystem(m.systemState, name)
+	// Also after a partial delete: the configuration is removed first, so the
+	// model is gone even when a later file failed, and a stale record would
+	// only keep a dead name in the usage file.
+	m.modelLoader.ForgetModelUsage(name)
+	return err
 }
 
 func (m *LocalModelManager) InstallModel(ctx context.Context, op *ManagementOp[gallery.GalleryModel, gallery.ModelConfig], progressCb ProgressCallback) error {
@@ -56,6 +61,8 @@ func (m *LocalModelManager) InstallModel(ctx context.Context, op *ManagementOp[g
 			op.GalleryElement, op.Req.Overrides, progressCb, m.enforcePredownloadScans,
 			gallery.WithArtifactMaterializer(m.artifactMaterializer),
 			gallery.WithBackendAvailability(op.BackendAvailability),
+			gallery.WithSpaceReserver(op.SpaceReserver),
+			gallery.WithSpaceReserverGate(op.SpaceReserverGate),
 			gallery.WithInstance(m.instance),
 			gallery.WithModelLock(op.ModelLock))
 		if err != nil {
@@ -71,6 +78,8 @@ func (m *LocalModelManager) InstallModel(ctx context.Context, op *ManagementOp[g
 		opts := []gallery.InstallOption{
 			gallery.WithArtifactMaterializer(m.artifactMaterializer),
 			gallery.WithBackendAvailability(op.BackendAvailability),
+			gallery.WithSpaceReserver(op.SpaceReserver),
+			gallery.WithSpaceReserverGate(op.SpaceReserverGate),
 			gallery.WithInstance(m.instance),
 			gallery.WithModelLock(op.ModelLock),
 		}
@@ -86,6 +95,8 @@ func (m *LocalModelManager) InstallModel(ctx context.Context, op *ManagementOp[g
 			progressCb, m.enforcePredownloadScans, m.automaticallyInstallBackend, op.BackendGalleries, m.requireBackendIntegrity,
 			gallery.WithArtifactMaterializer(m.artifactMaterializer),
 			gallery.WithBackendAvailability(op.BackendAvailability),
+			gallery.WithSpaceReserver(op.SpaceReserver),
+			gallery.WithSpaceReserverGate(op.SpaceReserverGate),
 			gallery.WithModelLock(op.ModelLock))
 	}
 }

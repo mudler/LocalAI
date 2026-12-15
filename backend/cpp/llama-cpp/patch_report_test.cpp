@@ -44,9 +44,12 @@ static std::string state_of(const nlohmann::json & r, const char * option) {
 // A CUDA report as patches/0090 writes it for one GB10.
 static nlohmann::json gb10_report() {
     return nlohmann::json::parse(R"({"devices":[{"index":0,"name":"NVIDIA GB10","arch":"sm_121","integrated":true,
-        "switches":{"localai_pdl_stage":{"state":"on"},"localai_mmq_few_start":{"state":"on"},
+        "switches":{"localai_mmq_group":{"state":"on"},
+        "localai_gdn_mma":{"state":"off"},
+        "localai_ssm_conv_prefill":{"state":"on"},
+        "localai_pdl_stage":{"state":"on"},"localai_mmq_few_start":{"state":"on"},
         "localai_moe_group_small":{"state":"on","detail":"q5_0,mxfp4"},
-        "localai_mmq_stream_k_order":{"state":"on"},"localai_fa_ncols2":{"state":"off"},"localai_mmq_fused_iq":{"state":"on"},
+        "localai_mmq_stream_k_order":{"state":"on"},"localai_fa_ncols2":{"state":"off"},"localai_mmq_fused_iq":{"state":"on"},"localai_fa_q4_0_rows":{"state":"on"},"localai_li_small_tile":{"state":"on"},"localai_hc_norm":{"state":"on"},
         "localai_rdna35_q6k_mmq":{"state":"not_used"},"localai_rdna35_fa_wmma_nogqa":{"state":"not_used"}}}]})");
 }
 
@@ -85,6 +88,16 @@ int main() {
         EXPECT(state_of(r, "localai_moe_prefetch") == "on");
         EXPECT(state_of(r, "localai_moe_cache_preload") == "on");
         EXPECT(state_of(r, "localai_mmq_fused_iq") == "on");
+        EXPECT(state_of(r, "localai_fa_q4_0_rows") == "on");
+        EXPECT(state_of(r, "localai_ngram_auto") == "on");
+        EXPECT(state_of(r, "localai_mtp_lookup") == "on");
+        EXPECT(state_of(r, "localai_mmq_group") == "on");
+        EXPECT(state_of(r, "localai_gdn_mma") == "off");
+        EXPECT(state_of(r, "localai_ssm_conv_prefill") == "on");
+        const auto off = build_engine_defaults({}, nullptr, {}, env_of({{"LLAMA_LOCALAI_MTP_LOOKUP", "0"}}));
+        EXPECT(state_of(off, "localai_mtp_lookup") == "off");
+        EXPECT(state_of(r, "localai_li_small_tile") == "on");
+        EXPECT(state_of(r, "localai_hc_norm") == "on");
         EXPECT(find_switch(r, "localai_pdl_stage")->value("set_by", std::string()) == "default");
     }
 
@@ -103,10 +116,27 @@ int main() {
     // Thor: the automatic choice of 0024 and 0025 is on, and the report says so.
     {
         const auto rep = nlohmann::json::parse(R"({"devices":[{"index":0,"name":"NVIDIA Thor","arch":"sm_110","integrated":false,
-            "switches":{"localai_split_gate":{"state":"on"},"localai_small_k_inclusive":{"state":"on"}}}]})");
+            "switches":{"localai_split_gate":{"state":"on"},"localai_small_k_inclusive":{"state":"on"},"localai_mmvq_geom":{"state":"on"},"localai_li_small_tile":{"state":"on"}}}]})");
         const auto r = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA Thor", true}}, rep, {}, env_of({}));
         EXPECT(state_of(r, "localai_split_gate") == "on");
         EXPECT(state_of(r, "localai_small_k_inclusive") == "on");
+        EXPECT(state_of(r, "localai_mmvq_geom") == "on");
+        EXPECT(state_of(r, "localai_li_small_tile") == "on");
+    }
+
+    // RDNA 3.5 permits both mat-vec overrides. HIP excludes the norm fusion.
+    {
+        const auto rep = nlohmann::json::parse(R"({"devices":[{"index":0,"name":"AMD Radeon 8060S Graphics","arch":"gfx1151",
+            "switches":{"localai_ssm_conv_prefill":{"state":"on"},"localai_moe_group_small":{"state":"on"},"localai_mmvq_geom":{"state":"on"},"localai_hc_norm":{"state":"not_used"}}}]})");
+        const auto r = build_engine_defaults({{"ROCm0", "ROCm", "AMD Radeon 8060S Graphics", true}}, rep,
+            {{"localai_moe_group_small", "model"}, {"localai_mmvq_geom", "model"}, {"localai_hc_norm", "model"}},
+            env_of({{"LLAMA_LOCALAI_MOE_GROUP_SMALL", "1"}, {"LLAMA_LOCALAI_MMVQ_GEOM", "1"}, {"LLAMA_LOCALAI_HC_NORM", "1"}}));
+        EXPECT(r["devices"][0]["generation"] == "gfx1151");
+        EXPECT(state_of(r, "localai_ssm_conv_prefill") == "on");
+        EXPECT(state_of(r, "localai_moe_group_small") == "on");
+        EXPECT(state_of(r, "localai_mmvq_geom") == "on");
+        EXPECT(state_of(r, "localai_hc_norm") == "not_used");
+        EXPECT(find_switch(r, "localai_hc_norm")->value("set_by", std::string()) == "model");
     }
 
     // A discrete card: separate memory, 0020 not used.
@@ -159,6 +189,7 @@ int main() {
         EXPECT(r["devices"].empty());
         EXPECT(state_of(r, "localai_fast_sample") == "on");
         EXPECT(state_of(r, "localai_graph_arenas") == "on");
+        EXPECT(state_of(r, "localai_ngram_auto") == "on");
         EXPECT(state_of(r, "localai_pdl_stage") == "not_used");
         EXPECT(state_of(r, "localai_moe_stream") == "not_used");
         EXPECT(state_of(r, "localai_moe_prefetch") == "not_used");

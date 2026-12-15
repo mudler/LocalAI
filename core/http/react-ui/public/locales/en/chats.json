@@ -106,6 +106,8 @@
       "exit": "Exit code {{code}}",
       "notApplied": "Not applied",
       "previewStart": "The first part of the file.",
+      "pageNoDownload": "A web page is not offered for download.",
+"pageSealed": "This file cannot be downloaded or previewed.",
       "downloadButton": "Download",
       "downloadFile": "Download {{name}}",
       "review": "Review and confirm",
@@ -1244,7 +1246,21 @@
     "task": "Task",
     "answer": "Answer",
     "waiting": "Waiting for: {{what}}",
-    "looping": "Looping"
+    "looping": "Looping",
+    "waitingForYou": "Waiting for you",
+    "question": "Question #{{code}}",
+    "change": "Change to approve #{{code}}",
+    "answerLabel": "Your answer",
+    "send": "Answer",
+    "approve": "Approve",
+    "deny": "Deny",
+    "summaryOnly": "This is a summary. See the Add-ons page for the whole change.",
+    "connection": "Connection: {{name}}",
+    "ended": {
+      "stopped": "Stopped",
+      "failed": "Failed",
+      "expired": "Expired"
+    }
   },
   "vision": {
     "describedBy": "This model can't look at images. Pick another model, or the image will be described by {{model}}.",

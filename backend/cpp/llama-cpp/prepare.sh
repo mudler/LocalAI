@@ -29,6 +29,10 @@ cp -r prompt_cache_policy.h llama.cpp/tools/server/
 ## Adaptive draft length policy (draft_policy.h). patches/0017 includes it from
 ## tools/server/server-context.cpp.
 cp -r draft_policy.h llama.cpp/tools/server/
+## n-gram drafting by default and its self-off rule (ngram_gate.h). patches/0093 includes it
+## from tools/server/server-context.cpp.
+cp -r ngram_gate.h llama.cpp/tools/server/
+cp -r mtp_lookup.h llama.cpp/tools/server/
 ## Draft vocabulary trim policy (draft_vocab_policy.h). patches/0019 includes it
 ## from common/speculative.cpp and tools/server/server-context.cpp (the server
 ## finds it through the include path of common); grpc-server.cpp parses the
@@ -40,6 +44,7 @@ cp -r draft_vocab_policy.h llama.cpp/common/
 ## moe_stream_policy_test.cpp); the patches include them from src/ and common/.
 cp -r moe_stream_io.h llama.cpp/src/
 cp -r moe_stream_policy.h llama.cpp/common/
+cp -r resident_expert_fit.h llama.cpp/common/
 cp -r engram_fit.h llama.cpp/common/
 cp -r engram_metadata.h llama.cpp/common/
 cp -r engram_placement.h llama.cpp/common/
@@ -149,6 +154,7 @@ cp -r parent_watch.h llama.cpp/tools/grpc-server/
 cp -r parent_watch_test.cpp llama.cpp/tools/grpc-server/
 # Dead-stream tracker (included by grpc-server.cpp) and its standalone unit
 # test (run via backend/cpp/run-unit-tests.sh; also buildable under ctest).
+cp -r stream_replies.h stream_replies_test.cpp llama.cpp/tools/grpc-server/
 cp -r stream_peer.h llama.cpp/tools/grpc-server/
 cp -r stream_peer_test.cpp llama.cpp/tools/grpc-server/
 # Conversation logic of AudioToAudioStream (included by grpc-server.cpp), its
@@ -157,6 +163,7 @@ cp -r stream_peer_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_session.h llama.cpp/tools/grpc-server/
 cp -r realtime_session_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_chat_check.cpp llama.cpp/tools/grpc-server/
+cp -r prompt_cache_disk_check.cpp llama.cpp/tools/grpc-server/
 # Slot cache save/restore helpers (included by grpc-server.cpp) and their
 # unit test (compiled only when -DLLAMA_GRPC_BUILD_TESTS=ON).
 cp -r slot_cache.h llama.cpp/tools/grpc-server/
@@ -166,6 +173,8 @@ cp -r serving_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r prompt_cache_policy_test.cpp llama.cpp/tools/grpc-server/
 # Adaptive draft length policy test (run-unit-tests.sh).
 cp -r draft_policy_test.cpp llama.cpp/tools/grpc-server/
+cp -r ngram_gate.h ngram_gate_test.cpp llama.cpp/tools/grpc-server/
+cp -r mtp_lookup.h mtp_lookup_test.cpp llama.cpp/tools/grpc-server/
 cp -r draft_vocab_policy.h draft_vocab_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r slot_cache_test.cpp llama.cpp/tools/grpc-server/
 # Load progress tracker of the LoadProgress RPC (included by grpc-server.cpp)
@@ -434,6 +443,12 @@ if grep -q "llama_model_n_devices" llama.cpp/src/llama-ext.h 2>/dev/null; then
 else
     HAS_MODEL_DEVICES=0
 fi
+HAS_SHORT_MTP=0
+if grep -q "bool    short_mtp " llama.cpp/common/common.h; then HAS_SHORT_MTP=1; fi
+HAS_MTP_FIT=0
+if grep -q "enum class localai_mtp_fit" llama.cpp/common/common.h; then HAS_MTP_FIT=1; fi
+HAS_RESIDENT_EXPERTS=0
+if grep -q "bool localai_placement_explicit" llama.cpp/common/common.h; then HAS_RESIDENT_EXPERTS=1; fi
 HAS_ENGRAM_FIT=0
 if grep -q "bool localai_lazy_explicit" llama.cpp/common/common.h; then HAS_ENGRAM_FIT=1; fi
 cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
@@ -454,6 +469,9 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_SPEC_TYPES_FROM_GGUF ${HAS_SPEC_TYPES_FROM_GGUF}
 #define LOCALAI_HAS_MOE_CACHE ${HAS_MOE_CACHE}
 #define LOCALAI_HAS_MOE_CACHE_CPU_SHARE ${HAS_MOE_CACHE_CPU_SHARE}
+#define LOCALAI_HAS_SHORT_MTP ${HAS_SHORT_MTP}
+#define LOCALAI_HAS_MTP_FIT ${HAS_MTP_FIT}
+#define LOCALAI_HAS_RESIDENT_EXPERTS ${HAS_RESIDENT_EXPERTS}
 #define LOCALAI_HAS_ENGRAM_FIT ${HAS_ENGRAM_FIT}
 #define LOCALAI_HAS_LAZY_MODE ${HAS_LAZY_MODE}
 #define LOCALAI_HAS_RERANK_FILES ${HAS_RERANK_FILES}

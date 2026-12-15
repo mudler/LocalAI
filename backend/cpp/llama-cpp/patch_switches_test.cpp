@@ -44,6 +44,9 @@ int main() {
         { "localai_graph_arenas",         "LLAMA_LOCALAI_GRAPH_ARENAS",         "0022" },
         { "localai_split_gate",           "LLAMA_LOCALAI_SPLIT_GATE",           "0024" },
         { "localai_small_k_inclusive",    "LLAMA_LOCALAI_SMALL_K_INCLUSIVE",    "0025" },
+        { "localai_mmvq_geom",            "LLAMA_LOCALAI_MMVQ_GEOM",            "0026" },
+        { "localai_li_small_tile",        "LLAMA_LOCALAI_LI_SMALL_TILE",        "0096" },
+        { "localai_hc_norm",              "LLAMA_LOCALAI_HC_NORM",              "0097" },
         { "localai_rdna35_q6k_mmq",       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",       "0040" },
         { "localai_rdna35_fa_wmma_nogqa", "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA", "0041" },
         { "localai_metal_moe_fewrow",     "LLAMA_LOCALAI_METAL_MOE_FEWROW",     "0070" },
@@ -52,6 +55,12 @@ int main() {
         { "localai_moe_prefetch",         "LLAMA_LOCALAI_MOE_PREFETCH",         "0084" },
         { "localai_moe_cache_preload",    "LLAMA_LOCALAI_MOE_CACHE_PRELOAD",    "0091" },
         { "localai_mmq_fused_iq",         "LLAMA_LOCALAI_MMQ_FUSED_IQ",         "0092" },
+        { "localai_fa_q4_0_rows",        "LLAMA_LOCALAI_FA_Q4_0_ROWS",        "0094" },
+        { "localai_ngram_auto",           "LLAMA_LOCALAI_NGRAM_AUTO",           "0093" },
+        { "localai_mtp_lookup",           "LLAMA_LOCALAI_MTP_LOOKUP",           "0102" },
+        { "localai_mmq_group",            "LLAMA_LOCALAI_MMQ_GROUP",            "0106" },
+        { "localai_gdn_mma",            "LLAMA_LOCALAI_GDN_MMA",            "0107" },
+        { "localai_ssm_conv_prefill",    "LLAMA_LOCALAI_SSM_CONV_PREFILL",    "0109" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

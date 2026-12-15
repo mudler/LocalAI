@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { Button, Callout } from '../ui'
 import ConfirmDialog from '../ConfirmDialog'
 import { addonsApi } from '../../utils/addonsClient'
+import './host-access.css'
 import { digestHex, fingerprintMatches, publisherError, publisherHeaders, publishersPath, rootBase64 } from './publisherReview'
 
 function Details({ profile, t }) {
-  return <dl className="ao-publisher-details">
-    {['label', 'fingerprint', 'issuer', 'identity', 'repositories'].map(key => <div key={key}>
+  return <dl className="ha-pub__fields">
+    {['label', 'fingerprint', 'issuer', 'identity', 'repositories'].map(key => <div key={key} className="ha-pub__field" data-field={key}>
       <dt>{t(`publisher.${key}`)}</dt><dd>{key === 'repositories'
-        ? <ul>{profile.repositories.map(repo => <li key={repo}>{repo}</li>)}</ul> : profile[key]}</dd>
+        ? <ul className="ha-pub__repos">{profile.repositories.map(repo => <li key={repo}>{repo}</li>)}</ul> : profile[key]}</dd>
     </div>)}
   </dl>
 }
@@ -53,21 +54,21 @@ function Enrollment({ t, onSaved, onCancel }) {
       setExpected('')
     } finally { setBusy(false) }
   }
-  const textField = key => <label>{t(`publisher.${key}`)}<input required className="dk-input" value={draft[key]} onChange={e => edit(key, e.target.value)} /></label>
+  const textField = key => <label className="ao-field"><span>{t(`publisher.${key}`)}</span><input required className="dk-input" value={draft[key]} onChange={e => edit(key, e.target.value)} /></label>
   return <form onSubmit={e => { e.preventDefault(); if (!busy) { if (review) save(); else preview() } }}>
-    <fieldset disabled={busy} className="ao-publisher-form">
-      <legend>{t('publisher.open')}</legend>
+    <fieldset disabled={busy} className="ha-pub__form">
+      <legend className="ha-form__title">{t('publisher.open')}</legend>
       {textField('label')}
-      <label>{t('publisher.root')}<input type="file" required accept=".json,application/json" onChange={e => edit('file', e.target.files[0])} /></label>
+      <label className="ao-field"><span>{t('publisher.root')}</span><input type="file" required className="ha-pub__file" accept=".json,application/json" onChange={e => edit('file', e.target.files[0])} /></label>
       {textField('issuer')}{textField('identity')}
-      <label>{t('publisher.repositories')}<textarea required className="dk-input" placeholder="registry.example/team/addon" value={draft.repositories} onChange={e => edit('repositories', e.target.value)} /></label>
+      <label className="ao-field ha-pub__wide"><span>{t('publisher.repositories')}</span><textarea required className="dk-input" rows={4} spellCheck={false} placeholder="registry.example/team/addon" value={draft.repositories} onChange={e => edit('repositories', e.target.value)} /></label>
       {review && <><Details profile={review.profile} t={t} />
-        <p>{t('publisher.independent')}</p>
-        <label>{t('publisher.expected')}<input required className="dk-input" autoComplete="off" value={expected} onChange={e => setExpected(e.target.value)} /></label>
+        <p className="ha-form__hint ha-pub__wide">{t('publisher.independent')}</p>
+        <label className="ao-field ha-pub__wide"><span>{t('publisher.expected')}</span><input required className="dk-input" autoComplete="off" spellCheck={false} value={expected} onChange={e => setExpected(e.target.value)} /></label>
         {expected && !matches && <Callout tone="warn">{t('publisher.mismatch')}</Callout>}
       </>}
       {error && <div role="alert"><Callout tone="error">{t(error)}</Callout></div>}
-      <div><Button onClick={onCancel}>{t('approval.cancel')}</Button> <Button type="submit" variant="primary" disabled={busy || (review && !matches)}>{t(review ? 'publisher.add' : 'publisher.review')}</Button></div>
+      <div className="ha-pub__acts ha-pub__wide"><Button onClick={onCancel}>{t('approval.cancel')}</Button> <Button type="submit" variant="primary" disabled={busy || (review && !matches)}>{t(review ? 'publisher.add' : 'publisher.review')}</Button></div>
     </fieldset>
   </form>
 }
@@ -101,14 +102,14 @@ export default function TrustedPublishers() {
     }
     finally { setTarget(null); setPending(false) }
   }
-  return <section aria-label={t('publisher.title')}>
-    <h2>{t('publisher.title')}</h2>
-    {success && <p role="status">{t('publisher.success')}</p>}
+  return <section aria-label={t('publisher.title')} className="ha-section ha-pub" data-testid="trusted-publishers">
+    <header className="ha-section__head"><h2 className="ha-section__title">{t('publisher.title')}</h2></header>
+    {success && <p role="status" className="ha-pub__ok">{t('publisher.success')}</p>}
     {error && <div role="alert"><Callout tone="error">{t(error)} <Button onClick={refresh}>{t('catalog.retry')}</Button></Callout></div>}
-    {list && <>{list.publishers.map(profile => <article key={profile.id}><Details profile={profile} t={t} />
-      <Button disabled={editing || !Number.isSafeInteger(list.revision) || list.revision < 1} onClick={() => { setSuccess(false); setError(''); setTarget(profile) }}>{t('publisher.remove')}</Button></article>)}
+    {list && <>{list.publishers.length > 0 && <div className="ha-pub__list">{list.publishers.map(profile => <article key={profile.id} className="ha-pub__entry"><Details profile={profile} t={t} />
+      <div className="ha-pub__acts"><Button size="sm" variant="danger-ghost" disabled={editing || !Number.isSafeInteger(list.revision) || list.revision < 1} onClick={() => { setSuccess(false); setError(''); setTarget(profile) }}>{t('publisher.remove')}</Button></div></article>)}</div>}
       {editing ? <Enrollment t={t} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); setSuccess(true); refresh() }} />
-        : <Button onClick={() => { setSuccess(false); setError(''); setEditing(true) }}>{t('publisher.open')}</Button>}
+        : <div className="ha-pub__acts"><Button icon="plus" onClick={() => { setSuccess(false); setError(''); setEditing(true) }}>{t('publisher.open')}</Button></div>}
     </>}
     <ConfirmDialog open={!!target} danger pending={pending} title={t('publisher.remove')} confirmLabel={t('publisher.remove')} onCancel={() => setTarget(null)} onConfirm={remove}
       message={target && <><p>{t('publisher.withdraw')}</p><Details profile={target} t={t} /></>} />

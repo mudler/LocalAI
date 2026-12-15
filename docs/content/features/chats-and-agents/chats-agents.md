@@ -60,7 +60,9 @@ for each add-on, such as "Ran 5 commands on Devbox" with "SSH · 3 output files"
 Open the card to see one row for each call (the command or the tool, its time,
 the exit code of a command that failed) and the files that a call left in the
 chat. A file shows its first part in the card, and **Download** gets the whole
-file. A change the add-on kept a change set for can be undone from the chat with
+file. A file that opens as a web page, such as HTML, XHTML or MHTML, has no
+**Download**, because a saved web page opens with network access. The card shows
+its first part as text, or says that the file cannot be downloaded or previewed. A change the add-on kept a change set for can be undone from the chat with
 an Undo button (Tables rows, schema and databases, and Fine-tuning and
 Quantization job starts). When the changes of a card cannot be undone, the card
 says so once, with the reason. File changes of the Sandbox and Office add-ons are one change set in the
@@ -116,7 +118,7 @@ With authentication on, add `-H "Authorization: Bearer $API_KEY"` to each reques
 `takes` and `gives` are what the agent takes and gives as a step of a [workflow]({{% relref "/features/chats-and-agents/workflows" %}}): at most 32 fields each, as `{path, type, items, label, description, example, fields}`, with the types `text`, `number`, `yesno`, `time`, `list` and `record`. An agent with no `gives` gives its last answer as the text `answer`. On the agent's edit page, **In automations** edits both lists. The agent page lists the workflows with a step of the agent under **Used by automations**; `GET /api/chats/agents/{id}/automations` lists them, with the one-step automations that ask the agent. While any of them uses the agent, `DELETE /api/chats/agents/{id}` is refused with `409` (`agent_in_use`) unless it has `force=true`: the page shows the list and asks before it deletes.
 
 `GET`, `PUT` and `DELETE /api/chats/agents/{id}` read, replace and delete one.
-A `PUT` replaces every field except `folders` (see below), the tool switches `builtins_off` and `builtins_on`, the [connections](#connections-of-an-agent) and `takes` and `gives`, which it keeps when the body does not name them (an empty list or object clears them). Chats that already run with the agent use the new
+A `PUT` replaces every field except `folders` (see below), the tool switches `builtins_off` and `builtins_on`, the [connections](#connections-of-an-agent), [`send_to`](#can-send-to) and `takes` and `gives`, which it keeps when the body does not name them (an empty list or object clears them). Chats that already run with the agent use the new
 definition from their next turn. Another user's agent is `404`, unless it is
 [shared with you](#share-an-agent): then you may read it and chat with it, and
 an edit, a delete or an export is `403`.
@@ -124,6 +126,56 @@ an edit, a delete or an export is `403`.
 Agents need the `agents` feature, which is off by default for a user (see
 [Chats permissions]({{% relref "/administration/chats-deployment#permissions" %}})). They have no administration
 tools, as they are your own settings.
+
+### Runs at once
+
+An agent can limit how many of its runs go at the same time. In the agent
+editor, open **Runs** and choose **At most** and a number, or leave **No extra
+limit**. The limit counts every run of the agent: chats, trigger runs and runs
+that an add-on starts. It is optional, and you may set it from 1 up to the
+server limit.
+
+The server has a limit of its own, **Agent runs at once** in Settings (default
+32, 1 to 1000), that counts every agent run of every person. A run starts only
+when both the agent and the server have a free place; the lower number decides.
+**Add-on agent runs at once** is a third, separate cap: it counts the runs of
+one add-on for one person, and it stays an immediate refusal.
+
+A run that finds no free place **waits in line**. The chat shows
+*Waiting: 2 of 2 runs of this agent are active. Yours starts when one ends.*,
+its place and since when, and a **Stop waiting** button. The message is kept and
+starts by itself, oldest first. The line has rules:
+
+- At most 10 runs wait for one agent. A new run over that is refused with a
+  plain message that names the agent (`429`, `agent_queue_full`).
+- A run that waits 30 minutes gives up. Its message is kept. A trigger run ends
+  as failed, with the reason.
+- A run that waits counts against the hourly limit of an add-on when it starts,
+  not when it is asked for.
+- Sub-agent chats are never counted or refused, so a parent cannot wait for its
+  own child. Goal continuation, commands, edits and resume of a chat that
+  already ran are not limited.
+
+An add-on that declares feature level 28 sees a waiting run as `waiting` with a
+place (see [host operations]({{% relref "/addons/contract-reference/host-operations" %}})).
+An add-on that does not declare it gets the refusal at once, as before, with a
+text that names the agent. The add-on setup shows the limit of each agent, read
+only, with a link to the agent, where it is changed.
+
+On the API, `runs_at_once` is a field of the agent: `PUT` keeps it when the body
+leaves it out, `0` clears it, and a number above the server limit is `400`. A
+send that has to wait answers `waiting: true`, `GET /api/chats/{id}` has a
+`waiting` object (`place`, `since`, `going`, `limit`, `scope`), and
+`POST /api/chats/{id}/stop-waiting` leaves the line.
+
+**With several frontends**, the count and the line are shared. The count is the
+set of claimed turns in the database, taken by one atomic claim, so two
+frontends cannot both take the last place. The line is two columns on the chat
+row, and its timeout is read from the stored time, so no frontend holds line
+state. Any frontend starts the oldest waiter when a turn ends or on its next
+reaper tick. A waiter promoted this way starts on the frontend that saw the free
+place, not on a chat worker. With JSON storage there is one process and the same
+rules hold inside it.
 
 ### Memory of an agent
 
@@ -192,6 +244,42 @@ them, and `{}` clears them. The export file never carries them: a binding ID
 belongs to one server, so the format and its version are unchanged, and an
 imported agent has no connections until you choose some.
 
+### Can send to
+
+An agent can list the only destinations it may send messages to. In the agent editor,
+open **Where this agent is connected** and use **Can send to**: each entry is one of your
+own messaging connections and one channel you approved for it.
+
+- With no entry, nothing changes: `send_message` follows the permissions of your
+  connections.
+- With entries, the agent sends only there, in its chats, in the trigger runs and the
+  workflow agent steps that run as it, and in the reports of its loops. Listing a
+  destination is what lets this agent send there, so the agent that answers on that
+  connection needs no **Post to other channels** grant for these sends. Everything else
+  still applies: the connection is yours, is on and can receive messages, its own
+  permissions allow it, the channel is still approved, the add-on is available to you,
+  the server has talk-back on, and the rate limits.
+- A removed or unapproved channel stays in the list and is shown as such. A list with no
+  usable entry sends nowhere; it never falls back to "anywhere".
+- A loop report follows the same rule. With a list, a background job and a sub-agent
+  send no report, and a run that nobody watches needs `act.send` to send one.
+- A chat that a connection started (a bot's own chat) is not affected by the list.
+- The delivery target of a trigger, and the **Send message** step of a workflow, are your
+  own choices and are not limited by the list.
+- A person you share the agent with never gets your connections, so their chats with an
+  agent that has a list send nothing.
+
+The switch **May send during automations** is the `act.send` grant of the agent. It is off
+by default, and choosing a destination does not turn it on. A trigger also needs
+`act.send` in its `acts`; the automation editor has the same switch next to where the
+answer goes. A run that reads mail or web pages can be tricked into sending your data, so
+turn it on only when the automation has to send.
+
+Over the API the list is `send_to`, a list of `{"connection": <binding id>, "channel":
+<channel id>}`. A write refuses a new entry that is not an approved channel of one of your
+connections that can receive messages. A `PUT` without `send_to` keeps the list, and `[]`
+removes it.
+
 ### Resources of an agent
 
 Some add-ons keep their data in resources that you own or were granted, such as the
@@ -199,12 +287,20 @@ databases of Tables. An add-on can ask that each saved agent names the resources
 may use. In the agent form, the add-on's row in **What it can use** then lists your
 resources under the add-on's own word for them ("Which databases it may use"), each
 with a checkbox and a mode: **Read** or **Read and change**. Nothing ticked means the
-agent can use none, and the row says so. The words come from the add-on's manifest
+agent can use none, and the row says so, unless the add-on declares that an agent with
+no list uses every resource (`agentDefault: "all"`): then the row says that it can use
+all of them, and ticking some limits it. The words come from the add-on's manifest
 (`noun`, `noun_plural` and their translation); the form names no add-on.
 
 Over the API an agent has `resources`, an object from add-on ID to a list of
-`{"id": "<resource id>", "mode": "read" | "write"}`. A `PUT` that does not name
-`resources` keeps the stored list, and `{}` clears it. A mode other than `read` or
+`{"id": "<resource id>", "mode": "read" | "write"}`, at most 100 entries for each add-on. A
+longer list is refused with a `400` when you save the agent, and the form stops you at 100.
+A list that is too long for any other reason (for example one stored by an older version)
+makes the calls of the agent to that add-on fail with a clear error; it never makes the
+agent unlimited. A `PUT` that does not name
+`resources` keeps the stored list, and `{}` clears it. For an add-on that defaults to
+all, an empty list means every resource, and the add-on row in `GET /api/chats/{id}/addons`
+carries `agent_default: "all"`. A mode other than `read` or
 `write`, a repeated resource or an ID that is not a resource ID is a `400`. The field
 has no effect on an add-on that does not opt in. `GET
 /api/chats/agents/addons/{addon}/resources` lists what you can give an agent for one
@@ -475,6 +571,7 @@ a file it cannot read safely instead of importing an agent with more access:
 | 3 | Has several folders. The file carries `folders`, a list of the same `{path, mode}` entries. |
 | 4 | Has tool switches (`builtins_off`, `builtins_on`). A server that does not know them refuses the file instead of giving the agent every tool. |
 | 5 | Belongs to a project. The file carries `projectRef` (the project name, as a hint only) and the two project folders as the project-relative paths `files` and `memory`. It carries no folder ID and no path of your files. |
+| 6 | Has a list in [Can send to](#can-send-to). The connection IDs are never written: the file says only that there is a list. The imported agent has one destination that is not chosen, so it sends nowhere until you choose destinations or remove the entry. A server that does not know version 6 refuses the file. |
 
 A server that reads only version 1 refuses a version 2 file, and one that
 reads only version 2 refuses a version 3 file, so an agent limited to folders
@@ -1298,6 +1395,7 @@ behaves with several frontends:
 | State | Mode | How |
 |---|---|---|
 | Agents, triggers, runs, notifications, push subscriptions | Shared | Rows in the database. Any frontend reads and writes them. |
+| Runs at once of an agent, the server limit and the line of waiting runs | Shared | Claimed turns and two columns of the chat row, counted and claimed in one transaction (an advisory lock on PostgreSQL). No frontend keeps a count. |
 | What a chat of an agent with a folder may reach | Stateless | The folder and its mode are columns of the agent's row. The frontend or chat worker that runs a turn, a trigger run, a connector reply or an add-on call reads them, and the folder, from the stores each time. Nothing is cached, so an edit applies on every frontend from the next turn. |
 | Which frontend runs the triggers | Single runner | The frontend that holds the advisory lock (`KeyChatsTriggers`) runs the Runner. When it stops, another takes the lock. |
 | A due time or a file version | Shared | One unique row for each trigger and due key. Two frontends cannot start the same run. |

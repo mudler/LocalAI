@@ -47,6 +47,17 @@ type gate struct {
 	// passes maps the hash of a pass code to its admin.
 	passes map[string]peer.ID
 
+	// token is true in token mode: admins are enrolled with signed tokens.
+	token bool
+	// tenants holds the enrolled admins. Its entries are a subset of admins.
+	tenants map[peer.ID]tenantInfo
+	// deny returns the denied tenants, or is nil.
+	deny func() map[string]bool
+	// maxTokenLife caps the time from now to the expiry of an enrolment.
+	maxTokenLife time.Duration
+	// now is the clock of every decision; see Config.Now.
+	now func() time.Time
+
 	claimCode string
 
 	maxPerSet   int
@@ -55,27 +66,45 @@ type gate struct {
 	maxCircuits int64
 	// circuits reports the open circuits, for the relay-wide cap.
 	circuits func() int64
+	// book counts the open circuits of each tenant.
+	book *circuitBook
 }
 
 var errClaimRefused = errors.New("claim refused")
 
 func newGate(cfg *Config) (*gate, error) {
+	token := len(cfg.IssuerKeys) > 0
+	if token && cfg.Open {
+		return nil, errors.New("p2prelay: token mode and open mode exclude each other")
+	}
+	if token && len(cfg.Admins) == 0 {
+		return nil, errors.New("p2prelay: token mode needs a named admin (an operator)")
+	}
 	path := filepath.Join(cfg.DataDir, stateFile)
 	st, err := loadState(path)
 	if err != nil {
 		return nil, err
 	}
 	g := &gate{
-		path:        path,
-		st:          st,
-		open:        cfg.Open,
-		admins:      map[peer.ID]bool{},
-		operators:   map[peer.ID]bool{},
-		maxPerSet:   cfg.MaxPeersPerAdmin,
-		maxPasses:   cfg.MaxPassesPerAdmin,
-		pendingTTL:  cfg.PendingTTL,
-		maxCircuits: int64(cfg.MaxCircuits),
-		circuits:    func() int64 { return 0 },
+		path:         path,
+		st:           st,
+		open:         cfg.Open,
+		admins:       map[peer.ID]bool{},
+		operators:    map[peer.ID]bool{},
+		token:        token,
+		tenants:      map[peer.ID]tenantInfo{},
+		deny:         cfg.DenyTenants,
+		maxTokenLife: cfg.MaxTokenLife,
+		now:          cfg.Now,
+		maxPerSet:    cfg.MaxPeersPerAdmin,
+		maxPasses:    cfg.MaxPassesPerAdmin,
+		pendingTTL:   cfg.PendingTTL,
+		maxCircuits:  int64(cfg.MaxCircuits),
+		circuits:     func() int64 { return 0 },
+		book:         newCircuitBook(),
+	}
+	if g.now == nil {
+		g.now = time.Now
 	}
 	for _, p := range cfg.Admins {
 		g.admins[p] = true
@@ -88,6 +117,24 @@ func newGate(cfg *Config) (*gate, error) {
 		}
 		g.admins[p] = true
 	}
+	// An enrolled admin keeps its set until its expiry. A token only counts
+	// in token mode, so leaving that mode drops the sets of enrolled admins.
+	// An enrolment also ends when the key that signed its token is no longer
+	// trusted, or when it lasts longer than the relay now allows: that is
+	// how an operator ends what a leaked key enrolled.
+	now := g.now()
+	for k, set := range g.st.Admins {
+		p, err := peer.Decode(k)
+		if err != nil || g.admins[p] || set.Expires == nil || !token || g.denied(set.Tenant) || !now.Before(*set.Expires) || set.Tenant == "" {
+			continue
+		}
+		if _, trusted := cfg.IssuerKeys[set.KeyID]; !trusted || set.Expires.Sub(now) > cfg.MaxTokenLife {
+			xlog.Info("relay: dropping an enrolment of a retired key or beyond the maximum token lifetime", "admin", k, "tenant", set.Tenant)
+			continue
+		}
+		g.admins[p] = true
+		g.tenants[p] = tenantInfo{Tenant: set.Tenant, Expires: *set.Expires}
+	}
 	// An admin removed from the configuration loses its set.
 	for k := range g.st.Admins {
 		p, err := peer.Decode(k)
@@ -97,6 +144,12 @@ func newGate(cfg *Config) (*gate, error) {
 		}
 	}
 	g.reindex()
+	if g.exclusiveLocked() {
+		g.reindex()
+		if err := g.save(); err != nil {
+			xlog.Error("relay: cannot save the repaired allowlist", "error", err)
+		}
+	}
 	if g.unclaimedLocked() {
 		g.claimCode, err = newClaimCode()
 		if err != nil {
@@ -154,12 +207,26 @@ func (g *gate) save() error {
 	return saveState(g.path, &g.st)
 }
 
-func (g *gate) unclaimedLocked() bool { return !g.open && len(g.admins) == 0 }
+// unclaimedLocked tells whether the relay waits for a claim. Token mode has
+// no claim: it always has an operator.
+func (g *gate) unclaimedLocked() bool { return !g.open && !g.token && len(g.admins) == 0 }
+
+// adminLocked reports whether p is an admin at now: a configured or claimed
+// admin, or an enrolled one whose token has not expired. Callers hold mu.
+func (g *gate) adminLocked(p peer.ID, now time.Time) bool {
+	if !g.admins[p] {
+		return false
+	}
+	if t, ok := g.tenants[p]; ok && !now.Before(t.Expires) {
+		return false
+	}
+	return true
+}
 
 func (g *gate) isAdmin(p peer.ID) bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return g.admins[p]
+	return g.adminLocked(p, g.now())
 }
 
 // canSetLimits tells whether p may change the limits of the relay: an admin of
@@ -168,20 +235,26 @@ func (g *gate) isAdmin(p peer.ID) bool {
 func (g *gate) canSetLimits(p peer.ID) bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	if len(g.operators) > 0 {
+	// In token mode the relay is shared with enrolled admins that must never
+	// change what every tenant runs with, whatever the configuration holds.
+	if g.token || len(g.operators) > 0 {
 		return g.operators[p]
 	}
-	return g.admins[p]
+	return g.adminLocked(p, g.now())
 }
 
 // vouchers returns the admins that vouch for p at now, p itself if it is an
 // admin. Callers hold mu.
 func (g *gate) vouchers(p peer.ID, now time.Time) []peer.ID {
 	var out []peer.ID
-	if g.admins[p] {
+	if g.adminLocked(p, now) {
 		out = append(out, p)
 	}
 	for a, until := range g.members[p] {
+		// An expired admin no longer vouches, before the sweep removes it.
+		if !g.adminLocked(a, now) {
+			continue
+		}
 		if until.IsZero() || now.Before(until) {
 			out = append(out, a)
 		}
@@ -193,12 +266,15 @@ func (g *gate) vouchers(p peer.ID, now time.Time) []peer.ID {
 func (g *gate) admitted(p peer.ID) bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return g.open || len(g.vouchers(p, time.Now())) > 0
+	return g.open || len(g.vouchers(p, g.now())) > 0
 }
 
 // passesPendingLocked reports whether some pass can still be used.
 func (g *gate) passesPendingLocked(now time.Time) bool {
 	for _, set := range g.st.Admins {
+		if set.Expires != nil && !now.Before(*set.Expires) {
+			continue
+		}
 		for _, ps := range set.Passes {
 			if ps.UsedBy == "" && now.Before(ps.Expires) {
 				return true
@@ -209,8 +285,8 @@ func (g *gate) passesPendingLocked(now time.Time) bool {
 }
 
 // strangerProtocol reports whether a peer that is not admitted may open an
-// inbound stream of proto: the claim on an unclaimed relay, or a pass while
-// one is pending. Nothing else.
+// inbound stream of proto: the claim on an unclaimed relay, a pass while
+// one is pending, or an enrolment token in token mode. Nothing else.
 func (g *gate) strangerProtocol(proto protocol.ID) bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
@@ -218,7 +294,9 @@ func (g *gate) strangerProtocol(proto protocol.ID) bool {
 	case relayproto.AdminID:
 		return g.unclaimedLocked()
 	case relayproto.PassID:
-		return g.passesPendingLocked(time.Now())
+		return g.passesPendingLocked(g.now())
+	case relayproto.EnrolID:
+		return g.token
 	}
 	return false
 }
@@ -228,7 +306,7 @@ func (g *gate) strangerProtocol(proto protocol.ID) bool {
 func (g *gate) acceptsStrangers() bool {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
-	return g.unclaimedLocked() || g.passesPendingLocked(time.Now())
+	return g.unclaimedLocked() || g.token || g.passesPendingLocked(g.now())
 }
 
 // AllowReserve implements the circuit v2 ACLFilter (layer 2).
@@ -242,6 +320,10 @@ func (g *gate) AllowReserve(p peer.ID, a ma.Multiaddr) bool {
 
 // AllowConnect implements the circuit v2 ACLFilter (layer 3).
 func (g *gate) AllowConnect(src peer.ID, _ ma.Multiaddr, dest peer.ID) bool {
+	return g.allowConnect(src, dest, g.now())
+}
+
+func (g *gate) allowConnect(src, dest peer.ID, now time.Time) bool {
 	if g.maxCircuits > 0 && g.circuits() >= g.maxCircuits {
 		xlog.Debug("relay: deny circuit", "src", src, "dest", dest, "reason", "relay full")
 		return false
@@ -251,13 +333,30 @@ func (g *gate) AllowConnect(src peer.ID, _ ma.Multiaddr, dest peer.ID) bool {
 	if g.open {
 		return true
 	}
-	now := time.Now()
 	vd := g.vouchers(dest, now)
+	full := false
 	for _, a := range g.vouchers(src, now) {
-		if slices.Contains(vd, a) {
-			xlog.Debug("relay: allow circuit", "src", src, "dest", dest, "admin", a)
-			return true
+		if !slices.Contains(vd, a) {
+			continue
 		}
+		if _, ok := g.tenants[a]; ok {
+			// The circuit counts for the tenant of the admin that vouches
+			// for both ends, over all the admins of that tenant.
+			set := g.st.Admins[a.String()]
+			if set == nil {
+				continue
+			}
+			if !g.book.book(set.Tenant, src, dest, set.MaxCircuits, now) {
+				full = true
+				continue
+			}
+		}
+		xlog.Debug("relay: allow circuit", "src", src, "dest", dest, "admin", a)
+		return true
+	}
+	if full {
+		xlog.Debug("relay: deny circuit", "src", src, "dest", dest, "reason", "tenant full")
+		return false
 	}
 	xlog.Debug("relay: deny circuit", "src", src, "dest", dest, "reason", "no common admin")
 	return false
@@ -275,7 +374,7 @@ func (g *gate) InterceptAccept(network.ConnMultiaddrs) bool { return true }
 // InterceptSecured implements connmgr.ConnectionGater (layer 1): an inbound
 // peer that is not admitted is dropped right after the secure handshake,
 // unless the relay is unclaimed or a pass is pending. Such a stranger may
-// then open only the claim or the pass stream (see gatedResourceManager).
+// then open only the claim, pass or enrol stream (see gatedResourceManager).
 func (g *gate) InterceptSecured(d network.Direction, p peer.ID, cm network.ConnMultiaddrs) bool {
 	if d == network.DirOutbound || g.admitted(p) || g.acceptsStrangers() {
 		return true
@@ -312,7 +411,7 @@ func (g *gate) claim(p peer.ID, code string) error {
 func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relayproto.Response, []peer.ID) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if !g.admins[p] {
+	if !g.adminLocked(p, now) {
 		return fail("not an admin"), nil
 	}
 	key := p.String()
@@ -342,6 +441,9 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 		switch req.Op {
 		case relayproto.OpAdd:
 			for i, id := range ids {
+				if g.foreignLocked(id, set.Tenant) {
+					return fail(fmt.Sprintf("peer %s is not available", id)), nil
+				}
 				next[id.String()] = confirm(next[id.String()], req.Peers[i].Label, now)
 			}
 		case relayproto.OpRemove:
@@ -354,6 +456,15 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 		case relayproto.OpReplace:
 			want := map[string]bool{}
 			for i, id := range ids {
+				// A replace carries the whole list of an instance and runs
+				// again and again: refusing it for one peer that another
+				// tenant holds would stop the instance from keeping its own
+				// set. That peer is left out and the digest tells the
+				// instance its list differs.
+				if g.foreignLocked(id, set.Tenant) {
+					xlog.Debug("relay: replace leaves out a peer of another tenant", "admin", p, "peer", id)
+					continue
+				}
 				want[id.String()] = true
 				next[id.String()] = confirm(next[id.String()], req.Peers[i].Label, now)
 			}
@@ -368,18 +479,18 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 				}
 			}
 		}
-		if len(next) > g.maxPerSet {
-			r := fail(fmt.Sprintf("too many peers: %d > %d", len(next), g.maxPerSet))
-			r.MaxPeers = g.maxPerSet
+		// A tenant's quota is summed over all its admins. A tenant whose
+		// token was lowered may still remove members to get back under it.
+		limit := g.memberCapLocked(set)
+		total := len(next) + g.othersLocked(set, key, memberCount)
+		if total > limit && (set.Tenant == "" || len(next) > len(set.Peers)) {
+			r := fail(fmt.Sprintf("too many peers: %d > %d", total, limit))
+			r.MaxPeers = limit
 			return r, nil
 		}
 		set.Peers, set.Seq = next, req.Seq
 		changed = true
-		for _, id := range removed {
-			if !g.admins[id] {
-				drop = append(drop, id)
-			}
-		}
+		drop = removed
 	case relayproto.OpPass:
 		if err := g.addPass(p, set, req.Pass, now); err != nil {
 			return fail(err.Error()), nil
@@ -395,7 +506,7 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 			delete(set.Passes, h)
 			if m, ok := set.Peers[ps.UsedBy]; ok && m.pending() {
 				delete(set.Peers, ps.UsedBy)
-				if id, err := peer.Decode(ps.UsedBy); err == nil && !g.admins[id] {
+				if id, err := peer.Decode(ps.UsedBy); err == nil {
 					drop = append(drop, id)
 				}
 			}
@@ -418,9 +529,12 @@ func (g *gate) apply(p peer.ID, req relayproto.Request, now time.Time) (relaypro
 			g.reindex()
 			return fail("state not saved: " + err.Error()), nil
 		}
+		// A removed peer keeps its connections while another admin of its
+		// tenant still vouches for it.
+		drop = g.unvouchedLocked(drop, now)
 		xlog.Info("relay: admin operation", "admin", p, "op", req.Op, "members", len(set.Peers), "seq", set.Seq, "revoked", len(drop))
 	}
-	resp := relayproto.Response{V: relayproto.Version, OK: true, Admin: true, Seq: set.Seq, MaxPeers: g.maxPerSet}
+	resp := relayproto.Response{V: relayproto.Version, OK: true, Admin: true, Seq: set.Seq, MaxPeers: g.memberCapLocked(set)}
 	var ids []peer.ID
 	for k, m := range set.Peers {
 		id, err := peer.Decode(k)
@@ -464,19 +578,19 @@ func (g *gate) addPass(admin peer.ID, set *adminSet, p *relayproto.Pass, now tim
 		return errors.New("pass code in use")
 	}
 	if _, ok := set.Passes[h]; !ok {
-		open := 0
-		for _, ps := range set.Passes {
-			if ps.UsedBy == "" && now.Before(ps.Expires) {
-				open++
-			}
-		}
-		if open >= g.maxPasses {
+		open := g.openPassesLocked(set, now) +
+			g.othersLocked(set, admin.String(), func(s *adminSet) int { return g.openPassesLocked(s, now) })
+		if open >= g.passCapLocked(set) {
 			return fmt.Errorf("too many open passes: %d", open)
 		}
 	} else if set.Passes[h].UsedBy != "" {
 		return errors.New("pass already used")
 	}
 	exp := now.Add(ttl)
+	// A pass never outlives the token of its admin.
+	if set.Expires != nil && exp.After(*set.Expires) {
+		exp = *set.Expires
+	}
 	set.Passes[h] = pass{Label: p.Label, Expires: exp, Keep: exp}
 	return nil
 }
@@ -489,7 +603,7 @@ func (g *gate) usePass(p peer.ID, code string, now time.Time) (peer.ID, time.Dur
 	defer g.mu.Unlock()
 	h := passHash(code)
 	a, ok := g.passes[h]
-	if !ok || !g.admins[a] {
+	if !ok || !g.adminLocked(a, now) {
 		return "", 0, false
 	}
 	set := g.st.Admins[a.String()]
@@ -498,9 +612,18 @@ func (g *gate) usePass(p peer.ID, code string, now time.Time) (peer.ID, time.Dur
 		return "", 0, false
 	}
 	m, exists := set.Peers[p.String()]
-	if !exists && len(set.Peers) >= g.maxPerSet {
+	if !exists && len(set.Peers)+g.othersLocked(set, a.String(), memberCount) >= g.memberCapLocked(set) {
 		return "", 0, false
 	}
+	// An instance belongs to the tenant of its token and is never a member
+	// of another one.
+	if g.admins[p] && g.groupLocked(p) != set.Tenant {
+		return "", 0, false
+	}
+	// The peer proves with the code that it wants to join this tenant, so
+	// it leaves the sets of any other: a tenant that added its ID first
+	// cannot keep it.
+	g.evictLocked(p, set.Tenant, now)
 	until := now.Add(g.pendingTTL)
 	ps.UsedBy = p.String()
 	ps.Keep = until
@@ -526,7 +649,25 @@ func (g *gate) sweep(now time.Time) []peer.ID {
 	defer g.mu.Unlock()
 	var expired []peer.ID
 	changed := false
-	for _, set := range g.st.Admins {
+	denied := g.deniedSet()
+	for k, set := range g.st.Admins {
+		// An enrolled admin ends with its token or when its tenant is denied;
+		// its members go with it.
+		if set.Expires != nil && (!now.Before(*set.Expires) || denied[set.Tenant]) {
+			if a, err := peer.Decode(k); err == nil {
+				delete(g.admins, a)
+				delete(g.tenants, a)
+				expired = append(expired, a)
+			}
+			for mk := range set.Peers {
+				if id, err := peer.Decode(mk); err == nil {
+					expired = append(expired, id)
+				}
+			}
+			delete(g.st.Admins, k)
+			changed = true
+			continue
+		}
 		for k, m := range set.Peers {
 			if !m.live(now) {
 				delete(set.Peers, k)
@@ -613,6 +754,10 @@ func decodePeers(ps []relayproto.Peer) ([]peer.ID, error) {
 	return ids, nil
 }
 
-func fail(msg string) relayproto.Response {
-	return relayproto.Response{V: relayproto.Version, Err: msg}
+func fail(msg string) relayproto.Response { return failV(relayproto.Version, msg) }
+
+// failV is fail with an explicit version, for answers sent before the version
+// of the request is known. The handler overwrites V with the request's.
+func failV(v int, msg string) relayproto.Response {
+	return relayproto.Response{V: v, Err: msg}
 }

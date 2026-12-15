@@ -175,6 +175,11 @@ var adminOnlyAddonRoutes = []string{
 	"POST /api/addons/:id/upgrade",
 	"POST /api/addons/:id/purge",
 	"POST /api/addons/:id/update/check",
+	"POST /api/addons/recovery/portable/inventory",
+	"POST /api/addons/recovery/portable/export",
+	"POST /api/addons/recovery/portable/preview",
+	"POST /api/addons/recovery/portable/restore",
+	"POST /api/addons/recovery/portable/handoff",
 	"POST /api/addons/:id/recovery/backup",
 	"POST /api/addons/:id/recovery/restore",
 	"POST /api/addons/:id/recovery/verify",
@@ -210,6 +215,8 @@ var humanOnlyChatsRoutes = map[string]bool{
 	// The choice of an action on an add-on message is the person's: no model
 	// or add-on may answer for them.
 	"POST /api/chats/:id/addon-actions": true,
+	// So is the decision of a change that a sub-agent's job asks to make.
+	"POST /api/chats/:id/agents/:agent_id/approve": true,
 }
 
 // Publisher trust belongs to a named account, not the synthetic local owner.

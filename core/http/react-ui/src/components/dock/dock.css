@@ -68,6 +68,9 @@
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  /* The strip, not each tab, covers the bar's edge: a tab that reaches below a
+     scroll container is clipped there and makes it scroll vertically. */
+  margin-bottom: -1px;
 }
 .pd-tab {
   display: inline-flex;
@@ -76,7 +79,6 @@
   min-width: 0;
   max-width: 180px;
   height: 38px;
-  margin-bottom: -1px;
   border: 1px solid transparent;
   border-bottom: 0;
   border-radius: var(--dk-radius-2) var(--dk-radius-2) 0 0;

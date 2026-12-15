@@ -299,7 +299,9 @@
       "unnamed": "Adsız ajan",
       "modeEdit": "Ajanı düzenle",
       "modeCreate": "Yeni ajan",
-      "summary": "Bu ajanın özeti"
+      "summary": "Bu ajanın özeti",
+      "files": "Dosyalar",
+      "filesTitle": "Bu ajanın dosyalarına ve klasörlerine git"
     },
     "status": {
       "clean": "Kaydedilmemiş değişiklik yok",
@@ -440,7 +442,8 @@
         "resourcesNone": "{{name}} açık ama şu anda çalışamıyor: hiçbir {{noun}} işaretli değil.",
         "account": "{{name}}, {{names}} kullanıyor.",
         "resources": "{{name}}, {{n}} {{plural}} kullanabilir ve {{w}} değiştirebilir.",
-        "resourcesRead": "{{name}}, {{n}} {{plural}} okuyabilir ve hiçbirini değiştiremez."
+        "resourcesRead": "{{name}}, {{n}} {{plural}} okuyabilir ve hiçbirini değiştiremez.",
+        "resourcesAll": "{{name}} tüm öğeleri ({{plural}}) kullanabilir."
       },
       "mcp": {
         "ignored": "{{name}} ajanın MCP sunucuları arasında, ancak bu adla tanımlı bir şey yok, bu yüzden yok sayılıyor. Kaldır."
@@ -532,7 +535,8 @@
         "stale": "Açık, ancak onun için kaydedilen hesaplar kayboldu, bu yüzden araçlarının hiçbiri sunulmuyor. Yukarıdan bir hesap işaretle.",
         "resourcesNone": "Açık, ancak hiçbir {{noun}} işaretli değil, bu yüzden hiçbirini kullanamaz. Yukarıdan birini işaretle.",
         "resourcesRead": "Açık. Sunulanlar: {{tools}}, işaretli {{n}} {{plural}} üzerinde, yalnızca okuma. Veri değiştiren araçlar çalışamaz.",
-        "resources": "Açık. Sunulanlar: {{tools}}, işaretli {{n}} {{plural}} üzerinde; {{w}} değiştirebilir."
+        "resources": "Açık. Sunulanlar: {{tools}}, işaretli {{n}} {{plural}} üzerinde; {{w}} değiştirebilir.",
+        "resourcesAll": "Açık. Sunulan: {{tools}}, tüm öğelerde ({{plural}}). Sınırlamak için bazılarını işaretleyin."
       },
       "res": {
         "heading": "Kullanabileceği <n>{{plural}}</n>",
@@ -541,12 +545,14 @@
         "error": "Liste okunamadı.",
         "empty": "Henüz verebileceğin <n>{{plural}}</n> yok.",
         "truncated": "Liste kısaltıldı.",
+        "full": "Bir eklenti için en fazla {{max}} öğe seçilebilir. Başka birini eklemek için bir seçimi kaldırın.",
         "gone": "kullanılamıyor",
         "access": "{{name}} erişimi",
         "read": "Okuma",
         "write": "Okuma ve değiştirme",
         "none": "Hiçbiri işaretli değil: hiçbir <n>{{noun}}</n> kullanamaz.",
-        "some": "Yalnızca işaretliler. Her biri için yine de kendi erişimine ihtiyacın var."
+        "some": "Yalnızca işaretliler. Her biri için yine de kendi erişimine ihtiyacın var.",
+        "noneAll": "Hiçbiri işaretli değil: tüm öğeleri (<n>{{plural}}</n>) kullanabilir. Sınırlamak için bazılarını işaretleyin."
       },
       "skills": {
         "summaryOff_one": "{{count}} yetenek onunla birlikte açılır",
@@ -1258,7 +1264,8 @@
       "mcp": "MCP sunucusu",
       "builtin": "Yerleşik yetki",
       "network": "Ağ",
-      "tool-group": "Araç grubu"
+      "tool-group": "Araç grubu",
+      "destinations": "Hedefler"
     },
     "ownAccess": "Kendi erişimlerine ihtiyaçları var",
     "refsApplied_one": "Kullandığı {{count}} şey de paylaşıldı.",
@@ -1286,7 +1293,10 @@
     "noticeLink": "İhtiyaçlarını gör",
     "asksTitle_one": "Bu ajan, sohbetinin olmadan başladığı {{count}} şey istiyor:",
     "asksTitle_other": "Bu ajan, sohbetinin olmadan başladığı {{count}} şey istiyor:",
-    "asksHelp": "Senin kimliğinle çalışır. Bunları sohbette yalnızca ajana ve onu paylaşan kişiye güveniyorsan aç."
+    "asksHelp": "Senin kimliğinle çalışır. Bunları sohbette yalnızca ajana ve onu paylaşan kişiye güveniyorsan aç.",
+    "label": {
+      "destinations": "Yalnızca sahibinin hedefleri: onunla yaptığınız sohbetler hiçbir şey göndermez"
+    }
   },
   "project": {
     "chip": "Proje: {{name}}",
@@ -2095,5 +2105,31 @@
     "deleteAsk_one": "Bu otomasyon ajanı kullanıyor. İçinde başka bir ajan seçene kadar sonraki çalıştırması başarısız olur:",
     "deleteAsk_other": "Bu {{count}} otomasyon ajanı kullanıyor. İçlerinde başka bir ajan seçene kadar sonraki çalıştırmaları başarısız olur:",
     "deleteAnyway": "Yine de sil"
+  },
+  "sendTo": {
+    "title": "Gönderebileceği yerler",
+    "empty": "Liste yok: ajan, bağlantılarınızın olağan izinlerini izler.",
+    "listed": "Ajan sohbetlerinde ve otomasyonlarında yalnızca bunlara gönderir. Bir mesajlaşma uygulamasındaki bot kendi ayarlarını korur.",
+    "add": "Hedef ekle",
+    "noChoices": "Eklenecek onaylı kanal kalmadı. Kanalları bir mesajlaşma bağlantısının sayfasında onaylayın.",
+    "destination": "{{connection}}: {{channel}}",
+    "unknown": "Artık var olmayan bir bağlantının {{channel}} kanalı",
+    "unchosen": "Hedef henüz seçilmedi",
+    "remove": "Kaldır",
+    "removeFor": "{{name}} öğesini kaldır",
+    "state": {
+      "unchosen": "Bir hedef seçene kadar ajan hiçbir yere göndermez.",
+      "gone": "Bağlantı artık yok.",
+      "no_channel": "Kanal kaldırıldı veya onaylı değil.",
+      "off": "Bağlantı kapalı.",
+      "unavailable": "Bu bağlantı şu anda mesaj alamıyor."
+    },
+    "may": "Otomasyonlar sırasında gönderebilir",
+    "mayHelp": "E-posta veya web sayfası okuyan bir çalıştırma, verilerinizi göndermesi için kandırılabilir.",
+    "blockedTitle": "{{agent}} buna izin vermiyor.",
+    "blocked": "Ajanına izin verilene kadar otomasyon gönderemez.",
+    "blockedShared": "Sahibi izin vermedi, bu yüzden otomasyon gönderemez.",
+    "allowAgent": "Bu ajan için izin ver",
+    "allowFailed": "Ajan değiştirilmedi: {{message}}"
   }
 }

@@ -487,6 +487,18 @@ func (s *Service) repeatedTask(ctx context.Context, a workspace.Actor, task stri
 		return false, err
 	}
 	want := normTask(task)
+	// A job of a web chat has no line in its transcript until the server
+	// starts it.
+	jobs, err := s.webJobs(ctx, a.Principal, a.ChatID)
+	if err != nil {
+		// Without the jobs nobody can tell: let the task run.
+		s.log.Warn("studio: could not read the handover jobs of a chat", "chat", a.ChatID, "error", err)
+	}
+	for _, j := range jobs {
+		if j.Input != "" && normTask(j.Task) == want {
+			return true, nil
+		}
+	}
 	var last time.Time
 	for _, k := range kids {
 		es, err := s.d.Store.Entries(ctx, k.ID, 0, 1)

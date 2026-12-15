@@ -348,6 +348,30 @@ func RunKeyed(newStore NewStore) {
 		list, _ = s.List(ctx, "u1", false, 0)
 		Expect(list).To(BeEmpty())
 	})
+	It("edits a keyed row only when it exists, and never brings it back", func() {
+		s := newStore()
+		n := note("u1", "first", t0)
+		n.Key = "k"
+		_, res, err := s.Upsert(ctx, n, notify.ModeKeyedEdit)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(Equal(notify.ResultUnchanged))
+		Expect(s.List(ctx, "u1", false, 0)).To(BeEmpty())
+		first, _, err := s.Upsert(ctx, n, notify.ModeKeyed)
+		Expect(err).NotTo(HaveOccurred())
+		n.Title, n.Status = "second", notify.StatusFailed
+		got, res, err := s.Upsert(ctx, n, notify.ModeKeyedEdit)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(Equal(notify.ResultUpdated))
+		Expect(got.ID).To(Equal(first.ID))
+		_, res, _ = s.Upsert(ctx, n, notify.ModeKeyedEdit)
+		Expect(res).To(Equal(notify.ResultUnchanged))
+		Expect(s.Delete(ctx, "u1", []int64{first.ID})).To(Succeed())
+		n.Title = "third"
+		_, _, err = s.Upsert(ctx, n, notify.ModeKeyedEdit)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(s.List(ctx, "u1", false, 0)).To(BeEmpty())
+	})
+
 	It("lists the origins and removes the rows of one from every inbox", func() {
 		s := newStore()
 		for _, p := range []string{"u1", "u2"} {

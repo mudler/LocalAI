@@ -222,7 +222,7 @@ func (r *CredentialRefusal) Unwrap() error { return ErrForbidden }
 // scrub drops the fields of a request that only the host sets. A client can
 // send any JSON in a request, so every door that takes one calls it first.
 func scrub(r *contract.Request) {
-	r.Credential, r.ResourceKey, r.GrantedScopes, r.Privacy = "", "", nil, ""
+	r.Credential, r.ResourceKey, r.GrantedScopes, r.Privacy, r.AgentLimit = "", "", nil, "", nil
 }
 
 // credentialize adds the credential and the allowlisted resource to r when

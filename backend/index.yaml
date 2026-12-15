@@ -2993,6 +2993,7 @@
   capabilities:
     default: cpu-localai-proxy
     metal: metal-localai-proxy
+    windows: windows-localai-proxy
 - name: valkey-store
   license: MIT
   description: |
@@ -4997,6 +4998,7 @@
   capabilities:
     default: cpu-localai-proxy-development
     metal: metal-localai-proxy-development
+    windows: windows-localai-proxy-development
 - name: metal-localai-proxy
   alias: localai-proxy
   license: MIT
@@ -5031,6 +5033,38 @@
   uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-localai-proxy
   mirrors:
     - localai/localai-backends:master-metal-darwin-arm64-localai-proxy
+- name: windows-localai-proxy
+  alias: localai-proxy
+  license: MIT
+  description: |
+    Serve a model from another LocalAI instance: text, embeddings, rerank, audio, image and video requests are forwarded to its REST API.
+  urls:
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/localai-proxy
+  tags:
+    - text-to-text
+    - proxy
+    - CPU
+  capabilities:
+    default: cpu-localai-proxy
+  uri: quay.io/go-skynet/local-ai-backends:latest-windows-amd64-localai-proxy
+  mirrors:
+    - localai/localai-backends:latest-windows-amd64-localai-proxy
+- name: windows-localai-proxy-development
+  alias: localai-proxy
+  license: MIT
+  description: |
+    Serve a model from another LocalAI instance: text, embeddings, rerank, audio, image and video requests are forwarded to its REST API.
+  urls:
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/localai-proxy
+  tags:
+    - text-to-text
+    - proxy
+    - CPU
+  capabilities:
+    default: cpu-localai-proxy
+  uri: quay.io/go-skynet/local-ai-backends:master-windows-amd64-localai-proxy
+  mirrors:
+    - localai/localai-backends:master-windows-amd64-localai-proxy
 - name: cpu-valkey-store
   alias: valkey-store
   license: MIT

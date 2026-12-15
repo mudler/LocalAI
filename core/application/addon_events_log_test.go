@@ -25,7 +25,7 @@ var _ = Describe("a failed lookup of the subscribers", func() {
 		DeferCleanup(func() { xlog.SetLogger(xlog.NewLogger(xlog.LogLevel("info"), "text")) })
 		h := emitHarness(&fakeEventAddons{}, &fakeEventTriggers{})
 		h.addons = func() eventAddons { return noSubscribers{&fakeEventAddons{}} }
-		Expect(h.Emit(context.Background(), emitCall())).To(Succeed())
+		Expect(emit(h, emitCall())).To(Succeed())
 		Expect(out.String()).To(ContainSubstring("the state is unreadable"))
 	})
 })

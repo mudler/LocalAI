@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
 )
@@ -37,12 +38,16 @@ type ConversationPlace struct {
 // ConversationMessage is one message to post. The ID of each action is the
 // token the host stored for it.
 type ConversationMessage struct {
+	// Handle lets the receiving frontend recheck consent after a queue delay.
+	Handle                string
 	Place                 ConversationPlace
 	AddonID, Notification string
 	Text                  string
 	Actions               []contract.MessageAction
 	// Code is set when the connection of the place shows no buttons.
 	Code string
+	// Files are sent on the connection of the place, as NotifyPost.Files.
+	Files []connectors.OutboundFile
 }
 
 // ConversationHost is the chats as the two operations see them.
@@ -51,8 +56,9 @@ type ConversationHost interface {
 	// such chat.
 	Place(ctx context.Context, owner, chatID string) (ConversationPlace, error)
 	// Post adds the message to the conversation and sends it on its
-	// connection. A turn in progress is a Refusal.
-	Post(ctx context.Context, owner string, in ConversationMessage) (queued bool, err error)
+	// connection. A turn in progress is a Refusal. files says what became of
+	// each of in.Files, in their order.
+	Post(ctx context.Context, owner string, in ConversationMessage) (queued bool, files []contract.MessageFileResult, err error)
 }
 
 // errNoConversation is what an add-on hears for any handle it may not use.
@@ -181,11 +187,21 @@ func (h *DelegatedHost) conversationPost(ctx context.Context, c Call) (json.RawM
 	if p.Closed != "" {
 		return nil, &refusal{p.Closed}
 	}
+	files, err := h.openMessageFiles(c.AddonID, req.Files)
+	if err != nil {
+		return nil, err
+	}
+	defer files.close()
 	now := h.now()
 	if !h.allow(d.ID, now) {
 		return nil, &refusal{fmt.Sprintf("at most %d messages an hour", NotifyPerHour)}
 	}
-	msg := ConversationMessage{Place: p, AddonID: c.AddonID, Notification: delegations.NewToken(), Text: req.Text}
+	if p.Connection == nil {
+		files.none(contract.FileReasonNoConnection)
+	} else if err := files.stage(ctx, h, c, 1); err != nil {
+		return nil, err
+	}
+	msg := ConversationMessage{Handle: rec.Handle, Place: p, AddonID: c.AddonID, Notification: delegations.NewToken(), Text: files.text(req.Text), Files: files.forSend(0)}
 	buttons := p.Connection == nil || p.Connection.Buttons
 	if !buttons && len(req.Actions) > 0 {
 		msg.Code = delegations.NewCode()
@@ -203,11 +219,13 @@ func (h *DelegatedHost) conversationPost(ctx context.Context, c Call) (json.RawM
 			return nil, err
 		}
 	}
-	queued, err := h.Conversations.Post(ctx, d.UserID, msg)
+	queued, outcomes, err := h.Conversations.Post(ctx, d.UserID, msg)
 	if err != nil {
+		files.failed(0, err)
 		h.dropActions(ctx, msg.Notification, len(req.Actions))
 		return nil, err
 	}
+	files.took(0, outcomes)
 	xlog.Info("add-on message posted into a conversation", "addon", c.AddonID, "actions", len(req.Actions), "queued", queued)
-	return json.Marshal(contract.ConversationPostResult{Delegation: d.ID, Notification: msg.Notification, Queued: queued, Buttons: buttons})
+	return json.Marshal(contract.ConversationPostResult{Delegation: d.ID, Notification: msg.Notification, Queued: queued, Buttons: buttons, Files: files.results})
 }
