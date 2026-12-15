@@ -54,61 +54,10 @@ async function getChangedFilesForPR(event) {
   return files;
 }
 
-// The commit a push diff starts from. By default that is the commit the branch
-// pointed at before the push (event.before). A workflow that cancels a
-// superseded run sets DIFF_BASE_WORKFLOW to its own file name: a cancelled run
-// builds nothing, so its commit's changes must be built by the next run. The
-// base is then the head commit of the newest earlier run of that workflow on
-// the branch that got through its matrix step (the run finished and its
-// generate-matrix job succeeded), so the diff is the union of every commit
-// since the last run that did select backends. Any failure to find such a run
-// falls back to event.before, which is the old behaviour.
-let diffBase = event.before;
-async function resolveDiffBase(event) {
-  const workflow = process.env.DIFF_BASE_WORKFLOW;
-  const runId = Number(process.env.GITHUB_RUN_ID || 0);
-  if (!workflow || !event.ref || !event.after || !runId) return;
-  const owner = event.repository.owner.login;
-  const repo = event.repository.name;
-  const branch = event.ref.replace(/^refs\/heads\//, '');
-  try {
-    const runs = await octokit.request('GET /repos/{owner}/{repo}/actions/workflows/{workflow}/runs', {
-      owner,
-      repo,
-      workflow,
-      branch,
-      event: 'push',
-      status: 'completed',
-      per_page: 30,
-    });
-    const candidates = runs.data.workflow_runs.filter(r =>
-      r.id < runId &&
-      r.head_sha !== event.after &&
-      ['success', 'failure', 'timed_out'].includes(r.conclusion));
-    for (const run of candidates.slice(0, 10)) {
-      const jobs = await octokit.request('GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs', {
-        owner,
-        repo,
-        run_id: run.id,
-        per_page: 100,
-      });
-      const gen = jobs.data.jobs.find(j => j.name === 'generate-matrix');
-      if (gen && gen.conclusion === 'success') {
-        console.log(`diff base: ${run.head_sha} (run ${run.id}), push base was ${event.before}`);
-        diffBase = run.head_sha;
-        return;
-      }
-    }
-    console.log("no earlier run with a finished matrix step, using the push base");
-  } catch (err) {
-    console.log("could not resolve the diff base, using the push base:", err.message);
-  }
-}
-
 // Branch-push file list — uses the Compare API so it works in shallow clones.
 // Returns null to signal "we cannot compute a reliable diff; run everything".
 async function getChangedFilesForPush(event) {
-  const before = diffBase;
+  const before = event.before;
   const after = event.after;
   // First push to a branch carries an all-zero `before` SHA and there's no
   // base to diff against. Run everything in that case.
@@ -144,7 +93,7 @@ async function getChangedFilesForPush(event) {
 // Only called when the changed-file list actually names the matrix file, so the
 // common path costs no extra API request.
 async function getPreviousMatrix(event) {
-  const ref = event.pull_request ? event.pull_request.base.sha : diffBase;
+  const ref = event.pull_request ? event.pull_request.base.sha : event.before;
   if (!ref || /^0+$/.test(ref)) return null;
   const owner = event.repository.owner.login;
   const repo = event.repository.name;
@@ -184,7 +133,7 @@ async function getPreviousMatrix(event) {
 // Only called when the changed-file list names the proto, so the common path
 // costs no extra API request.
 async function getProtoRevisions(event) {
-  const ref = event.pull_request ? event.pull_request.base.sha : diffBase;
+  const ref = event.pull_request ? event.pull_request.base.sha : event.before;
   if (!ref || /^0+$/.test(ref)) return null;
   const owner = event.repository.owner.login;
   const repo = event.repository.name;
@@ -398,7 +347,6 @@ function emitFilteredMatrix(changedFiles, previousMatrix, protoRevisions) {
   if (event.pull_request) {
     changedFiles = await getChangedFilesForPR(event);
   } else if (isBranchPush && !forceAll) {
-    await resolveDiffBase(event);
     changedFiles = await getChangedFilesForPush(event);
     // null -> fall through to the full matrix (e.g. first push, API truncated,
     // network failure).
