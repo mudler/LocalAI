@@ -647,9 +647,13 @@ async def serve(address):
     # Gracefully shutdown the server on SIGTERM or SIGINT
     loop = asyncio.get_event_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(
-            sig, lambda: asyncio.ensure_future(server.stop(5))
-        )
+        try:
+            loop.add_signal_handler(
+                sig, lambda: asyncio.ensure_future(server.stop(5))
+            )
+        except NotImplementedError:
+            # Windows' ProactorEventLoop has no add_signal_handler.
+            signal.signal(sig, lambda *_: asyncio.ensure_future(server.stop(5)))
 
     # Start the server
     await server.start()
