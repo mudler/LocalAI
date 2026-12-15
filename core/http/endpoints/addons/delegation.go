@@ -737,6 +737,9 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 				ag.Roles = w.Roles
 				chosen = append(chosen, ag)
 			}
+			slices.SortStableFunc(chosen, func(a, b delegations.DelegatedAgent) int {
+				return delegations.CompareRoleHolders(a.Roles, b.Roles)
+			})
 		}
 		if req.ToolCalls && (!slices.Contains(asks.Ops, contract.ToolCallOp) || len(chosen) == 0) {
 			return failure(c, 400, "Direct tool calls need an add-on that asks for them and an agent")

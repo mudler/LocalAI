@@ -47,7 +47,7 @@ export default function AgentCard({ app, setup, row, number, onTools, onNavigate
     return (
       <div className="ao-agent ao-agent--empty" data-testid="delegation-agent-block">
         {select}
-        {several && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setup.removeAgent(row.key)} data-testid="delegation-remove-agent">{t('delegation.removeAgent')}</Button>}
+        {(several || row.extra) && <Button variant="ghost" size="sm" disabled={busy} onClick={() => setup.removeAgent(row.key)} data-testid="delegation-remove-agent">{t('delegation.removeAgent')}</Button>}
       </div>
     )
   }
