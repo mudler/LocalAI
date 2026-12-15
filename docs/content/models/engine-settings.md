@@ -532,6 +532,7 @@ settings the profile changed, with **Undo**.
 | Use smaller tiles for expert tails | `localai_mmq_group` | `LLAMA_LOCALAI_MMQ_GROUP` | auto | NVIDIA CUDA | Process the last rows of a prompt with smaller tiles for eligible experts. Auto selects supported shapes on SM80 or integrated NVIDIA GPUs with compute capability 11.0 or later. On also tries other compatible NVIDIA GPUs and shapes. |
 | Tensor cores for gated delta nets | `localai_gdn_mma` | `LLAMA_LOCALAI_GDN_MMA` | auto | NVIDIA CUDA | Auto also permits the tensor core kernel on SM80, Jetson AGX Orin and Thor. Off disables this kernel even where upstream uses it. Results can differ even with greedy decoding. |
 | Process SSM convolutions in one pass | `localai_ssm_conv_prefill` | `LLAMA_LOCALAI_SSM_CONV_PREFILL` | on | NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110, or AMD ROCm gfx1151 | Read the prompt and convolution state in one pass for eligible state space models. This applies to batches of 512 to 2,048 tokens per sequence on SM80, SM120, SM121 and integrated SM110 GPUs. On AMD gfx1151, batches must contain 128 to 2,048 tokens per sequence. Off keeps the upstream implementation. |
+| Pack expert activations directly on GB10 | `localai_direct_pack` | `LLAMA_LOCALAI_DIRECT_PACK` | on | NVIDIA GB10, one visible CUDA device | Pack SwiGLU output directly into Q8_1 for the Q5_K down projection. This requires a single visible GB10, native NVFP4 gate and up projections, 8 of 256 experts and a microbatch of 2,044 or 2,048 tokens. Off runs the packing step separately. |
 
 The backend reads each patch's variable once per process, so it sets the
 variable from the option before it loads the model. A change applies the next
@@ -619,6 +620,7 @@ options:
   - localai_mmq_group:false
   - localai_gdn_mma:false
   - localai_ssm_conv_prefill:false
+  - localai_direct_pack:false
 ```
 
 A model with none of these options is on the **Recommended** profile.

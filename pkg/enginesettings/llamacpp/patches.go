@@ -203,6 +203,11 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0109-cuda-ssm-conv-prefill.patch", Default: PatchOn, Hardware: "NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110, or AMD ROCm gfx1151",
 		Doc: "Read the prompt and convolution state in one pass for eligible state space models. This applies to batches of 512 to 2,048 tokens per sequence on SM80, SM120, SM121 and integrated SM110 GPUs. On AMD gfx1151, batches must contain 128 to 2,048 tokens per sequence. Off keeps the upstream implementation.",
 	},
+	{
+		Option: "localai_direct_pack", Env: "LLAMA_LOCALAI_DIRECT_PACK",
+		Patch: "0114-direct-pack.patch", Default: PatchOn, Hardware: "NVIDIA GB10, one visible CUDA device",
+		Doc: "Pack SwiGLU output directly into Q8_1 for the Q5_K down projection. This requires a single visible GB10, native NVFP4 gate and up projections, 8 of 256 experts and a microbatch of 2,044 or 2,048 tokens. Off runs the packing step separately.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

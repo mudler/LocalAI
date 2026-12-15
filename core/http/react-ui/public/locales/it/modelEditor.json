@@ -163,6 +163,7 @@
             "options_localai_mmq_group": "Blocchi ridotti per gli esperti",
             "options_localai_gdn_mma": "Tensor core per GDN",
             "options_localai_ssm_conv_prefill": "Calcola le convoluzioni SSM in un solo passaggio",
+            "options_localai_direct_pack": "Comprimi direttamente le attivazioni degli esperti su GB10",
             "options_localai_ngram_auto": "Proponi dal testo quando non c'è un modello bozza",
             "options_spec_adaptive": "Lunghezza adattiva (opzione precedente)",
             "options_spec_mode": "Lunghezza delle bozze"
@@ -654,6 +655,7 @@
             "options_localai_mmq_group": "Auto seleziona forme compatibili su SM80 o sulle GPU NVIDIA integrate con capacità di calcolo 11.0 o superiore. Attivo prova anche altre forme e GPU NVIDIA compatibili.",
             "options_localai_gdn_mma": "La modalità automatica include SM80, Jetson AGX Orin e Thor. Disattivando questa opzione si esclude il kernel su tutte le GPU NVIDIA.",
             "options_localai_ssm_conv_prefill": "Per i modelli a spazio di stato compatibili, legge il prompt e lo stato della convoluzione in un solo passaggio. Vale per batch da 512 a 2048 token per sequenza su SM80, SM120, SM121 e SM110 integrata. Su AMD gfx1151 servono da 128 a 2048 token per sequenza. Disattivato mantiene il calcolo originale.",
+            "options_localai_direct_pack": "Converte direttamente l’uscita di SwiGLU in Q8_1 per la proiezione down Q5_K. Richiede una sola GB10 visibile, proiezioni gate e up native in NVFP4, 8 esperti su 256 e microbatch di 2044 o 2048 token. Se disattivata, la conversione avviene separatamente.",
             "options_localai_ngram_auto": "Senza modello bozza e senza MTP, il server propone token dal testo stesso: copia ciò che seguiva l'ultima volta che sono comparse le parole attuali, e il modello verifica ogni token proposto, quindi l'output è identico. Misura quanto costa proporre e smette dove non conviene, così i modelli eseguiti in parte da disco non perdono nulla. Su GB10 con Qwen3-8B a 1 flusso, le risposte che ripetono il proprio input (modifiche di codice, citazioni) sono state da 2,7 a 5,4 volte più veloci; il resto del testo è rimasto entro l'1% della velocità senza. Un modello con spec_type: none non riceve mai queste proposte, anche con questo interruttore attivo. Disattivo mantiene il comportamento di llama.cpp: senza modello bozza non si propone nulla."
         },
         "fieldHints": {
@@ -683,6 +685,7 @@
             "options_localai_mmq_group": "Può ridurre il tempo di lettura del prompt.",
             "options_localai_gdn_mma": "Il testo può cambiare anche in modalità greedy.",
             "options_localai_ssm_conv_prefill": "Può velocizzare la lettura del prompt nei modelli compatibili.",
+            "options_localai_direct_pack": "Evita un passaggio di conversione separato per i prompt compatibili.",
             "options_localai_ngram_auto": "Le risposte che ripetono testo del prompt, come modifiche di codice e citazioni, arrivano prima; le altre non rallentano.",
             "options_fit_stream": "Cosa fare quando il modello non entra nella memoria di sistema. Automatico legge gli esperti dall'SSD solo quando il modello non entra in memoria. Attivo li legge sempre dall'SSD. Disattivo rifiuta di caricare un modello simile, con un errore chiaro, invece di leggerlo dall'SSD. Il valore predefinito dell'intera istanza è la variabile d'ambiente LOCALAI_FIT_STREAM, e questa impostazione ha la precedenza. Lo streaming legge soltanto dall'SSD e non scrive mai."
         },

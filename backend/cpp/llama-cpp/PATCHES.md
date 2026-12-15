@@ -82,6 +82,7 @@ description. `patch` ignores all of it.
 | `0111-auto-mtp-fit.patch` | When LocalAI detects an embedded MTP head at load time, prefer the placement from 0110 if it fits. Explicit drafting settings take priority. |
 | `0112-short-mtp.patch` | Pause automatic MTP for eight short greedy requests on the SM120 configuration below. Explicit drafting and fast sampling settings take priority. |
 | `0113-hip-ssm-conv-prefill.patch` | HIP prefill convolution on AMD gfx1151. The switch is shared with 0109. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to disable it. |
+| `0114-direct-pack.patch` | On a single NVIDIA GB10, pack routed SwiGLU activations for a Q5_K down projection. Set `LLAMA_LOCALAI_DIRECT_PACK=0` or `localai_direct_pack:false` to disable it. |
 
 ## Runtime switches
 
@@ -105,6 +106,7 @@ switches, `true` requests the kernel and `false` disables it.
 `false` to use the autoregressive kernel on all NVIDIA GPUs.
 0109 is on for eligible shapes on SM80, SM120, SM121 and integrated SM110 GPUs.
 0113 uses the same switch on AMD gfx1151 with a different shape check.
+0114 is on for eligible NVFP4 and Q5_K projections on a single NVIDIA GB10.
 0014 also reads `2` from the environment, which the option never writes.
 
 After a load the backend reports what each switch does on the model's
@@ -5247,3 +5249,84 @@ and 7.72% at microbatch 2,048. The 128-token prompt showed no consistent
 HTTP gain. Median decode changes ranged from -0.67% to +0.45%. One run
 at microbatch 512 slowed by 36% during decode with a 512-token prompt.
 The other five pairs did not reproduce that loss.
+
+## Rules for 0114 (direct activation packing on GB10)
+
+The NVFP4 gate and up projections already share a CUDA kernel. On a
+matching graph, this kernel now packs its SwiGLU result in Q8_1 format
+for the Q5_K down projection. The down projection reuses the same expert
+order. Weights, the gate and up matrix products, and the down matrix
+product retain their original formats and reductions.
+
+- Require one visible physical and logical CUDA device, an integrated
+  SM121 GPU with native FP4 support. The patch report indicates device
+  eligibility. Actual dispatch also requires all the checks below.
+- Require eight of 256 experts, a width of 2,048 and an expert width of
+  512. The microbatch must contain exactly 2,044 or 2,048 tokens. The
+  smaller size occurs when the server holds back a four-token tail.
+- Match the same input and expert IDs on both projections. Only the down
+  projection may consume the SwiGLU output. Require F32 activations,
+  compatible contiguous weights, native FP4 activation quantization on
+  gate and up, and a 64-column tile on both operations.
+- Keep the graph's F32 SwiGLU buffer for packed data. Check capacity,
+  alignment, overlapping inputs and shared memory before dispatch.
+  Do not zero skipped experts until the input has been consumed. The
+  down output may reuse that input. Set every skipped output row to zero.
+- Set `LLAMA_LOCALAI_DIRECT_PACK=0` or `localai_direct_pack:false` to
+  restore separate packing and routing. Enabling the switch does not
+  override the device, graph or memory checks. Forcing 0106 keeps its
+  original dispatch.
+- On a pin update, check the Q8_1 DS4 layout, tile geometry, skipped
+  IDs, scale handling and graph lifetimes. Apply the test diff below
+  after the main series. Build the test for the target device. Compare
+  the default with the disabled path. Confirm activation in a CUDA
+  trace. A passing test on a device with no dispatch tests fallback only.
+
+```sh
+patch -d llama.cpp -p1 --fuzz=0 < patches/tests/0114-direct-pack-tests.diff
+cmake --build llama.cpp/build --target test-backend-ops
+llama.cpp/build/bin/test-backend-ops test -b CUDA0 -o LOCALAI_DIRECT_PACK
+LLAMA_LOCALAI_DIRECT_PACK=0 llama.cpp/build/bin/test-backend-ops test -b CUDA0 -o LOCALAI_DIRECT_PACK
+```
+
+### Prefill measurements for 0114
+
+We compared the default with `LLAMA_LOCALAI_DIRECT_PACK=0` in the same
+llama-server binary on GB10, with CUDA 13.0 and llama.cpp `d6affb538`.
+We used [WhiskyAKM's Qwen4 35B A3B GGUF](https://huggingface.co/WhiskyAKM/Qwen4-35B-A3B-NVFP4-GGUF/blob/7bf7807b760670652d8f68e5255837e0e063e46a/qwen4-35b-a3b-iq4_nl-nvfp4.gguf)
+with NVFP4 gate and up weights and Q5_K down weights. The server used
+a 32,768-token context, F16 KV, flash attention, batch and microbatch
+2,048, and CPU placement for the per-layer token embedding. Fit and
+repacking were off.
+
+For each length we ran four pairs of server launches, reversing the
+order between pairs. Each launch served a warmup and three measured
+greedy requests with 128 output tokens and no prompt reuse. Rates and
+times are medians. Changes are medians of the 12 paired ratios.
+
+| Prompt tokens | Prefill tokens/s off → default | Prefill change | First token ms off → default | Decode change | End-to-end output rate change |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4,096 | 2,728 → 2,776 | +1.82% | 1,568 → 1,539 | −0.58% | +0.38% |
+| 16,384 | 2,784 → 2,840 | +1.94% | 6,103 → 5,979 | −0.14% | +1.38% |
+
+All 24 requests improved prefill. All 32 single-stream responses matched
+including warmups. In separate checks at these lengths all 256 greedy
+and 256 sampled token IDs matched (temperature 0.65, seed 1). The eight
+operator cases matched the original graph exactly for both lengths of
+microbatch, including mixed or entirely masked experts and zero inputs.
+A separate CUDA trace at 16,384 tokens recorded 312 direct launches.
+The number of routing launches fell from 624 to 312.
+
+With 512 output tokens after a 4,096-token prompt, all four measured
+pairs improved prefill (+2.09%). Decode fell by 0.34% and the output
+rate over the entire request changed by +0.06%. This optimization
+targets time to first token. It does not accelerate token generation.
+
+For 512-token inputs and 128 output tokens, six paired bursts across
+two pairs of launches gave a 1.79% drop in aggregate throughput at
+four streams and a 0.94% gain at eight. At four streams, first-token
+latency rose by 2.09% and the direction of the throughput change
+reversed between launch pairs. Separate traces of these short workloads
+showed no direct packing. With the same prompts assigned to the same slots on
+fresh servers, all 1,536 greedy and 1,536 sampled token IDs matched.
+Independent bursts could return different text, even with 0114 off.

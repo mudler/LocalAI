@@ -47,6 +47,7 @@ static nlohmann::json gb10_report() {
         "switches":{"localai_mmq_group":{"state":"on"},
         "localai_gdn_mma":{"state":"off"},
         "localai_ssm_conv_prefill":{"state":"on"},
+        "localai_direct_pack":{"state":"on"},
         "localai_pdl_stage":{"state":"on"},"localai_mmq_few_start":{"state":"on"},
         "localai_moe_group_small":{"state":"on","detail":"q5_0,mxfp4"},
         "localai_mmq_stream_k_order":{"state":"on"},"localai_fa_ncols2":{"state":"off"},"localai_mmq_fused_iq":{"state":"on"},"localai_fa_q4_0_rows":{"state":"on"},"localai_li_small_tile":{"state":"on"},"localai_hc_norm":{"state":"on"},
@@ -94,6 +95,7 @@ int main() {
         EXPECT(state_of(r, "localai_mmq_group") == "on");
         EXPECT(state_of(r, "localai_gdn_mma") == "off");
         EXPECT(state_of(r, "localai_ssm_conv_prefill") == "on");
+        EXPECT(state_of(r, "localai_direct_pack") == "on");
         const auto off = build_engine_defaults({}, nullptr, {}, env_of({{"LLAMA_LOCALAI_MTP_LOOKUP", "0"}}));
         EXPECT(state_of(off, "localai_mtp_lookup") == "off");
         EXPECT(state_of(r, "localai_li_small_tile") == "on");
@@ -120,6 +122,7 @@ int main() {
         const auto r = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA Thor", true}}, rep, {}, env_of({}));
         EXPECT(state_of(r, "localai_split_gate") == "on");
         EXPECT(state_of(r, "localai_small_k_inclusive") == "on");
+        EXPECT(state_of(r, "localai_direct_pack") == "not_used");
         EXPECT(state_of(r, "localai_mmvq_geom") == "on");
         EXPECT(state_of(r, "localai_li_small_tile") == "on");
     }
@@ -136,6 +139,7 @@ int main() {
         EXPECT(state_of(r, "localai_moe_group_small") == "on");
         EXPECT(state_of(r, "localai_mmvq_geom") == "on");
         EXPECT(state_of(r, "localai_hc_norm") == "not_used");
+        EXPECT(state_of(r, "localai_direct_pack") == "not_used");
         EXPECT(find_switch(r, "localai_hc_norm")->value("set_by", std::string()) == "model");
     }
 

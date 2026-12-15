@@ -2243,6 +2243,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_SSM_CONV_PREFILL",
       "hardware": "NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110, or AMD ROCm gfx1151"
+    },
+    {
+      "key": "localai_direct_pack",
+      "target": "option",
+      "path": "options",
+      "option": "localai_direct_pack",
+      "type": "bool",
+      "default": "on",
+      "doc": "Pack SwiGLU output directly into Q8_1 for the Q5_K down projection. This requires a single visible GB10, native NVFP4 gate and up projections, 8 of 256 experts and a microbatch of 2,044 or 2,048 tokens. Off runs the packing step separately.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_DIRECT_PACK",
+      "hardware": "NVIDIA GB10, one visible CUDA device"
     }
   ],
   "groups": [
@@ -2618,6 +2631,7 @@
       "name": "Recommended (default)",
       "description": "Every LocalAI speed patch does what its own default says: it runs on the hardware it measured faster on, and nowhere else.",
       "settings": {
+        "localai_direct_pack": null,
         "localai_drop_page_cache": null,
         "localai_fa_ncols2": null,
         "localai_fa_q4_0_rows": null,
@@ -2655,6 +2669,7 @@
       "name": "Upstream llama.cpp",
       "description": "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp.",
       "settings": {
+        "localai_direct_pack": false,
         "localai_drop_page_cache": false,
         "localai_fa_ncols2": false,
         "localai_fa_q4_0_rows": false,

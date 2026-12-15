@@ -82,7 +82,7 @@ export const GB10_DEFAULTS = {
   devices: [{ name: 'NVIDIA GB10', backend: 'CUDA', memory: 'shared', generation: 'sm_121' }],
   switches: [
     ...integrated,
-    ...switches('on', 'mmq_stream_k_order', 'fa_ncols2'),
+    ...switches('on', 'mmq_stream_k_order', 'fa_ncols2', 'direct_pack'),
     sw('moe_group_small', 'on', 'default', 'q5_0,mxfp4'),
     ...switches('off', 'small_k_inclusive', 'mmvq_geom'),
   ],
@@ -93,7 +93,7 @@ export const DISCRETE_DEFAULTS = {
     ...common,
     ...switches('off', 'moe_group_small', 'mmvq_geom', 'li_small_tile'),
     ...switches('not_used', 'mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'drop_page_cache',
-      'split_gate', 'small_k_inclusive', 'hc_norm', 'mmq_fused_iq', 'fa_q4_0_rows', 'mmq_group', 'gdn_mma', 'ssm_conv_prefill'),
+      'split_gate', 'small_k_inclusive', 'hc_norm', 'mmq_fused_iq', 'fa_q4_0_rows', 'mmq_group', 'gdn_mma', 'ssm_conv_prefill', 'direct_pack'),
   ],
 }
 export const NVIDIA_DEFAULTS = {
@@ -102,7 +102,7 @@ export const NVIDIA_DEFAULTS = {
     ...nvidia,
     ...switches('off', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'small_k_inclusive',
       'mmvq_geom', 'li_small_tile', 'hc_norm', 'mmq_group'),
-    ...switches('not_used', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'ssm_conv_prefill'),
+    ...switches('not_used', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'ssm_conv_prefill', 'direct_pack'),
   ],
 }
 export const THOR_DEFAULTS = {
@@ -111,6 +111,7 @@ export const THOR_DEFAULTS = {
     ...integrated,
     ...switches('off', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small'),
     ...switches('on', 'small_k_inclusive', 'mmvq_geom'),
+    sw('direct_pack', 'not_used'),
   ],
 }
 

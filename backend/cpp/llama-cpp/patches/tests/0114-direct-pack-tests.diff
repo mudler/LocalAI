@@ -1,0 +1,141 @@
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -23,6 +23,7 @@
+ #include <algorithm>
+ #include <atomic>
+ #include <array>
++#include <cmath>
+ #include <cfloat>
+ #include <cinttypes>
+ #include <cstdarg>
+@@ -18261,6 +18262,114 @@
+     printf("  %s perf -o 'MUL_MAT.*'\n", argv[0]);
+ }
+
++// Qwen4 MoE prefill. Keep this explicit because the full shape needs over a GiB
++// and the reference must use the same CUDA quantization as the candidate.
++static bool test_direct_pack(ggml_backend_t backend, int tokens) {
++    constexpr int width = 2048, hidden = 512, experts = 256, used = 8;
++    ggml_context_ptr owner(ggml_init({ 2 * 1024 * 1024, nullptr, true }));
++    ggml_context * ctx = owner.get();
++    auto * input = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, width, 1, tokens);
++    auto * ids = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, used, tokens);
++    auto * gate = ggml_new_tensor_3d(ctx, GGML_TYPE_NVFP4, width, hidden, experts);
++    auto * up = ggml_new_tensor_3d(ctx, GGML_TYPE_NVFP4, width, hidden, experts);
++    auto * down = ggml_new_tensor_3d(ctx, GGML_TYPE_Q5_K, hidden, width, experts);
++    auto * gs = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, experts);
++    auto * us = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, experts);
++
++    ggml_cgraph * graph[2];
++    ggml_tensor * out[2];
++    for (int i = 0; i < 2; ++i) {
++        auto * g = ggml_mul_mat_id_ext(ctx, gate, input, ids, gs, nullptr);
++        auto * u = ggml_mul_mat_id_ext(ctx, up, input, ids, us, nullptr);
++        auto * glu = ggml_swiglu_split(ctx, g, u);
++        // DUP keeps the three-node fusion but prevents fusion with the down projection.
++        out[i] = ggml_mul_mat_id(ctx, down, i == 0 ? ggml_dup(ctx, glu) : glu, ids);
++        graph[i] = ggml_new_graph_custom(ctx, 32, false);
++        ggml_build_forward_expand(graph[i], out[i]);
++    }
++
++    ggml_backend_buffer_ptr buf(ggml_backend_alloc_ctx_tensors(ctx, backend));
++    if (!buf) {
++        return false;
++    }
++    std::mt19937 rng(114);
++    auto fill = [&](std::vector<float> & data) {
++        for (auto & x : data) {
++            x = (int(rng() % 2049) - 1024) / 8192.0f;
++        }
++    };
++    std::vector<float> data(ggml_nelements(input));
++    fill(data);
++    ggml_backend_tensor_set(input, data.data(), 0, ggml_nbytes(input));
++    data.resize(experts);
++    for (auto * scale : { gs, us }) {
++        fill(data);
++        for (auto & x : data) {
++            x += 1.0f;
++        }
++        ggml_backend_tensor_set(scale, data.data(), 0, ggml_nbytes(scale));
++    }
++    // Cycle through a small bank of distinct matrices to bound CPU quantization time.
++    data.resize(width * hidden);
++    for (auto * w : { gate, up, down }) {
++        std::vector<uint8_t> bytes(w->nb[2]);
++        for (int j = 0; j < 8; ++j) {
++            fill(data);
++            GGML_ASSERT(ggml_quantize_chunk(w->type, data.data(), bytes.data(), 0, w->ne[1], w->ne[0], nullptr) == bytes.size());
++            for (int e = j; e < experts; e += 8) {
++                ggml_backend_tensor_set(w, bytes.data(), e * bytes.size(), bytes.size());
++            }
++        }
++    }
++
++    std::vector<int32_t> routes(used * tokens);
++    std::vector<float> ref(ggml_nelements(out[0])), got(ref.size());
++    for (const std::string pattern : { "active", "mixed", "masked", "zeros" }) {
++        // Exercise zero input scales on real expert rows, separately from skipped IDs.
++        const bool zeros = pattern == "zeros";
++        if (zeros) {
++            ggml_backend_tensor_memset(input, 0, 0, ggml_nbytes(input));
++        }
++        for (int t = 0; t < tokens; ++t) {
++            for (int j = 0; j < used; ++j) {
++                const bool skip = pattern == "masked" || (pattern == "mixed" &&
++                    (t % 13 == 0 || (t + 3*j) % 5 == 0 || t == tokens - 1));
++                // Uneven expert loads, including partial tiles and wholly masked tokens.
++                routes[t*used + j] = skip ? -1 : (17*t + t/7 + 31*j) % experts;
++            }
++        }
++        ggml_backend_tensor_set(ids, routes.data(), 0, ggml_nbytes(ids));
++        for (int i = 0; i < 2; ++i) {
++            // A skipped row must be cleared even when the previous contents are nonzero.
++            ggml_backend_tensor_memset(out[i], 0xff, 0, ggml_nbytes(out[i]));
++            if (ggml_backend_graph_compute(backend, graph[i]) != GGML_STATUS_SUCCESS) {
++                return false;
++            }
++            ggml_backend_tensor_get(out[i], i == 0 ? ref.data() : got.data(), 0, ggml_nbytes(out[i]));
++        }
++        for (size_t r = 0; r < routes.size(); ++r) {
++            const float * row = got.data() + r*width;
++            bool nonzero = false;
++            for (int col = 0; col < width; ++col) {
++                nonzero |= row[col] != 0.0f;
++                if (!std::isfinite(row[col]) || row[col] != ref[r*width + col]) {
++                    fprintf(stderr, "direct pack T=%d %s row=%zu col=%d expected=%g got=%g\n",
++                            tokens, pattern.c_str(), r, col, ref[r*width + col], row[col]);
++                    return false;
++                }
++            }
++            if (nonzero != (!zeros && routes[r] >= 0)) {
++                fprintf(stderr, "direct pack T=%d %s row=%zu expert=%d has wrong zero state\n",
++                        tokens, pattern.c_str(), r, routes[r]);
++                return false;
++            }
++        }
++        printf("LOCALAI_DIRECT_PACK MUL_MAT_ID+SWIGLU+MUL_MAT_ID T=%d %s rows=%zu OK\n",
++               tokens, pattern.c_str(), routes.size());
++    }
++    return true;
++}
++
+ int main(int argc, char ** argv) {
+     test_mode mode = MODE_TEST;
+     output_formats output_format = CONSOLE;
+@@ -18359,6 +18468,15 @@
+         }
+     }
+
++    if (mode == MODE_TEST && op_names_filter && strcmp(op_names_filter, "LOCALAI_DIRECT_PACK") == 0) {
++        if (!backend_filter || strncmp(backend_filter, "CUDA", 4) != 0) {
++            fprintf(stderr, "select a CUDA backend with -b CUDA0\n");
++            return 1;
++        }
++        ggml_backend_ptr backend(ggml_backend_init_by_name(backend_filter, nullptr));
++        return backend && test_direct_pack(backend.get(), 2044) && test_direct_pack(backend.get(), 2048) ? 0 : 1;
++    }
++
+     if (!test_case_selected(mode, op_names_filter, params_filter, test_file_path)) {
+         fprintf(stderr, "error: no test case matches the filters\n");
+         return 1;
