@@ -1486,7 +1486,7 @@
       "remind": "Recordármelo",
       "unknown": "Paso",
       "filter": "Filtro",
-      "extractor": "JSON Extractor",
+      "extractor": "Data extractor",
       "decision": "Decision"
     },
     "add": {
@@ -1496,8 +1496,8 @@
       "send": "Un mensaje a un canal que aprobaste",
       "inbox": "Una fila en tu Bandeja de entrada",
       "filter": "Seguir solo si se cumplen las condiciones, o quedarse con los elementos de una lista que coinciden",
-      "extractor": "Turn text into JSON that matches a schema",
-      "decision": "A decision model answers questions about an agent answer or a JSON record"
+      "extractor": "Turn text into the fields you define",
+      "decision": "A decision model answers questions about an agent answer or a record"
     },
     "agent": {
       "which": "Qué agente",
@@ -1881,7 +1881,7 @@
       "model": "Model",
       "instructions": "What to extract (optional)",
       "instructionsHint": "Say in words what to look for. The text comes from the step before.",
-      "schema": "Fields of the JSON",
+      "schema": "Fields to extract",
       "name": "Name",
       "type": "Type",
       "items": "Items",
@@ -1898,7 +1898,7 @@
         "list": "List",
         "record": "Record"
       },
-      "force": "Force the model to follow the schema",
+      "force": "Force the model to give exactly these fields",
       "repair": "Ask again with the error when the result does not match (up to twice)"
     },
     "decision": {

@@ -1486,7 +1486,7 @@
       "remind": "알려 주기",
       "unknown": "단계",
       "filter": "필터",
-      "extractor": "JSON Extractor",
+      "extractor": "Data extractor",
       "decision": "Decision"
     },
     "add": {
@@ -1496,8 +1496,8 @@
       "send": "승인한 채널로 보내는 메시지",
       "inbox": "받은 편지함의 한 줄",
       "filter": "조건이 맞을 때만 계속하거나, 목록에서 맞는 항목만 남깁니다",
-      "extractor": "Turn text into JSON that matches a schema",
-      "decision": "A decision model answers questions about an agent answer or a JSON record"
+      "extractor": "Turn text into the fields you define",
+      "decision": "A decision model answers questions about an agent answer or a record"
     },
     "agent": {
       "which": "어떤 에이전트",
@@ -1881,7 +1881,7 @@
       "model": "Model",
       "instructions": "What to extract (optional)",
       "instructionsHint": "Say in words what to look for. The text comes from the step before.",
-      "schema": "Fields of the JSON",
+      "schema": "Fields to extract",
       "name": "Name",
       "type": "Type",
       "items": "Items",
@@ -1898,7 +1898,7 @@
         "list": "List",
         "record": "Record"
       },
-      "force": "Force the model to follow the schema",
+      "force": "Force the model to give exactly these fields",
       "repair": "Ask again with the error when the result does not match (up to twice)"
     },
     "decision": {
