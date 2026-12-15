@@ -14,17 +14,20 @@ import (
 )
 
 // decideForWorkflow is the Decision step's model call: the native
-// DecisionRunner, bound to the named model on each call.
+// DecisionRunner, bound to the named model on each call. The lookup resolves
+// one alias hop, so an automation that references an alias gets the alias
+// target's full config instead of the alias stub's empty Backend.
 func (a *Application) decideForWorkflow(ctx context.Context, model string, req *schema.SystemOneRequest) (*schema.SystemOneResponse, error) {
-	return a.DecisionRunner(model).Decide(ctx, req)
+	return backend.NewDecisionRunner(model, a.resolvedAdapterConfig, a.modelLoader, a.applicationConfig).Decide(ctx, req)
 }
 
 // extractForWorkflow is the JSON Extractor step's model call: one request
 // whose generation is constrained to the JSON schema (a grammar) when the
 // step forces it. The model is resolved on each call, so an edit or a removal
-// takes effect at once.
+// takes effect at once. Resolution follows a single alias hop, so a step that
+// references an alias gets the alias target's full config.
 func (a *Application) extractForWorkflow(ctx context.Context, r node.ExtractRequest) (string, error) {
-	cfg := a.adapterConfig(r.Model)
+	cfg := a.resolvedAdapterConfig(r.Model)
 	if cfg == nil {
 		return "", fmt.Errorf("%w: the model %q is not available", node.ErrUnavailable, r.Model)
 	}
