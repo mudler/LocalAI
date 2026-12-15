@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -66,5 +67,25 @@ var _ = Describe("MCP list pagination", func() {
 		Expect(servers[0].Tools).To(ConsistOf("first", "second"))
 		Expect(servers[0].Prompts).To(ConsistOf("first", "second"))
 		Expect(servers[0].Resources).To(ConsistOf("test://first", "test://second"))
+	})
+
+	It("gives up on a server that never stops returning a cursor", func() {
+		calls := 0
+		_, err := collectPages(func(string) ([]int, string, error) {
+			calls++
+			return []int{calls}, "more", nil
+		})
+		Expect(err).To(HaveOccurred())
+		Expect(calls).To(Equal(maxListPages))
+	})
+
+	It("fails the list when a later page fails", func() {
+		_, err := collectPages(func(cursor string) ([]int, string, error) {
+			if cursor == "" {
+				return []int{1}, "next", nil
+			}
+			return nil, "", errors.New("boom")
+		})
+		Expect(err).To(MatchError("boom"))
 	})
 })

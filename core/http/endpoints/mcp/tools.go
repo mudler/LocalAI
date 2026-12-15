@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"iter"
 	"net/http"
 	"sort"
 	"strings"
@@ -486,17 +485,60 @@ func DiscoverMCPToolsRemote(
 	return resp, nil
 }
 
-// collectPages drains one of the SDK list iterators, which follow nextCursor.
-// A failed page fails the whole list, so that a partial one is never cached.
-func collectPages[T any](pages iter.Seq2[T, error]) ([]T, error) {
+// maxListPages bounds how many pages one list call follows, so a server that
+// keeps returning a cursor cannot hold a request for as long as its context
+// lives.
+const maxListPages = 100
+
+// collectPages follows nextCursor until the server stops returning one. A
+// failed page fails the whole list, so that a partial one is never cached. A
+// server that is still offering pages after maxListPages makes the list fail
+// too, for the same reason.
+func collectPages[T any](page func(cursor string) (items []T, next string, err error)) ([]T, error) {
 	var items []T
-	for item, err := range pages {
+	cursor := ""
+	for range maxListPages {
+		got, next, err := page(cursor)
 		if err != nil {
 			return nil, err
 		}
-		items = append(items, item)
+		items = append(items, got...)
+		if next == "" {
+			return items, nil
+		}
+		cursor = next
 	}
-	return items, nil
+	return nil, fmt.Errorf("the server still returned a cursor after %d pages", maxListPages)
+}
+
+func sessionTools(ctx context.Context, s *mcp.ClientSession) ([]*mcp.Tool, error) {
+	return collectPages(func(cursor string) ([]*mcp.Tool, string, error) {
+		res, err := s.ListTools(ctx, &mcp.ListToolsParams{Cursor: cursor})
+		if err != nil {
+			return nil, "", err
+		}
+		return res.Tools, res.NextCursor, nil
+	})
+}
+
+func sessionPrompts(ctx context.Context, s *mcp.ClientSession) ([]*mcp.Prompt, error) {
+	return collectPages(func(cursor string) ([]*mcp.Prompt, string, error) {
+		res, err := s.ListPrompts(ctx, &mcp.ListPromptsParams{Cursor: cursor})
+		if err != nil {
+			return nil, "", err
+		}
+		return res.Prompts, res.NextCursor, nil
+	})
+}
+
+func sessionResources(ctx context.Context, s *mcp.ClientSession) ([]*mcp.Resource, error) {
+	return collectPages(func(cursor string) ([]*mcp.Resource, string, error) {
+		res, err := s.ListResources(ctx, &mcp.ListResourcesParams{Cursor: cursor})
+		if err != nil {
+			return nil, "", err
+		}
+		return res.Resources, res.NextCursor, nil
+	})
 }
 
 // ListMCPServers returns server info with tool, prompt, and resource names for each session.
@@ -513,7 +555,7 @@ func ListMCPServers(ctx context.Context, sessions []NamedSession) ([]MCPServerIn
 			result = append(result, info)
 			continue
 		}
-		tools, err := collectPages(ns.Session.Tools(ctx, nil))
+		tools, err := sessionTools(ctx, ns.Session)
 		if err != nil {
 			xlog.Error("Failed to list tools from MCP server", "error", err, "server", ns.Name)
 			info.Error = fmt.Sprintf("failed to list tools: %v", err)
@@ -523,7 +565,7 @@ func ListMCPServers(ctx context.Context, sessions []NamedSession) ([]MCPServerIn
 			}
 		}
 
-		prompts, err := collectPages(ns.Session.Prompts(ctx, nil))
+		prompts, err := sessionPrompts(ctx, ns.Session)
 		if err != nil {
 			xlog.Debug("Failed to list prompts from MCP server", "error", err, "server", ns.Name)
 		} else {
@@ -532,7 +574,7 @@ func ListMCPServers(ctx context.Context, sessions []NamedSession) ([]MCPServerIn
 			}
 		}
 
-		resources, err := collectPages(ns.Session.Resources(ctx, nil))
+		resources, err := sessionResources(ctx, ns.Session)
 		if err != nil {
 			xlog.Debug("Failed to list resources from MCP server", "error", err, "server", ns.Name)
 		} else {
@@ -572,7 +614,7 @@ func DiscoverMCPPrompts(ctx context.Context, sessions []NamedSession) ([]MCPProm
 		if ns.Session == nil {
 			continue
 		}
-		prompts, err := collectPages(ns.Session.Prompts(ctx, nil))
+		prompts, err := sessionPrompts(ctx, ns.Session)
 		if err != nil {
 			xlog.Error("Failed to list prompts from MCP server", "error", err, "server", ns.Name)
 			continue
@@ -628,7 +670,7 @@ func DiscoverMCPResources(ctx context.Context, sessions []NamedSession) ([]MCPRe
 		if ns.Session == nil {
 			continue
 		}
-		resources, err := collectPages(ns.Session.Resources(ctx, nil))
+		resources, err := sessionResources(ctx, ns.Session)
 		if err != nil {
 			xlog.Error("Failed to list resources from MCP server", "error", err, "server", ns.Name)
 			continue
