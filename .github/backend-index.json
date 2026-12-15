@@ -133,6 +133,10 @@
       "path": "backend/go/magpie-tts-cpp/",
       "os": ["linux", "darwin"]
     },
+    "meshremesh": {
+      "path": "backend/go/meshremesh/",
+      "os": ["linux", "darwin"]
+    },
     "mlx": {
       "path": "backend/python/mlx/",
       "os": ["linux", "darwin"]
