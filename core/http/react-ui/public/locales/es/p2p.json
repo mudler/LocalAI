@@ -447,6 +447,59 @@
       "save": "Guardar"
     }
   },
+  "folders": {
+    "title": "Carpetas que compartes",
+    "note": "Las instancias emparejadas pueden leer estas carpetas, solo lectura. Al revocar un recurso se corta el acceso al instante.",
+    "add": "Compartir una carpeta",
+    "loadFailed": "No se pudieron cargar las carpetas compartidas.",
+    "failed": "La solicitud falló: {{message}}",
+    "empty": {
+      "title": "No hay carpetas compartidas",
+      "body": "Comparte una carpeta de la ruta de datos con tus instancias emparejadas. Solo podrán leerla."
+    },
+    "col": {
+      "name": "Nombre",
+      "path": "Carpeta",
+      "audience": "Compartida con"
+    },
+    "audience": {
+      "all": "Todas las instancias emparejadas",
+      "some": "{{count}} seleccionadas"
+    },
+    "form": {
+      "title": "Compartir una carpeta",
+      "name": "Nombre",
+      "namePlaceholder": "Notas del proyecto",
+      "path": "Carpeta",
+      "pathPlaceholder": "docs",
+      "pathHint": "Una carpeta dentro de la ruta de datos, por ejemplo docs. Se comparte en solo lectura.",
+      "create": "Compartir",
+      "created": "Compartiendo {{name}}"
+    },
+    "revoke": {
+      "action": "Revocar",
+      "title": "¿Revocar {{name}}?",
+      "body": "Las instancias emparejadas pierden el acceso al instante y las transferencias abiertas se detienen. Los archivos ya en caché siguen en su lado hasta que la desmonten.",
+      "confirm": "Revocar recurso",
+      "done": "{{name}} revocado"
+    },
+    "remote": {
+      "title": "Compartido contigo",
+      "note": "Carpetas que las instancias emparejadas comparten con esta. Móntalas para leerlas, solo lectura, en Archivos. Los archivos se descargan al abrirlos y se guardan en una caché local.",
+      "empty": {
+        "title": "Nada compartido contigo",
+        "body": "Las instancias emparejadas muestran aquí las carpetas que comparten."
+      },
+      "offline": "Sin conexión",
+      "relayed": "Por relay: las descargas necesitan una conexión directa",
+      "mount": "Montar",
+      "unmount": "Desmontar",
+      "mounted": "Montada",
+      "noShares": "No comparte nada contigo",
+      "mountedToast": "{{name}} montada",
+      "unmountedToast": "{{name}} desmontada"
+    }
+  },
   "grant": {
     "all": "Todos los modelos",
     "some_one": "{{count}} modelo",

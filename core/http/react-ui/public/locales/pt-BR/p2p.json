@@ -447,6 +447,59 @@
       "save": "Salvar"
     }
   },
+  "folders": {
+    "title": "Pastas que você compartilha",
+    "note": "Instâncias pareadas podem ler estas pastas, somente leitura. Revogar um compartilhamento corta o acesso na hora.",
+    "add": "Compartilhar uma pasta",
+    "loadFailed": "Não foi possível carregar as pastas compartilhadas.",
+    "failed": "A solicitação falhou: {{message}}",
+    "empty": {
+      "title": "Nenhuma pasta compartilhada",
+      "body": "Compartilhe uma pasta do caminho de dados com suas instâncias pareadas. Elas só poderão lê-la."
+    },
+    "col": {
+      "name": "Nome",
+      "path": "Pasta",
+      "audience": "Compartilhada com"
+    },
+    "audience": {
+      "all": "Todas as instâncias pareadas",
+      "some": "{{count}} selecionadas"
+    },
+    "form": {
+      "title": "Compartilhar uma pasta",
+      "name": "Nome",
+      "namePlaceholder": "Notas do projeto",
+      "path": "Pasta",
+      "pathPlaceholder": "docs",
+      "pathHint": "Uma pasta dentro do caminho de dados, por exemplo docs. É compartilhada somente para leitura.",
+      "create": "Compartilhar",
+      "created": "Compartilhando {{name}}"
+    },
+    "revoke": {
+      "action": "Revogar",
+      "title": "Revogar {{name}}?",
+      "body": "As instâncias pareadas perdem o acesso na hora e as transferências abertas param. Os arquivos que já estão em cache ficam com elas até desmontarem.",
+      "confirm": "Revogar compartilhamento",
+      "done": "{{name}} revogada"
+    },
+    "remote": {
+      "title": "Compartilhado com você",
+      "note": "Pastas que instâncias pareadas compartilham com esta. Monte uma para lê-la, somente leitura, em Arquivos. Os arquivos são baixados ao abrir e mantidos em um cache local.",
+      "empty": {
+        "title": "Nada compartilhado com você",
+        "body": "As instâncias pareadas listam aqui as pastas que compartilham."
+      },
+      "offline": "Offline",
+      "relayed": "Via relay: downloads exigem conexão direta",
+      "mount": "Montar",
+      "unmount": "Desmontar",
+      "mounted": "Montada",
+      "noShares": "Não compartilha nada com você",
+      "mountedToast": "{{name}} montada",
+      "unmountedToast": "{{name}} desmontada"
+    }
+  },
   "grant": {
     "all": "Todos os modelos",
     "some_one": "{{count}} modelo",

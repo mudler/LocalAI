@@ -447,6 +447,59 @@
       "save": "Save"
     }
   },
+  "folders": {
+    "title": "Folders you share",
+    "note": "Paired instances can read these folders, read-only. Revoking a share cuts off access at once.",
+    "add": "Share a folder",
+    "loadFailed": "Could not load the shared folders.",
+    "failed": "The request failed: {{message}}",
+    "empty": {
+      "title": "No folders shared",
+      "body": "Share a folder from the data path with your paired instances. They can only read it."
+    },
+    "col": {
+      "name": "Name",
+      "path": "Folder",
+      "audience": "Shared with"
+    },
+    "audience": {
+      "all": "Every paired instance",
+      "some": "{{count}} selected"
+    },
+    "form": {
+      "title": "Share a folder",
+      "name": "Name",
+      "namePlaceholder": "Project notes",
+      "path": "Folder",
+      "pathPlaceholder": "docs",
+      "pathHint": "A folder inside the data path, for example docs. It is shared read-only.",
+      "create": "Share",
+      "created": "Sharing {{name}}"
+    },
+    "revoke": {
+      "action": "Revoke",
+      "title": "Revoke {{name}}?",
+      "body": "Paired instances lose access at once and open transfers stop. Files they already cached stay on their side until they unmount.",
+      "confirm": "Revoke share",
+      "done": "Revoked {{name}}"
+    },
+    "remote": {
+      "title": "Shared with you",
+      "note": "Folders that paired instances share with this one. Mount one to read it, read-only, in Files. Files are pulled when you open them and kept in a local cache.",
+      "empty": {
+        "title": "Nothing shared with you",
+        "body": "Paired instances list the folders they share here."
+      },
+      "offline": "Offline",
+      "relayed": "Relayed: downloads need a direct connection",
+      "mount": "Mount",
+      "unmount": "Unmount",
+      "mounted": "Mounted",
+      "noShares": "Shares nothing with you",
+      "mountedToast": "Mounted {{name}}",
+      "unmountedToast": "Unmounted {{name}}"
+    }
+  },
   "grant": {
     "all": "All models",
     "some_one": "{{count}} model",

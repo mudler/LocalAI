@@ -6,6 +6,7 @@ import Dialog from '../components/Dialog'
 import AdminPage from '../components/admin/AdminPage'
 import { useHubAuth } from '../components/hub/useHubAuth'
 import P2PTabs, { P2P_SETTINGS_PATH } from '../components/p2p/P2PTabs'
+import FolderShares from '../components/p2p/FolderShares'
 import ShareInstanceDialog from '../components/p2p/ShareInstanceDialog'
 import { Button, Callout, EmptyState, LoadError, Notice, SkeletonRows, StatusChip, Tag, useLoad } from '../components/ui'
 import { copyToClipboard } from '../utils/clipboard'
@@ -141,6 +142,7 @@ function SharingLists({ status, addToast, sharingOpen, setSharingOpen }) {
       <WorkersNote hidden={hiddenWorkers} />
       <InvitesSection invites={invites} now={now} onCancel={cancel} onShare={() => setSharingOpen(true)} />
       <DevicesSection devices={devices} onRevoke={setRevoking} />
+      <FolderShares addToast={addToast} />
       {sharingOpen && (
         <ShareInstanceDialog status={status} addToast={addToast} onChanged={reload} onClose={() => setSharingOpen(false)} />
       )}
