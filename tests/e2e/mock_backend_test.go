@@ -334,6 +334,50 @@ var _ = Describe("Mock Backend E2E Tests", Label("MockBackend"), func() {
 		})
 	})
 
+	Describe("VAD API", func() {
+		It("accepts a multipart file and returns a segment", func() {
+			body := &bytes.Buffer{}
+			mw := multipart.NewWriter(body)
+			Expect(mw.WriteField("model", "mock-vad")).To(Succeed())
+			part, err := mw.CreateFormFile("file", "stub.wav")
+			Expect(err).NotTo(HaveOccurred())
+			_, err = part.Write([]byte{1, 2, 3, 4})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(mw.Close()).To(Succeed())
+
+			req, err := http.NewRequest("POST", apiURL+"/vad", body)
+			Expect(err).NotTo(HaveOccurred())
+			req.Header.Set("Content-Type", mw.FormDataContentType())
+			resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+			Expect(err).NotTo(HaveOccurred())
+			defer func() { _ = resp.Body.Close() }()
+			data, err := io.ReadAll(resp.Body)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(resp.StatusCode).To(Equal(http.StatusOK), string(data))
+
+			var got map[string]any
+			Expect(json.Unmarshal(data, &got)).To(Succeed())
+			segs, ok := got["segments"].([]any)
+			Expect(ok).To(BeTrue())
+			Expect(segs).To(HaveLen(1))
+		})
+
+		It("rejects a multipart body without a file", func() {
+			body := &bytes.Buffer{}
+			mw := multipart.NewWriter(body)
+			Expect(mw.WriteField("model", "mock-vad")).To(Succeed())
+			Expect(mw.Close()).To(Succeed())
+
+			req, err := http.NewRequest("POST", apiURL+"/vad", body)
+			Expect(err).NotTo(HaveOccurred())
+			req.Header.Set("Content-Type", mw.FormDataContentType())
+			resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+			Expect(err).NotTo(HaveOccurred())
+			defer func() { _ = resp.Body.Close() }()
+			Expect(resp.StatusCode).To(Equal(http.StatusBadRequest))
+		})
+	})
+
 	Describe("Audio Diarization API", func() {
 		// Helper: build a multipart/form-data request to /v1/audio/diarization
 		// with a tiny stub WAV. The backend ignores the audio payload

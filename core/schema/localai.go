@@ -135,6 +135,9 @@ type TTSRequest struct {
 type VADRequest struct {
 	BasicModelRequest
 	Audio []float32 `json:"audio" yaml:"audio"` // raw audio samples as float32 PCM
+	// Dst is the temp file of a multipart upload. The handler sets it.
+	// JSON and form binding skip it, so a caller cannot name a server path.
+	Dst string `json:"-" yaml:"-" form:"-"`
 }
 
 type VADSegment struct {

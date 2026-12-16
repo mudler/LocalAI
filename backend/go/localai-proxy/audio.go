@@ -354,9 +354,20 @@ func (p *LocalAIProxy) VAD(req *pb.VADRequest) (pb.VADResponse, error) {
 			End   float32 `json:"end"`
 		} `json:"segments"`
 	}
-	body := map[string]any{"model": p.model(""), "audio": req.GetAudio()}
-	if err := p.postJSON(context.Background(), "/v1/vad", body, &resp); err != nil {
-		return pb.VADResponse{}, err
+	// A file upload is forwarded as multipart, the same way diarization
+	// forwards Dst. The sample array stays a JSON body.
+	if req.GetDst() != "" {
+		fields := url.Values{}
+		fields.Set("model", p.model(""))
+		if err := p.postForm(context.Background(), "/v1/vad",
+			multipartForm{fields: fields, files: []formFile{{field: "file", path: req.GetDst()}}}, &resp); err != nil {
+			return pb.VADResponse{}, err
+		}
+	} else {
+		body := map[string]any{"model": p.model(""), "audio": req.GetAudio()}
+		if err := p.postJSON(context.Background(), "/v1/vad", body, &resp); err != nil {
+			return pb.VADResponse{}, err
+		}
 	}
 	var segments []*pb.VADSegment
 	for _, s := range resp.Segments {
