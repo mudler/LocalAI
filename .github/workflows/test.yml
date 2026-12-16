@@ -309,28 +309,47 @@ jobs:
       - name: Test
         env:
           CGO_ENABLED: '0'
-        run: >-
-          go test -timeout 30m
-          ./pkg/fsperm/...
-          ./pkg/jobobject/...
-          ./pkg/atomicfile/...
-          ./pkg/utils/...
-          ./pkg/system/...
-          ./pkg/xsysinfo/...
-          ./pkg/signals/...
-          ./pkg/safefile/...
-          ./pkg/downloader/...
-          ./pkg/oci/...
-          ./pkg/model/...
-          ./core/gallery/...
-          ./core/cli/...
-          ./core/services/remotes/...
-          ./core/services/studio/connectors/...
-          ./core/services/worker/...
-          ./core/services/addons/runtime/...
-          ./core/services/addons/gateway/...
-          ./core/services/addons/packages/...
-          ./core/services/addons/hostsettings/...
+        run: |
+          # Keep the full output in a file, upload it, and turn the failing
+          # tests into annotations, so the cause is readable without access
+          # to the raw job logs.
+          $pkgs = @(
+            './pkg/fsperm/...',
+            './pkg/jobobject/...',
+            './pkg/atomicfile/...',
+            './pkg/utils/...',
+            './pkg/system/...',
+            './pkg/xsysinfo/...',
+            './pkg/signals/...',
+            './pkg/safefile/...',
+            './pkg/downloader/...',
+            './pkg/oci/...',
+            './pkg/model/...',
+            './core/gallery/...',
+            './core/cli/...',
+            './core/services/remotes/...',
+            './core/services/studio/connectors/...',
+            './core/services/worker/...',
+            './core/services/addons/runtime/...',
+            './core/services/addons/gateway/...',
+            './core/services/addons/packages/...',
+            './core/services/addons/hostsettings/...'
+          )
+          go test -v -timeout 30m @pkgs 2>&1 | Tee-Object -FilePath test-output.txt
+          $code = $LASTEXITCODE
+          $fails = Select-String -Path test-output.txt -Pattern '^\s*--- FAIL|^FAIL\s|^panic:|build failed|\[setup failed\]' | Select-Object -First 40
+          foreach ($f in $fails) {
+            $line = ($f.Line -replace '[\r\n%]', ' ').Trim()
+            Write-Host "::error title=tests-windows::$line"
+          }
+          exit $code
+      - name: Upload Windows test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-windows-output
+          path: test-output.txt
+          if-no-files-found: ignore
 
   # Fast standalone unit tests for the backends' pure C++ helpers - currently the
   # llama-cpp message reconstruction (backend/cpp/llama-cpp/message_content.h),
