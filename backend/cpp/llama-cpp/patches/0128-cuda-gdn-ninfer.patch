@@ -279,10 +279,10 @@ index 000000000..261eeb9e9
 +   limitations under the License.
 diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
 new file mode 100644
-index 000000000..bfecc85a6
+index 000000000..26646e6c1
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
-@@ -0,0 +1,662 @@
+@@ -0,0 +1,666 @@
 +// Chunked gated delta net (GDN) kernels for prompt processing.
 +//
 +// Derived from NInfer, https://github.com/Neroued/ninfer, commit
@@ -951,7 +951,7 @@ index 000000000..bfecc85a6
 +#endif
 diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
 new file mode 100644
-index 000000000..e458e6d12
+index 000000000..29a017926
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
 @@ -0,0 +1,58 @@
