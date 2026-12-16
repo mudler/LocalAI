@@ -88,6 +88,7 @@ description. `patch` ignores all of it.
 | `0116-cuda-hc-post-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, qwen4exp: the gated residual update that ends a block, the norm of the next mix and its q8_1 quantisation run in one kernel. Same arithmetic, bit-identical output. Follows the policy of 0097 (`localai_hc_norm`); `LLAMA_LOCALAI_HC_POST=0` goes back to the kernels of 0097. Rules below. |
 | `0117-cuda-hc-gate-fusion.patch` | CUDA, prompts of 32 tokens or more, qwen4exp: the gate matmul of a hyper-connection mix is computed inside the `DSV4_HC_PRE` kernel with dp4a, so the gate never reaches memory. Same arithmetic, bit-identical output. Follows the policy of 0097 (`localai_hc_norm`); `LLAMA_LOCALAI_HC_GATE=0` runs the matmul. On GB10, Qwen4-35B-A3B read 4K and 16K prompts 8% to 9% faster with 0116 and 0117 together. Rules below. |
 | `0118-skip-resident-prefetch.patch` | Models with per-layer token embeddings (Qwen4, Gemma 4, DeepSeek 4.1, Hy V4) hint the system with `madvise(MADV_WILLNEED)` for every row of the table before each token: about 64 system calls and 0.2 ms before the first kernel of a decode step. When `mincore()` shows that 99.9% or more of the table is in memory, the hints are skipped. Linux only. The output is unchanged. On an RTX PRO 6000, Qwen4-35B-A3B decode is 5% to 10% faster. Rules below. |
+| `0119-cuda-mmvq-pdl-coherent-activation-loads.patch` | CUDA, Hopper and newer: the `vec_dot_*_q8_1` functions of the quantized mat-vec kernel (MMVQ) read the q8_1 activation without `restrict` (`GGML_CUDA_RESTRICT`), so nvcc does not emit `ld.global.nc` for it after the PDL wait. Closes the stale-read hazard that 0014 widens. Bit-identical, speed within noise. Rules below. |
 
 ## Runtime switches
 
@@ -1946,6 +1947,12 @@ The early trigger is safe because a dependent kernel still waits for the full
 completion of this one (`griddepcontrol.wait` semantics) before it reads dst,
 and the code before its own wait never writes.
 
+The early trigger is also the reason for 0119. With it, the kernels after a
+dense MMVQ node are resident while that node still runs, so an SM no longer
+drains between the MMVQ and the kernels that follow. A non-coherent load
+(`ld.global.nc`, SASS `LDG.E.CONSTANT`) of the activation scratch can then hit
+a line that an earlier node left in the L1 of that SM. See the rules for 0119.
+
 `LLAMA_LOCALAI_PDL_STAGE` (read once per process): `0` runs the upstream
 code, `1` (default) stages weights, `2` stages any src0. `2` exists for
 `test-backend-ops`, which does not allocate its tensors as weights. The model
@@ -1997,6 +2004,68 @@ not from PDL itself.
 Drop it when the pin contains an equivalent: watch for MMVQ code before
 `ggml_cuda_pdl_sync()` or a `ggml_cuda_pdl_lc()` in the dense
 `mul_mat_vec_q`.
+
+## Rules for 0119 (CUDA MMVQ activation loads under PDL)
+
+Scope: the CUDA backend, NVIDIA Hopper and newer (`GGML_CUDA_USE_PDL`).
+`ggml/src/ggml-cuda/vecdotq.cuh` (the `block_q8_1 * bq8_1` argument of all
+23 `vec_dot_*_q8_1` functions) and the `vec_dot_q_cuda_t` typedef in `mmvq.cu`.
+`GGML_CUDA_RESTRICT` is `__restrict__` everywhere except on Hopper and newer
+with PDL, where it is empty (upstream ggml-org/llama.cpp#24030). The patch only
+swaps `__restrict__` for it on the activation argument. Weights keep
+`__restrict__` and their non-coherent loads: no kernel of the graph writes them.
+
+The problem. `griddepcontrol.wait` makes the writes of the earlier kernels
+visible to the kernel that waits. PTX allows `ld.global.nc` only for data that
+does not change while the kernel runs. Under PDL the activation (the q8_1 rows
+that `quantize_q8_1` writes) changes while the waiting kernel is resident. A
+non-coherent load can return an old line from the L1 of the SM. This is the
+hazard that the Rust engine loopy found (stale `__ldg` after the wait moved its
+MTP acceptance). In upstream code the kernel arguments are already protected,
+but `vec_dot_*_q8_1` took `const block_q8_1 * __restrict__ bq8_1`, and the
+compiler used that for the loads of the activation after inlining.
+
+Evidence (CUDA 13.0, sm_110a, `cuobjdump -sass` of the `ggml-cuda` objects of
+the series at the pin, 9403 kernels):
+
+- The wait is `ACQBULK`, the trigger is `PREEXIT`. A probe kernel with
+  `cudaGridDependencySynchronize()` and a `const float * __restrict__` read
+  gives `ACQBULK` then `LDG.E.CONSTANT`; without `restrict` it gives `LDG.E`.
+- No kernel has a global load (`LDG`) before `ACQBULK`. The only access before
+  the wait is the 0014 `prefetch.global.L2` of weights.
+- Dense `mul_mat_vec_q` instances with `LDG.E.CONSTANT` after the wait, before
+  0119: Q2_K, Q3_K, Q6_K, IQ4_NL, IQ4_XS, MXFP4, NVFP4, Q1_0, Q2_0 (all
+  `ncols_dst` 1 to 8). The loads at stride 36 bytes from the q8_1 pointer are
+  the activation. After 0119 these instances have none. Q4_0, Q4_1, Q5_0,
+  Q5_1, Q8_0, Q4_K and Q5_K already used plain loads. The IQ1, IQ2 and IQ3
+  types keep `LDG.E.CONSTANT` of their constant lookup tables, which nothing
+  writes, and read the activation with plain loads.
+- Not changed by 0119, listed so that the next audit starts from them:
+  `mul_mat_vec_q_moe` and `localai_mul_mat_vec_q_moe_group` keep non-coherent
+  loads after removing `restrict` on `bq8_1` (other `restrict` arguments);
+  `flash_attn_tile`, `k_get_rows`, `k_set_rows_quant`, `quantize_mmq_q8_1`,
+  `concat`, `cpy_f32_q`, `mul_mat_q_few` carry `LDG.E.CONSTANT` after the wait
+  too. They are upstream code, or 0015, and their predecessor triggers at its
+  start already (upstream `quantize`, `norm`, `rope`).
+
+Result on NVIDIA Thor (sm_110, CUDA 13.0), `LLAMA_LOCALAI_PDL_STAGE` 0 and 1
+and `GGML_CUDA_PDL=0`, 5 runs each, SmolLM3-3B Q4_K_M and Qwen3-0.6B Q4_K_M
+(both contain Q6_K tensors):
+
+- Greedy text of 400 tokens: identical in all 15 runs per model, before and
+  after 0119. The batch-1 perplexity chunks (6 chunks of 128) are identical.
+  So the hazard did not show on this hardware in these runs; the patch removes a
+  load that the PTX rules do not allow, it does not fix a seen failure.
+- Speed, `llama-bench -p 4096 -n 128 -r 3 -fa 1`, 3 alternated repeats, medians
+  of t/s (before, after): SmolLM3 pp4096 2957 and 2955 (-0.1%), tg128 96.9 and
+  96.8 (-0.1%); Qwen3-0.6B pp4096 10723 and 10755 (+0.3%), tg128 280.0 and
+  280.6 (+0.2%). Spread under 1.5%.
+
+Drop it when the pin takes `GGML_CUDA_RESTRICT` (or no `restrict`) on the
+`bq8_1` argument of the `vec_dot_*_q8_1` functions. Re-run this check after a
+bump: dump the SASS of `mmvq.cu.o` for `sm_110a` and `sm_121a`, and list the
+`mul_mat_vec_q` instances with `LDG.E.CONSTANT` after `ACQBULK`; only
+instances of the IQ1, IQ2 and IQ3 types (lookup tables) may remain.
 
 ## Rules for 0015 (CUDA few-row MMQ start per GPU)
 
