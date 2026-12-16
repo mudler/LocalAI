@@ -555,7 +555,7 @@ new file mode 100644
 index 0000000..b2d29be
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-glue.cuh
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,86 @@
 +#pragma once
 +
 +// LocalAI 0125: the closing norm of a GDN layer and the q8_1 quantiser of the matmul after it in one kernel.
