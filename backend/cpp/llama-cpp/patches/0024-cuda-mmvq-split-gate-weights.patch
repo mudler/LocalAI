@@ -1,6 +1,7 @@
 Upstream-Author: JoeyPatricio (@JoeyPatricio)
 Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/33019
 Adapted-by: Ettore Di Giacinto <mudler@localai.io> (only the gate/up read split, behind a runtime switch with shape and hardware defaults; the row-bounds fix is patch 0023 and the test cases are not included)
+Rebase-note: rebased: the new field is in mm.cuh
 
 CUDA: read the gate weights in their own loop in the small-k MMVQ kernel.
 
@@ -16,18 +17,6 @@ ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh, hooks in mmvq.cu and one
 field in common.cuh. Drop it when the pin contains #33019. See
 backend/cpp/llama-cpp/PATCHES.md.
 
-diff --git a/ggml/src/ggml-cuda/common.cuh b/ggml/src/ggml-cuda/common.cuh
-index a207d6093..45dacb971 100644
---- a/ggml/src/ggml-cuda/common.cuh
-+++ b/ggml/src/ggml-cuda/common.cuh
-@@ -1593,6 +1593,7 @@ struct ggml_cuda_mm_fusion_args_device {
-     float * shared_dst = nullptr;
-     uint32_t shared_stride_col_dst = 0;
-     int localai_pdl_stage = 0; // LocalAI: weights the kernel may read before the PDL wait (0014)
-+    bool localai_split_gate = false; // LocalAI: small-k MMVQ reads the gate weights in a second loop (0024)
- };
- 
- struct ggml_cuda_kernel_launch_params {
 diff --git a/ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh b/ggml/src/ggml-cuda/localai-mmvq-split-gate.cuh
 new file mode 100644
 index 000000000..d710185f7
@@ -76,19 +65,31 @@ index 000000000..d710185f7
 +            ((weights->type == GGML_TYPE_Q3_K || weights->type == GGML_TYPE_IQ4_XS) &&
 +             weights->ne[0] == 2048));
 +}
+diff --git a/ggml/src/ggml-cuda/mm.cuh b/ggml/src/ggml-cuda/mm.cuh
+index 1063782b1..613f1a7dd 100644
+--- a/ggml/src/ggml-cuda/mm.cuh
++++ b/ggml/src/ggml-cuda/mm.cuh
+@@ -30,6 +30,7 @@ struct ggml_cuda_mm_fusion_args_device {
+     uint32_t shared_stride_col_dst = 0;
+     ggml_type x_bias_type = GGML_TYPE_F32;
+     int localai_pdl_stage = 0; // LocalAI: weights the kernel may read before the PDL wait (0014)
++    bool localai_split_gate = false; // LocalAI: small-k MMVQ reads the gate weights in a second loop (0024)
+ };
+ 
+ void ggml_cuda_op_mul_mat(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index deaf097fe..995d7f729 100644
+index aa294742b..8c85010a8 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -3,6 +3,7 @@
+@@ -10,6 +10,7 @@
  #include "fusion.cuh"
  #include "unary.cuh"
  #include "vecdotq.cuh"
 +#include "localai-mmvq-split-gate.cuh" // LocalAI: separate gate loop for small k (0024)
  #include "localai-pdl-stage.cuh" // LocalAI: PDL weight staging (0014)
  
- #include <cstdint>
-@@ -894,7 +895,7 @@ static __global__ void mul_mat_vec_q(
+ #include <algorithm>
+@@ -952,7 +953,7 @@ static __global__ void mul_mat_vec_q(
                  tmp[j][i] += vec_dot_q_cuda(
                      vx, &y[j*stride_col_y + kby], kbx_offset + i*stride_row_x + kbx, kqs);
                  if constexpr (has_fusion) {
@@ -97,7 +98,7 @@ index deaf097fe..995d7f729 100644
                          tmp_gate[j][i] += vec_dot_q_cuda(
                              vgate, &y[j*stride_col_y + kby], kbx_offset + i*stride_row_x + kbx, kqs);
                      }
-@@ -903,6 +904,22 @@ static __global__ void mul_mat_vec_q(
+@@ -961,6 +962,22 @@ static __global__ void mul_mat_vec_q(
          }
      }
  
@@ -120,7 +121,7 @@ index deaf097fe..995d7f729 100644
      localai_pdl_stage_trigger(fusion.localai_pdl_stage); // LocalAI: all inputs are read, let the next kernel launch (0014)
  
      __shared__ float tmp_shared[nwarps-1 > 0 ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
-@@ -1685,6 +1702,8 @@ void ggml_cuda_mul_mat_vec_q(
+@@ -1775,6 +1792,8 @@ void ggml_cuda_mul_mat_vec_q(
          }
      }
  
