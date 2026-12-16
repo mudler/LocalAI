@@ -2083,7 +2083,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     const char * selection = std::getenv("LOCALAI_LLAMA_GPU_SELECTION");
     if (selection && (!strcmp(selection, "integrated") || !strcmp(selection, "all")) &&
         params.n_gpu_layers != 0 && request->maingpu().empty() && request->tensorsplit().empty() &&
-        grpc_servers_option.empty() && !std::getenv("LLAMACPP_GRPC_SERVERS")) {
+        rpc_servers.empty()) {
         if (!ggml_backend_reg_count()) {
             ggml_backend_load_all();
         }
