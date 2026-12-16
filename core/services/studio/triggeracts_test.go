@@ -130,6 +130,85 @@ var _ = Describe("the acts of a proposed trigger in a Studio chat", func() {
 	})
 })
 
+var _ = Describe("the rights a trigger's agent does not hold", func() {
+	ctx := context.Background()
+	var (
+		r  *trigRig
+		c  *callScript
+		ag agents.Agent
+		tr triggers.Trigger
+		id string
+	)
+	grant := func(grants ...string) {
+		var err error
+		ag, err = r.svc.SaveAgent(ctx, alice, agents.Agent{ID: ag.ID, Name: "Night Worker", Model: "m", Builtins: append([]string{}, grants...)})
+		Expect(err).NotTo(HaveOccurred())
+	}
+	BeforeEach(func() {
+		c = &callScript{}
+		r = newTrigRig(c.script)
+		ag = agents.Agent{}
+		grant("act.files", "act.spend")
+		tr = r.schedule(studio.TriggerInput{Name: "Nightly", Prompt: "p", AgentID: ag.ID, Acts: []string{"act.files", "act.spend"}})
+		rec, err := r.svc.Create(ctx, alice, studio.CreateInput{AgentID: ag.ID})
+		Expect(err).NotTo(HaveOccurred())
+		id = rec.ID
+	})
+	update := func(acts string) studiotest.ToolResult {
+		return c.call(r, id, "update_trigger", fmt.Sprintf(`{"ref":%q,"name":"Renamed","acts":[%s]}`, studio.TriggerRef(tr.ID), acts))
+	}
+
+	It("refuses an update with the agent's name, every missing right and where to add them", func() {
+		grant()
+		res := update(`"act.files","act.spend","act.send","act.addons"`)
+		Expect(res.Err).To(MatchError(And(
+			ContainSubstring(`the agent "Night Worker", which runs this trigger, does not hold act.send, act.addons`),
+			ContainSubstring("/app/agents/"+ag.ID+"/edit"),
+			Not(ContainSubstring("your agent")),
+			Not(ContainSubstring("act.files")),
+		)))
+	})
+
+	It("refuses a proposal with every missing right at once", func() {
+		grant("act.files")
+		res := c.call(r, id, "propose_trigger", `{"name":"R","prompt":"p","when":"daily 09:00","acts":["act.files","act.send","act.spend"]}`)
+		Expect(res.Err).To(MatchError(And(
+			ContainSubstring(`the agent "Night Worker", which runs this trigger, does not hold act.send, act.spend,`),
+			ContainSubstring("/app/agents/"+ag.ID+"/edit"),
+			Not(ContainSubstring("your agent")),
+		)))
+	})
+
+	It("lets a change that adds nothing through, and the run still drops what the agent lacks", func() {
+		grant()
+		res := update(`"act.spend","act.files"`)
+		Expect(res.Err).NotTo(HaveOccurred())
+		res = update(`"act.files"`)
+		Expect(res.Err).NotTo(HaveOccurred())
+		got, err := r.host.ApplyChange(ctx, alice, lastCard(r, id).ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Acts).To(Equal([]string{"act.files"}))
+		v := r.host.ActsView(ctx, got)
+		Expect(v.ReadOnly).To(BeTrue())
+		Expect(v.Held).To(BeEmpty())
+	})
+
+	It("lists the agent, the acts that apply and the acts the agent lacks", func() {
+		grant("act.files")
+		res := c.call(r, id, "list_triggers", fmt.Sprintf(`{"ref":%q,"include_prompt":true}`, studio.TriggerRef(tr.ID)))
+		Expect(res.Err).NotTo(HaveOccurred())
+		Expect(res.Out).To(And(
+			ContainSubstring(`"agent":"Night Worker"`),
+			ContainSubstring(`"acts":["act.files","act.spend"]`),
+			ContainSubstring(`"acts_held":["act.files"]`),
+			ContainSubstring(`"acts_agent_lacks":["act.spend"]`),
+		))
+		grant()
+		res = c.call(r, id, "list_triggers", fmt.Sprintf(`{"ref":%q,"include_prompt":true}`, studio.TriggerRef(tr.ID)))
+		Expect(res.Out).To(And(ContainSubstring(`"acts_held":[]`), ContainSubstring(`"read_only_why":"agent"`)))
+	})
+})
+
 var _ = Describe("a model changes the acts of a trigger", func() {
 	It("refuses an act the agent does not hold, and widens the acts only when the person applies the change", func() {
 		ctx := context.Background()
@@ -271,6 +350,45 @@ var _ = Describe("the acts of a trigger proposed in a connector chat", func() {
 		setup("act.files")
 		propose(`{` + base + `}`)
 		Expect(fake.texts(chatID, thread)[0]).To(ContainSubstring("Permissions: read only"))
+	})
+
+	Describe("a change of the acts", func() {
+		confirmed := func(acts string, grants ...string) triggers.Trigger {
+			setup(grants...)
+			propose(`{` + base + `,"acts":[` + acts + `]}`)
+			before := len(fake.texts(chatID, thread))
+			say("yes")
+			answered(before + 1)
+			list, err := r.host.ListTriggers(ctx, alice)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list).To(HaveLen(1))
+			return list[0]
+		}
+		loseGrants := func() {
+			_, err := r.svc.SaveAgent(ctx, alice, agents.Agent{ID: r.agent.ID, Name: "Worker", Model: "m", Builtins: []string{studio.CapTriggersPropose}})
+			Expect(err).NotTo(HaveOccurred())
+		}
+
+		It("does not check the acts the trigger already lists", func() {
+			tr := confirmed(`"act.files","act.spend"`, "act.files", "act.spend")
+			approval.Acts = nil
+			loseGrants()
+			acts, err := r.host.CheckChangedActsForTest(ctx, tr, []string{"act.spend"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(acts).To(Equal([]string{"act.spend"}))
+		})
+
+		It("names the agent and every act it lacks, and apart the acts the connection does not allow", func() {
+			approval = &connectors.Approval{Acts: []string{"act.files", "act.send", "act.spend"}}
+			tr := confirmed(`"act.files"`, "act.files")
+			_, err := r.host.CheckChangedActsForTest(ctx, tr, []string{"act.files", "act.send", "act.spend", "act.addons"})
+			Expect(err).To(MatchError(And(
+				ContainSubstring(`the agent "Worker", which runs this trigger, does not hold act.send, act.spend, act.addons`),
+				ContainSubstring("/app/agents/"+r.agent.ID+"/edit"),
+				ContainSubstring("the owner does not allow act.addons for the connection of this trigger"),
+				ContainSubstring("Acts you may ask for: act.files"),
+			)))
+		})
 	})
 
 	Describe("the acts the binding allows", func() {

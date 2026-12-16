@@ -138,6 +138,14 @@ var _ = Describe("the action policy of an unattended run", func() {
 		run(studio.TriggerInput{Route: triggers.Route{Binding: b.ID}})
 		Expect(ended.Status).To(Equal(triggers.StatusBlocked))
 		Expect(ended.Reason).To(ContainSubstring("act.files"))
+		Expect(ended.Reason).To(ContainSubstring("which this trigger does not have"))
+	})
+
+	It("says in the blocked reason when the agent lacks the grant, so the trigger alone cannot give it", func() {
+		setup(connectors.Approval{})
+		_, _ = run(studio.TriggerInput{Acts: []string{"act.files"}, Route: triggers.Route{Binding: b.ID}})
+		Expect(ended.Status).To(Equal(triggers.StatusBlocked))
+		Expect(ended.Reason).To(Equal(`needs act.files, which agent "Worker" does not hold, so adding it to the trigger alone cannot work. Add it to the agent: /app/agents/` + r.agent.ID + `/edit`))
 	})
 
 	It("ends a run as done when its actions were allowed", func() {

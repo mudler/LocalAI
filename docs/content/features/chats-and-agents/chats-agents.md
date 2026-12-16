@@ -934,7 +934,11 @@ What a run holds:
   clear it. The trigger form (the **Permissions** section on the Automations page)
   edits the same list. A model can ask for `acts` only when it proposes a trigger
   (`propose_trigger` takes an optional `acts` list), and only for what its own
-  agent holds; no tool changes the `acts` of a trigger afterwards. The proposal
+  agent holds. `update_trigger` can change the list later: each act it adds must
+  be held by the agent of the trigger (and allowed by the connection, for a
+  trigger from a messaging app), while an act that the trigger already lists does
+  not block a change. The refusal names that agent, all the acts it lacks and its
+  edit page. The change waits for you on its card. The proposal
   card lists them, and confirming it grants exactly those. A proposal from a
   chat of a messaging app carries only the acts that the binding allows
   (`approval.acts`, see [Runs may act]({{% relref "/features/chat-apps/actions#runs-may-act" %}})) and the
@@ -971,7 +975,10 @@ to do; the owner can allow act.files for this run." The model then reports it in
 its answer. The refusal is a result, not an error, so the model does not retry.
 Each call of a tool that is not a read writes one log line, `studio: unattended
 action`, with the chat, the trigger or job, the tool, `allowed`, `reason`
-(`granted`, `not_granted` or `read_only`) and the missing grant.
+(`granted`, `not_granted` or `read_only`) and the missing grant. A trigger run
+that was refused a grant ends as blocked, and its reason says when the agent of
+the trigger does not hold that grant: then you must add it to the agent, because
+adding it to the trigger alone does not help.
 
 ### Triggers of an agent with a folder
 
@@ -1138,11 +1145,13 @@ The model can also change the triggers you already have. `list_triggers` gives
 each trigger a short `ref` (for example `t1a2b3c4d`): it stays the same for the
 trigger and it is not the trigger's id. The list shows no prompts. To read the
 prompt and the other settings of one trigger, the model passes its `ref` with
-`include_prompt: true`. A `ref` of another user's trigger, or one that does not
+`include_prompt: true`. Each row names the agent that runs the trigger, and with
+`include_prompt` it also gives `acts` (what the trigger lists), `acts_held` (what
+applies to a run) and `acts_agent_lacks` (what its agent does not hold). A `ref` of another user's trigger, or one that does not
 exist, is an error for the model. The model can also name a trigger by its
 exact name when only one trigger has that name.
 
-- `update_trigger {ref, name, prompt, when, time_zone, daily_cap, run_limit, enabled, reads, writes, widget, estimated_tokens}`
+- `update_trigger {ref, name, prompt, when, time_zone, daily_cap, run_limit, enabled, reads, writes, widget, estimated_tokens, acts, delivery}`
   changes the fields it names and keeps the others. The same rules as for a
   proposal apply: a schedule that changes runs at most once every 5 minutes, the
   folder and the `writes` file must be in your files. A change of anything

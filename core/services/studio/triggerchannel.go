@@ -3,7 +3,7 @@ package studio
 import (
 	"context"
 	"errors"
-	"slices"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -339,39 +339,69 @@ func (h *Triggers) checkDeliveryChange(ctx context.Context, a deliveryAsker, tar
 }
 
 // checkChangedActs checks, as a proposal's acts are checked, the acts that a
-// change asks for: names that exist, a trigger that is not read only, nothing
-// the agent of the trigger does not hold and, for a trigger that a messaging
-// app proposed, nothing the owner does not allow for that connection. The
-// change still waits for the person on its card.
+// change asks for: names that exist and, for the acts it adds, a trigger that
+// is not read only, nothing the agent of the trigger does not hold and, for a
+// trigger that a messaging app proposed, nothing the owner does not allow for
+// that connection. An act the trigger already lists is not checked again, so
+// that it does not block an unrelated or narrowing change; a run still drops
+// what the agent lacks (triggerPolicy). The change still waits for the person
+// on its card.
 func (h *Triggers) checkChangedActs(ctx context.Context, target triggers.Trigger, names []string) ([]string, error) {
-	grants := h.svc.AgentGrants(ctx, target.Owner, target.AgentID)
-	if !target.Route.FromConnector() {
-		acts, err := checkProposedActs(names, target.AgentID, grants, false)
-		if acts == nil {
-			acts = []string{}
-		}
-		return acts, err
-	}
-	asked, err := checkProposedActs(names, "", nil, target.Route.ReadOnly)
+	connector := target.Route.FromConnector()
+	acts, err := cleanActs(names)
 	if err != nil {
+		return nil, err
+	}
+	if acts == nil {
+		acts = []string{}
+	}
+	var added []string
+	for _, n := range acts {
+		if !withinCeiling(n, target.Acts) {
+			added = append(added, n)
+		}
+	}
+	if len(added) == 0 {
+		return acts, nil
+	}
+	grants := h.svc.AgentGrants(ctx, target.Owner, target.AgentID)
+	if !connector {
+		if target.AgentID != "" {
+			if lacked := lackedActs(added, grants); len(lacked) > 0 {
+				return nil, h.agentLacksError(ctx, target.Owner, target.AgentID, lacked)
+			}
+		}
+		return acts, nil
+	}
+	if _, err := checkProposedActs(added, target.Route.ReadOnly); err != nil {
 		return nil, err
 	}
 	if h.svc.connectors == nil {
 		return nil, errors.New("connections to messaging apps are off on this server")
 	}
 	ap := h.svc.connectors.ApprovalOf(ctx, target.Route.Binding)
-	kept, dropped := limitConnectorActs(asked, ap, grants)
-	if !dropped.Empty() {
-		may := requestableActs(ap, grants)
-		list := "none"
-		if len(may) > 0 {
-			list = strings.Join(may, ", ")
+	var refused []string
+	if lacked := lackedActs(added, grants); len(lacked) > 0 {
+		refused = append(refused, h.agentLacksError(ctx, target.Owner, target.AgentID, lacked).Error())
+	}
+	var unallowed []string
+	for _, n := range added {
+		if !ap.AllowsAct(n) {
+			unallowed = append(unallowed, n)
 		}
-		return nil, bad("the acts %s are not available to this trigger (the owner does not allow them for its connection, or its agent does not hold them). Acts you may ask for: %s",
-			strings.Join(append(slices.Clone(dropped.Binding), dropped.Agent...), ", "), list)
 	}
-	if kept == nil {
-		kept = []string{}
+	if len(unallowed) > 0 {
+		refused = append(refused, fmt.Sprintf("the owner does not allow %s for the connection of this trigger. Leave that out", strings.Join(unallowed, ", ")))
 	}
-	return kept, nil
+	if len(refused) == 0 {
+		return acts, nil
+	}
+	list := "none"
+	if may := requestableActs(ap, grants); len(may) > 0 {
+		list = strings.Join(may, ", ")
+	}
+	for i := range refused {
+		refused[i] = strings.TrimPrefix(refused[i], ErrBadTrigger.Error()+": ")
+	}
+	return nil, bad("%s. Acts you may ask for: %s", strings.Join(refused, ". Also, "), list)
 }

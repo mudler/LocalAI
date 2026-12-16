@@ -982,7 +982,9 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 		if missing, ok := h.svc.refusedActs.LoadAndDelete(chatID); ok && status == triggers.StatusDone && reason == "" {
 			// The run ended, but an action it tried was refused: the owner has
 			// to grant it before the run can do its job.
-			status, reason = triggers.StatusBlocked, "needs "+missing.(string)+", which this trigger does not have"
+			ctx, done := context.WithTimeout(context.Background(), finishTimeout)
+			status, reason = triggers.StatusBlocked, h.missingGrantReason(ctx, t, missing.(string))
+			done()
 		}
 		recordOnly := false
 		if status == triggers.StatusDone && reason == "" {

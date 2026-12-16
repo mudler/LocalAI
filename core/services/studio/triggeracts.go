@@ -2,7 +2,10 @@ package studio
 
 import (
 	"context"
+	"fmt"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
@@ -58,12 +61,11 @@ func (h *Triggers) ActsView(ctx context.Context, t triggers.Trigger) ActsView {
 	return v
 }
 
-// checkProposedActs checks the acts a model asks for in a proposal. They must
-// be valid names and lie within the act.* grants of the agent of the chat; a
-// chat without an agent is the person's own and has no ceiling but the list.
-// The model cannot name more than the agent holds, and nothing after the
-// person confirms: no tool changes the acts of a trigger.
-func checkProposedActs(names []string, agentID string, grants []string, readOnly bool) ([]string, error) {
+// checkProposedActs checks the acts a model asks for: names that exist, on a
+// trigger that is not read only. The caller checks them against the grants of
+// the agent (lackedActs). The model cannot name more than the agent holds, and
+// nothing changes what a run may do before the person confirms it.
+func checkProposedActs(names []string, readOnly bool) ([]string, error) {
 	acts, err := cleanActs(names)
 	if err != nil {
 		return nil, err
@@ -74,16 +76,71 @@ func checkProposedActs(names []string, agentID string, grants []string, readOnly
 	if readOnly {
 		return nil, bad("access read_only cannot come with acts; leave acts out, or use read_write")
 	}
-	if agentID == "" {
-		return acts, nil
-	}
+	return acts, nil
+}
+
+// lackedActs are all the names of acts that the grants of an agent do not
+// cover.
+func lackedActs(acts, grants []string) []string {
 	ceiling := actNames(grants)
+	var out []string
 	for _, n := range acts {
 		if !withinCeiling(n, ceiling) {
-			return nil, bad("your agent does not hold %s, so a trigger cannot get it. Leave it out; the owner can add it to the agent first", n)
+			out = append(out, n)
 		}
 	}
-	return acts, nil
+	return out
+}
+
+// agentNameRunes keeps a long agent name from pushing the rest of a run's
+// reason past triggers.ReasonLen.
+const agentNameRunes = 30
+
+// agentLabel is the display name of the agent of a trigger, quoted, and the
+// page where the user edits it. The page is "" for an agent that is not the
+// user's own: only its owner can change what it holds.
+func (h *Triggers) agentLabel(ctx context.Context, owner, agentID string) (name, page string) {
+	ag, err := h.svc.chatAgent(ctx, principal(owner), agentID)
+	if err != nil {
+		return "of this trigger", ""
+	}
+	name = strconv.Quote(cutRunes(ag.Name, agentNameRunes))
+	if _, err := h.svc.Agent(ctx, owner, agentID); err == nil {
+		page = "/app/agents/" + url.PathEscape(agentID) + "/edit"
+	}
+	return name, page
+}
+
+// agentLacksError refuses acts that the agent of a trigger does not hold. It
+// names the agent: the chat that reads it may run another agent or none, so
+// "your agent" would send the model looking at itself.
+func (h *Triggers) agentLacksError(ctx context.Context, owner, agentID string, lacked []string) error {
+	name, page := h.agentLabel(ctx, owner, agentID)
+	it := "it"
+	if len(lacked) > 1 {
+		it = "them"
+	}
+	fix := "only the owner of that agent can add " + it + " to it"
+	if page != "" {
+		fix = fmt.Sprintf("the owner can add %s to the agent first, on its edit page (%s)", it, page)
+	}
+	return bad("the agent %s, which runs this trigger, does not hold %s, so a trigger cannot get %s. Leave %s out; %s",
+		name, strings.Join(lacked, ", "), it, it, fix)
+}
+
+// missingGrantReason is why a run that was refused the grant missing ended as
+// blocked. When the agent lacks the grant, adding it to the trigger does
+// nothing, so the reason must say where it has to be added.
+func (h *Triggers) missingGrantReason(ctx context.Context, t triggers.Trigger, missing string) string {
+	if t.AgentID == "" || withinCeiling(missing, actNames(h.svc.AgentGrants(ctx, t.Owner, t.AgentID))) {
+		return "needs " + missing + ", which this trigger does not have"
+	}
+	name, page := h.agentLabel(ctx, t.Owner, t.AgentID)
+	fix := "Only the agent's owner can add it"
+	if page != "" {
+		fix = "Add it to the agent: " + page
+	}
+	return fmt.Sprintf("needs %s, which agent %s does not hold, so adding it to the trigger alone cannot work. %s", missing, name, fix)
 }
 
 // sameActs says whether two lists name the same acts, in any order.
