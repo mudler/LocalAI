@@ -25,7 +25,8 @@ few-row MMQ.
 
 Switch: LLAMA_LOCALAI_MOE_GROUPS, read once. 0 = the upstream choice, 1 = on for
 every NVIDIA GPU with MMQ, unset = on for NVIDIA Thor (sm_110) only, where it
-measured faster. It is a backend-only A/B switch with no model option. See
+measured faster. The model option localai_moe_groups sets it, and the patch
+report of 0090 says on, off or not used per device. See
 backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-moe-group-range.cuh b/ggml/src/ggml-cuda/localai-moe-group-range.cuh
@@ -241,3 +242,25 @@ index a34396d..c1fc908 100644
      GGML_ASSERT(nbytes_shared <= ggml_cuda_info().devices[ggml_cuda_get_device()].smpb);
      const dim3 num_blocks(n_tokens*n_expert_used, block_num_y, 1);
      const dim3 block_size(CUDA_QUANTIZE_BLOCK_SIZE_MMQ, 1, 1);
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -12,6 +12,7 @@
+ #include "localai-fa-ncols2.cuh"      // 0012
+ #include "localai-pdl-stage.cuh"      // 0014
+ #include "localai-expert-prefetch.cuh" // 0120
++#include "localai-moe-group-range.cuh" // 0121
+ #include "localai-mmq-few-start.cuh"  // 0015
+ #include "localai-mmvq-split-gate.cuh"   // 0024
+ #include "localai-mmvq-small-k-limit.cuh" // 0025
+@@ -153,6 +154,10 @@
+             localai_report_switch(out, first, "localai_expert_pf",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_expert_pf_enabled(id) ? "on" : "off");
+ 
++            // 0121: the token range of few-row MMQ and the full-MMQ tile; the automatic choice runs it on Thor only.
++            localai_report_switch(out, first, "localai_moe_groups",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_moe_groups_enabled(cc) ? "on" : "off");
++
+             // 0109: device policy. Each prefill also has to match the graph and layout.
+             localai_report_switch(out, first, "localai_direct_pack",
+                 !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");

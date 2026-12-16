@@ -95,7 +95,7 @@ test('engine settings: blocks follow the schema groups; composite settings are l
 
 test('engine settings: the patch switches carry their variable and hardware, in a group of their own', () => {
   const patches = groupItems(schema).find(g => g.id === 'localai_patches')
-  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_mmq_stream_k_order', 'options.localai_fa_ncols2', 'options.localai_pdl_stage', 'options.localai_mmq_few_start', 'options.localai_moe_group_small', 'options.localai_drop_page_cache', 'options.localai_fast_sample', 'options.localai_graph_arenas', 'options.localai_split_gate', 'options.localai_small_k_inclusive', 'options.localai_mmvq_geom', 'options.localai_li_small_tile', 'options.localai_hc_norm', 'options.localai_rdna35_q6k_mmq', 'options.localai_rdna35_fa_wmma_nogqa', 'options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa', 'options.localai_moe_stream', 'options.localai_moe_prefetch', 'options.localai_moe_cache_preload', 'options.localai_mmq_fused_iq', 'options.localai_fa_q4_0_rows', 'options.localai_ngram_auto', 'options.localai_mtp_lookup', 'options.localai_mmq_group', 'options.localai_gdn_mma', 'options.localai_ssm_conv_prefill', 'options.localai_direct_pack', 'options.localai_expert_pf'])
+  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_mmq_stream_k_order', 'options.localai_fa_ncols2', 'options.localai_pdl_stage', 'options.localai_mmq_few_start', 'options.localai_moe_group_small', 'options.localai_drop_page_cache', 'options.localai_fast_sample', 'options.localai_graph_arenas', 'options.localai_split_gate', 'options.localai_small_k_inclusive', 'options.localai_mmvq_geom', 'options.localai_li_small_tile', 'options.localai_hc_norm', 'options.localai_rdna35_q6k_mmq', 'options.localai_rdna35_fa_wmma_nogqa', 'options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa', 'options.localai_moe_stream', 'options.localai_moe_prefetch', 'options.localai_moe_cache_preload', 'options.localai_mmq_fused_iq', 'options.localai_fa_q4_0_rows', 'options.localai_ngram_auto', 'options.localai_mtp_lookup', 'options.localai_mmq_group', 'options.localai_gdn_mma', 'options.localai_ssm_conv_prefill', 'options.localai_direct_pack', 'options.localai_expert_pf', 'options.localai_moe_groups'])
   // Every switch is a bool of the LocalAI backend with its variable and hardware.
   for (const i of patches.items) {
     assert.equal(i.type, 'bool', i.id)
@@ -134,6 +134,7 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_ssm_conv_prefill': 'NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110, or AMD ROCm gfx1151',
     'options.localai_direct_pack': 'One visible CUDA device, GB10 or discrete SM120 with 170 or 188 SMs',
     'options.localai_expert_pf': 'NVIDIA CUDA',
+    'options.localai_moe_groups': 'NVIDIA CUDA',
   })
   const fewrow = byId['options.localai_metal_moe_fewrow']
   assert.equal(fewrow.type, 'bool')
@@ -170,6 +171,7 @@ test('engine settings: the MoE group switch is Auto when unset, and On or Off wr
   assert.equal(byId['options.localai_ssm_conv_prefill'].default, 'on')
   assert.equal(byId['options.localai_direct_pack'].default, 'on')
   assert.equal(byId['options.localai_expert_pf'].default, 'auto')
+  assert.equal(byId['options.localai_moe_groups'].default, 'auto')
   const values = { options: ['keep:1'] }
   assert.equal(readItem(values, item), undefined)
   writeItem(values, item, true)
@@ -530,7 +532,7 @@ test('engine settings: the patches profile reads Recommended, Upstream llama.cpp
   assert.ok(schema.patchProfiles.every(p => p.profile && p.set === PATCHES_SET))
   const [recommended, upstream] = schema.patchProfiles
   const switches = schema.items.filter(i => i.group === PATCHES_GROUP)
-  assert.equal(switches.length, 29)
+  assert.equal(switches.length, 30)
   // Both profiles name every switch of the group, so a new switch is part of them.
   assert.deepEqual(Object.keys(recommended.settings).sort(), switches.map(i => i.id).sort())
   assert.deepEqual(Object.keys(upstream.settings).sort(), switches.map(i => i.id).sort())
@@ -589,7 +591,7 @@ test('engine settings: picking a patches profile writes or removes the switches 
   const edited = { ...up, options: up.options.filter(e => e !== 'localai_pdl_stage:false') }
   assert.equal(held(edited), CUSTOM_PROFILE)
   const changes = describeChanges(schema, { context_size: 8192, options: ['keep:1'] }, up)
-  assert.equal(changes.length, 29)
+  assert.equal(changes.length, 30)
 })
 
 test('engine settings: the Inkling command fills every field', () => {

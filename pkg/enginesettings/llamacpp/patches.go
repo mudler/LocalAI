@@ -213,6 +213,11 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0120-cuda-mmvq-expert-prefetch.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
 		Doc: "Decode of mixture-of-experts models: once a mat-vec block knows its expert, it asks for all the weight rows of that expert into the L2 cache before it reads them, so the loop does not wait for each step. The output is bit-identical. Auto runs it only on DGX Spark (GB10), where a 35B-A3B model with 3B active parameters decoded one stream 2.3% faster and four and eight streams were unchanged; on Jetson Thor it was 0.8% to 2.5% slower. On runs it on every NVIDIA GPU. Off runs the upstream code.",
 	},
+	{
+		Option: "localai_moe_groups", Env: "LLAMA_LOCALAI_MOE_GROUPS",
+		Patch: "0121-cuda-moe-group-range.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Mixture-of-experts models with 25 to 128 tokens in one batch (many streams decoding or drafting at once, verify rounds of a draft model, short prompt chunks): the few-row quantized matmul takes up to 64 tokens instead of 24, and the full one uses a 16 column tile instead of 8. This changes the numerical output slightly, in the last bits, for batches of 25 to 64 tokens. Auto runs it only on Jetson Thor, where decode and drafting with 8 and 16 streams were 2% to 22% faster and prompts and one-stream decode were unchanged; on DGX Spark (GB10) it was within noise. On runs it on every NVIDIA GPU. Off runs the upstream choice and keeps the old output.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

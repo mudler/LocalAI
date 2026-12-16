@@ -90,7 +90,7 @@ description. `patch` ignores all of it.
 | `0118-skip-resident-prefetch.patch` | Models with per-layer token embeddings (Qwen4, Gemma 4, DeepSeek 4.1, Hy V4) hint the system with `madvise(MADV_WILLNEED)` for every row of the table before each token: about 64 system calls and 0.2 ms before the first kernel of a decode step. When `mincore()` shows that 99.9% or more of the table is in memory, the hints are skipped. Linux only. The output is unchanged. On an RTX PRO 6000, Qwen4-35B-A3B decode is 5% to 10% faster. Rules below. |
 | `0119-cuda-mmvq-pdl-coherent-activation-loads.patch` | CUDA, Hopper and newer: the `vec_dot_*_q8_1` functions of the quantized mat-vec kernel (MMVQ) read the q8_1 activation without `restrict` (`GGML_CUDA_RESTRICT`), so nvcc does not emit `ld.global.nc` for it after the PDL wait. Closes the stale-read hazard that 0014 widens. Bit-identical, speed within noise. Rules below. |
 | `0120-cuda-mmvq-expert-prefetch.patch` | CUDA, MUL_MAT_ID mat-vec kernels (one token, two to eight tokens, grouped by expert): once a block knows its expert, it prefetches all lines of its weight rows and of the fused gate rows into L2 before the K loop. Hint only, bit-identical output. Automatic when unset: on for DGX Spark (GB10) only, by the owner's decision of 2026-12-15; `LLAMA_LOCALAI_EXPERT_PF=0` (`localai_expert_pf:false`) runs the upstream code, `LLAMA_LOCALAI_EXPERT_PF=1` (`localai_expert_pf:true`) runs it on every GPU. GB10 +2.3% at one stream, flat at 4 and 8 streams; Thor 0.8% to 2.5% slower. Rules and numbers below. |
-| `0121-cuda-moe-group-range.patch` | CUDA, `MUL_MAT_ID` with 25 to 128 tokens of a 256 expert, 8 used model (many-stream verify rounds, DFlash2 batches, short prompt chunks). Few-row MMQ takes up to 64 tokens (upstream 24); full MMQ with 24 to 128 tokens uses a 16 column tile (upstream 8). On by default for NVIDIA Thor only; GB10 measured within noise. `LLAMA_LOCALAI_MOE_GROUPS=0` runs the upstream choice, `1` runs it on every NVIDIA GPU. Not bit-identical for 25 to 64 tokens. Rules below. |
+| `0121-cuda-moe-group-range.patch` | CUDA, `MUL_MAT_ID` with 25 to 128 tokens of a 256 expert, 8 used model (many-stream verify rounds, DFlash2 batches, short prompt chunks). Few-row MMQ takes up to 64 tokens (upstream 24); full MMQ with 24 to 128 tokens uses a 16 column tile (upstream 8). Automatic when unset: on for NVIDIA Thor only; GB10 measured within noise. `LLAMA_LOCALAI_MOE_GROUPS=0` (`localai_moe_groups:false`) runs the upstream choice, `LLAMA_LOCALAI_MOE_GROUPS=1` (`localai_moe_groups:true`) runs it on every NVIDIA GPU. Not bit-identical for 25 to 64 tokens (last bits). Rules below. |
 
 ## Runtime switches
 
@@ -6101,15 +6101,19 @@ tokens are bit-identical to the old result. Verify rounds of a speculative draft
 are not exact between two builds in any case.
 
 `LLAMA_LOCALAI_MOE_GROUPS`, read once: `0` the upstream choice, `1` on for every
-NVIDIA GPU with MMQ, unset on for NVIDIA Thor (cc 11.0) only. There is no model
-option; the test of `patches.go` lists it as not a switch. GB10 stays on the
-upstream choice because it measured within noise there.
+NVIDIA GPU with MMQ, unset on for NVIDIA Thor (cc 11.0) only. The model option
+`localai_moe_groups` (a bool, `true` writes `1`, `false` writes `0`) sets it, and the
+editor says that it changes the output in the last bits. The patch report of 0090
+says on, off or not used per device: on or off for an NVIDIA GPU as the rule above
+decides, not used for any other GPU. GB10 stays on the upstream choice because
+it measured within noise there.
 
 | Hook | Anchor (grep) | What it does |
 |---|---|---|
 | M1 | `localai_moe_groups_few_max_tokens` in `ggml_cuda_should_use_mmq_few` (`mmq-few.cu`) | Raises the largest token count of few-row MMQ for `MUL_MAT_ID` from 24 to 64; the shared memory check now counts one word per 32 tokens. |
 | M2 | `localai_moe_groups_tile` in `ggml_cuda_mul_mat_q` (`mmq.cu`) | Sets the tile width of a `MUL_MAT_ID` with 24 to 128 tokens to 16 when the type has that tile and it fits. |
 | M3 | `ntok_of`, `rank` in `quantize_mmq_few_id_q8_1` (`quantize.cu`) | One word of token bits per 32 tokens (up to 128), the number of pairs and the rank of a token count over all words. |
+| M4 | `localai_moe_groups` in `localai-patch-report.cu` | 0090 reports on, off or not used per device. |
 
 Upstream invariants it relies on. Check them after a bump:
 

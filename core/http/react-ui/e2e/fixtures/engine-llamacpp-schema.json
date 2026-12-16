@@ -2269,6 +2269,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_EXPERT_PF",
       "hardware": "NVIDIA CUDA"
+    },
+    {
+      "key": "localai_moe_groups",
+      "target": "option",
+      "path": "options",
+      "option": "localai_moe_groups",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Mixture-of-experts models with 25 to 128 tokens in one batch (many streams decoding or drafting at once, verify rounds of a draft model, short prompt chunks): the few-row quantized matmul takes up to 64 tokens instead of 24, and the full one uses a 16 column tile instead of 8. This changes the numerical output slightly, in the last bits, for batches of 25 to 64 tokens. Auto runs it only on Jetson Thor, where decode and drafting with 8 and 16 streams were 2% to 22% faster and prompts and one-stream decode were unchanged; on DGX Spark (GB10) it was within noise. On runs it on every NVIDIA GPU. Off runs the upstream choice and keeps the old output.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MOE_GROUPS",
+      "hardware": "NVIDIA CUDA"
     }
   ],
   "groups": [
@@ -2663,6 +2676,7 @@
         "localai_mmvq_geom": null,
         "localai_moe_cache_preload": null,
         "localai_moe_group_small": null,
+        "localai_moe_groups": null,
         "localai_moe_prefetch": null,
         "localai_moe_stream": null,
         "localai_mtp_lookup": null,
@@ -2702,6 +2716,7 @@
         "localai_mmvq_geom": false,
         "localai_moe_cache_preload": false,
         "localai_moe_group_small": false,
+        "localai_moe_groups": false,
         "localai_moe_prefetch": false,
         "localai_moe_stream": false,
         "localai_mtp_lookup": false,

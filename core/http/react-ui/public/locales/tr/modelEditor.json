@@ -201,6 +201,7 @@
             "options_localai_ssm_conv_prefill": "SSM evrişimlerini tek geçişte hesapla",
             "options_localai_direct_pack": "Uzman etkinleştirmelerini doğrudan paketle",
             "options_localai_expert_pf": "DGX Spark'ta uzman karışımı modellerinde daha hızlı kod çözme",
+            "options_localai_moe_groups": "Jetson Thor üzerinde uzman karışımı modellerinde çok akışlı daha hızlı kod çözme",
             "options_localai_ngram_auto": "Taslak model yokken metinden öner",
             "options_spec_adaptive": "Uyarlanabilir uzunluk (eski seçenek)",
             "options_spec_mode": "Taslak uzunluğu"
@@ -694,6 +695,7 @@
             "options_localai_ssm_conv_prefill": "Uyumlu durum uzayı modellerinde istemi ve evrişim durumunu tek geçişte okur. SM80, SM120, SM121 ve tümleşik SM110 üzerinde dizi başına 512 ile 2.048 token içeren gruplarda çalışır. AMD gfx1151 için dizi başına 128 ile 2.048 token gerekir. Kapalı mod özgün uygulamayı korur.",
             "options_localai_direct_pack": "Q5_K aşağı projeksiyonu için SwiGLU çıktısını doğrudan Q8_1 biçiminde paketler. Yalnızca tek bir GB10 veya RTX 5090 veya RTX PRO 6000 Blackwell Server Edition gibi 170 veya 188 SM içeren bir harici SM120 GPU görünür olmalıdır. SM120 için GGML_CUDA_ENABLE_UNIFIED_MEMORY değişkenini ayarlamayın. Yerel NVFP4 kapı ve yukarı projeksiyonları, 256 uzmandan 8 tanesi ve mikro grup başına 2044 veya 2048 belirteç gerekir. Kapalıyken paketleme ayrı yapılır.",
             "options_localai_expert_pf": "Uzman karışımı modellerinde kod çözme: matris-vektör çekirdeğinin bir bloğu uzmanını öğrenince, ağırlık satırlarını okumadan önce o uzmanın tüm satırlarını L2 önbelleğine ister; böylece döngü her adımda beklemez. Çıktı bit düzeyinde aynıdır. Otomatik yalnızca DGX Spark'ta (GB10) çalıştırır: 3 milyar etkin parametreli 35B-A3B modeli tek akışı %2,3 daha hızlı çözdü, dört ve sekiz akışta değişiklik olmadı; Jetson Thor'da %0,8 ile %2,5 arasında yavaştı. Açık, her NVIDIA GPU'da çalıştırır. Kapalı özgün kodu çalıştırır.",
+            "options_localai_moe_groups": "Bir toplu işte 25 ila 128 belirteç olan uzman karışımı modelleri (aynı anda kod çözen veya taslak üreten çok sayıda akış, taslak modelin doğrulama turları, kısa istem parçaları): az satırlı nicemlenmiş matris çarpımı 24 yerine 64 belirtece kadar alır, tam olan ise 8 yerine 16 sütunluk karo kullanır. Bu, 25 ila 64 belirteçlik toplu işlerde sayısal çıktıyı son bitlerde hafifçe değiştirir. Otomatik yalnızca Jetson Thor'da çalışır; orada 8 ve 16 akışla kod çözme ve taslak üretme %2 ila %22 daha hızlıydı, istemler ve tek akışlı kod çözme değişmedi; DGX Spark'ta (GB10) sonuç gürültü içindeydi. Açık, her NVIDIA GPU'da çalıştırır. Kapalı, llama.cpp'nin seçimini kullanır ve eski çıktıyı korur.",
             "options_localai_ngram_auto": "Taslak model ve MTP yokken sunucu belirteçleri metnin kendisinden önerir: şu anki sözcüklerin son görüldüğü yerden sonra gelenleri kopyalar ve model önerilen her belirteci doğrular, bu yüzden çıktı aynı kalır. Önermenin maliyetini ölçer ve karşılığını vermediği yerde durdurur; bu yüzden kısmen diskten çalışan modeller kaybetmez. GB10'da Qwen3-8B ile 1 akışta girdisini tekrarlayan yanıtlar (kod düzenlemeleri, alıntılar) 2,7 ila 5,4 kat hızlı çalıştı; diğer metinler onsuz hızın %1'i içinde kaldı. spec_type: none olan bir model, bu anahtar açık olsa da bu önerileri hiç almaz. Kapalı, llama.cpp davranışını korur: taslak model yoksa öneri yapılmaz."
         },
         "fieldHints": {
@@ -725,6 +727,7 @@
             "options_localai_ssm_conv_prefill": "Uyumlu modellerde istem işleme süresini kısaltabilir.",
             "options_localai_direct_pack": "Uygun istemler için ayrı paketleme adımını atlar.",
             "options_localai_expert_pf": "Uzman karışımı modelleri DGX Spark'ta aynı çıktıyla biraz daha hızlı çözülür. Otomatik mod bunu yalnızca orada kullanır.",
+            "options_localai_moe_groups": "Uzman karışımı modelleri Jetson Thor'da çok akışla daha hızlı kod çözer ve taslak üretir. Çıktı son bitlerde hafifçe değişir. Otomatik mod bunu yalnızca orada kullanır.",
             "options_localai_ngram_auto": "İstemdeki metni tekrarlayan yanıtlar, örneğin kod düzenlemeleri ve alıntılar, daha hızlı gelir; diğer yanıtlar yavaşlamaz.",
             "options_fit_stream": "Model sistem belleğine sığmadığında ne yapılacağı. Otomatik, uzmanları yalnızca model belleğe sığmadığında SSD'den okur. Açık, uzmanları her zaman SSD'den okur. Kapalı, böyle bir modeli SSD'den okumak yerine açık bir hata vererek yüklemeyi reddeder. Tüm örneğin varsayılanı LOCALAI_FIT_STREAM ortam değişkenidir ve bu ayar onun önüne geçer. Akış yalnızca SSD'den okur, hiçbir zaman yazmaz."
         },
