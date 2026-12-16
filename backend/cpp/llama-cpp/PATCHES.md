@@ -90,6 +90,7 @@ description. `patch` ignores all of it.
 | `0118-skip-resident-prefetch.patch` | Models with per-layer token embeddings (Qwen4, Gemma 4, DeepSeek 4.1, Hy V4) hint the system with `madvise(MADV_WILLNEED)` for every row of the table before each token: about 64 system calls and 0.2 ms before the first kernel of a decode step. When `mincore()` shows that 99.9% or more of the table is in memory, the hints are skipped. Linux only. The output is unchanged. On an RTX PRO 6000, Qwen4-35B-A3B decode is 5% to 10% faster. Rules below. |
 | `0119-cuda-mmvq-pdl-coherent-activation-loads.patch` | CUDA, Hopper and newer: the `vec_dot_*_q8_1` functions of the quantized mat-vec kernel (MMVQ) read the q8_1 activation without `restrict` (`GGML_CUDA_RESTRICT`), so nvcc does not emit `ld.global.nc` for it after the PDL wait. Closes the stale-read hazard that 0014 widens. Bit-identical, speed within noise. Rules below. |
 | `0120-cuda-mmvq-expert-prefetch.patch` | CUDA, MUL_MAT_ID mat-vec kernels (one token, two to eight tokens, grouped by expert): once a block knows its expert, it prefetches all lines of its weight rows and of the fused gate rows into L2 before the K loop. Hint only, bit-identical output. Automatic when unset: on for DGX Spark (GB10) only, by the owner's decision of 2026-12-15; `LLAMA_LOCALAI_EXPERT_PF=0` (`localai_expert_pf:false`) runs the upstream code, `LLAMA_LOCALAI_EXPERT_PF=1` (`localai_expert_pf:true`) runs it on every GPU. GB10 +2.3% at one stream, flat at 4 and 8 streams; Thor 0.8% to 2.5% slower. Rules and numbers below. |
+| `0121-cuda-moe-group-range.patch` | CUDA, `MUL_MAT_ID` with 25 to 128 tokens of a 256 expert, 8 used model (many-stream verify rounds, DFlash2 batches, short prompt chunks). Few-row MMQ takes up to 64 tokens (upstream 24); full MMQ with 24 to 128 tokens uses a 16 column tile (upstream 8). On by default for NVIDIA Thor only; GB10 measured within noise. `LLAMA_LOCALAI_MOE_GROUPS=0` runs the upstream choice, `1` runs it on every NVIDIA GPU. Not bit-identical for 25 to 64 tokens. Rules below. |
 
 ## Runtime switches
 
@@ -106,7 +107,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117 and 0120 are automatic when unset. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120 and 0121 are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -6048,3 +6049,156 @@ for Thor when unset, and `LLAMA_LOCALAI_EXPERT_PF=1` turns it on for Thor;
 `patch_switches_test`, `patch_report_test` and `draft_policy_test` pass;
 `test-backend-ops` MUL_MAT_ID and MUL_MAT pass with the switch unset, off and on.
 Not verified: a `grpc-server` build.
+
+## Rules for 0121 (MoE token range of few-row MMQ and the full-MMQ tile)
+
+Scope: the CUDA backend. New file `ggml/src/ggml-cuda/localai-moe-group-range.cuh`
+(the switch and two small rules), a hook in `mmq-few.cu` (the largest token
+count of `MUL_MAT_ID` for few-row MMQ), a hook in `mmq.cu` (the tile width) and
+the id quantizer of few-row MMQ in `quantize.cu`. The idea of sizing the group
+of tokens of an expert kernel to the real routing comes from the public Strata
+engine (MIT; commits 7d635fe05 and 5281882cf); no code was copied.
+
+What upstream does at the pin for `MUL_MAT_ID`:
+
+- 2 to 24 tokens (9 to 24 on GPUs other than GB10): few-row MMQ, one block per
+  expert and group of 8 of its tokens.
+- More tokens: full MMQ. Its tile width is the smallest one that holds the mean
+  rows per expert (`tokens * used / experts`), which is 8 for up to 128 tokens of
+  a 256 expert, 8 used model.
+
+Real routing is far from the mean. Rows per expert of Qwen4-35B-A3B (APEX
+I-Balanced v2, Q5_K and Q6_K experts, documentation text, `llama-perplexity`
+with `-ub` 16 to 128, counts over all layers and batches):
+
+| Tokens | Experts with no row | Of the active experts: 1 row | 2 to 4 | 5 to 8 | 9 to 16 | more than 16 | Most rows of one expert |
+|---|---|---|---|---|---|---|---|
+| 16 | 84% / 79% | 43% / 49% | 36% / 39% | 13% / 9% | 8% / 3% | 0% | 16 |
+| 32 | 78% / 71% | 36% / 38% | 35% / 40% | 14% / 13% | 9% / 7% | 6% / 2% | 32 |
+| 64 | 71% / 62% | 30% / 30% | 32% / 36% | 15% / 17% | 11% / 11% | 11% / 6% | 64 |
+| 128 | 63% / 53% | 25% / 23% | 30% / 31% | 16% / 18% | 13% / 15% | 17% / 13% | 128 |
+
+(Q5_K / Q6_K.) The test with a uniform draw of experts has 3 to 4 times more
+active experts, so it hides the hot ones. The op tests below use a skewed draw
+where expert `e` has weight `(e + 1)^-s`; `s` = 1.6 and 2.0 match the numbers of
+active experts above (40, 74 and 96 at 16, 64 and 128 tokens for Q5_K).
+
+With the switch on:
+
+- few-row MMQ takes `MUL_MAT_ID` up to 64 tokens. Its id quantizer kept one bit
+  per token in one 32 bit word per expert; it now keeps one word per 32 tokens
+  and takes up to 128 tokens. Up to 32 tokens it builds the same pairs as before.
+- full MMQ takes `MUL_MAT_ID` with 24 to 128 tokens with a 16 column tile. This
+  only reaches the types that few-row MMQ does not take (NVFP4 on Thor) and
+  batches of 65 to 128 tokens.
+
+The tile width does not change any bit of the result (checked: hashes of the
+outputs are equal for 8, 16, 32 and 64 column tiles above 24 tokens). Few-row MMQ
+and full MMQ round differently, so a `MUL_MAT_ID` with 25 to 64 tokens gives
+different last bits than before, the same kind of difference that upstream
+already has between 8 and 9 tokens. Batches of 8 to 24 tokens and of 96 or more
+tokens are bit-identical to the old result. Verify rounds of a speculative drafter
+are not exact between two builds in any case.
+
+`LLAMA_LOCALAI_MOE_GROUPS`, read once: `0` the upstream choice, `1` on for every
+NVIDIA GPU with MMQ, unset on for NVIDIA Thor (cc 11.0) only. There is no model
+option; the test of `patches.go` lists it as not a switch. GB10 stays on the
+upstream choice because it measured within noise there.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| M1 | `localai_moe_groups_few_max_tokens` in `ggml_cuda_should_use_mmq_few` (`mmq-few.cu`) | Raises the largest token count of few-row MMQ for `MUL_MAT_ID` from 24 to 64; the shared memory check now counts one word per 32 tokens. |
+| M2 | `localai_moe_groups_tile` in `ggml_cuda_mul_mat_q` (`mmq.cu`) | Sets the tile width of a `MUL_MAT_ID` with 24 to 128 tokens to 16 when the type has that tile and it fits. |
+| M3 | `ntok_of`, `rank` in `quantize_mmq_few_id_q8_1` (`quantize.cu`) | One word of token bits per 32 tokens (up to 128), the number of pairs and the rank of a token count over all words. |
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `ggml_cuda_should_use_mmq_few()` is the only place that sends a `MUL_MAT_ID`
+   to few-row MMQ, and `ggml_cuda_mul_mat_id` and `fusion.cu` both call it.
+2. The pairs of the id quantizer are `(expert, up to MMQ_FEW_NCOLS tokens)` in
+   token order, and `npairs_max` in `ggml_cuda_mul_mat_q_few` covers
+   `ceil(rows / 8)` pairs for every expert with `n_tokens` up to 128.
+3. `mul_mat_q_case` takes the tile width `J_best` from the caller, and the tile
+   specification of the id helper is built with the same `J_best`.
+
+Tests: apply `patches/tests/0121-moe-groups-tests.diff` to the patched source
+and build the `test-moe-groups` target. `test-moe-groups hash` prints one hash
+per case (4 types, 12 token counts from 8 to 128, three routing skews, gate/up
+and down shapes of a 256 expert, 8 used model, with skipped slots). Run it
+with `LLAMA_LOCALAI_MOE_GROUPS` at `0` and `1` and compare. `test-moe-groups perf`
+prints the median time per matmul of a graph of 10 repeats.
+
+### Op time on Thor (final patch, 0 against 1)
+
+Time of gate, up and down of one layer, summed over 16, 24, 32, 48, 64, 96 and
+128 tokens, median of 25 runs, change with the switch on:
+
+| Routing | Q5_K | Q6_K | Q8_0 | NVFP4 |
+|---|---|---|---|---|
+| uniform | -7% | -5% | -3% | +9% |
+| skew 1.6 | -15% | -15% | -10% | -9% |
+| skew 2.0 | -17% | -19% | -12% | -13% |
+
+By token count (skew 1.6 and 2.0 together): 16 to 24 tokens 0%; 32 to 64 tokens
+-23% (Q5_K), -27% (Q6_K), -11% (Q8_0), -8% (NVFP4); 96 to 128 tokens -13%, -12%,
+-13%, -15%. With uniform routing a 16 column tile loses for NVFP4, so the rule
+depends on routing like the one measured above.
+
+### Thor, end to end (switch 0 against 1)
+
+`llama-bench -fa 1 -ub 2048`, 3 rounds of 3 repeats, arms alternated, tokens per
+second, median of the rounds: pp1024 1349.6 / 1354.3 (+0.3%), pp4096 1611.4 /
+1610.2 (-0.1%), tg128 57.9 / 57.9 (0.0%). A first version of the tile rule that
+also covered batches of 1024 or more tokens lost 8% (pp1024) and 19% (pp4096);
+the rule stops at 128 tokens for that reason.
+
+`llama-server`, 16 slots, greedy, Qwen4-35B-A3B APEX I-Balanced v2, one request
+per stream, 256 tokens, 3 rounds alternated, tokens per second summed over the
+streams, median of the rounds (change of the 3 paired rounds):
+
+| Drafter | Streams | Prose | Code |
+|---|---|---|---|
+| DFlash2, 16 drafts | 8 | 147 / 159, +8.2% (+6%, +3%, +8%) | 176 / 216, +22.2% (+21%, -2%, +23%) |
+| DFlash2, 16 drafts | 16 | 203 / 214, +5.5% (+3%, +7%, +3%) | 244 / 265, +8.6% (+9%, +9%, +6%) |
+| MTP, 6 drafts | 8 | 151 / 155, +2.3% (+2%, +13%, +2%) | 192 / 235, +22.3% (+13%, +36%, -8%) |
+| MTP, 6 drafts | 16 | 214 / 219, +2.4% (+1%, +6%, +1%) | 249 / 266, +7.1% (+3%, +9%, +7%) |
+
+The 8 stream code cells spread by 12% to 37% between rounds (the
+generated text differs, so the lengths differ); the -2% and -8% rounds lie in
+that spread.
+
+Server output with the switch at 0 and 1 (one slot, greedy, 24 tokens, top three
+log probabilities, five prompts of 1.0K to 18K tokens): the text and the top
+three agree for the four prompts of 1.0K to 10.6K tokens; the 18.5K token prompt
+differs, its last chunk of 41 tokens runs few-row MMQ with the switch on.
+
+### GB10 (not carried as a default)
+
+The same op test, switch 0 against 1 forced, skew 1.6 and 2.0 together, 16 to 128
+tokens: Q5_K -1%, Q6_K -2%, Q8_0 +3%, NVFP4 +1% (the few-row range alone: Q8_0 +12%
+at 32 to 64 tokens). `llama-bench` with the switch forced on: pp1024 +0.7% and
++0.1%, pp4096 +0.7% and +0.4%, tg128 0.0% to +0.1% (2 rounds). The default stays the upstream choice;
+GB10 reads a 16 column tile 3% to 5% faster at 96 to 128 tokens for Q5_K, Q6_K and
+Q8_0, which does not pay for a second rule. No stream test was run on GB10.
+
+### Measured and not carried
+
+On Thor, op level, skew 1.6 and 2.0 together, change against the upstream choice
+for 16 to 128 tokens (a lower number is faster):
+
+| Variant | Q5_K | Q6_K | Q8_0 | NVFP4 |
+|---|---|---|---|---|
+| few-row MMQ up to 64 tokens, tile unchanged | -10% | -11% | -3% | 0% |
+| few-row MMQ up to 128 tokens, tile unchanged | -11% | -15% | +1% | 0% |
+| few-row MMQ up to 96 tokens, tile 16 above | -17% | -19% | -7% | -10% |
+| few-row MMQ up to 64 tokens, tile 16 above (carried) | -16% | -17% | -10% | -10% |
+| few-row MMQ up to 96 tokens, tile 24 above | -17% | -19% | -9% | +20% |
+| few-row MMQ up to 96 tokens, tile 32 above | -15% | -15% | -6% | +24% |
+| full MMQ only, tile 16 from 16 tokens | -2% | -1% | -3% | -10% |
+| full MMQ only, tile 32 from 16 tokens | +10% | +11% | -2% | +28% |
+| full MMQ only, tile 64 from 16 tokens | +32% | +41% | +16% | +59% |
+| full MMQ only, no few-row MMQ at all, tile 8 | +5% | +7% | +6% | 0% |
+
+Few-row MMQ up to 128 tokens is slower than the 16 column tile for hot experts
+(Q8_0 +11% at 96 to 128 tokens). Tile 24 and 32 lose for NVFP4. A bigger tile loses
+below 96 tokens because most experts hold one or two rows.

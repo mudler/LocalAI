@@ -59,6 +59,7 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_HC_POST":                  "backend-only A/B switch of 0116 (the gated residual update with the norm of the next mix); unset follows localai_hc_norm (0097)",
 	"LLAMA_LOCALAI_HC_GATE":                  "backend-only A/B switch of 0117 (the gate of a mix computed inside the DSV4_HC_PRE); unset follows localai_hc_norm (0097)",
 	"LLAMA_LOCALAI_SKIP_PREFETCH":            "backend-only A/B switch of 0118 (the read-ahead hints of a per-layer embedding table that is in memory); 0 always issues the hints",
+	"LLAMA_LOCALAI_MOE_GROUPS":               "backend-only A/B switch of 0121 (the token range of few-row MMQ and the full-MMQ tile for MUL_MAT_ID with 25 to 128 tokens); unset is on for NVIDIA Thor only; there is no model option",
 	"LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS": "the size of the batch that fills the MoE cache at load (512), for tuning",
 }
 
