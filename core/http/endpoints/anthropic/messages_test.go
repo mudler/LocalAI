@@ -119,9 +119,62 @@ var _ = Describe("Typed inbound conversion", func() {
 		blocks := []schema.AnthropicContentBlock{{Type: "text", Text: "first"}, {Type: "image", Source: &schema.AnthropicImageSource{Type: "base64", MediaType: "image/png", Data: "AA=="}}, {Type: "text", Text: "second"}, {Type: "image", Source: &schema.AnthropicImageSource{Type: "base64", MediaType: "image/jpeg", Data: "AQ=="}}, {Type: "tool_result", ToolUseID: "id", Content: "failed", IsError: &yes}}
 		req := &schema.AnthropicRequest{Messages: []schema.AnthropicMessage{{Role: "user", Content: blocks}}}
 		msgs := convertAnthropicToOpenAIMessages(req)
-		Expect(msgs[0].StringContent).To(Equal("firstsecond\n[Tool Result for id]: Error: failed"))
-		Expect(msgs[0].StringImages).To(Equal([]string{"data:image/png;base64,AA==", "data:image/jpeg;base64,AQ=="}))
+		Expect(msgs).To(HaveLen(2))
+		Expect(msgs[0].Role).To(Equal("tool"))
+		Expect(msgs[0].ToolCallID).To(Equal("id"))
+		Expect(msgs[0].StringContent).To(Equal("Error: failed"))
+		Expect(msgs[1].Role).To(Equal("user"))
+		Expect(msgs[1].StringContent).To(Equal("firstsecond"))
+		Expect(msgs[1].StringImages).To(Equal([]string{"data:image/png;base64,AA==", "data:image/jpeg;base64,AQ=="}))
 		Expect(req.Messages[0].Content).To(Equal(blocks))
+	})
+})
+
+var _ = Describe("Anthropic tool results inbound", func() {
+	toolUse := func(id, name string) map[string]any {
+		return map[string]any{"type": "tool_use", "id": id, "name": name, "input": map[string]any{}}
+	}
+	toolResult := func(id string, content any) map[string]any {
+		return map[string]any{"type": "tool_result", "tool_use_id": id, "content": content}
+	}
+	convert := func(userBlocks ...any) []schema.Message {
+		return convertAnthropicToOpenAIMessages(&schema.AnthropicRequest{Messages: []schema.AnthropicMessage{
+			{Role: "user", Content: "Read both files."},
+			{Role: "assistant", Content: []any{toolUse("toolu_1", "read"), toolUse("toolu_2", "list")}},
+			{Role: "user", Content: userBlocks},
+		}})
+	}
+
+	It("sends each result as a tool message linked to its call", func() {
+		msgs := convert(toolResult("toolu_1", "one"), toolResult("toolu_2", "two"))
+		Expect(msgs).To(HaveLen(4))
+		Expect(msgs[2]).To(Equal(schema.Message{Role: "tool", Name: "read", ToolCallID: "toolu_1", Content: "one", StringContent: "one"}))
+		Expect(msgs[3]).To(Equal(schema.Message{Role: "tool", Name: "list", ToolCallID: "toolu_2", Content: "two", StringContent: "two"}))
+	})
+
+	It("keeps the user's text out of the tool result", func() {
+		msgs := convert(toolResult("toolu_1", "one"), toolResult("toolu_2", "two"),
+			map[string]any{"type": "text", "text": "Summarize the conversation."})
+		Expect(msgs).To(HaveLen(5))
+		Expect(msgs[3].StringContent).To(Equal("two"))
+		Expect(msgs[4].Role).To(Equal("user"))
+		Expect(msgs[4].StringContent).To(Equal("Summarize the conversation."))
+	})
+
+	It("keeps a result without text, so that every call has an answer", func() {
+		msgs := convert(toolResult("toolu_1", []any{map[string]any{"type": "text", "text": "one"}}), toolResult("toolu_2", nil))
+		Expect(msgs).To(HaveLen(4))
+		Expect(msgs[2].StringContent).To(Equal("one"))
+		Expect(msgs[3].ToolCallID).To(Equal("toolu_2"))
+		Expect(msgs[3].StringContent).To(BeEmpty())
+	})
+
+	It("keeps an image sent next to a result in the user message", func() {
+		msgs := convert(toolResult("toolu_1", "one"),
+			map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": "AA=="}})
+		Expect(msgs).To(HaveLen(4))
+		Expect(msgs[3].Role).To(Equal("user"))
+		Expect(msgs[3].StringImages).To(Equal([]string{"data:image/png;base64,AA=="}))
 	})
 })
 
