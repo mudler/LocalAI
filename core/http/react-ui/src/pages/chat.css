@@ -1135,6 +1135,7 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 /* ChatsList inside a frame: the dialog above, or the All chats page. */
 .cx-menu__body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .cx-menu--inline {
+  background: var(--dk-card);
   position: static;
   z-index: auto;
   transform: none;
@@ -2109,6 +2110,8 @@ html[data-handoff='fade']::view-transition-new(root) {
   min-height: 0;
 }
 .ac-page > .cx-menu--inline { flex: none; }
+.ac-page .cx-menu__search:only-child { box-shadow: none; }
+.ac-browse { margin-top: var(--sp-4); }
 .ac-page > .cx-menu--inline:has(.cx-menu__list),
 .ac-browse > .cx-menu--inline,
 .ac-automated-panel {

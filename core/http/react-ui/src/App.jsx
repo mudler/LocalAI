@@ -82,6 +82,8 @@ export default function App() {
   const { t } = useTranslation('nav')
   const hamburgerRef = useRef(null)
   const isChatRoute = CHAT_PAGE.test(location.pathname)
+  // All chats shares the transcript's scrolling layout but uses the regular page background.
+  const isTranscript = isChatRoute && !/\/chats\/all\/?$/.test(location.pathname)
 
   useEffect(() => {
     systemApi.version()
@@ -158,7 +160,7 @@ export default function App() {
         <SetupAfterApproval enabled={isAdmin && Boolean(features) && features.addons !== false} />
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} features={features} />
         <main className="main-content" {...(sidebarOpen ? { 'aria-hidden': 'true', inert: '' } : {})}>
-          {!isChatRoute && !/^\/app\/?$/.test(location.pathname) && <BackgroundLayer bgKey="pageBackground" testId="page-bg" />}
+          {!isTranscript && !/^\/app\/?$/.test(location.pathname) && <BackgroundLayer bgKey="pageBackground" testId="page-bg" />}
           {/* Mobile header — primary actions reachable without opening the
               drawer. Hamburger is the only way to expand the nav on phones;
               theme toggle and account avatar are mirrored from the sidebar
