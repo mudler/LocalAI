@@ -349,7 +349,7 @@ curl -N -X POST http://localhost:8080/api/p2p/remote-agents/PEER_ID/SHARE_ID/cha
 
 Each remote agent comes with `instance`, the name of the owner instance (the
 name of the paired device), and `remote: true`, for a badge such as *on Home
-Server*. The calls need the chats feature, like the local chats. They go to the
+Server*. The calls need the `p2p_pair` feature, like the other routes a user has for P2P. They go to the
 local server, which forwards them over the P2P stream `/localai/agentchat/1`.
 
 ### How the chat runs
@@ -575,17 +575,14 @@ names the mode.
 | `DELETE /api/p2p/invites/{id}` | Cancels a pending invite and its relay pass. |
 | `GET /api/p2p/devices` | The devices, with the path of each one: `direct`, `hole_punched` or `relayed`, and the relay limits. A remote has `all_models` or `models`, what its key may use. A LAN pair has `lan_paired: true`. Each device has `owner_id`, `owner_name` and `sign_in`. `?owner=<user ID>` lists the devices of one user. |
 | `PATCH /api/p2p/devices/{id}` | Renames a device: `{label}`. |
-<<<<<<< HEAD
 | `GET /api/p2p/shares` | The folder shares this instance offers: `id`, `name`, `kind` (`path`; `collection` is reserved), `path`, `access` (`read`), `peers` and `created_at`. |
 | `POST /api/p2p/shares` | Shares a folder: `{name, path, peers}`. `path` is inside the data path (relative, or absolute inside it). `access` may be `read` only. A path outside the data path, the data path itself, the identity folder or a file gets `400`; a name in use gets `409`; `peers` must be paired peers. |
 | `DELETE /api/p2p/shares/{id}` | Revokes a share and closes the streams that read it. |
 | `GET /api/p2p/shares/remote` | "Shared with you": for each paired instance, whether it answered, whether the path is relayed, and its shares with `ref` and `mounted`; and the `mounts`. |
 | `POST /api/p2p/shares/remote/mounts` | Mounts a share in Files, read-only: `{peer, share}`. |
 | `DELETE /api/p2p/shares/remote/mounts/{peer}/{share}` | Unmounts it and deletes its cache. |
-=======
 | `GET /api/p2p/agent-shares`, `POST /api/p2p/agent-shares`, `DELETE /api/p2p/agent-shares/{id}` | The agents this instance shares with paired peers (administrators). `POST` takes `{agent_id, name, description, peers}`; a peer that is not paired gets `400`. See [Chat with an agent on another instance](#chat-with-an-agent-on-another-instance). |
-| `GET /api/p2p/remote-agents`, `POST /api/p2p/remote-agents/{peer}/{share}/chat/completions` | The agents paired peers share with this instance, and a streamed chat with one of them (users with the chats feature). |
->>>>>>> d34b648be (feat(p2p): chat with an agent shared by a paired instance)
+| `GET /api/p2p/remote-agents`, `POST /api/p2p/remote-agents/{peer}/{share}/chat/completions` | The agents paired peers share with this instance, and a streamed chat with one of them (users with the `p2p_pair` feature). |
 | `DELETE /api/p2p/devices/{id}` | Revokes a device. |
 | `GET`, `POST /api/p2p/relays` | Lists the relays, or adds one: `{addr, label, claim_code}`. |
 | `DELETE /api/p2p/relays/{id}` | Removes a relay. |
