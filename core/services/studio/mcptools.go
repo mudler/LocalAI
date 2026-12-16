@@ -115,24 +115,13 @@ func (s *Service) senderMayAct(rec session.ChatRecord, given bool) bool {
 }
 
 // agentToolsAllow is senderAllow for the MCP tools and the LocalAI client
-// tools, which a message that the owner typed at the web UI holds too (see
-// turnGrant.Typed). A turn that also holds a message of a sender follows the
-// senders.
+// tools, which the turn of a message that the owner typed at the web UI holds
+// too (see turnGrant.Typed).
 func (s *Service) agentToolsAllow(chat string, given bool) func(string) (bool, string) {
 	allow := s.senderAllow(chat, given, false)
 	return func(capability string) (bool, string) {
-		g, found := s.access.get(chat)
-		if !found || !g.Typed {
-			return allow(capability)
-		}
-		if g.With == nil {
+		if g, found := s.access.get(chat); found && g.Typed {
 			return true, ""
-		}
-		if ok, _ := addonGate(*g.With, capability, given, false); ok {
-			return true, ""
-		}
-		if why := g.With.Denied[capability]; why != "" {
-			return false, why
 		}
 		return allow(capability)
 	}

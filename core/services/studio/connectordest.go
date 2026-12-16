@@ -16,9 +16,17 @@ import (
 // goes on in its chat from another thread. The people of one place must not
 // read what another place asked for, so each message keeps its destination
 // (session.Sender.To) and a turn carries the messages of one destination only.
+// What the owner types at the web UI has a destination of its own, the web page:
+// nothing of its turn reaches the messaging app, where others read.
+
+// webOnly is the destination of what the owner typed at the web UI.
+func webOnly() *session.Destination { return &session.Destination{WebOnly: true} }
 
 // destinationOf is where the answer to a waiting message goes; nil: anywhere.
 func destinationOf(t store.Pending) *session.Destination {
+	if t.Typed {
+		return webOnly()
+	}
 	if t.Sender != nil && t.Sender.To != nil {
 		return t.Sender.To
 	}
@@ -27,6 +35,9 @@ func destinationOf(t store.Pending) *session.Destination {
 
 // messageDestination is destinationOf for a message that is not queued.
 func messageDestination(msg session.Message) *session.Destination {
+	if msg.Typed {
+		return webOnly()
+	}
 	if msg.Sender != nil && msg.Sender.To != nil {
 		return msg.Sender.To
 	}
@@ -62,12 +73,13 @@ func (s *Service) turnTo(p, conv string) *session.Destination {
 	return nil
 }
 
-// elsewhere keeps the waiting messages whose answer goes to a place other
-// than not's. A message with no destination is not one of them.
+// elsewhere keeps the waiting messages whose answer goes to a place of the
+// messaging app other than not's. A message with no destination is not one of
+// them, nor one for the web page: the owner decides about those there.
 func elsewhere(waiting []store.Pending, not session.Destination) []store.Pending {
 	return slices.DeleteFunc(slices.Clone(waiting), func(t store.Pending) bool {
 		d := destinationOf(t)
-		return d == nil || d.SamePlace(not)
+		return d == nil || d.IsWebOnly() || d.SamePlace(not)
 	})
 }
 
@@ -88,14 +100,18 @@ func (s *Service) chatDestination(ctx context.Context, p, conv string) (session.
 	return session.Destination{Chat: chat, Thread: thread, Direct: c.directAt(ctx, rec.OriginID, conv)}, true
 }
 
-// waitingElsewhere says whether messages of other places than the chat's wait.
-func (s *Service) waitingElsewhere(ctx context.Context, p, conv string) bool {
-	here, ok := s.chatDestination(ctx, p, conv)
-	if !ok {
-		return false
+// waitingElsewhere says whether messages of other places than ended wait. A
+// nil ended is the place of the chat.
+func (s *Service) waitingElsewhere(ctx context.Context, p, conv string, ended *session.Destination) bool {
+	if ended == nil {
+		here, ok := s.chatDestination(ctx, p, conv)
+		if !ok {
+			return false
+		}
+		ended = &here
 	}
 	waiting, err := s.d.Store.Pending(ctx, p, conv)
-	return err == nil && len(elsewhere(waiting, here)) > 0
+	return err == nil && len(elsewhere(waiting, *ended)) > 0
 }
 
 // startElsewhere starts the messages that wait for another place than ended,
@@ -171,11 +187,11 @@ func (s *Service) takeElsewhere(ctx context.Context, p, conv string, not session
 	}
 	var to *session.Destination
 	var keep []store.Pending
-	// A typed message has no place, so it waits here and holds no report back.
+	// A typed message waits here, so it holds no report back.
 	taken, wait := reportsApart(taken, slices.ContainsFunc(taken, func(t store.Pending) bool { return t.Sender != nil }))
 	for _, t := range taken {
 		d := destinationOf(t)
-		if d == nil || d.SamePlace(not) || (to != nil && !to.SamePlace(*d)) {
+		if d == nil || d.IsWebOnly() || d.SamePlace(not) || (to != nil && !to.SamePlace(*d)) {
 			wait = append(wait, t.ID)
 			continue
 		}
@@ -340,37 +356,47 @@ func fromPerson(t store.Pending) bool { return t.Sender != nil || t.Typed }
 // fromSender says whether one of the messages was written by a person.
 func fromSender(taken []store.Pending) bool { return slices.ContainsFunc(taken, fromPerson) }
 
+// audiencesApart keeps what the owner typed and what senders wrote out of one
+// turn. A turn is answered on the web page or in the messaging app, and each
+// gets its own turn with its own rights. to says where the turn answers and
+// toApp that it answers a sender; with neither, the oldest message of a person
+// chooses.
+func audiencesApart(taken []store.Pending, to *session.Destination, toApp bool) (keep []store.Pending, wait []string) {
+	web, known := to.IsWebOnly(), to != nil || toApp
+	if i := slices.IndexFunc(taken, fromPerson); !known && i >= 0 {
+		web, known = taken[i].Typed, true
+	}
+	for _, t := range taken {
+		if known && (web && t.Sender != nil || !web && t.Typed) {
+			wait = append(wait, t.ID)
+			continue
+		}
+		keep = append(keep, t)
+	}
+	return keep, wait
+}
+
 // takeFor takes the waiting messages that a turn which starts, answering to,
-// may carry and leaves the others waiting. bySender says that a sender of a
-// messaging app already stands behind the turn. The caller holds no lock of
-// takeMu.
-func (s *Service) takeFor(ctx context.Context, p, conv string, to *session.Destination, bySender bool) ([]store.Pending, *session.Destination, error) {
-	return s.take(ctx, p, conv, to, func(taken []store.Pending) ([]store.Pending, []string) {
+// may carry and leaves the others waiting. bySender says that a person already
+// stands behind the turn, toApp that the turn answers a sender of a messaging
+// app. The caller holds no lock of takeMu.
+func (s *Service) takeFor(ctx context.Context, p, conv string, to *session.Destination, bySender, toApp bool) ([]store.Pending, *session.Destination, error) {
+	return s.take(ctx, p, conv, to, toApp, func(taken []store.Pending) ([]store.Pending, []string) {
 		return reportsApart(taken, bySender || fromSender(taken))
 	})
 }
 
 // takeMidTurn is takeFor for the running turn: who started it is settled, and
-// what arrives does not change that. typedOnly is a turn that runs for words
-// the owner typed and for no sender; a sender's message then waits for a turn
-// of its own, where it has all that the sender may do.
-func (s *Service) takeMidTurn(ctx context.Context, p, conv string, to *session.Destination, bySender, typedOnly bool) ([]store.Pending, *session.Destination, error) {
-	return s.take(ctx, p, conv, to, func(taken []store.Pending) ([]store.Pending, []string) {
-		keep, wait := reportsApart(taken, bySender)
-		if typedOnly {
-			keep = slices.DeleteFunc(keep, func(t store.Pending) bool {
-				if t.Sender != nil {
-					wait = append(wait, t.ID)
-				}
-				return t.Sender != nil
-			})
-		}
-		return keep, wait
+// what arrives does not change that.
+func (s *Service) takeMidTurn(ctx context.Context, p, conv string, to *session.Destination, bySender bool) ([]store.Pending, *session.Destination, error) {
+	return s.take(ctx, p, conv, to, !to.IsWebOnly(), func(taken []store.Pending) ([]store.Pending, []string) {
+		return reportsApart(taken, bySender)
 	})
 }
 
-// take takes the waiting messages; split says which of them the turn carries.
-func (s *Service) take(ctx context.Context, p, conv string, to *session.Destination, split func([]store.Pending) ([]store.Pending, []string)) ([]store.Pending, *session.Destination, error) {
+// take takes the waiting messages; split says which of them the turn carries,
+// and audiencesApart which of those (see there for toApp).
+func (s *Service) take(ctx context.Context, p, conv string, to *session.Destination, toApp bool, split func([]store.Pending) ([]store.Pending, []string)) ([]store.Pending, *session.Destination, error) {
 	// A message put back is absent for a moment; takeMu keeps that moment from
 	// the check that drops the grants of messages that left the queue.
 	s.takeMu.Lock()
@@ -380,8 +406,9 @@ func (s *Service) take(ctx context.Context, p, conv string, to *session.Destinat
 		return nil, to, err
 	}
 	mine, apart := split(taken)
+	mine, others := audiencesApart(mine, to, toApp)
 	keep, wait, to := splitByDestination(mine, to)
-	wait = append(wait, apart...)
+	wait = append(append(wait, apart...), others...)
 	if len(wait) > 0 {
 		if err := s.d.Store.RestorePending(ctx, p, conv, wait); err != nil {
 			return nil, to, err
@@ -393,10 +420,11 @@ func (s *Service) take(ctx context.Context, p, conv string, to *session.Destinat
 // turnDestination is where a turn that starts in chat conv answers. to is the
 // destination of its messages; it is kept as the place of the chat, which the
 // tools and the host write to. A turn with none, such as a goal, a scheduled
-// or a wake turn, answers where the chat was answered last.
+// or a wake turn, answers where the chat was answered last. One for the web
+// page leaves the place of the chat as it is.
 func (s *Service) turnDestination(ctx context.Context, p, conv string, to *session.Destination) *session.Destination {
 	c := s.connectors
-	if c == nil || c.o.Store == nil {
+	if c == nil || c.o.Store == nil || to.IsWebOnly() {
 		return to
 	}
 	rec, err := s.getChatEffective(ctx, p, conv)

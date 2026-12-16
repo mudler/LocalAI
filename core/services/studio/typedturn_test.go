@@ -136,8 +136,8 @@ var _ = Describe("a message the owner types into a messaging chat", func() {
 		Expect(outcomes(h, makeImage)).To(Equal([]bool{true, false}))
 	})
 
-	DescribeTable("holds a turn with a sender's message to what that sender may do",
-		func(caps []string, offered bool) {
+	DescribeTable("runs a sender's message and a typed one in turns of their own",
+		func(caps []string, theirs bool) {
 			setup(func(text string) []studiotest.ToolStep {
 				if text == "hold" {
 					return held()
@@ -148,13 +148,36 @@ var _ = Describe("a message the owner types into a messaging chat", func() {
 			Expect(from(svc, "22", caps, "theirs").Started).To(BeFalse())
 			Expect(write("mine").Started).To(BeFalse())
 			close(release)
-			finished(h, 1)
-			Expect(outcomes(h, mcpServerTool)).To(Equal([]bool{offered}))
-			Expect(outcomes(h, makeImage)).To(Equal([]bool{offered}))
+			finished(h, 2)
+			Expect(outcomes(h, mcpServerTool)).To(Equal([]bool{theirs, true}))
+			Expect(outcomes(h, makeImage)).To(Equal([]bool{theirs, true}))
 		},
 		Entry("a sender who may ask for changes", []string{contract.CapToolsWrite}, true),
 		Entry("a sender who may only be answered", []string(nil), false),
 	)
+
+	It("keeps all that the sender may do while a typed message waits", func() {
+		running, finish := make(chan struct{}), make(chan struct{})
+		setup(func(text string) []studiotest.ToolStep {
+			switch text {
+			case "hold":
+				return held()
+			case "theirs":
+				close(running)
+				return []studiotest.ToolStep{{Block: finish}, {Say: "done"}}
+			}
+			return []studiotest.ToolStep{{Say: "ok"}}
+		})
+		sent(svc, alice, chat, "hold")
+		from(svc, "22", []string{contract.CapToolsWrite, contract.CapMemoryWrite}, "theirs")
+		write("mine")
+		close(release)
+		Eventually(running).Should(BeClosed())
+		ok, why := svc.TurnAllowForTest(chat, contract.CapMemoryWrite)
+		Expect(ok).To(BeTrue(), why)
+		close(finish)
+		idle(svc, alice, chat)
+	})
 
 	// A turn that typed words started is no sender's turn: what a sender writes
 	// meanwhile keeps all of the sender's rights in a turn of its own.
@@ -291,7 +314,7 @@ var _ = Describe("a message the owner types into a messaging chat", func() {
 		Expect(outcomes(h, mcpServerTool)).To(Equal([]bool{true, false}))
 	})
 
-	It("gives a resumed turn nothing, also with a typed message waiting", func() {
+	It("gives a resumed turn nothing, and a typed message that waits a turn of its own", func() {
 		setup(func(text string) []studiotest.ToolStep {
 			if text == "hold" {
 				return held(studiotest.ToolStep{Err: errors.New("the model failed")})
@@ -306,8 +329,8 @@ var _ = Describe("a message the owner types into a messaging chat", func() {
 		res, err := svc.Resume(ctx, alice, chat)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(res.Started).To(BeTrue())
-		finished(h, 1)
-		Expect(outcomes(h, mcpServerTool)).To(Equal([]bool{false}))
+		finished(h, 2)
+		Expect(outcomes(h, mcpServerTool)).To(Equal([]bool{false, true}))
 	})
 
 	It("gives the sub-agent of the typed turn its tools while the turn runs", func() {

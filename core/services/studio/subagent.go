@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
@@ -935,7 +936,8 @@ func (s *Service) finalText(ctx context.Context, convID string) string {
 // finalTextOf is finalText for one turn: the last assistant text that the turn
 // numbered turn wrote. A message that waited starts the next turn at once, so
 // the latest text may belong to a later turn than the one that ended. turn 0,
-// or a turn that wrote no text, gives the latest text of the chat.
+// or a turn that wrote no text, gives the latest text of the chat. Text of a
+// turn for the web page alone is never that text: a messaging chat sends it.
 func (s *Service) finalTextOf(ctx context.Context, convID string, turn int) string {
 	const page = 1000
 	var after int64
@@ -946,7 +948,7 @@ func (s *Service) finalTextOf(ctx context.Context, convID string, turn int) stri
 			return pick(lastOfTurn, last)
 		}
 		for _, e := range entries {
-			if e.Role == session.RoleAssistant {
+			if e.Role == session.RoleAssistant && !e.WebOnly {
 				last = e.Text
 				if turn > 0 && e.Turn == turn && strings.TrimSpace(e.Text) != "" {
 					lastOfTurn = e.Text
@@ -966,6 +968,32 @@ func pick(ofTurn, latest string) string {
 		return ofTurn
 	}
 	return latest
+}
+
+// lastForApp reads the transcript of a messaging chat whose events were lost.
+// private says that what ran last answered on the web page alone; turn is then
+// the latest turn since since that answers the app, 0 when there is none.
+func (s *Service) lastForApp(convID string, since time.Time) (turn int, private bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	entries, err := s.d.Store.Entries(ctx, convID, 0, 0)
+	if err != nil {
+		// With nothing to go by, nothing is sent.
+		return 0, true
+	}
+	return latestForApp(entries, since)
+}
+
+func latestForApp(entries []session.Entry, since time.Time) (turn int, private bool) {
+	if !webOnlyLastTurn(entries) {
+		return 0, false
+	}
+	for _, e := range slices.Backward(entries) {
+		if !e.WebOnly && !e.At.Before(since) {
+			return e.Turn, true
+		}
+	}
+	return 0, true
 }
 
 // reportBack waits for a background sub-agent and tells the parent. A finished

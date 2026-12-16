@@ -45,6 +45,16 @@ func (s *Service) rebuildState(ctx context.Context, rec session.ChatRecord, entr
 	return state
 }
 
+// webOnlyLastTurn reports whether the last turn of entries answered on the web
+// page alone.
+func webOnlyLastTurn(entries []session.Entry) bool {
+	if len(entries) == 0 {
+		return false
+	}
+	last := entries[len(entries)-1].Turn
+	return slices.ContainsFunc(entries, func(e session.Entry) bool { return e.Turn == last && e.WebOnly })
+}
+
 // Regenerate answers the last message of the chat again. The last turn's user
 // messages stay; everything the model said after them is removed, and a new
 // turn starts. Files that the removed turn changed stay changed.
@@ -198,7 +208,7 @@ func (s *Service) rerun(ctx context.Context, p, conv string, pick func([]session
 		return SendResult{}, err
 	}
 	s.recommand(ctx, p, rec, &msg)
-	if err := s.startTurn(ctx, p, conv, runID, msg, carried{unknown: true}); err != nil {
+	if err := s.startTurn(ctx, p, conv, runID, msg, carried{unknown: true, to: msg.To}); err != nil {
 		return SendResult{}, err
 	}
 	return SendResult{Started: true}, nil
@@ -236,6 +246,10 @@ func (s *Service) cut(ctx context.Context, p, conv string, pick func([]session.E
 	}
 	if err := s.d.Store.TruncateEntries(ctx, p, conv, keep); err != nil {
 		return session.Message{}, err
+	}
+	// Work that was typed at the web UI is done again for the web UI.
+	if slices.ContainsFunc(entries, func(e session.Entry) bool { return e.Seq > keep && e.WebOnly }) {
+		msg.To = webOnly()
 	}
 	var kept []session.Entry
 	for _, e := range entries {

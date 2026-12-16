@@ -127,7 +127,10 @@ type entryRow struct {
 	Sender string `gorm:"type:text"`
 	// Addon is the JSON of the add-on of a message it posted; empty otherwise.
 	Addon string `gorm:"type:text"`
-	At    time.Time
+	// WebOnly is Entry.WebOnly. The column came after the table existed, so
+	// older rows read as false.
+	WebOnly bool
+	At      time.Time
 }
 
 func (entryRow) TableName() string { return "studio_entries" }
@@ -135,7 +138,7 @@ func (entryRow) TableName() string { return "studio_entries" }
 // toEntryRow is the row of entry e of chat id with sequence number seq.
 func toEntryRow(id string, seq int64, e session.Entry) (entryRow, error) {
 	r := entryRow{ChatID: id, Seq: seq, Turn: e.Turn, Role: e.Role, Text: e.Text, Rev: e.Rev,
-		DurMs: e.Dur.Milliseconds(), Note: e.Note, At: e.At}
+		DurMs: e.Dur.Milliseconds(), Note: e.Note, WebOnly: e.WebOnly, At: e.At}
 	if e.Card != nil {
 		raw, err := json.Marshal(e.Card)
 		if err != nil {
@@ -1155,7 +1158,7 @@ func toEntries(rows []entryRow) ([]session.Entry, error) {
 	for _, r := range rows {
 		e := session.Entry{
 			Seq: r.Seq, Turn: r.Turn, Role: r.Role, Text: r.Text, Rev: r.Rev,
-			Dur: time.Duration(r.DurMs) * time.Millisecond, Note: r.Note, At: r.At,
+			Dur: time.Duration(r.DurMs) * time.Millisecond, Note: r.Note, WebOnly: r.WebOnly, At: r.At,
 		}
 		if r.Attachments != "" {
 			if err := json.Unmarshal([]byte(r.Attachments), &e.Attachments); err != nil {

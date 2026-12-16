@@ -1559,7 +1559,21 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 // lock of the chat.
 func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg session.Message) error {
 	_, granted := turnGrantFrom(ctx)
-	taken, to, err := s.takeFor(ctx, p, conv, messageDestination(msg), msg.Sender != nil || granted || msg.Typed)
+	// A turn that goes on with typed work answers where that work did.
+	if msg.Resume {
+		entries, err := s.d.Store.Entries(ctx, conv, 0, 0)
+		if err != nil {
+			_ = s.giveBackTurn(ctx, p, conv, runID, store.TurnFailed)
+			return err
+		}
+		if webOnlyLastTurn(entries) {
+			msg.To = webOnly()
+		}
+	}
+	to := messageDestination(msg)
+	// A resume with no destination goes on with work that answers the app.
+	toApp := msg.Sender != nil || granted || msg.Resume && !to.IsWebOnly()
+	taken, to, err := s.takeFor(ctx, p, conv, to, msg.Sender != nil || granted || msg.Typed, toApp)
 	if err != nil {
 		_ = s.giveBackTurn(ctx, p, conv, runID, store.TurnFailed)
 		return err
@@ -1802,7 +1816,7 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 		}
 		return false, false, err
 	}
-	taken, to, err := s.takeFor(ctx, p, conv, nil, false)
+	taken, to, err := s.takeFor(ctx, p, conv, nil, false, false)
 	if err != nil || len(taken) == 0 {
 		_ = s.giveBackTurn(ctx, p, conv, runID, last)
 		if err == nil {
@@ -1859,6 +1873,7 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 	// does not start leaves the place as it was.
 	before, had := s.chatDestination(ctx, p, conv)
 	from.to = s.turnDestination(ctx, p, conv, from.to)
+	msg.WebOnly = from.to.IsWebOnly()
 	started := false
 	defer func() {
 		if !started && had {
@@ -2155,6 +2170,11 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 			}()
 		}, status
 	}
+	// A turn that goes on with typed work stays on the web page.
+	var goesOn *session.Destination
+	if r.from.to.IsWebOnly() {
+		goesOn = r.from.to
+	}
 	// The next turn is started from another goroutine: this one reads the events
 	// that the new turn will produce.
 	return func() {
@@ -2171,7 +2191,7 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 				started, err = s.continueGoal(ctx, p, conv, goalContinue, held)
 			}
 			if err == nil && !started && !guarded {
-				started, err = s.promiseGuard(ctx, p, conv, final, held)
+				started, err = s.promiseGuard(ctx, p, conv, final, held, goesOn)
 			}
 			if err != nil {
 				s.log.Warn("studio: could not start the next turn", "chat", conv, "error", err)
@@ -2228,19 +2248,18 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 		ctx := context.Background()
 		// The harness asks before each model request: that is one step of the
 		// turn, which the chat's goal counts.
-		running, bySender := s.access.get(a.ChatID)
-		typedOnly := running.Typed
+		_, bySender := s.access.get(a.ChatID)
 		s.mu.Lock()
 		var to *session.Destination
 		if r := s.runs[key(a.Principal, a.ChatID)]; r != nil {
 			r.steps++
 			to = r.from.to
 			if len(r.from.senders) > 0 {
-				bySender, typedOnly = true, false
+				bySender = true
 			}
 		}
 		s.mu.Unlock()
-		taken, _, err := s.takeMidTurn(ctx, a.Principal, a.ChatID, to, bySender, typedOnly)
+		taken, _, err := s.takeMidTurn(ctx, a.Principal, a.ChatID, to, bySender)
 		if err != nil || len(taken) == 0 {
 			return nil, nil
 		}
@@ -2265,11 +2284,10 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 			turn = rec.Turns + 1
 		}
 		// The turn goes on with what the senders of the new messages may also do.
-		// A typed message adds nothing to it and takes nothing from it. A turn
-		// that runs for typed words alone keeps its right only while what
-		// joins it is a person's.
+		// A turn that runs for typed words keeps its right only while what
+		// joins it is typed too.
 		if g, carried := s.access.carried(a.ChatID, false, nil, nil, taken); carried {
-			if !g.typedAlone() {
+			if !g.Typed {
 				s.access.narrow(a.ChatID, g)
 			}
 		} else if cur, held := s.access.get(a.ChatID); held && cur.Typed {
@@ -2285,7 +2303,7 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 			for _, t := range texts {
 				// The transcript keeps the words apart from the files.
 				body, note, atts := session.SplitMessage(t)
-				e := session.Entry{Turn: turn, Role: session.RoleUser, Text: body, Note: note, Attachments: atts}
+				e := session.Entry{Turn: turn, Role: session.RoleUser, Text: body, Note: note, Attachments: atts, WebOnly: to.IsWebOnly()}
 				if _, aerr := s.d.Store.AppendEntry(ctx, a.ChatID, e); aerr != nil {
 					s.log.Warn("studio: could not record a delivered message", "chat", a.ChatID, "error", aerr)
 				}

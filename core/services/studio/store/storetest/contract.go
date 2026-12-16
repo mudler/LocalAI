@@ -1427,7 +1427,7 @@ func Run(newStore New) {
 // handle on the same storage (a reopened store), which proves persistence.
 func Seed(s store.Store) {
 	Expect(s.CreateChat(ctx(), session.ChatRecord{ID: "seed", Principal: "alice", Title: "Kept", Created: t0, Updated: t0})).To(Succeed())
-	Expect(s.AppendEntry(ctx(), "seed", session.Entry{Role: "user", Text: "hello", Note: "\n\n[Text of a.pdf:\nx]",
+	Expect(s.AppendEntry(ctx(), "seed", session.Entry{Role: "user", Text: "hello", Note: "\n\n[Text of a.pdf:\nx]", WebOnly: true,
 		Attachments: []session.Attachment{{Path: "/Chats/c/a.pdf", Name: "a.pdf", Size: 9, Mime: "application/pdf", Version: 1}}})).Error().NotTo(HaveOccurred())
 	Expect(s.AppendEntry(ctx(), "seed", session.Entry{Role: "user", Text: "check the build", Loop: &session.LoopMark{ID: "l1", Run: 4, SelfPaced: true}})).Error().NotTo(HaveOccurred())
 	Expect(s.AddPending(ctx(), "alice", "seed", "waiting")).Error().NotTo(HaveOccurred())
@@ -1446,6 +1446,7 @@ func CheckSeed(s store.Store) {
 	Expect(es[0].Text).To(Equal("hello"))
 	Expect(es[0].Loop).To(BeNil())
 	Expect(es[1].Loop).To(Equal(&session.LoopMark{ID: "l1", Run: 4, SelfPaced: true}), "the loop run of a message")
+	Expect([]bool{es[0].WebOnly, es[1].WebOnly}).To(Equal([]bool{true, false}), "which turns stay on the web page")
 	Expect(es[0].Note).To(Equal("\n\n[Text of a.pdf:\nx]"))
 	Expect(es[0].Attachments).To(Equal([]session.Attachment{{Path: "/Chats/c/a.pdf", Name: "a.pdf", Size: 9, Mime: "application/pdf", Version: 1}}))
 	ps, err := s.Pending(ctx(), "alice", "seed")

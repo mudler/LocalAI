@@ -687,7 +687,7 @@ func asSubAgent(tools []session.Tool, child string) []session.Tool {
 func (s *Service) deniedCode(chat, capability string) string {
 	g, ok := s.access.get(chat)
 	switch {
-	case !ok || g.typedAlone():
+	case !ok || g.Typed:
 		return "no_grant"
 	case g.DeniedCodes[capability] != "":
 		return g.DeniedCodes[capability]

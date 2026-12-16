@@ -154,7 +154,7 @@ func (s *Service) scriptWaitAllowedIn(rec session.ChatRecord, list []loops.Loop)
 	if rec.Origin != session.OriginConnector {
 		return false
 	}
-	if g, held := s.access.get(rec.ID); held && !g.typedAlone() {
+	if g, held := s.access.get(rec.ID); held && !g.Typed {
 		return g.Paired
 	}
 	for _, l := range list {
@@ -238,7 +238,7 @@ func (s *Service) loopAllowedIn(rec session.ChatRecord, list []loops.Loop, capab
 	if ok, _ := allow(capability); ok {
 		return true
 	}
-	if g, held := s.access.get(rec.ID); held && !g.typedAlone() {
+	if g, held := s.access.get(rec.ID); held && !g.Typed {
 		return false
 	}
 	if capability != contract.CapLoopsWait && capability != contract.CapLoopsStart {

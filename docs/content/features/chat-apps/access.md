@@ -237,18 +237,24 @@ message that a page or an app writes for you, the voice mode, an edit or a rerun
 an earlier message, and a request with an API key. A loop, a wait, the report of a
 sub-agent, a resume and the next turn of a goal do not count either.
 
-- The weakest sender of a turn decides. When a turn also holds the message of a
-  sender, the tools are there only if that sender may use them.
+- Your message and a message of a sender never share a turn. Each waits for a
+  turn of its own and gets only its own rights.
 - The right ends with the turn. A message that waits keeps it for 2 hours.
 - The server accepts it only from the signed-in web page. Code that runs in that
   page, such as the page of an add-on you installed, can send the same request.
   On a server without authentication, any program that reaches the server can.
 
-The reply to a typed message shows on the web page. The bot does not post it to the
-messaging app, unless you type while it is still answering someone: then it can post
-your reply there too. In both cases the chat keeps your message and what the tools
-returned, and the bot can use them when it answers a later sender. Do not ask for
-anything there that those people must not see.
+The bot answers a typed message on the web page only. The messaging app gets no
+answer, live preview or file of that work, also when your message waited behind the
+turn of a sender or a sender wrote while it ran. That sender is answered in a turn
+of their own. The same applies to what goes on with your work: the report of a
+sub-agent that it started, the next turn after the bot said it would check again,
+and a resume, a new answer or an edit of it. The `attach_file` tool is refused in
+these turns.
+
+The chat and its folder are still the ones the senders use. They keep your message,
+what the tools returned and the files, and the bot can use them when it answers a
+later sender. Do not ask for anything there that those people must not see.
 
 The tick of `tools.write` is named "Let people who are not verified change things, use
 MCP tools and make images, video or speech", because that is who it is for and what it
