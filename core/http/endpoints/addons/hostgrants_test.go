@@ -4,7 +4,10 @@ package addons
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -17,6 +20,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostgrants"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/xlog"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -284,6 +288,26 @@ var _ = Describe("host access routes", func() {
 		Expect(code).To(Equal(http.StatusForbidden))
 		Expect(out).To(Equal(map[string]any{"error": map[string]any{"type": "sdk_incompatible", "code": 403.0,
 			"message": "the add-on needs SDK 2 to 2 and this host provides SDK 1"}}))
+	})
+
+	It("logs the cause of a preview it answers as an unavailable owner", func() {
+		logs := &strings.Builder{}
+		xlog.SetLogger(xlog.NewLoggerWithHandler(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelWarn}), xlog.LogLevelWarn))
+		DeferCleanup(func() { xlog.SetLogger(xlog.NewLogger(xlog.LogLevel("info"), "text")) })
+		mgr.previewErr = fmt.Errorf("stage newone: %w", errors.New("gzip: invalid header"))
+		code, out := do(req{"POST", "/api/addons/host-grants/preview", `{"sourceId":"official","addonId":"newone","version":"1.0.0"}`, ""}, func(r *http.Request) {
+			browser(r, "")
+			r.Header.Set("Authorization", "Bearer an-admin-key")
+		})
+		Expect(code).To(Equal(http.StatusServiceUnavailable))
+		Expect(out).To(Equal(map[string]any{"error": map[string]any{"type": "addon_error", "code": 503.0, "message": "Addon owner unavailable"}}), "the answer stays the same")
+		line := logs.String()
+		Expect(strings.Count(line, "\n")).To(Equal(1), line)
+		Expect(line).To(ContainSubstring("action=hostgrants-preview"))
+		Expect(line).To(ContainSubstring("addonId=newone"))
+		Expect(line).To(ContainSubstring("status=503"))
+		Expect(line).To(ContainSubstring(`reason="gzip: invalid header"`))
+		Expect(line).NotTo(ContainSubstring("an-admin-key"))
 	})
 
 	It("needs the typed text for the blanket, and a human surface for a deny, but not for its dry run", func() {

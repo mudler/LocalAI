@@ -152,7 +152,18 @@ func hostGrantsBody[T any](g *gateway.Gateway, db *gorm.DB, opts []Option, op st
 		if addon != nil {
 			call.AddonID = addon(c)
 		}
-		noteRequest(c, contract.Request{Action: "hostgrants-" + callOp, AddonID: call.AddonID})
+		noted := call.AddonID
+		if noted == "" {
+			// The preview and the installs name the add-on in the body; a log
+			// line of their failure needs it.
+			var named struct {
+				AddonID string `json:"addonId"`
+			}
+			if json.Unmarshal(body, &named) == nil && contract.ValidAddonID(named.AddonID) {
+				noted = named.AddonID
+			}
+		}
+		noteRequest(c, contract.Request{Action: "hostgrants-" + callOp, AddonID: noted})
 		return hostGrantsDo(c, g, s, a, call, want)
 	}
 }
