@@ -1,6 +1,8 @@
 package anthropic
 
 import (
+	"strings"
+
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
 	. "github.com/onsi/ginkgo/v2"
@@ -175,6 +177,63 @@ var _ = Describe("Anthropic tool results inbound", func() {
 		Expect(msgs).To(HaveLen(4))
 		Expect(msgs[3].Role).To(Equal("user"))
 		Expect(msgs[3].StringImages).To(Equal([]string{"data:image/png;base64,AA=="}))
+	})
+
+	image := func(data string) map[string]any {
+		return map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": data}}
+	}
+
+	It("sends the images of the results in a user message and names them in the results", func() {
+		msgs := convert(toolResult("toolu_1", []any{image("AA==")}),
+			toolResult("toolu_2", []any{map[string]any{"type": "text", "text": "two"}, image("AQ==")}))
+		Expect(msgs).To(HaveLen(5))
+		Expect(msgs[2].StringContent).To(Equal("[Image 1 of the conversation, attached to a user message below]"))
+		Expect(msgs[2].StringImages).To(BeEmpty())
+		Expect(msgs[3].StringContent).To(Equal("two\n[Image 2 of the conversation, attached to a user message below]"))
+		Expect(msgs[4].Role).To(Equal("user"))
+		Expect(msgs[4].StringContent).To(Equal("[Images returned by the tools]\n[Images of the conversation, in order:\nImage 1: read {}\nImage 2: list {}]"))
+		Expect(msgs[4].Content).To(Equal(msgs[4].StringContent))
+		Expect(msgs[4].StringImages).To(Equal([]string{"data:image/png;base64,AA==", "data:image/png;base64,AQ=="}))
+	})
+
+	It("adds the images of a result to the user's own message when there is one", func() {
+		msgs := convert(toolResult("toolu_1", []any{image("AA==")}), toolResult("toolu_2", "two"),
+			map[string]any{"type": "text", "text": "Compare them."}, image("AQ=="))
+		Expect(msgs).To(HaveLen(5))
+		Expect(msgs[4].StringContent).To(Equal("Compare them.\n[Images of the conversation, in order:\nImage 1: read {}\nImage 2: sent by the user]"))
+		Expect(msgs[4].StringImages).To(Equal([]string{"data:image/png;base64,AA==", "data:image/png;base64,AQ=="}))
+	})
+
+	It("numbers the images across the whole conversation", func() {
+		msgs := convertAnthropicToOpenAIMessages(&schema.AnthropicRequest{Messages: []schema.AnthropicMessage{
+			{Role: "user", Content: []any{image("AA=="), map[string]any{"type": "text", "text": "Compare it with the file."}}},
+			{Role: "assistant", Content: []any{toolUse("toolu_1", "read")}},
+			{Role: "user", Content: []any{toolResult("toolu_1", []any{image("AQ==")})}},
+		}})
+		Expect(msgs).To(HaveLen(4))
+		Expect(msgs[2].StringContent).To(Equal("[Image 2 of the conversation, attached to a user message below]"))
+	})
+
+	It("lists the images only in the last user message, whatever it carries", func() {
+		path := strings.Repeat("é", 300)
+		msgs := convertAnthropicToOpenAIMessages(&schema.AnthropicRequest{Messages: []schema.AnthropicMessage{
+			{Role: "user", Content: "Look at the file."},
+			{Role: "assistant", Content: []any{map[string]any{"type": "tool_use", "id": "toolu_1", "name": "read", "input": map[string]any{"path": path}}}},
+			{Role: "user", Content: []any{toolResult("toolu_1", []any{image("AQ==")})}},
+			{Role: "assistant", Content: "Seen."},
+			{Role: "user", Content: "What was in it?"},
+		}})
+		Expect(msgs).To(HaveLen(6))
+		Expect(msgs[0].StringContent).To(Equal("Look at the file."))
+		Expect(msgs[3].StringContent).To(Equal("[Images returned by the tools]"))
+		Expect(msgs[5].StringContent).To(HavePrefix("What was in it?\n[Images of the conversation, in order:\nImage 1: read {\"path\":\"é"))
+		Expect(msgs[5].StringContent).To(HaveSuffix("é…]"))
+	})
+
+	It("adds nothing when no tool returned an image", func() {
+		msgs := convert(toolResult("toolu_1", "one"), toolResult("toolu_2", "two"),
+			map[string]any{"type": "text", "text": "And this?"}, image("AA=="))
+		Expect(msgs[4].StringContent).To(Equal("And this?"))
 	})
 })
 
