@@ -1757,7 +1757,7 @@
       },
       "again": "Controlla di nuovo",
       "choose": "Scegli una chat",
-      "alsoGets": "In questa chat arrivano anche i tuoi promemoria e i risultati delle esecuzioni."
+      "alsoGets": "In questa chat arriva anche ciò che i tuoi trigger inviano alle notifiche di LocalAI. I promemoria di un componente aggiuntivo arrivano qui solo se scegli questa connessione per riceverli."
     },
     "connection": {
       "title": "Connessioni",
@@ -1875,7 +1875,7 @@
     "rolesDefault": "Questi agenti sono quelli predefiniti: si usano finché qualcosa nel componente aggiuntivo non ne sceglie un altro.",
     "rolesDefaultNoun": "Questi agenti sono quelli predefiniti: si usano per ogni <n>{{noun}}</n>, salvo che lì ne venga scelto un altro.",
     "others": "Altri agenti che il componente aggiuntivo può usare",
-    "othersNote": "Si usano solo dove li scegli nel componente aggiuntivo.",
+    "othersNote": "Non sono predefiniti. Il componente aggiuntivo può usarne uno qualsiasi.",
     "addOther": "Aggiungi un agente",
     "roleNeeded": "Necessario",
     "roleOptional": "Facoltativo",

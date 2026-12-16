@@ -1757,7 +1757,7 @@
       },
       "again": "Verificar de novo",
       "choose": "Escolha um chat",
-      "alsoGets": "Seus lembretes e resultados de execuções também chegam a este chat."
+      "alsoGets": "O que seus gatilhos enviam para as notificações do LocalAI também chega a este chat. Os lembretes de um complemento só chegam aqui se você escolher esta conexão para eles."
     },
     "connection": {
       "title": "Conexões",
@@ -1875,7 +1875,7 @@
     "rolesDefault": "Estes são os agentes padrão: são usados a menos que algo no complemento escolha outro.",
     "rolesDefaultNoun": "Estes são os agentes padrão: são usados em cada <n>{{noun}}</n>, a menos que outro seja escolhido ali.",
     "others": "Outros agentes que o complemento pode usar",
-    "othersNote": "São usados somente onde você os escolhe dentro do complemento.",
+    "othersNote": "Eles não são padrão. O complemento pode usar qualquer um deles.",
     "addOther": "Adicionar um agente",
     "roleNeeded": "Necessário",
     "roleOptional": "Opcional",

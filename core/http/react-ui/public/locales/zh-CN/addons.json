@@ -1757,7 +1757,7 @@
       },
       "again": "重新检查",
       "choose": "选择一个聊天",
-      "alsoGets": "你的提醒和运行结果也会发送到此聊天。"
+      "alsoGets": "触发器发送到 LocalAI 通知的内容也会发送到此聊天。只有当你为提醒选择了此连接时，插件的提醒才会发送到这里。"
     },
     "connection": {
       "title": "连接",
@@ -1875,7 +1875,7 @@
     "rolesDefault": "这些是默认代理：除非插件内另有选择，否则使用它们。",
     "rolesDefaultNoun": "这些是默认代理：每个<n>{{noun}}</n>都使用它们，除非该<n>{{noun}}</n>另选了代理。",
     "others": "插件可使用的其他代理",
-    "othersNote": "仅在你于插件内选择它们的地方使用。",
+    "othersNote": "它们不是默认代理。插件可以使用其中任何一个。",
     "addOther": "添加代理",
     "roleNeeded": "必需",
     "roleOptional": "可选",

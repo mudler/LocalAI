@@ -1762,7 +1762,7 @@
       },
       "again": "Revérifier",
       "choose": "Choisir une discussion",
-      "alsoGets": "Vos rappels et résultats d’exécution arrivent aussi dans cette discussion."
+      "alsoGets": "Ce que vos déclencheurs envoient dans vos notifications LocalAI arrive aussi dans cette discussion. Les rappels d’un module n’arrivent ici que si vous choisissez cette connexion pour eux."
     },
     "connection": {
       "title": "Connexions",
@@ -1880,7 +1880,7 @@
     "rolesDefault": "Ces agents sont ceux par défaut : ils servent tant que rien dans le module n’en choisit un autre.",
     "rolesDefaultNoun": "Ces agents sont ceux par défaut : ils servent pour chaque <n>{{noun}}</n>, sauf si un autre y est choisi.",
     "others": "Autres agents que le module peut utiliser",
-    "othersNote": "Ils servent seulement là où vous les choisissez dans le module.",
+    "othersNote": "Ce ne sont pas des agents par défaut. Le module peut utiliser n’importe lequel d’entre eux.",
     "addOther": "Ajouter un agent",
     "roleNeeded": "Requis",
     "roleOptional": "Facultatif",

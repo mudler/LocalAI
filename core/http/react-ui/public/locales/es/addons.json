@@ -1757,7 +1757,7 @@
       },
       "again": "Comprobar de nuevo",
       "choose": "Elige un chat",
-      "alsoGets": "Tus recordatorios y resultados de ejecuciones también llegan a este chat."
+      "alsoGets": "Lo que tus disparadores envían a tus notificaciones de LocalAI también llega a este chat. Los recordatorios de un complemento solo llegan aquí si eliges esta conexión para ellos."
     },
     "connection": {
       "title": "Conexiones",
@@ -1875,7 +1875,7 @@
     "rolesDefault": "Estos agentes son los predeterminados: se usan salvo que algo dentro del complemento elija otro.",
     "rolesDefaultNoun": "Estos agentes son los predeterminados: se usan en cada <n>{{noun}}</n> salvo que allí se elija otro.",
     "others": "Otros agentes que puede usar el complemento",
-    "othersNote": "Solo se usan donde los elijas dentro del complemento.",
+    "othersNote": "No son predeterminados. El complemento puede usar cualquiera de ellos.",
     "addOther": "Añadir un agente",
     "roleNeeded": "Necesario",
     "roleOptional": "Opcional",

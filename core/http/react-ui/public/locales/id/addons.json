@@ -1757,7 +1757,7 @@
       },
       "again": "Periksa lagi",
       "choose": "Pilih obrolan",
-      "alsoGets": "Pengingat dan hasil tugas Anda juga masuk ke obrolan ini."
+      "alsoGets": "Yang dikirim pemicu Anda ke notifikasi LocalAI juga masuk ke obrolan ini. Pengingat dari add-on hanya masuk ke sini jika Anda memilih koneksi ini untuknya."
     },
     "connection": {
       "title": "Koneksi",
@@ -1875,7 +1875,7 @@
     "rolesDefault": "Agen ini adalah bawaan: dipakai kecuali sesuatu di dalam add-on memilih agen lain.",
     "rolesDefaultNoun": "Agen ini adalah bawaan: dipakai di setiap <n>{{noun}}</n> kecuali agen lain dipilih di sana.",
     "others": "Agen lain yang dapat dipakai add-on",
-    "othersNote": "Hanya dipakai di tempat Anda memilihnya di dalam add-on.",
+    "othersNote": "Mereka bukan bawaan. Add-on dapat memakai yang mana pun.",
     "addOther": "Tambahkan agen",
     "roleNeeded": "Diperlukan",
     "roleOptional": "Opsional",

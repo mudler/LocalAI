@@ -1757,7 +1757,7 @@
       },
       "again": "Tekrar kontrol et",
       "choose": "Bir sohbet seç",
-      "alsoGets": "Hatırlatmalarınız ve çalıştırma sonuçlarınız da bu sohbete gider."
+      "alsoGets": "Tetikleyicilerinizin LocalAI bildirimlerinize gönderdikleri bu sohbete de gider. Bir eklentinin hatırlatmaları yalnızca onlar için bu bağlantıyı seçerseniz buraya gelir."
     },
     "connection": {
       "title": "Bağlantılar",
@@ -1875,7 +1875,7 @@
     "rolesDefault": "Bu ajanlar varsayılandır: eklentinin içinde başkası seçilmedikçe kullanılır.",
     "rolesDefaultNoun": "Bu ajanlar varsayılandır: başkası seçilmedikçe her <n>{{noun}}</n> için kullanılır.",
     "others": "Eklentinin kullanabileceği diğer ajanlar",
-    "othersNote": "Yalnızca eklentinin içinde onları seçtiğiniz yerde kullanılır.",
+    "othersNote": "Bunlar varsayılan değildir. Eklenti bunlardan herhangi birini kullanabilir.",
     "addOther": "Ajan ekle",
     "roleNeeded": "Gerekli",
     "roleOptional": "İsteğe bağlı",

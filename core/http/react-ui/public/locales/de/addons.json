@@ -1757,7 +1757,7 @@
       },
       "again": "Erneut prüfen",
       "choose": "Chat wählen",
-      "alsoGets": "Auch deine Erinnerungen und Ausführungsergebnisse gehen in diesen Chat."
+      "alsoGets": "Was deine Trigger an deine LocalAI-Benachrichtigungen senden, geht auch in diesen Chat. Erinnerungen eines Add-ons kommen nur hierher, wenn du diese Verbindung dafür auswählst."
     },
     "connection": {
       "title": "Verbindungen",
@@ -1875,7 +1875,7 @@
     "rolesDefault": "Diese Agenten sind der Standard: Sie gelten, solange im Add-on kein anderer gewählt ist.",
     "rolesDefaultNoun": "Diese Agenten sind der Standard: Sie gelten für alle <n>{{plural}}</n>, solange dort kein anderer gewählt ist.",
     "others": "Weitere Agenten, die das Add-on nutzen kann",
-    "othersNote": "Sie werden nur dort verwendet, wo du sie im Add-on auswählst.",
+    "othersNote": "Sie sind keine Standards. Das Add-on kann jeden davon verwenden.",
     "addOther": "Agenten hinzufügen",
     "roleNeeded": "Erforderlich",
     "roleOptional": "Optional",

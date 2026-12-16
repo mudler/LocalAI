@@ -298,7 +298,7 @@ test.describe('What an add-on uses by default', () => {
     await expect(chip(page.getByTestId('delegation-connection'))).toHaveCount(0)
     const pick = page.getByTestId('notify-choice')
     await expect(pick.getByTestId('notify-destination')).toHaveText('This add-on will send messages to Ada Example (42) on New bot unless something inside it chooses another connection. Anyone in that chat can read them.')
-    await expect(pick.getByTestId('notify-also')).toHaveText('Your reminders and run results also go to this chat.')
+    await expect(pick.getByTestId('notify-also')).toHaveText("What your triggers send to your LocalAI notifications also goes to this chat. An add-on's reminders come here only if you choose this connection for them.")
     // The words of the notice keep their room beside those of the choice.
     const words = await page.getByTestId('setup-attention').locator('.ui-callout__text').boundingBox()
     expect(words.width).toBeGreaterThan(200)
@@ -330,10 +330,10 @@ test.describe('Agents without a role', () => {
     expect(agents.map(a => [a.agent, a.roles])).toEqual([['ag1', ['worker']], ['ag2', []]])
   })
 
-  test('are used only where chosen, and the role agents are the defaults', async ({ page }) => {
+  test('are open to the add-on, and only the role agents are the defaults', async ({ page }) => {
     await setup(page, { delegatedAgents: [held] })
     await expect(page.getByTestId('delegation-roles-default')).toHaveText('These agents are the defaults, used unless something inside the add-on chooses another.')
-    await expect(others(page)).toContainText('Used only where you choose them inside the add-on.')
+    await expect(others(page)).toContainText('They are not defaults. The add-on can use any of them.')
   })
 
   const beds = { noun: 'bed', nounPlural: 'beds', nouns: { de: { noun: 'Beet', nounPlural: 'Beete' } } }

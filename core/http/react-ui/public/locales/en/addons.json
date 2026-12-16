@@ -1757,7 +1757,7 @@
       },
       "again": "Check again",
       "choose": "Choose a chat",
-      "alsoGets": "Your reminders and run results also go to this chat."
+      "alsoGets": "What your triggers send to your LocalAI notifications also goes to this chat. An add-on's reminders come here only if you choose this connection for them."
     },
     "connection": {
       "title": "Connections",
@@ -1875,7 +1875,7 @@
     "rolesDefault": "These agents are the defaults, used unless something inside the add-on chooses another.",
     "rolesDefaultNoun": "These agents are the defaults, used on every <n>{{noun}}</n> unless the <n>{{noun}}</n> chooses another.",
     "others": "Other agents the add-on can use",
-    "othersNote": "Used only where you choose them inside the add-on.",
+    "othersNote": "They are not defaults. The add-on can use any of them.",
     "addOther": "Add an agent",
     "roleNeeded": "Needed",
     "roleOptional": "Optional",
