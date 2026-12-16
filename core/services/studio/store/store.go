@@ -86,6 +86,10 @@ type Pending struct {
 	// kept with the message so that whichever process takes it can tell, and
 	// only AddPendingTyped sets it.
 	Typed bool
+	// SetBy is kept with the report of a sub-agent that waits, so that
+	// whichever process takes it can tell what its turn may use (see
+	// session.SetBy). An edit of the words removes it.
+	SetBy *session.SetBy
 }
 
 // TurnStatus is how a turn ended.
@@ -204,10 +208,14 @@ type Store interface {
 	// AddPendingTo is AddPending for a message with a destination and no
 	// sender.
 	AddPendingTo(ctx context.Context, principal, chatID, text string, to *session.Destination) (Pending, error)
+	// AddPendingSetBy is AddPendingTo for a message that carries the record of
+	// who set up the work that sends it (see Pending.SetBy).
+	AddPendingSetBy(ctx context.Context, principal, chatID, text string, to *session.Destination, by *session.SetBy) (Pending, error)
 	// Pending returns the messages not yet delivered, in send order.
 	Pending(ctx context.Context, principal, chatID string) ([]Pending, error)
 	// EditPending changes the text of an undelivered message. With typed false
-	// the message is no longer Typed; an edit never makes one Typed.
+	// the message is no longer Typed; an edit never makes one Typed. An edit
+	// removes SetBy: the new words are not what was set up.
 	EditPending(ctx context.Context, principal, chatID, pendingID, text string, typed bool) error
 	// CancelPending removes an undelivered message.
 	CancelPending(ctx context.Context, principal, chatID, pendingID string) error

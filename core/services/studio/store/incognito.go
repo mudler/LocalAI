@@ -237,6 +237,10 @@ func (s *Incognito) AddPendingTo(ctx context.Context, principal, chatID, text st
 	return s.pick(chatID).AddPendingTo(ctx, principal, chatID, text, to)
 }
 
+func (s *Incognito) AddPendingSetBy(ctx context.Context, principal, chatID, text string, to *session.Destination, by *session.SetBy) (Pending, error) {
+	return s.pick(chatID).AddPendingSetBy(ctx, principal, chatID, text, to, by)
+}
+
 func (s *Incognito) Pending(ctx context.Context, principal, chatID string) ([]Pending, error) {
 	return s.pick(chatID).Pending(ctx, principal, chatID)
 }

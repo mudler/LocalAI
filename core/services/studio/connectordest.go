@@ -188,9 +188,19 @@ func (s *Service) takeElsewhere(ctx context.Context, p, conv string, not session
 	var keep []store.Pending
 	// A typed message waits here, so it holds no report back.
 	taken, wait := reportsApart(taken, slices.ContainsFunc(taken, func(t store.Pending) bool { return t.Sender != nil }))
+	var others []store.Pending
 	for _, t := range taken {
+		if d := destinationOf(t); d == nil || d.IsWebOnly() || d.SamePlace(not) {
+			wait = append(wait, t.ID)
+			continue
+		}
+		others = append(others, t)
+	}
+	others, apart := setUpApart(others, true)
+	wait = append(wait, apart...)
+	for _, t := range others {
 		d := destinationOf(t)
-		if d == nil || d.IsWebOnly() || d.SamePlace(not) || (to != nil && !to.SamePlace(*d)) {
+		if to != nil && !to.SamePlace(*d) {
 			wait = append(wait, t.ID)
 			continue
 		}
@@ -375,13 +385,33 @@ func audiencesApart(taken []store.Pending, to *session.Destination, toApp bool) 
 	return keep, wait
 }
 
+// setUpApart keeps a message that brings its own rights (see Pending.SetBy) out
+// of a turn that carries other words. With alone, the turn has no message of
+// its own: when the oldest is such a one, it is the whole turn.
+func setUpApart(taken []store.Pending, alone bool) (keep []store.Pending, wait []string) {
+	if alone && len(taken) > 0 && taken[0].SetBy != nil {
+		return taken[:1], pendingIDs(taken[1:])
+	}
+	for _, t := range taken {
+		if t.SetBy != nil {
+			wait = append(wait, t.ID)
+			continue
+		}
+		keep = append(keep, t)
+	}
+	return keep, wait
+}
+
 // takeFor takes the waiting messages that a turn which starts, answering to,
 // may carry and leaves the others waiting. bySender says that a person already
 // stands behind the turn, toApp that the turn answers a sender of a messaging
-// app. The caller holds no lock of takeMu.
-func (s *Service) takeFor(ctx context.Context, p, conv string, to *session.Destination, bySender, toApp bool) ([]store.Pending, *session.Destination, error) {
+// app, and alone that the turn has no message of its own. The caller holds no
+// lock of takeMu.
+func (s *Service) takeFor(ctx context.Context, p, conv string, to *session.Destination, bySender, toApp, alone bool) ([]store.Pending, *session.Destination, error) {
 	return s.take(ctx, p, conv, to, toApp, func(taken []store.Pending) ([]store.Pending, []string) {
-		return reportsApart(taken, bySender || fromSender(taken))
+		keep, wait := reportsApart(taken, bySender || fromSender(taken))
+		keep, apart := setUpApart(keep, alone)
+		return keep, append(wait, apart...)
 	})
 }
 
@@ -392,6 +422,8 @@ func (s *Service) takeFor(ctx context.Context, p, conv string, to *session.Desti
 func (s *Service) takeMidTurn(ctx context.Context, p, conv string, to *session.Destination, bySender, ofSender bool) ([]store.Pending, *session.Destination, error) {
 	return s.take(ctx, p, conv, to, !to.IsWebOnly(), func(taken []store.Pending) ([]store.Pending, []string) {
 		keep, wait := reportsApart(taken, bySender)
+		keep, apart := setUpApart(keep, false)
+		wait = append(wait, apart...)
 		if ofSender {
 			keep = slices.DeleteFunc(keep, func(t store.Pending) bool {
 				if t.Sender == nil {

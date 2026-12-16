@@ -215,16 +215,52 @@ What a sender may do belongs to the turn of their message, on a chat worker too,
 and ends with it. Only a turn that goes on by itself, such as the next turn of a
 goal, keeps it. A turn that no sender started has none of it: a loop or a wait
 that wakes the chat, the report of a background sub-agent, or a message of yours
-from the web page, apart from the two tool families below. A loop or a wait keeps only the permissions to wait
-and to run on a timer that the sender held when it was set (see
+from the web page, apart from the MCP tools and the LocalAI client tools (see the
+two sections below). A loop or a wait also keeps the permissions to wait and to
+run on a timer that the sender held when it was set (see
 [Loops]({{% relref "/features/chats-and-agents/chats-loops" %}})). Only what
 senders write joins the turn of a sender: the report of a sub-agent, and what an
 API client, a page or an add-on posts into the chat meanwhile, waits for a turn of
 its own, which has none of the sender's rights. A message of a sender never joins
-a turn that no sender started either: it waits for a turn of its own. A background
-sub-agent holds what the sender held only while the turn that started it runs. A check of a wait
-runs with no sender too, so a `wait_for` on an MCP tool is refused in a messaging
-chat: call the tool in a turn, or wait on a URL or a job.
+a turn that no sender started either: it waits for a turn of its own.
+
+#### Loops, waits and background sub-agents
+
+A loop, a wait (`wait_for`) and a background sub-agent go on after the turn that
+set them up. They keep the right of that turn to the MCP tools and the LocalAI
+client tools, and no other permission. This covers the turn that a loop or a wait
+starts, each check of a wait on an MCP tool, a sub-agent after the turn that
+started it ended, and the turn that receives its report.
+
+- The server stores with the work who asked: the senders of the turn, or your
+  typed message. A turn that may not use these tools stores nothing, and then
+  nothing that comes from it has them.
+- Each run and each check asks the connection again, as it is set up at that
+  moment: the bot is on, every stored sender is still let in, the level of the
+  channel, the `tools.write` permission, and the pairing where the pairing is
+  what gives the right. If one of these fails for one of the senders, the work
+  goes on without the tools.
+- Work that several senders asked for holds what each of them holds. A wait on a
+  sub-agent holds no more than what started the sub-agent.
+- When a turn of a person changes a loop (`schedule_next`), the loop keeps only
+  what both hold, so nobody gets the right of the person who set it up by
+  changing it. A pause or a resume on the web page keeps the record, and the
+  next run is checked as any other.
+- A turn that runs on this record takes no other message. What arrives meanwhile
+  waits for a turn of its own. A report that waits is a turn of its own too, and
+  an edit of it removes its right.
+- The answer goes where it went before: work that you typed answers on the web
+  page only.
+- A loop or a wait that was set up before this version has no record, so it has
+  none of these tools. A turn that is resumed after a failure has none either.
+- The platform roles and the channel membership are those of the message that
+  set the work up. The server cannot ask the platform for them again.
+
+Such a turn reads what other people wrote in the chat since the work was set up,
+**including people whom the bot only answers**. Their words can steer what the
+model does with these tools. If that is not acceptable for a bot, turn off **Let
+the agent wait for a change** and **Let the agent run on a timer** for it, and the
+sub-agents of its agent.
 
 #### When you write into a bot's chat
 
@@ -236,8 +272,13 @@ may do.
 Only words that you type in the message box count: a new message, or an edit of a
 message that still waits. These do not: a suggestion, the **Continue** button, a
 message that a page or an app writes for you, the voice mode, an edit or a rerun of
-an earlier message, and a request with an API key. A loop, a wait, the report of a
-sub-agent, a resume and the next turn of a goal do not count either.
+an earlier message, and a request with an API key. A resume and the next turn of a
+goal do not count either.
+
+A message that you type cannot set up a loop or a wait in a bot's chat, because
+the two loop permissions belong to senders. A background sub-agent that your
+message starts keeps the two tool families, and so does the turn that receives its
+report.
 
 The message of a sender that waits keeps that sender's rights, so only the web
 page can edit it. The API refuses such an edit.

@@ -62,6 +62,9 @@ type Message struct {
 	// Typed says the owner of a messaging chat typed the message at the web UI.
 	// A message the server sends by itself never has it.
 	Typed bool
+	// SetBy is set on a message that a loop, a wait or a sub-agent of a
+	// messaging chat sends by itself (see SetBy). Only the server sets it.
+	SetBy *SetBy
 	// WebOnly marks the lines of a turn that answers on the web page alone
 	// (see Entry.WebOnly). The service sets it from where the turn answers.
 	WebOnly bool

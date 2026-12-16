@@ -348,9 +348,23 @@ func (h *Loops) scheduleNext(ctx context.Context, a workspace.Actor, raw json.Ra
 	lim := h.Limits()
 	wait := loops.Clamp(d, lim.MinInterval)
 	now := h.o.Clock().UTC()
+	// A turn of a person that changes a loop leaves it with no more than that
+	// person holds (see session.SetBy).
+	_, byPerson := h.svc.access.get(a.ChatID)
+	var editor *session.SetBy
+	if byPerson {
+		rec, err := h.svc.getChatEffective(ctx, a.Principal, a.ChatID)
+		if err != nil {
+			return "", err
+		}
+		editor = h.svc.setByOf(ctx, rec)
+	}
 	l, err = h.o.Store.Update(ctx, l.ID, func(c *loops.Loop) error {
 		if c.State == loops.StateEnded {
 			return errors.New("the loop has ended already")
+		}
+		if byPerson {
+			c.SetBy = session.WeakestSetBy(c.SetBy, editor)
 		}
 		c.Scheduled, c.Next, c.Wait, c.Updated = true, now.Add(wait), loops.Cut(args.Reason), now
 		return nil

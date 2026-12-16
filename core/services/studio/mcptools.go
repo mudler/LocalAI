@@ -72,8 +72,8 @@ func (s *Service) scopedHostTools(ctx context.Context, a workspace.Actor) (tools
 	// MCP tools are external: an unattended run needs act.spend for them, and
 	// the sender of a messaging chat needs tools.write.
 	t, conns = s.gateExternalAct(ctx, rec, t), s.gateExternalAct(ctx, rec, conns)
-	t = s.gateSender(rec, sc != nil, heldMCP, "MCP tools", t, refused)
-	conns = s.gateSender(rec, sc != nil, heldMCP, "MCP tools", conns, refused)
+	t = s.gateSender(ctx, rec, sc != nil, heldMCP, "MCP tools", t, refused)
+	conns = s.gateSender(ctx, rec, sc != nil, heldMCP, "MCP tools", conns, refused)
 	return append(tools, t...), conns, append(missing, m...), refused, nil
 }
 
@@ -85,16 +85,15 @@ func (s *Service) scopedHostTools(ctx context.Context, a workspace.Actor) (tools
 // nothing it says about one, the read-only annotation included, makes an
 // exception. given says that the chat has a saved agent, which names the
 // servers and connectors of the chat: that stands for the connection of an
-// add-on in the implied-write rule (see impliedWrite).
-func (s *Service) gateSender(rec session.ChatRecord, given bool, source, label string, tools []session.Tool, held *heldTools) []session.Tool {
+// add-on in the implied-write rule (see impliedWrite). Work that a sender set
+// up earlier holds these tools too (see gateAgentTool).
+func (s *Service) gateSender(ctx context.Context, rec session.ChatRecord, given bool, source, label string, tools []session.Tool, held *heldTools) []session.Tool {
 	if rec.Origin != session.OriginConnector {
 		return tools
 	}
 	var out []session.Tool
 	for _, t := range tools {
-		gated, ok, why := s.gateTool(t, contract.CapToolsWrite, rec.ID, func(chat string) func(string) (bool, string) {
-			return s.agentToolsAllow(chat, given)
-		})
+		gated, ok, why := s.gateAgentTool(ctx, t, rec, given)
 		if !ok {
 			held.addFrom(source, label, t.Name, strings.TrimSuffix(why, "."))
 			continue
@@ -116,11 +115,16 @@ func (s *Service) senderMayAct(rec session.ChatRecord, given bool) bool {
 
 // agentToolsAllow is senderAllow for the MCP tools and the LocalAI client
 // tools, which the turn of a message that the owner typed at the web UI holds
-// too (see turnGrant.Typed).
+// too (see turnGrant.Typed), and so does a turn of work that was set up earlier
+// and whose record still holds (see standingFor).
 func (s *Service) agentToolsAllow(chat string, given bool) func(string) (bool, string) {
 	allow := s.senderAllow(chat, given, false)
 	return func(capability string) (bool, string) {
-		if g, found := s.access.get(chat); found && g.Typed {
+		if g, found := s.access.get(chat); found {
+			if g.Typed {
+				return true, ""
+			}
+		} else if capability == contract.CapToolsWrite && s.access.standingOf(chat) != nil {
 			return true, ""
 		}
 		return allow(capability)

@@ -64,6 +64,7 @@ type chatRow struct {
 	// AllowedTools came after the table existed: it is a nullable text
 	// column, so AutoMigrate adds it and older rows read as no list.
 	AllowedTools string `gorm:"type:text"` // JSON list of the tool names of a sub-agent
+	SetBy        string `gorm:"type:text"` // JSON of session.SetBy of a sub-agent
 	HostConsent  string `gorm:"type:text"` // JSON of session.HostConsent while a card waits
 	Egress       string `gorm:"type:text"` // JSON of egress.ChatState
 	// Jobs and JobsRev came after the table existed: the defaults fill the
@@ -199,6 +200,8 @@ type pendingRow struct {
 	Dest string `gorm:"type:text"`
 	// Typed is Pending.Typed.
 	Typed bool
+	// SetBy is the JSON of Pending.SetBy; empty when there is none.
+	SetBy string `gorm:"type:text"`
 }
 
 func (pendingRow) TableName() string { return "studio_pending" }
@@ -335,6 +338,11 @@ func (r chatRow) record() (session.ChatRecord, error) {
 			return rec, err
 		}
 	}
+	if r.SetBy != "" {
+		if err := json.Unmarshal([]byte(r.SetBy), &rec.SetBy); err != nil {
+			return rec, err
+		}
+	}
 	if r.AllowedTools != "" {
 		if err := json.Unmarshal([]byte(r.AllowedTools), &rec.AllowedTools); err != nil {
 			return rec, err
@@ -434,6 +442,13 @@ func (s *gormStore) CreateChat(ctx context.Context, rec session.ChatRecord) erro
 			return err
 		}
 		*l.to = string(raw)
+	}
+	if rec.SetBy != nil {
+		raw, err := json.Marshal(rec.SetBy)
+		if err != nil {
+			return err
+		}
+		row.SetBy = string(raw)
 	}
 	if len(rec.AllowedTools) > 0 {
 		raw, err := json.Marshal(rec.AllowedTools)
@@ -1219,6 +1234,12 @@ func toPending(r pendingRow) Pending {
 			p.To = &to
 		}
 	}
+	if r.SetBy != "" {
+		var by session.SetBy
+		if json.Unmarshal([]byte(r.SetBy), &by) == nil {
+			p.SetBy = &by
+		}
+	}
 	return p
 }
 
@@ -1227,18 +1248,22 @@ func (s *gormStore) AddPending(ctx context.Context, principal, id, text string) 
 }
 
 func (s *gormStore) AddPendingFrom(ctx context.Context, principal, id, text string, sender *session.Sender) (Pending, error) {
-	return s.addPending(ctx, principal, id, text, sender, nil, false)
+	return s.addPending(ctx, principal, id, text, sender, nil, false, nil)
 }
 
 func (s *gormStore) AddPendingTyped(ctx context.Context, principal, id, text string) (Pending, error) {
-	return s.addPending(ctx, principal, id, text, nil, nil, true)
+	return s.addPending(ctx, principal, id, text, nil, nil, true, nil)
 }
 
 func (s *gormStore) AddPendingTo(ctx context.Context, principal, id, text string, to *session.Destination) (Pending, error) {
-	return s.addPending(ctx, principal, id, text, nil, to, false)
+	return s.addPending(ctx, principal, id, text, nil, to, false, nil)
 }
 
-func (s *gormStore) addPending(ctx context.Context, principal, id, text string, sender *session.Sender, to *session.Destination, typed bool) (Pending, error) {
+func (s *gormStore) AddPendingSetBy(ctx context.Context, principal, id, text string, to *session.Destination, by *session.SetBy) (Pending, error) {
+	return s.addPending(ctx, principal, id, text, nil, to, false, by)
+}
+
+func (s *gormStore) addPending(ctx context.Context, principal, id, text string, sender *session.Sender, to *session.Destination, typed bool, by *session.SetBy) (Pending, error) {
 	var out Pending
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		seq, err := lock(tx, principal, id, "next_pending")
@@ -1252,6 +1277,13 @@ func (s *gormStore) addPending(ctx context.Context, principal, id, text string, 
 				return err
 			}
 			row.Sender = string(raw)
+		}
+		if by != nil {
+			raw, err := json.Marshal(by)
+			if err != nil {
+				return err
+			}
+			row.SetBy = string(raw)
 		}
 		if to != nil {
 			raw, err := json.Marshal(to)
@@ -1324,7 +1356,7 @@ func (s *gormStore) EditPending(ctx context.Context, principal, id, pendingID, t
 		if row.Delivered {
 			return ErrDelivered
 		}
-		return tx.Model(&pendingRow{}).Where("chat_id = ? AND id = ?", id, pendingID).Updates(map[string]any{"text": text, "typed": row.Typed && typed}).Error
+		return tx.Model(&pendingRow{}).Where("chat_id = ? AND id = ?", id, pendingID).Updates(map[string]any{"text": text, "typed": row.Typed && typed, "set_by": ""}).Error
 	})
 }
 

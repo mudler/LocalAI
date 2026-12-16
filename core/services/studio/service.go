@@ -1449,6 +1449,10 @@ func joinPending(taken []store.Pending, msg session.Message) session.Message {
 	msg.Note = strings.Join(notes, "") + msg.Note
 	msg.Attachments = append(atts, msg.Attachments...)
 	msg.Sender = mergeSender(senders)
+	// A message that brings its own rights is taken alone (see setUpApart).
+	if taken[0].SetBy != nil {
+		msg.SetBy = taken[0].SetBy
+	}
 	return msg
 }
 
@@ -1513,6 +1517,8 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 		// the expectation behind. It is safe to call twice.
 		defer doneExpect()
 		switch {
+		case msg.SetBy != nil:
+			pend, err = s.d.Store.AddPendingSetBy(ctx, p, conv, waiting, msg.To, msg.SetBy)
 		case msg.Sender != nil:
 			pend, err = s.d.Store.AddPendingFrom(ctx, p, conv, waiting, msg.Sender)
 		case msg.Typed:
@@ -1578,10 +1584,16 @@ func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg s
 	to := messageDestination(msg)
 	// A resume with no destination goes on with work that answers the app.
 	toApp := msg.Sender != nil || granted || msg.Resume && !to.IsWebOnly()
-	taken, to, err := s.takeFor(ctx, p, conv, to, msg.Sender != nil || granted || msg.Typed, toApp)
-	if err != nil {
-		_ = s.giveBackTurn(ctx, p, conv, runID, store.TurnFailed)
-		return err
+	var taken []store.Pending
+	// A turn that brings its own rights carries no words but its own: what
+	// waits gets a turn of its own.
+	if msg.SetBy == nil {
+		var err error
+		taken, to, err = s.takeFor(ctx, p, conv, to, msg.Sender != nil || granted || msg.Typed, toApp, false)
+		if err != nil {
+			_ = s.giveBackTurn(ctx, p, conv, runID, store.TurnFailed)
+			return err
+		}
 	}
 	ids := make([]string, len(taken))
 	for i, t := range taken {
@@ -1819,7 +1831,7 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 		}
 		return false, false, err
 	}
-	taken, to, err := s.takeFor(ctx, p, conv, nil, false, false)
+	taken, to, err := s.takeFor(ctx, p, conv, nil, false, false, true)
 	if err != nil || len(taken) == 0 {
 		_ = s.giveBackTurn(ctx, p, conv, runID, last)
 		if err == nil {
@@ -1872,6 +1884,8 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 		return err
 	}
 	k := key(p, conv)
+	// The tools of the turn are built with what its record holds now.
+	s.access.setStanding(conv, s.standingFor(ctx, p, conv, msg))
 	// Before the turn: its tools write to the place of the chat. A turn that
 	// does not start leaves the place as it was.
 	before, had := s.chatDestination(ctx, p, conv)
@@ -1879,7 +1893,11 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 	msg.WebOnly = from.to.IsWebOnly()
 	started := false
 	defer func() {
-		if !started && had {
+		if started {
+			return
+		}
+		s.access.setStanding(conv, nil)
+		if had {
 			s.turnDestination(ctx, p, conv, &before)
 		}
 	}()
@@ -2107,6 +2125,7 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 	// What the sender of a messaging chat may do ends with the turn, before
 	// another turn can claim the chat. A turn that goes on by itself takes it
 	// back.
+	standing := s.access.standingOf(conv)
 	held := s.access.end(conv)
 	status = store.TurnDone
 	switch {
@@ -2197,7 +2216,7 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 				started, err = s.continueGoal(ctx, p, conv, goalContinue, held)
 			}
 			if err == nil && !started && !guarded {
-				started, err = s.promiseGuard(ctx, p, conv, final, held, goesOn)
+				started, err = s.promiseGuard(ctx, p, conv, final, held, standing, goesOn)
 			}
 			if err != nil {
 				s.log.Warn("studio: could not start the next turn", "chat", conv, "error", err)
@@ -2268,6 +2287,10 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 			}
 		}
 		s.mu.Unlock()
+		// No words join a turn that runs on a record of earlier work.
+		if s.access.standingOf(a.ChatID) != nil {
+			return nil, nil
+		}
 		taken, _, err := s.takeMidTurn(ctx, a.Principal, a.ChatID, to, bySender, ofSender && !to.IsWebOnly())
 		if err != nil || len(taken) == 0 {
 			return nil, nil

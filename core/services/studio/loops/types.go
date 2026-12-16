@@ -141,6 +141,11 @@ type Loop struct {
 	// then holds nothing. Besides the capabilities it may hold GrantPaired.
 	// Treat it as immutable.
 	Grant []string `json:"grant,omitempty"`
+	// SetBy says who set up a loop or a wait of a messaging chat. It decides
+	// which runs and checks get the MCP tools and the LocalAI client tools
+	// (see session.SetBy); Grant covers the loop tools only. It is set by the
+	// host only and never shown by the API. Treat it as immutable.
+	SetBy *session.SetBy `json:"set_by,omitempty"`
 	// To is where the turn that armed the loop in a messaging chat answered,
 	// so its runs answer there. Nil: where the chat was answered last.
 	To *session.Destination `json:"to,omitempty"`

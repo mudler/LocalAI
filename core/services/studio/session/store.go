@@ -145,6 +145,9 @@ type ChatRecord struct {
 	// parent may use then, so the list survives a restart and works on
 	// every frontend. It is empty for any other chat.
 	AllowedTools []string
+	// SetBy says who set up a sub-agent of a messaging chat. It is set by
+	// CreateChat, does not change, and is nil for any other chat.
+	SetBy *SetBy
 	// Settings are the per-chat model settings. SetChatMeta sets them;
 	// UpdateChat leaves them alone, like the switches above.
 	Settings ChatSettings

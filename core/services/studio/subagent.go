@@ -501,6 +501,9 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 
 	// The report of the sub-agent goes to whoever asked for it.
 	askedBy := s.turnTo(a.Principal, a.ChatID)
+	// What the turn may use of the MCP and LocalAI tools goes with the
+	// sub-agent and with its report.
+	setBy := s.setByOf(ctx, parent)
 	parentKey := key(a.Principal, a.ChatID)
 	childID := newID()
 	title := "Sub-agent: " + truncate(task, 60)
@@ -539,7 +542,8 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 		Collections: slices.Clone(stored.Collections),
 		// The child is refused, never given the whole home, when the folder
 		// it works in can no longer be found (chatScopes).
-		ScopedAgent: parent.ScopedAgent || fencedAgent(agent)}
+		ScopedAgent: parent.ScopedAgent || fencedAgent(agent),
+		SetBy:       setBy}
 	if agent.ID == "" {
 		// The names the parent granted live with the chat, so the tools can be
 		// rebuilt after a restart or on another frontend (childAllowed).
@@ -565,7 +569,7 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 	}
 	s.access.inherit(childID, a.ChatID)
 	done := s.waitFor(childKey)
-	if _, err := s.send(context.WithoutCancel(ctx), a.Principal, childID, session.Message{Text: task}); err != nil {
+	if _, err := s.send(context.WithoutCancel(ctx), a.Principal, childID, session.Message{Text: task, SetBy: setBy}); err != nil {
 		// The child never ran: drop what was set up for it, or the waiter and
 		// an empty sub-agent conversation would stay behind.
 		s.forgetWaiter(childKey, done)
@@ -577,7 +581,7 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 	}
 
 	if !wait {
-		go s.reportBack(a, childID, title, askedBy, done) // #nosec G118 -- a background sub-agent reports after the request ended
+		go s.reportBack(a, childID, title, askedBy, setBy, done) // #nosec G118 -- a background sub-agent reports after the request ended
 		return startedInBackground(childID), nil
 	}
 	st, err := s.waitChild(ctx, a.Principal, childID, done, foregroundLoopWait.get())
@@ -589,7 +593,7 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 			c.background = true
 		}
 		s.mu.Unlock()
-		go s.reportBack(a, childID, title, askedBy, done) // #nosec G118 -- the sub-agent reports after the request ended
+		go s.reportBack(a, childID, title, askedBy, setBy, done) // #nosec G118 -- the sub-agent reports after the request ended
 		return fmt.Sprintf("The sub-agent %s keeps running: it waits for a loop or a wait it armed. It continues in the background and its result will arrive as a message.", childID), nil
 	}
 	if err != nil {
@@ -831,6 +835,11 @@ func (s *Service) childAllowed(ctx context.Context, rec session.ChatRecord, px *
 	} else {
 		a = s.chatActorFor(ctx, parent)
 	}
+	if s.access.standingOf(rec.ID) != nil {
+		// The parent chat may hold nothing now; the sub-agent holds what was
+		// recorded for it.
+		ctx = context.WithValue(ctx, offerForKey{}, rec.ID)
+	}
 	have, err := s.parentTools(ctx, a, px)
 	if err != nil {
 		s.log.Warn("studio: could not list the tools of the parent of a sub-agent; it has no tools", "chat", rec.ID, "error", err)
@@ -999,7 +1008,7 @@ func latestForApp(entries []session.Entry, since time.Time) (turn int, private b
 // reportBack waits for a background sub-agent and tells the parent. A finished
 // one reaches the parent as a message, which starts a turn when the parent is
 // idle. One that was stopped or failed only raises the event.
-func (s *Service) reportBack(a workspace.Actor, childID, title string, to *session.Destination, done <-chan store.TurnStatus) {
+func (s *Service) reportBack(a workspace.Actor, childID, title string, to *session.Destination, by *session.SetBy, done <-chan store.TurnStatus) {
 	ctx := context.Background()
 	st, err := s.waitChild(ctx, a.Principal, childID, done, 0)
 	if err != nil {
@@ -1018,7 +1027,7 @@ func (s *Service) reportBack(a workspace.Actor, childID, title string, to *sessi
 		return
 	}
 	msg := subAgentFinished(title, s.finalText(ctx, childID))
-	if _, err := s.send(ctx, a.Principal, a.ChatID, session.Message{Text: msg, To: to}); err != nil {
+	if _, err := s.send(ctx, a.Principal, a.ChatID, session.Message{Text: msg, To: to, SetBy: by}); err != nil {
 		s.log.Warn("studio: could not tell the parent that a sub-agent finished", "chat", a.ChatID, "error", err)
 	}
 }

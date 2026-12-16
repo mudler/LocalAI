@@ -358,7 +358,7 @@ func (s *Service) localaiTurn(ctx context.Context, a workspace.Actor, x session.
 				ts = guardProjects(guardMessagingRegistry(s.guardVoiceProfile(ts, chat, exec), chat), chat, s.chatFenced(ctx, rec), func(ctx context.Context) string { return s.ownProjectID(ctx, rec) })
 				// The rule of the sender goes around the guards: a call that
 				// it refuses reaches none of them.
-				add(builtins.GroupLocalAIClient, s.gateSender(rec, s.agentGiven(ctx, rec), builtins.GroupLocalAIClient, "LocalAI tools", ts, held))
+				add(builtins.GroupLocalAIClient, s.gateSender(ctx, rec, s.agentGiven(ctx, rec), builtins.GroupLocalAIClient, "LocalAI tools", ts, held))
 			}
 		}
 	}

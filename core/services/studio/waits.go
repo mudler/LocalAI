@@ -160,10 +160,10 @@ func (s *Service) pollTool(ctx context.Context, p, chat, name string) (session.T
 	}
 	for _, t := range tools {
 		if t.Name == name && t.Run != nil {
-			// A check runs with no sender, so it could never call an MCP tool
-			// of a messaging chat (see gateSenderMCP).
-			if kind := toolSourceKind(t); rec.Origin == session.OriginConnector && (kind == contract.ToolSourceMCP || kind == contract.ToolSourceConnector) {
-				return session.Tool{}, fmt.Errorf("the tool %q cannot be polled here: it is an MCP tool, and in a messaging chat an MCP tool runs only in a turn of a person, while a wait checks on its own. Call the tool in a turn, or wait on a URL or a job", name)
+			// A check runs with no sender, so in a messaging chat it calls an
+			// MCP tool only for a wait whose record holds (see gateAgentTool).
+			if kind := toolSourceKind(t); (kind == contract.ToolSourceMCP || kind == contract.ToolSourceConnector) && !mayActFrom(ctx) && s.viaConnector(ctx, rec) {
+				return session.Tool{}, fmt.Errorf("the tool %q cannot be polled here: it is an MCP tool, and the people who ask for this wait may not use the MCP tools of this chat. Call the tool in a turn, or wait on a URL or a job", name)
 			}
 			return t, nil
 		}
@@ -240,6 +240,14 @@ func (h *Loops) probe(ctx context.Context, l loops.Loop) watch.Result {
 		out, err = h.svc.pollURL(ctx, l.Owner, l.ChatID, w.URL, w.Mode == loops.UntilJSONEquals)
 	} else {
 		var t session.Tool
+		if l.SetBy != nil {
+			rec, rerr := h.svc.getChatEffective(ctx, l.Owner, l.ChatID)
+			if rerr != nil {
+				return watch.Result{Err: rerr}
+			}
+			// Asked again at each check: the settings of the connection decide.
+			ctx = h.svc.asStillHeld(ctx, rec, l.SetBy)
+		}
 		if t, err = h.svc.pollTool(ctx, l.Owner, l.ChatID, w.Tool); err == nil {
 			args := w.Args
 			if len(args) == 0 {
@@ -515,7 +523,11 @@ func (h *Loops) startWait(ctx context.Context, a workspace.Actor, raw json.RawMe
 			}
 			w.Args = args.Arguments
 		}
-		if _, err := h.svc.pollTool(ctx, a.Principal, a.ChatID, w.Tool); err != nil {
+		rec, err := h.svc.getChatEffective(ctx, a.Principal, a.ChatID)
+		if err != nil {
+			return "", err
+		}
+		if _, err := h.svc.pollTool(h.svc.asSetUp(ctx, rec), a.Principal, a.ChatID, w.Tool); err != nil {
 			return "", err
 		}
 	default:

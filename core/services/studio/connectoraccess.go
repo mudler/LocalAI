@@ -435,6 +435,10 @@ type turnGrant struct {
 	// Where is the name of the first sender and the chat of the turn, for the
 	// log of the tool decisions. It stays on this process.
 	Where eventWhere
+	// Who holds the facts of each sender's message, so that work which the
+	// turn sets up can be checked against the connection when it runs later
+	// (see session.SetBy).
+	Who []session.SetBySender
 	// Typed says the turn runs what the owner of the chat typed at the web UI.
 	// It gives the MCP tools and the LocalAI client tools (see
 	// agentToolsAllow) and no other permission, so a Typed grant holds no
@@ -470,6 +474,12 @@ func (g turnGrant) merge(o turnGrant) turnGrant {
 		}
 	}
 	out.Senders = unionOf(g.Senders, o.Senders)
+	out.Who = slices.Clone(g.Who)
+	for _, s := range o.Who {
+		if !slices.ContainsFunc(out.Who, s.Equal) {
+			out.Who = append(out.Who, s)
+		}
+	}
 	out.Roles = unionOf(g.Roles, o.Roles)
 	if len(g.Denied)+len(o.Denied) > 0 {
 		out.Denied = maps.Clone(g.Denied)
@@ -501,13 +511,21 @@ func unionOf(a, b []string) []string {
 }
 
 func grantOf(w *workerctl.ChatGrant) turnGrant {
-	return turnGrant{Binding: w.Binding, Kind: w.Kind, Senders: w.Senders, Roles: w.Roles, Caps: w.Caps, Denied: w.Denied, Direct: w.Direct, Paired: w.Paired, ImpliedWrite: w.ImpliedWrite, EveryoneWrite: w.EveryoneWrite,
+	g := turnGrant{Binding: w.Binding, Kind: w.Kind, Senders: w.Senders, Roles: w.Roles, Caps: w.Caps, Denied: w.Denied, Direct: w.Direct, Paired: w.Paired, ImpliedWrite: w.ImpliedWrite, EveryoneWrite: w.EveryoneWrite,
 		Sender: w.Sender, DeniedCodes: w.DeniedCodes}
+	for _, s := range w.Who {
+		g.Who = append(g.Who, session.SetBySender(s))
+	}
+	return g
 }
 
 func (g turnGrant) wire() *workerctl.ChatGrant {
-	return &workerctl.ChatGrant{Binding: g.Binding, Kind: g.Kind, Senders: g.Senders, Roles: g.Roles, Caps: g.Caps, Denied: g.Denied, Direct: g.Direct, Paired: g.Paired, ImpliedWrite: g.ImpliedWrite, EveryoneWrite: g.EveryoneWrite,
+	w := &workerctl.ChatGrant{Binding: g.Binding, Kind: g.Kind, Senders: g.Senders, Roles: g.Roles, Caps: g.Caps, Denied: g.Denied, Direct: g.Direct, Paired: g.Paired, ImpliedWrite: g.ImpliedWrite, EveryoneWrite: g.EveryoneWrite,
 		Sender: g.Sender, DeniedCodes: g.DeniedCodes}
+	for _, s := range g.Who {
+		w.Who = append(w.Who, workerctl.GrantSender(s))
+	}
+	return w
 }
 
 // grantSenderKind says how the sender of a message was let in, in the words of the
@@ -535,6 +553,8 @@ func (c *Connectors) grantFor(ctx context.Context, b connectors.Binding, m contr
 	s := c.subjectOf(b, m, true)
 	g := c.grantOfSubject(ctx, b, kind, s, c.o.Clock())
 	g.Senders, g.Roles = []string{m.SenderID}, slices.Clone(m.Roles)
+	g.Who = []session.SetBySender{{ID: m.SenderID, Username: m.SenderUsername, Chat: m.Chat, Thread: m.Thread,
+		Direct: m.Direct, Roles: slices.Clone(m.Roles)}}
 	g.Direct, g.Where = m.Direct, whereOf(m)
 	g.Sender = grantSenderKind(b, s, g.Paired, kind)
 	return g
@@ -665,6 +685,11 @@ type accessState struct {
 	expected map[string][]expectation
 	// subs ties the chat of a sub-agent to the turn that started it.
 	subs map[string]subGrant
+	// standing holds, by chat, the record of a running turn that somebody set
+	// up earlier (see session.SetBy). It is apart from grants because it gives
+	// the MCP tools and the LocalAI client tools and no other permission. It
+	// is per instance: each turn takes it from the stored record at its start.
+	standing map[string]*session.SetBy
 	// turns is the last number given to a heldGrant.
 	turns uint64
 	log   []AccessEvent
@@ -712,6 +737,7 @@ func (a *accessState) narrow(chat string, g turnGrant) {
 func (a *accessState) end(chat string) *heldGrant {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	delete(a.standing, chat)
 	h, ok := a.grants[chat]
 	if !ok {
 		return nil
@@ -801,6 +827,7 @@ func (a *accessState) forget(chat string) {
 	delete(a.waiting, chat)
 	delete(a.grants, chat)
 	delete(a.expected, chat)
+	delete(a.standing, chat)
 }
 
 // drop forgets the grants of waiting messages that a turn has taken.
@@ -924,6 +951,28 @@ func (a *accessState) inherit(child, parent string) {
 		}
 	}
 	a.subs[child] = subGrant{parent: parent, heldGrant: heldGrant{turnGrant: g, at: now, turn: turn}}
+}
+
+// setStanding records who set up the turn of chat that starts. A nil by takes
+// an older record away.
+func (a *accessState) setStanding(chat string, by *session.SetBy) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if by == nil {
+		delete(a.standing, chat)
+		return
+	}
+	if a.standing == nil {
+		a.standing = map[string]*session.SetBy{}
+	}
+	a.standing[chat] = by.Clone()
+}
+
+// standingOf is the record of the running turn of chat, or nil.
+func (a *accessState) standingOf(chat string) *session.SetBy {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.standing[chat].Clone()
 }
 
 func (a *accessState) clear(chat string) {

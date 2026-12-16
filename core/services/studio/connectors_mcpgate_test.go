@@ -263,8 +263,8 @@ var _ = Describe("MCP and LocalAI tools in a messaging chat", func() {
 		})).To(BeTrue(), "%+v", v.Recent)
 	})
 
-	// A loop or a wait that wakes the chat, and the owner who types into it
-	// from the web page, bring no sender and so no grant.
+	// A turn that the server starts with no record of who asked for it has no
+	// sender and so no grant.
 	It("holds them back from a turn that no sender started", func() {
 		setup()
 		tick()
@@ -435,7 +435,7 @@ var _ = Describe("MCP tools in a sub-agent of a messaging chat", func() {
 		Expect(calls()).To(Equal(2), "only the turn of the first sender called")
 	})
 
-	It("holds nothing once the sender's turn is over", func() {
+	It("holds nothing after the sender's turn when no record says who asked", func() {
 		parent, child := run(full, "PAIRED")
 		r.svc.ReleaseSenderForTest(parent)
 		again(child)
@@ -443,8 +443,10 @@ var _ = Describe("MCP tools in a sub-agent of a messaging chat", func() {
 	})
 })
 
-// A wait checks its source on its own, with no sender, so in a messaging chat
-// it could never check an MCP tool: it is refused when it is armed.
+// A wait checks its source on its own. In a messaging chat it may call an MCP
+// tool only while the connection lets the people who set it up use the tool.
+// This rig has no connections to ask, so such a wait is refused when it is
+// armed.
 var _ = Describe("a wait on an MCP tool", func() {
 	ctx := context.Background()
 

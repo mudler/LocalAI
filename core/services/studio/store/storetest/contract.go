@@ -857,6 +857,44 @@ func Run(newStore New) {
 		Expect(got[0].Sender).To(BeNil())
 	})
 
+	It("keeps who set up the work that a message or a sub-agent comes from, and drops it with an edit", func() {
+		s := newStore()
+		chat(s, "c1", "alice")
+		by := &session.SetBy{Binding: "b1", Senders: []session.SetBySender{{ID: "U1", Username: "ada", Chat: "G1", Thread: "7", Roles: []string{"r1"}}}}
+		to := &session.Destination{Chat: "G1", Thread: "7", Sender: "U1"}
+		for _, text := range []string{"a report", "a changed report"} {
+			Expect(s.AddPendingSetBy(ctx(), "alice", "c1", text, to, by)).Error().NotTo(HaveOccurred())
+		}
+		waiting, err := s.Pending(ctx(), "alice", "c1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(s.EditPending(ctx(), "alice", "c1", waiting[1].ID, "other words", false)).To(Succeed())
+		got, err := s.TakePending(ctx(), "alice", "c1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(HaveLen(2))
+		Expect(got[0].SetBy).To(Equal(by))
+		Expect(got[0].To).To(Equal(to))
+		Expect(got[1].SetBy).To(BeNil())
+		Expect(s.RestorePending(ctx(), "alice", "c1", []string{got[0].ID})).To(Succeed())
+		again, err := s.TakePending(ctx(), "alice", "c1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(again).To(HaveLen(1))
+		Expect(again[0].SetBy).To(Equal(by))
+
+		Expect(s.CreateChat(ctx(), session.ChatRecord{ID: "sub", Principal: "alice", Kind: session.KindSubAgent, ParentID: "c1",
+			SetBy: &session.SetBy{Typed: true}, Created: time.Now(), Updated: time.Now()})).To(Succeed())
+		rec, err := s.GetChat(ctx(), "alice", "sub")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.SetBy).To(Equal(&session.SetBy{Typed: true}))
+		rec.Title = "renamed"
+		Expect(s.UpdateChat(ctx(), rec)).To(Succeed())
+		rec, err = s.GetChat(ctx(), "alice", "sub")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.SetBy).To(Equal(&session.SetBy{Typed: true}))
+		plain, err := s.GetChat(ctx(), "alice", "c1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plain.SetBy).To(BeNil())
+	})
+
 	It("lists the interrupted chats that hold waiting messages", func() {
 		s := newStore()
 		for _, id := range []string{"c1", "c2", "c3"} {
