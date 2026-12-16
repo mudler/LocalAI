@@ -414,6 +414,10 @@
           "label": "Sohbet arka planı",
           "help": "Sohbetlerinin arkasındaki bir renk, gradyan veya dosyalarından bir resim. Diğer sayfalar olduğu gibi kalır."
         },
+        "pageBackground": {
+          "label": "Diğer sayfalar",
+          "help": "Ana sayfa ve sohbet dışında her yerde geçerlidir."
+        },
         "look": {
           "label": "Görünüş",
           "help": "Yazı tipi, köşeler, mesajlar ve kod; sabit listelerden."
@@ -436,7 +440,12 @@
     "details": "Ayrıntılar",
     "bg": {
       "kind": "Arka plan türü",
+      "shape": "Şekil",
+      "linear": "Doğrusal",
+      "radial": "Radyal",
+      "grain": "Gren {{n}}%",
       "kinds": {
+        "theme": "Tema",
         "none": "Yok",
         "color": "Renk",
         "gradient": "Gradyan",

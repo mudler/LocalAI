@@ -879,7 +879,7 @@ export default function Home() {
 
   return (
     <div className="home-page" data-depart={depart || undefined}>
-      {chatsOn && <BackgroundLayer bgKey="homeBackground" testId="home-bg" />}
+      <BackgroundLayer bgKey="homeBackground" testId="home-bg" />
       <div className="page page--medium">
         <div className="home-col">
           <header className="home-header">

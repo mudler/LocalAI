@@ -307,6 +307,10 @@
           "label": "Hintergrund der Chats",
           "help": "Eine Farbe, ein Verlauf oder ein Bild aus deinen Dateien hinter deinen Chats. Andere Seiten bleiben unverändert."
         },
+        "pageBackground": {
+          "label": "Andere Seiten",
+          "help": "Gilt überall außer auf der Startseite und im Chat."
+        },
         "look": {
           "label": "Aussehen",
           "help": "Schrift, Ecken, Nachrichten und Code aus festen Listen."
@@ -329,7 +333,12 @@
     "details": "Details",
     "bg": {
       "kind": "Hintergrundtyp",
+      "shape": "Form",
+      "linear": "Linear",
+      "radial": "Radial",
+      "grain": "Körnung {{n}}%",
       "kinds": {
+        "theme": "Design",
         "none": "Keiner",
         "color": "Farbe",
         "gradient": "Verlauf",

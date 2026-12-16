@@ -17,7 +17,7 @@ A few JSON files in the `LocalAI/` folder of the user's home (`/workspace/home/L
 | `LocalAI/setups.json` | `{"default"?, "setups": [{id, name, model?, effort?, tools}]}`: named starting points for a new chat (`tools` lists names switched off or on); `default` is the `id` a new chat starts with. No prompt, no files. Limits and values: its schema. |
 | `LocalAI/defaults.json` | The model for each kind of work (a model name, `"ask"` or `null`). See "Default models". |
 | `LocalAI/home.json` | `{"headline"?, "pageArea"?, "widgets": [{id, type, title, size?, source?, trigger?, page?, folder?}]}`: the Home page, at most 12 widgets. `size`: `s`, `m` or `l`; a page defaults to its `widget.size`. `pageArea`: a page name (`{page, folder}` if shared) that fills the area under the composer, in mode `area`; `null` none. `type`: `list`, `metric`, `chats`, `page` or `addon` (user-added; keep it). LocalAI sets `trigger`. A `page` widget names a page folder (`page`; `folder` only if shared); `title` optional; max 3. |
-| `LocalAI/ui.json` | `palette`, `theme` (`dark`, `light`, `system`), `accent` (`#rrggbb`), `density` (`comfortable`, `compact`), `look`, `homeBackground`, `chatBackground` (see "Backgrounds"), `strings` (own text for a few labels), `sound`, `voice`, `slots` (see "Slots") and `pinnedPages` (sidebar pages; the first is the start page). |
+| `LocalAI/ui.json` | `palette`, `theme` (`dark`, `light`, `system`), `accent` (`#rrggbb`), `density` (`comfortable`, `compact`), `look`, `homeBackground`, `chatBackground`, `pageBackground` (see "Backgrounds"), `strings` (own text for a few labels), `sound`, `voice`, `slots` (see "Slots") and `pinnedPages` (sidebar pages; the first is the start page). |
 | `LocalAI/nav.json` | the sidebar order, names, groups and links (see "Sidebar"). |
 | `LocalAI/commands.json` | `{"commands": [{name, description, type, template?, args?, tool?}]}`: the user's slash commands (see "Commands, sound, voice"). |
 
@@ -44,7 +44,7 @@ Rules:
 
 ## Backgrounds
 
-`homeBackground` (behind Home) and `chatBackground` (behind the chat) in `LocalAI/ui.json` are independent. Same shape, every key optional; layers stack video over picture over gradient over colour:
+`homeBackground` (behind Home), `chatBackground` (behind the chat) and `pageBackground` (all other pages) in `LocalAI/ui.json` are independent. Same shape, every key optional; layers stack video over picture over gradient over colour:
 
 ```json
 {"homeBackground": {"image": "Pictures/sky.jpg", "fit": "cover", "opacity": 0.9, "blur": 4, "overlay": 0.4}}
@@ -53,11 +53,11 @@ Rules:
 {"chatBackground": {"video": "Videos/loop.mp4", "overlay": 0.85}}
 ```
 
-- `color`, `gradient` (`from`, `to`, `angle`), `fit`, `opacity`, `blur`, `overlay`: values and ranges in `schemas/ui.schema.json`. Write no CSS.
+- `color`, `gradient` (`from`, `to`, `type` of `linear` or `radial`, `angle` for linear), `grain` (0 to 1), `fit`, `opacity`, `blur`, `overlay`: values and ranges in `schemas/ui.schema.json`. Write no CSS.
 - `image`: the path of a picture in the user's files, relative to the home, with no leading slash (`Pictures/sky.jpg`). Only `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif` and `.avif`. No `..`, address (`https://`, `data:`) or backslash. An unreadable path shows nothing; check it exists.
 - `video`: a path like `image`, ending `.mp4`, `.webm` or `.mov`. It loops muted. A set `image` is its poster.
 - Raise `overlay` (a veil, 0 to 1) for a busy or bright background.
-- To remove a background, delete its key (`null` does the same).
+- Delete the key to restore the theme gradient with subtle grain. Use `{"plain":true}` for a plain canvas.
 
 ## Default models
 

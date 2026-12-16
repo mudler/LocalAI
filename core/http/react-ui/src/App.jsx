@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useContext, Suspense } from 'react'
 import { RegistryContext } from './addons/registryContext'
+import BackgroundLayer from './components/wellknown/BackgroundLayer'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LanPairingProvider } from './components/p2p/LanPairing'
@@ -157,6 +158,7 @@ export default function App() {
         <SetupAfterApproval enabled={isAdmin && Boolean(features) && features.addons !== false} />
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} features={features} />
         <main className="main-content" {...(sidebarOpen ? { 'aria-hidden': 'true', inert: '' } : {})}>
+          {!isChatRoute && !/^\/app\/?$/.test(location.pathname) && <BackgroundLayer bgKey="pageBackground" testId="page-bg" />}
           {/* Mobile header — primary actions reachable without opening the
               drawer. Hamburger is the only way to expand the nav on phones;
               theme toggle and account avatar are mirrored from the sidebar

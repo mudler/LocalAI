@@ -1,5 +1,6 @@
 /* Layout */
 .app-layout {
+  isolation: isolate;
   display: flex;
   min-height: 100vh;
   min-height: 100dvh;
@@ -224,16 +225,31 @@
   width: var(--sidebar-width);
   height: 100vh;
   height: 100dvh;
-  background: var(--color-bg-primary);
-  border-right: 1px solid transparent;
+  background: color-mix(in srgb, var(--dk-canvas) 96%, var(--dk-text));
+  border-right: 1px solid var(--dk-edge);
   display: flex;
   flex-direction: column;
   z-index: 50;
   overflow-y: auto;
-  box-shadow: var(--shadow-sidebar);
+  box-shadow: 4px 0 18px color-mix(in srgb, var(--dk-text) 5%, transparent);
   transition: width var(--duration-normal) var(--ease-spring),
               transform var(--duration-normal) var(--ease-spring);
   will-change: transform;
+}
+
+/* The static horizontal position follows the content edge as the rail folds. */
+@media (min-width: 640px) {
+  .main-content::before {
+    content: "";
+    position: fixed;
+    inset-block: 0;
+    width: 20px;
+    z-index: 1;
+    pointer-events: none;
+    background: url('./theme/grain.svg');
+    opacity: 0.09;
+    mask-image: linear-gradient(to right, currentColor, transparent);
+  }
 }
 
 .sidebar-overlay {

@@ -414,6 +414,10 @@
           "label": "Chat background",
           "help": "A colour, a gradient or a picture from your files behind your chats. Other pages stay as they are."
         },
+        "pageBackground": {
+          "label": "Other pages",
+          "help": "Applies everywhere except Home and chat."
+        },
         "look": {
           "label": "Look",
           "help": "Font, corners, messages and code, from fixed lists."
@@ -436,7 +440,12 @@
     "details": "Details",
     "bg": {
       "kind": "Background type",
+      "shape": "Shape",
+      "linear": "Linear",
+      "radial": "Radial",
+      "grain": "Grain {{n}}%",
       "kinds": {
+        "theme": "Theme",
         "none": "None",
         "color": "Colour",
         "gradient": "Gradient",
