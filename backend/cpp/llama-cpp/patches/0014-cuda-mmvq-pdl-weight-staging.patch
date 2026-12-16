@@ -1,4 +1,5 @@
 Author: Ettore Di Giacinto <mudler@localai.io>
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (rebased onto the common.cuh split: the new field is in mm.cuh)
 
 LocalAI: CUDA MMVQ reads its weight rows before the PDL wait.
 
@@ -16,24 +17,12 @@ the pin has an equivalent (MMVQ work before ggml_cuda_pdl_sync() and a
 ggml_cuda_pdl_lc() in the dense mul_mat_vec_q). See
 backend/cpp/llama-cpp/PATCHES.md.
 
-diff --git a/ggml/src/ggml-cuda/common.cuh b/ggml/src/ggml-cuda/common.cuh
-index 811a8b444..a207d6093 100644
---- a/ggml/src/ggml-cuda/common.cuh
-+++ b/ggml/src/ggml-cuda/common.cuh
-@@ -1592,6 +1592,7 @@ struct ggml_cuda_mm_fusion_args_device {
-     const void * shared_gate = nullptr;
-     float * shared_dst = nullptr;
-     uint32_t shared_stride_col_dst = 0;
-+    int localai_pdl_stage = 0; // LocalAI: weights the kernel may read before the PDL wait (0014)
- };
- 
- struct ggml_cuda_kernel_launch_params {
 diff --git a/ggml/src/ggml-cuda/localai-pdl-stage.cuh b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
 new file mode 100644
 index 000000000..aef4ea575
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,101 @@
 +#pragma once
 +
 +// LocalAI: PDL weight staging for the quantized mat-vec kernel (MMVQ).
@@ -48,6 +37,8 @@ index 000000000..aef4ea575
 +// Only compiled for NVIDIA Hopper and newer, where ggml uses PDL; other GPUs and HIP compile the upstream code.
 +
 +#include "common.cuh"
++#include "common-launch.cuh"
++#include "common-math.cuh"
 +
 +#include <cstdlib>
 +
@@ -133,19 +124,31 @@ index 000000000..aef4ea575
 +    GGML_UNUSED(stage);
 +#endif // defined(GGML_CUDA_USE_PDL) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= GGML_CUDA_CC_HOPPER
 +}
+diff --git a/ggml/src/ggml-cuda/mm.cuh b/ggml/src/ggml-cuda/mm.cuh
+index e3f98d3dc..1063782b1 100644
+--- a/ggml/src/ggml-cuda/mm.cuh
++++ b/ggml/src/ggml-cuda/mm.cuh
+@@ -29,6 +29,7 @@ struct ggml_cuda_mm_fusion_args_device {
+     void * shared_dst = nullptr; // of the type of dst
+     uint32_t shared_stride_col_dst = 0;
+     ggml_type x_bias_type = GGML_TYPE_F32;
++    int localai_pdl_stage = 0; // LocalAI: weights the kernel may read before the PDL wait (0014)
+ };
+ 
+ void ggml_cuda_op_mul_mat(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index b1d560c52..412c2f4dd 100644
+index a1c274227..93819fa40 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -3,6 +3,7 @@
+@@ -10,6 +10,7 @@
  #include "fusion.cuh"
  #include "unary.cuh"
  #include "vecdotq.cuh"
 +#include "localai-pdl-stage.cuh" // LocalAI: PDL weight staging (0014)
  
+ #include <algorithm>
  #include <cstdint>
- #include <type_traits>
-@@ -760,6 +761,11 @@ static __global__ void mul_mat_vec_q(
+@@ -799,6 +800,11 @@ static __global__ void mul_mat_vec_q(
      uint32_t channel_y;
      uint32_t sample_dst;
  
@@ -157,7 +160,7 @@ index b1d560c52..412c2f4dd 100644
      ggml_cuda_pdl_sync();
      sample_dst = blockIdx.z;
      if (ncols_dst == 1 && ids) {
-@@ -897,6 +903,8 @@ static __global__ void mul_mat_vec_q(
+@@ -955,6 +961,8 @@ static __global__ void mul_mat_vec_q(
          }
      }
  
@@ -166,7 +169,7 @@ index b1d560c52..412c2f4dd 100644
      __shared__ float tmp_shared[nwarps-1 > 0 ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
      [[maybe_unused]] __shared__ float tmp_shared_gate[(has_fusion && (nwarps-1 > 0)) ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
  
-@@ -1680,6 +1688,10 @@ void ggml_cuda_mul_mat_vec_q(
+@@ -1760,6 +1768,10 @@ void ggml_cuda_mul_mat_vec_q(
          }
      }
  
