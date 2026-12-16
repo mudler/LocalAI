@@ -226,7 +226,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
       localai_small_k_inclusive: 'NVIDIA CUDA and AMD ROCm (not RDNA)',
       localai_mmvq_geom: 'NVIDIA CUDA',
       localai_li_small_tile: 'NVIDIA CUDA and AMD ROCm',
-      localai_hc_norm: 'NVIDIA CUDA',
+      localai_hc_norm: 'NVIDIA CUDA and AMD ROCm, RDNA3.5',
       localai_rdna35_q6k_mmq: 'AMD ROCm, RDNA3.5',
       localai_rdna35_fa_wmma_nogqa: 'AMD ROCm, RDNA3.5',
       localai_metal_moe_fewrow: 'Apple Metal',

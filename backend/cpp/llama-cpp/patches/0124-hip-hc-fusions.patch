@@ -1,0 +1,199 @@
+Upstream-PR: none (LocalAI kernel)
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (written for LocalAI; follows 0097, 0116 and 0117)
+
+"HIP: the hyper-connection fusions on AMD RDNA3.5". The kernels of 0097 and
+0116 (the norm of a mix without the normalised stream, and the gated residual
+update with the norm and the q8_1 quantisation in one kernel) use only shared
+memory, warp shuffles of 32 lanes and the q8_1 block layout of the MMQ path,
+so they build and run for HIP unchanged. The HIP build had them disabled in the
+matchers, and the matchers tested for an NVIDIA GPU. This patch:
+
+- lets the matchers run on HIP (the MUSA build keeps them off), and accepts an
+  RDNA3.5 device (gfx1151, Strix Halo) next to the NVIDIA ones;
+- replaces the CUDA graph capture query with one that also builds for HIP
+  (the vendor header does not map it);
+- turns the 0097 and 0116 fusions on by default on RDNA3.5, next to GB10 and
+  Thor. The output is bit-identical to the upstream nodes;
+- keeps the 0117 gate fusion off on AMD unless LLAMA_LOCALAI_HC_GATE=1: the
+  kernel does the gate matmul with dp4a, and on RDNA3.5 the quantised matmul
+  on the matrix units is faster, so with 0117 prompt reading was 4% to 12%
+  slower on Strix Halo.
+
+The patch report (0090) says on or off for the localai_hc_norm switch on an
+RDNA3.5 device, and not_used for every other AMD GPU. No new variable: the
+switches of 0097, 0116 and 0117 are the same. See
+backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cu b/ggml/src/ggml-cuda/localai-hc-norm.cu
+index 8f3dca84a..d471d98cd 100644
+--- a/ggml/src/ggml-cuda/localai-hc-norm.cu
++++ b/ggml/src/ggml-cuda/localai-hc-norm.cu
+@@ -11,6 +11,22 @@
+ #include <algorithm>
+ #include <cstdio>
+ 
++// is the stream being captured into a graph (the HIP runtime names these types differently, and the vendor header does not map them)
++static bool localai_hc_stream_capturing(cudaStream_t stream) {
++#if defined(GGML_USE_HIP)
++    hipStreamCaptureStatus capture = hipStreamCaptureStatusNone;
++    CUDA_CHECK(hipStreamIsCapturing(stream, &capture));
++    return capture != hipStreamCaptureStatusNone;
++#elif defined(GGML_USE_MUSA)
++    GGML_UNUSED(stream);
++    return true; // the fusions are not built for MUSA
++#else
++    cudaStreamCaptureStatus capture = cudaStreamCaptureStatusNone;
++    CUDA_CHECK(cudaStreamIsCapturing(stream, &capture));
++    return capture != cudaStreamCaptureStatusNone;
++#endif
++}
++
+ // The kernels below repeat the arithmetic of rms_norm_f32 (norm.cu, the float4 path with a block of one row), of
+ // the MUL that follows it, of quantize_mmq_q8_1 (quantize.cu, layout D4) and of dsv4_hc_pre<gated> (dsv4-hc.cu),
+ // expression by expression, so that a fused node gives the same bits as the nodes it replaces. Keep them equal.
+@@ -410,7 +426,7 @@ static __global__ void __launch_bounds__(256) localai_hc_gate_pre(
+ // does the node at i start a norm that this patch can fuse, and where are its two users
+ static bool localai_hc_norm_match(const ggml_backend_cuda_context * ctx, const ggml_cgraph * cgraph, const int i,
+         const bool alloced, int & mm_idx, int & pre_idx) {
+-#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
++#if defined(GGML_USE_MUSA)
+     GGML_UNUSED(ctx); GGML_UNUSED(cgraph); GGML_UNUSED(i); GGML_UNUSED(alloced); GGML_UNUSED(mm_idx); GGML_UNUSED(pre_idx);
+     return false;
+ #else
+@@ -533,7 +549,7 @@ static bool localai_hc_norm_match(const ggml_backend_cuda_context * ctx, const g
+ 
+     const int cc        = ggml_cuda_info().devices[ctx->device].cc;
+     const int warp_size = ggml_cuda_info().devices[ctx->device].warp_size;
+-    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || ggml_cuda_op_mul_mat_use_fwht(mmn) ||
++    if (!localai_hc_norm_supported(cc) || ggml_cuda_op_mul_mat_use_fwht(mmn) ||
+             ggml_cuda_should_use_mmq_few(src0, src1, nullptr, mmn, cc) ||
+             ggml_cuda_should_use_mmvf(src0, src1->type, cc, warp_size, T, false) ||
+             ggml_cuda_should_use_mmf(src0->type, cc, warp_size, src0->ne, src0->nb, T, false) ||
+@@ -561,7 +577,7 @@ static bool localai_hc_norm_match(const ggml_backend_cuda_context * ctx, const g
+ // LocalAI 0117: after localai_hc_norm_match took the matmul `mm` and the DSV4_HC_PRE `pre`: is the gate of the pre the output of
+ // a plain MUL_MAT of the MMQ path with a Q8_0 weight of 256 columns, read by nothing else? Returns its node index, or -1.
+ static int localai_hc_gate_match(const ggml_backend_cuda_context * ctx, const ggml_cgraph * cgraph, const int mm, const int pre) {
+-#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
++#if defined(GGML_USE_MUSA)
+     GGML_UNUSED(ctx); GGML_UNUSED(cgraph); GGML_UNUSED(mm); GGML_UNUSED(pre);
+     return -1;
+ #else
+@@ -624,7 +640,7 @@ static int localai_hc_gate_match(const ggml_backend_cuda_context * ctx, const gg
+     // the matmul must take the MMQ path of ggml_cuda_mul_mat, as the first one did
+     const int cc        = ggml_cuda_info().devices[ctx->device].cc;
+     const int warp_size = ggml_cuda_info().devices[ctx->device].warp_size;
+-    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || ggml_cuda_op_mul_mat_use_fwht(g) ||
++    if (!localai_hc_norm_supported(cc) || ggml_cuda_op_mul_mat_use_fwht(g) ||
+             ggml_cuda_should_use_mmq_few(src0, src1, nullptr, g, cc) ||
+             ggml_cuda_should_use_mmvf(src0, src1->type, cc, warp_size, T, false) ||
+             ggml_cuda_should_use_mmf(src0->type, cc, warp_size, src0->ne, src0->nb, T, false) ||
+@@ -640,15 +656,13 @@ static int localai_hc_gate_match(const ggml_backend_cuda_context * ctx, const gg
+ 
+ // room for the quantised gate input of T tokens, 4 blocks of 128 per token (the 256 columns, padded to 512 as the matmul does)
+ static bool localai_hc_gate_reserve(ggml_backend_cuda_context * ctx, const int64_t T) {
+-#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
++#if defined(GGML_USE_MUSA)
+     GGML_UNUSED(ctx); GGML_UNUSED(T);
+     return false;
+ #else
+     cudaStream_t stream = ctx->stream();
+-    cudaStreamCaptureStatus capture = cudaStreamCaptureStatusNone;
+-    CUDA_CHECK(cudaStreamIsCapturing(stream, &capture));
+     // a captured graph would keep the pointer of a buffer that a later, larger prompt frees: never fuse while capturing
+-    if (capture != cudaStreamCaptureStatusNone) {
++    if (localai_hc_stream_capturing(stream)) {
+         return false;
+     }
+     const size_t bytes = (size_t) 4 * T * sizeof(block_q8_1_mmq) + (1u << 20);
+@@ -717,7 +731,7 @@ void ggml_cuda_hc_norm_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml
+ // consumed (the RMS_NORM and the MUL), 0 for none; the hc_post has run only when the result is not 0.
+ int ggml_cuda_try_fuse_hc_post_norm(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int post_idx,
+         const ggml_tensor * gate_scale_in, const ggml_tensor * gate_scale_out) {
+-#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
++#if defined(GGML_USE_MUSA)
+     GGML_UNUSED(cuda_ctx); GGML_UNUSED(cgraph); GGML_UNUSED(post_idx); GGML_UNUSED(gate_scale_in); GGML_UNUSED(gate_scale_out);
+     return 0;
+ #else
+@@ -759,9 +773,7 @@ int ggml_cuda_try_fuse_hc_post_norm(ggml_backend_cuda_context * cuda_ctx, ggml_c
+         }
+     }
+     cudaStream_t stream = cuda_ctx->stream();
+-    cudaStreamCaptureStatus capture = cudaStreamCaptureStatusNone;
+-    CUDA_CHECK(cudaStreamIsCapturing(stream, &capture));
+-    if (capture != cudaStreamCaptureStatusNone) {
++    if (localai_hc_stream_capturing(stream)) {
+         return 0;
+     }
+ 
+diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cuh b/ggml/src/ggml-cuda/localai-hc-norm.cuh
+index 92d8b794e..7e92b09c7 100644
+--- a/ggml/src/ggml-cuda/localai-hc-norm.cuh
++++ b/ggml/src/ggml-cuda/localai-hc-norm.cuh
+@@ -18,20 +18,28 @@
+ // the norm output has no other user, the matmul would run the MMQ path unfused and x stays alive until the
+ // DSV4_HC_PRE (alloc dep, see ggml_cuda_hc_norm_alloc_deps).
+ //
+-// Switch: LLAMA_LOCALAI_HC_NORM, read once. Unset = on for NVIDIA GB10 and Thor only, 0 = the upstream nodes,
+-// 1 = on for every NVIDIA GPU.
++// Switch: LLAMA_LOCALAI_HC_NORM, read once. Unset = on for NVIDIA GB10 and Thor and AMD RDNA3.5 only, 0 = the upstream nodes,
++// 1 = on for every NVIDIA GPU and for AMD RDNA3.5.
+ 
+ #include "common.cuh"
+ #include "ggml-backend-impl.h"
+ 
+ #include <cstdlib>
+ 
++// The kernels use only dp4a, shared memory and warp shuffles of 32 lanes: NVIDIA and AMD RDNA (wave32) run them.
++static inline bool localai_hc_norm_supported(const int cc) {
++    return GGML_CUDA_CC_IS_NVIDIA(cc) || GGML_CUDA_CC_IS_RDNA3_5(cc);
++}
++
+ static inline bool localai_hc_norm_enabled(const int device) {
+     // -1 (unset) = only where it measured faster
+     static const int mode = [] {
+         const char * env = getenv("LLAMA_LOCALAI_HC_NORM");
+         return env != nullptr ? (atoi(env) != 0 ? 1 : 0) : -1;
+     }();
++    if (!localai_hc_norm_supported(ggml_cuda_info().devices[device].cc)) {
++        return false;
++    }
+     if (mode >= 0) {
+         return mode == 1;
+     }
+@@ -39,7 +47,8 @@ static inline bool localai_hc_norm_enabled(const int device) {
+     const auto & info = ggml_cuda_info().devices[device];
+     const bool thor = info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+     // DGX Spark: compute capability 12.1 is not that of a discrete card (the Blackwell desktop cards are 12.0)
+-    return thor || info.cc == GGML_CUDA_CC_GB10;
++    // AMD RDNA3.5 (Strix Halo, gfx1151): the 0097 and 0116 fusions read prompts 3% to 16% faster, the 0117 gate stays off there
++    return thor || info.cc == GGML_CUDA_CC_GB10 || GGML_CUDA_CC_IS_RDNA3_5(info.cc);
+ }
+ 
+ // LocalAI 0116: the hc_post in front of the norm of the next mix. LLAMA_LOCALAI_HC_POST, read once: unset = the policy of
+@@ -59,7 +68,12 @@ static inline bool localai_hc_gate_enabled(const int device) {
+         const char * env = getenv("LLAMA_LOCALAI_HC_GATE");
+         return env != nullptr ? (atoi(env) != 0 ? 1 : 0) : -1;
+     }();
+-    return mode != 0 && localai_hc_norm_enabled(device);
++    if (mode == 0 || !localai_hc_norm_enabled(device)) {
++        return false;
++    }
++    // unset: NVIDIA only. The gate kernel does the matmul with dp4a; on AMD RDNA3.5 the quantised matmul runs on the matrix
++    // units and is faster than that kernel, so the fusion made prompt reading 4% to 12% slower there
++    return mode == 1 || GGML_CUDA_CC_IS_NVIDIA(ggml_cuda_info().devices[device].cc);
+ }
+ 
+ // the MUL_MAT node of the gate: quantise its input into a buffer of the context and write no gate
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 9e4176cbe..8237d86f2 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -181,7 +181,7 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+ 
+             // 0097: the norm of the hyper-connection mix without the normalised stream; the automatic choice runs it on GB10 and Thor.
+             localai_report_switch(out, first, "localai_hc_norm",
+-                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_hc_norm_enabled(id) ? "on" : "off");
++                !localai_hc_norm_supported(cc) ? "not_used" : localai_hc_norm_enabled(id) ? "on" : "off");
+ 
+             // 0024 and 0025: short-row mat-vec, CUDA and HIP except RDNA. The 0024 device report
+             // shows eligibility. The launch also checks the weight shape on GPUs other than Thor.

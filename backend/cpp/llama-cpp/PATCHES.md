@@ -71,7 +71,7 @@ description. `patch` ignores all of it.
 | `0093-spec-ngram-auto.patch` | N-gram drafting by default, with a self-off rule: with automatic drafting on (`spec_auto`), no draft model and no MTP, the server drafts from the text itself (ngram-simple, upstream limits). A drafter that reads only the token history runs in the decode thread (the hand-over to the queue worker cost 1% to 3% of a step where nothing was drafted). `ngram_gate.h` times decode steps by streams and batch size, charges each drafting slot its share of what a verify costs all streams, cuts drafts to the length that pays, stops a slot whose drafts do not pay (probes of 4 tokens, one slot per step, after 8 to 64 steps), and tests the whole mode against plain steps for each number of streams from two. A mixture-of-experts model drafts while one stream decodes (`spec_max_streams` 1 unless the model sets it); one that streams its experts (a MoE cache) gets the drafter only with a single slot. Same output: the target verifies every token. On by default; no effect with a draft model, MTP or `spec_mode:off`. `LLAMA_LOCALAI_NGRAM_AUTO=0`, or the model option `localai_ngram_auto:false`, restores upstream behaviour. Rules below. |
 | `0095-dflash2-attn-mix-tap.patch` | DFlash2 drafter for Qwen4-35B-A3B: the target layers it reads are tapped at the gated attention pre-mix (`attn_mix.cur`), the tensor the drafter was trained on, instead of the plain mean of the hyper-connection streams. Same layers, same extraction path; about 15 lines in `src/models/qwen4exp.cpp`. Ideas of ggml-org/llama.cpp#33695 and #33879 (both open), without their other parts. On Thor, code drafts of 7 were accepted at a mean length of 5.0 instead of 3.5, and 92 instead of 65 tokens per second. On by default; `LLAMA_LOCALAI_DFLASH_TAP=mean` taps the stream mean as upstream (no model option). Drop it when the pin contains #33695 or #33879. Rules below. |
 | `0096-cuda-lightning-indexer-small-tile.patch` | **Changes output: greedy results can differ from upstream (keys rounded to half precision for batches of 2 to 7 tokens); seen on GB10 with MTP at 8K and 100K.** Backport of ggml-org/llama.cpp#33993 (open): for 2 to 7 tokens (a speculative verify window, several decoding sequences) the 4-head lightning indexer of the qwen4exp layers runs the tile kernel, which reads the keys once for several tokens. The prompt path does not change. On Thor, Qwen4-35B-A3B decoding 4 or 6 sequences at a 32K context was 2.6% to 4.8% faster, and 4 sequences at 100K 11% faster; with MTP, one stream, 0% to 1.6%. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_LI_SMALL_TILE=0` or the model option `localai_li_small_tile:false` turns it off, `LLAMA_LOCALAI_LI_SMALL_TILE=1` or `localai_li_small_tile:true` turns it on for every GPU. On GB10, 6 sequences decoded 5% faster at 32K and 34% faster at 100K, 4 sequences 18% faster at 100K. Drop it when the pin contains #33993. Rules below. |
-| `0097-cuda-hc-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, models with hyper-connection residual streams (qwen4exp): the RMS_NORM and MUL in front of each mix are not run. The matmul quantises its input straight from the raw stream and the DSV4_HC_PRE computes the norm again. Same arithmetic, bit-identical output. On GB10, Qwen4-35B-A3B read 4K, 16K and 100K token prompts 4% to 5% faster; on Thor, 4K and 16K prompts about 2% faster. Runs by default on NVIDIA GB10 and Thor; `LLAMA_LOCALAI_HC_NORM=0` or the model option `localai_hc_norm:false` turns it off, `LLAMA_LOCALAI_HC_NORM=1` or `localai_hc_norm:true` turns it on for every NVIDIA GPU. Rules below. |
+| `0097-cuda-hc-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, models with hyper-connection residual streams (qwen4exp): the RMS_NORM and MUL in front of each mix are not run. The matmul quantises its input straight from the raw stream and the DSV4_HC_PRE computes the norm again. Same arithmetic, bit-identical output. On GB10, Qwen4-35B-A3B read 4K, 16K and 100K token prompts 4% to 5% faster; on Thor, 4K and 16K prompts about 2% faster. Runs by default on NVIDIA GB10 and Thor and, with 0124, on AMD Strix Halo (RDNA3.5); `LLAMA_LOCALAI_HC_NORM=0` or the model option `localai_hc_norm:false` turns it off, `LLAMA_LOCALAI_HC_NORM=1` or `localai_hc_norm:true` turns it on for every NVIDIA GPU and for RDNA3.5. Rules below. |
 | `0100-prompt-cache-disk-async-read.patch` | Disk prompt cache with paged serving: the cache file is read on a reader thread, so the other slots decode while a prompt is restored. Same state, same output. On GB10 with 8 decoding streams, the longest gap between two tokens during a restore went from 0.69 s to 0.22 s at 16K tokens and from 3.5 s to 1.0 s at 128K (file not in the page cache); on Thor from 0.43 s to 0.18 s and from 1.8 s to 0.45 s. The restored request gets its first token later (up to 0.2 s on Thor, 1.2 s at 128K on GB10). A request alone reads on the server loop as before. On by default; `LLAMA_LOCALAI_DISK_ASYNC_READ=0` reads on the server loop again. Rules below. |
 | `0101-checkpoint-fork.patch` | RAM prompt cache, models that restore from context checkpoints (hybrid, recurrent, SWA): a request that leaves a cached conversation before its last checkpoint (another conversation with the same system prompt) saves or keeps that conversation instead of overwriting it. Switch: `LLAMA_LOCALAI_CKPT_FORK=0`. See "Rules for 0101" below. |
 | `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
@@ -85,12 +85,13 @@ description. `patch` ignores all of it.
 | `0113-hip-ssm-conv-prefill.patch` | HIP prefill convolution on AMD gfx1151. The switch is shared with 0109. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to disable it. |
 | `0114-direct-pack.patch` | On one NVIDIA GB10, RTX 5090 or RTX PRO 6000 Blackwell, pack routed SwiGLU activations for a Q5_K down projection. Set `LLAMA_LOCALAI_DIRECT_PACK=0` or `localai_direct_pack:false` to disable it. |
 | `0115-sophon.patch` | Load the DuplexJev audio projector, checkpoint audio and reasoning prefixes, and stream Sophon-TTS-Flash voices. |
-| `0116-cuda-hc-post-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, qwen4exp: the gated residual update that ends a block, the norm of the next mix and its q8_1 quantisation run in one kernel. Same arithmetic, bit-identical output. Follows the policy of 0097 (`localai_hc_norm`); `LLAMA_LOCALAI_HC_POST=0` goes back to the kernels of 0097. Rules below. |
-| `0117-cuda-hc-gate-fusion.patch` | CUDA, prompts of 32 tokens or more, qwen4exp: the gate matmul of a hyper-connection mix is computed inside the `DSV4_HC_PRE` kernel with dp4a, so the gate never reaches memory. Same arithmetic, bit-identical output. Follows the policy of 0097 (`localai_hc_norm`); `LLAMA_LOCALAI_HC_GATE=0` runs the matmul. On GB10, Qwen4-35B-A3B read 4K and 16K prompts 8% to 9% faster with 0116 and 0117 together. Rules below. |
+| `0116-cuda-hc-post-norm-fusion.patch` | CUDA, prompts of 32 tokens or more, qwen4exp: the gated residual update that ends a block, the norm of the next mix and its q8_1 quantisation run in one kernel. Same arithmetic, bit-identical output. Follows the policy of 0097 (`localai_hc_norm`), on RDNA3.5 too with 0124; `LLAMA_LOCALAI_HC_POST=0` goes back to the kernels of 0097. Rules below. |
+| `0117-cuda-hc-gate-fusion.patch` | CUDA, prompts of 32 tokens or more, qwen4exp: the gate matmul of a hyper-connection mix is computed inside the `DSV4_HC_PRE` kernel with dp4a, so the gate never reaches memory. Same arithmetic, bit-identical output. Follows the policy of 0097 (`localai_hc_norm`) on NVIDIA, and is off by default on AMD (0124); `LLAMA_LOCALAI_HC_GATE=0` runs the matmul. On GB10, Qwen4-35B-A3B read 4K and 16K prompts 8% to 9% faster with 0116 and 0117 together. Rules below. |
 | `0118-skip-resident-prefetch.patch` | Models with per-layer token embeddings (Qwen4, Gemma 4, DeepSeek 4.1, Hy V4) hint the system with `madvise(MADV_WILLNEED)` for every row of the table before each token: about 64 system calls and 0.2 ms before the first kernel of a decode step. When `mincore()` shows that 99.9% or more of the table is in memory, the hints are skipped. Linux only. The output is unchanged. On an RTX PRO 6000, Qwen4-35B-A3B decode is 5% to 10% faster. Rules below. |
 | `0119-cuda-mmvq-pdl-coherent-activation-loads.patch` | CUDA, Hopper and newer: the `vec_dot_*_q8_1` functions of the quantized mat-vec kernel (MMVQ) read the q8_1 activation without `restrict` (`GGML_CUDA_RESTRICT`), so nvcc does not emit `ld.global.nc` for it after the PDL wait. Closes the stale-read hazard that 0014 widens. Bit-identical, speed within noise. Rules below. |
 | `0120-cuda-mmvq-expert-prefetch.patch` | CUDA, MUL_MAT_ID mat-vec kernels (one token, two to eight tokens, grouped by expert): once a block knows its expert, it prefetches all lines of its weight rows and of the fused gate rows into L2 before the K loop. Hint only, bit-identical output. Automatic when unset: on for DGX Spark (GB10) only, by the owner's decision of 2026-12-15; `LLAMA_LOCALAI_EXPERT_PF=0` (`localai_expert_pf:false`) runs the upstream code, `LLAMA_LOCALAI_EXPERT_PF=1` (`localai_expert_pf:true`) runs it on every GPU. GB10 +2.3% at one stream, flat at 4 and 8 streams; Thor 0.8% to 2.5% slower. Rules and numbers below. |
 | `0121-cuda-moe-group-range.patch` | CUDA, `MUL_MAT_ID` with 25 to 128 tokens of a 256 expert, 8 used model (many-stream verify rounds, DFlash2 batches, short prompt chunks). Few-row MMQ takes up to 64 tokens (upstream 24); full MMQ with 24 to 128 tokens uses a 16 column tile (upstream 8). Automatic when unset: on for NVIDIA Thor only; GB10 measured within noise. `LLAMA_LOCALAI_MOE_GROUPS=0` (`localai_moe_groups:false`) runs the upstream choice, `LLAMA_LOCALAI_MOE_GROUPS=1` (`localai_moe_groups:true`) runs it on every NVIDIA GPU. Not bit-identical for 25 to 64 tokens (last bits). Rules below. |
+| `0124-hip-hc-fusions.patch` | HIP, AMD RDNA3.5 (Strix Halo, gfx1151), prompts of 32 tokens or more, qwen4exp: runs the 0097 and 0116 hyper-connection fusions (the norm of a mix without the normalised stream; the gated residual update, the norm and the q8_1 quantisation in one kernel) on HIP. The matchers were off in the HIP build and tested for an NVIDIA GPU; the kernels need no change. Same arithmetic, bit-identical output. Qwen4-35B-A3B read 16K prompts 5% faster and 8 streams of 512 and 4K tokens 4% to 6% faster; decode does not change. On by default on RDNA3.5 with the switch of 0097 (`localai_hc_norm`); the 0117 gate fusion stays off on AMD because it is slower there (`LLAMA_LOCALAI_HC_GATE=1` forces it). The patch report says on or off for `localai_hc_norm` on RDNA3.5 and not_used on every other AMD GPU. Rules below. |
 
 ## Runtime switches
 
@@ -219,6 +220,14 @@ measured by LocalAI**):
 
 Measured and not carried (do not add them back without new numbers):
 
+- 0117 (the gate of a hyper-connection mix inside the `DSV4_HC_PRE` kernel with dp4a)
+  on AMD RDNA3.5 (Strix Halo, HIP): Qwen4-35B-A3B prompt reading 5% to 12% slower
+  with 0097, 0116 and 0117 together than with the upstream nodes (4K 5%, 16K 12%,
+  8 streams of 512 tokens 11%, of 4K tokens 10%; one round of alternated arms),
+  while 0097 and 0116 without it were faster. The quantised matmul runs on the
+  matrix units there and beats the dp4a loop. The kernel builds and is bit-identical
+  on HIP (`HC_NORM_MIX_EXACT` passes with `LLAMA_LOCALAI_HC_GATE=1`); it stays off
+  on AMD unless forced.
 - ggml-org/llama.cpp#33351 (MMQ MoE force_tiling): on Thor, gpt-oss-20b
   MXFP4 prompt processing is 3.6% to 4.3% slower (an MoE Q8_0 model gains
   1% to 2%). GB10 (the baseline, rechecked 2026-12-02, `llama-bench -p 512,2048`
@@ -3391,7 +3400,7 @@ CUDA or HIP switch comes from the patch's own code.
 | 0024 `localai_split_gate`, 0025 `localai_small_k_inclusive` | their enable functions with the device index, on any GPU but RDNA (which does not take the `small_k` path); Automatic enables both on Thor. It also reports 0024 on for NVIDIA Ampere and newer, subject to the dense Q4_K, Q3_K or IQ4_XS shape test at dispatch |
 | 0026 `localai_mmvq_geom` | `localai_mmvq_geom_enabled()` on devices with a warp size of 32, as required by `localai_mmvq_geom_launch()` |
 | 0040, 0041 | their enable functions and `GGML_CUDA_CC_IS_RDNA3_5(cc)`, the test of their hooks in `mmq.cu` and `fattn.cu` |
-| 0097 `localai_hc_norm` | `localai_hc_norm_enabled()` on NVIDIA GPUs. The HIP and MUSA builds disable the matcher. |
+| 0097 `localai_hc_norm` | `localai_hc_norm_enabled()` on NVIDIA GPUs and on AMD RDNA3.5 (0124); other AMD GPUs report `not_used`. The MUSA build disables the matcher. |
 
 The report is built once per process, after the switches are set and the model
 is loaded. A change to the GPU test of one of these patches must change its line
@@ -3852,8 +3861,8 @@ contains it.
 ### Variables
 
 `LLAMA_LOCALAI_HC_NORM`, set by the model option `localai_hc_norm`. Unset = on
-for NVIDIA GB10 and Thor only, `0` = the upstream nodes, `1` = on for every
-NVIDIA GPU. Other cards are not measured and stay off.
+for NVIDIA GB10 and Thor and, since 0124, for AMD RDNA3.5 (Strix Halo), `0` = the upstream nodes, `1` = on for every
+NVIDIA GPU and RDNA3.5. Other cards are not measured and stay off.
 
 ### Exactness
 
@@ -6206,3 +6215,92 @@ for 16 to 128 tokens (a lower number is faster):
 Few-row MMQ up to 128 tokens is slower than the 16 column tile for hot experts
 (Q8_0 +11% at 96 to 128 tokens). Tile 24 and 32 lose for NVFP4. A bigger tile loses
 below 96 tokens because most experts hold one or two rows.
+
+## Rules for 0124 (the hyper-connection fusions on AMD RDNA3.5)
+
+Status: carried for AMD Strix Halo (RDNA3.5, gfx1151), 0097 and 0116 only. The
+carry rule (at least 2% in at least 2 settings, no cell worse than noise, same
+bits) is met. 0117 is not carried on AMD (see "Measured and not carried").
+
+The CUDA sources of 0097, 0116 and 0117 are the ones ggml's HIP build compiles.
+What kept them off on HIP:
+
+- the matchers (`localai_hc_norm_match`, `localai_hc_gate_match`,
+  `localai_hc_gate_reserve`, `ggml_cuda_try_fuse_hc_post_norm`) returned
+  early in a `GGML_USE_HIP || GGML_USE_MUSA` block, and two of them also tested
+  `GGML_CUDA_CC_IS_NVIDIA(cc)`;
+- the CUDA graph capture query (`cudaStreamIsCapturing`) is not mapped by the HIP
+  vendor header, so the code did not compile once the block was gone.
+
+Nothing else needed a port. The kernels use dp4a (`ggml_cuda_dp4a`, which is
+`__builtin_amdgcn_sdot4` on RDNA), shared memory, `__shfl_xor` with 32 lanes
+(RDNA3.5 runs wave32, `WARP_SIZE` is 32) and the q8_1 block layout of the MMQ
+path, which `ggml_cuda_should_use_mmq` picks for Q8_0 on RDNA3.5. 0124 lets the
+matchers run on HIP and on an RDNA3.5 device (`localai_hc_norm_supported()`),
+wraps the capture query for HIP, and makes the policy:
+
+- `LLAMA_LOCALAI_HC_NORM` unset: on for GB10, Thor and RDNA3.5; `0` off; `1` on for
+  every NVIDIA GPU and RDNA3.5. 0116 follows it (`LLAMA_LOCALAI_HC_POST`).
+- 0117 (`LLAMA_LOCALAI_HC_GATE`): unset follows the norm switch on NVIDIA and is off
+  on AMD; `1` forces it on RDNA3.5, `0` turns it off everywhere.
+
+The MUSA build keeps the matchers off.
+
+### Exactness
+
+Built for gfx1151 with ROCm 7.2.4 on the series 0001 to 0121 and 0124 at the pin.
+`test-backend-ops` on the Radeon 8060S (the cases of
+`patches/tests/0097-cuda-hc-norm-fusion-tests.diff` and
+`patches/tests/0116-cuda-hc-post-norm-fusion-tests.diff`, `-o 'HC_NORM_MIX|HC_POST_NORM'`):
+40 of 40 pass with the default policy and with `LLAMA_LOCALAI_HC_NORM=1
+LLAMA_LOCALAI_HC_GATE=1` (the `*_EXACT` cases compare a fused and an unfused copy of
+the mix in one graph and fail on any differing value, at 32, 257, 1000 and 2048 tokens
+and with `n_embd` from 512 to 10240). A server run of the 35B-A3B model with a prompt of
+4096 and one of 16384 token IDs, 16 generated tokens and the top 5 log probabilities
+of each, gave the same text and the same probabilities, character for character, with
+the default policy (0097 and 0116), with all three fusions forced on, and with
+the fusions off.
+
+### Measurements (Strix Halo, Radeon 8060S, HIP, ROCm 7.2.4)
+
+Qwen4-35B-A3B APEX I-Balanced v2, `llama-server -fa on --kv-unified -b 2048 -ub 2048
+-np 8`, prompts of random token IDs (`cache_prompt` off), one server per arm and
+round, 5 rounds with the arm order alternated, tokens per second, median of the 5
+rounds (range). "Fused" is 0097 and 0116 (`LLAMA_LOCALAI_HC_GATE=0` in 3 rounds, the
+new default in 2 rounds, the same code path); "off" is `LLAMA_LOCALAI_HC_NORM=0`.
+
+| Setting | Off | Fused | Change |
+|---|---|---|---|
+| 1 stream, 512 tokens | 1034 (836 to 1047) | 1038 (917 to 1074) | +0.4%, noise |
+| 1 stream, 4096 tokens | 1077 (1054 to 1198) | 1227 (1085 to 1279) | +13.9%, ranges overlap |
+| 1 stream, 16384 tokens | 1101 (1094 to 1102) | 1157 (1152 to 1158) | +5.1% |
+| 1 stream, decode 128 | 48.7 | 48.7 | +0.1%, noise |
+| 8 streams, 512 tokens each | 1128 (1080 to 1129) | 1191 (1173 to 1192) | +5.6% |
+| 8 streams, 4096 tokens each | 983 (918 to 984) | 1026 (1024 to 1029) | +4.4% |
+| 8 streams, decode 128 (sum) | 150.2 | 149.7 | -0.3%, noise |
+
+Three settings are above 2% with ranges that do not overlap, no cell is worse than
+noise, decode does not change. The 4096 token one-stream cell varies by 12% from round
+to round on this box (the baseline moves as much as the gain), so its median is not used
+as a claim.
+
+With 0117 added (`LLAMA_LOCALAI_HC_GATE=1`, one round, same method), prompt reading
+was slower than off: 1 stream 512 tokens -7%, 4096 -5%, 16384 -12%, 8 streams of 512
+tokens -11%, of 4096 tokens -10%; decode +0.2% and +5% (one round, noise). 0097 alone
+(`LLAMA_LOCALAI_HC_POST=0 LLAMA_LOCALAI_HC_GATE=0`, 3 rounds) gave +2.0%, +3.8%,
++3.3%, +3.4% and +2.8% at the same prompt settings, so 0116 adds a little at 16K.
+
+### Profile
+
+The share of the hyper-connection ops in a Strix prompt was not measured with a
+kernel profile: `rocprofv3 --kernel-trace` with `llama-bench` did not get past model
+load in 15 minutes. The A/B above is the evidence. On GB10 the chain (`DSV4_HC_PRE`,
+`DSV4_HC_POST`, norm and quantisation) is 25% of the 16K prompt; on Strix, where the
+matmuls take most of the time, the saving is 4% to 6%.
+
+### Tests
+
+The tests of 0097 and 0116 are the ones that cover this patch. Build them with the
+HIP backend: apply `patches/tests/0097-cuda-hc-norm-fusion-tests.diff` and then
+`patches/tests/0116-cuda-hc-post-norm-fusion-tests.diff` to the patched source and run
+`test-backend-ops test -o 'HC_NORM_MIX|HC_POST_NORM'`.
