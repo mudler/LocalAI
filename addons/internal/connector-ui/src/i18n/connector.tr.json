@@ -135,7 +135,7 @@
   "can.allowed": "İzin verildi",
   "can.via.paired": "çünkü bu kişi doğrulanmış",
   "can.via.allowlist": "çünkü bu kişi listede",
-  "can.via.agentConnection": "çünkü bu kişi doğrulanmış ve ajan eklentiye bağlı",
+  "can.via.agentConnection": "çünkü bu kişi doğrulanmış ve ajan eklentiye bağlı ya da MCP araçları var",
   "can.via.role": "{{role}} rolü üzerinden",
   "can.then": "Henüz kontrol edilmedi: {{list}}.",
   "can.then.server": "sunucu ayarları",

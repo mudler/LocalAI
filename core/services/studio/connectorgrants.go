@@ -8,6 +8,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
 	"github.com/mudler/LocalAI/core/services/studio/resourcesets"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -172,8 +173,8 @@ func knowledgeSwitch(s *Service) CapabilitySwitch {
 // make: when every add-on of the agent that can change things works on
 // resources the agent lists, and the list holds none to change, the capability
 // is off for the binding. An agent that also names an add-on without such a
-// list keeps the capability, because that add-on's tools can still change
-// things. Other capabilities pass.
+// list, or has MCP tools, keeps the capability, because those tools can still
+// change things. Other capabilities pass.
 func resourcesSwitch(s *Service) CapabilitySwitch {
 	return func(ctx context.Context, b connectors.Binding, capability string) Block {
 		if capability != contract.CapToolsWrite || b.AgentID == "" || s.d.Agents == nil || s.d.AddonTools == nil {
@@ -210,7 +211,7 @@ func resourcesSwitch(s *Service) CapabilitySwitch {
 				defaultAll[d.AddonID] = true
 			}
 		}
-		if len(scopedWriters) == 0 {
+		if len(scopedWriters) == 0 || s.agentHasMCP(ctx, b.Owner, ag) {
 			return Block{}
 		}
 		listed := false
@@ -231,4 +232,19 @@ func resourcesSwitch(s *Service) CapabilitySwitch {
 		}
 		return Block{Code: CodeAgentResourcesNone, Reason: "no resource is on the list of the agent", Fix: fix}
 	}
+}
+
+// agentHasMCP says whether the agent gives its chats MCP tools: it names a
+// server or a connector, or it grants a plugin that has an enabled connector.
+func (s *Service) agentHasMCP(ctx context.Context, owner string, ag agents.Agent) bool {
+	if len(ag.MCPServers) > 0 {
+		return true
+	}
+	if len(ag.Plugins) == 0 || s.d.Connectors == nil {
+		return false
+	}
+	list, err := s.d.Connectors.List(ctx, principal(owner))
+	return err == nil && slices.ContainsFunc(list, func(c mcpconns.Connector) bool {
+		return c.Enabled && c.PluginInstallID != "" && slices.Contains(ag.Plugins, c.PluginInstallID)
+	})
 }

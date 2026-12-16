@@ -135,7 +135,7 @@
   "can.allowed": "允许",
   "can.via.paired": "因为此人已验证",
   "can.via.allowlist": "因为此人在名单中",
-  "can.via.agentConnection": "因为此人已验证，且智能体已连接到该附加组件",
+  "can.via.agentConnection": "因为此人已验证，且智能体已连接到该附加组件或拥有 MCP 工具",
   "can.via.role": "通过角色 {{role}}",
   "can.then": "尚未检查：{{list}}。",
   "can.then.server": "服务器设置",

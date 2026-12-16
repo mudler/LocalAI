@@ -135,7 +135,7 @@
   "can.allowed": "Consentito",
   "can.via.paired": "perché questa persona è verificata",
   "can.via.allowlist": "perché questa persona è in elenco",
-  "can.via.agentConnection": "perché questa persona è verificata e l'agente è collegato al componente",
+  "can.via.agentConnection": "perché questa persona è verificata e l'agente è collegato al componente o ha strumenti MCP",
   "can.via.role": "tramite il ruolo {{role}}",
   "can.then": "Non ancora controllati: {{list}}.",
   "can.then.server": "le impostazioni del server",

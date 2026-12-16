@@ -202,6 +202,9 @@ with `***` first. The API returns it as `output` in the answer of
   When a result has no text of its own, the model also reads the text of the text
   files in it, cut like other tool output, so a document is not lost when no file
   is saved. It never reads the bytes of a binary file.
+- **In a messaging chat** every MCP tool counts as a change, also one that only
+  reads. The sender needs `tools.write`, or is paired with the bot (see
+  [Who may use a bot]({{% relref "/features/chat-apps/access" %}})).
 - **Per chat switches.** The tools panel of a chat lists the connectors and the
   model's MCP servers with a switch each. See [Chats]({{% relref "/features/chats-and-agents/chats-tools#mcp-tools" %}}).
 

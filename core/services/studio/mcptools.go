@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // reservedToolNames are the names the service owns. A tool from another source
@@ -56,7 +57,7 @@ func (s *Service) scopedHostTools(ctx context.Context, a workspace.Actor) (tools
 	// The chat's switches of the built-in groups also take away the add-on
 	// tool that replaces bash, and the collection tools.
 	hidden := s.hiddenFor(ctx, rec)
-	t, m, held, err := s.addonToolsHeld(ctx, a, rec, sc)
+	t, m, refused, err := s.addonToolsHeld(ctx, a, rec, sc)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
@@ -66,9 +67,35 @@ func (s *Service) scopedHostTools(ctx context.Context, a workspace.Actor) (tools
 		tools, missing = append(tools, t...), append(missing, m...)
 	}
 	t, conns, m = join(tools)
-	// MCP tools are external: an unattended run needs act.spend for them.
+	// MCP tools are external: an unattended run needs act.spend for them, and
+	// the sender of a messaging chat needs tools.write.
 	t, conns = s.gateExternalAct(ctx, rec, t), s.gateExternalAct(ctx, rec, conns)
-	return append(tools, t...), conns, append(missing, m...), held, nil
+	t, conns = s.gateSenderMCP(rec, sc != nil, t, refused), s.gateSenderMCP(rec, sc != nil, conns, refused)
+	return append(tools, t...), conns, append(missing, m...), refused.built(), nil
+}
+
+// gateSenderMCP holds the MCP tools of a messaging chat to tools.write, as
+// gateAddonTool holds an action of an add-on: a tool that the sender of the
+// turn may not use is left out and named in held, and a call checks again.
+// Every MCP tool counts as an action. A server describes its own tools, so
+// nothing it says about one, the read-only annotation included, makes an
+// exception. given says that the chat has a saved agent, which names the
+// servers and connectors of the chat: that stands for the connection of an
+// add-on in the implied-write rule (see impliedWrite).
+func (s *Service) gateSenderMCP(rec session.ChatRecord, given bool, tools []session.Tool, held *heldTools) []session.Tool {
+	if rec.Origin != session.OriginConnector {
+		return tools
+	}
+	var out []session.Tool
+	for _, t := range tools {
+		gated, ok, why := s.gateAddonTool(t, contract.CapToolsWrite, rec.ID, given)
+		if !ok {
+			held.addFrom(heldMCP, "MCP tools", t.Name, strings.TrimSuffix(why, "."))
+			continue
+		}
+		out = append(out, gated)
+	}
+	return out
 }
 
 // mcpBuildBudget is how long a build of a chat's tools waits for the MCP

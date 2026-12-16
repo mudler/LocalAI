@@ -1124,6 +1124,19 @@ func (c *Connectors) addonToolHoldsWith(ctx context.Context, b connectors.Bindin
 	return out, covered
 }
 
+// agentGivesMCP says whether the agent of b gives a chat MCP tools. A doubt
+// is a no.
+func (c *Connectors) agentGivesMCP(ctx context.Context, b connectors.Binding) bool {
+	if b.AgentID == "" || c.svc.d.Agents == nil {
+		return false
+	}
+	ag, err := c.svc.d.Agents.Get(ctx, principal(b.Owner), b.AgentID)
+	if err == nil {
+		ag, err = c.svc.runtimeAgentVia(ctx, principal(b.Owner), ag, true)
+	}
+	return err == nil && c.svc.agentHasMCP(ctx, b.Owner, ag)
+}
+
 // agentConnectionsOf lists the connections the agent ag selected for the
 // add-on, with their write modes (the second rule of ConnectionsOf). An agent
 // with no selection gives none: the chat does not fill the gap.
@@ -1303,13 +1316,20 @@ func (c *Connectors) accessOf(ctx context.Context, b connectors.Binding, only st
 	kind := c.kindOf(ctx, b)
 	now := c.o.Clock()
 	holds, covered := c.addonToolHoldsWith(ctx, b)
+	mcp := c.agentGivesMCP(ctx, b)
 	view := func(id, title string, bind connectors.Binding, s AccessSubject) AccessSubjectView {
 		v := AccessSubjectView{ID: id, Title: title}
 		for _, name := range contract.ConnectorCapabilityNames() {
 			if name == contract.CapToolsWrite {
-				// The write tools of the add-ons the agent is connected to
-				// need no tick for the owner and paired senders.
-				v.Decisions = append(v.Decisions, AuthorizeConnected(bind, kind, s, now, c.offReason(ctx, b, name), covered))
+				// The MCP tools of the agent and the write tools of the
+				// add-ons it is connected to need no tick for the owner and
+				// paired senders.
+				off := c.offReason(ctx, b, name)
+				d := AuthorizeConnected(bind, kind, s, now, off, covered)
+				if !d.Allowed && mcp && impliedWrite(bind, s, now, off) {
+					d = Decision{Capability: name, Allowed: true, Via: ViaAgentConnection}
+				}
+				v.Decisions = append(v.Decisions, d)
 				continue
 			}
 			v.Decisions = append(v.Decisions, Authorize(bind, kind, s, name, now, c.offReason(ctx, b, name)))

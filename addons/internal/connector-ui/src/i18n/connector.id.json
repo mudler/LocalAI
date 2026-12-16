@@ -135,7 +135,7 @@
   "can.allowed": "Diizinkan",
   "can.via.paired": "karena orang ini terverifikasi",
   "can.via.allowlist": "karena orang ini terdaftar",
-  "can.via.agentConnection": "karena orang ini terverifikasi dan agen terhubung ke add-on",
+  "can.via.agentConnection": "karena orang ini terverifikasi dan agen terhubung ke add-on atau memiliki alat MCP",
   "can.via.role": "lewat peran {{role}}",
   "can.then": "Belum diperiksa: {{list}}.",
   "can.then.server": "pengaturan server",

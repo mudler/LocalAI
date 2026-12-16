@@ -135,7 +135,7 @@
   "can.allowed": "Allowed",
   "can.via.paired": "because this person is verified",
   "can.via.allowlist": "because this person is listed",
-  "can.via.agentConnection": "because this person is verified and the agent is connected to the add-on",
+  "can.via.agentConnection": "because this person is verified and the agent is connected to the add-on or has MCP tools",
   "can.via.role": "through the role {{role}}",
   "can.then": "Not checked yet: {{list}}.",
   "can.then.server": "the server settings",

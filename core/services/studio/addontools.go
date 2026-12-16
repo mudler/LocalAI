@@ -380,23 +380,24 @@ func (s *Service) addonTools(ctx context.Context, a workspace.Actor, rec session
 // would use but must not have, and why, so a messaging chat can tell the model
 // (see deniedToolsNote). Only a tool the agent and the chat switches let in is
 // reported: a tool the owner never gave to the agent is not "held back".
-func (s *Service) addonToolsHeld(ctx context.Context, a workspace.Actor, rec session.ChatRecord, sc *scope) ([]session.Tool, []string, []builtins.Built, error) {
+func (s *Service) addonToolsHeld(ctx context.Context, a workspace.Actor, rec session.ChatRecord, sc *scope) ([]session.Tool, []string, *heldTools, error) {
+	held := &heldTools{}
 	pins, err := s.toolPins(ctx)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	if s.d.AddonTools == nil {
 		if sc != nil {
-			return nil, prefixed("add-on", sc.addonNames), nil, nil
+			return nil, prefixed("add-on", sc.addonNames), held, nil
 		}
-		return nil, nil, nil, nil
+		return nil, nil, held, nil
 	}
 	// The cap on add-on tools applies to the add-ons this chat uses, so a
 	// switched-off add-on frees room for the others.
 	defs, _, err := s.addonToolsScoped(ctx, a.Principal, addonExcluder(rec, sc))
 	if err != nil {
 		s.log.Warn("studio: add-on tools unavailable", "chat", a.ChatID, "error", err)
-		return nil, nil, nil, nil
+		return nil, nil, held, nil
 	}
 	off := make(map[string]bool, len(rec.AddonsOff))
 	for _, id := range rec.AddonsOff {
@@ -420,7 +421,6 @@ func (s *Service) addonToolsHeld(ctx context.Context, a workspace.Actor, rec ses
 	// The writes of a provider count against the same limit of a turn as the
 	// notes the built-in provider saves at once.
 	writes := &autoTurn{}
-	held := &heldTools{}
 	for _, d := range defs {
 		have[d.AddonID] = true
 		// The tools a provider fills a role with are offered only while it is
@@ -569,7 +569,7 @@ func (s *Service) addonToolsHeld(ctx context.Context, a workspace.Actor, rec ses
 			}
 		}
 	}
-	return tools, missing, held.built(), nil
+	return tools, missing, held, nil
 }
 
 // unavailableTool is the one tool a chat gets for an add-on that cannot work:
@@ -674,56 +674,79 @@ func (s *Service) agentConnectedForWrite(ctx context.Context, user, addonID stri
 	return len(writeModeOn(s.connectors.agentConnections(ctx, user, addonID, set))) > 0
 }
 
-// heldTools collects, for one turn, the tools of an add-on that the chat would
-// use but was refused, grouped by add-on and reason.
+// heldTools collects, for one turn, the tools that the chat would use but was
+// refused, grouped by reason and then by who serves them. One reason is said
+// once: the note that carries it is short.
 type heldTools struct {
 	order []string
 	by    map[string]*heldGroup
 }
 
 type heldGroup struct {
-	addon, why string
-	tools      []string
+	why  string
+	from []heldSource
 }
 
-// maxHeldNames bounds the tool names one reason lists: the note is short.
+// heldSource is the tools of one server of tools that one reason holds back:
+// an add-on, or the MCP servers and connectors of the chat.
+type heldSource struct {
+	id, label string
+	tools     []string
+}
+
+// maxHeldNames bounds the tool names one reason lists for one source.
 const maxHeldNames = 3
 
+// heldMCP is the source of the MCP tools that a messaging chat holds back.
+const heldMCP = "mcp"
+
 func (h *heldTools) add(d AddonTool, why string) {
+	name := d.Tool
+	if name == "" {
+		name = d.Name
+	}
+	h.addFrom(d.AddonID, d.AddonID+" add-on", name, why)
+}
+
+// addFrom records a tool of the source id, which the note calls label.
+func (h *heldTools) addFrom(id, label, name, why string) {
 	if why == "" {
 		return
 	}
 	if h.by == nil {
 		h.by = map[string]*heldGroup{}
 	}
-	k := d.AddonID + "\x00" + why
-	g := h.by[k]
+	g := h.by[why]
 	if g == nil {
-		g = &heldGroup{addon: d.AddonID, why: why}
-		h.by[k] = g
-		h.order = append(h.order, k)
+		g = &heldGroup{why: why}
+		h.by[why] = g
+		h.order = append(h.order, why)
 	}
-	name := d.Tool
-	if name == "" {
-		name = d.Name
+	i := slices.IndexFunc(g.from, func(s heldSource) bool { return s.id == id })
+	if i < 0 {
+		i = len(g.from)
+		g.from = append(g.from, heldSource{id: id, label: label})
 	}
-	g.tools = append(g.tools, name)
+	g.from[i].tools = append(g.from[i].tools, name)
 }
 
-// built turns the groups into the entries deniedToolsNote reads: one reason per
-// add-on and cause, naming the tools it holds back.
+// built turns the groups into the entries deniedToolsNote reads: one per
+// reason, naming the tools it holds back.
 func (h *heldTools) built() []builtins.Built {
 	var out []builtins.Built
 	for _, k := range h.order {
 		g := h.by[k]
-		names := g.tools
-		more := ""
-		if len(names) > maxHeldNames {
-			more = fmt.Sprintf(", and %d more", len(names)-maxHeldNames)
-			names = names[:maxHeldNames]
+		parts := make([]string, len(g.from))
+		for i, src := range g.from {
+			names, more := src.tools, ""
+			if len(names) > maxHeldNames {
+				more = fmt.Sprintf(", and %d more", len(names)-maxHeldNames)
+				names = names[:maxHeldNames]
+			}
+			parts[i] = src.label + ": " + strings.Join(names, ", ") + more
 		}
-		out = append(out, builtins.Built{ID: g.addon, Reason: builtins.ReasonNotPermitted + ": " + g.why +
-			" " + heldMark + g.addon + " add-on: " + strings.Join(names, ", ") + more + ")"})
+		out = append(out, builtins.Built{ID: g.from[0].id, Reason: builtins.ReasonNotPermitted + ": " + g.why +
+			" " + heldMark + strings.Join(parts, "; ") + ")"})
 	}
 	return out
 }

@@ -120,8 +120,8 @@ var _ = Describe("the texts of a refusal", func() {
 			"The role of this person does not let the bot write to other channels. Allow it for that role on the connection.",
 			"The owner has not allowed this bot to write to other channels for your role."},
 		{CodeToolsSwitchOff, contract.CapToolsWrite,
-			"The tools the bot needs to change things in other services with add-on tools are switched off for the agent. Switch them on in the agent.",
-			"The owner switched off the tools the bot needs to change things in other services with add-on tools."},
+			"The tools the bot needs to change things in other services are switched off for the agent. Switch them on in the agent.",
+			"The owner switched off the tools the bot needs to change things in other services."},
 	}
 	for _, g := range golden {
 		It("says "+g.code+" for "+g.capability+" the same way every time", func() {

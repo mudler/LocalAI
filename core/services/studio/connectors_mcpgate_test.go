@@ -1,0 +1,390 @@
+package studio_test
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/mudler/LocalAI/core/config"
+	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
+	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/studiotest"
+	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/functions"
+	"github.com/mudler/LocalAI/tests/studiobot"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
+
+// The two kinds of MCP tool of the specs: one of a connector of the user (the
+// fake connector "Docs") and one of a server of the model. The server's tool
+// only reads, to show that there is no read-only exception.
+const (
+	mcpConnTool   = "doc_search"
+	mcpServerTool = "lookup_customer"
+)
+
+// mcpDeps gives a service the connectors of fc and one MCP server of the model
+// that fm runs.
+func mcpDeps(fc *fakeMCPConnectors, fm *fakeMCP) func(*studio.Deps) {
+	return func(d *studio.Deps) {
+		d.Connectors = fc
+		d.MCPServers = func(context.Context, string, string) []studio.ModelMCPServer {
+			return []studio.ModelMCPServer{{Name: "crm", Auto: true}}
+		}
+		d.MCP = func(context.Context, string, string, []string, bool) (mcpendpoint.ToolExecutor, []string) {
+			return fm, nil
+		}
+	}
+}
+
+func newFakeServerMCP() *fakeMCP {
+	return &fakeMCP{fns: []functions.Function{{Name: mcpServerTool, Description: "reads a customer", Parameters: map[string]any{"type": "object"}}}}
+}
+
+// An MCP tool in a chat that a messaging app starts is an action, like the
+// action tool of an add-on: the person who wrote must be one who may ask for
+// changes.
+var _ = Describe("MCP tools in a messaging chat", func() {
+	ctx := context.Background()
+	const (
+		chatID = "C1"
+		thread = "T1"
+	)
+	var (
+		fake  *postAddon
+		fc    *fakeMCPConnectors
+		fm    *fakeMCP
+		r     *connRig
+		slack connectors.Binding
+		steps []studiotest.ToolStep
+	)
+	setup := func(more ...func(*studio.Deps)) {
+		fake, fc, fm = &postAddon{}, newFakeMCPConnectors(), newFakeServerMCP()
+		steps = []studiotest.ToolStep{{Say: "ok"}}
+		sh := newShared()
+		sh.deps = func(d *studio.Deps) {
+			mcpDeps(fc, fm)(d)
+			for _, f := range more {
+				f(d)
+			}
+		}
+		tr := studiobot.NewTransport(studiobot.Addon{ID: "chat-addon", Kind: contract.ConnectorKind{ID: "chatty", Title: "Chatty", Delivery: contract.DeliveryPull}, Runtime: fake})
+		r = newConnRigOpts(sh, connStore(), tr, func(workspace.Actor, string) []studiotest.ToolStep { return steps }, nil,
+			func(o *studio.ConnectorOptions) { o.OutboxPoll = 10 * time.Millisecond })
+		r.untrusted = true
+		r.svc.SetCapabilityGate(r.conns.CapabilityGate())
+		saved, err := r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Support", Model: "m", MCPServers: []string{"connector:c1", "crm"}})
+		Expect(err).NotTo(HaveOccurred())
+		r.agent = saved
+		slack = r.bind(studio.ConnectorInput{Kind: "chatty", Token: "tok", Allow: []string{"11", "12"}})
+	}
+	edit := func(f func(*connectors.Binding)) {
+		b, err := r.store.GetBinding(ctx, slack.ID)
+		Expect(err).NotTo(HaveOccurred())
+		f(&b)
+		Expect(r.store.PutBinding(ctx, b)).To(Succeed())
+	}
+	tick := func() { edit(func(b *connectors.Binding) { b.Caps = []string{contract.CapToolsWrite} }) }
+	pairSender := func(id string) {
+		edit(func(b *connectors.Binding) {
+			b.Paired = append(b.Paired, connectors.PairedSender{SenderID: id, At: r.sh.clock.Now()})
+		})
+	}
+	saveCaps := func(caps ...string) {
+		_, err := r.conns.UpdateConnector(ctx, alice, slack.ID, studio.ConnectorInput{Name: "Chatty", AgentID: r.agent.ID, Allow: []string{"11", "12"}, Enabled: true, Caps: append([]string{}, caps...)})
+		Expect(err).NotTo(HaveOccurred())
+	}
+	// ask is one message from a sender. It returns the chat, the tools of the
+	// turn and the message the model got, with the note about held back tools.
+	ask := func(sender string) (chat string, tools []string, got string) {
+		before := len(fake.texts(chatID, thread))
+		Expect(r.conns.Ingest(ctx, "chat-addon", contract.ConnectorInbound{BindingID: slack.ID, ConnectorMessage: contract.ConnectorMessage{
+			Chat: chatID, Thread: thread, Mention: true, MessageID: "m" + sender, SenderID: sender, SenderName: "S", Text: "look it up"}})).To(Succeed())
+		waitFor("the answer", func() bool { return len(fake.texts(chatID, thread)) > before })
+		var raw []string
+		waitFor("the message to reach the model", func() bool {
+			l, err := r.svc.List(ctx, alice, 10)
+			Expect(err).NotTo(HaveOccurred())
+			if len(l) == 0 {
+				return false
+			}
+			chat = l[0].ID
+			raw = r.h.SentRaw(chat)
+			return len(raw) > 0
+		})
+		return chat, r.h.ToolNames(chat), raw[len(raw)-1]
+	}
+	calls := func() (int, int) {
+		fc.mu.Lock()
+		defer fc.mu.Unlock()
+		fm.mu.Lock()
+		defer fm.mu.Unlock()
+		return len(fc.calls), len(fm.calls)
+	}
+	callBoth := []studiotest.ToolStep{{Tool: mcpConnTool, Args: `{}`}, {Tool: mcpServerTool, Args: `{}`}, {Say: "ok"}}
+
+	DescribeTable("offers them only to a sender who may ask for changes",
+		func(arrange func(), sender string, offered bool) {
+			setup()
+			arrange()
+			steps = callBoth
+			_, tools, got := ask(sender)
+			c, s := calls()
+			if offered {
+				Expect(tools).To(ContainElements(mcpConnTool, mcpServerTool))
+				// Other things can be held back from this sender; no MCP tool is.
+				Expect(got).NotTo(ContainSubstring(mcpConnTool))
+				Expect([]int{c, s}).To(Equal([]int{1, 1}))
+				return
+			}
+			Expect(tools).NotTo(ContainElement(mcpConnTool), "tools = %v", tools)
+			Expect(tools).NotTo(ContainElement(mcpServerTool), "tools = %v", tools)
+			Expect(got).To(ContainSubstring(studiotest.DeniedNoteStart))
+			Expect(got).To(ContainSubstring(mcpConnTool))
+			Expect(got).To(ContainSubstring(mcpServerTool))
+			Expect([]int{c, s}).To(Equal([]int{0, 0}))
+		},
+		Entry("listed sender, tools.write ticked: offered", func() { tick() }, "12", true),
+		Entry("channel set to let everyone ask for actions, tools.write ticked: offered", func() {
+			tick()
+			edit(func(b *connectors.Binding) {
+				b.Allow, b.AllowTrust = []string{chatID}, map[string]string{chatID: connectors.TrustAct}
+			})
+		}, "99", true),
+		Entry("paired sender, tools.write ticked: offered", func() { tick(); pairSender("11") }, "11", true),
+		Entry("paired sender, nothing ticked, as for add-on writes: offered", func() { pairSender("11") }, "11", true),
+		Entry("paired sender, the owner took the tick away: withheld", func() {
+			pairSender("11")
+			saveCaps(contract.CapToolsWrite)
+			saveCaps()
+		}, "11", false),
+		Entry("channel set to answer only, tools.write ticked: withheld", func() {
+			tick()
+			edit(func(b *connectors.Binding) { b.Allow = []string{chatID} })
+		}, "99", false),
+		Entry("the bot accepts anyone, tools.write ticked: withheld", func() {
+			tick()
+			edit(func(b *connectors.Binding) { b.AcceptAny, b.Allow = true, nil })
+		}, "99", false),
+		Entry("listed sender, tools.write not ticked: withheld", func() {}, "12", false),
+	)
+
+	It("names the tools it holds back and why, within the note", func() {
+		setup()
+		_, _, got := ask("12")
+		Expect(got).To(ContainSubstring("The owner has not allowed this bot to change things in other services"))
+		Expect(got).To(ContainSubstring("(held back, MCP tools: " + mcpServerTool + ", " + mcpConnTool + ")"))
+	})
+
+	// Another sender can join a running turn: the grant narrows after the
+	// tools were offered.
+	It("checks again at the call, and records the refusal", func() {
+		var narrow func(chat string)
+		setup(func(d *studio.Deps) {
+			d.HostTools = func(_ context.Context, a workspace.Actor) ([]session.Tool, error) {
+				return []session.Tool{{Name: "narrow", Schema: json.RawMessage(`{"type":"object"}`),
+					Run: func(context.Context, json.RawMessage) (string, error) {
+						narrow(a.ChatID)
+						return "ok", nil
+					}}}, nil
+			}
+		})
+		tick()
+		narrow = func(chat string) {
+			b, err := r.store.GetBinding(ctx, slack.ID)
+			Expect(err).NotTo(HaveOccurred())
+			b.Caps = nil
+			r.svc.HoldSenderForTest(chat, b, "12", false, r.sh.clock.Now())
+		}
+		steps = append([]studiotest.ToolStep{{Tool: "narrow", Args: `{}`}}, callBoth...)
+		_, tools, _ := ask("12")
+		Expect(tools).To(ContainElements(mcpConnTool, mcpServerTool))
+		for _, name := range []string{mcpConnTool, mcpServerTool} {
+			res := r.h.ResultsFor(name)
+			Expect(res).To(HaveLen(1))
+			Expect(res[0].Err).To(MatchError(ContainSubstring("not permitted")), name)
+		}
+		c, s := calls()
+		Expect([]int{c, s}).To(Equal([]int{0, 0}))
+		v, err := r.conns.Access(ctx, alice, slack.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(slices.ContainsFunc(v.Recent, func(e studio.AccessEvent) bool {
+			return e.Capability == contract.CapToolsWrite && !e.Allowed
+		})).To(BeTrue(), "%+v", v.Recent)
+	})
+
+	// A loop or a wait that wakes the chat, and the owner who types into it
+	// from the web page, bring no sender and so no grant.
+	It("holds them back from a turn that no sender started", func() {
+		setup()
+		tick()
+		chat, tools, _ := ask("12")
+		Expect(tools).To(ContainElements(mcpConnTool, mcpServerTool))
+		waitFor("the grant of the sender to end", func() bool {
+			ok, _ := r.svc.TurnAllowForTest(chat, contract.CapToolsWrite)
+			return !ok
+		})
+		idle(r.svc, alice, chat)
+		steps = callBoth
+		Expect(r.svc.WakeForTest(ctx, alice, chat, "wake")).To(Succeed())
+		waitFor("the calls of the turn", func() bool { return len(r.h.ResultsFor(mcpServerTool)) == 1 })
+		for _, name := range []string{mcpConnTool, mcpServerTool} {
+			Expect(r.h.ResultsFor(name)[0].Err).To(HaveOccurred(), name)
+		}
+		c, s := calls()
+		Expect([]int{c, s}).To(Equal([]int{0, 0}))
+	})
+
+	It("says on the access view what a turn would do", func() {
+		setup()
+		v, err := r.conns.Access(ctx, alice, slack.ID)
+		Expect(err).NotTo(HaveOccurred())
+		d := decisionFor(v, "paired", contract.CapToolsWrite)
+		Expect(d.Allowed).To(BeTrue(), "%+v", d)
+		Expect(d.Via).To(Equal(studio.ViaAgentConnection))
+		for _, who := range []string{"listed", "anyone"} {
+			Expect(decisionFor(v, who, contract.CapToolsWrite).Allowed).To(BeFalse(), who)
+		}
+		saveCaps(contract.CapToolsWrite)
+		saveCaps()
+		v, err = r.conns.Access(ctx, alice, slack.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(decisionFor(v, "paired", contract.CapToolsWrite).Allowed).To(BeFalse())
+	})
+
+	It("leaves them in a web chat with the same agent", func() {
+		setup()
+		steps = callBoth
+		rec, err := r.svc.Create(ctx, alice, studio.CreateInput{Model: "m", AgentID: r.agent.ID})
+		Expect(err).NotTo(HaveOccurred())
+		sent(r.svc, alice, rec.ID, "go")
+		idle(r.svc, alice, rec.ID)
+		Expect(r.h.ToolNames(rec.ID)).To(ContainElements(mcpConnTool, mcpServerTool))
+		c, s := calls()
+		Expect([]int{c, s}).To(Equal([]int{1, 1}))
+	})
+
+	DescribeTable("applies the same rule behind the tool search",
+		func(ticked bool) {
+			setup(withSearch(config.ToolSearchOn, 0))
+			if ticked {
+				tick()
+			}
+			steps = []studiotest.ToolStep{
+				{Tool: "tool_search", Args: `{"query":"doc search"}`},
+				{Tool: "tool_call", Args: `{"name":"doc_search","arguments":{}}`},
+				{Say: "ok"},
+			}
+			_, tools, _ := ask("12")
+			Expect(tools).NotTo(ContainElement(mcpConnTool), "deferred tools are not sent in full")
+			found := ""
+			for _, res := range r.h.ResultsFor("tool_search") {
+				found += res.Out
+			}
+			c, _ := calls()
+			if ticked {
+				Expect(found).To(ContainSubstring(mcpConnTool))
+				Expect(c).To(Equal(1))
+				return
+			}
+			Expect(found).NotTo(ContainSubstring(mcpConnTool))
+			Expect(c).To(BeZero())
+		},
+		Entry("a sender who may ask for changes", true),
+		Entry("a sender who may not", false),
+	)
+})
+
+// A sub-agent of a messaging chat acts for the sender of its parent.
+var _ = Describe("MCP tools in a sub-agent of a messaging chat", func() {
+	ctx := context.Background()
+	now := time.Now()
+	full := connectors.Binding{
+		ID: "b1", Kind: "telegram", AgentID: "front", Caps: []string{contract.CapToolsWrite},
+		Paired: []connectors.PairedSender{{SenderID: "PAIRED", At: now.Add(-time.Hour)}},
+	}
+	none := full
+	none.Caps = nil
+
+	var (
+		sh *loopShared
+		fc *fakeMCPConnectors
+		fm *fakeMCP
+		r  *loopRig
+	)
+	script := func(_ workspace.Actor, text string) []studiotest.ToolStep {
+		switch {
+		case strings.HasSuffix(text, "go"):
+			return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"task":"child task","wait":true}`}, {Say: "done"}}
+		case strings.HasSuffix(text, "child task"), strings.HasSuffix(text, "again"):
+			return []studiotest.ToolStep{{Tool: mcpConnTool, Args: `{}`}, {Tool: mcpServerTool, Args: `{}`}, {Say: "child done"}}
+		}
+		return []studiotest.ToolStep{{Say: "ok"}}
+	}
+	calls := func() int {
+		fc.mu.Lock()
+		defer fc.mu.Unlock()
+		fm.mu.Lock()
+		defer fm.mu.Unlock()
+		return len(fc.calls) + len(fm.calls)
+	}
+	// run sends the message that spawns, for a sender of the binding, and
+	// returns the parent and the chat of the sub-agent.
+	run := func(b connectors.Binding, sender string) (string, string) {
+		rec, err := r.svc.CreateAs(ctx, alice, studio.CreateInput{Model: "m", AgentID: "front"}, studio.Origin{Kind: session.OriginConnector, ID: "b1"})
+		Expect(err).NotTo(HaveOccurred())
+		r.svc.HoldSenderForTest(rec.ID, b, sender, false, now)
+		sent(r.svc, alice, rec.ID, "go")
+		idle(r.svc, alice, rec.ID)
+		kids, err := sh.chats.ListChildren(ctx, alice, rec.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(kids).To(HaveLen(1), "spawn: %+v", r.h.ResultsFor("spawn_agent"))
+		return rec.ID, kids[0].ID
+	}
+	again := func(child string) {
+		Expect(r.svc.WakeForTest(ctx, alice, child, "again")).To(Succeed())
+		idle(r.svc, alice, child)
+	}
+
+	BeforeEach(func() {
+		sh = newLoopShared()
+		store, err := agents.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(store.Put(ctx, agents.Agent{ID: "front", Name: "front", Model: "m", Principal: alice, MCPServers: []string{"connector:c1", "crm"}})).To(Succeed())
+		fc, fm = newFakeMCPConnectors(), newFakeServerMCP()
+		r = sh.rig(script, studio.LoopOptions{}, func(d *studio.Deps) {
+			d.Agents = store
+			mcpDeps(fc, fm)(d)
+		})
+	})
+
+	It("holds back what the sender does not hold", func() {
+		_, child := run(none, "STRANGER")
+		Expect(r.h.ToolNames(child)).NotTo(ContainElement(mcpConnTool))
+		Expect(r.h.ToolNames(child)).NotTo(ContainElement(mcpServerTool))
+		Expect(calls()).To(BeZero())
+	})
+
+	It("gives what the sender does hold, and follows a later sender who holds less", func() {
+		parent, child := run(full, "PAIRED")
+		Expect(r.h.ToolNames(child)).To(ContainElements(mcpConnTool, mcpServerTool))
+		Expect(calls()).To(Equal(2))
+		r.svc.HoldSenderForTest(parent, none, "STRANGER", false, now)
+		again(child)
+		Expect(calls()).To(Equal(2), "only the turn of the first sender called")
+	})
+
+	It("holds nothing once the sender's turn is over", func() {
+		parent, child := run(full, "PAIRED")
+		r.svc.ReleaseSenderForTest(parent)
+		again(child)
+		Expect(calls()).To(Equal(2), "only the turn of the sender called")
+	})
+})

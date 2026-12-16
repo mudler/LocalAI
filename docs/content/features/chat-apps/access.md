@@ -132,8 +132,8 @@ Discord channel) has a trust level, `allow_trust` in the API, a map from the ent
   the channel, in a thread of it too, is treated like a listed person for the
   capabilities that are not sensitive: sending files, proposing triggers, talk-back and
   the like. The ticked permissions of the connection and the grants of the agent still
-  apply, so with an empty ceiling nothing is allowed. The add-on write tools still need
-  `tools.write` ticked on the connection (the paired rule is unchanged). Sensitive
+  apply, so with an empty ceiling nothing is allowed. The add-on write tools and the MCP
+  tools still need `tools.write` ticked on the connection (the paired rule is unchanged). Sensitive
   capabilities, such as saving to the owner's notes or knowledge, still need a
   pairing, and the personal notes are still read for paired senders only.
 - `answer` (**Answer only**): the bot answers there, but members who are not listed get
@@ -175,7 +175,7 @@ channel to `act`, in the form, until you save).
 
 The access view and the log name the way a sender got a capability: `allowlist`,
 `paired`, `channel` (a member of a channel set to `act`), `agent-connection` (the write
-tools of an add-on the agent is connected to) or `role:<id>`. If several people share one turn, the turn gets only what
+tools of an add-on the agent is connected to, and the agent's MCP tools) or `role:<id>`. If several people share one turn, the turn gets only what
 all of them may do. A message that waits narrows a turn from the moment
 the turn takes it, not before, and the grant of a waiting message counts for 2 hours:
 a message taken later gets a turn with no capabilities. A message whose sender the
@@ -193,8 +193,17 @@ shape. The
 sender needs the capability as above; the write mode of the connection and the
 confirmation of the change still apply on top of it.
 
-The tick of `tools.write` is named "Let people who are not paired change things with
-add-on tools", because that is who it is for. Connecting the agent to a connection
+Every MCP tool needs `tools.write` too: the tools of your connectors (those of a
+plugin and those behind the tool search included) and of the model's MCP servers.
+A tool that only reads counts as well, because the server does not trust what an
+MCP server says about its own tools. A sender who may not use them gets none, and
+a call checks again, so a sender who joins a running turn narrows it. A turn that
+no sender started has none: a loop or a wait that wakes the chat, or you typing
+into that chat from the web page. So a `wait_for` cannot check an MCP tool in the
+background of a messaging chat.
+
+The tick of `tools.write` is named "Let people who are not verified change things with
+add-on and MCP tools", because that is who it is for. Connecting the agent to a connection
 of an add-on already says that the agent may use it, so the write tools of that
 add-on need no tick for you and for the people you paired with the bot. All of
 these must hold:
@@ -205,6 +214,9 @@ these must hold:
   count);
 - that connection is not in write mode `off`;
 - you did not take the tick away after setting it (see below).
+
+The MCP tools that the agent names follow the same rule. They have no connection
+selection and no write mode, so only the first and the last line apply to them.
 
 The write mode (`propose` or `auto`) and the approval setting keep deciding whether
 a call runs at once or waits for a confirmation: this changes only whether the tool
@@ -219,8 +231,8 @@ holds: paired people then have no write tools either. Ticking it again undoes th
 A save that never had the tick changes nothing.
 
 The access view says it for each kind of sender. The paired sender shows the
-permission as allowed "because this person is paired and the agent is connected to
-the add-on" (the `agent-connection` way), and the other senders show the reason
+permission as allowed "because this person is verified and the agent is connected to
+the add-on or has MCP tools" (the `agent-connection` way), and the other senders show the reason
 `connection_permission_off`. The table of the connection page has one sub-row for each
 add-on tool. It says that paired people can use the tools because the agent is
 connected to the named connection (with its write mode) and that the others need the

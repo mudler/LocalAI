@@ -219,7 +219,7 @@ var capabilityWords = map[string]capabilityPhrase{
 	contract.CapPagesWrite:       {"publish pages", "publishing pages"},
 	contract.CapDashboardWrite:   {"change the dashboard", "changing the dashboard"},
 	contract.CapKnowledgeWrite:   {"write to knowledge", "writing to knowledge"},
-	contract.CapToolsWrite:       {"change things in other services with add-on tools", "changes made by add-on tools"},
+	contract.CapToolsWrite:       {"change things in other services", "changes made by add-on or MCP tools"},
 	contract.CapLoopsWait:        {"wait for a change", "waiting for a change"},
 	contract.CapLoopsStart:       {"run on a timer", "running on a timer"},
 }

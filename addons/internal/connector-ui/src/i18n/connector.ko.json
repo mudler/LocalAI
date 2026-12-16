@@ -135,7 +135,7 @@
   "can.allowed": "허용됨",
   "can.via.paired": "이 사람이 검증되어 있어서",
   "can.via.allowlist": "이 사람이 목록에 있어서",
-  "can.via.agentConnection": "이 사람이 검증되어 있고 에이전트가 애드온에 연결되어 있기 때문입니다",
+  "can.via.agentConnection": "이 사람이 검증되어 있고 에이전트가 애드온에 연결되어 있거나 MCP 도구가 있기 때문입니다",
   "can.via.role": "역할 {{role}}을(를) 통해",
   "can.then": "아직 확인하지 않음: {{list}}.",
   "can.then.server": "서버 설정",
