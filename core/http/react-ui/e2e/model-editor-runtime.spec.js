@@ -209,7 +209,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     // switch keeps the words of the schema.
     await expect(page.getByTestId('rt-not-loaded')).toHaveText('Load the model to see what applies to this GPU.')
     await expect(page.getByTestId('rt-detected')).toHaveCount(0)
-    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('All switches (28)')
+    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('All switches (29)')
     await expect(field(page, 'options-localai_pdl_stage-field')).toBeHidden()
     await openSwitches(page)
     // Each switch says the hardware it changes: CUDA, ROCm, Metal, every backend, or any GPU with the MoE cache.
@@ -242,6 +242,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
       localai_gdn_mma: 'NVIDIA CUDA',
       localai_ssm_conv_prefill: 'NVIDIA CUDA, SM80, SM120, SM121 and integrated SM110, or AMD ROCm gfx1151',
       localai_direct_pack: 'One visible CUDA device, GB10 or discrete SM120 with 170 or 188 SMs',
+      localai_expert_pf: 'NVIDIA CUDA',
     }
     for (const [option, text] of Object.entries(hardware)) {
       await expect(field(page, `options-${option}-hardware`), option).toHaveText(text)
@@ -316,7 +317,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     // Upstream llama.cpp turns every switch off, and shows as the current one.
     await field(page, 'patches-patchesUpstream').click()
     await expect(field(page, 'patches-patchesUpstream')).toHaveAttribute('aria-checked', 'true')
-    for (const option of ['localai_mmq_stream_k_order', 'localai_fa_ncols2', 'localai_pdl_stage', 'localai_mmq_few_start', 'localai_moe_group_small', 'localai_drop_page_cache', 'localai_fast_sample', 'localai_graph_arenas', 'localai_split_gate', 'localai_small_k_inclusive', 'localai_mmvq_geom', 'localai_li_small_tile', 'localai_hc_norm', 'localai_rdna35_q6k_mmq', 'localai_rdna35_fa_wmma_nogqa', 'localai_metal_moe_fewrow', 'localai_metal_fa_gqa', 'localai_moe_stream', 'localai_moe_prefetch', 'localai_moe_cache_preload', 'localai_mmq_fused_iq', 'localai_fa_q4_0_rows', 'localai_ngram_auto', 'localai_mtp_lookup', 'localai_mmq_group', 'localai_gdn_mma', 'localai_ssm_conv_prefill', 'localai_direct_pack']) {
+    for (const option of ['localai_mmq_stream_k_order', 'localai_fa_ncols2', 'localai_pdl_stage', 'localai_mmq_few_start', 'localai_moe_group_small', 'localai_drop_page_cache', 'localai_fast_sample', 'localai_graph_arenas', 'localai_split_gate', 'localai_small_k_inclusive', 'localai_mmvq_geom', 'localai_li_small_tile', 'localai_hc_norm', 'localai_rdna35_q6k_mmq', 'localai_rdna35_fa_wmma_nogqa', 'localai_metal_moe_fewrow', 'localai_metal_fa_gqa', 'localai_moe_stream', 'localai_moe_prefetch', 'localai_moe_cache_preload', 'localai_mmq_fused_iq', 'localai_fa_q4_0_rows', 'localai_ngram_auto', 'localai_mtp_lookup', 'localai_mmq_group', 'localai_gdn_mma', 'localai_ssm_conv_prefill', 'localai_direct_pack', 'localai_expert_pf']) {
       await expect(field(page, `options-${option}-false`), option).toHaveAttribute('aria-checked', 'true')
     }
     await expect(page.getByTestId('rt-applied')).toContainText('Upstream llama.cpp: 28 settings changed')
@@ -340,7 +341,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     await expect.poll(() => state.patches.length).toBe(1)
     expect([...lastPatch(state).options].sort()).toEqual([
       'keep_me:true', 'localai_drop_page_cache:false', 'localai_fa_ncols2:false', 'localai_mmq_stream_k_order:false', 'localai_fast_sample:false', 'localai_graph_arenas:false', 'localai_split_gate:false', 'localai_small_k_inclusive:false', 'localai_mmvq_geom:false', 'localai_li_small_tile:false', 'localai_hc_norm:false', 'localai_metal_fa_gqa:false', 'localai_metal_moe_fewrow:false', 'localai_moe_group_small:false',
-      'localai_fa_q4_0_rows:false', 'localai_mmq_few_start:false', 'localai_mmq_fused_iq:false', 'localai_moe_cache_preload:false', 'localai_moe_prefetch:false', 'localai_ngram_auto:false', 'localai_mtp_lookup:false', 'localai_mmq_group:false', 'localai_gdn_mma:false', 'localai_ssm_conv_prefill:false', 'localai_direct_pack:false', 'localai_moe_stream:false', 'localai_pdl_stage:false', 'localai_rdna35_fa_wmma_nogqa:false', 'localai_rdna35_q6k_mmq:false',
+      'localai_fa_q4_0_rows:false', 'localai_mmq_few_start:false', 'localai_mmq_fused_iq:false', 'localai_moe_cache_preload:false', 'localai_moe_prefetch:false', 'localai_ngram_auto:false', 'localai_mtp_lookup:false', 'localai_mmq_group:false', 'localai_gdn_mma:false', 'localai_ssm_conv_prefill:false', 'localai_direct_pack:false', 'localai_expert_pf:false', 'localai_moe_stream:false', 'localai_pdl_stage:false', 'localai_rdna35_fa_wmma_nogqa:false', 'localai_rdna35_q6k_mmq:false',
     ].sort())
   })
 })

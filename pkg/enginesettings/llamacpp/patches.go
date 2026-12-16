@@ -208,6 +208,11 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0114-direct-pack.patch", Default: PatchOn, Hardware: "One visible CUDA device, GB10 or discrete SM120 with 170 or 188 SMs",
 		Doc: "Pack SwiGLU output directly into Q8_1 for the Q5_K down projection. Use one visible GB10 or a discrete SM120 GPU with 170 or 188 streaming multiprocessors, such as the RTX 5090 or RTX PRO 6000 Blackwell Server Edition. On SM120, leave GGML_CUDA_ENABLE_UNIFIED_MEMORY unset. This requires native NVFP4 gate and up projections, 8 of 256 experts and a microbatch of 2,044 or 2,048 tokens. Off runs the packing step separately.",
 	},
+	{
+		Option: "localai_expert_pf", Env: "LLAMA_LOCALAI_EXPERT_PF",
+		Patch: "0120-cuda-mmvq-expert-prefetch.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Decode of mixture-of-experts models: once a mat-vec block knows its expert, it asks for all the weight rows of that expert into the L2 cache before it reads them, so the loop does not wait for each step. The output is bit-identical. Auto runs it only on DGX Spark (GB10), where a 35B-A3B model with 3B active parameters decoded one stream 2.3% faster and four and eight streams were unchanged; on Jetson Thor it was 0.8% to 2.5% slower. On runs it on every NVIDIA GPU. Off runs the upstream code.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

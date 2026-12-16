@@ -200,6 +200,7 @@
             "options_localai_gdn_mma": "Inti Tensor untuk GDN",
             "options_localai_ssm_conv_prefill": "Hitung konvolusi SSM dalam satu langkah",
             "options_localai_direct_pack": "Kemas aktivasi pakar langsung",
+            "options_localai_expert_pf": "Decoding model mixture-of-experts lebih cepat di DGX Spark",
             "options_localai_ngram_auto": "Usulkan dari teks saat tidak ada model draf",
             "options_spec_adaptive": "Panjang adaptif (opsi lama)",
             "options_spec_mode": "Panjang draf"
@@ -692,6 +693,7 @@
             "options_localai_gdn_mma": "Mode otomatis juga mencakup SM80, Jetson AGX Orin dan Thor. Jika dimatikan, kernel ini tidak digunakan pada semua GPU NVIDIA.",
             "options_localai_ssm_conv_prefill": "Baca masukan dan status konvolusi sekaligus untuk model ruang keadaan yang kompatibel. Berlaku untuk batch berisi 512 hingga 2.048 token per urutan pada SM80, SM120, SM121, dan SM110 terintegrasi. AMD gfx1151 memerlukan 128 hingga 2.048 token per urutan. Nonaktif mempertahankan implementasi asli.",
             "options_localai_direct_pack": "Kemas keluaran SwiGLU langsung ke Q8_1 untuk proyeksi turun Q5_K. Hanya satu GB10 atau GPU diskret SM120 dengan 170 atau 188 SM seperti RTX 5090 atau RTX PRO 6000 Blackwell Server Edition yang boleh terlihat. Pada SM120, jangan tetapkan GGML_CUDA_ENABLE_UNIFIED_MEMORY. Memerlukan proyeksi gerbang dan naik NVFP4 asli, 8 dari 256 pakar, serta 2044 atau 2048 token per batch mikro. Jika nonaktif, pengemasan dilakukan secara terpisah.",
+            "options_localai_expert_pf": "Decoding model mixture-of-experts: begitu satu blok kernel matriks-vektor mengetahui ahlinya, blok itu meminta semua baris bobot ahli tersebut ke cache L2 sebelum membacanya, sehingga perulangan tidak menunggu di setiap langkah. Hasilnya identik bit demi bit. Auto hanya menjalankannya di DGX Spark (GB10): model 35B-A3B dengan 3B parameter aktif men-decode satu aliran 2,3% lebih cepat, sedangkan empat dan delapan aliran tidak berubah; di Jetson Thor 0,8% sampai 2,5% lebih lambat. On menjalankannya di semua GPU NVIDIA. Off menjalankan kode asli.",
             "options_localai_ngram_auto": "Tanpa model draf dan tanpa MTP, server mengusulkan token dari teks itu sendiri: ia menyalin apa yang mengikuti kemunculan terakhir kata-kata saat ini, dan model memeriksa setiap token usulan, jadi hasilnya sama. Server mengukur biaya pengusulan dan menghentikannya di tempat yang tidak menguntungkan, sehingga model yang sebagian berjalan dari disk tidak rugi. Di GB10 dengan Qwen3-8B pada 1 aliran, jawaban yang mengulang masukannya (suntingan kode, kutipan) berjalan 2,7 hingga 5,4 kali lebih cepat; teks lain berada dalam 1% dari kecepatan tanpa fitur ini. Model dengan spec_type: none tidak pernah mendapat pengusulan ini, juga saat sakelar ini menyala. Mati mempertahankan perilaku llama.cpp: tanpa model draf tidak ada pengusulan."
         },
         "fieldHints": {
@@ -722,6 +724,7 @@
             "options_localai_gdn_mma": "Teks dapat berubah bahkan dengan dekode greedy.",
             "options_localai_ssm_conv_prefill": "Dapat mempercepat pemrosesan masukan pada model yang kompatibel.",
             "options_localai_direct_pack": "Melewati tahap pengemasan terpisah untuk perintah yang sesuai.",
+            "options_localai_expert_pf": "Model mixture-of-experts di-decode sedikit lebih cepat di DGX Spark dengan hasil yang sama. Mode otomatis hanya memakainya di sana.",
             "options_localai_ngram_auto": "Jawaban yang mengulang teks dari prompt, seperti suntingan kode dan kutipan, datang lebih cepat; jawaban lain tidak melambat.",
             "options_fit_stream": "Apa yang dilakukan saat model tidak muat di memori sistem. Otomatis membaca expert dari SSD hanya saat model tidak muat di memori. Aktif selalu membacanya dari SSD. Nonaktif menolak memuat model seperti itu, dengan galat yang jelas, alih-alih membaca dari SSD. Nilai bawaan seluruh instans adalah variabel lingkungan LOCALAI_FIT_STREAM, dan pengaturan ini lebih diutamakan. Streaming hanya membaca dari SSD dan tidak pernah menulis."
         },

@@ -62,6 +62,7 @@ int main() {
         { "localai_gdn_mma",            "LLAMA_LOCALAI_GDN_MMA",            "0107" },
         { "localai_ssm_conv_prefill",    "LLAMA_LOCALAI_SSM_CONV_PREFILL",    "0109" },
         { "localai_direct_pack",         "LLAMA_LOCALAI_DIRECT_PACK",         "0114" },
+        { "localai_expert_pf",            "LLAMA_LOCALAI_EXPERT_PF",            "0120" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

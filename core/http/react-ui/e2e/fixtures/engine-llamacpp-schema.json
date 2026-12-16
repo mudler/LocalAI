@@ -2256,6 +2256,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_DIRECT_PACK",
       "hardware": "One visible CUDA device, GB10 or discrete SM120 with 170 or 188 SMs"
+    },
+    {
+      "key": "localai_expert_pf",
+      "target": "option",
+      "path": "options",
+      "option": "localai_expert_pf",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Decode of mixture-of-experts models: once a mat-vec block knows its expert, it asks for all the weight rows of that expert into the L2 cache before it reads them, so the loop does not wait for each step. The output is bit-identical. Auto runs it only on DGX Spark (GB10), where a 35B-A3B model with 3B active parameters decoded one stream 2.3% faster and four and eight streams were unchanged; on Jetson Thor it was 0.8% to 2.5% slower. On runs it on every NVIDIA GPU. Off runs the upstream code.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXPERT_PF",
+      "hardware": "NVIDIA CUDA"
     }
   ],
   "groups": [
@@ -2633,6 +2646,7 @@
       "settings": {
         "localai_direct_pack": null,
         "localai_drop_page_cache": null,
+        "localai_expert_pf": null,
         "localai_fa_ncols2": null,
         "localai_fa_q4_0_rows": null,
         "localai_fast_sample": null,
@@ -2671,6 +2685,7 @@
       "settings": {
         "localai_direct_pack": false,
         "localai_drop_page_cache": false,
+        "localai_expert_pf": false,
         "localai_fa_ncols2": false,
         "localai_fa_q4_0_rows": false,
         "localai_fast_sample": false,

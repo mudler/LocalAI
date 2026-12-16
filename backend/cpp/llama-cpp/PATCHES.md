@@ -89,6 +89,7 @@ description. `patch` ignores all of it.
 | `0117-cuda-hc-gate-fusion.patch` | CUDA, prompts of 32 tokens or more, qwen4exp: the gate matmul of a hyper-connection mix is computed inside the `DSV4_HC_PRE` kernel with dp4a, so the gate never reaches memory. Same arithmetic, bit-identical output. Follows the policy of 0097 (`localai_hc_norm`); `LLAMA_LOCALAI_HC_GATE=0` runs the matmul. On GB10, Qwen4-35B-A3B read 4K and 16K prompts 8% to 9% faster with 0116 and 0117 together. Rules below. |
 | `0118-skip-resident-prefetch.patch` | Models with per-layer token embeddings (Qwen4, Gemma 4, DeepSeek 4.1, Hy V4) hint the system with `madvise(MADV_WILLNEED)` for every row of the table before each token: about 64 system calls and 0.2 ms before the first kernel of a decode step. When `mincore()` shows that 99.9% or more of the table is in memory, the hints are skipped. Linux only. The output is unchanged. On an RTX PRO 6000, Qwen4-35B-A3B decode is 5% to 10% faster. Rules below. |
 | `0119-cuda-mmvq-pdl-coherent-activation-loads.patch` | CUDA, Hopper and newer: the `vec_dot_*_q8_1` functions of the quantized mat-vec kernel (MMVQ) read the q8_1 activation without `restrict` (`GGML_CUDA_RESTRICT`), so nvcc does not emit `ld.global.nc` for it after the PDL wait. Closes the stale-read hazard that 0014 widens. Bit-identical, speed within noise. Rules below. |
+| `0120-cuda-mmvq-expert-prefetch.patch` | CUDA, MUL_MAT_ID mat-vec kernels (one token, two to eight tokens, grouped by expert): once a block knows its expert, it prefetches all lines of its weight rows and of the fused gate rows into L2 before the K loop. Hint only, bit-identical output. Automatic when unset: on for DGX Spark (GB10) only, by the owner's decision of 2026-12-15; `LLAMA_LOCALAI_EXPERT_PF=0` (`localai_expert_pf:false`) runs the upstream code, `LLAMA_LOCALAI_EXPERT_PF=1` (`localai_expert_pf:true`) runs it on every GPU. GB10 +2.3% at one stream, flat at 4 and 8 streams; Thor 0.8% to 2.5% slower. Rules and numbers below. |
 
 ## Runtime switches
 
@@ -105,7 +106,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116 and 0117 are automatic when unset. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117 and 0120 are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -5978,3 +5979,72 @@ of it is the hints of this patch (the gain of 5% at one stream, about 0.25 ms of
   For any later test: a request with `ignore_eos` carries a logit bias,
   which turns off the fast sampling shortcut of 0021 and with it 0108, so
   such a request never reaches this path.
+
+## Rules for 0120 (L2 prefetch of the routed expert rows)
+
+Status: carried, on by default on GB10 only, by the owner's decision of
+2026-12-15. The carry rule (at least 2% in at least 2 independent settings, no
+cell worse than noise) is not strictly met: on GB10 the one-stream gain shows
+twice (llama-bench and server) but is one mechanism, the rest is flat, and
+Thor loses, so it is off there and everywhere else.
+
+What it does. In `mul_mat_vec_q`, `mul_mat_vec_q_moe` and the grouped kernel of
+0016, after the expert id is read, the threads of the block issue one
+`prefetch.global.L2` per 128 bytes for the rows of the block (and the fused gate
+rows), then the unchanged K loop runs. The expert is unknown before the PDL
+wait, so 0014 cannot do this. The bit rides in `localai_pdl_stage` (bit 2); the
+early launch trigger of 0014 tests only bits 0 and 1. The idea comes from the
+expert kernels of another engine, which prefetch their rows ahead of the K
+loop. Upstream already prefetches inside the K loop on GB10 (`mmvq_should_prefetch`);
+0120 adds the whole rows up front. Thor has no upstream prefetch.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| E1 | `localai_expert_pf_mmvq` in `mul_mat_vec_q`, `mul_mat_vec_q_moe` (`mmvq.cu`) | The prefetch before the K loop. |
+| E2 | `localai_expert_pf_mmvq` in `localai_mul_mat_vec_q_moe_group` | The same for the grouped kernel. |
+| E3 | `localai_expert_pf_bits` in `ggml_cuda_mul_mat_vec_q` | Sets the bit for MUL_MAT_ID launches when the switch is on. |
+| E5 | `localai_expert_pf` in `localai-patch-report.cu` | 0090 reports on, off or not used per device. |
+| E4 | `LOCALAI_PDL_STAGE_X \| LOCALAI_PDL_STAGE_GATE` in `localai_pdl_stage_trigger` | The trigger tests bits 0 and 1 only. |
+
+Switch: `LLAMA_LOCALAI_EXPERT_PF` (read once) and the model option
+`localai_expert_pf`. Unset: on for compute capability 12.1 (GB10), off elsewhere.
+0 runs the upstream code, 1 turns it on for every NVIDIA GPU.
+
+Measured with the same binary, switch alternated, 3 rounds, Qwen4-35B-A3B
+(mostly Q5_K experts), medians (min to max):
+
+| Setting | GB10 off | GB10 on | change | Thor off | Thor on | change |
+|---|---|---|---|---|---|---|
+| llama-bench tg128 (t/s) | 67.61 | 69.18 | +2.3% | 58.81 | 58.20 | -1.0% |
+| server decode, 1 stream | 63.45 (63.0 to 64.0) | 64.90 (64.3 to 65.9) | +2.3% | 57.63 (56.9 to 57.9) | 57.17 (56.7 to 57.8) | -0.8% |
+| server decode, 4 streams (aggregate) | 142.59 | 142.33 | -0.2% | 116.59 | 114.01 | -2.2% |
+| server decode, 8 streams (aggregate) | 194.89 | 195.02 | +0.1% | 151.15 | 148.66 | -1.7% |
+| MTP drafting, 1 stream | 105.43 (101.1 to 109.0) | 106.60 (96.2 to 107.4) | +1.1%, inside noise | 81.34 | 79.31 | -2.5% |
+
+Final code (GB10 default gated on compute capability 12.1), medians of 3
+rounds, switch unset against `=1` against `=0`, alternated:
+
+| Check | GB10 `=0` | GB10 `=1` | GB10 unset | Thor `=0` | Thor unset |
+|---|---|---|---|---|---|
+| llama-bench tg128 (t/s) | 67.38 | 68.96 | 68.93 | 58.63 | 58.83 (+0.3%, noise) |
+| server decode, 1 stream (t/s) | 63.91 | 65.07 | 64.67 | | |
+| patch report (0090) | off | on | on | | |
+
+Unset equals `=1` on GB10 (tg128 +2.3% over `=0`; the one-stream server run has
+a spread of several percent, unset +1.2%). The 5-prompt greedy decode with top-3
+logprobs is identical for unset, `=0` and `=1` on GB10. On Thor unset runs at the
+speed of `=0`, so the automatic choice is off there.
+
+Exactness (earlier runs): 5-prompt greedy decode with top-3 logprobs identical,
+switch on and off, on GB10 and Thor. `test-backend-ops -o MUL_MAT_ID` passes on
+Thor with the switch on and off. At 4 and 8 streams the server text differs
+between runs with the switch off too (batch composition), so text there proves
+nothing. Not measured: `ncu` is not permitted on these boxes, so there is no
+DRAM throughput figure; the headroom estimate (routed experts at about half of
+the 235 GB/s the output head reaches) comes from nsys kernel times, which
+include PDL overlap. Checked on the series 0001 to 0121 built together
+(sm_110a and sm_121a): the patch report shows the switch on for GB10 and off
+for Thor when unset, and `LLAMA_LOCALAI_EXPERT_PF=1` turns it on for Thor;
+`patch_switches_test`, `patch_report_test` and `draft_policy_test` pass;
+`test-backend-ops` MUL_MAT_ID and MUL_MAT pass with the switch unset, off and on.
+Not verified: a `grpc-server` build.
