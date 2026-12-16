@@ -8,6 +8,8 @@
 #include "localai-moe-stream-fit.h"
 #include "log.h"
 #include "speculative.h"
+#include <cstdlib>
+#include <cstring>
 #include <regex>
 
 namespace engram_fit {
@@ -74,6 +76,30 @@ inline outcome measure(const common_params & p, const llama_model_params & mp, c
     return expected ? check_mapping(e, available, reserve, expected, actual) : check(e, available, reserve);
 }
 
+// A discrete GPU only: every GPU device has memory of its own. On a device that shares the RAM the
+// lazy mapping and the page cache are the same memory, so a resident copy would only duplicate it.
+inline bool discrete_gpus_only() {
+    int gpus = 0;
+    for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+        auto * dev = ggml_backend_dev_get(i);
+        const auto type = ggml_backend_dev_type(dev);
+        if (type == GGML_BACKEND_DEVICE_TYPE_IGPU) return false;
+        if (type != GGML_BACKEND_DEVICE_TYPE_GPU) continue;
+        if (localai_device_shares_ram(dev)) return false;
+        ++gpus;
+    }
+    return gpus > 0;
+}
+
+// LLAMA_LOCALAI_RESIDENT_ENGRAM=0 keeps the upstream lazy mapping of the table.
+inline bool resident_engram_enabled() {
+    const char * v = std::getenv("LLAMA_LOCALAI_RESIDENT_ENGRAM");
+    return !v || std::strcmp(v, "0") != 0;
+}
+
+// Free host memory that must remain after a resident table, on top of the fit margin.
+static constexpr uint64_t resident_headroom = uint64_t(2) << 30;
+
 // Called before the general fit changes context, offload or streaming policy.
 // Return true only if the requested configuration needs no further fitting.
 inline bool place(const metadata & m, common_params & p, llama_model_params & mp, const llama_context_params & cp,
@@ -105,6 +131,19 @@ inline bool place(const metadata & m, common_params & p, llama_model_params & mp
         size_t auto_bytes = 0;
         const auto normal = measure(p, mp, cp, available, reserve, auto_bytes, extra);
         if (normal == outcome::fits) {
+            // The default (AUTO) maps the table lazily from the file and reads a row on its first
+            // use: about 1 ms per prompt token while the rows are not in the page cache, so a
+            // prompt is read at about 1,000 tokens/s whatever the GPU. When the whole table fits in
+            // RAM next to everything else on a discrete GPU, load it into memory instead.
+            size_t headroom_bytes = 0;
+            if (auto_bytes == m.bytes && resident_engram_enabled() && discrete_gpus_only() &&
+                measure(p, mp, cp, available, reserve + resident_headroom, headroom_bytes, extra) == outcome::fits) {
+                mp.lazy_mode = LLAMA_LAZY_MODE_OFF;
+                mp.load_mode = LLAMA_LOAD_MODE_NONE;
+                p.localai_fit.reasons.push_back(
+                    report("resident", "the table fits in RAM on a discrete GPU; loaded once instead of read lazily"));
+                return false;
+            }
             report("loader-default", "requested configuration fits without a placement change");
             return false;
         }
