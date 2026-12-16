@@ -974,8 +974,13 @@ func sendAnthropicError(c echo.Context, statusCode int, errorType, message strin
 	return c.JSON(statusCode, resp)
 }
 
+// convertAnthropicToOpenAIMessages maps Anthropic messages to OpenAI ones. The
+// tool_result blocks of a user message become "tool" messages, so that the
+// model can tell the output of a tool from what the user says next.
 func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.Message {
 	var messages []schema.Message
+	// Tool names by call ID: a tool_result block only carries the ID.
+	toolNames := map[string]string{}
 
 	// Add system message if present
 	if input.System != "" {
@@ -1003,6 +1008,7 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 			var textContent string
 			var stringImages []string
 			var toolCalls []schema.ToolCall
+			var toolResults []schema.Message
 			toolCallIndex := 0
 
 			for _, block := range content {
@@ -1041,6 +1047,7 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 						toolID, _ := blockMap["id"].(string)
 						toolName, _ := blockMap["name"].(string)
 						toolInput := blockMap["input"]
+						toolNames[toolID] = toolName
 
 						// Serialize input to JSON string
 						inputJSON, err := json.Marshal(toolInput)
@@ -1060,9 +1067,6 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 						})
 						toolCallIndex++
 					case "tool_result":
-						// Convert tool_result to a message with role "tool"
-						// This is handled by creating a separate message after this block
-						// For now, we'll add it as text content
 						toolUseID, _ := blockMap["tool_use_id"].(string)
 						isError := false
 						if value, ok := blockMap["is_error"].(bool); ok {
@@ -1090,19 +1094,29 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 							}
 						}
 
-						// Add tool result as a tool role message
-						// We need to handle this differently - create a new message
+						if isError {
+							resultText = "Error: " + resultText
+						}
 						if msg.Role == "user" {
-							// Store tool result info for creating separate message
-							prefix := ""
-							if isError {
-								prefix = "Error: "
-							}
-							textContent += fmt.Sprintf("\n[Tool Result for %s]: %s%s", toolUseID, prefix, resultText)
+							toolResults = append(toolResults, schema.Message{
+								Role:          "tool",
+								Name:          toolNames[toolUseID],
+								Content:       resultText,
+								StringContent: resultText,
+								ToolCallID:    toolUseID,
+							})
 						}
 					}
 				}
 			}
+
+			// The results answer the previous assistant message, so they go
+			// before whatever else the user message carries.
+			messages = append(messages, toolResults...)
+			if len(toolResults) > 0 && textContent == "" && len(stringImages) == 0 {
+				continue
+			}
+
 			openAIMsg.StringContent = textContent
 			openAIMsg.Content = textContent
 			openAIMsg.StringImages = stringImages
