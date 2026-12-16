@@ -394,6 +394,10 @@ var _ = Describe("the files of a handover job", func() {
 			return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"agent":"Researcher","task":"` + task + `"}`}, {Say: "handed"}}
 		case strings.HasSuffix(text, task):
 			return append(append([]studiotest.ToolStep(nil), work...), studiotest.ToolStep{Say: "all done"})
+		case strings.HasSuffix(text, "my own"):
+			return []studiotest.ToolStep{{Tool: "write_file", Args: `{"path":"/out/own.csv","content":"c,d"}`}, {Say: "written"}}
+		case strings.HasSuffix(text, "go slowly"):
+			return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"agent":"Researcher","task":"` + task + `"}`}, {Block: gate}, {Say: "handed"}}
 		case strings.HasSuffix(text, "hold on"):
 			return []studiotest.ToolStep{{Block: gate}, {Say: "waited"}}
 		}
@@ -413,6 +417,10 @@ var _ = Describe("the files of a handover job", func() {
 
 	BeforeEach(func() {
 		sh, st = newShared(), connStore()
+		// A turn of a chat starts at the real time, and the reply of the turn
+		// leaves a file to a job only if the job ended after that. The clock of
+		// the jobs must not be behind it, as it is not on a server.
+		sh.clock.Advance(time.Since(sh.clock.Now()) + time.Hour)
 		var err error
 		hs, err = handover.NewJSON("")
 		Expect(err).NotTo(HaveOccurred())
@@ -626,11 +634,42 @@ var _ = Describe("the files of a handover job", func() {
 		}
 	})
 
+	It("sends a file of the worker once, also when the reply of an earlier turn was still sending", func() {
+		steps(put("/out/report.csv", "a,b"))
+		r := newHandoverRig(sh, st, hs, script)
+		upload := make(chan struct{})
+		r.bot.mu.Lock()
+		r.bot.hold = map[string]chan struct{}{"sendDocument": upload}
+		r.bot.mu.Unlock()
+		// The reply of the first turn stays at the upload of its own file.
+		parent := r.message(11, "my own")
+		waitFor("the answer", func() bool { return said(r, "written") == 1 })
+		// The next turn hands the work over while that reply is still busy.
+		r.bot.say(2, 11, "Ada", "ada", "go slowly")
+		waitFor("the job", func() bool { return len(r.jobs(parent)) == 1 })
+		// The job ends about now, as on a server, and not an hour ahead: it
+		// ends after the turn began and before the reply gets to that turn.
+		sh.clock.Advance(time.Since(sh.clock.Now()) + 2*time.Second)
+		j := r.drive(parent)
+		waitFor("the end of the job to pass", func() bool { return time.Now().After(j.Ended) })
+		close(upload)
+		waitFor("the own file", func() bool { return len(r.bot.sentFiles()) >= 1 })
+		close(gate)
+		waitFor("the second answer", func() bool { return said(r, "handed") == 1 })
+		pass(r, 2)
+		settle(r, parent)
+		names := func() []string {
+			var out []string
+			for _, f := range r.bot.sentFiles() {
+				out = append(out, f.Name)
+			}
+			return out
+		}
+		Consistently(names, "1s").Should(ConsistOf("own.csv", "report.csv"))
+	})
+
 	It("sends a file of the worker once, also when a turn of the parent chat ends after the job did", func() {
 		steps(put("/out/report.csv", "a,b"))
-		// The turn of a chat starts at the real time, so the clock of the job
-		// must not be behind it.
-		sh.clock.Advance(time.Since(sh.clock.Now()) + time.Hour)
 		r, parent := start()
 		// The parent chat is in a turn while the worker writes its file.
 		r.bot.say(2, 11, "Ada", "ada", "hold on")

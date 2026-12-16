@@ -58,6 +58,9 @@ type scriptedBot struct {
 	polls    int
 	inflight int
 	media    map[string]botMedia // by file_id: what getFile and the download answer
+
+	// hold keeps the next call of a method open until its channel is closed.
+	hold map[string]chan struct{}
 }
 
 // botMedia is a file of a message that the bot can download.
@@ -103,6 +106,15 @@ func newScriptedBot() *scriptedBot {
 		}
 		path := r.URL.EscapedPath()
 		method := path[strings.LastIndex(path, "/")+1:]
+		// A held method waits here, before the lock, so that the other calls
+		// and the reads of the spec go on.
+		b.mu.Lock()
+		held := b.hold[method]
+		delete(b.hold, method)
+		b.mu.Unlock()
+		if held != nil {
+			<-held
+		}
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
