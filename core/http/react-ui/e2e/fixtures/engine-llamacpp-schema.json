@@ -2060,7 +2060,7 @@
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_HC_NORM",
-      "hardware": "NVIDIA CUDA"
+      "hardware": "NVIDIA CUDA and AMD ROCm, RDNA3.5"
     },
     {
       "key": "localai_rdna35_q6k_mmq",

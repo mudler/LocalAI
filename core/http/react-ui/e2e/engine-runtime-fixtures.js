@@ -82,9 +82,9 @@ export const GB10_DEFAULTS = {
   devices: [{ name: 'NVIDIA GB10', backend: 'CUDA', memory: 'shared', generation: 'sm_121' }],
   switches: [
     ...integrated,
-    ...switches('on', 'mmq_stream_k_order', 'fa_ncols2', 'direct_pack', 'expert_pf', 'int8_dense', 'glue'),
+    ...switches('on', 'mmq_stream_k_order', 'fa_ncols2', 'direct_pack', 'expert_pf', 'int8_dense', 'glue', 'gdn_ninfer'),
     sw('moe_group_small', 'on', 'default', 'q5_0,mxfp4'),
-    ...switches('off', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'gdn_ninfer'),
+    ...switches('off', 'small_k_inclusive', 'mmvq_geom', 'moe_groups'),
   ],
 }
 export const DISCRETE_DEFAULTS = {
@@ -101,8 +101,7 @@ export const NVIDIA_DEFAULTS = {
   switches: [
     ...nvidia,
     ...switches('off', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'small_k_inclusive',
-      'mmvq_geom', 'li_small_tile', 'hc_norm', 'mmq_group', 'expert_pf', 'moe_groups', 'int8_dense', 'glue'),
-      'mmvq_geom', 'li_small_tile', 'hc_norm', 'mmq_group', 'expert_pf', 'moe_groups', 'gdn_ninfer'),
+      'mmvq_geom', 'li_small_tile', 'hc_norm', 'mmq_group', 'expert_pf', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer'),
     ...switches('not_used', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'ssm_conv_prefill', 'direct_pack'),
   ],
 }

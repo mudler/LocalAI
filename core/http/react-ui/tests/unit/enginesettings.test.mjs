@@ -117,7 +117,7 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_small_k_inclusive': 'NVIDIA CUDA and AMD ROCm (not RDNA)',
     'options.localai_mmvq_geom': 'NVIDIA CUDA',
     'options.localai_li_small_tile': 'NVIDIA CUDA and AMD ROCm',
-    'options.localai_hc_norm': 'NVIDIA CUDA',
+    'options.localai_hc_norm': 'NVIDIA CUDA and AMD ROCm, RDNA3.5',
     'options.localai_rdna35_q6k_mmq': 'AMD ROCm, RDNA3.5',
     'options.localai_rdna35_fa_wmma_nogqa': 'AMD ROCm, RDNA3.5',
     'options.localai_metal_moe_fewrow': 'Apple Metal',
