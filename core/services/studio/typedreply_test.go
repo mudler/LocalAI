@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -212,6 +213,48 @@ var _ = Describe("the answer to what the owner typed into a messaging chat", fun
 	},
 		Entry("it fails", "owner fails", func() { close(release) }),
 		Entry("it is stopped", "owner fails", func() { Expect(r.svc.Stop(ctx, alice, chat)).To(Succeed()) }),
+	)
+
+	// The next turn takes the message out of the queue while the reply checks
+	// whether the chat is done. The reply must not read the chat as idle and
+	// empty then.
+	DescribeTable("answers a sender whose turn starts while the reply ends", func(text string) {
+		var next, checks sync.Once
+		gate := make(chan struct{})
+		var armed atomic.Bool
+		setup("")
+		r.svc.HoldNextTurnForTest(func() {
+			if armed.Load() {
+				<-gate
+			}
+		})
+		r.conns.HoldSettleForTest(func() {
+			if !armed.Load() {
+				return
+			}
+			checks.Do(func() {
+				next.Do(func() { close(gate) })
+				waitFor("the message that leaves the queue", func() bool {
+					p, err := r.svc.Pending(ctx, alice, chat)
+					return err == nil && len(p) == 0
+				})
+			})
+		})
+		DeferCleanup(func() { next.Do(func() { close(gate) }) })
+		typed(text)
+		waitFor("the typed turn", func() bool {
+			info, err := r.svc.Turn(ctx, alice, chat)
+			return err == nil && info.Running
+		})
+		say("hi there")
+		waits(1)
+		armed.Store(true)
+		close(release)
+		read("ok", 2)
+		nothingOfIt()
+	},
+		Entry("after a typed turn that finishes", "owner asks"),
+		Entry("after a typed turn that fails", "owner fails"),
 	)
 
 	// The turns that go on with what the typed message asked for. A sender

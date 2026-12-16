@@ -166,6 +166,10 @@ type Connectors struct {
 	// up, with the outcome. Only the specs set it.
 	afterSettle func(settled bool)
 
+	// betweenSettleReads runs in settled between its two reads of the chat.
+	// Only the specs set it, to start the next turn in that gap.
+	betweenSettleReads func()
+
 	// beforeJoin runs in deliver after a message has joined a running reply
 	// and before it reaches the chat. Only the specs set it, to hold a
 	// message in that gap.
@@ -1615,6 +1619,13 @@ func (c *Connectors) reply(b connectors.Binding, token string, first contract.Co
 func (c *Connectors) settled(b connectors.Binding, st *senderState, chatID string, events <-chan session.Event, after *session.Destination) bool {
 	c.smu.Lock()
 	tctx, tcancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// The waiting messages are read before the turn. What starts the next turn
+	// claims the chat first and takes them second, so a list that is empty
+	// because they were just taken is followed by a turn that runs.
+	wait, perr := c.svc.Pending(tctx, b.Owner, chatID)
+	if c.betweenSettleReads != nil {
+		c.betweenSettleReads()
+	}
 	info, err := c.svc.Turn(tctx, b.Owner, chatID)
 	tcancel()
 	// A waiting message starts the next turn at once, and that turn may be
@@ -1625,19 +1636,17 @@ func (c *Connectors) settled(b connectors.Binding, st *senderState, chatID strin
 	}
 	// A turn that stopped or failed starts the messages of other places, which
 	// need this reply too.
-	if err == nil && (info.Last == store.TurnStopped || info.Last == store.TurnFailed) &&
-		c.svc.waitingElsewhere(context.Background(), principal(b.Owner), chatID, after) {
+	if err == nil && perr == nil && (info.Last == store.TurnStopped || info.Last == store.TurnFailed) &&
+		c.svc.waitingElsewhere(context.Background(), principal(b.Owner), chatID, wait, after) {
 		c.smu.Unlock()
 		return false
 	}
 	// A turn that finished starts the next one from the waiting messages
 	// after it has announced its end, so for a moment the chat is idle with a
 	// message waiting. That turn needs this reply.
-	if err == nil && info.Last.Finished() {
-		if wait, perr := c.svc.Pending(context.Background(), b.Owner, chatID); perr == nil && len(wait) > 0 {
-			c.smu.Unlock()
-			return false
-		}
+	if err == nil && perr == nil && info.Last.Finished() && len(wait) > 0 {
+		c.smu.Unlock()
+		return false
 	}
 	st.active = false
 	c.smu.Unlock()

@@ -2167,6 +2167,9 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 		ended := *r.from.to
 		return func() {
 			go func() {
+				if s.beforeNext != nil {
+					s.beforeNext()
+				}
 				unlock := s.lock(k)
 				defer unlock()
 				s.startElsewhere(ctx, p, conv, ended)

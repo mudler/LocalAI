@@ -100,9 +100,9 @@ func (s *Service) chatDestination(ctx context.Context, p, conv string) (session.
 	return session.Destination{Chat: chat, Thread: thread, Direct: c.directAt(ctx, rec.OriginID, conv)}, true
 }
 
-// waitingElsewhere says whether messages of other places than ended wait. A
-// nil ended is the place of the chat.
-func (s *Service) waitingElsewhere(ctx context.Context, p, conv string, ended *session.Destination) bool {
+// waitingElsewhere says whether messages of waiting are of other places than
+// ended. A nil ended is the place of the chat.
+func (s *Service) waitingElsewhere(ctx context.Context, p, conv string, waiting []store.Pending, ended *session.Destination) bool {
 	if ended == nil {
 		here, ok := s.chatDestination(ctx, p, conv)
 		if !ok {
@@ -110,8 +110,7 @@ func (s *Service) waitingElsewhere(ctx context.Context, p, conv string, ended *s
 		}
 		ended = &here
 	}
-	waiting, err := s.d.Store.Pending(ctx, p, conv)
-	return err == nil && len(elsewhere(waiting, *ended)) > 0
+	return len(elsewhere(waiting, *ended)) > 0
 }
 
 // startElsewhere starts the messages that wait for another place than ended,
