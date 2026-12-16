@@ -681,6 +681,8 @@ protogen: protogen-go
 # bin/protoc. protogen-go invokes a bare ./protoc, and the protoc target must
 # stay up-to-date once the binary is in place, so on Windows we extract the
 # .exe and rename it to ./protoc (MSYS sh runs extensionless PE binaries).
+# Some Git for Windows installs have no unzip; Windows ships bsdtar, which
+# reads zip files.
 PROTOC_MEMBER := bin/protoc$(if $(findstring NT,$(OS)),.exe)
 
 protoc:
@@ -715,7 +717,11 @@ protoc:
 	fi; \
 	URL=https://github.com/protocolbuffers/protobuf/releases/download/v31.1/$$FILE; \
 	curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 $$URL -o protoc.zip && \
-	unzip -o -j -d $(CURDIR) protoc.zip $(PROTOC_MEMBER) && \
+	if command -v unzip >/dev/null 2>&1; then \
+	  unzip -o -j -d $(CURDIR) protoc.zip $(PROTOC_MEMBER); \
+	else \
+	  "$$SYSTEMROOT/System32/tar.exe" -xf protoc.zip --strip-components=1 $(PROTOC_MEMBER); \
+	fi && \
 	rm -f protoc.zip && \
 	[ ! -f ./protoc.exe ] || mv -f ./protoc.exe ./protoc
 
